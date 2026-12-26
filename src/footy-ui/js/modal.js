@@ -142,8 +142,6 @@ const ICON_SHARE =
   'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
 const ICON_SPORTS_SOCCER =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
-const ICON_FLAME =
-  'M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z';
 
 const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
 const CONFETTI_DURATION_MS = 1800;
@@ -171,15 +169,6 @@ const CONFETTI_PIECES = [
   { x: -28, y: 42, r: 46, d: 80, c: '#10b981', w: 9, h: 4, rad: 99 },
   { x: 30, y: 44, r: -40, d: 75, c: '#F59E0B', w: 9, h: 4, rad: 99 },
 ];
-
-function getStreakMilestoneTier(streak) {
-  const n = Number(streak);
-  if (!Number.isFinite(n) || n < 3) return null;
-  for (const tier of STREAK_MILESTONE_TIERS) {
-    if (n >= tier) return tier;
-  }
-  return null;
-}
 
 function isCleanSheetWin(opts, isWin) {
   if (!isWin || !opts) return false;
@@ -961,7 +950,8 @@ export function FootyModal(cfg, facade) {
       runCountUp(countUpTargets, COUNTUP_DURATION_MS);
     }
 
-    // Arcade Streak, Freeze Count, & Milestone Celebration (3, 7, 14, 30, 50, 100 days)
+    // Arcade Streak, Freeze Count, & Milestone Detection (3, 7, 14, 30, 50, 100 days)
+    let arcadeStreakMilestone = null;
     if (modalCard) {
       const lastUpdate = getLastArcadeStreakUpdate();
       const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
@@ -973,7 +963,7 @@ export function FootyModal(cfg, facade) {
         ? Number(opts.streakFreezes)
         : (lastUpdate?.freezes ?? metrics.freezes);
       const maxFreezes = metrics.maxFreezes || 2;
-      const milestone =
+      arcadeStreakMilestone =
         Number.isFinite(opts.arcadeStreakMilestone) &&
         STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
           ? Number(opts.arcadeStreakMilestone)
@@ -1035,41 +1025,8 @@ export function FootyModal(cfg, facade) {
         arcadeRow.classList?.add('hidden');
       }
 
-      let milestoneBox = $id('modal-streak-milestone');
-      if (milestone) {
-        if (!milestoneBox && typeof document.createElement === 'function') {
-          milestoneBox = $el('div');
-          milestoneBox.id = 'modal-streak-milestone';
-          milestoneBox.className = 'fa-modal-streak-milestone';
-          milestoneBox.setAttribute('role', 'status');
-          if (arcadeRow?.parentElement === modalCard && modalCard.insertBefore) {
-            modalCard.insertBefore(milestoneBox, arcadeRow.nextSibling);
-          } else {
-            modalCard.appendChild?.(milestoneBox);
-          }
-        }
-        if (milestoneBox) {
-          milestoneBox.classList?.remove('hidden');
-          const milestoneTitle = uiT(
-            'streak_milestone_title',
-            { count: milestone },
-            isEs ? `¡Hito de ${milestone} días!` : `${milestone}-Day Streak Milestone!`
-          );
-          const milestoneSub = uiT(
-            'streak_milestone_sub',
-            { count: milestone },
-            isEs
-              ? `Has jugado ${milestone} días seguidos en Playmaker.`
-              : `You've played ${milestone} consecutive days on Playmaker.`
-          );
-          milestoneBox.innerHTML =
-            `<span class="fa-modal-milestone-icon" aria-hidden="true">🏆</span>` +
-            `<div class="fa-modal-milestone-copy"><strong>${escapeStatsHtml(milestoneTitle)}</strong><span>${escapeStatsHtml(milestoneSub)}</span></div>`;
-          FootyAnnouncer.announce(`${milestoneTitle} ${milestoneSub}`, 'polite');
-        }
-      } else if (milestoneBox) {
-        milestoneBox.classList?.add('hidden');
-      }
+      // Legacy duplicate streak milestone node is consolidated into #fa-modal-milestone-banner
+      $id('modal-streak-milestone')?.remove?.();
     }
 
     const toFiniteNum = (v) => {
@@ -1108,33 +1065,8 @@ export function FootyModal(cfg, facade) {
       timeWrap.classList?.add('hidden');
     }
 
-    // Streak Milestone Callout Strip (3, 7, 14, 30 days)
-    const milestoneTier = isWin ? getStreakMilestoneTier(resolvedStreak) : null;
-    let milestoneEl = $id('fa-modal-streak-milestone');
-    if (milestoneTier && modalCard && typeof document.createElement === 'function') {
-      if (!milestoneEl) {
-        milestoneEl = $el('div');
-        milestoneEl.id = 'fa-modal-streak-milestone';
-        if (modalCard.insertBefore && statsBox && inCard(statsBox)) {
-          modalCard.insertBefore(milestoneEl, statsBox.nextSibling || null);
-        } else {
-          modalCard.appendChild?.(milestoneEl);
-        }
-      }
-      const isExactMilestone = STREAK_MILESTONE_TIERS.includes(resolvedStreak);
-      const milestoneLabel = isExactMilestone
-        ? isEs
-          ? `HITO DE RACHA · ${resolvedStreak} DÍAS`
-          : `${resolvedStreak}-DAY STREAK MILESTONE`
-        : isEs
-          ? `RACHA DE ${resolvedStreak} DÍAS · NIVEL ${milestoneTier}+`
-          : `${resolvedStreak}-DAY STREAK · ${milestoneTier}-DAY TIER`;
-      milestoneEl.className = `fa-streak-milestone fa-streak-milestone--tier-${milestoneTier}${suppressMotion ? ' is-static' : ''}`;
-      milestoneEl.setAttribute?.('data-milestone-tier', String(milestoneTier));
-      milestoneEl.innerHTML = `${faIconSvg(ICON_FLAME, 16, 'fa-streak-milestone-icon shrink-0')}<span>${escapeStatsHtml(milestoneLabel)}</span>`;
-    } else if (milestoneEl) {
-      milestoneEl.classList?.add?.('hidden');
-    }
+    // Legacy duplicate streak milestone strip is consolidated into #fa-modal-milestone-banner
+    $id('fa-modal-streak-milestone')?.remove?.();
 
     if (cfg.extraInfoId && opts.extraText) {
       const el = $id(cfg.extraInfoId);
@@ -2384,16 +2316,11 @@ export function FootyModal(cfg, facade) {
     );
 
     // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
-    // Paired inside #fa-modal-action-zone directly after stats/rarity so both stay above the fold
+    // Always anchored directly after statsBox so CTA stays above the mobile fold on all 12 modes
     try {
       clearDailyCountdown();
       if (modal && modalCard && typeof document.createElement === 'function') {
-        const actionAnchor =
-          rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
-            ? rarityRow
-            : statsBox && inCard(statsBox)
-              ? statsBox
-              : null;
+        const actionAnchor = statsBox && inCard(statsBox) ? statsBox : null;
         let actionZone = $id('fa-modal-action-zone');
         if (!actionZone) {
           actionZone = $el('section');
@@ -2431,9 +2358,30 @@ export function FootyModal(cfg, facade) {
         const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
           ? opts.newlyUnlockedMilestones
           : null;
-        const pendingUnlocks =
-          explicitUnlocks ||
-          (!activeLeague && !opts.isBackInTime && !isRestore ? consumeLastMilestoneUnlocks() : []);
+        const pendingUnlocks = explicitUnlocks
+          ? [...explicitUnlocks]
+          : !activeLeague && !opts.isBackInTime && !isRestore
+            ? consumeLastMilestoneUnlocks()
+            : [];
+        if (pendingUnlocks.length === 0 && !activeLeague && !opts.isBackInTime) {
+          const exactStreakMilestone =
+            arcadeStreakMilestone &&
+            STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
+            (explicitUnlocks === null || Number.isFinite(opts.arcadeStreakMilestone))
+              ? arcadeStreakMilestone
+              : explicitUnlocks === null && isWin && STREAK_MILESTONES.includes(resolvedStreak)
+                ? resolvedStreak
+                : null;
+          if (exactStreakMilestone) {
+            pendingUnlocks.push({
+              id: `streak_${exactStreakMilestone}`,
+              category: 'streak',
+              target: exactStreakMilestone,
+              accent: 'amber',
+              icon: 'flame',
+            });
+          }
+        }
         if (pendingUnlocks.length > 0 && !activeLeague) {
           const primary = pendingUnlocks[0];
           const copy = getMilestoneCopy(primary, {
@@ -2453,6 +2401,11 @@ export function FootyModal(cfg, facade) {
           milestoneEl.setAttribute?.('role', 'status');
           milestoneEl.setAttribute?.('aria-live', 'polite');
           milestoneEl.setAttribute?.('data-badge-id', primary.id);
+          if (primary.category === 'streak' && primary.target != null) {
+            milestoneEl.setAttribute?.('data-milestone-tier', String(primary.target));
+          } else {
+            milestoneEl.removeAttribute?.('data-milestone-tier');
+          }
           milestoneEl.className = `fa-modal-milestone-banner${accentCls}${suppressMotion ? ' is-static' : ''}`;
           milestoneEl.innerHTML =
             `<div class="fa-milestone-banner-main">` +
@@ -2465,6 +2418,9 @@ export function FootyModal(cfg, facade) {
             `<button id="fa-modal-milestone-share-btn" type="button" class="fa-milestone-banner-share-btn" data-share-badge="${escapeStatsHtml(primary.id)}">${escapeStatsHtml(shareBadgeLbl)}</button>`;
           if (milestoneEl.parentElement !== actionZone) {
             actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
+          }
+          if (!isRestore) {
+            FootyAnnouncer.announce(`${copy.title} ${copy.criteria}`, 'polite');
           }
           const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
           if (msShareBtn) {
@@ -2495,6 +2451,7 @@ export function FootyModal(cfg, facade) {
             };
           }
         } else if (milestoneEl) {
+          milestoneEl.classList?.add?.('hidden');
           milestoneEl.remove?.();
         }
 
@@ -2523,13 +2480,24 @@ export function FootyModal(cfg, facade) {
         }
         actionZone.appendChild?.(progressEl);
 
-        // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
+        // Keep arcade streak row, rarity breakdown, async community benchmark, and GIF strictly below the action zone
         if (inCard(actionZone)) {
+          let cursor = actionZone;
+          const arcadeRowNode = $id('modal-arcade-streak-row');
+          if (arcadeRowNode && arcadeRowNode !== modalCard) {
+            placeAfter(modalCard, arcadeRowNode, cursor);
+            cursor = arcadeRowNode;
+          }
+          if (rarityRow && rarityRow !== modalCard && !rarityRow.classList?.contains('hidden')) {
+            placeAfter(modalCard, rarityRow, cursor);
+            cursor = rarityRow;
+          }
           if (benchBox && benchBox !== modalCard) {
-            placeAfter(modalCard, benchBox, actionZone);
+            placeAfter(modalCard, benchBox, cursor);
+            cursor = benchBox;
           }
           if (gifContainer && gifContainer !== modalCard) {
-            placeAfter(modalCard, gifContainer, inCard(benchBox) ? benchBox : actionZone);
+            placeAfter(modalCard, gifContainer, cursor);
           }
         }
 
@@ -2731,9 +2699,8 @@ export function FootyModal(cfg, facade) {
             );
             shareBtn?.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep-primary');
 
-            const resetGroupHtml =
-              `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-              `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`;
+            const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
+            const reminderBtnHtml = `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
             if (isDailySweep) {
               const segCount = Math.max(1, snapshot.total || 12);
@@ -2743,18 +2710,19 @@ export function FootyModal(cfg, facade) {
               ).join('');
               progressEl.innerHTML =
                 `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
+                `<div class="fa-modal-daily-progress-meta">` +
                 `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
-                `<span class="fa-modal-daily-progress-reset">${resetGroupHtml}</span></div>` +
+                `${resetTimerHtml}</div>` +
+                `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
                 `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
             } else {
-              progressEl.innerHTML = renderBar(
-                playedLabel,
-                resetGroupHtml,
-                playedLabel,
-                snapshot.total,
-                snapshot.completed,
-                snapshot.percent
-              );
+              progressEl.innerHTML =
+                `<div class="fa-modal-daily-progress-header">` +
+                `<div class="fa-modal-daily-progress-meta">` +
+                `<span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+                `${resetTimerHtml}</div>` +
+                `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
+                `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
             }
 
             const timerEl = qId(progressEl, 'fa-modal-reset-timer');

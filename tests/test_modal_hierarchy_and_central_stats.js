@@ -411,10 +411,11 @@ function createModalEnv({
   console.log('✓ 1. Action zone pairs progress + CTA directly after stats, above async sections');
 }
 
-// ── 2. Action zone sits directly after #modal-rarity-row when present & ES aria-label ──
+// ── 2. Action zone sits directly after statsBox, above #modal-rarity-row & ES aria-label ──
 {
   const env = createModalEnv({
     url: 'https://playmaker.best/es/games/anyone_but.html',
+    includeStaticGif: true,
   });
   const modal = new env.FootyUI.FootyModal({
     modalId: 'result-modal',
@@ -429,26 +430,55 @@ function createModalEnv({
     score: 8,
     maxScore: 8,
     streak: 4,
+    arcadeStreak: 4,
+    streakFreezes: 2,
     rarityScore: 112,
     isRestore: true,
   });
 
   const ids = env.modalCard.children.map((c) => c.id);
   const idxStats = ids.indexOf('modal-stats-box');
-  const idxRarity = ids.indexOf('modal-rarity-row');
   const idxAction = ids.indexOf('fa-modal-action-zone');
-  assert.strictEqual(idxRarity, idxStats + 1, '#modal-rarity-row must sit directly after statsBox');
+  const idxArcade = ids.indexOf('modal-arcade-streak-row');
+  const idxRarity = ids.indexOf('modal-rarity-row');
+  const idxBench = ids.indexOf('modal-community-benchmark');
+  const idxGif = ids.indexOf('modal-gif-container');
   assert.strictEqual(
     idxAction,
-    idxRarity + 1,
-    '#fa-modal-action-zone must sit directly after #modal-rarity-row when visible'
+    idxStats + 1,
+    '#fa-modal-action-zone must sit directly after statsBox even when #modal-rarity-row is visible'
+  );
+  assert.ok(
+    idxArcade > idxAction && idxArcade < idxRarity,
+    '#modal-arcade-streak-row must sit below #fa-modal-action-zone and above #modal-rarity-row'
+  );
+  assert.ok(
+    idxRarity > idxAction && idxRarity < idxBench && idxBench < idxGif,
+    '#modal-rarity-row must sit below #fa-modal-action-zone and strictly above benchmark and GIF'
   );
   assert.strictEqual(
     env.doc.getElementById('fa-modal-action-zone').getAttribute('aria-label'),
     'Progreso diario y siguiente juego',
     'ES action zone must use Spanish aria-label'
   );
-  console.log('✓ 2. Action zone anchors after #modal-rarity-row and localizes ES aria-label');
+  assert.strictEqual(
+    env.doc.getElementById('fa-modal-milestone-banner'),
+    null,
+    'Non-milestone day 4 must not render #fa-modal-milestone-banner'
+  );
+  assert.strictEqual(
+    env.doc.getElementById('modal-streak-milestone'),
+    null,
+    'Legacy #modal-streak-milestone must not render'
+  );
+  assert.strictEqual(
+    env.doc.getElementById('fa-modal-streak-milestone'),
+    null,
+    'Legacy #fa-modal-streak-milestone must not render'
+  );
+  console.log(
+    '✓ 2. Action zone anchors after statsBox above #modal-rarity-row and localizes ES aria-label'
+  );
 }
 
 // ── 3. Centralized #modal-best on fresh finish and reload across 6 modes (EN + ES) ──
@@ -667,6 +697,119 @@ function createModalEnv({
     'preserveScoreText: true must keep existing scoreEl textContent intact'
   );
   console.log('✓ 5. Defensive statsBox fallback and preserveScoreText guard verified');
+}
+
+// ── 6. Unified streak milestone banner & strict open-answer DOM order (EN & ES) ──
+{
+  const openAnswerModes = ['passport_fc', 'anyone_but', 'player_chain', 'this_and_that'];
+  for (const lang of ['en', 'es']) {
+    for (const gameId of openAnswerModes) {
+      const url =
+        lang === 'es'
+          ? `https://playmaker.best/es/games/${gameId}.html`
+          : `https://playmaker.best/games/${gameId}.html`;
+      const env = createModalEnv({ url, includeStaticGif: true });
+      const modal = new env.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+
+      // Exact milestone win (day 7): exactly one unified banner inside #fa-modal-action-zone
+      modal.show({
+        gameId,
+        puzzleNum: 42,
+        won: true,
+        outcome: 'win',
+        score: 4,
+        maxScore: 4,
+        streak: 7,
+        bestStreak: 7,
+        arcadeStreak: 7,
+        arcadeStreakMilestone: 7,
+        streakFreezes: 2,
+        rarityScore: 142,
+        newlyUnlockedMilestones: [
+          {
+            id: 'streak_7',
+            category: 'streak',
+            target: 7,
+            accent: 'amber',
+            icon: 'flame',
+            priority: 21,
+          },
+        ],
+        skipConfetti: true,
+      });
+
+      const actionZone = env.doc.getElementById('fa-modal-action-zone');
+      const unifiedBanner = env.doc.getElementById('fa-modal-milestone-banner');
+      assert.ok(unifiedBanner, `${gameId} (${lang}) day 7 must render #fa-modal-milestone-banner`);
+      assert.strictEqual(
+        unifiedBanner.parentElement,
+        actionZone,
+        'Unified milestone banner must render inside #fa-modal-action-zone'
+      );
+      assert.strictEqual(unifiedBanner.getAttribute('role'), 'status');
+      assert.strictEqual(unifiedBanner.getAttribute('aria-live'), 'polite');
+      assert.strictEqual(unifiedBanner.getAttribute('data-badge-id'), 'streak_7');
+      assert.strictEqual(unifiedBanner.getAttribute('data-milestone-tier'), '7');
+      assert.strictEqual(
+        env.doc.getElementById('modal-streak-milestone'),
+        null,
+        'Legacy #modal-streak-milestone must never render alongside unified banner'
+      );
+      assert.strictEqual(
+        env.doc.getElementById('fa-modal-streak-milestone'),
+        null,
+        'Legacy #fa-modal-streak-milestone must never render alongside unified banner'
+      );
+
+      const ids = env.modalCard.children.map((c) => c.id);
+      const idxStats = ids.indexOf('modal-stats-box');
+      const idxAction = ids.indexOf('fa-modal-action-zone');
+      const idxArcade = ids.indexOf('modal-arcade-streak-row');
+      const idxRarity = ids.indexOf('modal-rarity-row');
+      const idxBench = ids.indexOf('modal-community-benchmark');
+      const idxGif = ids.indexOf('modal-gif-container');
+      assert.strictEqual(idxAction, idxStats + 1, `${gameId} (${lang}) action zone after statsBox`);
+      assert.ok(
+        idxStats < idxAction &&
+          idxAction < idxArcade &&
+          idxArcade < idxRarity &&
+          idxRarity < idxBench &&
+          idxBench < idxGif,
+        `${gameId} (${lang}) strict order violated: ${ids.join(' -> ')}`
+      );
+
+      // Non-milestone win with streak >= 3 (day 8): zero streak milestone banners
+      modal.show({
+        gameId,
+        puzzleNum: 43,
+        won: true,
+        outcome: 'win',
+        score: 4,
+        maxScore: 4,
+        streak: 8,
+        bestStreak: 8,
+        arcadeStreak: 8,
+        arcadeStreakMilestone: null,
+        streakFreezes: 2,
+        rarityScore: 142,
+        skipConfetti: true,
+      });
+      assert.strictEqual(
+        env.doc.getElementById('fa-modal-milestone-banner'),
+        null,
+        `${gameId} (${lang}) non-milestone day 8 must render zero milestone banners`
+      );
+      assert.strictEqual(env.doc.getElementById('modal-streak-milestone'), null);
+      assert.strictEqual(env.doc.getElementById('fa-modal-streak-milestone'), null);
+    }
+  }
+  console.log(
+    '✓ 6. Unified streak milestone banner & strict open-answer DOM order verified (EN & ES)'
+  );
 }
 
 console.log('All modal hierarchy & central stats tests passed!');
