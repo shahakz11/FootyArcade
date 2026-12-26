@@ -380,7 +380,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
         # Verify newly added TOP_TEAMS clubs participate in calendar fixtures
         clubs_in_cal = {ev["home_club"] for ev in fixtures} | {ev["away_club"] for ev in fixtures}
-        for club in ("Napoli", "Bayer Leverkusen", "Leipzig"):
+        for club in ("Napoli", "Bayer Leverkusen", "RB Leipzig"):
             self.assertIn(club, clubs_in_cal, f"Expected {club} in fixtures_calendar.json")
 
     def test_is_cache_entry_stale_treats_missing_fetched_at_as_stale(self):
@@ -776,7 +776,9 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         )
         self.assertEqual(len(deduped), 4)
 
-        milan_inter = [e for e in deduped if {e["home_club"], e["away_club"]} == {"Milan", "Inter"}]
+        milan_inter = [
+            e for e in deduped if {e["home_club"], e["away_club"]} == {"AC Milan", "Inter"}
+        ]
         self.assertEqual(len(milan_inter), 1)
         self.assertEqual(milan_inter[0]["date"], "2026-10-31")
         self.assertEqual(milan_inter[0]["clash_name"], "Derby della Madonnina")
@@ -1315,7 +1317,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertIn("#UEL", el_ev[0]["hashtags"])
             self.assertEqual(el_ev[0]["hook_es"], "⭐ ¡NOCHE DE EUROPA LEAGUE!")
             self.assertEqual(len(ecl_ev), 1)
-            self.assertEqual(ecl_ev[0]["clash_name"], "Ajax vs Atalanta BC")
+            self.assertEqual(ecl_ev[0]["clash_name"], "Ajax vs Atalanta")
             self.assertIn("#UECL", ecl_ev[0]["hashtags"])
             self.assertEqual(ecl_ev[0]["hook_es"], "⭐ ¡NOCHE DE CONFERENCE LEAGUE!")
 
