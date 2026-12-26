@@ -536,8 +536,11 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
     url: 'https://playmaker.best/games/top_transfers.html',
     includeLobby: true,
   });
+  const todayIso = new Date().toISOString().slice(0, 10);
   enEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
-    new enEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win');
+    new enEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win', {
+      puzzleDate: todayIso,
+    });
   });
 
   const modal1 = new enEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
@@ -588,12 +591,23 @@ test('exposes streak, milestone, and dailySweep in FootySfx and fires wrong cue 
   assert.deepStrictEqual(livesEnv.sfxCalls, ['wrong']);
 });
 
-test('keeps all new celebration CSS strictly inside deferred stylesheet (0 bytes added to critical CSS)', () => {
+test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to critical CSS)', () => {
   const criticalCss = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.min.css'), 'utf8');
   const deferredCss = fs.readFileSync(
     path.join(REPO_ROOT, 'games', 'footy-ui-deferred.min.css'),
     'utf8'
   );
+  const lobbyDeferredCss = fs.readFileSync(
+    path.join(REPO_ROOT, 'games', 'footy-lobby-deferred.min.css'),
+    'utf8'
+  );
+  const chunksDir = path.join(REPO_ROOT, 'games', 'chunks');
+  const lazyChunksCss = fs
+    .readdirSync(chunksDir)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => fs.readFileSync(path.join(chunksDir, name), 'utf8'))
+    .join('\n');
+  const nonCriticalCss = `${deferredCss}\n${lobbyDeferredCss}\n${lazyChunksCss}`;
   for (const token of [
     '.fa-modal-card.is-win',
     '.fa-win-confetti',
@@ -602,7 +616,7 @@ test('keeps all new celebration CSS strictly inside deferred stylesheet (0 bytes
     '.fa-daily-sweep-banner',
   ]) {
     assert.ok(!criticalCss.includes(token), `Critical CSS must not contain ${token}`);
-    assert.ok(deferredCss.includes(token), `Deferred CSS must contain ${token}`);
+    assert.ok(nonCriticalCss.includes(token), `Deferred CSS or lazy chunks must contain ${token}`);
   }
 });
 

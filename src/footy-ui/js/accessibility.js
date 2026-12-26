@@ -114,9 +114,12 @@ export const FootyAnnouncer = (function () {
   function announceHint(details, opts = {}) {
     const cleanDetails = formatDetails(details);
     if (!cleanDetails) return '';
-    const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
     return announce(
-      uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+      uiT(
+        'a11y_hint_revealed',
+        { details: cleanDetails },
+        isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
+      ),
       opts?.politeness || 'polite'
     );
   }
@@ -124,23 +127,21 @@ export const FootyAnnouncer = (function () {
   function announceReveal(details, opts = {}) {
     const cleanDetails = formatDetails(details);
     if (!cleanDetails) return '';
-    const isStep = Boolean(opts?.type === 'step');
-    const isEs = isSpanishLocale();
-    const prefix = isStep
-      ? isEs
-        ? 'Paso revelado'
-        : 'Step revealed'
-      : isEs
-        ? 'Jugador revelado'
-        : 'Player revealed';
-    return announce(
-      uiT(
-        isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
-        { name: cleanDetails, details: cleanDetails },
-        `${prefix}: ${cleanDetails}`
-      ),
-      opts?.politeness || 'polite'
-    );
+    const msg =
+      opts?.type === 'step'
+        ? uiT(
+            'a11y_step_revealed',
+            { name: cleanDetails, details: cleanDetails },
+            isSpanishLocale() ? `Paso revelado: ${cleanDetails}` : `Step revealed: ${cleanDetails}`
+          )
+        : uiT(
+            'a11y_player_revealed',
+            { name: cleanDetails, details: cleanDetails },
+            isSpanishLocale()
+              ? `Jugador revelado: ${cleanDetails}`
+              : `Player revealed: ${cleanDetails}`
+          );
+    return announce(msg, opts?.politeness || 'polite');
   }
 
   function clear() {
@@ -705,12 +706,14 @@ export function initBypassAndLandmarks() {
   const doc = typeof document !== 'undefined' && document.body ? document : null;
   if (!doc) return { skipLink: null, main: null, nav: null };
 
-  const isEs = isSpanishLocale();
   const skipLabel = uiT(
     'skip_to_main',
-    isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+    isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
   );
-  const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+  const navLabel = uiT(
+    'nav_primary_aria',
+    isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
+  );
   const ensureTab = (el) => {
     if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
       el.setAttribute?.('tabindex', '-1');

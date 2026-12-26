@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Archive #102 | Guess the Football Player Chain - Player Chain | Playmaker</title>
+<title>Archive #103 | Guess the Football Player Chain - Player Chain | Playmaker</title>
 <meta name="description" content="Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free."/>
 <meta name="keywords" content="football trivia, player chain, career path quiz, playmaker, football wordle, soccer trivia, daily challenge, transfer quiz"/>
 <meta name="robots" content="noindex, follow"/>
@@ -21,7 +21,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
 
-<meta property="og:title" content="Archive #102 | Guess the Football Player Chain - Player Chain | Playmaker"/>
+<meta property="og:title" content="Archive #103 | Guess the Football Player Chain - Player Chain | Playmaker"/>
 <meta property="og:site_name" content="Playmaker"/>
 <meta property="og:description" content="Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free."/>
 <meta property="og:image" content="https://playmaker.best/assets/og/game-player_chain-en.png"/>
@@ -36,7 +36,7 @@
 <meta property="og:locale:alternate" content="es_ES"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:site" content="@best.playmaker"/>
-<meta name="twitter:title" content="Archive #102 | Guess the Football Player Chain - Player Chain | Playmaker"/>
+<meta name="twitter:title" content="Archive #103 | Guess the Football Player Chain - Player Chain | Playmaker"/>
 <meta name="twitter:description" content="Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free."/>
 <meta name="twitter:image" content="https://playmaker.best/assets/og/game-player_chain-en.png"/>
 <meta name="twitter:image:alt" content="Playmaker - Guess the Football Player Chain (Player Chain)"/>
@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=77"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=77"/>
-<link rel="modulepreload" href="../games/chunks/chunk-2MJU5JAR.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-PVLWC2CU.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -315,82 +315,8 @@ Roberto Baggio
 </div>
 </div>
 </section>
-</main>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-</button>
-<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>
-<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
-<p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
-<p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
-<p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
-<p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
-<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
-<p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
-<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
-
-</div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
-GOT IT
-</button>
-</div>
-</div>
-
-<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
-<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
-</button>
-<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div class="space-y-1 sm:space-y-2">
-<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h2>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
-</div>
-
-<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
-<span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-</div>
-
-<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
-</div>
-
-<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Steps</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
-<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-</div>
-</div>
-
-<div id="bit-wrapper" class="hidden space-y-2">
-<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
-<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
-</div>
-
-<div class="flex gap-3 pt-1">
-<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
-</button>
-<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
-CLOSE
-</button>
-</div>
-</div>
-</div>
-
-<section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+<section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Game Guide and More Challenges">
 <!-- GEO:ARTICLE_START -->
 <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -699,6 +625,7 @@ Player Chain League Editions
 <!-- GEO:SUGGESTIONS_END -->
 </div>
 </section>
+</main>
 
 <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
 <div class="flex items-center justify-center gap-4 text-on-surface-variant">
@@ -893,15 +820,88 @@ Player Chain League Editions
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=77"></script>
-<script type="module" src="../games/footy-ui.min.js?v=77"></script>
-<script defer src="../games/footy-permalink.min.js?v=77"></script>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+</button>
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
+<p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
+<p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
+<p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
+<p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
+<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
+<p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
+<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
+
+</div>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+GOT IT
+</button>
+</div>
+</div>
+
+<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+</button>
+<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
+
+<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
+<span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+</div>
+
+<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
+</div>
+
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Steps</span>
+<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
+<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+</div>
+</div>
+
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
+<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
+</button>
+<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
+CLOSE
+</button>
+</div>
+</div>
+</div>
+
+<script defer src="../games/footy-i18n.en.min.js?v=78"></script>
+<script type="module" src="../games/footy-ui.min.js?v=78"></script>
+<script defer src="../games/footy-permalink.min.js?v=78"></script>
 
 <script id="daily-game-data">
-        const DAILY_CHAIN_GAME = {"target_player":"Viktor Gyökeres","target_player_id":325443,"target_nationality":"Sweden","target_position":"Attack","total_steps":4,"rarity_buckets":[5,10,15,25,35,50,65,75,85,95],"steps":[{"step_number":1,"new_constraint":"Played for Arsenal","club":"Arsenal","active_constraints":["Played for Arsenal"],"active_clubs":["Arsenal"],"valid_players":["Aaron Long","Aaron Ramsdale","Aaron Ramsey","Abou Diaby","Abu Ogogo","Ainsley Maitland-Niles","Alan Miller","Albert Sambi Lokonga","Aleksandr Hleb","Alex Iwobi","Alex Oxlade-Chamberlain","Alex Song","Alexander Manninger","Alexandre Lacazette","Alexis Ekkert","Alexis Sánchez","Amaury Bischoff","Andrey Arshavin","André Santos","Andy Cole","Andy Marriott","Anthony Stokes","Anton Blackwood","Armand Traoré","Arthur Okonkwo","Arturo Lupoli","Ashley Cole","Auston Trusty","Bacary Sagna","Ben Chorley","Ben White","Benik Afobe","Bernd Leno","Bukayo Saka","Calum Chambers","Carl Jenkinson","Carl Parisio","Carlos Vela","Cesc Fàbregas","Christian Nørgaard","Chu-young Park","Chuba Akpom","Chuks Aneke","Conor Henderson","Craig Eastmond","Cristhian Mosquera","Cédric Soares","Dani Ceballos","Danny Welbeck","David Bentley","David Luiz","David Ospina","David Raya","David Seaman","Davor Suker","Declan Rice","Dejan Iliev","Denis Suárez","Dennis Bergkamp","Dion Acoff","Eberechi Eze","Eddie Nketiah","Eduardo","Elton Monteiro","Emile Smith Rowe","Emiliano Martínez","Emiliano Viviano","Emmanuel Adebayor","Emmanuel Eboué","Emmanuel Frimpong","Eric Obinna","Ethan Nwaneri","Fabrice Muamba","Federico Córdoba","Folarin Balogun","Fran Mérida","Francis Coquelin","Frank Simek","Freddie Ljungberg","Fábio Vieira","Gabriel Jesus","Gabriel Martinelli","Gabriel Paulista","Gavin Hoyte","Gaël Clichy","Georgios Efrem","Gervinho","Gilberto Silva","Gilles Sunu","Giovanni van Bronckhorst","Graham Barrett","Graham Stack","Granit Xhaka","Guillaume Warmuz","Guy Demel","Henri Lansbury","Henrikh Mkhitaryan","Héctor Bellerín","Héctor Jiménez","Ignasi Miquel","Igors Stepanovs","Jack Wilshere","Jakub Kiwior","James Dunne","James Harper","James Shea","Jay Emmanuel-Thomas","Jens Lehmann","Jermaine Pennant","Jerome Thomas","Joe Willock","Joel Campbell","Johan Djourou","John Halls","John Hartson","Jorginho","José Antonio Reyes","José Carrera-García","Julian Gray","Junichi Inamoto","Jurriën Timber","Justin Hoyte","Jérémie Aliadière","Júlio Baptista","Kaba Diawara","Kai Havertz","Karl Hein","Kepa Arrizabalaga","Kerrea Gilbert","Kevin Campbell","Kieran Gibbs","Kieran Tierney","Kim Källström","Kolo Touré","Konstantinos Mavropanos","Kristoffer Olsson","Krystian Bielik","Kyle Bartley","Lassana Diarra","Lauren","Laurent Koscielny","Leandro Trossard","Lucas Pérez","Lucas Torreira","Lukas Podolski","Lukasz Fabianski","Luke Ayling","Luke Freeman","Luís Boa Morte","Manuel Almunia","Marc Overmars","Mark Howard","Mark Randall","Marouane Chamakh","Marquinhos","Mart Poom","Martin Angha","Martin Keown","Martin Ødegaard","Martín Zubimendi","Mathew Ryan","Mathieu Debuchy","Mathieu Flamini","Matt Macey","Matt Turner","Matthew Connolly","Matthew Rose","Matthew Upson","Mattéo Guendouzi","Max Dowman","Mesut Özil","Michael Sullivan","Michal Papadopulos","Mikaël Silvestre","Mikel Arteta","Mikel Merino","Milton Schonfeld","Mohamed Elneny","Myles Lewis-Skelly","Nacer Barazite","Nacho Monreal","Nathan Sepulveda","Nelson Vivas","Neto","Nicklas Bendtner","Nico Yennaris","Nicolas Anelka","Nicolas Pépé","Nigel Winterburn","Noni Madueke","Nuno Tavares","Nwankwo Kanu","Oleksandr Zinchenko","Olivier Giroud","Oğuzhan Özyakup","Pablo Marí","Pascal Cygan","Patrick Cregg","Patrick Vieira","Paul Dickov","Paul Merson","Paul Rodgers","Paul Shaw","Per Mertesacker","Petr Cech","Philippe Senderos","Piero Hincapié","Pierre-Emerick Aubameyang","Quincy Owusu-Abeyie","Raheem Sterling","Ray Parlour","Reiss Nelson","Rene Steer","Rhys Murphy","Riccardo Calafiori","Richard Hughes","Roarie Deacon","Rob Holding","Robert Pires","Robin van Persie","Rohan Ricketts","Rui Fonte","Ryan Garry","Ryan Smith","Ryo Miyaichi","Rúnar Alex Rúnarsson","Samir Nasri","Samuel Galindo","Sanchez Watt","Santi Cazorla","Sead Hajrovic","Sead Kolasinac","Sean McDermott","Sebastian Larsson","Semi Ajayi","Serge Gnabry","Shkodran Mustafi","Sokratis Papastathopoulos","Sol Campbell","Stefan Malz","Stephan Lichtsteiner","Steve Sidwell","Stuart Young","Sylvain Wiltord","Sylvinho","Sébastien Squillaci","Takehiro Tomiyasu","Takuma Asano","Theo Walcott","Thierry Henry","Thomas Cruise","Thomas Eisfeld","Thomas Partey","Thomas Vermaelen","Tomas Rosicky","Tommy Black","Tony Adams","Viktor Gyökeres","Vince Bartram","Vito Mannone","Wellington Silva","William Gallas","William Saliba","Willian","Wojciech Szczesny","Yaya Sanogo","Yossi Benayoun","Zak Ansah","Ólafur Ingi Skúlason","Ömer Riza"],"rarity_weights":"577556566676575756575555447665767865577656435767667577583685776377675457557565767765656747557555775557725347657555577555755658575566666555676767655555755675478766636455767555675675655665775767766553855557757758765575267755535575563655586675755776756854777577554687756045","valid_player_ids":[271072,427568,50057,26763,44796,285845,3820,381967,597,242631,143424,27394,5278,93720,396916,40433,32950,15378,54275,3238,3738,35587,67422,33783,503769,22227,3182,389253,26764,3555,335721,110858,72476,433177,215118,126321,44798,35773,8806,148367,30982,197642,122694,91330,67426,646750,112988,319745,67063,3205,46741,73396,262749,"custom:player:david-seaman-england-goalkeeper",1407,357662,205757,165007,"custom:player:dennis-bergkamp-netherlands-attack",374032,479999,340324,24633,122722,392765,111873,24316,8883,13058,93056,6323,890719,35586,440981,503770,42920,74869,31313,3134,537598,363205,655488,149498,44793,7449,44790,33481,3194,54933,3191,3290,3559,111455,3552,1368,44794,55735,191217,178226,70245,3200,74223,425918,44789,13410,91340,27969,122,3195,3560,340329,131248,34561,3556,3094,102017,7717,378483,8735,3568,420243,7335,3266,15952,5571,309400,493513,192279,34562,3468,44792,300716,3730,3202,415912,193592,287247,67421,23914,"custom:player:lauren-cameroon-defender",76277,144028,73185,318077,15185,29692,67420,66923,3422,16621,"custom:player:marc-overmars-netherlands-attack",25186,44799,19085,668268,3715,122695,"custom:player:martin-keown-england-defender",316264,423440,128969,27306,17396,220491,425306,34559,13733,3273,465830,1187629,35664,1358861,9329,3393,7451,338424,396918,160438,890721,44787,43003,880614,30936,111819,34557,122721,3226,343052,3648,503987,535955,3133,203853,82442,77966,210178,3193,34560,3183,9221,3250,44800,14068,6710,5658,4277,659813,58864,14551,134425,"custom:player:ray-parlour-england-midfield",340325,44802,45230,502821,9207,91327,253341,"custom:player:robert-pires-france-midfield",4380,4047,9335,3206,14552,129688,205657,18935,115503,67430,15799,111419,94005,126194,31720,251912,159471,88590,34322,3198,914,2865,13427,43199,"custom:player:sylvain-wiltord-france-attack",3359,5293,331560,245744,33713,3207,67425,86643,230784,15904,132,13992,"custom:player:tony-adams-england-defender",325443,13778,33781,121990,3156,495666,52769,44058,127194,7858,122704,9410,10150]},{"step_number":2,"new_constraint":"Played for Brighton \u0026 Hove Albion","club":"Brighton \u0026 Hove Albion","active_constraints":["Played for Arsenal","Played for Brighton \u0026 Hove Albion"],"active_clubs":["Arsenal","Brighton \u0026 Hove Albion"],"valid_players":["Ben White","Chuba Akpom","Danny Welbeck","Gavin Hoyte","Graham Barrett","Leandro Trossard","Martin Keown","Mathew Ryan","Matthew Upson","Paul Dickov","Steve Sidwell","Viktor Gyökeres"],"rarity_weights":"867557866568","valid_player_ids":[335721,197642,67063,44793,3290,144028,"custom:player:martin-keown-england-defender",128969,3273,9221,13427,325443]},{"step_number":3,"new_constraint":"Played for Coventry","club":"Coventry","active_constraints":["Played for Arsenal","Played for Brighton \u0026 Hove Albion","Played for Coventry"],"active_clubs":["Arsenal","Brighton \u0026 Hove Albion","Coventry"],"valid_players":["Chuba Akpom","Graham Barrett","Viktor Gyökeres"],"rarity_weights":"758","valid_player_ids":[197642,3290,325443]},{"step_number":4,"new_constraint":"Played for Sporting CP","club":"Sporting CP","active_constraints":["Played for Arsenal","Played for Brighton \u0026 Hove Albion","Played for Coventry","Played for Sporting CP"],"active_clubs":["Arsenal","Brighton \u0026 Hove Albion","Coventry","Sporting CP"],"valid_players":["Viktor Gyökeres"],"rarity_weights":"9","valid_player_ids":[325443]}]};
+        const DAILY_CHAIN_GAME = {"target_player":"Pierre-Emerick Aubameyang","target_player_id":58864,"target_nationality":"Gabon","target_position":"Attack","total_steps":4,"rarity_buckets":[5,10,15,25,35,50,65,75,85,95],"steps":[{"step_number":1,"new_constraint":"Played for Chelsea","club":"Chelsea","active_constraints":["Played for Chelsea"],"active_clubs":["Chelsea"],"valid_players":["Aarón Anselmino","Abdul Rahman Baba","Adam Coombes","Adrian Mutu","Albert Ferrer","Alcides","Alec Chamberlain","Alejandro Garnacho","Aleksey Smertin","Alex","Alexandre Pato","Alfie Gilchrist","Amin Affane","Andreas Christensen","Andrey Santos","Andriy Shevchenko","André Schürrle","Andy Dow","Andy Ross","Anjur Idrisson","Antonio Rüdiger","Archange Nkumu","Arjen Robben","Armando Broja","Ashley Cole","Asier del Horno","Asmir Begovic","Axel Disasi","Aziz Deen-Conteh","Bashir Humphreys","Ben Chilwell","Ben Gordon","Ben Sahar","Benoît Badiashile","Bernard Lambourde","Bertrand Traoré","Billy Clifford","Billy Dodds","Billy Gilmour","Bosingwa","Boudewijn Zenden","Branislav Ivanovic","Brian Laudrup","Caleb Wiley","Callum Hudson-Odoi","Carl Magnay","Carlo Cudicini","Carlton Cole","Carney Chukwuemeka","Celestine Babayaro","Cesare Casadei","Cesc Fàbregas","Charly Musonda Jr.","Chris Sutton","Christian Panucci","Christian Pulisic","Christopher Nkunku","Claude Makélélé","Claudio Pizarro","Cole Palmer","Conor Clifford","Conor Gallagher","Craig Forrest","Craig Rocastle","Cristian Cuevas","César Azpilicueta","Damien Duff","Daniel Sturridge","Danilo Pantic","Danny Drinkwater","Danny Granville","Danny Hollands","Danny Philliskirk","Danny Slatter","Danny Woodards","Darren Barnard","Dastan Satpaev","David Datro Fofana","David Luiz","Davide Zappacosta","Deco","Deivid Washington","Demba Ba","Denis Zakaria","Dennis Wise","Didier Deschamps","Didier Drogba","Diego Costa","Diego Moreira","Djordje Petrovic","Dominic Solanke","Dário Essugo","Ed de Goey","Eden Hazard","Edouard Mendy","Eiður Guðjohnsen","Emerson Palmieri","Emmanuel Emegha","Enzo Fernández","Estêvão","Ethan Ampadu","Fabio Borini","Facundo Buonanotte","Fernando Torres","Fikayo Tomori","Filip Jørgensen","Filipe Luís","Florent Malouda","Franco Di Santo","Frank Lampard","Frank Leboeuf","Frank Sinclair","Gabriel Slonina","Gabriele Ambrosetti","Gary Cahill","Gaël Kakuta","George Saville","George Weah","Geovany Quenda","Gianfranco Zola","Glen Johnson","Gonzalo Higuaín","Graeme Le Saux","Gustavo Lazzaretti","Gustavo Poyet","Gökhan Töre","Hakim Ziyech","Hernán Crespo","Hilário","Ian Maatsen","Ian Pearce","Izzy Brown","Jack Cork","Jacob Mellis","Jacopo Sala","Jadon Sancho","Jake Clarke-Salter","Jamal Blackman","James Ashton","James Russell","Jamie Gittens","Jean-Yves Anis","Jeffrey Bruma","Jes Högh","Jesper Grønkjær","Jhon Pírez","Jimmy Floyd Hasselbaink","Jimmy Smith","Jiri Jarosik","Jody Morris","Joe Cole","John Obi Mikel","John Spencer","John Terry","Jon Harley","Jonas Elmer","Jorginho","Jorrel Hato","Josh Acheampong","Josh McEachran","João Félix","João Pedro","Juan Cuadrado","Juan Mata","Juan Sebastián Verón","Juliano Belletti","Junior Mendes","Jérémie Boga","Jürgen Macho","Kaby","Kai Havertz","Kalidou Koulibaly","Kendry Páez","Kenedy","Kenneth Omeruo","Kepa Arrizabalaga","Kevin De Bruyne","Kevin Hitchcock","Khalid Boulahrouz","Kiernan Dewsbury-Hall","Kurt Zouma","Lassana Diarra","Lee Sawyer","Leon Knight","Lesley Ugochukwu","Levi Colwill","Lewis Baker","Lewis Hall","Liam Bridcutt","Liam Delap","Loïc Rémy","Lucas Bergström","Lucas Piazón","Magnus Hedman","Malang Sarr","Malo Gusto","Mamadou Sarr","Maniche","Marc Cucurella","Marc Guiu","Marc Guéhi","Marcel Desailly","Marcin Bulka","Marco Ambrosio","Marco Amelia","Marco van Ginkel","Marcos Alonso","Marcus Bettinelli","Mario Melchiot","Mario Pašalić","Mario Stanic","Mark Bosnich","Mark Schwarzer","Marko Mitrović","Mason Mount","Matej Delac","Mateo Kovacic","Mathis Amougou","Matt Miazga","Michael Ballack","Michael Essien","Michael Hector","Michael Mancienne","Michael Woods","Michele Gallaccio","Michy Batshuayi","Mikael Forssell","Mike Penders","Milan Lalkovic","Mohamed Salah","Moisés Caicedo","Muzzy Izzet","Mykhaylo Mudryk","N'Golo Kanté","Nathan","Nathan Aké","Nathaniel Chalobah","Neil Barrett","Neil Clement","Neil Shipperley","Neil Sullivan","Nemanja Matić","Nick Colgan","Niclas Heimann","Nicolas Anelka","Nicolas Jackson","Njitap Geremi","Noni Madueke","Nuno Morais","Ola Aina","Olivier Giroud","Omari Hutchinson","Omari Kellyman","Oriol Romeu","Oscar","Papy Djilobodji","Patrick Bamford","Patrick van Aanholt","Paul Furlong","Paulo Ferreira","Pedro","Pedro Neto","Petr Cech","Pierluigi Casiraghi","Pierre Issa","Pierre-Emerick Aubameyang","Radamel Falcao","Raheem Sterling","Ramires","Rati Aleksidze","Raúl Meireles","Reece James","Renato Veiga","Rhys Taylor","Ricardo Carvalho","Ricardo Quaresma","Rob Green","Robert Huth","Robert Sánchez","Robert Wolleaston","Roberto Di Matteo","Roger Freestone","Rohan Ince","Romelu Lukaku","Roméo Lavia","Ross Barkley","Ross Turnbull","Ruben Loftus-Cheek","Ruud Gullit","Ryan Bertrand","Salomon Kalou","Sam Hutchinson","Sam Parkin","Sam Walker","Samuel Eto'o","Samuele Dalla Bona","Saúl Ñíguez","Scott Minto","Scott Parker","Scott Sinclair","Sebastian Kneißl","Sergio Tejera","Shaun Cummings","Shaun Wright-Phillips","Slavisa Jokanovic","Slobodan Rajković","Steve Sidwell","Steven Watt","Stipe Perica","Tal Ben Haim","Tammy Abraham","Tariq Lamptey","Teddy Sharman-Lowe","Thiago Silva","Thibaut Courtois","Thorgan Hazard","Tiago Mendes","Tiemoué Bakayoko","Timo Werner","Tino Anjorin","Tino Livramento","Todd Kane","Tom Boyd","Tom Taiwo","Tomas Kalas","Tore André Flo","Tosin Adarabioyo","Trevoh Chalobah","Tyrique George","Ulises Dávila","Valerio Di Cesare","Victor Moses","Wallace Oliveira","Warren Cummings","Wayne Bridge","Wesley Fofana","William Gallas","Willian","Willy Caballero","Winston Bogarde","Yossi Benayoun","Yuriy Zhirkov","Yves Makabu-Makalambay","Álvaro Morata","Ângelo","Émerson Thome"],"rarity_weights":"6657755756754778655575767567267347565566777575556567557777785755476656555555567675677787667658676677666776665855556557776755567747556558535575555575556757557765877777565577665785677655675757645567677677656675565573747558755557563885785755555752775756674675665777755778656765775565554876468664438575655446555555763777677574535567643755576755665765","valid_player_ids":[1145504,224884,128198,5879,3152,3835,14000,811779,5379,15420,37579,790992,154274,196948,743600,3522,58205,170389,10430,178088,86202,154294,4360,571743,3182,7617,33873,386047,141563,612517,316125,128196,40436,463603,5580,131996,128194,12800,423744,9813,"custom:player:boudewijn-zenden-netherlands-midfield",36827,"custom:player:brian-laudrup-denmark-attack",746833,392768,42026,3151,3179,659459,3153,622380,8806,177862,7453,5940,315779,344381,4182,532,568177,114091,488362,107807,22228,186863,57500,3259,47082,222830,73491,13789,38629,52228,69784,48953,175578,1179146,787232,46741,173859,8564,1082850,40205,334526,4006,"custom:player:didier-deschamps-france-midfield",3924,44779,655006,465555,258889,670717,3150,50202,442531,3176,181778,559328,648195,1056993,392771,96754,983989,7767,303254,585323,21725,"custom:player:florent-malouda-france-attack",59783,3163,5314,8056,656316,3167,27511,74297,141573,"custom:player:george-weah-liberia-attack",1138758,3177,3881,39153,3157,33333,3361,82130,217111,3410,13886,485585,3879,245805,40613,50379,96806,401173,316551,128898,141562,40049,670882,10373,88721,102755,3137,177533,3175,39929,15581,3171,3876,30739,27004,3160,4014,31774,102017,904802,1004708,128905,462250,626724,91970,44068,3143,"custom:player:juliano-belletti-brazil-defender",93311,216569,3567,129555,309400,93128,1052439,281404,131708,192279,88755,26168,4489,475188,157509,23914,45558,4088,711999,614258,198589,670858,40612,610849,45121,490606,176485,3438,344596,620322,910905,"custom:player:maniche-portugal-midfield",284857,938158,392757,3154,465955,4294,16810,147034,112515,116648,3158,205938,3164,3249,3357,129557,346483,60220,51471,1010854,245893,63,5588,157490,38100,16665,547773,179184,3127,834397,91887,148455,687626,3123,537860,225083,294798,177476,128900,9205,3789,13801,4045,74683,12690,48516,3226,776890,3374,503987,17350,236490,82442,741238,926135,66100,85314,136610,183334,52119,13726,9832,65278,487465,5658,102485,28950,58864,39152,134425,54170,25055,13168,472423,805714,45560,9828,4188,11680,2998,403151,3174,103679,176800,141568,96341,628451,131978,29159,202886,"custom:player:ruud-gullit-netherlands-midfield",40611,7971,40617,3783,129558,4257,4291,148928,3884,3785,31552,2902,38817,40614,3467,79065,35934,13427,31719,245072,20714,331726,504148,731466,29241,108390,102226,8538,182618,170527,433181,503981,154287,101132,45594,148657,3081,258878,346314,936874,108820,3159,59866,181779,10223,3682,475411,3156,52769,19948,3155,7858,16760,6168,128223,743598,3643]},{"step_number":2,"new_constraint":"Played for AS Monaco","club":"AS Monaco","active_constraints":["Played for Chelsea","Played for AS Monaco"],"active_clubs":["Chelsea","AS Monaco"],"valid_players":["Axel Disasi","Benoît Badiashile","Cesc Fàbregas","Christian Panucci","Denis Zakaria","Eiður Guðjohnsen","George Weah","Malang Sarr","Mario Pašalić","Pierre-Emerick Aubameyang","Radamel Falcao","Ricardo Carvalho","Tiemoué Bakayoko"],"rarity_weights":"7788888778887","valid_player_ids":[386047,463603,8806,5940,334526,3176,"custom:player:george-weah-liberia-attack",344596,205938,58864,39152,9828,182618]},{"step_number":3,"new_constraint":"Played for AC Milan","club":"AC Milan","active_constraints":["Played for Chelsea","Played for AS Monaco","Played for AC Milan"],"active_clubs":["Chelsea","AS Monaco","AC Milan"],"valid_players":["Christian Panucci","George Weah","Mario Pašalić","Pierre-Emerick Aubameyang","Tiemoué Bakayoko"],"rarity_weights":"88788","valid_player_ids":[5940,"custom:player:george-weah-liberia-attack",205938,58864,182618]},{"step_number":4,"new_constraint":"Played for Barcelona","club":"Barcelona","active_constraints":["Played for Chelsea","Played for AS Monaco","Played for AC Milan","Played for Barcelona"],"active_clubs":["Chelsea","AS Monaco","AC Milan","Barcelona"],"valid_players":["Pierre-Emerick Aubameyang"],"rarity_weights":"9","valid_player_ids":[58864]}]};
         const GAME_NOTE = "Transfer and career data updated to June 2026.";
-        const PUZZLE_NUMBER    = 102;
-        const PUZZLE_ID        = 102;
+        const PUZZLE_NUMBER    = 103;
+        const PUZZLE_ID        = 103;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 3;
@@ -916,7 +916,7 @@ Player Chain League Editions
         
         
     </script>
-<script defer src="../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../games/engines/player_chain.min.js?v=77"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../games/engines/player_chain.min.js?v=78"></script>
 </body>
 </html>

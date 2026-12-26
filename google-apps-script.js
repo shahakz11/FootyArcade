@@ -6294,6 +6294,13 @@ const VAR_NATIONALITY_MAP_ = (() => {
 })();
 // END GENERATED: VAR_NATIONALITY_MAP_
 
+const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
+  atletico: true,
+  inter: true,
+  sporting: true,
+  athletic: true,
+};
+
 /**
  * Canonicalizes a club name using exact alias lookup before affix stripping so
  * distinct homonyms (e.g. FC Barcelona vs Barcelona SC, AC Milan vs Inter Milan)
@@ -6314,6 +6321,15 @@ function canonicalVarClub_(clubName) {
     )
     .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
     .trim();
+  if (
+    stripped &&
+    stripped !== norm &&
+    VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_[stripped] &&
+    VAR_CLUB_ALIASES_[stripped] &&
+    VAR_CLUB_ALIASES_[stripped] !== stripped
+  ) {
+    return norm;
+  }
   if (VAR_CLUB_ALIASES_[stripped]) return VAR_CLUB_ALIASES_[stripped];
   return stripped || norm;
 }
@@ -6590,17 +6606,79 @@ function isProductionOutreachPayload_(payload) {
   return true;
 }
 
+const SERIAL_DATE_TZ_FORMATTERS_ = {};
+
+function getSerialDateTzFormatter_(timeZone) {
+  if (Object.prototype.hasOwnProperty.call(SERIAL_DATE_TZ_FORMATTERS_, timeZone)) {
+    return SERIAL_DATE_TZ_FORMATTERS_[timeZone];
+  }
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = formatter;
+    return formatter;
+  } catch (_) {
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = null;
+    return null;
+  }
+}
+
+function getTimeZoneOffsetMs_(utcMs, formatter) {
+  const parts = formatter.formatToParts(new Date(utcMs));
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === 'year') year = parseInt(p.value, 10);
+    else if (p.type === 'month') month = parseInt(p.value, 10);
+    else if (p.type === 'day') day = parseInt(p.value, 10);
+    else if (p.type === 'hour') hour = parseInt(p.value, 10) % 24;
+    else if (p.type === 'minute') minute = parseInt(p.value, 10);
+    else if (p.type === 'second') second = parseInt(p.value, 10);
+  }
+  const msRemainder = ((utcMs % 1000) + 1000) % 1000;
+  const utcWholeSecMs = utcMs - msRemainder;
+  const localAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  return localAsUtcMs - utcWholeSecMs;
+}
+
 /**
  * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
  * into an ISO-8601 UTC timestamp string.
+ * Numeric Sheets serial dates represent wall-clock time in the spreadsheet timezone.
  */
-function toIsoTimestampCellString_(val) {
+function toIsoTimestampCellString_(val, timeZone) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
   }
   if (typeof val === 'number') {
     if (!Number.isFinite(val) || val <= 0) return '';
-    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    const wallMs = Math.round((val - 25569) * 86400000);
+    if (!Number.isFinite(wallMs)) return '';
+    const tz = String(timeZone || getSpreadsheetTimeZoneSafe_() || 'UTC').trim() || 'UTC';
+    let utcMs = wallMs;
+    if (tz !== 'UTC' && tz !== 'Etc/UTC' && tz !== 'GMT' && typeof Intl !== 'undefined') {
+      const formatter = getSerialDateTzFormatter_(tz);
+      if (formatter) {
+        const offset1 = getTimeZoneOffsetMs_(wallMs, formatter);
+        const guess1 = wallMs - offset1;
+        const offset2 = getTimeZoneOffsetMs_(guess1, formatter);
+        utcMs = wallMs - offset2;
+      }
+    }
+    const serialDate = new Date(utcMs);
     if (!isNaN(serialDate.getTime())) {
       return serialDate.toISOString();
     }
@@ -6927,6 +7005,7 @@ function isValidOutreachAttributionRollup_(value) {
  */
 function computeOutreachAttributionRollup(doc) {
   const spreadsheet = doc || getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(spreadsheet);
   const generatedAt = new Date().toISOString();
   const partnerMap = {};
   const segmentMap = {};
@@ -7003,7 +7082,8 @@ function computeOutreachAttributionRollup(doc) {
       if (landings <= 0) continue;
 
       const ts =
-        toIsoTimestampCellString_(row[updatedIdx]) || toIsoTimestampCellString_(row[dateIdx]);
+        toIsoTimestampCellString_(row[updatedIdx], sheetTz) ||
+        toIsoTimestampCellString_(row[dateIdx], sheetTz);
 
       const partner = ensurePartner(source);
       partner.cookieless_landings += landings;
@@ -7091,7 +7171,7 @@ function computeOutreachAttributionRollup(doc) {
 
         const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
         const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
-        const ts = toIsoTimestampCellString_(tsCol[i]);
+        const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
 
         const partner = ensurePartner(source);
         partner[metricField] += 1;
@@ -9902,13 +9982,39 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   ]);
   invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
 
-  return jsonResponse_({
+  const rawSnapshotPeriod =
+    payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
+      ? String(payload.includeSnapshotPeriod).trim().toLowerCase()
+      : '';
+  const responsePayload = {
     status: 'success',
     utcDate: todayUtc,
     nickname: nickname,
     upserted: upsertedCount,
     entries: normalizedEntries,
-  });
+  };
+  if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
+    try {
+      const fullSnapshot = buildDailyLeaderboardSnapshot_(rawSnapshotPeriod, todayUtc);
+      const cachedSnapshot = cacheDailyLeaderboardSnapshot_(
+        rawSnapshotPeriod,
+        todayUtc,
+        fullSnapshot
+      );
+      responsePayload.snapshot = formatDailyLeaderboardResponse_(
+        cachedSnapshot,
+        participantId,
+        rawSnapshotPeriod,
+        todayUtc,
+        false,
+        fullSnapshot
+      );
+    } catch (err) {
+      console.error('Daily leaderboard submit snapshot build failed:', err);
+    }
+  }
+
+  return jsonResponse_(responsePayload);
 }
 
 function normalizeSheetDateString_(raw, timeZone) {
@@ -10104,55 +10210,14 @@ function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
   return cachedPayload;
 }
 
-function handleGetDailyLeaderboard_(params) {
-  const rawPeriod =
-    params && params.period !== undefined && params.period !== null
-      ? String(params.period).trim().toLowerCase()
-      : 'daily';
-  const period = rawPeriod || 'daily';
-  if (period !== 'daily' && period !== 'weekly') {
-    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
-  }
-
-  const participantId =
-    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
-
-  const rawLeagueCode =
-    params && params.leagueCode !== undefined && params.leagueCode !== null
-      ? params.leagueCode
-      : params && params.league !== undefined && params.league !== null
-        ? params.league
-        : '';
-  const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
-
-  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
-  if (!rl.allowed) {
-    return buildOpenChallengeRateLimitResponse_(rl);
-  }
-
-  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
-
-  if (hasLeagueParam) {
-    const leagueCode = normalizePrivateLeagueCode_(rawLeagueCode);
-    if (!leagueCode) {
-      return jsonResponse_({
-        status: 'error',
-        code: 'invalid_league_code',
-        message: 'Invalid league code (must be 6 alphanumeric characters)',
-      });
-    }
-    return handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc);
-  }
-  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
-  let cachedSnapshot = safeCacheGetJson_(cacheKey);
-  let fullSnapshot = null;
-  let fromCache = true;
-  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
-    fromCache = false;
-    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
-    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
-  }
-
+function formatDailyLeaderboardResponse_(
+  cachedSnapshot,
+  participantId,
+  period,
+  todayUtc,
+  fromCache,
+  fullSnapshot
+) {
   const topEntries = [];
   let me = null;
   for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
@@ -10231,7 +10296,7 @@ function handleGetDailyLeaderboard_(params) {
     }
   }
 
-  return jsonResponse_({
+  return {
     status: 'success',
     period: cachedSnapshot.period,
     utcDate: cachedSnapshot.utcDate,
@@ -10242,7 +10307,68 @@ function handleGetDailyLeaderboard_(params) {
     cached: fromCache,
     entries: topEntries,
     me: me,
-  });
+  };
+}
+
+function handleGetDailyLeaderboard_(params) {
+  const rawPeriod =
+    params && params.period !== undefined && params.period !== null
+      ? String(params.period).trim().toLowerCase()
+      : 'daily';
+  const period = rawPeriod || 'daily';
+  if (period !== 'daily' && period !== 'weekly') {
+    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
+  }
+
+  const participantId =
+    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
+
+  const rawLeagueCode =
+    params && params.leagueCode !== undefined && params.leagueCode !== null
+      ? params.leagueCode
+      : params && params.league !== undefined && params.league !== null
+        ? params.league
+        : '';
+  const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
+
+  if (hasLeagueParam) {
+    const leagueCode = normalizePrivateLeagueCode_(rawLeagueCode);
+    if (!leagueCode) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'invalid_league_code',
+        message: 'Invalid league code (must be 6 alphanumeric characters)',
+      });
+    }
+    return handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc);
+  }
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  let cachedSnapshot = safeCacheGetJson_(cacheKey);
+  let fullSnapshot = null;
+  let fromCache = true;
+  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
+    fromCache = false;
+    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
+  }
+
+  return jsonResponse_(
+    formatDailyLeaderboardResponse_(
+      cachedSnapshot,
+      participantId,
+      period,
+      todayUtc,
+      fromCache,
+      fullSnapshot
+    )
+  );
 }
 
 /**
@@ -10390,14 +10516,26 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
 function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
   if (!participantId || !safeCacheGetJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY)) return;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
-    if (!membersSheet || membersSheet.getLastRow() < 2) return;
-    const data = membersSheet.getDataRange().getValues();
+    let rows = null;
+    const spreadsheetId = getPersistedSpreadsheetId_();
+    if (spreadsheetId && hasSheetsValuesMethod_('get')) {
+      const resp = Sheets.Spreadsheets.Values.get(
+        spreadsheetId,
+        "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:E"
+      );
+      rows = resp && Array.isArray(resp.values) ? resp.values : [];
+    } else {
+      const doc = getActiveSpreadsheetAndPersistId_();
+      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (!membersSheet || membersSheet.getLastRow() < 2) return;
+      const data = membersSheet.getDataRange().getValues();
+      rows = data.slice(1);
+    }
     const keys = [];
     const seen = new Set();
-    for (let i = 1; i < data.length; i++) {
-      const row = data[i];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length < 5) continue;
       const pid = String(unquoteSheetCell_(row[1]) || '').trim();
       const status = String(unquoteSheetCell_(row[4]) || '')
         .trim()

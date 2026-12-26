@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=77"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=77"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-2MJU5JAR.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-PVLWC2CU.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=77",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3d07297f52bc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3d07297f52bc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -256,7 +256,7 @@
           "name": "How are Champions League winner badges verified on honour squares?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like Played for Juventus plus Played for Benfica accurately recognize every verified medalist."
+            "text": "Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like Played for Chelsea plus Played for Rangers accurately recognize every verified medalist."
           }
         }
       ]
@@ -494,6 +494,18 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">Luis Suárez, Ryan Gravenberch, Jari Litmanen, Ryan Babel, Jordan Henderson, Christian Poulsen, Vitezslav Jaros</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Feyenoord</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, Dirk Kuyt, Jerzy Dudek, Nuri Sahin, Georginio Wijnaldum, Brad Jones, João Carlos Teixeira</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Feyenoord</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, Ruud Gullit, Salomon Kalou, Khalid Boulahrouz, Ed de Goey</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Newcastle United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -512,10 +524,22 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">Bernardo Silva, Rúben Dias, Ederson, João Cancelo, Nicolás Otamendi, Javi García, Nolito, Issa Kaboré, Geovanni</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Feyenoord</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, John Guidetti, Omar Elabdellaoui, Philippe Sandler</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Sporting CP</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">9</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Sebastián Coates, Carlos Bueno, Lazar Markovic, Alberto Aquilani, Florent Sinama-Pongolle, Emiliano Insúa, Tiago Ilori, Marcelo Meli, Luis Aguiar</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Barcelona</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Feyenoord</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Johan Cruyff, Giovanni van Bronckhorst, Ronald Koeman, Henrik Larsson</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
@@ -572,6 +596,12 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">İlkay Gündoğan, Gheorghe Hagi, Frank de Boer, Arda Turan, Yusuf Demir, Giovani dos Santos, Iñaki Peña</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for PSV Eindhoven</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Boudewijn Zenden, Cody Gakpo, Georginio Wijnaldum, Jan Kromkamp</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Porto</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
@@ -625,6 +655,12 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ángel Di María, João Cancelo, Enzo Barrenechea, Fabrizio Miccoli, Gabriel Pires, Tiago Mendes</td>
                             </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Rangers</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brian Laudrup, John Spencer, Billy Dodds, Tore André Flo</td>
+                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -636,8 +672,8 @@ Review all matching players and their verified career credentials above.
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Broadest Champions League overlap: &#x27;Played for Real Madrid&#x27; + &#x27;Played for Barcelona&#x27; unlocks 10 verified players (e.g., Ronaldo, Luis Figo).</li>
                         <li class="leading-relaxed">Tightest Champions League intersection: &#x27;Played for Sevilla&#x27; + &#x27;Played for Chelsea&#x27; yields 4 valid answers (Saúl Ñíguez, César Azpilicueta).</li>
-                        <li class="leading-relaxed">Most recurring Champions League criteria: &#x27;Played for Liverpool&#x27; (15 grids) and &#x27;Played for Real Madrid&#x27; (13).</li>
-                        <li class="leading-relaxed">Champions League grid depth: 70 verified prompts spanning 370 distinct players.</li>
+                        <li class="leading-relaxed">Most recurring Champions League criteria: &#x27;Played for Liverpool&#x27; (16 grids) and &#x27;Played for Manchester City&#x27; (13).</li>
+                        <li class="leading-relaxed">Champions League grid depth: 70 verified prompts spanning 365 distinct players.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -740,7 +776,7 @@ Review all matching players and their verified career credentials above.
                             <span>How are Champions League winner badges verified on honour squares?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like Played for Juventus plus Played for Benfica accurately recognize every verified medalist.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like Played for Chelsea plus Played for Rangers accurately recognize every verified medalist.</p>
                     </details>
                 </div>
             </section>
@@ -1180,10 +1216,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=77"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=77"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=77"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=77"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=78"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Data updated to June 2026.";
@@ -1193,7 +1229,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../../../games/engines/this_and_that.min.js?v=77"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../games/engines/this_and_that.min.js?v=78"></script>
 </body>
 </html>

@@ -306,6 +306,116 @@ def has_pipeline_failures(results):
     return False
 
 
+OUTCOME_SUCCESS_STATUSES = frozenset(
+    {"Live Now", "Scheduled", "Already Uploaded", "Inbox Draft", "Processing"}
+)
+OUTCOME_DRY_RUN_STATUSES = frozenset({"Dry Run", "Rendered (Dry Run)", "Preview Generated"})
+
+
+def _normalize_platform_outcome(raw_statuses, unexpected_error=None):
+    """Normalizes a list of raw status strings for one platform into a non-secret summary dict."""
+    if unexpected_error is not None:
+        return {
+            "status": "failed",
+            "raw_status": "Unexpected Error",
+            "classification": "render_failure",
+        }
+
+    cleaned = [str(s).strip() for s in raw_statuses if s is not None and str(s).strip()]
+    for status in cleaned:
+        if status in FAILURE_STATUSES:
+            entry = {"status": "failed", "raw_status": status}
+            category = classify_failure_status(status)
+            if category:
+                entry["classification"] = category
+            return entry
+
+    for status in cleaned:
+        if status in OUTCOME_SUCCESS_STATUSES or status.startswith("Queued"):
+            return {"status": "completed", "raw_status": status}
+
+    for status in cleaned:
+        if status in OUTCOME_DRY_RUN_STATUSES:
+            return {"status": "dry_run", "raw_status": status}
+
+    fallback_raw = cleaned[0] if cleaned else "Skipped"
+    return {"status": "skipped", "raw_status": fallback_raw}
+
+
+def build_platform_outcome_summary(
+    results,
+    *,
+    mode="",
+    selected_game="",
+    lang="en",
+    dry_run=False,
+    unexpected_error=None,
+):
+    """
+    Builds a strictly non-secret per-platform outcome summary dict for CI slot ledger recording.
+    Never includes tokens, cookies, credentials, raw URLs, or exception payloads.
+    """
+    platform_keys = (
+        ("youtube", "yt_status"),
+        ("instagram", "ig_status"),
+        ("tiktok", "tt_status"),
+    )
+    platforms = {}
+    for platform_name, status_key in platform_keys:
+        raw_statuses = [
+            item.get(status_key)
+            for item in (results or [])
+            if isinstance(item, dict) and status_key in item
+        ]
+        platforms[platform_name] = _normalize_platform_outcome(
+            raw_statuses, unexpected_error=unexpected_error
+        )
+
+    has_failures = unexpected_error is not None or has_pipeline_failures(results)
+    summary = {
+        "mode": str(mode or "auto").strip().lower() or "auto",
+        "lang": str(lang or "en").strip().lower() or "en",
+        "dry_run": bool(dry_run),
+        "has_failures": bool(has_failures),
+        "recorded_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "platforms": platforms,
+    }
+    if selected_game:
+        summary["game"] = str(selected_game).strip()
+    return summary
+
+
+def write_platform_outcome_json(
+    outcome_path,
+    results,
+    *,
+    mode="",
+    selected_game="",
+    lang="en",
+    dry_run=False,
+    unexpected_error=None,
+):
+    """Writes the sanitized per-platform outcome summary to outcome_path when provided."""
+    if not outcome_path or not str(outcome_path).strip():
+        return None
+    target_path = str(outcome_path).strip()
+    summary = build_platform_outcome_summary(
+        results,
+        mode=mode,
+        selected_game=selected_game,
+        lang=lang,
+        dry_run=dry_run,
+        unexpected_error=unexpected_error,
+    )
+    parent_dir = os.path.dirname(os.path.abspath(target_path))
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    with open(target_path, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+    return summary
+
+
 def decorate_matchday_metadata(
     game_id,
     target_name="",
@@ -736,6 +846,7 @@ async def process_all_games(
 
     # 4. Verify TikTok identity
     tt_username = None
+    tt_open_id = None
     tt_auth_error = None
     if not no_tiktok and check_tt_connection:
         tt_config_path = os.path.join(BASE_DIR, "private", "tiktok_config.json")
@@ -751,9 +862,10 @@ async def process_all_games(
                     tt_auth_error = "TikTok preflight returned empty account info"
                     print(f"⚠️ TikTok auth warning: {tt_auth_error}")
                 else:
-                    tt_username = tt_info.get("username", "unknown")
+                    tt_username = tt_info.get("username") or None
+                    tt_open_id = tt_info.get("open_id") or None
                     print(
-                        f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})"
+                        f"🎵 TikTok Account: \033[1;32m@{tt_username or 'unknown'}\033[0m ({tt_info.get('display_name', '')})"
                     )
             except Exception as e:
                 tt_auth_error = str(e)
@@ -1644,7 +1756,13 @@ async def process_all_games(
                             use_trending_audio=False,
                         )
                         mark_ig_as_posted(
-                            game_id, today_str, permalink, ig_media_id, lang=norm_lang
+                            game_id,
+                            today_str,
+                            permalink,
+                            ig_media_id,
+                            lang=norm_lang,
+                            account_handle=ig_username,
+                            account_id=ig_id,
                         )
                         ig_status = "Live Now"
                         ig_url = permalink
@@ -1733,6 +1851,8 @@ async def process_all_games(
                             target_name=target_name,
                             post_data=tt_res,
                             lang=norm_lang,
+                            account_handle=tt_username,
+                            account_id=tt_open_id,
                         )
                     raw_tt_status = tt_res.get("status", "") if isinstance(tt_res, dict) else ""
                     if raw_tt_status == "SEND_TO_USER_INBOX":
@@ -1959,6 +2079,12 @@ def main():
         action="store_true",
         help="Generate and publish H2H Carousel only (skips video shorts)",
     )
+    parser.add_argument(
+        "--outcome-json",
+        type=str,
+        default="",
+        help="Optional path to write a sanitized JSON summary of per-platform outcomes",
+    )
 
     args = parser.parse_args()
 
@@ -2021,6 +2147,15 @@ def main():
             )
         )
     except Exception as exc:
+        write_platform_outcome_json(
+            args.outcome_json,
+            results=[],
+            mode=mode,
+            selected_game=selected_game,
+            lang=args.lang,
+            dry_run=args.dry_run,
+            unexpected_error=exc,
+        )
         write_step_summary(
             results=[],
             mode=mode,
@@ -2029,6 +2164,15 @@ def main():
             unexpected_error=exc,
         )
         raise
+
+    write_platform_outcome_json(
+        args.outcome_json,
+        results=results,
+        mode=mode,
+        selected_game=selected_game,
+        lang=args.lang,
+        dry_run=args.dry_run,
+    )
 
     if has_pipeline_failures(results):
         write_step_summary(

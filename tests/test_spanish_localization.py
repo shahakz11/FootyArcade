@@ -2599,6 +2599,125 @@ class TestSpanishLocalization(unittest.TestCase):
                 f"es/trivia/index.html leaked untranslated English match-round pattern {pat!r}",
             )
 
+    def test_spanish_league_mode_pages_no_english_bleed_in_tables_and_faqs(self):
+        """Scan all 91 es/ligas/**/*.html files (visible HTML + FAQPage/Quiz JSON-LD) for untranslated English leaks."""
+        import glob as glob_mod
+
+        from scripts.i18n_es import NATIONALITIES_ES, POSITIONS_ES
+        from scripts.league_mode_expansion_data import (
+            _STAT_KEY_LABELS_EN,
+            _STAT_KEY_LABELS_ES,
+        )
+
+        # 1. Fail fast if any more_or_less league pack introduces an unmapped stat_key
+        pack_stat_keys: set[str] = set()
+        for pack_path in glob_mod.glob(
+            os.path.join(self.root_dir, "games", "league-packs", "*", "more_or_less", "c*.json")
+        ):
+            with open(pack_path, encoding="utf-8") as fh:
+                payload = json.load(fh)
+            puzzles = payload.get("puzzles", payload) if isinstance(payload, dict) else payload
+            for item in puzzles:
+                for step in item.get("data", {}).get("chain") or []:
+                    sk = step.get("stat_key")
+                    if sk:
+                        pack_stat_keys.add(sk)
+        self.assertTrue(pack_stat_keys, "Expected stat_keys in more_or_less league packs")
+        missing_es = sorted(pack_stat_keys - set(_STAT_KEY_LABELS_ES.keys()))
+        missing_en = sorted(pack_stat_keys - set(_STAT_KEY_LABELS_EN.keys()))
+        self.assertEqual(
+            missing_es,
+            [],
+            f"more_or_less stat_keys missing from _STAT_KEY_LABELS_ES: {missing_es}",
+        )
+        self.assertEqual(
+            missing_en,
+            [],
+            f"more_or_less stat_keys missing from _STAT_KEY_LABELS_EN: {missing_en}",
+        )
+
+        # 2. Scan all 91 compiled es/ligas/**/*.html files
+        ligas_glob = os.path.join(self.root_dir, "es", "ligas", "**", "*.html")
+        es_ligas_files = sorted(glob_mod.glob(ligas_glob, recursive=True))
+        self.assertGreaterEqual(
+            len(es_ligas_files),
+            91,
+            f"Expected at least 91 compiled es/ligas HTML pages, found {len(es_ligas_files)}",
+        )
+
+        # Ambiguous proper-noun tokens that legitimately appear in club names (AS Monaco)
+        # or player first names (Jordan Henderson / Jordan Pickford).
+        ambiguous_proper_nouns = {"Monaco", "Jordan"}
+        english_nationalities = sorted(
+            k
+            for k, v in NATIONALITIES_ES.items()
+            if k != v and len(k) > 3 and k not in ambiguous_proper_nouns
+        )
+        english_positions = sorted(k for k, v in POSITIONS_ES.items() if k != v)
+        english_stat_labels = sorted(_STAT_KEY_LABELS_EN.values())
+        english_anyone_but_phrases = [
+            "Played for BOTH",
+            "who played for",
+            "career goals",
+            "peak market value",
+            "peak ≥",
+        ]
+        english_misc_phrases = ["FIFA World Cup"]
+
+        all_forbidden = (
+            [("stat_label", s) for s in english_stat_labels]
+            + [("anyone_but", s) for s in english_anyone_but_phrases]
+            + [("competition", s) for s in english_misc_phrases]
+            + [("position", s) for s in english_positions]
+            + [("nationality", s) for s in english_nationalities]
+        )
+        compiled_patterns = [
+            (
+                cat,
+                term,
+                re.compile(r"(?<![A-Za-zÀ-ÿ])" + re.escape(term) + r"(?![A-Za-zÀ-ÿ])"),
+            )
+            for cat, term in all_forbidden
+        ]
+
+        leaks: list[str] = []
+        jsonld_re = re.compile(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.S)
+        tag_re = re.compile(r"<[^>]+>")
+
+        for path in es_ligas_files:
+            with open(path, encoding="utf-8") as fh:
+                html_doc = fh.read()
+            non_script = "".join(fetch_daily._split_script_segments(html_doc)[0::2])
+            visible_text = tag_re.sub(" ", non_script)
+
+            ld_chunks: list[str] = []
+            for raw_ld in jsonld_re.findall(html_doc):
+                try:
+                    parsed = json.loads(raw_ld)
+                except json.JSONDecodeError:
+                    continue
+                nodes = (
+                    parsed.get("@graph", [parsed])
+                    if isinstance(parsed, dict)
+                    else (parsed if isinstance(parsed, list) else [])
+                )
+                for node in nodes:
+                    if isinstance(node, dict) and node.get("@type") in ("FAQPage", "Quiz"):
+                        ld_chunks.append(json.dumps(node, ensure_ascii=False))
+
+            combined = visible_text + "\n" + "\n".join(ld_chunks)
+            rel = os.path.relpath(path, self.root_dir)
+            for cat, term, pat in compiled_patterns:
+                if pat.search(combined):
+                    leaks.append(f"{rel} [{cat}]: {term!r}")
+
+        self.assertEqual(
+            leaks,
+            [],
+            f"Found untranslated English leaks in es/ligas/ pages ({len(leaks)} total):\n"
+            + "\n".join(leaks[:30]),
+        )
+
     def test_top_scorers_mobile_goal_label_localized_without_hardcoded_english(self):
         """Verify Top Scorers mobile goal suffix uses FootyI18n.tr('top_scorers_mob_goals') and renders Spanish 'goles'."""
         engine_path = os.path.join(self.root_dir, "src", "engines", "top_scorers.js")

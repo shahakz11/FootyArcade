@@ -1,3 +1,28 @@
+/* ── WhatsApp Share Theme Tokens ── */
+:root {
+  --fa-whatsapp-bg: #15803d;
+  --fa-whatsapp-rgb: 21, 128, 61;
+  --fa-whatsapp-text: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  --fa-whatsapp-bg: #10b981;
+  --fa-whatsapp-rgb: 16, 185, 129;
+  --fa-whatsapp-text: #020617;
+}
+
+:root[data-contrast='high'] {
+  --fa-whatsapp-bg: #075985;
+  --fa-whatsapp-rgb: 7, 89, 133;
+  --fa-whatsapp-text: #ffffff;
+}
+
+:root[data-theme='dark'][data-contrast='high'] {
+  --fa-whatsapp-bg: #85c0f9;
+  --fa-whatsapp-rgb: 133, 192, 249;
+  --fa-whatsapp-text: #0b0d0e;
+}
+
 /* ── End-Game Result Modal: Daily Progress, Next-Game CTA, Share & Manual Copy (Deferred) ── */
 .fa-modal-action-zone {
   width: 100%;
@@ -73,7 +98,7 @@
   border-radius: 9999px;
   border: 1px solid rgba(var(--fa-correct-rgb), 0.5);
   background: rgba(var(--fa-correct-rgb), 0.12);
-  color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
   font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;

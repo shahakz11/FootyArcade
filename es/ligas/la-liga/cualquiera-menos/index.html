@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=77"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=77"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-2MJU5JAR.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-PVLWC2CU.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=77",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=7174236e6c15",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=7174236e6c15",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 255, 102, 153;
@@ -167,7 +167,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-anyone_but-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -233,7 +233,7 @@
           "name": "¿Cómo funcionan las 3 listas de Cualquiera Menos de LaLiga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada reto entre los 80 de la Primera División española veta a un referente —como Isco (Played for BOTH Real Madrid & Sevilla, 17 opciones) o Javier Saviola— y acepta cualquier alternativa válida."
+            "text": "Cada reto entre los 80 de la Primera División española veta a un referente —como Isco (Jugó tanto en Real Madrid como en Sevilla, 17 opciones) o Javier Saviola— y acepta cualquier alternativa válida."
           }
         },
         {
@@ -393,6 +393,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
 <section id="tables-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
 </section>
 
+<section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
 <!-- GEO:ARTICLE_START -->
             <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
@@ -428,121 +429,121 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Isco</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Real Madrid &amp; Sevilla</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Real Madrid como en Sevilla</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">17</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Javier Saviola</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Sevilla</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Barcelona como en Sevilla</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">19</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Antoine Griezmann</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atletico Madrid &amp; Barcelona</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atletico Madrid como en Barcelona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">João Félix</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Portuguese who played for Barcelona</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugués que jugó en Barcelona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">10</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Luis Suárez</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atletico Madrid &amp; Barcelona</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atletico Madrid como en Barcelona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Arda Turan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atletico Madrid &amp; Galatasaray</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atletico Madrid como en Galatasaray</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sergio Agüero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atletico Madrid &amp; Barcelona</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atletico Madrid como en Barcelona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Clément Lenglet</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">French who played for Aston Villa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francés que jugó en Aston Villa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">13</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">José Antonio Reyes</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spanish who played for Benfica</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Español que jugó en Benfica</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Theo Hernández</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">French who played for Real Madrid</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francés que jugó en Real Madrid</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">13</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Dani Alves</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazilian who played for Paris Saint-Germain</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasileño que jugó en Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">17</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Villa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Valencia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Barcelona como en Valencia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">20</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chicharito</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Manchester United &amp; West Ham United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Manchester United como en West Ham United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">14</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Iván Zamorano</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Inter &amp; Real Madrid</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Inter como en Real Madrid</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">16</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Romário</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazilian who played for Valencia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasileño que jugó en Valencia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Andoni Zubizarreta</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Valencia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Barcelona como en Valencia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">20</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Diego Maradona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentinian who played for Napoli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentino que jugó en Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">17</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Claudio Bravo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Real Betis</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Barcelona como en Real Betis</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">17</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Dani Ceballos</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Arsenal &amp; Real Betis</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Arsenal como en Real Betis</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Diego Forlán</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atletico Madrid &amp; Villarreal</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atletico Madrid como en Villarreal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">16</td>
                             </tr>
                             </tbody>
@@ -555,7 +556,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Volumen verificado en LaLiga: 80 tableros con 240 listas de exclusión.</li>
-                        <li class="leading-relaxed">Lista más amplia en LaLiga: 25 respuestas válidas en «Played for Fenerbahce (peak market value ≥ €50M)» (sin Mesut Özil).</li>
+                        <li class="leading-relaxed">Lista más amplia en LaLiga: 25 respuestas válidas en «Jugó en Fenerbahce (valor de mercado máx. ≥ €50M)» (sin Mesut Özil).</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -637,7 +638,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                             <span>¿Cómo funcionan las 3 listas de Cualquiera Menos de LaLiga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada reto entre los 80 de la Primera División española veta a un referente —como Isco (Played for BOTH Real Madrid &amp; Sevilla, 17 opciones) o Javier Saviola— y acepta cualquier alternativa válida.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada reto entre los 80 de la Primera División española veta a un referente —como Isco (Jugó tanto en Real Madrid como en Sevilla, 17 opciones) o Javier Saviola— y acepta cualquier alternativa válida.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -663,70 +664,13 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
+
+
+</section>
 </main>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-</button>
-<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
-<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
-<p><strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!</p>
-<p><strong class="text-white font-title">2. 3 Tablas de Criterios:</strong> Cada tabla representa un hito de carrera, combinación de clubes o goles. Nombra a otros jugadores que cumplan con cada tabla.</p>
-<p><strong class="text-white font-title">3. Aciertos Múltiples:</strong> ¡Un jugador que coincida con varias tablas completará casillas en todas ellas con un solo intento!</p>
-<p><strong class="text-white font-title">4. Vidas y VAR:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida (adivinar a la estrella excluida te avisará sin restar vidas). ¿Crees que un intento rechazado es válido? ¡Apela con el VAR!</p>
-<p><strong class="text-white font-title">5. Objetivo:</strong> ¡Completa tantas casillas como puedas antes de quedarte sin vidas!</p>
-
-</div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
-</div>
-</div>
-
-<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
-<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
-</button>
-<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div class="space-y-1 sm:space-y-2">
-<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡PUZZLE COMPLETADO!</h2>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
-</div>
-
-<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Aciertos</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
-<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-</div>
-</div>
-
-<div id="bit-wrapper" class="hidden space-y-2">
-<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
-<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
-</div>
-
-<div class="flex gap-3 pt-1">
-<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
-<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
-</div>
-</div>
-</div>
-
-<section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
-
-
-
-<div id="fa-game-suggestions" data-current-game="anyone_but">
+    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="Más desafíos diarios">
+        <div id="fa-game-suggestions" data-current-game="anyone_but">
 <!-- GEO:SUGGESTIONS_START -->
 <section class="fa-suggestions-wrapper">
 <div class="fa-suggestions-header">
@@ -882,7 +826,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
 </section>
 <!-- GEO:SUGGESTIONS_END -->
 </div>
-</section>
+    </aside>
 
 <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
 <div class="flex items-center justify-center gap-4 text-on-surface-variant">
@@ -1077,10 +1021,67 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=77"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=77"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=77"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=77"></script>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+</button>
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
+<p><strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!</p>
+<p><strong class="text-white font-title">2. 3 Tablas de Criterios:</strong> Cada tabla representa un hito de carrera, combinación de clubes o goles. Nombra a otros jugadores que cumplan con cada tabla.</p>
+<p><strong class="text-white font-title">3. Aciertos Múltiples:</strong> ¡Un jugador que coincida con varias tablas completará casillas en todas ellas con un solo intento!</p>
+<p><strong class="text-white font-title">4. Vidas y VAR:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida (adivinar a la estrella excluida te avisará sin restar vidas). ¿Crees que un intento rechazado es válido? ¡Apela con el VAR!</p>
+<p><strong class="text-white font-title">5. Objetivo:</strong> ¡Completa tantas casillas como puedas antes de quedarte sin vidas!</p>
+
+</div>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
+</div>
+</div>
+
+<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+</button>
+<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡PUZZLE COMPLETADO!</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
+
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Aciertos</span>
+<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
+<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+</div>
+</div>
+
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
+<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
+<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
+</div>
+</div>
+</div>
+
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
@@ -1090,7 +1091,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../../../../games/engines/anyone_but.min.js?v=77"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/anyone_but.min.js?v=78"></script>
 </body>
 </html>

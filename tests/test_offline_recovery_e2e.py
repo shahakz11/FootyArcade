@@ -212,6 +212,44 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             f"Timed out waiting for {target_url} to be cached in {self.cache_name}",
         )
 
+    def _wait_for_game_boot_chunks_cached(self, page, timeout: int = 10000) -> None:
+        """Wait for boot-time lazy chunks (header overflow, onboarding) to finish mounting and caching."""
+        page.wait_for_function(
+            """() => {
+                const moreBtn = document.getElementById('fa-header-more-btn');
+                const htpModal = document.getElementById('how-to-play-modal');
+                const htpReady = !htpModal || htpModal.dataset?.htp === '1';
+                return Boolean(moreBtn && htpReady);
+            }""",
+            timeout=timeout,
+        )
+        chunks_cached = page.evaluate(
+            """async ({ cacheName, timeoutMs }) => {
+                const deadline = Date.now() + timeoutMs;
+                while (Date.now() < deadline) {
+                    const chunkUrls = performance
+                        .getEntriesByType('resource')
+                        .map((entry) => entry.name)
+                        .filter((name) => /\\/games\\/chunks\\/[^/]+\\.js/.test(name));
+                    const cache = await caches.open(cacheName);
+                    const matches = await Promise.all(chunkUrls.map((u) => cache.match(u)));
+                    if (
+                        chunkUrls.length > 0 &&
+                        matches.every((res) => Boolean(res && res.status === 200))
+                    ) {
+                        return true;
+                    }
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+                return false;
+            }""",
+            {"cacheName": self.cache_name, "timeoutMs": timeout},
+        )
+        self.assertTrue(
+            chunks_cached,
+            f"Timed out waiting for boot-time /games/chunks/*.js assets to be cached in {self.cache_name}",
+        )
+
     def test_sw_registration_activation_and_precache(self) -> None:
         """Loading /index.html registers /sw.js, claims client, and precaches all PRECACHE_ASSETS with zero 4xx/5xx."""
         self._clear_recorded_responses()
@@ -315,8 +353,10 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 timeout=15000,
             )
             self._wait_for_cached_url(page, played_with_url)
+            self._wait_for_game_boot_chunks_cached(page)
 
             context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
             page.reload(wait_until="domcontentloaded")
             page.wait_for_function(
                 """() => {
@@ -699,9 +739,11 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             played_with_url = f"{self.base_url}/games/played_with.html"
             page.goto(played_with_url, wait_until="load")
             self._wait_for_cached_url(page, played_with_url)
+            self._wait_for_game_boot_chunks_cached(page)
 
             # Go offline: manifest shortcut UTM URL must resolve to cached played_with.html
             context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
             shortcut_url = (
                 f"{self.base_url}/games/played_with.html"
                 "?utm_source=pwa&utm_medium=shortcut&utm_content=played_with"

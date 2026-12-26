@@ -329,6 +329,56 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "teammates d1")
 
+    def test_mobile_portrait_fallback_sr_only_no_clipping(self) -> None:
+        """On 390x844 mobile, #teammate-img-fallback label is sr-only so it never clips outside the 64x80 frame."""
+        for route, expected_text in (
+            ("games/teammates.html", "Portrait Unavailable"),
+            ("es/games/teammates.html", "Retrato No Disponible"),
+        ):
+            with self.subTest(route=route):
+                page, guard = self.open_isolated_page(viewport={"width": 390, "height": 844})
+                page.goto(self.url_for(route), wait_until="domcontentloaded")
+                page.wait_for_selector("#active-round-card")
+
+                metrics = page.evaluate(
+                    """() => {
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const img = document.getElementById('teammate-img');
+                        const fb = document.getElementById('teammate-img-fallback');
+                        if (img) img.classList.add('hidden');
+                        if (fb) fb.classList.remove('hidden');
+                        const frame = document.querySelector('.portrait-frame');
+                        const span = document.querySelector('#teammate-img-fallback span:not([aria-hidden="true"])');
+                        if (!frame || !span) return null;
+                        const fr = frame.getBoundingClientRect();
+                        const sr = span.getBoundingClientRect();
+                        return {
+                            text: (span.textContent || '').trim(),
+                            classes: span.className,
+                            frameW: fr.width,
+                            spanW: sr.width,
+                            spanH: sr.height,
+                            clipsHorizontally: sr.left < fr.left || sr.right > fr.right,
+                        };
+                    }"""
+                )
+                self.assertIsNotNone(metrics, f"Fallback elements missing on {route}")
+                assert metrics is not None
+                self.assertEqual(metrics["text"], expected_text)
+                self.assertIn("sr-only", metrics["classes"].split())
+                self.assertIn("sm:not-sr-only", metrics["classes"].split())
+                self.assertLessEqual(
+                    metrics["spanW"],
+                    2.0,
+                    f"{route}: expected sr-only width <= 2px on mobile, got {metrics}",
+                )
+                self.assertFalse(
+                    metrics["clipsHorizontally"],
+                    f"{route}: fallback label must not clip outside portrait frame: {metrics}",
+                )
+                self.assert_no_page_errors(guard, f"teammates mobile fallback {route}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

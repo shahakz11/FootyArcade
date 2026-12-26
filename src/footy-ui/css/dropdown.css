@@ -138,22 +138,20 @@
   line-height: 1.4;
   text-align: left;
 }
-.fa-dropdown-error {
-  padding: 10px 12px;
+.fa-dropdown-error,
+.fa-dropdown-error-footer {
   background: var(--fa-error-banner-bg);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
+.fa-dropdown-error {
+  padding: 10px 12px;
+}
 .fa-dropdown-error-footer {
   padding: 8px 12px;
-  background: var(--fa-error-banner-bg);
   border-top: 1px solid var(--fa-error-banner-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 .fa-dropdown-error-content {
   display: flex;
@@ -201,7 +199,8 @@
 .fa-dropdown-retry-btn:hover {
   background: var(--fa-dropdown-retry-hover-bg);
 }
-.fa-dropdown-retry-btn:focus-visible {
+.fa-dropdown-retry-btn:focus-visible,
+.fa-dropdown-clear-btn:focus-visible {
   outline: 2px solid var(--fa-dropdown-retry-color);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
@@ -243,9 +242,4 @@ input.fa-has-clear-btn {
 }
 .fa-dropdown-clear-btn:hover {
   color: var(--fa-text-strong);
-}
-.fa-dropdown-clear-btn:focus-visible {
-  outline: 2px solid var(--fa-dropdown-retry-color);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }

@@ -51,25 +51,29 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=77"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=77"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-2MJU5JAR.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-PVLWC2CU.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=78"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-JV4Q3ZN3.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-PFG6J7CL.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78"/>
     </noscript>
     <style>
-        :root { --fa-accent-rgb: 57,255,20; }
-        .neon-glow {
-            text-shadow: 0 0 15px rgba(57, 255, 20, 0.45);
-        }
+        :root { --fa-accent-rgb: 5,150,105; }
+        :root[data-theme="dark"] { --fa-accent-rgb: 16,185,129; }
         .box-glow {
-            box-shadow: 0 0 25px rgba(57, 255, 20, 0.2);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(5, 150, 105, 0.14);
+        }
+        :root[data-theme="dark"] .box-glow {
+            box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.24);
         }
         .metallic-frame {
-            background: linear-gradient(145deg, #3a3a3a 0%, #1a1a1a 35%, #2d2d2d 65%, #111111 100%);
-            box-shadow: 0 0 28px rgba(57, 255, 20, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 55%, #1e293b 100%);
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        :root[data-theme="dark"] .metallic-frame {
+            box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
         .press-hero-grid {
             display: grid;
@@ -81,6 +85,19 @@
             .press-hero-grid {
                 grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
                 gap: 2rem;
+            }
+        }
+        @media (min-width: 1024px) {
+            body.fa-feedback-static .fa-feedback-dock {
+                margin-top: 16px;
+                height: auto;
+            }
+            body.fa-feedback-static .fa-feedback-trigger,
+            body.fa-feedback-static.fa-consent-open .fa-feedback-trigger {
+                position: static;
+                bottom: auto;
+                left: auto;
+                z-index: auto;
             }
         }
     </style>
@@ -169,25 +186,39 @@
     }
     </script>
 </head>
-<body class="bg-background text-on-background font-body min-h-screen p-4 md:p-8">
-    <div class="max-w-5xl mx-auto space-y-8">
-
-        <!-- Encabezado compacto del Centro de Prensa y Alianzas -->
-        <header class="space-y-5">
-            <div id="lang-switcher" data-preserve="1" class="flex items-center justify-end gap-4">
-                <a href="/es/" class="text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent transition-colors">
-                    Jugar Playmaker
-                </a>
-                <a href="../marketing.html" title="Cambiar a Inglés" aria-label="English (Cambiar a Inglés)" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface border border-white/10 text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent hover:border-accent/30 transition-colors">
-                    <span lang="en">English</span>
-                </a>
+<body class="bg-background text-on-background font-body min-h-screen pb-24 fa-feedback-static">
+    <!-- Barra de navegación superior estándar -->
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
+        <div class="flex items-center">
+            <a href="/es/" class="text-on-surface-variant hover:text-accent transition-colors flex items-center mr-3 sm:mr-4" aria-label="Volver al lobby de juegos">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+            </a>
+            <a href="/es/" class="flex items-center">
+                <img loading="eager" src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-7 md:h-8 w-auto object-contain"/>
+            </a>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-4">
+            <a href="/es/" class="hidden sm:inline-flex items-center text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent transition-colors whitespace-nowrap">
+                Jugar Playmaker
+            </a>
+            <div id="lang-switcher" data-preserve="1" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="../marketing.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="marketing.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
             </div>
+        </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto px-4 md:px-8 space-y-8">
+        <main class="pt-24 space-y-10">
+        <!-- Portada del Centro de Prensa y Alianzas -->
+        <section aria-label="Presentación del Centro de Prensa y Alianzas" class="pb-2">
             <div class="press-hero-grid">
                 <div class="space-y-4">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent font-mono text-xs uppercase tracking-widest">
                         <span class="w-2 h-2 rounded-full bg-accent animate-pulse"></span> Centro de Prensa y Alianzas &bull; Kit 2026
                     </div>
-                    <h1 class="font-headline text-4xl md:text-5xl tracking-wide uppercase italic text-accent neon-glow leading-tight">
+                    <h1 class="font-headline text-4xl md:text-5xl tracking-wide uppercase italic text-accent neon-text-glow leading-tight">
                         CENTRO DE PRENSA Y ALIANZAS DE PLAYMAKER
                     </h1>
                     <p class="font-title text-base md:text-lg text-on-surface-variant leading-relaxed">
@@ -210,9 +241,7 @@
                     </div>
                 </div>
             </div>
-        </header>
-
-        <main class="space-y-10">
+        </section>
         <!-- Novedades destacadas: Clasificación, Referencias, Archivo y Multijugador -->
         <section id="feature-spotlight" class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -290,6 +319,36 @@
                         Hubs temáticos dedicados a Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League y Mundial con 49 páginas en inglés y 49 en español (98 páginas canónicas bilingües) en <span class="text-accent underline">playmaker.best/es/ligas/</span>.
                     </p>
                 </a>
+
+                <div class="bg-surface border border-white/10 p-5 rounded-2xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-headline text-xl text-accent uppercase italic">LIGAS PRIVADAS DE AMIGOS</h3>
+                        <span class="material-symbols-outlined text-accent text-2xl" aria-hidden="true">group</span>
+                    </div>
+                    <p class="text-sm text-on-surface-variant leading-relaxed">
+                        Grupos privados sin registro con códigos de 6 caracteres, enlaces de invitación <code class="font-mono text-on-background">?league=CODE</code> y clasificaciones diarias o semanales para peñas y grupos de amigos.
+                    </p>
+                </div>
+
+                <div class="bg-surface border border-white/10 p-5 rounded-2xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-headline text-xl text-accent uppercase italic">RAREZA DE ELECCIÓN EN VIVO</h3>
+                        <span class="material-symbols-outlined text-accent text-2xl" aria-hidden="true">leaderboard</span>
+                    </div>
+                    <p class="text-sm text-on-surface-variant leading-relaxed">
+                        Insignias de porcentaje en tiempo real por casilla y niveles de rareza (Unicornio, Joya Oculta, Ídolo de Culto, Favorito y Clásico) que comparan cada acierto con las elecciones de la comunidad.
+                    </p>
+                </div>
+
+                <div class="bg-surface border border-white/10 p-5 rounded-2xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-headline text-xl text-accent uppercase italic">18 INSIGNIAS Y VITRINA DE TROFEOS</h3>
+                        <span class="material-symbols-outlined text-accent text-2xl" aria-hidden="true">emoji_events</span>
+                    </div>
+                    <p class="text-sm text-on-surface-variant leading-relaxed">
+                        Vitrina de Trofeos guardada en el navegador con 18 insignias de hitos en 5 categorías: Racha del Arcade, Victorias Totales, Pleno Diario, Maestro de Precisión y Explorador de Modos.
+                    </p>
+                </div>
             </div>
         </section>
 
@@ -557,7 +616,7 @@
                 <div class="space-y-1.5">
                     <h3 class="font-headline text-xl text-accent uppercase italic">CONTACTO DE PRENSA Y ALIANZAS</h3>
                     <p class="text-sm text-on-surface-variant">
-                        Consultas editoriales, menciones para creadores, segmentos de podcast o pilotos co-brandeados: escríbenos a <a href="mailto:press@playmaker.best" class="text-accent font-mono hover:underline">press@playmaker.best</a> o usa el formulario directo de contacto.
+                        Consultas editoriales, menciones para creadores, segmentos de podcast o pilotos co-brandeados: escríbenos a <a href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2">press@playmaker.best</a> o usa el formulario directo de contacto.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
@@ -714,31 +773,31 @@
             <h2 class="font-headline text-2xl text-white uppercase italic tracking-wider">TOKENS DE DISEÑO DE MARCA</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#39ff14]"></div>
+                    <div class="h-10 rounded-lg" style="background-color:#059669"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Pitch Neon</div>
-                        <div class="text-on-surface-variant">#39FF14</div>
+                        <div class="text-white font-bold">Editorial Emerald</div>
+                        <div class="text-on-surface-variant">#059669</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#0e0e0e] border border-white/10"></div>
+                    <div class="h-10 rounded-lg border border-slate-300/60" style="background-color:#F8FAFC"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Pitch Black</div>
-                        <div class="text-on-surface-variant">#0E0E0E</div>
+                        <div class="text-white font-bold">Editorial Paper</div>
+                        <div class="text-on-surface-variant">#F8FAFC</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#131313] border border-white/10"></div>
+                    <div class="h-10 rounded-lg border border-white/10" style="background-color:#0F172A"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Deep Charcoal</div>
-                        <div class="text-on-surface-variant">#131313</div>
+                        <div class="text-white font-bold">Deep Slate</div>
+                        <div class="text-on-surface-variant">#0F172A</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#e5e2e1]"></div>
+                    <div class="h-10 rounded-lg" style="background-color:#10B981"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Text Crisp</div>
-                        <div class="text-on-surface-variant">#E5E2E1</div>
+                        <div class="text-white font-bold">Dark Emerald</div>
+                        <div class="text-on-surface-variant">#10B981</div>
                     </div>
                 </div>
             </div>
@@ -792,7 +851,7 @@
       });
     })();
     </script>
-    <script src="../games/footy-i18n.es.min.js?v=77"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=77"></script>
+    <script src="../games/footy-i18n.es.min.js?v=78"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=78"></script>
 </body>
 </html>

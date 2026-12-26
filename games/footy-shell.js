@@ -21,6 +21,19 @@
     delegatedTriggers: false,
   };
 
+  let bootBitVal = null;
+  let bootBitPath = '';
+  const _bp = (p) => p ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+
+  function setBootIsBackInTime(val, path) {
+    const ok = typeof val === 'boolean';
+    bootBitPath = ok ? _bp(path) : '';
+    return (bootBitVal = ok ? val : null);
+  }
+
+  const getBootBit = (path) =>
+    bootBitVal !== null && bootBitPath === _bp(path) ? bootBitVal : null;
+
   // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
   const varState = {
     checkedPlayers: new Set(),
@@ -51,19 +64,14 @@
     );
   }
 
-  function resetVarState(snapshot) {
+  function resetVarState(s) {
     varState.checkedPlayers.clear();
-    if (snapshot && snapshot.checkedPlayers) {
-      for (const p of snapshot.checkedPlayers) {
-        varState.checkedPlayers.add(p);
-      }
-    }
-    varState.tokens = snapshot && typeof snapshot.tokens === 'number' ? snapshot.tokens : 1;
-    varState.successfulUses =
-      snapshot && typeof snapshot.successfulUses === 'number' ? snapshot.successfulUses : 0;
-    varState.maxSuccess =
-      snapshot && typeof snapshot.maxSuccess === 'number' ? snapshot.maxSuccess : 3;
-    activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
+    for (const p of s?.checkedPlayers || []) varState.checkedPlayers.add(p);
+    const f = (v, d) => (typeof v === 'number' ? v : d);
+    varState.tokens = f(s?.tokens, 1);
+    varState.successfulUses = f(s?.successfulUses, 0);
+    varState.maxSuccess = f(s?.maxSuccess, 3);
+    activeWrongGuessesInstances.forEach((i) => i?.refreshVarButtons?.());
     return varState;
   }
 
@@ -238,12 +246,11 @@
   function mountStatsTrigger(gameId, onOpenStats) {
     if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
-    const isEs = isSpanishLocale();
     const statsBtn = createHeaderIconBtn(
       'stats-btn',
       'fa-header-stats-btn',
-      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
       'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
       onOpenStats
     );
@@ -269,12 +276,11 @@
     const header = document.querySelector?.('header');
     if (!header) return;
 
-    const isEs = isSpanishLocale();
     const btn = createHeaderIconBtn(
       'fa-settings-btn',
       'fa-header-settings-btn',
-      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-      _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+      _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
+      _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
       'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
       onOpenSettings
     );
@@ -736,6 +742,125 @@
     return streak;
   }
 
+  const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
+
+  function sanitizeLeaderboardNickname(raw) {
+    if (raw === undefined || raw === null) return '';
+    return (
+      String(raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 16)
+        .trim()
+    );
+  }
+
+  function getDailyLeaderboardNickname() {
+    try {
+      const raw = localStorage.getItem(DAILY_LEADERBOARD_NICKNAME_KEY);
+      const clean = sanitizeLeaderboardNickname(raw);
+      return clean.length >= 2 ? clean : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
+    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
+    const isEs = resolvedLang === 'es';
+    const fallback = isEs ? fallbackEs : fallbackEn;
+    let text =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+        ? FootyI18n.tr(key, fallback, vars, resolvedLang)
+        : uiT(key, fallback);
+    if (vars && typeof vars === 'object') {
+      Object.entries(vars).forEach(([k, v]) => {
+        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      });
+    }
+    return text;
+  }
+
+  function renderPostGameLeaderboardSyncedView(container, savedNick, lang) {
+    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
+    const isEs = resolvedLang === 'es';
+    const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
+    const syncedText = trLeaderboard(
+      'lb_post_game_synced',
+      'Synced to Daily Leaderboard as {name}',
+      'Sincronizado en la clasificación como {name}',
+      { name: savedNick },
+      resolvedLang
+    );
+    const viewLabel = trLeaderboard(
+      'lb_post_game_view',
+      'View Standings',
+      'Ver Clasificación',
+      null,
+      resolvedLang
+    );
+    container.className = 'fa-modal-lb-card is-synced';
+    container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
+    container.querySelector?.('.fa-modal-lb-link')?.addEventListener?.('click', () => {
+      trackEvent('daily_leaderboard_cta_click', {
+        entry_source: 'post_game_modal',
+        surface: 'post_game_modal',
+        locale: resolvedLang,
+      });
+    });
+  }
+
+  function renderPostGameLeaderboardFormView(container, lang) {
+    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
+    const title = trLeaderboard(
+      'lb_post_game_title',
+      'JOIN DAILY LEADERBOARD',
+      'ÚNETE A LA CLASIFICACIÓN DIARIA',
+      null,
+      resolvedLang
+    );
+    const hint = trLeaderboard(
+      'lb_join_inline_hint',
+      'Opt in to post today’s normalized score to the global standings.',
+      'Activa tu apodo para subir tu puntuación diaria al ranking global.',
+      null,
+      resolvedLang
+    );
+    const placeholder = trLeaderboard(
+      'lb_nickname_placeholder',
+      'Nickname (2–16 chars)',
+      'Apodo (2–16 caracteres)',
+      null,
+      resolvedLang
+    );
+    const btnLabel = trLeaderboard(
+      'lb_save_sync_btn',
+      'Save & Sync',
+      'Guardar y Sincronizar',
+      null,
+      resolvedLang
+    );
+    const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
+    container.className = 'fa-modal-lb-card';
+    container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p id="${escapeStatsHtml(feedbackId)}" class="fa-lb-nick-feedback hidden" role="status"></p>`;
+    const form = container.querySelector('.fa-modal-lb-form');
+    const input = container.querySelector('.fa-lb-nick-input');
+    const btn = container.querySelector('button[type="submit"]');
+    const fb = container.querySelector('.fa-lb-nick-feedback');
+    if (fb && !fb.id) fb.id = feedbackId;
+    return {
+      form,
+      input,
+      btn,
+      fb,
+      feedbackId: fb?.id || feedbackId,
+    };
+  }
+
   // ── Module: src/footy-ui/js/registry.js ──
   // Live daily games registry and puzzle cycle date math
 
@@ -760,7 +885,7 @@
     {
       id: 'transfer_destination',
       icon: 'alt_route',
-      color: '#39ff14',
+      color: '#059669',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
@@ -1163,9 +1288,12 @@
     function announceHint(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-      const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
       return announce(
-        uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+        uiT(
+          'a11y_hint_revealed',
+          { details: cleanDetails },
+          isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
+        ),
         opts?.politeness || 'polite'
       );
     }
@@ -1173,23 +1301,23 @@
     function announceReveal(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-      const isStep = Boolean(opts?.type === 'step');
-      const isEs = isSpanishLocale();
-      const prefix = isStep
-        ? isEs
-          ? 'Paso revelado'
-          : 'Step revealed'
-        : isEs
-          ? 'Jugador revelado'
-          : 'Player revealed';
-      return announce(
-        uiT(
-          isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
-          { name: cleanDetails, details: cleanDetails },
-          `${prefix}: ${cleanDetails}`
-        ),
-        opts?.politeness || 'polite'
-      );
+      const msg =
+        opts?.type === 'step'
+          ? uiT(
+              'a11y_step_revealed',
+              { name: cleanDetails, details: cleanDetails },
+              isSpanishLocale()
+                ? `Paso revelado: ${cleanDetails}`
+                : `Step revealed: ${cleanDetails}`
+            )
+          : uiT(
+              'a11y_player_revealed',
+              { name: cleanDetails, details: cleanDetails },
+              isSpanishLocale()
+                ? `Jugador revelado: ${cleanDetails}`
+                : `Player revealed: ${cleanDetails}`
+            );
+      return announce(msg, opts?.politeness || 'polite');
     }
 
     function clear() {
@@ -1756,12 +1884,14 @@
     const doc = typeof document !== 'undefined' && document.body ? document : null;
     if (!doc) return { skipLink: null, main: null, nav: null };
 
-    const isEs = isSpanishLocale();
     const skipLabel = uiT(
       'skip_to_main',
-      isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+      isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
     );
-    const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+    const navLabel = uiT(
+      'nav_primary_aria',
+      isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
+    );
     const ensureTab = (el) => {
       if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
         el.setAttribute?.('tabindex', '-1');
@@ -1886,8 +2016,10 @@
 
   const clearStorageCache = () => cache.clear();
 
-  if (typeof window !== 'undefined') {
-    window.addEventListener?.('storage', (e) =>
+  const getStorageWin = () => (typeof window < 'u' ? window : null);
+
+  if (typeof getStorageWin()?.addEventListener === 'function') {
+    getStorageWin().addEventListener('storage', (e) =>
       e?.key == null ? cache.clear() : cache.delete(e.key)
     );
   }
@@ -1907,26 +2039,32 @@
     cache.delete(key);
     return null;
   };
-  const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const isStr = (v) => typeof v === 'string';
+  const MS_DAY = 864e5;
+  const isPlainObj = (v) => !!(v && typeof v === 'object' && !Array.isArray(v));
   const isArchiveKey = (k) => k.startsWith('bit_');
   const getHistKey = (n, bit) => (bit ? `bit_${n}` : String(n));
   const parseUtcDate = (s) => {
-    const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const m = isStr(s) && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
     return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
   };
-  const utcDayDiff = (fromDateStr, toDateStr) => {
-    const fromMs = parseUtcDate(fromDateStr);
-    const toMs = parseUtcDate(toDateStr);
-    return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
+  const utcDayDiff = (a, b) => {
+    const fa = parseUtcDate(a),
+      fb = parseUtcDate(b);
+    return fa !== null && fb !== null ? Math.round((fb - fa) / MS_DAY) : null;
   };
-  const shiftUtcDateStr = (dateStr, deltaDays) => {
-    const ms = parseUtcDate(dateStr);
-    return ms === null ? null : new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10);
+  const isBitExpired = (date, t = todayStr()) => {
+    const d = utcDayDiff(date, t);
+    return d === null || d > 14;
+  };
+  const shiftUtcDateStr = (s, d) => {
+    const ms = parseUtcDate(s);
+    return ms === null ? null : new Date(ms + d * MS_DAY).toISOString().slice(0, 10);
   };
   const isDateProtected = (d) => {
     if (!d) return false;
     const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-    return Boolean(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
+    return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
   };
 
   const getActiveStreak = (d) => {
@@ -1973,8 +2111,8 @@
    * @param {{ dailyOnly?: boolean, persistentPack?: boolean }} [opts]
    */
   function FootyStorage(gameId, opts) {
-    const isDailyOnly = Boolean(opts?.dailyOnly);
-    const lm = !isDailyOnly && typeof window !== 'undefined' ? window.FootyLeagueMode : null;
+    const isDailyOnly = !!opts?.dailyOnly;
+    const lm = !isDailyOnly ? getStorageWin()?.FootyLeagueMode || null : null;
     const activeLeague = lm?.active;
     const slug = activeLeague?.slug;
     const scopedGameId =
@@ -1983,7 +2121,7 @@
         ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
           `${gameId}_league_${slug}`
         : gameId);
-    const isPersistentPack = Boolean(
+    const isPersistentPack = !!(
       opts?.persistentPack ?? String(scopedGameId || '').includes('_league_')
     );
     const KEY = `footy_v2_${scopedGameId}`;
@@ -1998,13 +2136,12 @@
     const resolvePuzzleDate = (puzzleNum, explicitDate) => {
       const today = todayStr();
       if (isPersistentPack) return today;
-      const explicit = typeof explicitDate === 'string' ? explicitDate : explicitDate?.puzzleDate;
+      const explicit = isStr(explicitDate) ? explicitDate : explicitDate?.puzzleDate;
       if (parseUtcDate(explicit) !== null) return explicit;
+      const win = getStorageWin();
       const winDate =
-        (typeof window !== 'undefined' &&
-          typeof window.PUZZLE_DATE === 'string' &&
-          window.PUZZLE_DATE) ||
-        (typeof PUZZLE_DATE === 'string' && PUZZLE_DATE);
+        (isStr(win?.PUZZLE_DATE) && win.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE < 'u' && isStr(PUZZLE_DATE) ? PUZZLE_DATE : '');
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
       if (winDate && derived === winDate) return derived;
@@ -2020,11 +2157,16 @@
      */
     function resolveArchiveMode(puzzleNum, isBackInTime) {
       if (!isBackInTime) return false;
-      const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-      if (/_p\d+\.html$/.test(p)) return resolveIsBackInTime(p, gameId, puzzleNum);
-      if (/_d\d+\.html$/.test(p)) return true;
+      const p = getStorageWin()?.location?.pathname || '';
       const n = Number(puzzleNum);
-      return !Number.isFinite(n) || n <= 0 || n !== getGamePuzzleNum(gameId);
+      const bad = !Number.isFinite(n) || n <= 0;
+      const pm = p.match(/_p(\d+)\.html$/);
+      if (pm) {
+        return (
+          (bad || n === +pm[1] ? getBootBit(p) : null) ?? resolveIsBackInTime(p, gameId, puzzleNum)
+        );
+      }
+      return /_d\d+\.html$/.test(p) || bad || n !== getGamePuzzleNum(gameId);
     }
 
     /** Returns true if the user has already completed today's puzzle */
@@ -2092,18 +2234,21 @@
 
     /** Returns true if this specific puzzleNum is already in history */
     this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
-      Boolean(this.getPuzzleResult(puzzleNum, isBackInTime));
+      !!this.getPuzzleResult(puzzleNum, isBackInTime);
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
       // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
-      if (res && !archiveMode && !isPersistentPack) {
-        const expectedDate = resolvePuzzleDate(puzzleNum);
-        if (res.date !== expectedDate && res.date !== todayStr()) {
-          return null;
-        }
+      if (
+        res &&
+        !archiveMode &&
+        !isPersistentPack &&
+        res.date !== (getGamePuzzleDate(gameId, puzzleNum) || resolvePuzzleDate(puzzleNum)) &&
+        res.date !== todayStr()
+      ) {
+        return null;
       }
       return res ? { ...res } : null;
     };
@@ -2120,24 +2265,22 @@
           d.played = Math.max(0, d.played - 1);
           if (removed.won) d.won = Math.max(0, d.won - 1);
           if (String(d.lastPuzzleNum) === String(puzzleNum)) {
-            let latestDate = null;
-            let latestNum = null;
-            let latestMs = -Infinity;
+            let latestDate = null,
+              latestNum = null,
+              latestMs = -Infinity;
             for (const [k, v] of Object.entries(d.history)) {
-              if (isArchiveKey(k) || !v) continue;
-              const ms = parseUtcDate(v.date);
+              const ms = !isArchiveKey(k) && v ? parseUtcDate(v.date) : null;
               const num = Number(k);
-              if (ms !== null) {
-                if (
-                  ms > latestMs ||
+              if (
+                ms !== null &&
+                (ms > latestMs ||
                   (ms === latestMs &&
                     Number.isFinite(num) &&
-                    (latestNum === null || num > latestNum))
-                ) {
-                  latestMs = ms;
-                  latestDate = v.date;
-                  latestNum = Number.isFinite(num) ? num : k;
-                }
+                    (latestNum === null || num > latestNum)))
+              ) {
+                latestMs = ms;
+                latestDate = v.date;
+                latestNum = Number.isFinite(num) ? num : k;
               }
             }
             d.lastPlayedDate = latestDate;
@@ -2180,27 +2323,26 @@
       const ts = (e) => (Number.isFinite(e.updatedAt) ? e.updatedAt : Date.parse(e.date) || 0);
       return Object.fromEntries(
         Object.entries(map || {})
-          .filter(([, e]) => {
-            if (!isPlainObj(e) || !e.state) return false;
-            if (!archiveMode) return true;
-            const d = utcDayDiff(e.date, today);
-            return d !== null && d <= 14;
-          })
+          .filter(
+            ([, e]) => isPlainObj(e) && e.state && (!archiveMode || !isBitExpired(e.date, today))
+          )
           .sort(([, a], [, b]) => ts(b) - ts(a))
           .slice(0, archiveMode ? 10 : 50)
       );
     }
 
+    const withIp = (n, am, fn, fb) => (n == null ? fb : fn(loadInProgressMap(am), n));
+
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
-      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-      if (archiveMode || isPersistentPack) {
-        if (puzzleNum == null) return;
-        const map = loadInProgressMap(archiveMode);
-        if (Object.hasOwn(map, puzzleNum)) {
-          delete map[puzzleNum];
-          saveInProgressMap(map, archiveMode);
-        }
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (am || isPersistentPack) {
+        withIp(puzzleNum, am, (map, key) => {
+          if (Object.hasOwn(map, key)) {
+            delete map[key];
+            saveInProgressMap(map, am);
+          }
+        });
         return;
       }
       writeRawInProgress(null);
@@ -2208,8 +2350,8 @@
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
-      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, am)) return;
       let payloadState = state;
       if (isPlainObj(state)) {
         const t = this._solveTimer;
@@ -2219,20 +2361,19 @@
         );
         if (es !== null) payloadState = { ...state, elapsedSec: es };
       }
-      if (archiveMode || isPersistentPack) {
-        if (puzzleNum == null) return;
-        try {
-          const map = loadInProgressMap(archiveMode);
-          const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
-          lastMapWriteTs = nowTs;
-          map[puzzleNum] = {
-            puzzleNum: Number(puzzleNum),
-            date: todayStr(),
-            updatedAt: nowTs,
-            state: payloadState,
-          };
-          saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
-        } catch (_) {}
+      if (am || isPersistentPack) {
+        withIp(puzzleNum, am, (map, key) => {
+          try {
+            lastMapWriteTs = Math.max(Date.now(), lastMapWriteTs + 1);
+            map[key] = {
+              puzzleNum: Number(puzzleNum),
+              date: todayStr(),
+              updatedAt: lastMapWriteTs,
+              state: payloadState,
+            };
+            saveInProgressMap(pruneInProgressMap(map, am), am);
+          } catch (_) {}
+        });
         return;
       }
       writeRawInProgress({
@@ -2244,22 +2385,24 @@
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
-      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
-      if (archiveMode || isPersistentPack) {
-        if (puzzleNum == null) return null;
-        const map = loadInProgressMap(archiveMode);
-        const entry = map[puzzleNum];
-        if (!isPlainObj(entry)) return null;
-        if (archiveMode) {
-          const daysOld = utcDayDiff(entry.date, todayStr());
-          if (daysOld === null || daysOld > 14) {
-            delete map[puzzleNum];
-            saveInProgressMap(map, true);
-            return null;
-          }
-        }
-        return entry.state || null;
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, am)) return null;
+      if (am || isPersistentPack) {
+        return withIp(
+          puzzleNum,
+          am,
+          (map, key) => {
+            const entry = map[key];
+            if (!isPlainObj(entry)) return null;
+            if (am && isBitExpired(entry.date)) {
+              delete map[key];
+              saveInProgressMap(map, true);
+              return null;
+            }
+            return entry.state || null;
+          },
+          null
+        );
       }
       const data = loadInProgressData();
       if (!data) return null;
@@ -2267,7 +2410,6 @@
         (data.date !== resolvePuzzleDate(puzzleNum) && data.date !== todayStr()) ||
         Number(data.puzzleNum) !== Number(puzzleNum)
       ) {
-        // Stale or different day / different puzzle -> clean up to prevent spoilers
         this.clearInProgress();
         return null;
       }
@@ -2275,7 +2417,7 @@
     };
 
     /** Returns true if there is an active mid-game in-progress session for today */
-    this.hasInProgressToday = () => !this.hasPlayedToday() && Boolean(getActiveInProgress());
+    this.hasInProgressToday = () => !this.hasPlayedToday() && !!getActiveInProgress();
 
     /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
     this.getTodayStatus = () => resolveTodayStatus(loadRef());
@@ -3609,15 +3751,15 @@
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
       const prefix = isSpanishLocale() ? '/es' : '';
-      const link = (p, k, fb) =>
-        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${uiT(k, fb)}</a>`;
+      const link = (p, label) =>
+        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
 
       banner.innerHTML =
         `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
         `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', 'cookie_privacy_link', 'Privacy')} ` +
+        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
         `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-        `${link('terms', 'cookie_terms_link', 'Terms')}</p></div>` +
+        `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
         `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
         `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
@@ -4040,9 +4182,11 @@
     puzzleId ||= puzzleNum;
     const al = win?.FootyLeagueMode?.active;
     const hasAl = !!(al?.slug && (!al.gameId || al.gameId === gameId));
+    const isBackInTime =
+      getBootBit(path) ?? setBootIsBackInTime(resolveIsBackInTime(path, gameId, puzzleNum), path);
     return {
       gameId,
-      isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
+      isBackInTime,
       locale,
       puzzleNum,
       puzzleId,
@@ -4076,7 +4220,7 @@
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
     csv(
-      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click'
+      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click'
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
@@ -4647,8 +4791,11 @@
     return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
   }
 
+  const OVERFLOW_ID = 'fa-header-overflow-menu';
+  const hasParentId = (el, id) => findAncestor(el, (p) => p.id === id);
+
   function handleLanguageSwitcherClick(linkEl, event) {
-    if (!linkEl || event?.__faLangSwitchTracked) return;
+    if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
     if (isAObj(event)) event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
@@ -4658,6 +4805,7 @@
       locale: sourceLocale,
       source_locale: sourceLocale,
       target_locale: targetLocale,
+      entry_source: hasParentId(linkEl, OVERFLOW_ID) ? 'mobile_overflow_menu' : undefined,
       extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
     });
   }
@@ -4704,10 +4852,7 @@
             tag === 'A' &&
             (selector === 'a[href]'
               ? (attr(node, 'href') ?? node.href)
-              : findAncestor(
-                  node.parentElement || node.parentNode,
-                  (p) => p.id === 'lang-switcher'
-                ))
+              : hasParentId(node.parentElement || node.parentNode, selector.slice(1, -2)))
           );
         });
 
@@ -4762,7 +4907,9 @@
         const target = event?.target;
         if (!target) return;
 
-        const langLink = findClosestControl(target, '#lang-switcher a');
+        const langLink =
+          findClosestControl(target, '#lang-switcher a') ||
+          findClosestControl(target, `#${OVERFLOW_ID} a`);
         if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
         const meta = getActiveGameMetadata();
@@ -5197,12 +5344,12 @@
     return { ok: true, data, payload };
   }
 
-  function openFeedback(prefill) {
+  function openFeedback(prefill, opts) {
     if (typeof openFeedbackModalHandler !== 'function') {
       initFeedbackSystem();
     }
     if (typeof openFeedbackModalHandler === 'function') {
-      openFeedbackModalHandler(prefill || {});
+      openFeedbackModalHandler(prefill || {}, opts);
     }
   }
 
@@ -5404,7 +5551,7 @@
     closeBtn?.addEventListener('click', closeModal);
 
     // Open modal helper
-    const openFeedbackModal = (prefillOrTrigger) => {
+    const openFeedbackModal = (prefillOrTrigger, opts) => {
       const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
       const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
       const prefill = isEl
@@ -5420,7 +5567,15 @@
         triggerEl: prefill.triggerEl || trigger,
         onRequestClose: closeModal,
       });
+      const entrySource =
+        opts?.entrySource ||
+        opts?.entry_source ||
+        prefill.entrySource ||
+        prefill.entry_source ||
+        prefill.triggerEl?._faEntrySourceOverride ||
+        '';
       trackEvent('feedback_open', {
+        ...(entrySource ? { entry_source: entrySource } : {}),
         extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
       });
     };
@@ -5912,29 +6067,6 @@
   let deferredInstallPrompt = null;
   let lastInstallMethod = '';
   let listenersWin = null;
-  let pendingBannerCleanup = null;
-
-  const DEFERRED_CSS_FALLBACK_MS = 1500;
-
-  function cancelPendingBannerRender() {
-    if (pendingBannerCleanup) {
-      const cleanup = pendingBannerCleanup;
-      pendingBannerCleanup = null;
-      cleanup();
-    }
-  }
-
-  function getPendingDeferredStylesheet() {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
-      return null;
-    }
-    const link = document.querySelector(
-      'link[rel="stylesheet"][href*="footy-ui-deferred.min.css"]'
-    );
-    if (!link) return null;
-    const media = String(link.media || link.getAttribute?.('media') || '').toLowerCase();
-    return media === 'print' ? link : null;
-  }
 
   function isAppInstalled() {
     return getDisplayMode() === 'standalone';
@@ -5991,7 +6123,6 @@
   }
 
   function removePWABanner(force) {
-    cancelPendingBannerRender();
     const el = $id('fa-pwa-banner-wrap');
     if (el) {
       preserveFocusOnRemoval(el, () => el.remove(), {
@@ -6120,29 +6251,7 @@
   }
 
   function renderPWABanner() {
-    if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
-      return;
-    }
-    const deferredLink = getPendingDeferredStylesheet();
-    if (!deferredLink) {
-      mountPWABanner();
-      return;
-    }
-    if (pendingBannerCleanup) return;
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      cancelPendingBannerRender();
-      mountPWABanner();
-    };
-    const timerId = setTimeout(finish, DEFERRED_CSS_FALLBACK_MS);
-    deferredLink.addEventListener?.('load', finish, { once: true });
-    pendingBannerCleanup = () => {
-      settled = true;
-      if (typeof clearTimeout === 'function') clearTimeout(timerId);
-      deferredLink.removeEventListener?.('load', finish);
-    };
+    mountPWABanner();
   }
 
   function initPWAInstall(skipSwReg) {
@@ -6387,7 +6496,7 @@
           id: game.id,
           title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
-          color: game.color || game.accentHex || '#39ff14',
+          color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
@@ -6505,7 +6614,6 @@
   // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
 
   const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
-  const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
   const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';
   const DAILY_LEADERBOARD_SCOPE_KEY = 'fa_daily_lb_scope';
   const PRIVATE_LEAGUE_MAX_JOINED = 10;
@@ -6541,10 +6649,14 @@
     more_or_less: 10,
   };
 
+  const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+
   const _state = {
     period: 'daily',
     scope: 'global',
     snapshots: {},
+    fetchedAt: {},
+    inflight: {},
     loading: {},
     errors: {},
     lobbyBound: false,
@@ -6560,6 +6672,14 @@
     searchTimer: null,
     searchTracked: false,
   };
+
+  function _isSnapshotFresh(key) {
+    return Boolean(
+      _state.snapshots[key] &&
+      _state.fetchedAt[key] > 0 &&
+      Date.now() - _state.fetchedAt[key] < DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS
+    );
+  }
 
   const SEARCH_DEBOUNCE_MS = 400;
 
@@ -6601,19 +6721,7 @@
   }
 
   function _t(key, fallbackEn, fallbackEs, vars, lang) {
-    const resolvedLang = _getLang(lang);
-    const isEs = resolvedLang === 'es';
-    const fallback = isEs ? fallbackEs : fallbackEn;
-    let text =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
-        ? FootyI18n.tr(key, fallback, vars, resolvedLang)
-        : uiT(key, fallback);
-    if (vars && typeof vars === 'object') {
-      Object.entries(vars).forEach(([k, v]) => {
-        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
-      });
-    }
-    return text;
+    return trLeaderboard(key, fallbackEn, fallbackEs, vars, _getLang(lang));
   }
 
   function _fmtNum(n, lang) {
@@ -7124,21 +7232,6 @@
     return FEEDBACK_WEBHOOK_URL;
   }
 
-  function sanitizeLeaderboardNickname(raw) {
-    if (raw === undefined || raw === null) return '';
-    return (
-      String(raw)
-        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-        .replace(/<[^>]*>/g, '')
-        // eslint-disable-next-line no-control-regex
-        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 16)
-        .trim()
-    );
-  }
-
   function normalizePrivateLeagueCode(raw) {
     if (raw === undefined || raw === null) return '';
     const cleaned = String(raw)
@@ -7162,7 +7255,6 @@
         .trim()
     );
   }
-
   function getLeaderboardParticipantId() {
     try {
       const existing = localStorage.getItem(DAILY_LEADERBOARD_PARTICIPANT_KEY);
@@ -7177,16 +7269,6 @@
       localStorage.setItem(DAILY_LEADERBOARD_PARTICIPANT_KEY, generated);
     } catch (_) {}
     return generated;
-  }
-
-  function getDailyLeaderboardNickname() {
-    try {
-      const raw = localStorage.getItem(DAILY_LEADERBOARD_NICKNAME_KEY);
-      const clean = sanitizeLeaderboardNickname(raw);
-      return clean.length >= 2 ? clean : '';
-    } catch (_) {
-      return '';
-    }
   }
 
   function setDailyLeaderboardNickname(raw) {
@@ -7458,6 +7540,11 @@
       : collectTodayDailyLeaderboardEntries();
     const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+
     const payload = {
       type: 'submit_daily_leaderboard_score',
       participantId,
@@ -7466,6 +7553,7 @@
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
       entries: entries.map((e) => {
         const item = {
           gameId: e.gameId,
@@ -8135,42 +8223,67 @@
     const lang = _getLang(merged.lang);
     const scope = merged.scope || _state.scope || 'global';
     const key = _scopeKey(scope, period);
+    const force = Boolean(merged.force);
+
+    if (!force && _isSnapshotFresh(key)) {
+      _renderLobbyCard(lang);
+      _renderFullModalContent(lang);
+      return _state.snapshots[key];
+    }
+
+    if (_state.inflight[key]) {
+      return _state.inflight[key];
+    }
+
     _state.loading[key] = true;
     _state.errors[key] = null;
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
 
-    const res = await fetchDailyLeaderboard({
-      period,
-      leagueCode: scope !== 'global' ? scope : '',
-      apiUrl: merged.apiUrl,
-      fetchImpl: merged.fetchImpl,
-    });
+    const req = (async () => {
+      try {
+        const res = await fetchDailyLeaderboard({
+          period,
+          leagueCode: scope !== 'global' ? scope : '',
+          apiUrl: merged.apiUrl,
+          fetchImpl: merged.fetchImpl,
+        });
 
-    _state.loading[key] = false;
-    if (res?.status === 'success') {
-      _state.snapshots[key] = res;
-      _state.errors[key] = null;
-      if (scope !== 'global' && res.league?.code && res.league?.name) {
-        const joined = getJoinedPrivateLeagues();
-        if (joined.some((l) => l.code === res.league.code)) {
-          _upsertLocalLeague(res.league);
+        _state.loading[key] = false;
+        if (res?.status === 'success') {
+          _state.snapshots[key] = res;
+          _state.fetchedAt[key] = Date.now();
+          _state.errors[key] = null;
+          if (scope !== 'global' && res.league?.code && res.league?.name) {
+            const joined = getJoinedPrivateLeagues();
+            if (joined.some((l) => l.code === res.league.code)) {
+              _upsertLocalLeague(res.league);
+            }
+          }
+        } else {
+          _state.errors[key] = res || { status: 'error' };
+          trackEvent('daily_leaderboard_error', {
+            surface: merged.surface || 'lobby_card',
+            method: 'fetch',
+            value: period,
+            reason: _classifyLeaderboardError(res),
+            locale: lang,
+          });
+        }
+
+        const activeLang = _getLang(merged.lang);
+        _renderLobbyCard(activeLang);
+        _renderFullModalContent(activeLang);
+        return res;
+      } finally {
+        if (_state.inflight[key] === req) {
+          _state.inflight[key] = null;
         }
       }
-    } else {
-      _state.errors[key] = res || { status: 'error' };
-      trackEvent('daily_leaderboard_error', {
-        surface: merged.surface || 'lobby_card',
-        method: 'fetch',
-        value: period,
-        reason: _classifyLeaderboardError(res),
-        locale: lang,
-      });
-    }
+    })();
 
-    _renderLobbyCard(lang);
-    _renderFullModalContent(lang);
-    return res;
+    _state.inflight[key] = req;
+    return req;
   }
 
   function _switchScope(nextScope, opts = {}) {
@@ -8182,8 +8295,13 @@
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
     const key = _scopeKey(resolved, _state.period);
-    if (!_state.snapshots[key] || opts.refresh) {
-      return _loadPeriod(_state.period, { ...opts, scope: resolved, lang });
+    if (!_isSnapshotFresh(key) || opts.refresh) {
+      return _loadPeriod(_state.period, {
+        ...opts,
+        scope: resolved,
+        lang,
+        force: Boolean(opts.refresh),
+      });
     }
     return Promise.resolve(_state.snapshots[key]);
   }
@@ -8253,7 +8371,7 @@
         _renderLobbyCard(curLang);
         _renderFullModalContent(curLang);
         const key = _scopeKey(_state.scope, nextPeriod);
-        if (!_state.snapshots[key]) {
+        if (!_isSnapshotFresh(key)) {
           _loadPeriod(nextPeriod, { lang: curLang, surface: 'full_modal' });
         }
       }
@@ -8301,7 +8419,7 @@
           value: _state.period,
           locale: curLang,
         });
-        _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
         return;
       }
       if (action === 'open-league-manage') {
@@ -8498,12 +8616,14 @@
       }
       if (fb) fb.classList.add('hidden');
 
+      const submitPeriod = _state.period;
       const localEntries = collectTodayDailyLeaderboardEntries();
       const merged = _state.lobbyOpts || {};
       const res = await submitDailyLeaderboardScores({
         nickname: clean,
         entries: localEntries,
         updateNicknameOnly: localEntries.length === 0,
+        includeSnapshotPeriod: _state.scope === 'global' ? submitPeriod : undefined,
         apiUrl: merged.apiUrl,
         fetchImpl: merged.fetchImpl,
       });
@@ -8533,8 +8653,26 @@
           daily_completed: localEntries.length,
           locale: curLang,
         });
-        _state.snapshots = {};
-        await _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        const returnedSnapshot = res.snapshot;
+        const snapshotPeriod =
+          returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+            ? returnedSnapshot.period
+            : submitPeriod;
+        if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
+          const globalKey = _scopeKey('global', snapshotPeriod);
+          _state.snapshots = { [globalKey]: returnedSnapshot };
+          _state.fetchedAt = { [globalKey]: Date.now() };
+          _state.errors[globalKey] = null;
+          _renderLobbyCard(curLang);
+          _renderFullModalContent(curLang);
+          if (_state.scope !== 'global' || _state.period !== snapshotPeriod) {
+            await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+          }
+        } else {
+          _state.snapshots = {};
+          _state.fetchedAt = {};
+          await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+        }
       } else {
         trackEvent('daily_leaderboard_error', {
           entry_source: 'full_modal',
@@ -9350,11 +9488,12 @@
     });
 
     const key = _scopeKey(_state.scope, _state.period);
-    if (_state.modalView === 'standings' && (!_state.snapshots[key] || opts.refresh)) {
+    if (_state.modalView === 'standings' && (!_isSnapshotFresh(key) || opts.refresh)) {
       _loadPeriod(_state.period, {
         lang,
         apiUrl: opts.apiUrl,
         fetchImpl: opts.fetchImpl,
+        force: Boolean(opts.refresh),
         surface: 'full_modal',
       });
     }
@@ -9425,7 +9564,7 @@
           });
           _renderLobbyCard(curLang);
           const key = _scopeKey(_state.scope, nextPeriod);
-          if (!_state.snapshots[key]) {
+          if (!_isSnapshotFresh(key)) {
             _loadPeriod(nextPeriod, { ...opts, surface: 'lobby_card' });
           }
         }
@@ -9457,7 +9596,7 @@
             value: _state.period,
             locale: _getLang(),
           });
-          _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
+          _loadPeriod(_state.period, { ...opts, force: true, surface: 'lobby_card' });
         } else if (action === 'open-modal') {
           openDailyLeaderboardModal({
             triggerEl: target,
@@ -9531,31 +9670,109 @@
     return _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
   }
 
+  async function _submitPostGameLeaderboardOptIn(container, clean, opts, lang, ui) {
+    const btn = ui?.btn || container.querySelector?.('button[type="submit"]');
+    const fb = ui?.fb || container.querySelector?.('.fa-lb-nick-feedback');
+    const input = ui?.input || container.querySelector?.('.fa-lb-nick-input');
+    const feedbackId =
+      ui?.feedbackId ||
+      fb?.id ||
+      (container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback');
+    const origBtnText =
+      ui?.origBtnText !== undefined
+        ? ui.origBtnText
+        : _t('lb_save_sync_btn', 'Save & Sync', 'Guardar y Sincronizar', null, lang);
+
+    const localEntries = collectTodayDailyLeaderboardEntries();
+    if (
+      opts.gameId &&
+      opts.score !== undefined &&
+      !localEntries.some((item) => item.gameId === opts.gameId)
+    ) {
+      const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
+      const parsedMax = Number(opts.maxScore);
+      const effectiveMax =
+        rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
+          ? parsedMax
+          : rule?.maxScore;
+      const won = typeof opts.won === 'boolean' ? opts.won : undefined;
+      const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
+        maxScore: effectiveMax,
+        won,
+      });
+      if (norm !== null) {
+        localEntries.push({
+          gameId: opts.gameId,
+          score: Number(opts.score),
+          maxScore: effectiveMax,
+          ...(typeof won === 'boolean' ? { won } : {}),
+          normalizedPoints: norm,
+        });
+      }
+    }
+
+    const res = await submitDailyLeaderboardScores({
+      nickname: clean,
+      entries: localEntries,
+      updateNicknameOnly: localEntries.length === 0,
+      apiUrl: opts.apiUrl,
+      fetchImpl: opts.fetchImpl,
+    });
+
+    if (res?.status === 'success') {
+      setFieldInvalid(input, feedbackId, false);
+      trackEvent('daily_leaderboard_sync', {
+        entry_source: 'post_game_modal',
+        method: 'manual_submit',
+        daily_completed: localEntries.length,
+        locale: lang,
+      });
+      renderPostGameLeaderboardCard(container, {
+        ...opts,
+        submitNickname: undefined,
+        _submitUi: undefined,
+        isRestore: true,
+      });
+    } else {
+      trackEvent('daily_leaderboard_error', {
+        entry_source: 'post_game_modal',
+        surface: 'post_game_modal',
+        method: 'manual_submit',
+        reason: _classifyLeaderboardError(res),
+        locale: lang,
+      });
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origBtnText;
+      }
+      if (fb) {
+        fb.textContent = _formatErrorMessage(res, lang);
+        fb.classList.remove('hidden', 'is-ok');
+        fb.classList.add('is-error');
+      }
+      setFieldInvalid(input, feedbackId, true);
+    }
+    return res;
+  }
+
   function renderPostGameLeaderboardCard(container, opts = {}) {
     if (!container) return;
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
+
+    if (typeof opts.submitNickname === 'string' && opts.submitNickname) {
+      return _submitPostGameLeaderboardOptIn(
+        container,
+        opts.submitNickname,
+        opts,
+        lang,
+        opts._submitUi
+      );
+    }
+
     const savedNick = getDailyLeaderboardNickname();
-    const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
 
     if (savedNick) {
-      const syncedText = _t(
-        'lb_post_game_synced',
-        'Synced to Daily Leaderboard as {name}',
-        'Sincronizado en la clasificación como {name}',
-        { name: savedNick },
-        lang
-      );
-      const viewLabel = _t('lb_post_game_view', 'View Standings', 'Ver Clasificación', null, lang);
-      container.className = 'fa-modal-lb-card is-synced';
-      container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
-      container.querySelector?.('.fa-modal-lb-link')?.addEventListener?.('click', () => {
-        trackEvent('daily_leaderboard_cta_click', {
-          entry_source: 'post_game_modal',
-          surface: 'post_game_modal',
-          locale: lang,
-        });
-      });
+      renderPostGameLeaderboardSyncedView(container, savedNick, lang);
       if (!opts.isRestore) {
         syncOptedInDailyScores({
           apiUrl: opts.apiUrl,
@@ -9567,42 +9784,10 @@
       return;
     }
 
-    const title = _t(
-      'lb_post_game_title',
-      'JOIN DAILY LEADERBOARD',
-      'ÚNETE A LA CLASIFICACIÓN DIARIA',
-      null,
-      lang
-    );
-    const hint = _t(
-      'lb_join_inline_hint',
-      'Opt in to post today’s normalized score to the global standings.',
-      'Activa tu apodo para subir tu puntuación diaria al ranking global.',
-      null,
-      lang
-    );
-    const placeholder = _t(
-      'lb_nickname_placeholder',
-      'Nickname (2–16 chars)',
-      'Apodo (2–16 caracteres)',
-      null,
-      lang
-    );
-    const btnLabel = _t('lb_save_sync_btn', 'Save & Sync', 'Guardar y Sincronizar', null, lang);
-
-    const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
-    container.className = 'fa-modal-lb-card';
-    container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p id="${escapeStatsHtml(feedbackId)}" class="fa-lb-nick-feedback hidden" role="status"></p>`;
-
-    const form = container.querySelector('.fa-modal-lb-form');
-    const input = container.querySelector('.fa-lb-nick-input');
-    const btn = container.querySelector('button[type="submit"]');
-    const fb = container.querySelector('.fa-lb-nick-feedback');
-    if (fb && !fb.id) fb.id = feedbackId;
-    const resolvedFeedbackId = fb?.id || feedbackId;
+    const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(container, lang);
 
     input?.addEventListener('input', () => {
-      setFieldInvalid(input, resolvedFeedbackId, false);
+      setFieldInvalid(input, feedbackId, false);
     });
 
     form?.addEventListener('submit', async (e) => {
@@ -9627,12 +9812,12 @@
           fb.classList.remove('hidden', 'is-ok');
           fb.classList.add('is-error');
         }
-        setFieldInvalid(input, resolvedFeedbackId, true);
+        setFieldInvalid(input, feedbackId, true);
         input?.focus?.();
         return;
       }
 
-      setFieldInvalid(input, resolvedFeedbackId, false);
+      setFieldInvalid(input, feedbackId, false);
       const origBtnText = btn?.textContent || '';
       if (btn) {
         btn.disabled = true;
@@ -9640,70 +9825,13 @@
       }
       if (fb) fb.classList.add('hidden');
 
-      const localEntries = collectTodayDailyLeaderboardEntries();
-      if (
-        opts.gameId &&
-        opts.score !== undefined &&
-        !localEntries.some((item) => item.gameId === opts.gameId)
-      ) {
-        const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
-        const parsedMax = Number(opts.maxScore);
-        const effectiveMax =
-          rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
-            ? parsedMax
-            : rule?.maxScore;
-        const won = typeof opts.won === 'boolean' ? opts.won : undefined;
-        const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
-          maxScore: effectiveMax,
-          won,
-        });
-        if (norm !== null) {
-          localEntries.push({
-            gameId: opts.gameId,
-            score: Number(opts.score),
-            maxScore: effectiveMax,
-            ...(typeof won === 'boolean' ? { won } : {}),
-            normalizedPoints: norm,
-          });
-        }
-      }
-
-      const res = await submitDailyLeaderboardScores({
-        nickname: clean,
-        entries: localEntries,
-        updateNicknameOnly: localEntries.length === 0,
-        apiUrl: opts.apiUrl,
-        fetchImpl: opts.fetchImpl,
+      await _submitPostGameLeaderboardOptIn(container, clean, opts, lang, {
+        btn,
+        fb,
+        input,
+        feedbackId,
+        origBtnText,
       });
-
-      if (res?.status === 'success') {
-        setFieldInvalid(input, resolvedFeedbackId, false);
-        trackEvent('daily_leaderboard_sync', {
-          entry_source: 'post_game_modal',
-          method: 'manual_submit',
-          daily_completed: localEntries.length,
-          locale: lang,
-        });
-        renderPostGameLeaderboardCard(container, { ...opts, isRestore: true });
-      } else {
-        trackEvent('daily_leaderboard_error', {
-          entry_source: 'post_game_modal',
-          surface: 'post_game_modal',
-          method: 'manual_submit',
-          reason: _classifyLeaderboardError(res),
-          locale: lang,
-        });
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = origBtnText;
-        }
-        if (fb) {
-          fb.textContent = _formatErrorMessage(res, lang);
-          fb.classList.remove('hidden', 'is-ok');
-          fb.classList.add('is-error');
-        }
-        setFieldInvalid(input, resolvedFeedbackId, true);
-      }
     });
   }
 
@@ -9712,6 +9840,8 @@
     _state.period = 'daily';
     _state.scope = 'global';
     _state.snapshots = {};
+    _state.fetchedAt = {};
+    _state.inflight = {};
     _state.loading = {};
     _state.errors = {};
     _state.lobbyBound = false;
@@ -10579,7 +10709,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: 'lobby' });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: 'lobby',
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
   }
 
   function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -10710,7 +10845,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: gameId });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: gameId,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
 
     const benchReqSeq = ++statsBenchmarkSeq;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
@@ -11781,6 +11921,9 @@
 
     const triggerId = triggerEl?.id || '';
     const entry_source =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',
@@ -12175,6 +12318,7 @@
         toast,
         notifyLoadError,
         getActiveGameMetadata,
+        setBootIsBackInTime,
         flushAnalyticsBatch,
         trackEvent,
         getVisitorId,

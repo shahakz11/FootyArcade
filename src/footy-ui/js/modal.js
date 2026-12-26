@@ -1,4 +1,9 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/notifications-modal.css';
+import '../css/modal-daily-progress.css';
+import '../css/modal-leaderboard-card.css';
 import {
   $id,
   $el,
@@ -27,6 +32,11 @@ import {
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
   ICON_ARROW_BACK,
+  sanitizeLeaderboardNickname,
+  getDailyLeaderboardNickname,
+  trLeaderboard,
+  renderPostGameLeaderboardSyncedView,
+  renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
 
 const OPEN_ANSWER_RARITY_MODES = new Set([
@@ -191,7 +201,7 @@ function isCleanSheetWin(opts, isWin) {
   return false;
 }
 import { runtimeState } from './state.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer, FootyDialog, setFieldInvalid } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
@@ -2089,14 +2099,113 @@ export function FootyModal(cfg, facade) {
           const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
           if (isOnline) {
             lbEl.classList?.remove?.('hidden');
-            window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-              lang,
+            const lbLang = lang === 'es' || lang === 'en' ? lang : isEs ? 'es' : 'en';
+            const lbOpts = {
+              lang: lbLang,
               gameId: activeGameId,
               score: opts.score,
               maxScore: opts.maxScore,
               won: Boolean(opts.won || outcome === 'win'),
               isRestore,
-            });
+            };
+            const savedNick = getDailyLeaderboardNickname();
+            if (savedNick) {
+              renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+              if (!isRestore) {
+                Promise.resolve(
+                  window.FootyUI?.syncOptedInDailyScores?.({
+                    lang: lbLang,
+                    entrySource: 'post_game_modal',
+                  })
+                ).catch(() => {});
+              }
+            } else {
+              const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+                lbEl,
+                lbLang
+              );
+              input?.addEventListener('input', () => {
+                setFieldInvalid(input, feedbackId, false);
+              });
+              let submitting = false;
+              form?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (submitting) return;
+                const clean = sanitizeLeaderboardNickname(input?.value || '');
+                if (clean.length < 2) {
+                  trackEvent('daily_leaderboard_error', {
+                    entry_source: 'post_game_modal',
+                    surface: 'post_game_modal',
+                    method: 'manual_submit',
+                    reason: 'invalid_nickname',
+                    locale: lbLang,
+                  });
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_nickname_invalid',
+                      'Enter a nickname (2–16 characters).',
+                      'Introduce un apodo (2–16 caracteres).',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                  setFieldInvalid(input, feedbackId, true);
+                  input?.focus?.();
+                  return;
+                }
+
+                setFieldInvalid(input, feedbackId, false);
+                submitting = true;
+                const origBtnText = btn?.textContent || '';
+                if (btn) {
+                  btn.disabled = true;
+                  btn.textContent = trLeaderboard(
+                    'lb_saving',
+                    'Syncing...',
+                    'Sincronizando...',
+                    null,
+                    lbLang
+                  );
+                }
+                if (fb) fb.classList.add('hidden');
+
+                const showLoadFailure = () => {
+                  if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = origBtnText;
+                  }
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_offline_error',
+                      'Could not load global standings right now.',
+                      'No se pudo cargar la clasificación global ahora mismo.',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                  setFieldInvalid(input, feedbackId, true);
+                };
+
+                Promise.resolve(
+                  window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+                    ...lbOpts,
+                    submitNickname: clean,
+                    _submitUi: { btn, fb, input, feedbackId, origBtnText },
+                  })
+                )
+                  .then((res) => {
+                    if (res === undefined) showLoadFailure();
+                  })
+                  .catch(showLoadFailure)
+                  .finally(() => {
+                    submitting = false;
+                  });
+              });
+            }
           } else {
             lbEl.classList?.add?.('hidden');
             lbEl.innerHTML = '';
@@ -2656,6 +2765,7 @@ export function FootyModal(cfg, facade) {
                 from_game: activeGameId || 'unknown',
                 daily_completed: snapshot.completed,
                 locale: snapshot.locale,
+                entry_source: 'result_modal_reminder_cta',
               });
               window.FootyUI?.openSettingsModal?.(reminderBtn);
             });
@@ -2741,11 +2851,18 @@ export function FootyModal(cfg, facade) {
           a.setAttribute?.('data-bit-status', status);
           if (isToday) a.setAttribute?.('data-bit-today', 'true');
           a.addEventListener?.('click', () => {
-            trackEvent('archive_replay_click', {
-              game_id: archiveGameId,
-              days_ago: daysAgo,
-              extraDetails: 'surface: end_modal',
-            });
+            if (isToday) {
+              trackEvent('daily_return_click', {
+                game_id: archiveGameId,
+                extraDetails: 'surface: end_modal',
+              });
+            } else {
+              trackEvent('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
+                extraDetails: 'surface: end_modal',
+              });
+            }
           });
           container.appendChild(a);
         });

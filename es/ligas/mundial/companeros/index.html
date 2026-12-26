@@ -53,16 +53,16 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=77" />
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=77" />
-<link rel="modulepreload" href="../../../../games/chunks/chunk-2MJU5JAR.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-PVLWC2CU.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=77"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78" />
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78" />
+<link rel="modulepreload" href="../../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=77",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=62b93993fff0",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=62b93993fff0",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -157,7 +157,7 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
       },
       "image": "https://playmaker.best/assets/og/game-teammates-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -239,7 +239,7 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
           "name": "¿Cómo aprovechar retratos y banderas en Compañeros del Mundial?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Asocia los mercados de verano tras los Mundiales de 2014, 2018 y 2022: combinar a Jude Bellingham (England · Midfield) con nacionalidades FIFA primarias registradas en Transfermarkt distingue a titulares históricos de socios puntuales."
+            "text": "Asocia los mercados de verano tras los Mundiales de 2014, 2018 y 2022: combinar a Jude Bellingham (Inglaterra · Centrocampista) con nacionalidades FIFA primarias registradas en Transfermarkt distingue a titulares históricos de socios puntuales."
           }
         },
         {
@@ -390,7 +390,7 @@ class="w-full h-full object-cover object-top" />
 <div id="teammate-img-fallback"
 class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
 <span class="material-symbols-outlined text-2xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
-<span class="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
+<span class="sr-only sm:not-sr-only text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
 </div>
 </div>
 <p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">¿Quién es este compañero?</p>
@@ -517,121 +517,121 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lamine Yamal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€200.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Pedri (122), Robert Lewandowski (128), Marc-André ter Stegen (46)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kylian Mbappé</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€200.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (89), Hugo Ekitiké (25), Lucas Hernández (37)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Neymar</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€180.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kylian Mbappé (128), Christopher Nkunku (19), Xavi (73)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jude Bellingham</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€180.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (114), Aurélien Tchouaméni (113), David Alaba (37)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lionel Messi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€180.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kylian Mbappé (66), Hugo Ekitiké (23), Andrés Iniesta (237)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Raheem Sterling</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€160.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kevin De Bruyne (241), Kai Havertz (48), Riyad Mahrez (143)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Antoine Griezmann</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (85), Gavi (1), Miralem Pjanić (28)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Michael Olise</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (98), Aleksandar Pavlovic (75), Dayot Upamecano (81)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bukayo Saka</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling (11), Martín Zubimendi (43), Eberechi Eze (41)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Harry Kane</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Michael Olise (98), Alphonso Davies (87), Lennart Karl (37)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Phil Foden</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (162), Julián Alvarez (85), Antoine Semenyo (20)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Philippe Coutinho</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (79), Ansu Fati (12), Niklas Süle (13)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Pedri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lamine Yamal (122), Robert Lewandowski (148), Sergio Busquets (99)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jamal Musiala</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€140.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (95), Robert Lewandowski (69), Matthijs de Ligt (66)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Federico Valverde</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€130.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (280), Martin Ødegaard (5), Toni Kroos (182)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Rodri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€130.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (125), Saúl Ñíguez (42), João Cancelo (128)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jadon Sancho</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€130.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (46), Christopher Nkunku (24), Karim Adeyemi (13)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ousmane Dembélé</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€120.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kylian Mbappé (40), Gavi (63), Jordi Alba (110)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Désiré Doué</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€120.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Vitinha (84), Willian Pacho (77), Bradley Barcola (91)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Declan Rice</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€120.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling (22), Viktor Gyökeres (48), Jarrod Bowen (131)</td>
                             </tr>
@@ -741,7 +741,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Cómo aprovechar retratos y banderas en Compañeros del Mundial?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Asocia los mercados de verano tras los Mundiales de 2014, 2018 y 2022: combinar a Jude Bellingham (England · Midfield) con nacionalidades FIFA primarias registradas en Transfermarkt distingue a titulares históricos de socios puntuales.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Asocia los mercados de verano tras los Mundiales de 2014, 2018 y 2022: combinar a Jude Bellingham (Inglaterra · Centrocampista) con nacionalidades FIFA primarias registradas en Transfermarkt distingue a titulares históricos de socios puntuales.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1168,10 +1168,10 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=77"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=77"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=77"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=77"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Retratos de jugadores y partidos juntos basados en registros de Transfermarkt.";
@@ -1190,7 +1190,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../../../../games/engines/teammates.min.js?v=77"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/teammates.min.js?v=78"></script>
 </body>
 </html>
