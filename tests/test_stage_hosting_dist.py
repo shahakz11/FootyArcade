@@ -1109,6 +1109,229 @@ class TestStageHostingDist(unittest.TestCase):
             )
             self.assertEqual(checked, 2)
 
+    def test_verify_fails_closed_when_puzzle_archive_missing_and_allows_opt_out(self):
+        """Missing dist/games/puzzles/ fails closed when dated answer hubs link to _p{N}.html, unless opted out."""
+        from scripts.stage_hosting_dist import (
+            _verify_answers_hubs,
+            _verify_puzzle_archive_dir,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            dist_dir.mkdir(parents=True, exist_ok=True)
+            for fname in ALLOWED_ROOT_FILES:
+                if fname == "sitemap.xml":
+                    (dist_dir / fname).write_text(
+                        '<?xml version="1.0" encoding="UTF-8"?>'
+                        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                        "<url><loc>https://playmaker.best/</loc></url>"
+                        "</urlset>",
+                        encoding="utf-8",
+                    )
+                elif fname == "sw.js":
+                    (dist_dir / fname).write_text(
+                        "const PRECACHE_ASSETS = ['./', './index.html', './assets/favicon.png'];",
+                        encoding="utf-8",
+                    )
+                elif fname == "games.json":
+                    (dist_dir / fname).write_text(
+                        json.dumps(
+                            [
+                                {
+                                    "id": "top_transfers",
+                                    "link": "games/top_transfers.html",
+                                    "link_es": "es/games/top_transfers.html",
+                                    "launchDate": "2026-07-27",
+                                }
+                            ]
+                        ),
+                        encoding="utf-8",
+                    )
+                elif fname.endswith(".html"):
+                    (dist_dir / fname).write_text(
+                        "<!DOCTYPE html><html><head>"
+                        '<link rel="manifest" href="manifest.json"/>'
+                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
+                        "</head><body>ok</body></html>",
+                        encoding="utf-8",
+                    )
+                else:
+                    (dist_dir / fname).write_text("ok", encoding="utf-8")
+
+            pwa_head = (
+                "<!DOCTYPE html><html><head>"
+                '<link rel="manifest" href="/manifest.json"/>'
+                '<meta name="theme-color" content="#0e0e0e"/>'
+                '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>'
+                "</head><body>"
+            )
+            for dname in ALLOWED_PUBLIC_DIRS:
+                d = dist_dir / dname
+                d.mkdir(parents=True, exist_ok=True)
+                if dname == "assets":
+                    (d / "favicon.png").write_bytes(b"png")
+                    (d / "apple-touch-icon.png").write_bytes(b"png")
+                    for subdir in ALLOWED_ASSET_SUBDIRS:
+                        sd = d / subdir
+                        sd.mkdir(parents=True, exist_ok=True)
+                        (sd / "badge.png").write_bytes(b"png")
+                else:
+                    (d / "placeholder.txt").write_text("ok", encoding="utf-8")
+
+            (dist_dir / "games" / "top_transfers.html").write_text(
+                f"{pwa_head}ok</body></html>", encoding="utf-8"
+            )
+            (dist_dir / "es" / "games").mkdir(parents=True, exist_ok=True)
+            (dist_dir / "es" / "games" / "top_transfers.html").write_text(
+                f"{pwa_head}ok</body></html>", encoding="utf-8"
+            )
+            dated_hub = dist_dir / "answers" / "2026-10-21"
+            dated_hub.mkdir(parents=True, exist_ok=True)
+            (dated_hub / "index.html").write_text(
+                f'{pwa_head}<a href="/games/top_transfers_p87.html">Archive</a></body></html>',
+                encoding="utf-8",
+            )
+
+            # Default require_puzzle_archive=True fails closed in both helpers and verify_staged_dist.
+            archive_errors, checked = _verify_puzzle_archive_dir(dist_dir, dist_dir / "games.json")
+            self.assertEqual(checked, 0)
+            self.assertTrue(
+                any("games/puzzles" in err for err in archive_errors),
+                f"Expected missing puzzle archive error, got: {archive_errors}",
+            )
+
+            hub_errors = _verify_answers_hubs(dist_dir)
+            self.assertTrue(
+                any("games/puzzles/top_transfers/p87.json" in err for err in hub_errors),
+                f"Expected missing permalink JSON error, got: {hub_errors}",
+            )
+
+            full_errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("games/puzzles" in err for err in full_errors),
+                f"Expected missing puzzle archive error from verify_staged_dist, got: {full_errors}",
+            )
+            self.assertTrue(
+                any("games/puzzles/top_transfers/p87.json" in err for err in full_errors),
+                f"Expected missing permalink JSON error from verify_staged_dist, got: {full_errors}",
+            )
+
+            # Explicit require_puzzle_archive=False opt-out succeeds cleanly.
+            self.assertEqual(
+                _verify_puzzle_archive_dir(
+                    dist_dir, dist_dir / "games.json", require_puzzle_archive=False
+                ),
+                ([], 0),
+            )
+            self.assertEqual(_verify_answers_hubs(dist_dir, require_puzzle_archive=False), [])
+            opt_out_errors, _ = verify_staged_dist(dist_dir, require_puzzle_archive=False)
+            self.assertEqual(
+                opt_out_errors,
+                [],
+                f"Expected require_puzzle_archive=False to pass cleanly, got: {opt_out_errors}",
+            )
+
+    def test_compute_live_today_puzzle_num_strict_utc_on_positive_offset_host(self):
+        """_compute_live_today_puzzle_num uses strict UTC even when local date is ahead (UTC+N)."""
+        from datetime import UTC, date, datetime
+        from unittest import mock
+
+        from scripts.stage_hosting_dist import (
+            _compute_live_today_puzzle_num,
+            _verify_puzzle_archive_dir,
+        )
+
+        class _SkewedDate(date):
+            @classmethod
+            def today(cls):
+                return cls(2026, 12, 27)
+
+        class _SkewedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is UTC:
+                    return cls(2026, 12, 26, 22, 30, 0, tzinfo=UTC)
+                return cls(2026, 12, 27, 0, 30, 0)
+
+        game_entry = {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360}
+        with (
+            mock.patch("scripts.stage_hosting_dist.date", _SkewedDate),
+            mock.patch("scripts.stage_hosting_dist.datetime", _SkewedDateTime),
+        ):
+            # 2026-12-26 UTC is day 153 since 2026-07-27 (not 154 from local 2026-12-27).
+            self.assertEqual(_compute_live_today_puzzle_num(game_entry), 153)
+            # Invalid launchDate falls back to DEFAULT_LAUNCH_DATE (2026-07-27).
+            self.assertEqual(
+                _compute_live_today_puzzle_num({"id": "top_transfers", "launchDate": "bad-date"}),
+                153,
+            )
+            # Pre-launch game returns 0 without error.
+            self.assertEqual(
+                _compute_live_today_puzzle_num({"id": "future_game", "launchDate": "2027-01-10"}),
+                0,
+            )
+
+            with tempfile.TemporaryDirectory() as tmp:
+                dist_dir = Path(tmp) / "dist"
+                top_dir = dist_dir / "games" / "puzzles" / "top_transfers"
+                top_dir.mkdir(parents=True)
+                games_json = dist_dir / "games.json"
+                games_json.write_text(json.dumps([game_entry]), encoding="utf-8")
+
+                # Valid UTC archive (p153.json) passes.
+                (top_dir / "p153.json").write_text(
+                    json.dumps({"puzzleNum": 153, "puzzleId": 153, "data": {"ok": True}}),
+                    encoding="utf-8",
+                )
+                errors, checked = _verify_puzzle_archive_dir(dist_dir, games_json)
+                self.assertEqual(errors, [], f"Expected valid UTC p153.json to pass, got: {errors}")
+                self.assertEqual(checked, 1)
+
+                # Unpublished next-day p154.json is rejected even though local date is 2026-12-27.
+                (top_dir / "p154.json").write_text(
+                    json.dumps({"puzzleNum": 154, "puzzleId": 154, "data": {"ok": True}}),
+                    encoding="utf-8",
+                )
+                errors, _ = _verify_puzzle_archive_dir(dist_dir, games_json)
+                self.assertTrue(
+                    any(
+                        "Future/unpublished puzzle JSON" in err and "p154.json" in err
+                        for err in errors
+                    ),
+                    f"Expected unpublished p154.json to fail under strict UTC, got: {errors}",
+                )
+
+    def test_deploy_workflow_cleanup_matches_allowed_public_dirs(self):
+        """Pre-unpack rm -rf in .github/workflows/deploy.yml cleans every ALLOWED_PUBLIC_DIRS entry except assets."""
+        import re
+
+        deploy_yml = (REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "--exclude='./assets'",
+            deploy_yml,
+            "Expected compiled-site.tar.gz packaging to exclude ./assets",
+        )
+        match = re.search(
+            r"^\s*rm -rf\s+([^\n]+)\n\s*tar -xzf /tmp/compiled-site/compiled-site\.tar\.gz -C \.",
+            deploy_yml,
+            flags=re.MULTILINE,
+        )
+        self.assertIsNotNone(
+            match,
+            "Expected pre-unpack 'rm -rf ...' line immediately before compiled-site.tar.gz extraction",
+        )
+        cleaned_dirs = match.group(1).split()
+        expected_dirs = set(ALLOWED_PUBLIC_DIRS) - {"assets"}
+        self.assertNotIn("assets", cleaned_dirs)
+        self.assertEqual(
+            set(cleaned_dirs),
+            expected_dirs,
+            f"deploy.yml cleanup dirs {cleaned_dirs} must match ALLOWED_PUBLIC_DIRS - {{'assets'}} ({sorted(expected_dirs)})",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

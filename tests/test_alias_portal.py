@@ -1731,6 +1731,298 @@ class TestAliasPortal(unittest.TestCase):
         self.assertTrue(any("repeats canonical club 'Nottingham Forest'" in m for m in msgs))
         self.assertTrue(any("non-canonical club 'Forest'" in m for m in msgs))
 
+    def test_canonical_player_resolver_respects_player_id_scoping(self):
+        from scripts.alias_utils import CanonicalPlayerResolver
+
+        all_players = [
+            {"Name": "Rafinha", "player_id": 129473, "MarketValue": 10_000_000, "Aliases": []},
+            {"Name": "Rafinha", "player_id": 33947, "MarketValue": 5_000_000, "Aliases": []},
+            {"Name": "Rafinha", "player_id": 566875, "MarketValue": 500_000, "Aliases": []},
+            {"Name": "Rafinha", "player_id": 1189523, "MarketValue": 100_000, "Aliases": []},
+            {"Name": "Edin Dzeko", "player_id": 28396, "MarketValue": 4_000_000, "Aliases": []},
+            {"Name": "Fernando", "player_id": 1001, "MarketValue": 2_000_000, "Aliases": []},
+            {"Name": "Fernando", "player_id": 1002, "MarketValue": 1_500_000, "Aliases": []},
+            {"Name": "Fernando", "player_id": 1003, "MarketValue": 1_000_000, "Aliases": []},
+        ]
+        aliases_config = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Edin Dzeko",
+                        "aliases": ["Edin Džeko"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Fernando",
+                        "player_ids": [1001, 1002],
+                        "aliases": ["Fernando Reges"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        resolver = CanonicalPlayerResolver(all_players=all_players, aliases_config=aliases_config)
+
+        # Scoped alias attaches only to player_id 129473, not other Rafinha homonyms
+        raf_alias_pids = [
+            r["player_id"] for r in resolver.alias_to_records.get("rafael alcantara", [])
+        ]
+        self.assertEqual(raf_alias_pids, [129473])
+        self.assertIn("rafael alcantara", resolver.id_to_norm_aliases["129473"])
+        self.assertNotIn("rafael alcantara", resolver.id_to_norm_aliases["33947"])
+        self.assertNotIn("rafael alcantara", resolver.id_to_norm_aliases["566875"])
+        self.assertNotIn("rafael alcantara", resolver.id_to_norm_aliases["1189523"])
+
+        # Scoped groups stay out of unscoped config maps
+        self.assertNotIn("rafael alcantara", resolver.config_alias_map)
+        self.assertNotIn("rafinha", resolver.config_group_norms)
+        self.assertEqual(resolver.config_alias_map.get("edin dzeko"), "Edin Dzeko")
+
+        # get_alias_group_norms does not leak scoped aliases to other homonyms or unscoped homonym lookups
+        self.assertIn(
+            "rafael alcantara",
+            resolver.get_alias_group_norms(player_id=129473, name="Rafinha"),
+        )
+        self.assertNotIn(
+            "rafael alcantara",
+            resolver.get_alias_group_norms(player_id=33947, name="Rafinha"),
+        )
+        self.assertNotIn(
+            "rafael alcantara",
+            resolver.get_alias_group_norms(player_id=None, name="Rafinha"),
+        )
+        self.assertEqual(
+            resolver.get_alias_group_norms(player_id=None, name="Rafael Alcantara"),
+            {"rafael alcantara", "rafinha"},
+        )
+        self.assertEqual(resolver.resolve_player_id(name="Rafael Alcantara"), 129473)
+
+        # player_ids multi-ID scoping attaches only to listed IDs
+        fernando_alias_pids = sorted(
+            r["player_id"] for r in resolver.alias_to_records.get("fernando reges", [])
+        )
+        self.assertEqual(fernando_alias_pids, [1001, 1002])
+        self.assertNotIn("fernando reges", resolver.id_to_norm_aliases["1003"])
+
+    def test_is_same_player_short_circuits_distinct_numeric_ids(self):
+        from scripts.alias_utils import CanonicalPlayerResolver
+
+        all_players = [
+            {"Name": "Rafinha", "player_id": 129473, "MarketValue": 10_000_000, "Aliases": []},
+            {"Name": "Rafinha", "player_id": 33947, "MarketValue": 5_000_000, "Aliases": []},
+            {"Name": "Edin Dzeko", "player_id": 28396, "MarketValue": 4_000_000, "Aliases": []},
+        ]
+        aliases_config = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Edin Dzeko",
+                        "aliases": ["Edin Džeko"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        resolver = CanonicalPlayerResolver(all_players=all_players, aliases_config=aliases_config)
+
+        # Distinct numeric IDs never equate, even with identical names or scoped aliases
+        self.assertFalse(resolver.is_same_player(129473, "Rafael Alcantara", 33947, "Rafinha"))
+        self.assertFalse(resolver.is_same_player(129473, "Rafinha", 33947, "Rafinha"))
+
+        # Equal numeric IDs return True
+        self.assertTrue(resolver.is_same_player(129473, "Rafael Alcantara", 129473, "Rafinha"))
+
+        # Missing or non-numeric IDs still fall back to alias-group intersection
+        self.assertTrue(resolver.is_same_player(129473, "Rafael Alcantara", None, "Rafinha"))
+        self.assertTrue(resolver.is_same_player(None, "Edin Džeko", 28396, "Edin Dzeko"))
+        self.assertTrue(resolver.is_same_player("custom_a", "Edin Dzeko", "custom_b", "Edin Džeko"))
+        self.assertFalse(resolver.is_same_player(33947, "Rafinha", None, "Edin Dzeko"))
+
+    def test_validate_aliases_config_allows_distinct_scoped_player_homonyms(self):
+        # Distinct player_id-scoped homonym groups are allowed
+        valid_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 33947,
+                        "aliases": ["Marcio Rafael Ferreira de Souza"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        self.assertEqual(validate_aliases_config(valid_cfg), [])
+
+        # Colliding unscoped + scoped group must emit player_alias_conflict
+        mixed_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Rafinha",
+                        "aliases": ["Marcio Rafael"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        mixed_violations = validate_aliases_config(mixed_cfg)
+        self.assertTrue(
+            any(v["code"] == "player_alias_conflict" for v in mixed_violations),
+            f"Expected player_alias_conflict, got {mixed_violations}",
+        )
+
+        # Two scoped groups sharing a player_id must emit player_alias_conflict
+        overlap_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Rafael Alcantara",
+                        "player_ids": [129473, 999999],
+                        "aliases": ["Rafinha Alcantara"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        overlap_violations = validate_aliases_config(overlap_cfg)
+        self.assertTrue(
+            any(v["code"] == "player_alias_conflict" for v in overlap_violations),
+            f"Expected player_alias_conflict, got {overlap_violations}",
+        )
+
+    def test_alias_portal_rejects_club_career_db_collision_on_save_and_separate(self):
+        import scripts.alias_portal as ap
+
+        synthetic_c2e = {
+            "Club Alpha": {f"p_alpha_{i}" for i in range(60)},
+            "Club Beta": {f"p_beta_{i}" for i in range(60)},
+        }
+
+        # 1. POST /api/config must reject club_career_db_collision
+        colliding_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "Club Alpha",
+                        "aliases": ["Club Beta"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        with patch.object(ap, "get_club_to_entities", return_value=synthetic_c2e):
+            res = self.client.post("/api/config", json=colliding_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertTrue(
+            any(v.get("code") == "club_career_db_collision" for v in body.get("violations", [])),
+            f"Expected club_career_db_collision violation, got {body}",
+        )
+
+        # 2. POST /api/alias/separate must also validate against club_to_entities
+        preexisting_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "Club Alpha",
+                        "aliases": ["Club Beta", "Club Gamma"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        with (
+            patch.object(ap, "load_aliases_config", return_value=preexisting_cfg),
+            patch.object(ap, "get_club_to_entities", return_value=synthetic_c2e),
+            patch.object(ap, "save_aliases_config") as mock_save,
+        ):
+            sep_res = self.client.post(
+                "/api/alias/separate",
+                json={
+                    "entity_type": "clubs",
+                    "group_display_name": "Club Alpha",
+                    "alias_to_separate": "Club Gamma",
+                    "new_display_name": "Club Gamma",
+                },
+                headers=self._post_headers(),
+            )
+            mock_save.assert_not_called()
+        self.assertEqual(sep_res.status_code, 400)
+        sep_body = json.loads(sep_res.data)
+        self.assertTrue(
+            any(
+                v.get("code") == "club_career_db_collision" for v in sep_body.get("violations", [])
+            ),
+            f"Expected club_career_db_collision on /api/alias/separate, got {sep_body}",
+        )
+
+        # 3. get_club_to_entities returns {} when .player_career_db.pkl is missing or unreadable
+        prev_cache = ap.CACHED_CLUB_TO_ENTITIES
+        try:
+            with tempfile.TemporaryDirectory() as empty_dir:
+                ap.CACHED_CLUB_TO_ENTITIES = None
+                with patch.object(ap, "ROOT_DIR", empty_dir):
+                    self.assertEqual(ap.get_club_to_entities(), {})
+
+            ap.CACHED_CLUB_TO_ENTITIES = None
+            with patch.object(ap, "load_career_db_cached", side_effect=OSError("corrupt db")):
+                self.assertEqual(ap.get_club_to_entities(), {})
+        finally:
+            ap.CACHED_CLUB_TO_ENTITIES = prev_cache
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6618,12 +6618,11 @@ function createClientEnv({
     assert.strictEqual(finalRoom.entries[1].maxScore, 6, 'Second entry must stay pinned to 6/6');
   });
 
-  await test('openOpenChallengeModal dashboard tolerates challenge without id when pendingOpenChallengeEntry is unset', async () => {
+  await test('Client UI: openOpenChallengeModal dashboard does not crash when challenge.id and pendingOpenChallengeEntry are undefined', async () => {
     const env = createClientEnv({
       url: 'https://playmaker.best/games/top_transfers.html',
       gameId: 'top_transfers',
       puzzleNum: 1,
-      lang: 'en',
     });
     const modal = env.FootyUI.openOpenChallengeModal({
       mode: 'dashboard',
@@ -6646,10 +6645,10 @@ function createClientEnv({
       },
     });
     assert.ok(modal, 'Modal element must be returned');
-    assert.ok(
-      env.document.getElementById('fa-oc-share-toggle-btn'),
-      'Dashboard share toggle button must render even when challenge.id is undefined'
-    );
+    const toggle = env.document.getElementById('fa-oc-share-toggle-btn');
+    assert.ok(toggle, '#fa-oc-share-toggle-btn must render even when challenge.id is undefined');
+    const urlInput = env.document.getElementById('fa-oc-share-url-input');
+    assert.ok(urlInput, '#fa-oc-share-url-input must render in dashboard view');
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);

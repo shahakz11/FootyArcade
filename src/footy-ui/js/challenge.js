@@ -2487,8 +2487,10 @@ export function openOpenChallengeModal(opts = {}) {
   const pendingEntry =
     opts.pendingEntry && opts.pendingEntry.score !== undefined
       ? opts.pendingEntry
-      : active?.id && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
-        ? runtimeState.pendingOpenChallengeEntry?.entry || null
+      : active?.id &&
+          runtimeState.pendingOpenChallengeEntry?.challengeId === active.id &&
+          runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
+        ? runtimeState.pendingOpenChallengeEntry.entry
         : null;
 
   if (mode === 'join' && active) {

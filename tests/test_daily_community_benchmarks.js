@@ -1789,6 +1789,160 @@ async function runTests() {
     );
     assert.strictEqual(lowH.elementsById.get('modal-rarity-score').textContent, '35');
     assert.strictEqual(lowH.consoleErrors.length, 0);
+
+    // 6d. Live rarity upgrade refreshes #fa-modal-h2h verdict/PNG closure and open #fa-png-preview-sheet without duplicating challenge_completed
+    {
+      let resolveBench;
+      const benchPromise = new Promise((res) => {
+        resolveBench = res;
+      });
+      const h2hPosted = [];
+      const previewCalls = [];
+      const h2hH = createBrowserHarness({
+        pathname: '/games/passport_fc.html',
+        lang: 'en',
+        includeKit: true,
+        fetchImpl: (url, opts) => {
+          if (String(url).includes('action=get_daily_benchmarks')) {
+            return benchPromise.then((payload) => ({
+              ok: true,
+              json: () => Promise.resolve(payload),
+            }));
+          }
+          if (opts && opts.method === 'POST' && opts.body) {
+            try {
+              const parsed = JSON.parse(opts.body);
+              if (Array.isArray(parsed.events)) h2hPosted.push(...parsed.events);
+              else h2hPosted.push(parsed);
+            } catch (_) {}
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      h2hH.localStore.set('playmaker_cookie_consent', 'granted');
+
+      const activeChallenger = {
+        gameId: 'passport_fc',
+        puzzleNum: 101,
+        score: 1,
+        maxScore: 1,
+        lives: 3,
+        won: true,
+        outcome: 'win',
+        rarityScore: 20,
+        challengerName: 'Rival',
+      };
+      h2hH.sandbox.FootyUI._challengeApi = {
+        getActiveChallenge: () => activeChallenger,
+        compareChallengeResults: (player, challenger) => {
+          const verdict =
+            player.rarityScore < challenger.rarityScore
+              ? 'win'
+              : player.rarityScore > challenger.rarityScore
+                ? 'loss'
+                : 'tie';
+          return {
+            gameId: player.gameId,
+            maxScore: player.maxScore,
+            verdict,
+            tieBreaker: 'rarity',
+            challengerName: challenger.challengerName,
+            playerScore: player.score,
+            playerLives: player.lives,
+            playerOutcome: player.outcome,
+            playerRarity: player.rarityScore,
+            challengerScore: challenger.score,
+            challengerLives: challenger.lives,
+            challengerOutcome: challenger.outcome,
+            challengerRarity: challenger.rarityScore,
+          };
+        },
+        formatChallengeStats: ({ score, maxScore }) => ({
+          scoreText: `${score}/${maxScore}`,
+          showLives: false,
+          livesText: '',
+        }),
+      };
+      h2hH.sandbox.FootyUI.renderScorecardPreview = async (previewOpts) => {
+        previewCalls.push({
+          rarityScore: previewOpts.rarityScore,
+          isLiveRarity: previewOpts.isLiveRarity,
+          rarestPick: previewOpts.rarestPick,
+        });
+        return {
+          dataUrl: `data:image/png;base64,R${previewOpts.rarityScore}`,
+          title: 'Preview',
+          savePng: async () => ({ method: 'image_download', downloaded: true }),
+          sharePng: async () => ({ method: 'web_share_image' }),
+        };
+      };
+
+      const imgBtn = h2hH.sandbox.document.createElement('button');
+      imgBtn.id = 'modal-image-btn';
+      h2hH.elementsById.set('modal-image-btn', imgBtn);
+      h2hH.elementsById.get('modal-card').appendChild(imgBtn);
+
+      const h2hModal = new h2hH.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+        imageBtnId: 'modal-image-btn',
+      });
+      h2hModal.show({
+        gameId: 'passport_fc',
+        puzzleNum: 101,
+        won: true,
+        score: 1,
+        maxScore: 1,
+        lives: 3,
+        streak: 3,
+        slotPicks: { 0: 'Kieran Tierney' },
+        ...staticSummary,
+      });
+
+      const h2hEl = h2hH.elementsById.get('fa-modal-h2h');
+      assert.ok(h2hEl, 'Expected #fa-modal-h2h to render');
+      assert.strictEqual(
+        h2hEl.getAttribute('data-verdict'),
+        'loss',
+        'Static rarity 35 vs challenger 20 must initially be loss'
+      );
+
+      assert.strictEqual(typeof imgBtn.onclick, 'function', 'modal-image-btn must bind onclick');
+      imgBtn.onclick({ preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(previewCalls.length, 1, 'Initial preview must render once');
+      assert.strictEqual(previewCalls[0].rarityScore, 35);
+
+      resolveBench(liveBenchPayload);
+      await new Promise((r) => setTimeout(r, 30));
+
+      assert.strictEqual(
+        h2hEl.getAttribute('data-verdict'),
+        'win',
+        'Live rarity 4 vs challenger 20 must refresh #fa-modal-h2h verdict to win'
+      );
+      assert.strictEqual(
+        previewCalls.length,
+        2,
+        'Open #fa-png-preview-sheet must refresh when live rarity updates'
+      );
+      assert.strictEqual(previewCalls[1].rarityScore, 4);
+      assert.strictEqual(previewCalls[1].isLiveRarity, true);
+
+      h2hH.sandbox.FootyUI.flushAnalyticsBatch();
+      const challengeCompletedEvents = h2hPosted.filter(
+        (p) => p.eventName === 'challenge_completed'
+      );
+      assert.strictEqual(
+        challengeCompletedEvents.length,
+        1,
+        `challenge_completed must fire only once, got ${challengeCompletedEvents.length}`
+      );
+    }
   }
   console.log(
     '✓ 6. Client slot_picks emission gating and FootyModal live rarity upgrade / static fallback passed'
