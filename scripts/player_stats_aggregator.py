@@ -42,11 +42,18 @@ except ImportError:
     from kaggle_cache import resolve_kaggle_dataset_dir
 
 try:
-    from scripts.nationality_utils import normalize_nationality
+    from scripts.nationality_utils import (
+        VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST,
+        normalize_nationality,
+    )
 except ImportError:
     try:
-        from nationality_utils import normalize_nationality
+        from nationality_utils import (
+            VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST,
+            normalize_nationality,
+        )
     except ImportError:
+        VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST: dict[str, frozenset[str]] = {}
 
         def normalize_nationality(value: str, **_kwargs) -> str:
             return value
@@ -191,6 +198,16 @@ def _sanitize_display_name(raw_name: object) -> str:
     return cleaned.strip()
 
 
+def _sorted_multi_tokens(norm_text: str) -> tuple[str, ...] | None:
+    """Returns a sorted tuple of tokens for multi-token normalized names, else None."""
+    if not norm_text:
+        return None
+    tokens = norm_text.split()
+    if len(tokens) < 2:
+        return None
+    return tuple(sorted(tokens))
+
+
 def _compute_plausible_perf_window(group: pd.DataFrame) -> dict | None:
     """Computes a verified partial window from plausible rows of player_performances.csv."""
     valid = group[(group["nb_on_pitch"] > 0) & (group["minutes_played"] > 0)]
@@ -230,12 +247,16 @@ class PlayerStatsAggregator:
         self._senior_nat_map: dict[int, dict] = {}
         self._nat_perf_seen_ids: set[int] = set()
         self._intl_goals_df: pd.DataFrame | None = None
+        self._intl_goals_by_team: dict[str, pd.DataFrame] = {}
         self._name_country_to_id: dict[tuple[str, str], int] = {}
         self._name_country_to_ids: dict[tuple[str, str], list[int]] = defaultdict(list)
         self._name_to_ids: dict[str, list[int]] = defaultdict(list)
+        self._team_norm_name_to_ids: dict[tuple[str, str], set[int]] = defaultdict(set)
+        self._team_token_key_to_ids: dict[tuple[str, tuple[str, ...]], set[int]] = defaultdict(set)
         self._cached_profiles: dict[int, dict] = {}
         self._all_players_nat_map: dict[int, str] = {}
         self._all_players_name_map: dict[int, str] = {}
+        self._player_aliases_by_id: dict[int, list[str]] = defaultdict(list)
         self._wikidata_backfill_map: dict[int, dict] = {}
         self._as_of_date: str = STATS_AS_OF_DATE
 
@@ -271,6 +292,7 @@ class PlayerStatsAggregator:
             "clubs_csv": os.path.join(dc_path, "clubs.csv") if dc_path else None,
             "all_clubs_json": os.path.join(repo_root, "all_clubs.json"),
             "all_players_json": os.path.join(repo_root, "all_players.json"),
+            "aliases_config_json": os.path.join(repo_root, "data", "aliases_config.json"),
             "wikidata_backfill_json": os.path.join(
                 repo_root, "data", "wikidata_career_backfill.json"
             ),
@@ -304,12 +326,16 @@ class PlayerStatsAggregator:
             self._senior_nat_map = {}
             self._nat_perf_seen_ids = set()
             self._intl_goals_df = None
+            self._intl_goals_by_team = {}
             self._name_country_to_id = {}
             self._name_country_to_ids = defaultdict(list)
             self._name_to_ids = defaultdict(list)
+            self._team_norm_name_to_ids = defaultdict(set)
+            self._team_token_key_to_ids = defaultdict(set)
             self._cached_profiles = {}
             self._all_players_nat_map = {}
             self._all_players_name_map = {}
+            self._player_aliases_by_id = defaultdict(list)
             self._wikidata_backfill_map = {}
             self._as_of_date = STATS_AS_OF_DATE
 
@@ -359,6 +385,15 @@ class PlayerStatsAggregator:
                         raw_nat = str(entry.get("Nationality") or "").strip()
                         if raw_nat and raw_nat.lower() not in ("unknown", "nan", "none"):
                             self._all_players_nat_map[pid_int] = normalize_nationality(raw_nat)
+                        raw_aliases = entry.get("Aliases")
+                        if isinstance(raw_aliases, list):
+                            for raw_alias in raw_aliases:
+                                clean_alias = _sanitize_display_name(raw_alias)
+                                if (
+                                    clean_alias
+                                    and clean_alias not in self._player_aliases_by_id[pid_int]
+                                ):
+                                    self._player_aliases_by_id[pid_int].append(clean_alias)
             except Exception:
                 pass
 
@@ -408,17 +443,22 @@ class PlayerStatsAggregator:
                     .astype(int)
                 )
             # Index players by ID, (norm_name, norm_country), and norm_name
+            player_index_rows: list[tuple[int, str, str, set[str]]] = []
             for _, row in self._players_df.iterrows():
                 p_id = int(row["player_id"])
-                name = str(row["name"])
+                name = _sanitize_display_name(row["name"])
+                canon_name = self._all_players_name_map.get(p_id) or name
                 raw_country = (
                     str(row["country_of_citizenship"])
                     if pd.notna(row["country_of_citizenship"])
                     else ""
                 )
-                country = normalize_nationality(raw_country) if raw_country else ""
+                country = self._all_players_nat_map.get(p_id) or (
+                    normalize_nationality(raw_country) if raw_country else ""
+                )
 
                 norm_name = normalize_search_text(name)
+                norm_canon = normalize_search_text(canon_name)
                 norm_country = normalize_search_text(country)
 
                 if norm_name and norm_country:
@@ -426,6 +466,88 @@ class PlayerStatsAggregator:
                     self._name_country_to_ids[(norm_name, norm_country)].append(p_id)
                 if norm_name:
                     self._name_to_ids[norm_name].append(p_id)
+                if norm_canon and norm_canon != norm_name:
+                    if norm_country:
+                        self._name_country_to_id.setdefault((norm_canon, norm_country), p_id)
+                        if p_id not in self._name_country_to_ids[(norm_canon, norm_country)]:
+                            self._name_country_to_ids[(norm_canon, norm_country)].append(p_id)
+                    if p_id not in self._name_to_ids[norm_canon]:
+                        self._name_to_ids[norm_canon].append(p_id)
+
+                team_norms: set[str] = set()
+                if norm_country:
+                    team_norms.add(norm_country)
+                for extra_team in VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST.get(str(p_id), ()):
+                    norm_extra = normalize_search_text(normalize_nationality(extra_team))
+                    if norm_extra:
+                        team_norms.add(norm_extra)
+                player_index_rows.append((p_id, norm_name, norm_canon, team_norms))
+
+            # Load player aliases from data/aliases_config.json (players.groups)
+            if paths.get("aliases_config_json") and os.path.exists(paths["aliases_config_json"]):
+                try:
+                    with open(paths["aliases_config_json"], encoding="utf-8") as f:
+                        aliases_cfg = json.load(f)
+                    player_groups = (
+                        aliases_cfg.get("players", {}).get("groups", [])
+                        if isinstance(aliases_cfg, dict)
+                        else []
+                    )
+                    if isinstance(player_groups, list):
+                        for grp in player_groups:
+                            if not isinstance(grp, dict) or grp.get("hidden"):
+                                continue
+                            disp = _sanitize_display_name(grp.get("display_name"))
+                            grp_aliases = grp.get("aliases") or []
+                            if not isinstance(grp_aliases, list):
+                                grp_aliases = []
+                            raw_pid = grp.get("player_id")
+                            target_pid: int | None = None
+                            if isinstance(raw_pid, int) or (
+                                isinstance(raw_pid, str) and raw_pid.isdigit()
+                            ):
+                                target_pid = int(raw_pid)
+                            elif disp:
+                                matched_ids = list(
+                                    dict.fromkeys(
+                                        self._name_to_ids.get(normalize_search_text(disp), [])
+                                    )
+                                )
+                                if len(matched_ids) == 1:
+                                    target_pid = matched_ids[0]
+                            if target_pid is None:
+                                continue
+                            for candidate_alias in [disp, *grp_aliases]:
+                                clean_alias = _sanitize_display_name(candidate_alias)
+                                if (
+                                    clean_alias
+                                    and clean_alias not in self._player_aliases_by_id[target_pid]
+                                ):
+                                    self._player_aliases_by_id[target_pid].append(clean_alias)
+                except Exception:
+                    pass
+
+            # Build per-team exact-name and multi-token collision indexes for homonym rejection
+            for p_id, norm_name, norm_canon, team_norms in player_index_rows:
+                if not team_norms:
+                    continue
+                all_norms: set[str] = set()
+                if norm_name:
+                    all_norms.add(norm_name)
+                if norm_canon:
+                    all_norms.add(norm_canon)
+                for alias in self._player_aliases_by_id.get(p_id, ()):
+                    norm_alias = normalize_search_text(alias)
+                    if norm_alias:
+                        all_norms.add(norm_alias)
+                token_keys = {
+                    tk for tk in (_sorted_multi_tokens(n) for n in all_norms) if tk is not None
+                }
+                for team_norm in team_norms:
+                    for n in all_norms:
+                        self._team_norm_name_to_ids[(team_norm, n)].add(p_id)
+                    for tk in token_keys:
+                        self._team_token_key_to_ids[(team_norm, tk)].add(p_id)
 
         # 2. Load Senior National Performances (caps and goals, excluding youth/Olympic teams)
         if paths["player_national_performances_csv"] and os.path.exists(
@@ -845,8 +967,14 @@ class PlayerStatsAggregator:
             df_goals["norm_scorer"] = df_goals["scorer"].apply(
                 lambda x: normalize_search_text(str(x))
             )
-            df_goals["norm_team"] = df_goals["team"].apply(lambda x: normalize_search_text(str(x)))
+            df_goals["norm_tokens"] = df_goals["norm_scorer"].apply(_sorted_multi_tokens)
+            df_goals["norm_team"] = df_goals["team"].apply(
+                lambda x: normalize_search_text(normalize_nationality(str(x)))
+            )
             self._intl_goals_df = df_goals
+            self._intl_goals_by_team = {
+                str(team_key): group_df for team_key, group_df in df_goals.groupby("norm_team")
+            }
 
         self._is_loaded = True
 
@@ -1011,14 +1139,71 @@ class PlayerStatsAggregator:
 
         if self._intl_goals_df is not None and intl_goals > 0 and intl_caps > 0:
             norm_n = normalize_search_text(canonical_name)
-            norm_c = normalize_search_text(nationality)
-            same_name_country_ids = self._name_country_to_ids.get((norm_n, norm_c), [p_id])
-            is_homonym = len(same_name_country_ids) > 1
+            raw_p_name = _sanitize_display_name(p_row["name"])
+            norm_raw = normalize_search_text(raw_p_name)
+            norm_c = normalize_search_text(normalize_nationality(nationality))
 
-            m_goals = self._intl_goals_df[
-                (self._intl_goals_df["norm_scorer"] == norm_n)
-                & (self._intl_goals_df["norm_team"] == norm_c)
-            ]
+            allowed_teams: list[str] = []
+            if norm_c:
+                allowed_teams.append(norm_c)
+            for extra_team in VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST.get(str(p_id), ()):
+                norm_extra = normalize_search_text(normalize_nationality(extra_team))
+                if norm_extra and norm_extra not in allowed_teams:
+                    allowed_teams.append(norm_extra)
+
+            alias_norms = {
+                normalize_search_text(a) for a in self._player_aliases_by_id.get(p_id, ()) if a
+            }
+            alias_norms.discard("")
+
+            same_name_country_ids = set(self._name_country_to_ids.get((norm_n, norm_c), [p_id]))
+            for team_norm in allowed_teams:
+                same_name_country_ids.update(
+                    self._team_norm_name_to_ids.get((team_norm, norm_n), set())
+                )
+            is_homonym = len(same_name_country_ids - {p_id}) > 0
+
+            matched_frames: list[pd.DataFrame] = []
+            for team_norm in allowed_teams:
+                team_df = self._intl_goals_by_team.get(team_norm)
+                if team_df is None or team_df.empty:
+                    continue
+
+                eligible_exact: set[str] = set()
+                if norm_n:
+                    eligible_exact.add(norm_n)
+                for secondary_norm in ({norm_raw} | alias_norms) - {norm_n, ""}:
+                    colliding = self._team_norm_name_to_ids.get(
+                        (team_norm, secondary_norm), set()
+                    ) - {p_id}
+                    if not colliding:
+                        eligible_exact.add(secondary_norm)
+
+                eligible_tokens: set[tuple[str, ...]] = set()
+                for candidate_norm in eligible_exact:
+                    tok_key = _sorted_multi_tokens(candidate_norm)
+                    if tok_key is not None:
+                        colliding_toks = self._team_token_key_to_ids.get(
+                            (team_norm, tok_key), set()
+                        ) - {p_id}
+                        if not colliding_toks:
+                            eligible_tokens.add(tok_key)
+
+                if not eligible_exact and not eligible_tokens:
+                    continue
+
+                mask = team_df["norm_scorer"].isin(eligible_exact)
+                if eligible_tokens:
+                    mask = mask | team_df["norm_tokens"].isin(eligible_tokens)
+                team_matches = team_df[mask]
+                if not team_matches.empty:
+                    matched_frames.append(team_matches)
+
+            m_goals = (
+                pd.concat(matched_frames, ignore_index=True)
+                if matched_frames
+                else self._intl_goals_df.iloc[0:0]
+            )
 
             # Guard against historical homonyms using date_of_birth when available
             if (

@@ -1061,6 +1061,241 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
                 self.assertEqual(p950["club"]["distinct_clubs_count"], 3)
                 self.assertEqual(p950["club"]["primary_club"], "Atletico Madrid")
 
+    def test_martj42_nationality_normalization_aliases_token_order_and_homonym_rejection(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            all_players_json = os.path.join(tmpdir, "all_players.json")
+            aliases_cfg_json = os.path.join(tmpdir, "aliases_config.json")
+            goals_csv = os.path.join(tmpdir, "goalscorers.csv")
+            results_csv = os.path.join(tmpdir, "results.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals,date_of_birth\n"
+                    "37304,Shane Long,Ireland,Attack,Centre-Forward,12000000,,88,17,1987-01-22\n"
+                    "91845,Heung-min Son,Korea South,Attack,Left Winger,90000000,,135,51,1992-07-08\n"
+                    "140436,Lei Wu,China,Attack,Right Winger,10000000,,99,36,1991-11-19\n"
+                    "50935,Chicharito,Mexico,Attack,Centre-Forward,25000000,,109,52,1988-06-01\n"
+                    "8019,Simao,Portugal,Attack,Left Winger,22000000,,85,22,1979-10-31\n"
+                    "129473,Rafinha,Brazil,Midfield,Central Midfield,28000000,,10,5,1993-02-12\n"
+                    "40995,Neven Subotic,Germany,Defender,Centre-Back,20000000,,36,2,1988-12-10\n"
+                    "9001,Kim Min-jae,South Korea,Defender,Centre-Back,50000000,,50,5,1996-11-15\n"
+                    "9002,Min-jae Kim,South Korea,Midfield,Central Midfield,10000000,,20,5,1995-03-10\n"
+                    "9003,Alpha Striker,Spain,Attack,Centre-Forward,30000000,,25,8,1994-05-01\n"
+                    "9004,Beta Striker,Spain,Attack,Centre-Forward,25000000,,20,6,1994-06-01\n"
+                )
+
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "37304,Southampton,200,40,20,14000\n"
+                    "91845,Tottenham Hotspur,400,160,80,32000\n"
+                    "140436,Espanyol,120,20,5,8000\n"
+                    "50935,Manchester United,150,59,20,10000\n"
+                    "8019,Benfica,200,80,40,16000\n"
+                    "129473,Barcelona,100,15,10,7000\n"
+                    "40995,Borussia Dortmund,250,18,5,20000\n"
+                    "9001,Bayern Munich,100,5,2,8500\n"
+                    "9002,FC Seoul,100,10,5,8000\n"
+                    "9003,Valencia,150,40,10,12000\n"
+                    "9004,Sevilla,150,35,10,12000\n"
+                )
+
+            with open(all_players_json, "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"player_id": 37304, "Name": "Shane Long", "Nationality": "Ireland"},
+                        {
+                            "player_id": 91845,
+                            "Name": "Heung-min Son",
+                            "Nationality": "South Korea",
+                            "Aliases": ["Son Heung-min"],
+                        },
+                        {"player_id": 140436, "Name": "Lei Wu", "Nationality": "China"},
+                        {
+                            "player_id": 50935,
+                            "Name": "Chicharito",
+                            "Nationality": "Mexico",
+                            "Aliases": ["Javier Hernández"],
+                        },
+                        {
+                            "player_id": 8019,
+                            "Name": "Simão",
+                            "Nationality": "Portugal",
+                            "Aliases": ["Simão Sabrosa"],
+                        },
+                        {"player_id": 129473, "Name": "Rafinha", "Nationality": "Brazil"},
+                        {"player_id": 40995, "Name": "Neven Subotic", "Nationality": "Germany"},
+                        {"player_id": 9001, "Name": "Kim Min-jae", "Nationality": "South Korea"},
+                        {"player_id": 9002, "Name": "Min-jae Kim", "Nationality": "South Korea"},
+                        {
+                            "player_id": 9003,
+                            "Name": "Alpha Striker",
+                            "Nationality": "Spain",
+                            "Aliases": ["El Matador"],
+                        },
+                        {
+                            "player_id": 9004,
+                            "Name": "Beta Striker",
+                            "Nationality": "Spain",
+                            "Aliases": ["El Matador"],
+                        },
+                    ],
+                    f,
+                )
+
+            with open(aliases_cfg_json, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "clubs": {"groups": []},
+                        "players": {
+                            "groups": [
+                                {
+                                    "display_name": "Rafinha",
+                                    "player_id": 129473,
+                                    "aliases": ["Rafael Alcântara"],
+                                    "hidden": False,
+                                }
+                            ],
+                            "hidden": [],
+                        },
+                    },
+                    f,
+                )
+
+            with open(results_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "date,home_team,away_team,tournament\n"
+                    "2015-10-08,Republic of Ireland,Germany,UEFA Euro qualification\n"
+                    "2018-06-27,South Korea,Germany,FIFA World Cup\n"
+                    "2021-10-07,China PR,Vietnam,FIFA World Cup qualification\n"
+                    "2010-06-17,Mexico,France,FIFA World Cup\n"
+                    "2010-06-21,Portugal,North Korea,FIFA World Cup\n"
+                    "2016-06-08,Brazil,Haiti,Copa América\n"
+                    "2009-06-10,Serbia,Faroe Islands,FIFA World Cup qualification\n"
+                    "2023-06-16,South Korea,Peru,Friendly\n"
+                    "2023-09-08,Spain,Georgia,UEFA Euro qualification\n"
+                )
+
+            with open(goals_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "date,home_team,away_team,team,scorer,minute,own_goal,penalty\n"
+                    "2015-10-08,Republic of Ireland,Germany,Republic of Ireland,Shane Long,70,False,False\n"
+                    "2018-06-27,South Korea,Germany,South Korea,Son Heung-min,90,False,False\n"
+                    "2021-10-07,China PR,Vietnam,China PR,Wu Lei,75,False,False\n"
+                    "2010-06-17,Mexico,France,Mexico,Javier Hernández,64,False,False\n"
+                    "2010-06-21,Portugal,North Korea,Portugal,Simão Sabrosa,53,False,False\n"
+                    "2016-06-08,Brazil,Haiti,Brazil,Rafael Alcântara,58,False,False\n"
+                    "2009-06-10,Serbia,Faroe Islands,Serbia,Neven Subotic,62,False,False\n"
+                    "2023-06-16,South Korea,Peru,South Korea,Jae Kim Min,44,False,False\n"
+                    "2023-09-08,Spain,Georgia,Spain,El Matador,22,False,False\n"
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": None,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": all_players_json,
+                "aliases_config_json": aliases_cfg_json,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": goals_csv,
+                "results_csv": results_csv,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+
+                # Republic of Ireland -> Ireland normalization
+                shane = agg.get_player_career_stats(37304)
+                self.assertEqual(shane["international"]["qualifier_goals"], 1)
+
+                # East Asian token-order swaps (and China PR -> China normalization)
+                son = agg.get_player_career_stats(91845)
+                self.assertEqual(son["international"]["world_cup_goals"], 1)
+                wu = agg.get_player_career_stats(140436)
+                self.assertEqual(wu["international"]["qualifier_goals"], 1)
+
+                # all_players.json Aliases
+                chicharito = agg.get_player_career_stats(50935)
+                self.assertEqual(chicharito["international"]["world_cup_goals"], 1)
+                simao = agg.get_player_career_stats(8019)
+                self.assertEqual(simao["international"]["world_cup_goals"], 1)
+
+                # data/aliases_config.json players.groups
+                rafinha = agg.get_player_career_stats(129473)
+                self.assertEqual(rafinha["international"]["copa_america_goals"], 1)
+
+                # VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST (Germany citizenship, Serbia caps/goals)
+                subotic = agg.get_player_career_stats(40995)
+                self.assertEqual(subotic["international"]["qualifier_goals"], 1)
+
+                # Homonym rejection: colliding token-order permutation must be rejected for both
+                kmj1 = agg.get_player_career_stats(9001)
+                kmj2 = agg.get_player_career_stats(9002)
+                self.assertEqual(kmj1["international"]["friendly_goals"], 0)
+                self.assertEqual(kmj2["international"]["friendly_goals"], 0)
+
+                # Homonym rejection: colliding alias on same team must be rejected for both
+                alpha = agg.get_player_career_stats(9003)
+                beta = agg.get_player_career_stats(9004)
+                self.assertEqual(alpha["international"]["qualifier_goals"], 0)
+                self.assertEqual(beta["international"]["qualifier_goals"], 0)
+
+    def test_committed_summary_zero_dropped_nationalities_and_recovered_scorers(self):
+        sub_keys = (
+            "world_cup_goals",
+            "euro_goals",
+            "copa_america_goals",
+            "qualifier_goals",
+            "friendly_goals",
+        )
+        by_nat: dict[str, list[int]] = {}
+        for prof in self.profiles.values():
+            intl = prof.get("international") or {}
+            if intl.get("goals", 0) >= 5:
+                nat = str(prof.get("nationality") or "").strip()
+                if nat and nat.lower() != "unknown":
+                    counts = by_nat.setdefault(nat, [0, 0])
+                    counts[0] += 1
+                    if sum(intl.get(k, 0) for k in sub_keys) == 0:
+                        counts[1] += 1
+
+        dropped_nats = {
+            nat: tuple(counts)
+            for nat, counts in by_nat.items()
+            if counts[0] >= 5 and counts[1] == counts[0]
+        }
+        self.assertEqual(
+            dropped_nats,
+            {},
+            f"Nationalities with >=5 scorers still have 100% all-zero tournament breakdowns: {dropped_nats}",
+        )
+
+        # Known alias and token-order scorers must have verified non-zero tournament breakdowns
+        for pid, expected_name in (
+            ("91845", "Heung-min Son"),
+            ("50935", "Chicharito"),
+            ("140436", "Lei Wu"),
+            ("8019", "Simão"),
+            ("37304", "Shane Long"),
+            ("2904", "Rafa Márquez"),
+        ):
+            self.assertIn(pid, self.profiles, f"Missing expected scorer {expected_name} ({pid})")
+            prof = self.profiles[pid]
+            sub_total = sum((prof.get("international") or {}).get(k, 0) for k in sub_keys)
+            self.assertGreater(
+                sub_total,
+                0,
+                f"Expected non-zero tournament breakdown for {expected_name} ({pid}), got {prof.get('international')}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

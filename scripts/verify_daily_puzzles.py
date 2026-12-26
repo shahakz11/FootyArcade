@@ -6522,6 +6522,9 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"data/player_career_stats_summary.json: count={count!r} does not match len(profiles)={len(profiles)}",
                             )
+                        intl_scorer_counts_by_nat: dict[str, list[int]] = {}
+                        total_intl_5plus_scorers = 0
+                        total_intl_5plus_zero_breakdown = 0
                         for key, prof in profiles.items():
                             label = f"data/player_career_stats_summary.json[{key}]"
                             if not isinstance(prof, dict):
@@ -6728,6 +6731,23 @@ class PuzzleVerifier:
                                         "ERROR",
                                         f"{label} ({prof.get('name', '')}): international tournament/qualifier sub-total ({sub_total}) exceeds international.goals ({intl_goals})",
                                     )
+                                if (
+                                    isinstance(intl_goals, (int, float))
+                                    and not isinstance(intl_goals, bool)
+                                    and intl_goals >= 5
+                                ):
+                                    total_intl_5plus_scorers += 1
+                                    is_silent_drop = sub_total == 0
+                                    if is_silent_drop:
+                                        total_intl_5plus_zero_breakdown += 1
+                                    nat_key = str(prof.get("nationality") or "").strip()
+                                    if nat_key and nat_key.lower() != "unknown":
+                                        counts = intl_scorer_counts_by_nat.setdefault(
+                                            nat_key, [0, 0]
+                                        )
+                                        counts[0] += 1
+                                        if is_silent_drop:
+                                            counts[1] += 1
 
                                 # Verified senior exceptions whose genuine senior goals exceed caps
                                 # (418560: Erling Haaland, 647384: Thelo Aasgaard)
@@ -6802,6 +6822,33 @@ class PuzzleVerifier:
                                             "ERROR",
                                             f"{label} ({prof.get('name', '')}): overall.total_ga ({tot_ga}) != overall.total_goals + overall.total_assists ({tot_goals + tot_assists})",
                                         )
+
+                        # Tier 1 silent-drop coverage invariant for martj42 international breakdowns
+                        for nat_name, (nat_total, nat_zero) in sorted(
+                            intl_scorer_counts_by_nat.items()
+                        ):
+                            if nat_total >= 5 and nat_zero == nat_total:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"data/player_career_stats_summary.json: nationality '{nat_name}' has 100% "
+                                    f"all-zero international tournament breakdowns ({nat_zero}/{nat_total} scorers "
+                                    f"with international.goals >= 5)",
+                                )
+                        max_silent_drop_rate = 0.125
+                        if total_intl_5plus_scorers >= 20:
+                            drop_rate = total_intl_5plus_zero_breakdown / total_intl_5plus_scorers
+                            if drop_rate > max_silent_drop_rate:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"data/player_career_stats_summary.json: international tournament silent-drop "
+                                    f"rate {drop_rate:.1%} ({total_intl_5plus_zero_breakdown}/{total_intl_5plus_scorers} "
+                                    f"scorers with international.goals >= 5) exceeds regression ceiling "
+                                    f"{max_silent_drop_rate:.1%}",
+                                )
 
                         # Canonical display-name parity against all_players.json strictly by numeric player_id
                         ap_path = os.path.join(root_dir, "all_players.json")
