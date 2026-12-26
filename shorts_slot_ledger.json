@@ -43,5 +43,31 @@
     "run_id": "51861208570",
     "status": "completed",
     "utc_date": "2026-12-25"
+  },
+  "2026-12-26|career_flight|es": {
+    "event_name": "schedule",
+    "lang": "es",
+    "mode": "career_flight",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-26T00:24:39Z",
+        "run_id": "51870165696",
+        "status": "completed"
+      },
+      "tiktok": {
+        "run_id": "51870165696",
+        "status": "failed",
+        "updated_at": "2026-12-26T00:24:39Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-26T00:24:39Z",
+        "run_id": "51870165696",
+        "status": "completed"
+      }
+    },
+    "run_id": "51870165696",
+    "status": "partial",
+    "updated_at": "2026-12-26T00:24:39Z",
+    "utc_date": "2026-12-26"
   }
 }
