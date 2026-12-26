@@ -207,6 +207,7 @@ import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
   STREAK_MILESTONES,
+  getArcadeStreakState,
   computeArcadeStreakMetrics,
   readAllDailyGameRecords,
   getLastArcadeStreakUpdate,
@@ -220,6 +221,7 @@ import {
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
+import { shareDailyScorecard, shareDailyScorecardImage } from './daily-scorecard-share.js';
 
 // ────────────────────────────────────────────────────────
 // 3. FootyModal — End-game modal (success / failure)
@@ -2913,6 +2915,8 @@ export function FootyModal(cfg, facade) {
             }
             const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
             const isDailySweep = Boolean(snapshot.allCompleted);
+            const isBackInTimeModal = Boolean(opts.isBackInTime || meta.isBackInTime);
+            const showSweepShareCtas = isDailySweep && !isBackInTimeModal;
 
             const playedLabel = isDailySweep
               ? isEs
@@ -2934,7 +2938,17 @@ export function FootyModal(cfg, facade) {
             progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
               'is-daily-sweep-static'
             );
-            shareBtn?.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep-primary');
+            shareBtn?.classList?.remove?.('is-daily-sweep-primary');
+
+            // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs
+            // above the single-game share buttons so both stay above the fold on mobile.
+            if (showSweepShareCtas) {
+              if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
+                actionZone.insertBefore(progressEl, ctaWrap);
+              }
+            } else if (actionZone.appendChild) {
+              actionZone.appendChild(progressEl);
+            }
 
             const resetGroupHtml =
               `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
@@ -3016,8 +3030,74 @@ export function FootyModal(cfg, facade) {
               bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
             } else if (snapshot.allCompleted) {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-              const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+              if (showSweepShareCtas) {
+                const shareScorecardLabel = uiT(
+                  'modal_share_daily_scorecard_btn',
+                  isEs ? 'COMPARTIR RESUMEN DIARIO' : 'SHARE DAILY SCORECARD'
+                );
+                const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE');
+                const backToHubLabel = uiT(
+                  'modal_back_to_hub_cta',
+                  isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                );
+                const downloadIconHtml = faIconSvg(ICON_DOWNLOAD, 16, 'shrink-0');
+                ctaWrap.innerHTML =
+                  `<div class="fa-modal-sweep-cta-row">` +
+                  `<button id="fa-modal-share-scorecard-btn" type="button" class="fa-modal-share-scorecard-btn is-daily-sweep-primary">${faIconSvg(ICON_SHARE, 16, 'shrink-0')}<span>${escapeStatsHtml(shareScorecardLabel)}</span></button>` +
+                  `<button id="fa-modal-share-scorecard-image-btn" type="button" class="fa-modal-share-scorecard-image-btn">${downloadIconHtml}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
+                  `</div>` +
+                  `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+
+                const resolveSweepStreak = () => Number(getArcadeStreakState()?.current) || 0;
+
+                const sweepShareBtn = qId(ctaWrap, 'fa-modal-share-scorecard-btn');
+                sweepShareBtn?.addEventListener?.('click', () => {
+                  shareDailyScorecard({
+                    snapshot,
+                    arcadeStreak: resolveSweepStreak(),
+                    lang,
+                    shareSurface: 'modal_daily_sweep_scorecard',
+                  });
+                });
+
+                const sweepImageBtn = qId(ctaWrap, 'fa-modal-share-scorecard-image-btn');
+                sweepImageBtn?.addEventListener?.('click', () => {
+                  if (sweepImageBtn.disabled) return;
+                  const defaultHtml = sweepImageBtn.innerHTML;
+                  const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+                  const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                  const restore = () => {
+                    sweepImageBtn.innerHTML = defaultHtml;
+                    sweepImageBtn.disabled = false;
+                  };
+                  sweepImageBtn.disabled = true;
+                  sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(waitLabel)}</span>`;
+                  Promise.resolve(
+                    shareDailyScorecardImage({
+                      snapshot,
+                      arcadeStreak: resolveSweepStreak(),
+                      lang,
+                      shareSurface: 'modal_daily_sweep_scorecard_image',
+                    })
+                  )
+                    .then((res) => {
+                      if (
+                        res &&
+                        (res.method === 'web_share_image' ||
+                          (res.method === 'image_download' && res.downloaded !== false))
+                      ) {
+                        sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(savedLabel)}</span>`;
+                        setTimeout(restore, 1400);
+                      } else {
+                        restore();
+                      }
+                    })
+                    .catch(restore);
+                });
+              } else {
+                const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+              }
               bindDailyCta(
                 'fa-modal-all-done-cta',
                 'all_done_hub_cta_click',

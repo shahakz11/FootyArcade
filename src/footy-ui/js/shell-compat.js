@@ -14,6 +14,15 @@ import {
 import { showIOSInstallSheet, renderPWABanner, initPWAInstall } from './pwa.js';
 import { autoInitSuggestions } from './daily-progress.js';
 import {
+  buildDailyScorecardUrl,
+  buildDailyScorecardText,
+  copyScorecardText,
+  shareDailyScorecard,
+  resolveScorecardImageUrl,
+  loadScorecardImageModule,
+  shareDailyScorecardImage,
+} from './daily-scorecard-share.js';
+import {
   computeGameStatsData,
   computeLobbyStatsData,
   closeStatsModal,
@@ -87,6 +96,13 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      buildDailyScorecardUrl,
+      buildDailyScorecardText,
+      copyScorecardText,
+      shareDailyScorecard,
+      resolveScorecardImageUrl,
+      loadScorecardImageModule,
+      shareDailyScorecardImage,
       getLeaderboardApiUrl,
       sanitizeLeaderboardNickname,
       normalizePrivateLeagueCode,

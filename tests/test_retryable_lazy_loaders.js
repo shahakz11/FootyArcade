@@ -218,11 +218,14 @@ function testScorecardLoaderResetContracts() {
     'share.js must reset _scorecardModPromise to null on rejection and rethrow'
   );
 
-  const lobbySrc = fs.readFileSync(path.join(ROOT, 'games/footy-lobby.js'), 'utf8');
+  const dailyShareSrc = fs.readFileSync(
+    path.join(ROOT, 'src/footy-ui/js/daily-scorecard-share.js'),
+    'utf8'
+  );
   assert.match(
-    lobbySrc,
-    /_lobbyScorecardPromise\s*\?\?=\s*import\(resolveScorecardImageUrl\(\)\)\.catch\(\([^)]*\)\s*=>\s*\{\s*_lobbyScorecardPromise\s*=\s*null;\s*throw\s+\w+;\s*\}\)/,
-    'footy-lobby.js must reset _lobbyScorecardPromise to null on rejection and rethrow'
+    dailyShareSrc,
+    /_dailyScorecardImagePromise\s*\?\?=\s*import\(resolveScorecardImageUrl\(\)\)\.catch\(\([^)]*\)\s*=>\s*\{\s*_dailyScorecardImagePromise\s*=\s*null;\s*throw\s+\w+;\s*\}\)/,
+    'daily-scorecard-share.js must reset _dailyScorecardImagePromise to null on rejection and rethrow'
   );
 
   // Verify the exact reset-and-retry pattern behaviorally
