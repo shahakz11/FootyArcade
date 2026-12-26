@@ -522,7 +522,12 @@ export function FootyStorage(gameId, opts) {
       date: recordDate,
       ...(solveTimeSec ? { solveTimeSec } : {}),
     };
-    d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
+    const sanitizedExtra = isPlainObj(extra)
+      ? Array.isArray(extra.guessHistory) && extra.guessHistory.length > 40
+        ? { ...extra, guessHistory: extra.guessHistory.slice(-40) }
+        : extra
+      : null;
+    d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
     if (
       !isPersistentPack &&

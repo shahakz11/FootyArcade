@@ -446,15 +446,15 @@
     'chunk-LB3UJJKX.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
+    'chunk-Q5BVODM3.js',
     'chunk-QNPURRNW.js',
-    'chunk-R5JWGGAW.js',
-    'chunk-WBZD5W2V.js',
-    'modal-CAIDL6PU.js',
+    'chunk-YFL2CXWM.js',
+    'modal-DLYUF5QB.js',
     'onboarding-5SJ2EKQK.js',
-    'settings-FS6NJYM6.js',
+    'settings-DNVUUPN5.js',
     'share-EDHGOQG2.js',
-    'stats-T3LGOIE6.js',
-    'var-VEO7WDQT.js',
+    'stats-XEZC65VV.js',
+    'var-JPLMZ2VD.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

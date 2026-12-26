@@ -73,6 +73,12 @@ FootyUI.bootGamePermalink(
     let gameOver = false;
     let revealedSteps = new Set();
     let stepOwners = new Map();
+    let guessHistory = [];
+    const recordTimelineStep = (entry) => {
+      if (typeof FootyEngineKit?.appendGuessHistory === 'function') {
+        FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      }
+    };
 
     // ── FootyUI components ─────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
@@ -98,8 +104,14 @@ FootyUI.bootGamePermalink(
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         revealedSteps: Array.from(revealedSteps),
         wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+        guessHistory: guessHistory,
       }),
       onRestoreInProgress: (saved) => {
+        if (Array.isArray(saved.guessHistory)) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
+            : saved.guessHistory.slice(-40);
+        }
         if (typeof saved.activeStep === 'number') {
           activeStep = saved.activeStep;
         }
@@ -122,6 +134,11 @@ FootyUI.bootGamePermalink(
       },
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
         gameOver = true;
+        guessHistory = Array.isArray(result.guessHistory)
+          ? FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(result.guessHistory)
+            : result.guessHistory.slice(-40)
+          : [];
         const total = activeGameData.transfers.length;
         score = Math.min(result.score, total);
         activeStep = total;
@@ -175,6 +192,7 @@ FootyUI.bootGamePermalink(
           targetName: activeGameData.player_name,
           targetType: 'player',
           extraText: activeGameData.player_name,
+          guessHistory: guessHistory,
           backInTimeLinks: bitLinks,
         });
 
@@ -319,13 +337,35 @@ FootyUI.bootGamePermalink(
           cancelText: FootyI18n.t('top10_reveal_player_cancel', 'CANCEL'),
           onConfirm: () => {
             const pnpActive = FootyEngineKit.isPassAndPlayActive();
-            const revealedClub = activeGameData.transfers[activeStep]?.from_club_name || '';
+            const activeTr = activeGameData.transfers[activeStep];
+            const revealedClub = activeTr?.from_club_name || '';
+            const destClubName = activeTr?.to_club_name || '';
+            const stepNum = activeStep + 1;
             FootyUI.trackHint({
-              step: activeStep + 1,
+              step: stepNum,
               hintType: 'step_reveal',
               hintText: revealedClub,
               lives: livesCtrl.get(),
             });
+            if (!pnpActive) {
+              const isEsRev = FootyI18n.isSpanish();
+              recordTimelineStep({
+                action: 'reveal',
+                outcome: 'revealed',
+                label: revealedClub || (isEsRev ? `Paso ${stepNum}` : `Step ${stepNum}`),
+                context: destClubName
+                  ? isEsRev
+                    ? `Paso ${stepNum} revelado (→ ${destClubName})`
+                    : `Step ${stepNum} revealed (→ ${destClubName})`
+                  : isEsRev
+                    ? `Paso ${stepNum} revelado`
+                    : `Step ${stepNum} revealed`,
+                livesLeft: livesCtrl.get(),
+                clueNum: stepNum,
+                totalClues: activeGameData.transfers.length,
+                target: revealedClub,
+              });
+            }
             revealedSteps.add(activeStep);
             activeStep++;
             wrongGuesses.clear();
@@ -428,6 +468,7 @@ FootyUI.bootGamePermalink(
       gameOver = false;
       revealedSteps = new Set();
       stepOwners = new Map();
+      guessHistory = [];
       if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
         wrongGuesses.clear();
       }
@@ -736,6 +777,25 @@ FootyUI.bootGamePermalink(
         wrongGuesses.clear();
         score++;
         activeStep++;
+        if (!pnpActive) {
+          const isEsOk = FootyI18n.isSpanish();
+          const destName = activeTransfer.to_club_name || '';
+          recordTimelineStep({
+            action: 'guess',
+            outcome: 'correct',
+            label: guessedName,
+            context: destName
+              ? isEsOk
+                ? `Paso ${solvedIdx + 1}: ${guessedName} → ${destName}`
+                : `Step ${solvedIdx + 1}: ${guessedName} → ${destName}`
+              : isEsOk
+                ? `Paso ${solvedIdx + 1} completado`
+                : `Step ${solvedIdx + 1} solved`,
+            livesLeft: livesCtrl.get(),
+            clueNum: solvedIdx + 1,
+            totalClues: activeGameData.transfers.length,
+          });
+        }
         document.getElementById('progress-counter').textContent = score;
         const pnpRes = pnpActive
           ? FootyEngineKit.onGuessResult({
@@ -796,6 +856,23 @@ FootyUI.bootGamePermalink(
           score: score,
           maxScore: activeGameData.transfers.length,
         });
+        const isEsWrong = FootyI18n.isSpanish();
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'wrong',
+          label: guessedName,
+          context: destClub
+            ? isEsWrong
+              ? `Paso ${stepNumber}: traspaso hacia ${destClub}`
+              : `Step ${stepNumber}: transfer to ${destClub}`
+            : isEsWrong
+              ? `Paso ${stepNumber}`
+              : `Step ${stepNumber}`,
+          livesLeft: remainingLives,
+          clueNum: stepNumber,
+          totalClues: activeGameData.transfers.length,
+          target: targetClub,
+        });
         if (varLifecycle) {
           varLifecycle.handleLifeLoss({
             livesCtrl,
@@ -846,6 +923,27 @@ FootyUI.bootGamePermalink(
           wrongGuesses.delete(guessedClub);
         }
         wrongGuesses.clear();
+        const varTransfer = activeGameData?.transfers?.[stepIdx];
+        const varDestClub = varTransfer?.to_club_name || '';
+        const isEsVar = Boolean(typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish?.());
+        if (typeof recordTimelineStep === 'function') {
+          recordTimelineStep({
+            action: 'guess',
+            outcome: 'correct',
+            label: guessedClub,
+            context: varDestClub
+              ? isEsVar
+                ? `VAR aprobado · Paso ${stepIdx + 1} (→ ${varDestClub})`
+                : `VAR approved · Step ${stepIdx + 1} (→ ${varDestClub})`
+              : isEsVar
+                ? `VAR aprobado · Paso ${stepIdx + 1}`
+                : `VAR approved · Step ${stepIdx + 1}`,
+            livesLeft: livesCtrl.get(),
+            clueNum: stepIdx + 1,
+            totalClues: activeGameData?.transfers?.length || 0,
+            target: guessedClub,
+          });
+        }
         score++;
         activeStep++;
         const progEl = document.getElementById('progress-counter');
@@ -911,8 +1009,24 @@ FootyUI.bootGamePermalink(
       const total = activeGameData.transfers.length;
       const isPartial = !won && score >= total / 2;
       const outcome = won ? 'win' : isPartial ? 'partial' : 'loss';
+      if (!won && guessHistory.length === 0) {
+        const firstClub =
+          activeGameData.transfers[activeStep]?.from_club_name || activeGameData.player_name;
+        recordTimelineStep({
+          action: 'reveal',
+          outcome: 'revealed',
+          label: firstClub,
+          context: FootyI18n.isSpanish() ? 'Trayectoria revelada.' : 'Career path revealed.',
+          livesLeft: livesCtrl.get(),
+          clueNum: Math.min(total, activeStep + 1),
+          totalClues: total,
+          target: firstClub,
+        });
+      }
 
-      const stats = storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome);
+      const stats = storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, {
+        guessHistory,
+      });
       document.getElementById('modal-best').textContent = stats.bestStreak;
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
@@ -943,6 +1057,7 @@ FootyUI.bootGamePermalink(
         targetName: activeGameData.player_name,
         targetType: 'player',
         extraText: activeGameData.player_name,
+        guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
       });
 

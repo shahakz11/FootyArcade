@@ -1212,6 +1212,46 @@ export function FootyModal(cfg, facade) {
       }
     } else rarityRow?.classList?.add('hidden');
 
+    // Turn-by-turn Guess & Clue Timeline Drawer (deductive & list modes)
+    let timelineBox = $id('modal-guess-timeline');
+    const guessHistory =
+      Array.isArray(opts.guessHistory) && opts.guessHistory.length > 0 ? opts.guessHistory : null;
+    if (
+      guessHistory &&
+      modalCard &&
+      !OPEN_ANSWER_RARITY_MODES.has(String(activeGameId).toLowerCase())
+    ) {
+      if (!timelineBox && typeof document.createElement === 'function') {
+        timelineBox = $el('section');
+        timelineBox.id = 'modal-guess-timeline';
+        timelineBox.className = 'fa-guess-timeline';
+        const tAnchor =
+          rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
+            ? rarityRow
+            : statsBox && inCard(statsBox)
+              ? statsBox
+              : null;
+        if (modalCard.insertBefore && tAnchor) {
+          modalCard.insertBefore(timelineBox, tAnchor.nextSibling || null);
+        } else {
+          modalCard.appendChild?.(timelineBox);
+        }
+      }
+      if (timelineBox) {
+        timelineBox.classList?.remove('hidden');
+        const kit = typeof window !== 'undefined' && window.FootyEngineKit;
+        if (kit?.renderModalGuessTimeline) {
+          kit.renderModalGuessTimeline(timelineBox, {
+            ...opts,
+            gameId: activeGameId,
+            guessHistory,
+          });
+        }
+      }
+    } else if (timelineBox) {
+      timelineBox.classList?.add('hidden');
+    }
+
     // Today's Community Benchmark Card (non-blocking async fetch after personal metrics render)
     const benchReqSeq = ++benchmarkSeq;
     let benchBox = $id('modal-community-benchmark');
@@ -1221,11 +1261,13 @@ export function FootyModal(cfg, facade) {
         benchBox.id = 'modal-community-benchmark';
         benchBox.className = 'fa-community-bench fa-community-bench--modal hidden';
         const anchor =
-          rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
-            ? rarityRow
-            : statsBox && inCard(statsBox)
-              ? statsBox
-              : null;
+          timelineBox && inCard(timelineBox) && !timelineBox.classList?.contains('hidden')
+            ? timelineBox
+            : rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
+              ? rarityRow
+              : statsBox && inCard(statsBox)
+                ? statsBox
+                : null;
         if (modalCard.insertBefore && anchor) {
           modalCard.insertBefore(benchBox, anchor.nextSibling || null);
         } else {
@@ -2886,6 +2928,14 @@ export function FootyModal(cfg, facade) {
           if (rarityRow && rarityRow !== modalCard && !rarityRow.classList?.contains('hidden')) {
             placeAfter(modalCard, rarityRow, cursor);
             cursor = rarityRow;
+          }
+          if (
+            timelineBox &&
+            timelineBox !== modalCard &&
+            !timelineBox.classList?.contains('hidden')
+          ) {
+            placeAfter(modalCard, timelineBox, cursor);
+            cursor = timelineBox;
           }
           if (benchBox && benchBox !== modalCard) {
             placeAfter(modalCard, benchBox, cursor);

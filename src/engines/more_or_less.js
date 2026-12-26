@@ -62,11 +62,54 @@ FootyUI.bootGamePermalink(
     // Session state
     let currentRoundIdx = 0; // 0 .. totalRounds - 1
     let roundResults = []; // [{ round, anchor, challenger, choice, isCorrect }]
+    let guessHistory = [];
     let isRevealing = false;
     let gameOver = false;
     let savedResult = null;
     let pendingFocusButtonId = null;
     let livesCtrl, modal, storage;
+
+    function recordTimelineStep(entry) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.appendGuessHistory) {
+        FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      } else {
+        guessHistory.push({ step: guessHistory.length + 1, ...entry });
+        if (guessHistory.length > 40) guessHistory = guessHistory.slice(-40);
+      }
+    }
+
+    function formatRoundTimelineEntry(r, livesLeft) {
+      const isEs = FootyUI.isSpanishLocale();
+      const choiceWord =
+        r.choice === 'more'
+          ? FootyI18n.tr('mol_more_btn', isEs ? 'MÁS' : 'MORE')
+          : r.choice === 'less'
+            ? FootyI18n.tr('mol_less_btn', isEs ? 'MENOS' : 'LESS')
+            : isEs
+              ? 'Revelado'
+              : 'Revealed';
+      const diff = Number(r.challengerVal) - Number(r.anchorVal);
+      const marginStr = Number.isFinite(diff) ? `${diff >= 0 ? '+' : ''}${formatNumber(diff)}` : '';
+      const statName = statLabel(r.challengerStatKey);
+      return {
+        action: r.choice ? 'guess' : 'reveal',
+        outcome: r.isCorrect ? 'correct' : r.revealed ? 'revealed' : 'wrong',
+        label: `${r.challengerName} (${choiceWord})`,
+        context: `${statName}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}${marginStr ? ` (${marginStr})` : ''}`,
+        livesLeft: typeof livesLeft === 'number' ? livesLeft : undefined,
+        clueNum: r.round,
+        totalClues: totalRounds,
+        target: r.challengerName,
+      };
+    }
+
+    function synthesizeHistoryFromRounds(rounds) {
+      if (!Array.isArray(rounds) || !rounds.length) return [];
+      return rounds.map((r, idx) => ({
+        step: idx + 1,
+        ...formatRoundTimelineEntry(r),
+      }));
+    }
 
     function renderLivesHearts(remaining) {
       const container = document.getElementById('lives-container');
@@ -95,6 +138,7 @@ FootyUI.bootGamePermalink(
         puzzleNum,
         currentRoundIdx,
         roundResults,
+        guessHistory,
         livesLeft: livesCtrl.get(),
       }),
       validateInProgress: (saved) => Boolean(saved && saved.puzzleNum === puzzleNum),
@@ -107,6 +151,13 @@ FootyUI.bootGamePermalink(
             livesCtrl.set(livesLeft, { silent: true });
           }
         }
+        if (Array.isArray(saved.guessHistory) && saved.guessHistory.length > 0) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
+            : saved.guessHistory.slice(-40);
+        } else {
+          guessHistory = synthesizeHistoryFromRounds(roundResults);
+        }
       },
       onAlreadyPlayed: (rec) => {
         gameOver = true;
@@ -114,6 +165,13 @@ FootyUI.bootGamePermalink(
         if (Array.isArray(rec.rounds)) {
           roundResults = rec.rounds;
           currentRoundIdx = roundResults.length;
+        }
+        if (Array.isArray(rec.guessHistory) && rec.guessHistory.length > 0) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(rec.guessHistory)
+            : rec.guessHistory.slice(-40);
+        } else {
+          guessHistory = synthesizeHistoryFromRounds(roundResults);
         }
         const restoredLives = rec.lives ?? rec.livesLeft;
         if (typeof restoredLives === 'number') {
@@ -178,6 +236,7 @@ FootyUI.bootGamePermalink(
       }
       currentRoundIdx = 0;
       roundResults = [];
+      guessHistory = [];
       isRevealing = false;
       gameOver = false;
       savedResult = null;
@@ -612,6 +671,10 @@ FootyUI.bootGamePermalink(
         if (typeof FootyUI.announce === 'function') FootyUI.announce(msg, { assertive: true });
       }
 
+      if (!pnpActive) {
+        recordTimelineStep(formatRoundTimelineEntry(roundEntry, livesCtrl.get()));
+      }
+
       if (typeof FootyUI.trackGuess === 'function') {
         FootyUI.trackGuess({
           guess: choice,
@@ -672,6 +735,18 @@ FootyUI.bootGamePermalink(
       const outcomeReason =
         outcome === 'loss' ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
 
+      if (outcomeReason === 'give_up' && guessHistory.length === 0) {
+        const isEsGiveUp = FootyUI.isSpanishLocale();
+        recordTimelineStep({
+          action: 'reveal',
+          outcome: 'revealed',
+          label: isEsGiveUp ? 'Rendición' : 'Gave up',
+          context: `${score}/${totalRounds}`,
+          livesLeft,
+          totalClues: totalRounds,
+        });
+      }
+
       const payload = {
         score,
         maxScore: totalRounds,
@@ -682,6 +757,7 @@ FootyUI.bootGamePermalink(
         outcome,
         ...(outcomeReason ? { outcomeReason } : {}),
         rounds: roundResults,
+        guessHistory,
       };
 
       storage.recordResult(puzzleNum, won, score, totalRounds, isBackInTime, outcome, {
@@ -689,6 +765,7 @@ FootyUI.bootGamePermalink(
         livesLeft,
         ...(outcomeReason ? { outcomeReason } : {}),
         rounds: roundResults,
+        guessHistory,
       });
       savedResult = payload;
 
@@ -850,6 +927,7 @@ FootyUI.bootGamePermalink(
         backInTimeLinks,
         skipConfetti: reopen,
         isRestore: Boolean(reopen),
+        guessHistory,
       });
     }
 

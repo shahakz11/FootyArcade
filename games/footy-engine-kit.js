@@ -957,6 +957,312 @@
     }
   }
 
+  const MAX_GUESS_HISTORY_STEPS = 40;
+  const TIMELINE_ACTIONS = new Set(['guess', 'hint', 'reveal', 'skip']);
+  const TIMELINE_OUTCOMES = new Set(['correct', 'wrong', 'revealed', 'skipped']);
+  const CLUE_PROGRESSION_MODES = new Set(['played_with', 'club_connect']);
+  const ROUND_MODES = new Set(['teammates', 'more_or_less']);
+
+  function sanitizeGuessStep(raw, fallbackStep) {
+    if (!raw || typeof raw !== 'object') return null;
+    const action = TIMELINE_ACTIONS.has(raw.action) ? raw.action : 'guess';
+    const defaultOutcome =
+      action === 'skip'
+        ? 'skipped'
+        : action === 'hint' || action === 'reveal'
+          ? 'revealed'
+          : 'wrong';
+    const outcome = TIMELINE_OUTCOMES.has(raw.outcome) ? raw.outcome : defaultOutcome;
+    const step = isNum(raw.step) && raw.step > 0 ? Math.round(raw.step) : fallbackStep;
+    const label = String(raw.label ?? '')
+      .trim()
+      .slice(0, 120);
+    if (!label) return null;
+    const out = { step, action, label, outcome };
+    const ctx = String(raw.context ?? '')
+      .trim()
+      .slice(0, 180);
+    if (ctx) out.context = ctx;
+    if (isNum(raw.livesLeft) && raw.livesLeft >= 0) out.livesLeft = Math.round(raw.livesLeft);
+    const target = String(raw.target ?? '')
+      .trim()
+      .slice(0, 120);
+    if (target) out.target = target;
+    if (isNum(raw.clueNum) && raw.clueNum > 0) out.clueNum = Math.round(raw.clueNum);
+    if (isNum(raw.totalClues) && raw.totalClues > 0) out.totalClues = Math.round(raw.totalClues);
+    return out;
+  }
+
+  function normalizeGuessHistory(entries) {
+    if (!isArr(entries) || entries.length === 0) return [];
+    const cleaned = [];
+    for (let i = 0; i < entries.length; i++) {
+      const item = sanitizeGuessStep(entries[i], cleaned.length + 1);
+      if (item) cleaned.push(item);
+    }
+    if (cleaned.length <= MAX_GUESS_HISTORY_STEPS) return cleaned;
+    return cleaned.slice(cleaned.length - MAX_GUESS_HISTORY_STEPS);
+  }
+
+  function appendGuessHistory(history, entry) {
+    const arr = isArr(history) ? history : [];
+    const lastStep =
+      arr.length > 0 && Number.isFinite(Number(arr[arr.length - 1]?.step))
+        ? Number(arr[arr.length - 1].step)
+        : arr.length;
+    const step = sanitizeGuessStep(entry, lastStep + 1);
+    if (!step) return arr;
+    if (arr.length >= MAX_GUESS_HISTORY_STEPS) {
+      arr.shift();
+    }
+    arr.push(step);
+    return arr;
+  }
+
+  function computeGuessTimelineSummary(history, opts) {
+    const steps = normalizeGuessHistory(history);
+    const cfg = opts || {};
+    const isEs = isEsLocale();
+    const gameId = String(cfg.gameId || '').toLowerCase();
+    const isClueMode = CLUE_PROGRESSION_MODES.has(gameId);
+    const isRoundMode = ROUND_MODES.has(gameId);
+
+    const guessSteps = steps.filter((s) => s.action === 'guess');
+    const correctGuesses = guessSteps.filter((s) => s.outcome === 'correct');
+    const accuracyVal =
+      guessSteps.length > 0
+        ? `${Math.round((correctGuesses.length / guessSteps.length) * 100)}%`
+        : '—';
+
+    let cluesLabel;
+    let cluesVal;
+    if (isClueMode) {
+      cluesLabel = loc('timeline_clues_used', isEs ? 'Pistas usadas' : 'Clues Used');
+      const maxClue = steps.reduce((acc, s) => Math.max(acc, s.clueNum || 0), 0);
+      const totalClues =
+        steps.reduce((acc, s) => Math.max(acc, s.totalClues || 0), 0) ||
+        (isNum(cfg.maxScore) && cfg.maxScore > 0 ? Math.round(cfg.maxScore) : 5);
+      const used = Math.max(1, Math.min(totalClues, maxClue || 1));
+      cluesVal = `${used}/${totalClues}`;
+    } else {
+      cluesLabel = loc('timeline_hints_used', isEs ? 'Pistas usadas' : 'Hints Used');
+      const hintCount = steps.filter((s) => s.action === 'hint' || s.action === 'reveal').length;
+      cluesVal = String(hintCount);
+    }
+
+    const fmtUnit = (num) => {
+      if (isClueMode) return isEs ? `Pista ${num}` : `Clue ${num}`;
+      if (isRoundMode) return isEs ? `Ronda ${num}` : `Round ${num}`;
+      return isEs ? `Paso ${num}` : `Step ${num}`;
+    };
+
+    let turningPointVal = '—';
+    const isWin = cfg.outcome === 'win' || Boolean(cfg.won);
+    if (isWin && correctGuesses.length > 0) {
+      const solveStep = isClueMode ? correctGuesses[correctGuesses.length - 1] : correctGuesses[0];
+      const n = isClueMode || isRoundMode ? solveStep.clueNum || solveStep.step : solveStep.step;
+      turningPointVal = fmtUnit(n);
+    } else {
+      const firstBreak = steps.find(
+        (s) => s.outcome === 'wrong' || s.outcome === 'skipped' || s.action === 'reveal'
+      );
+      if (firstBreak) {
+        const n =
+          isClueMode || isRoundMode ? firstBreak.clueNum || firstBreak.step : firstBreak.step;
+        turningPointVal = fmtUnit(n);
+      } else if (steps.length > 0) {
+        const last = steps[steps.length - 1];
+        turningPointVal = fmtUnit(
+          isClueMode || isRoundMode ? last.clueNum || last.step : last.step
+        );
+      }
+    }
+
+    return {
+      steps,
+      accuracyLabel: loc('timeline_accuracy', isEs ? 'Precisión' : 'Accuracy'),
+      accuracyVal,
+      cluesLabel,
+      cluesVal,
+      turningPointLabel: loc('timeline_turning_point', isEs ? 'Punto clave' : 'Turning Point'),
+      turningPointVal,
+    };
+  }
+
+  function renderTimelineIconSvg(outcome, action) {
+    if (outcome === 'correct') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    }
+    if (outcome === 'wrong') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    }
+    if (outcome === 'skipped' || action === 'skip') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>';
+    }
+    if (action === 'hint') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>';
+    }
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  }
+
+  function renderModalGuessTimeline(container, opts) {
+    if (!container || !opts || !hasDom()) return;
+    const summary = computeGuessTimelineSummary(opts.guessHistory, opts);
+    if (summary.steps.length === 0) {
+      container.classList?.add('hidden');
+      container.textContent = '';
+      return;
+    }
+
+    const isEs = isEsLocale();
+    const titleText = loc('timeline_title', isEs ? 'Revisa tu partida' : 'Review Your Run');
+    const stepCountText =
+      summary.steps.length === 1
+        ? isEs
+          ? '1 paso'
+          : '1 step'
+        : isEs
+          ? `${summary.steps.length} pasos`
+          : `${summary.steps.length} steps`;
+    const listRegionLabel = loc(
+      'timeline_region_label',
+      isEs ? 'Historial cronológico de intentos y pistas' : 'Chronological guess and clue timeline'
+    );
+
+    container.classList?.remove('hidden');
+    container.classList?.remove('is-expanded');
+    container.setAttribute?.('aria-label', titleText);
+    container.textContent = '';
+
+    const toggleBtn = mk(
+      'button',
+      'fa-timeline-toggle',
+      null,
+      container,
+      'modal-guess-timeline-toggle'
+    );
+    toggleBtn.type = 'button';
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.setAttribute('aria-controls', 'modal-guess-timeline-panel');
+
+    const titleWrap = mk('span', 'fa-timeline-title-wrap', null, toggleBtn);
+    mk('span', 'fa-timeline-title font-headline', titleText, titleWrap);
+    mk('span', 'fa-timeline-count-pill', stepCountText, titleWrap);
+
+    const chevron = mk('span', 'fa-timeline-chevron', '', toggleBtn);
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+    // Always-visible 3-metric summary strip
+    const metricsRow = mk(
+      'div',
+      'fa-timeline-metrics',
+      null,
+      container,
+      'modal-guess-timeline-metrics'
+    );
+    const metricDefs = [
+      {
+        id: 'modal-timeline-accuracy',
+        label: summary.accuracyLabel,
+        value: summary.accuracyVal,
+        accent: false,
+      },
+      {
+        id: 'modal-timeline-clues',
+        label: summary.cluesLabel,
+        value: summary.cluesVal,
+        accent: false,
+      },
+      {
+        id: 'modal-timeline-turning-point',
+        label: summary.turningPointLabel,
+        value: summary.turningPointVal,
+        accent: true,
+      },
+    ];
+    for (const m of metricDefs) {
+      const cell = mk('div', 'fa-timeline-metric', null, metricsRow);
+      mk('span', 'fa-timeline-metric-label', m.label, cell);
+      mk(
+        'span',
+        `fa-timeline-metric-val font-headline tabular-nums${m.accent ? ' is-accent' : ''}`,
+        m.value,
+        cell,
+        m.id
+      );
+    }
+
+    // Collapsible vertical timeline drawer (collapsed by default)
+    const panel = mk('div', 'fa-timeline-drawer', null, container, 'modal-guess-timeline-panel');
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-labelledby', 'modal-guess-timeline-toggle');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.setAttribute('inert', '');
+
+    const inner = mk('div', 'fa-timeline-drawer-inner', null, panel);
+    const scrollWrap = mk('div', 'fa-timeline-scroll', null, inner);
+    scrollWrap.setAttribute('tabindex', '0');
+    scrollWrap.setAttribute('role', 'region');
+    scrollWrap.setAttribute('aria-label', listRegionLabel);
+
+    const list = mk('ol', 'fa-timeline-list', null, scrollWrap);
+    const outcomeCopy = (s) => {
+      if (s.outcome === 'correct') return isEs ? 'Acierto' : 'Correct solve';
+      if (s.outcome === 'wrong') return isEs ? 'Fallo' : 'Wrong guess';
+      if (s.outcome === 'skipped') return isEs ? 'Saltado' : 'Skipped';
+      if (s.action === 'hint') return isEs ? 'Pista' : 'Hint used';
+      return isEs ? 'Revelado' : 'Revealed';
+    };
+    const answerPrefix = isEs ? 'Respuesta' : 'Answer';
+
+    summary.steps.forEach((s, idx) => {
+      const isWinningHighlight =
+        s.outcome === 'correct' &&
+        (idx === summary.steps.length - 1 ||
+          CLUE_PROGRESSION_MODES.has(String(opts.gameId || '').toLowerCase()));
+      const li = mk(
+        'li',
+        `fa-timeline-step fa-timeline-step--${s.outcome}${isWinningHighlight ? ' is-highlight' : ''}`,
+        null,
+        list
+      );
+      const badge = mk('div', `fa-timeline-icon fa-timeline-icon--${s.outcome}`, '', li);
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = renderTimelineIconSvg(s.outcome, s.action);
+
+      const content = mk('div', 'fa-timeline-content', null, li);
+      const header = mk('div', 'fa-timeline-step-head', null, content);
+      mk('span', 'fa-timeline-step-label', s.label, header);
+      mk('span', `fa-timeline-step-badge is-${s.outcome}`, `· ${outcomeCopy(s)}`, header);
+
+      if (s.context) {
+        mk('p', 'fa-timeline-step-context', s.context, content);
+      }
+      if (s.target && s.outcome !== 'correct' && s.target.toLowerCase() !== s.label.toLowerCase()) {
+        mk('p', 'fa-timeline-step-target', `${answerPrefix}: ${s.target}`, content);
+      }
+    });
+
+    const setExpanded = (nextExpanded) => {
+      toggleBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+      panel.setAttribute('aria-hidden', nextExpanded ? 'false' : 'true');
+      if (nextExpanded) {
+        container.classList?.add('is-expanded');
+        panel.removeAttribute?.('inert');
+      } else {
+        container.classList?.remove('is-expanded');
+        panel.setAttribute?.('inert', '');
+      }
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const cur = toggleBtn.getAttribute('aria-expanded') === 'true';
+      setExpanded(!cur);
+    });
+  }
+
   let pnpLoadPromise = null;
   function loadPassAndPlay() {
     if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
@@ -1031,5 +1337,10 @@
     createCandidateBenchmarksStrip,
     renderCandidateBenchmarksHtml,
     renderModalRarityRow,
+    MAX_GUESS_HISTORY_STEPS,
+    normalizeGuessHistory,
+    appendGuessHistory,
+    computeGuessTimelineSummary,
+    renderModalGuessTimeline,
   };
 })();
