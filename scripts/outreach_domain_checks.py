@@ -71,6 +71,7 @@ _JSON_LD_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/ld\+json["']""
 _JSON_SCRIPT_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/json["']""", re.IGNORECASE)
 _NEXT_DATA_ATTR_REGEX = re.compile(r"""\bid\s*=\s*["']__NEXT_DATA__["']""", re.IGNORECASE)
 _CFEMAIL_REGEX = re.compile(r"""data-cfemail\s*=\s*["']?([0-9a-fA-F]+)["']?""", re.IGNORECASE)
+_CFEMAIL_HREF_REGEX = re.compile(r"/cdn-cgi/l/email-protection#([0-9a-fA-F]+)", re.IGNORECASE)
 JSON_UNICODE_ESCAPE_REGEX = re.compile(r"\\u([0-9a-fA-F]{4})")
 
 BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
@@ -338,8 +339,8 @@ def extract_emails_from_html(html: str) -> set[str]:
 
     candidates: set[str] = set()
 
-    # Decode Cloudflare data-cfemail XOR attributes before stripping tags.
-    for encoded in _CFEMAIL_REGEX.findall(html):
+    # Decode Cloudflare data-cfemail XOR attributes and /cdn-cgi/l/email-protection# hrefs before stripping tags.
+    for encoded in (*_CFEMAIL_REGEX.findall(html), *_CFEMAIL_HREF_REGEX.findall(html)):
         decoded = _decode_cfemail(encoded)
         if decoded:
             _collect_emails_from_text(decoded, candidates)
