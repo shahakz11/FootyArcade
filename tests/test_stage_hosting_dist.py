@@ -429,6 +429,8 @@ class TestStageHostingDist(unittest.TestCase):
             "footy-shell.min.js",
             "footy-i18n.en.min.js",
             "footy-i18n.es.min.js",
+            "footy-i18n-shell.en.min.js",
+            "footy-i18n-shell.es.min.js",
             "footy-lobby.min.js",
             "footy-top10-engine.min.js",
             "footy-consent-init.min.js",
@@ -436,6 +438,7 @@ class TestStageHostingDist(unittest.TestCase):
             "footy-ui.min.css",
             "footy-ui-deferred.min.css",
             "footy-lobby-deferred.min.css",
+            "footy-gameplay-deferred.min.css",
         ):
             self.assertTrue(
                 (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
@@ -452,6 +455,7 @@ class TestStageHostingDist(unittest.TestCase):
             "footy-ui.css",
             "footy-ui-deferred.css",
             "footy-lobby-deferred.css",
+            "footy-gameplay-deferred.css",
         ):
             self.assertFalse(
                 (dist_dir / "games" / src_name).exists(),
