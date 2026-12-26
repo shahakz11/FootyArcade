@@ -94,6 +94,7 @@ jobs:
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
             tests/test_split_club_merges_and_catalog_verifier.py \
+            tests/test_stitch_mcp_and_skills.py \
             tests/test_sync_branch_protection.py \
             tests/test_sync_cronjob_org.py \
             tests/test_template_partials_parity.py \
