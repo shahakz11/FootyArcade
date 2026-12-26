@@ -44,6 +44,14 @@ on:
         required: false
         default: false
         type: boolean
+      trigger_source:
+        description: 'Trigger source (manual or cronjob_org)'
+        required: false
+        default: 'manual'
+        type: choice
+        options:
+          - manual
+          - cronjob_org
 
 permissions:
   contents: read
@@ -86,6 +94,7 @@ jobs:
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           INPUT_FAST: ${{ github.event.inputs.fast }}
           INPUT_FORCE: ${{ github.event.inputs.force }}
+          INPUT_TRIGGER_SOURCE: ${{ github.event.inputs.trigger_source }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "schedule" ]; then
@@ -104,6 +113,7 @@ jobs:
             RESOLVED_DRY_RUN="false"
             RESOLVED_FAST="false"
             RESOLVED_FORCE="false"
+            RESOLVED_TRIGGER_SOURCE="schedule"
             echo "🕒 Native schedule '${EVENT_SCHEDULE}' resolved to mode='${RESOLVED_MODE}'."
           else
             RESOLVED_MODE="${INPUT_MODE:-auto}"
@@ -111,7 +121,8 @@ jobs:
             RESOLVED_DRY_RUN="${INPUT_DRY_RUN:-false}"
             RESOLVED_FAST="${INPUT_FAST:-false}"
             RESOLVED_FORCE="${INPUT_FORCE:-false}"
-            echo "🎯 Event '${EVENT_NAME}' using mode='${RESOLVED_MODE}'."
+            RESOLVED_TRIGGER_SOURCE="${INPUT_TRIGGER_SOURCE:-manual}"
+            echo "🎯 Event '${EVENT_NAME}' (source='${RESOLVED_TRIGGER_SOURCE}') using mode='${RESOLVED_MODE}'."
           fi
           {
             echo "mode=${RESOLVED_MODE}"
@@ -119,6 +130,7 @@ jobs:
             echo "dry_run=${RESOLVED_DRY_RUN}"
             echo "fast=${RESOLVED_FAST}"
             echo "force=${RESOLVED_FORCE}"
+            echo "trigger_source=${RESOLVED_TRIGGER_SOURCE}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Restore Automation State
@@ -129,12 +141,14 @@ jobs:
         id: slot-guard
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
           INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
           INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
         run: |
           python3 scripts/ci_state_sync.py check-slot \
             --mode "$INPUT_MODE" \
             --lang en \
+            --game "$INPUT_GAME" \
             --force "$INPUT_FORCE" \
             --dry-run "$INPUT_DRY_RUN" \
             --github-output "$GITHUB_OUTPUT" \
@@ -327,6 +341,7 @@ jobs:
         if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
           INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
           SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
           RUN_ID: ${{ github.run_id }}
@@ -336,6 +351,7 @@ jobs:
           python3 scripts/ci_state_sync.py record-slot \
             --mode "$INPUT_MODE" \
             --lang en \
+            --game "$INPUT_GAME" \
             --utc-date "$SLOT_UTC_DATE" \
             --run-id "$RUN_ID" \
             --event-name "$EVENT_NAME" \
