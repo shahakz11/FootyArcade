@@ -1,7 +1,8 @@
 {
-  "assetVersion": "80",
+  "assetVersion": "81",
   "chunks": [
     "challenge-F4KKRZMU.js",
+    "chunk-4R7HK4KM.js",
     "chunk-7LBBO527.js",
     "chunk-7M57ANXW.js",
     "chunk-D5AEM6ST.js",
@@ -11,7 +12,6 @@
     "chunk-O2LSN62F.js",
     "chunk-OS7GAGEE.js",
     "chunk-P5OJ4ADT.js",
-    "chunk-RPGSMCVX.js",
     "chunk-W6CXWXHT.js",
     "chunk-WBZD5W2V.js",
     "chunk-X7H2FTHL.js",
@@ -19,24 +19,24 @@
     "feedback-BNQ6FRLK.js",
     "header-overflow-SLDG7XEC.js",
     "leaderboard-7UWGVAOZ.js",
-    "modal-ALUEBKEU.js",
+    "modal-XANQHBRB.js",
     "onboarding-QDKFUBTU.js",
     "pwa-OCWZFYJO.js",
     "scorecard-image-RLJMWRXH.js",
-    "settings-F6PUCJID.js",
+    "settings-4KBCOSUW.js",
     "share-ZAILZARP.js",
-    "stats-FO3FNEVI.js",
+    "stats-HPHLBOJS.js",
     "var-X6QF5W4C.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "7d97976ebbf1daf5",
-    "games/footy-shell.min.js": "a0ebe34cd5cf9221",
-    "games/footy-ui.min.css": "71111aaade79a304",
+    "games/footy-ui.min.js": "6e3259cf9cc6ecc3",
+    "games/footy-shell.min.js": "a7d1c4b01ba0386d",
+    "games/footy-ui.min.css": "4999349b1d38b4a4",
     "games/footy-ui-deferred.min.css": "3090ed81cce0d40d",
-    "games/footy-lobby-deferred.min.css": "82d5479055a4fc6b",
-    "games/footy-i18n.en.min.js": "7ff474ac47e140a4",
-    "games/footy-i18n.es.min.js": "7ca2c86be29849d6",
-    "games/footy-lobby.min.js": "a79bfe96b20ad119",
+    "games/footy-lobby-deferred.min.css": "f91f705d70961641",
+    "games/footy-i18n.en.min.js": "ddc91bdb1413b180",
+    "games/footy-i18n.es.min.js": "5ebcd08dea59ccee",
+    "games/footy-lobby.min.js": "77f0170e76273d8e",
     "games/footy-permalink.min.js": "3ba34edc5ec2b514",
     "games/footy-league-mode.min.js": "457a9c260b820d2f",
     "games/footy-league-hub.min.js": "154b724943466977",
@@ -46,5 +46,5 @@
     "games/footy-pass-and-play.min.js": "1bb9a1b62c311b6e",
     "games/footy-sfx.min.js": "3ba5652ccb196435"
   },
-  "runtimeFingerprint": "6a9fb7325b534763"
+  "runtimeFingerprint": "29136d551e85799d"
 }
