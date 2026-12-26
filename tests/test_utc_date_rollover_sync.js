@@ -806,12 +806,13 @@ async function run() {
       `Lobby strip must refresh to 0 / 12 after 00:00 UTC rollover, got: ${env.elements.strip.innerHTML}`
     );
 
-    // 8e. Save Offline pill resets on 00:00 UTC rollover, posts CACHE_DAILY_PACK on click,
-    //     preserves cross-tab ready state, clears stale prior-day saving state, and blocks same-day duplicate clicks
+    // 8e. Save Offline pill is manual opt-in (zero auto-prefetch on boot), stays ready across
+    //     00:00 UTC rollover within the same release, preserves cross-tab ready state,
+    //     blocks duplicate clicks while saving/ready, and resets on asset version bump
     {
       const swMessages = [];
       const swListeners = [];
-      let autoReply = true;
+      let autoReply = false;
       const dispatchSwMessage = (data) => {
         swListeners.slice().forEach((fn) => fn({ data }));
       };
@@ -848,6 +849,9 @@ async function run() {
             json: () => Promise.resolve(sampleGames),
           }),
       });
+      offlineEnv.sandbox.document.scripts = [
+        { getAttribute: (attr) => (attr === 'src' ? '/games/footy-ui.min.js?v=79' : null) },
+      ];
       offlineEnv.sandbox.requestIdleCallback = (cb) => cb();
 
       const offlineLoaded = offlineEnv.FootyLobby.loadGames({
@@ -859,136 +863,143 @@ async function run() {
 
       assert.strictEqual(
         swMessages.length,
-        1,
-        'Initial Day D prefetch must post CACHE_DAILY_PACK once'
+        0,
+        'Lobby boot must send zero automatic CACHE_DAILY_PACK messages before user opt-in'
       );
-      assert.strictEqual(swMessages[0].dateKey, '2026-12-23');
       const dayDPill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
+      assert.strictEqual(
+        dayDPill.getAttribute('data-offline-state'),
+        'save',
+        'Initial pill must render in save state before user clicks Save Offline'
+      );
+      assert.ok(dayDPill.innerHTML.includes('Save Offline'));
+
+      // Manual click transitions to saving and posts CACHE_DAILY_PACK
+      dayDPill.click();
+      await new Promise((r) => setTimeout(r, 15));
+      assert.strictEqual(
+        swMessages.length,
+        1,
+        'Manual click on #fa-hub-offline-pill must post CACHE_DAILY_PACK once'
+      );
+      assert.strictEqual(swMessages[0].type, 'CACHE_DAILY_PACK');
+      assert.strictEqual(swMessages[0].dateKey, '2026-12-23');
+      assert.strictEqual(
+        dayDPill.getAttribute('data-offline-state'),
+        'saving',
+        'Pill must transition to saving while CACHE_DAILY_PACK is in flight'
+      );
+
+      // Duplicate click during saving must be blocked
+      dayDPill.click();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(swMessages.length, 1, 'Duplicate click while saving must be blocked');
+
+      // Service worker replies ready -> pill updates to Offline Ready and stores release-keyed stamp
+      dispatchSwMessage({
+        type: 'DAILY_PACK_STATUS',
+        ready: true,
+        dateKey: '2026-12-23',
+      });
       assert.strictEqual(
         dayDPill.getAttribute('data-offline-state'),
         'ready',
         'Day D pill must be ready after DAILY_PACK_STATUS'
       );
       assert.ok(dayDPill.innerHTML.includes('Offline Ready'));
+      assert.strictEqual(
+        offlineEnv.store.get('footy_offline_pack_v1'),
+        'en|79',
+        'localStorage pack stamp must be keyed by locale and asset version (en|79)'
+      );
 
-      // Same-day click while ready must remain a no-op
+      // Click while ready must remain a no-op
       dayDPill.click();
       await new Promise((r) => setTimeout(r, 10));
-      assert.strictEqual(swMessages.length, 1, 'Same-day click when ready must not re-post');
+      assert.strictEqual(swMessages.length, 1, 'Click when ready must not re-post');
 
-      // Rollover to Day D+1 (2026-12-24) -> pill resets to Save Offline and manual click caches Day D+1
-      // Enable saveData so handleRollover()'s auto-prefetch does not race the manual click assertions.
-      offlineEnv.sandbox.navigator.connection = { saveData: true };
-      autoReply = false;
+      // Rollover to Day D+1 (2026-12-24) within same release -> pill stays Offline Ready with zero background downloads
       offlineEnv.setNowIso('2026-12-24T00:00:01.000Z');
+      offlineEnv.tickIntervals();
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.strictEqual(
+        swMessages.length,
+        1,
+        'UTC midnight rollover within the same release must not trigger background CACHE_DAILY_PACK'
+      );
+      assert.ok(
+        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="ready"') &&
+          offlineEnv.elements.strip.innerHTML.includes('Offline Ready'),
+        'Post-rollover strip must stay Offline Ready within the same release'
+      );
+
+      const dayD1Pill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
+      dayD1Pill.click();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(
+        swMessages.length,
+        1,
+        'Click after UTC rollover within same release must remain a no-op while ready'
+      );
+
+      // Asset version bump (v=79 -> v=80) invalidates footy_offline_pack_v1 and resets pill to save
+      offlineEnv.sandbox.document.scripts = [
+        { getAttribute: (attr) => (attr === 'src' ? '/games/footy-ui.min.js?v=80' : null) },
+      ];
+      offlineEnv.setNowIso('2026-12-25T00:00:01.000Z');
       offlineEnv.tickIntervals();
       await new Promise((r) => setTimeout(r, 15));
 
       assert.ok(
         offlineEnv.elements.strip.innerHTML.includes('data-offline-state="save"') &&
           offlineEnv.elements.strip.innerHTML.includes('Save Offline'),
-        'Post-rollover strip must render Save Offline for Day D+1'
+        'Incrementing asset version must invalidate footy_offline_pack_v1 and reset pill to Save Offline'
+      );
+      assert.strictEqual(
+        swMessages.length,
+        1,
+        'Asset version invalidation must not auto-prefetch before user clicks'
       );
 
-      const dayD1Pill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
-      dayD1Pill.click();
+      const bumpedPill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
+      autoReply = true;
+      bumpedPill.click();
       await new Promise((r) => setTimeout(r, 15));
-
       assert.strictEqual(
         swMessages.length,
         2,
-        'Clicking #fa-hub-offline-pill after 00:00 UTC rollover must post CACHE_DAILY_PACK'
-      );
-      assert.strictEqual(swMessages[1].type, 'CACHE_DAILY_PACK');
-      assert.strictEqual(swMessages[1].dateKey, '2026-12-24');
-      assert.strictEqual(
-        dayD1Pill.getAttribute('data-offline-state'),
-        'saving',
-        'Pill must transition to saving while Day D+1 cache is in flight'
-      );
-
-      // Same-day duplicate click during saving must be blocked
-      dayD1Pill.click();
-      await new Promise((r) => setTimeout(r, 10));
-      assert.strictEqual(
-        swMessages.length,
-        2,
-        'Duplicate same-day click while saving must be blocked'
-      );
-
-      // Service worker replies ready -> pill updates to Offline Ready
-      dispatchSwMessage({
-        type: 'DAILY_PACK_STATUS',
-        ready: true,
-        dateKey: '2026-12-24',
-      });
-      assert.strictEqual(
-        dayD1Pill.getAttribute('data-offline-state'),
-        'ready',
-        'Pill must update to ready after Day D+1 DAILY_PACK_STATUS'
-      );
-      assert.ok(
-        dayD1Pill.innerHTML.includes('Offline Ready'),
-        `Expected Offline Ready label after Day D+1 cache, got: ${dayD1Pill.innerHTML}`
+        'Manual click after asset version bump must post CACHE_DAILY_PACK'
       );
       assert.strictEqual(
         offlineEnv.store.get('footy_offline_pack_v1'),
-        '2026-12-24|en|',
-        'localStorage pack stamp must update to Day D+1'
+        'en|80',
+        'localStorage pack stamp must update to the new release version (en|80)'
       );
 
-      // Cross-tab pre-cached Day D+2: rollover must preserve ready status if isPackReady() matches
-      offlineEnv.store.set('footy_offline_pack_v1', '2026-12-25|en|');
-      offlineEnv.setNowIso('2026-12-25T00:00:01.000Z');
-      offlineEnv.tickIntervals();
-      await new Promise((r) => setTimeout(r, 15));
-      assert.ok(
-        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="ready"') &&
-          offlineEnv.elements.strip.innerHTML.includes('Offline Ready'),
-        'Rollover must preserve Offline Ready when another tab already cached today'
-      );
-      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
-      await new Promise((r) => setTimeout(r, 10));
-      assert.strictEqual(
-        swMessages.length,
-        2,
-        'Click must no-op when cross-tab pack is already ready for today'
-      );
-
-      // Stale prior-day saving state: rollover must clear interrupted prior-day saving status
-      offlineEnv.setNowIso('2026-12-26T00:00:01.000Z');
-      offlineEnv.tickIntervals();
-      await new Promise((r) => setTimeout(r, 15));
-      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
-      await new Promise((r) => setTimeout(r, 15));
-      assert.strictEqual(swMessages.length, 3);
-      assert.strictEqual(swMessages[2].dateKey, '2026-12-26');
-      // Leave 2026-12-26 stuck in 'saving', then roll over to 2026-12-27 via visibilitychange
+      // Cross-tab pre-cached release v=81: rollover/visibility refresh picks up ready state
+      offlineEnv.sandbox.document.scripts = [
+        { getAttribute: (attr) => (attr === 'src' ? '/games/footy-ui.min.js?v=81' : null) },
+      ];
+      offlineEnv.store.set('footy_offline_pack_v1', 'en|81');
       offlineEnv.sandbox.document.visibilityState = 'hidden';
       offlineEnv.dispatchDocEvent('visibilitychange');
-      offlineEnv.setNowIso('2026-12-27T00:00:01.000Z');
+      offlineEnv.setNowIso('2026-12-26T00:00:01.000Z');
       offlineEnv.sandbox.document.visibilityState = 'visible';
       offlineEnv.dispatchDocEvent('visibilitychange');
       await new Promise((r) => setTimeout(r, 15));
       assert.ok(
-        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="save"'),
-        'Stale prior-day saving state must reset to save on UTC rollover'
+        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="ready"') &&
+          offlineEnv.elements.strip.innerHTML.includes('Offline Ready'),
+        'Cross-tab release pack stamp must render Offline Ready'
       );
-      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
-      await new Promise((r) => setTimeout(r, 15));
-      assert.strictEqual(
-        swMessages.length,
-        4,
-        'Click after clearing stale prior-day saving state must post CACHE_DAILY_PACK'
-      );
-      assert.strictEqual(swMessages[3].dateKey, '2026-12-27');
     }
     console.log(
       '✓ 8. FootyLobby refreshes strip, cards, stats, offline pack state, and games.json on storage, pageshow, visibilitychange, and 00:00 UTC rollover'
     );
   }
 
-  // ── 9. Offline pack lifecycle across UTC midnight rollover + telemetry ───────
+  // ── 9. Offline pack lifecycle across UTC midnight rollover + release bump telemetry ───────
   {
     const trackedEvents = [];
     const swMessages = [];
@@ -1011,8 +1022,11 @@ async function run() {
       }),
     });
 
-    // Wire FootyUI.trackEvent spy and mock navigator.serviceWorker + saveData to control manual vs auto
+    // Wire FootyUI.trackEvent spy and mock navigator.serviceWorker on normal 4g connection
     env.FootyUI.trackEvent = (name, params) => trackedEvents.push({ name, params });
+    env.sandbox.document.scripts = [
+      { getAttribute: (attr) => (attr === 'src' ? '/games/footy-ui.min.js?v=79' : null) },
+    ];
     env.sandbox.navigator = {
       serviceWorker: {
         controller: mockWorker,
@@ -1021,7 +1035,7 @@ async function run() {
           if (type === 'message') swMessageListeners.push(fn);
         },
       },
-      connection: { saveData: true },
+      connection: { saveData: false, effectiveType: '4g' },
     };
     env.sandbox.window.navigator = env.sandbox.navigator;
 
@@ -1055,6 +1069,11 @@ async function run() {
       1,
       'scheduleDailyOfflinePrefetch must register exactly 1 SW message listener'
     );
+    assert.strictEqual(
+      swMessages.length,
+      0,
+      'Normal 4g lobby boot must send zero automatic CACHE_DAILY_PACK messages'
+    );
     assert.ok(lastPillEl, '#fa-hub-offline-pill must be rendered');
 
     // Day 1 manual save click -> Saving... -> DAILY_PACK_STATUS -> Offline Ready
@@ -1084,7 +1103,7 @@ async function run() {
     assert.strictEqual(day1Ready[0].params.date_key, '2026-12-23');
     assert.strictEqual(day1Ready[0].params.trigger_source, 'manual');
 
-    // Simulate UTC midnight rollover to 2026-12-24
+    // Simulate UTC midnight rollover to 2026-12-24 within same release (v=79)
     env.elements.strip._virtualEls = {};
     env.setNowIso('2026-12-24T00:00:02.000Z');
     env.tickIntervals();
@@ -1095,27 +1114,45 @@ async function run() {
       1,
       'handleRollover must NOT register duplicate SW message listeners'
     );
+    assert.strictEqual(
+      swMessages.length,
+      1,
+      'handleRollover must NOT trigger background CACHE_DAILY_PACK downloads'
+    );
     assert.ok(
-      env.elements.strip.innerHTML.includes('data-offline-state="save"'),
-      'After UTC rollover, offline pill must reset to Save Offline'
+      env.elements.strip.innerHTML.includes('data-offline-state="ready"'),
+      'After UTC rollover within the same release, offline pill must stay Offline Ready'
     );
 
-    // Click #fa-hub-offline-pill after rollover -> must NOT silently no-op
+    // Simulate new release (v=80) -> pill resets to Save Offline and manual click re-caches
+    env.elements.strip._virtualEls = {};
+    env.sandbox.document.scripts = [
+      { getAttribute: (attr) => (attr === 'src' ? '/games/footy-ui.min.js?v=80' : null) },
+    ];
+    env.setNowIso('2026-12-25T00:00:02.000Z');
+    env.tickIntervals();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(
+      env.elements.strip.innerHTML.includes('data-offline-state="save"'),
+      'After asset version bump, offline pill must reset to Save Offline'
+    );
+
     lastPillEl.click();
     await new Promise((r) => setTimeout(r, 10));
     assert.strictEqual(
       swMessages.length,
       2,
-      'Manual click after UTC rollover must post CACHE_DAILY_PACK for the new date'
+      'Manual click after asset version bump must post CACHE_DAILY_PACK for the new release'
     );
-    assert.strictEqual(swMessages[1].dateKey, '2026-12-24');
+    assert.strictEqual(swMessages[1].dateKey, '2026-12-25');
     assert.strictEqual(
       trackedEvents.filter((e) => e.name === 'offline_pack_save_click').length,
       2,
-      'Manual click after rollover must emit offline_pack_save_click'
+      'Manual click after release bump must emit offline_pack_save_click'
     );
 
-    // Deliver DAILY_PACK_STATUS for 2026-12-24
+    // Deliver DAILY_PACK_STATUS for new release
     swMessageListeners.forEach((fn) =>
       fn({
         data: {
@@ -1123,19 +1160,19 @@ async function run() {
           cachedCount: swMessages[1].urls.length,
           totalCount: swMessages[1].urls.length,
           ready: true,
-          dateKey: '2026-12-24',
+          dateKey: '2026-12-25',
         },
       })
     );
-    const day2Ready = trackedEvents.filter(
-      (e) => e.name === 'offline_pack_ready' && e.params.date_key === '2026-12-24'
+    const release2Ready = trackedEvents.filter(
+      (e) => e.name === 'offline_pack_ready' && e.params.date_key === '2026-12-25'
     );
-    assert.strictEqual(day2Ready.length, 1);
-    assert.strictEqual(day2Ready[0].params.ready, true);
-    assert.strictEqual(day2Ready[0].params.trigger_source, 'manual');
+    assert.strictEqual(release2Ready.length, 1);
+    assert.strictEqual(release2Ready[0].params.ready, true);
+    assert.strictEqual(release2Ready[0].params.trigger_source, 'manual');
 
     console.log(
-      '✓ 9. Offline pack rollover resets state, keeps SW listener idempotent, enables post-rollover click, and emits offline_pack_save_click + offline_pack_ready'
+      '✓ 9. Offline pack stays manual-only on boot, preserves ready state across UTC rollover within a release, resets on version bump, and emits offline_pack_save_click + offline_pack_ready'
     );
   }
 
