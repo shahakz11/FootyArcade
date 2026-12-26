@@ -2779,6 +2779,320 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(ok_committed, f"Committed ledger failed audit: {viols_committed}")
         self.assertEqual(viols_committed, [])
 
+    def test_more_or_less_career_club_and_nationality_indexing(self):
+        """Verifies career-club, dual-club pair, and nationality indexing + caching for all 365 More or Less puzzles."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        self.assertIn("more_or_less", cps.CROSS_MODE_PLAYER_GAMES)
+        self.assertNotIn("more_or_less", cps.CROSS_MODE_CLUB_GAMES)
+
+        mol_clubs = meta["puzzle_to_more_or_less_clubs"]
+        mol_nats = meta["puzzle_to_more_or_less_nats"]
+        mol_club_idx = meta["more_or_less_club_puzzles"]
+        mol_pair_idx = meta["more_or_less_pair_puzzles"]
+        mol_nat_idx = meta["more_or_less_nat_puzzles"]
+
+        self.assertEqual(len(mol_clubs), 365)
+        self.assertEqual(len(mol_nats), 365)
+        for pnum in range(1, 366):
+            self.assertGreater(
+                len(mol_clubs[pnum]), 0, f"more_or_less #{pnum} missing career clubs"
+            )
+            self.assertGreater(
+                len(mol_nats[pnum]), 0, f"more_or_less #{pnum} missing nationalities"
+            )
+
+        for idx_name, idx_map in (
+            ("more_or_less_club_puzzles", mol_club_idx),
+            ("more_or_less_pair_puzzles", mol_pair_idx),
+            ("more_or_less_nat_puzzles", mol_nat_idx),
+        ):
+            self.assertGreater(len(idx_map), 0, f"{idx_name} must be non-empty")
+            for k, pnums in idx_map.items():
+                self.assertEqual(pnums, sorted(pnums), f"{idx_name}[{k!r}] must be sorted")
+
+        # Multi-player cross-mode helper returns 11 pairs for more_or_less and 1 pair for peer modes
+        mol_cm_players = cps._cross_mode_players_for_puzzle("more_or_less", 1, meta)
+        self.assertEqual(len(mol_cm_players), 11)
+        for peer_mode in (
+            "played_with",
+            "teammates",
+            "transfer_destination",
+            "player_chain",
+            "anyone_but",
+        ):
+            self.assertEqual(
+                len(cps._cross_mode_players_for_puzzle(peer_mode, 1, meta)),
+                1,
+                f"Expected 1 cross-mode player for {peer_mode}",
+            )
+
+        # Cache entry retains all 7 derived structures and is reused on subsequent calls
+        self.assertGreater(len(cps._MORE_OR_LESS_PLAYERS_CACHE), 0)
+        cached_val = next(iter(cps._MORE_OR_LESS_PLAYERS_CACHE.values()))
+        self.assertEqual(len(cached_val), 7)
+        meta_again = load_puzzle_metadata()
+        self.assertEqual(meta_again["more_or_less_club_puzzles"], mol_club_idx)
+        self.assertEqual(meta_again["more_or_less_nat_puzzles"], mol_nat_idx)
+
+    def test_more_or_less_derby_pair_and_international_matchday_alignment(self):
+        """Verifies dual-club derby prioritization, international alignment, and 100% alignment across all 57 upcoming matchdays."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        mol_clubs = meta["puzzle_to_more_or_less_clubs"]
+        mol_nats = meta["puzzle_to_more_or_less_nats"]
+
+        # 1. Committed ledger: 100% alignment across all 57 fixtures from 2026-12-26 to 2027-05-30
+        total_md = 0
+        aligned_md = 0
+        post_cutoff_club_derbies = 0
+        post_cutoff_dual_club = 0
+        for d_str in sorted(self.ledger.keys()):
+            if not ("2026-12-26" <= d_str <= "2027-05-30"):
+                continue
+            ctx = self.ledger[d_str].get("matchday_context")
+            if not ctx:
+                continue
+            total_md += 1
+            pnum = self.ledger[d_str]["puzzles"]["more_or_less"]
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+            if comp in cps.INTERNATIONAL_COMPETITIONS:
+                fx_nats = {
+                    cps.canonicalize_nationality(ctx["home_club"]),
+                    cps.canonicalize_nationality(ctx["away_club"]),
+                }
+                self.assertTrue(
+                    bool(mol_nats.get(pnum, frozenset()) & fx_nats),
+                    f"more_or_less #{pnum} did not align with international matchday {ctx['clash_name']} on {d_str}",
+                )
+                aligned_md += 1
+            else:
+                hc = canonicalize_club_name(ctx["home_club"])
+                ac = canonicalize_club_name(ctx["away_club"])
+                p_clubs = mol_clubs.get(pnum, frozenset())
+                self.assertTrue(
+                    hc in p_clubs or ac in p_clubs,
+                    f"more_or_less #{pnum} did not align with {ctx['clash_name']} on {d_str}",
+                )
+                aligned_md += 1
+                if d_str > "2026-12-26":
+                    post_cutoff_club_derbies += 1
+                    if hc in p_clubs and ac in p_clubs:
+                        post_cutoff_dual_club += 1
+
+        self.assertEqual(total_md, 57)
+        self.assertEqual(aligned_md, 57)
+        self.assertEqual(
+            post_cutoff_dual_club,
+            post_cutoff_club_derbies,
+            "All post-cutoff club derbies should prioritize dual-club more_or_less chains",
+        )
+
+        # 2. Synthetic club derby + international fixture alignment check
+        fixtures = {
+            "2026-07-28": [
+                {
+                    "date": "2026-07-28",
+                    "clash_name": "El Clasico",
+                    "competition": "La Liga",
+                    "home_club": "Real Madrid",
+                    "away_club": "Barcelona",
+                    "hook": "⚔️ EL CLASICO!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+            "2026-07-30": [
+                {
+                    "date": "2026-07-30",
+                    "clash_name": "Spain vs France",
+                    "competition": "UEFA Nations League",
+                    "home_club": "Spain",
+                    "away_club": "France",
+                    "hook": "⚔️ INTERNATIONAL CLASH!",
+                    "hashtags": ["#Spain", "#France"],
+                }
+            ],
+        }
+        seeded = {"2026-07-27": {"puzzles": {"more_or_less": 1}, "matchday_context": None}}
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+        derby_p = out["2026-07-28"]["puzzles"]["more_or_less"]
+        self.assertIn("real madrid", mol_clubs[derby_p])
+        self.assertIn("barcelona", mol_clubs[derby_p])
+        intl_p = out["2026-07-30"]["puzzles"]["more_or_less"]
+        self.assertTrue(
+            bool(mol_nats[intl_p] & {"spain", "france"}),
+            f"Expected Spain or France in more_or_less #{intl_p}, got {mol_nats[intl_p]}",
+        )
+
+    def test_more_or_less_pass2_lookahead_preservation(self):
+        """Verifies _build_fixture_lookahead_index and Pass 2 scoring protect upcoming more_or_less derby pairs."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        fmap = load_fixtures_map()
+        upcoming, _ = cps._build_fixture_lookahead_index(fmap, DEFAULT_START_DATE, 518)
+        self.assertTrue(any(day.get("more_or_less_pairs") for day in upcoming))
+        self.assertTrue(any(day.get("more_or_less_clubs") for day in upcoming))
+        self.assertTrue(any(day.get("more_or_less_nats") for day in upcoming))
+
+        # Construct a patched metadata where puzzle #2 is the ONLY puzzle bridging an upcoming derby pair
+        # (arsenal, chelsea), while every puzzle touches "arsenal" (forcing Pass 1 exhaustion -> Pass 2).
+        patched_meta = dict(meta)
+        patched_clubs = {p: frozenset({"arsenal"}) for p in range(1, 366)}
+        patched_clubs[2] = frozenset({"arsenal", "chelsea"})
+        patched_meta["puzzle_to_more_or_less_clubs"] = patched_clubs
+        patched_meta["more_or_less_club_puzzles"] = {
+            "arsenal": list(range(1, 366)),
+            "chelsea": [2],
+        }
+        patched_meta["more_or_less_pair_puzzles"] = {("arsenal", "chelsea"): [2]}
+        patched_meta["more_or_less_nat_puzzles"] = {}
+        patched_meta["puzzle_to_more_or_less_nats"] = {}
+
+        fixtures = {
+            "2026-07-30": [
+                {
+                    "date": "2026-07-30",
+                    "clash_name": "London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY!",
+                    "hashtags": ["#Arsenal", "#Chelsea"],
+                }
+            ]
+        }
+        seeded = {"2026-07-27": {"puzzles": {"more_or_less": 1}, "matchday_context": None}}
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value=fixtures),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+        ):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # Non-matchday rotation on 2026-07-28 and 2026-07-29 must preserve puzzle #2 for the derby
+        self.assertNotEqual(out["2026-07-28"]["puzzles"]["more_or_less"], 2)
+        self.assertNotEqual(out["2026-07-29"]["puzzles"]["more_or_less"], 2)
+        self.assertEqual(
+            out["2026-07-30"]["puzzles"]["more_or_less"],
+            2,
+            "Pass 2 lookahead must preserve the sole derby-pair more_or_less puzzle for 2026-07-30",
+        )
+
+    def test_more_or_less_cross_mode_player_guard_and_audit_rejection(self):
+        """Verifies cross-mode player exclusion for all 11 More or Less players and audit rejection of injected collisions."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        patched_meta = dict(meta)
+        same_day_pid = "999999101"
+        adj_day_pid = "999999102"
+
+        patched_mol_players = dict(meta["puzzle_to_more_or_less_players"])
+        patched_mol_names = {
+            k: dict(v) for k, v in meta["puzzle_to_more_or_less_player_names"].items()
+        }
+        patched_pw = dict(meta["puzzle_to_played_with_mystery_id"])
+        patched_pw_names = dict(meta["puzzle_to_played_with_mystery_name"])
+        patched_tm = dict(meta["puzzle_to_teammates_player_id"])
+        patched_tm_names = dict(meta["puzzle_to_teammates_player_name"])
+
+        # Same-day: played_with #2 and more_or_less #2 share same_day_pid
+        patched_pw[2] = same_day_pid
+        patched_pw_names[2] = "Synthetic SameDay"
+        patched_mol_players[2] = (same_day_pid,) + tuple(patched_mol_players[2][1:])
+        patched_mol_names[2][same_day_pid] = "Synthetic SameDay"
+
+        # Adjacent-day: more_or_less #3 (picked on 2026-07-28 after skipping #2) shares adj_day_pid
+        # with teammates #3 (candidate on 2026-07-29)
+        patched_mol_players[3] = (adj_day_pid,) + tuple(patched_mol_players[3][1:])
+        patched_mol_names[3][adj_day_pid] = "Synthetic AdjDay"
+        patched_tm[3] = adj_day_pid
+        patched_tm_names[3] = "Synthetic AdjDay"
+
+        patched_meta["puzzle_to_more_or_less_players"] = patched_mol_players
+        patched_meta["puzzle_to_more_or_less_player_names"] = patched_mol_names
+        patched_meta["puzzle_to_played_with_mystery_id"] = patched_pw
+        patched_meta["puzzle_to_played_with_mystery_name"] = patched_pw_names
+        patched_meta["puzzle_to_teammates_player_id"] = patched_tm
+        patched_meta["puzzle_to_teammates_player_name"] = patched_tm_names
+
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {
+                    "played_with": 1,
+                    "teammates": 1,
+                    "more_or_less": 1,
+                },
+                "matchday_context": None,
+            }
+        }
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value={}),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+        ):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+            valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-27")
+
+        self.assertTrue(valid, f"Expected valid schedule, got: {issues}")
+        self.assertEqual(out["2026-07-28"]["puzzles"]["played_with"], 2)
+        self.assertNotEqual(
+            out["2026-07-28"]["puzzles"]["more_or_less"],
+            2,
+            "more_or_less must skip #2 when played_with already used same_day_pid on 2026-07-28",
+        )
+        if out["2026-07-28"]["puzzles"]["more_or_less"] == 3:
+            self.assertNotEqual(
+                out["2026-07-29"]["puzzles"]["teammates"],
+                3,
+                "teammates must skip #3 when more_or_less used adj_day_pid on the previous day",
+            )
+
+        # Inject same-day collision with more_or_less -> audit must fail
+        mutated_same = json.loads(json.dumps(out))
+        mutated_same["2026-07-28"]["puzzles"]["more_or_less"] = 2
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta):
+            ok_same, viols_same = audit_schedule_freeze(
+                mutated_same, entity_freeze_after="2026-07-27"
+            )
+        self.assertFalse(ok_same, "Audit must reject same-day more_or_less cross-mode collision")
+        self.assertTrue(
+            any("Cross-Mode Player Collision" in v and "more_or_less" in v for v in viols_same),
+            f"Expected more_or_less Cross-Mode Player Collision, got: {viols_same}",
+        )
+
+        # Inject adjacent-day repeat with more_or_less -> audit must fail
+        mutated_adj = json.loads(json.dumps(out))
+        mutated_adj["2026-07-28"]["puzzles"]["more_or_less"] = 3
+        mutated_adj["2026-07-29"]["puzzles"]["teammates"] = 3
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta):
+            ok_adj, viols_adj = audit_schedule_freeze(mutated_adj, entity_freeze_after="2026-07-27")
+        self.assertFalse(ok_adj, "Audit must reject adjacent-day more_or_less cross-mode repeat")
+        self.assertTrue(
+            any("Cross-Mode Player Repeat" in v for v in viols_adj),
+            f"Expected Cross-Mode Player Repeat, got: {viols_adj}",
+        )
+
     def test_top_scorers_competition_entity_extraction_and_freeze(self):
         """Verifies all 98 top_scorers competition puzzles extract top_scorers_competition entities and enforce >=7d freeze."""
         from scripts import contextual_puzzle_scheduler as cps

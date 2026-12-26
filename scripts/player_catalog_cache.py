@@ -97,9 +97,9 @@ _TRAILING_WORD_ALL_RE = re.compile(r"\s+all$", re.IGNORECASE)
 #   _DERIVED_STAT_CACHE: view_name -> {(abs_path, mtime_ns, size): derived_value}
 #   _PLAYER_RESOLVER_CACHE: (abs_path, mtime_ns, size, alias_config_key, abs_root_dir) -> CanonicalPlayerResolver
 #   _SHARD_PLAYER_IDS_CACHE: (abs_shard_dir, sorted_file_stat_signature) -> frozenset of player_id strings
-#   _CAREER_CLUB_INDEX_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key) -> MappingProxyType of read-only three-source club indexes
-#   _MERGED_CAREER_DB_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, all_players_stat, alias_config_key) -> merged 5-tuple
-#   _PASSPORT_CAREER_CLUB_INDEX_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key) -> (entity_to_clubs, club_alias_norm)
+#   _CAREER_CLUB_INDEX_CACHE: (pkl_stat, hist_stat, stats_stat, alias_config_key) -> MappingProxyType of read-only three-source club indexes
+#   _MERGED_CAREER_DB_CACHE: (pkl_stat, hist_stat, stats_stat, all_players_stat, alias_config_key) -> merged 5-tuple
+#   _PASSPORT_CAREER_CLUB_INDEX_CACHE: (pkl_stat, hist_stat, stats_stat, alias_config_key) -> (entity_to_clubs, club_alias_norm)
 _RAW_CACHE = {}
 _CANONICAL_CACHE = {}
 _SORTED_CANONICAL_CACHE = {}
@@ -139,16 +139,29 @@ def _optional_file_stat_key(abs_path):
         return ("missing", abs_path)
 
 
-def _passport_career_index_key_references_path(key, abs_path):
-    if key[0] == abs_path:
-        return True
-    for file_key in key[1:4]:
-        if file_key[0] == abs_path or (file_key[0] == "missing" and file_key[1] == abs_path):
-            return True
-    cfg_key = key[4]
-    if len(cfg_key) >= 2 and cfg_key[0] in ("file", "missing") and cfg_key[1] == abs_path:
-        return True
-    return False
+def _stat_key_path(entry):
+    if not isinstance(entry, tuple) or not entry:
+        return None
+    if entry[0] in ("file", "missing"):
+        return entry[1] if len(entry) >= 2 else None
+    if entry[0] == "inline":
+        return None
+    return entry[0]
+
+
+def _key_path_signature(key):
+    return tuple(_stat_key_path(entry) for entry in key)
+
+
+def _composite_key_references_path(key, abs_path):
+    return any(_stat_key_path(entry) == abs_path for entry in key)
+
+
+def _evict_stale_stat_tuple_entries(cache, keep_key):
+    target_paths = _key_path_signature(keep_key)
+    stale_keys = [k for k in cache if k != keep_key and _key_path_signature(k) == target_paths]
+    for k in stale_keys:
+        del cache[k]
 
 
 def _alias_config_key(alias_config=None, root_dir=None):
@@ -236,25 +249,17 @@ def evict_json_cache_path(path):
     for view_cache in _DERIVED_STAT_CACHE.values():
         _evict_stale_path_entries(view_cache, abs_path, None)
     stale_career_club_keys = [
-        k
-        for k in _CAREER_CLUB_INDEX_CACHE
-        if _passport_career_index_key_references_path(k, abs_path)
+        k for k in _CAREER_CLUB_INDEX_CACHE if _composite_key_references_path(k, abs_path)
     ]
     for k in stale_career_club_keys:
         del _CAREER_CLUB_INDEX_CACHE[k]
     stale_merged_db_keys = [
-        k
-        for k in _MERGED_CAREER_DB_CACHE
-        if k[0] == abs_path
-        or any(fk[0] == abs_path or (fk[0] == "missing" and fk[1] == abs_path) for fk in k[1:5])
-        or (len(k[5]) >= 2 and k[5][0] in ("file", "missing") and k[5][1] == abs_path)
+        k for k in _MERGED_CAREER_DB_CACHE if _composite_key_references_path(k, abs_path)
     ]
     for k in stale_merged_db_keys:
         del _MERGED_CAREER_DB_CACHE[k]
     stale_passport_keys = [
-        k
-        for k in _PASSPORT_CAREER_CLUB_INDEX_CACHE
-        if _passport_career_index_key_references_path(k, abs_path)
+        k for k in _PASSPORT_CAREER_CLUB_INDEX_CACHE if _composite_key_references_path(k, abs_path)
     ]
     for k in stale_passport_keys:
         del _PASSPORT_CAREER_CLUB_INDEX_CACHE[k]
@@ -1042,7 +1047,6 @@ def load_merged_career_db_cached(base_dir=None, pkl_path=None):
     )
     all_players_path = _canonical_path(os.path.join(abs_base_dir, "all_players.json"))
     key = (
-        abs_base_dir,
         _file_stat_key(abs_pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
@@ -1055,7 +1059,7 @@ def load_merged_career_db_cached(base_dir=None, pkl_path=None):
 
     career_db = load_career_db_cached(abs_pkl_path)
     value = merge_career_db_with_shared_club_index(career_db, base_dir=abs_base_dir)
-    _evict_stale_path_entries(_MERGED_CAREER_DB_CACHE, abs_base_dir, key)
+    _evict_stale_stat_tuple_entries(_MERGED_CAREER_DB_CACHE, key)
     _MERGED_CAREER_DB_CACHE[key] = value
     return value
 
@@ -1066,7 +1070,7 @@ def load_cached_career_club_index(base_dir=None):
     `.player_career_db.pkl`, `historical_careers.json`, and
     `data/player_career_stats_summary.json` keyed strictly by canonical `player_id`.
 
-    Cache key: `(abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key)`.
+    Cache key: `(pkl_stat, hist_stat, stats_stat, alias_config_key)`.
     Returns an immutable `MappingProxyType` with keys:
       - `entity_to_clubs`: `MappingProxyType[str, frozenset[str]]`
       - `club_to_entities`: `MappingProxyType[str, frozenset[int | str]]`
@@ -1079,7 +1083,6 @@ def load_cached_career_club_index(base_dir=None):
         os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
     )
     key = (
-        abs_base_dir,
         _optional_file_stat_key(pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
@@ -1090,7 +1093,7 @@ def load_cached_career_club_index(base_dir=None):
         return cached
 
     value = _build_three_source_career_club_index(abs_base_dir)
-    _evict_stale_path_entries(_CAREER_CLUB_INDEX_CACHE, abs_base_dir, key)
+    _evict_stale_stat_tuple_entries(_CAREER_CLUB_INDEX_CACHE, key)
     _CAREER_CLUB_INDEX_CACHE[key] = value
     return value
 
@@ -1098,7 +1101,7 @@ def load_cached_career_club_index(base_dir=None):
 def load_cached_passport_career_club_index(base_dir=None, builder=None):
     """
     Caches the derived read-only Passport FC career club index
-    `(entity_to_clubs, club_alias_norm)` keyed by `abs_base_dir`, the
+    `(entity_to_clubs, club_alias_norm)` keyed by the canonical
     `(abs_path, mtime_ns, size)` or missing-file marker of
     `.player_career_db.pkl`, `historical_careers.json`, and
     `data/player_career_stats_summary.json`, and `_alias_config_key`.
@@ -1110,7 +1113,6 @@ def load_cached_passport_career_club_index(base_dir=None, builder=None):
         os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
     )
     key = (
-        abs_base_dir,
         _optional_file_stat_key(pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
@@ -1126,7 +1128,7 @@ def load_cached_passport_career_club_index(base_dir=None, builder=None):
         builder = _build_offline_career_club_index
 
     value = builder(abs_base_dir)
-    _evict_stale_path_entries(_PASSPORT_CAREER_CLUB_INDEX_CACHE, abs_base_dir, key)
+    _evict_stale_stat_tuple_entries(_PASSPORT_CAREER_CLUB_INDEX_CACHE, key)
     _PASSPORT_CAREER_CLUB_INDEX_CACHE[key] = value
     return value
 
