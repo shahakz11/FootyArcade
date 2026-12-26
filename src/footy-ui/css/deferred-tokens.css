@@ -29,6 +29,20 @@
   --fa-cta-shadow: 0 4px 14px rgba(5, 150, 105, 0.18);
   --fa-toast-info-color: #92400e;
   --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
+
+  /* Rarity Badge Theme Tokens (WCAG 2.2 SC 1.4.3 / G18: >= 4.5:1) */
+  --fa-rarity-pick-bg: #ecfdf5;
+  --fa-rarity-pick-border: rgba(5, 150, 105, 0.45);
+  --fa-rarity-pick-text: #065f46;
+  --fa-rarity-rarest-bg: #dcfce7;
+  --fa-rarity-rarest-border: rgba(4, 120, 87, 0.58);
+  --fa-rarity-rarest-text: #064e3b;
+  --fa-rarity-popular-bg: #f1f5f9;
+  --fa-rarity-popular-border: rgba(15, 23, 42, 0.24);
+  --fa-rarity-popular-text: #334155;
+  --fa-rarity-missed-bg: #fef2f2;
+  --fa-rarity-missed-border: rgba(239, 68, 68, 0.45);
+  --fa-rarity-missed-text: #991b1b;
 }
 
 :root[data-theme='dark'] {
@@ -60,9 +74,50 @@
   --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
   --fa-toast-info-color: #ffd700;
   --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
+
+  /* Rarity Badge Theme Tokens (Dark) */
+  --fa-rarity-pick-bg: #0f172a;
+  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.55);
+  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-rarest-bg: #0f172a;
+  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.72);
+  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-popular-bg: #1e293b;
+  --fa-rarity-popular-border: rgba(148, 163, 184, 0.28);
+  --fa-rarity-popular-text: #cbd5e1;
+  --fa-rarity-missed-bg: #261215;
+  --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
+  --fa-rarity-missed-text: #fca5a5;
 }
 
 /* High Contrast Mode (Light default) */
 :root[data-contrast='high'] {
   --fa-dropdown-active-bg: #fff7ed;
+  --fa-rarity-pick-bg: #fff7ed;
+  --fa-rarity-pick-border: rgba(140, 45, 11, 0.55);
+  --fa-rarity-pick-text: #7c2d12;
+  --fa-rarity-rarest-bg: #ffedd5;
+  --fa-rarity-rarest-border: #8c2d0b;
+  --fa-rarity-rarest-text: #7c2d12;
+  --fa-rarity-popular-bg: #f1f5f9;
+  --fa-rarity-popular-border: rgba(15, 23, 42, 0.4);
+  --fa-rarity-popular-text: #1e293b;
+  --fa-rarity-missed-bg: #e0f2fe;
+  --fa-rarity-missed-border: #075985;
+  --fa-rarity-missed-text: #0c4a6e;
+}
+
+:root[data-theme='dark'][data-contrast='high'] {
+  --fa-rarity-pick-bg: #18110c;
+  --fa-rarity-pick-border: rgba(245, 121, 58, 0.72);
+  --fa-rarity-pick-text: #ffcfb3;
+  --fa-rarity-rarest-bg: #1d130b;
+  --fa-rarity-rarest-border: #f5793a;
+  --fa-rarity-rarest-text: #ffcfb3;
+  --fa-rarity-popular-bg: #1b1e22;
+  --fa-rarity-popular-border: rgba(255, 255, 255, 0.35);
+  --fa-rarity-popular-text: #e5e7eb;
+  --fa-rarity-missed-bg: #0c1b29;
+  --fa-rarity-missed-border: rgba(56, 189, 248, 0.65);
+  --fa-rarity-missed-text: #bae6fd;
 }
