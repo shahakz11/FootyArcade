@@ -1753,6 +1753,100 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
             self.assertIn("2026-12-26|short|en", ledger_after)
             self.assertIn("2026-12-26|short|en|top_transfers", ledger_after)
 
+    def test_degraded_tiktok_inbox_full_reason_recorded_and_github_outputs_emitted(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(priv_dir, exist_ok=True)
+            outcome_path = os.path.join(tmpdir, "outcome_degraded.json")
+            gh_out = os.path.join(tmpdir, "record_out.txt")
+            with open(outcome_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "career_flight",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "has_warnings": True,
+                        "platforms": {
+                            "youtube": {"status": "completed", "raw_status": "Live Now"},
+                            "instagram": {"status": "completed", "raw_status": "Live Now"},
+                            "tiktok": {
+                                "status": "skipped",
+                                "raw_status": "Skipped (Inbox Full)",
+                                "reason": "tiktok_inbox_full",
+                            },
+                        },
+                    },
+                    f,
+                )
+
+            rc = state_sync.main(
+                [
+                    "record-slot",
+                    "--mode",
+                    "career_flight",
+                    "--lang",
+                    "en",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--run-id",
+                    "8001",
+                    "--event-name",
+                    "schedule",
+                    "--outcome-json",
+                    outcome_path,
+                    "--private-dir",
+                    priv_dir,
+                    "--github-output",
+                    gh_out,
+                ]
+            )
+            self.assertEqual(rc, 0)
+            ledger = state_sync._load_slot_ledger(priv_dir)
+            entry = ledger["2026-12-26|career_flight|en"]
+            self.assertEqual(entry["status"], "completed")
+            self.assertEqual(entry["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(entry["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(entry["platforms"]["tiktok"]["status"], "skipped")
+            self.assertEqual(entry["platforms"]["tiktok"]["reason"], "tiktok_inbox_full")
+
+            with open(gh_out, encoding="utf-8") as f:
+                out_text = f.read()
+            self.assertIn("slot_status=completed\n", out_text)
+            self.assertIn("instagram_succeeded=true\n", out_text)
+
+            # Force re-run after clearing inbox upgrades TikTok to completed without stale reason
+            outcome_recovered = os.path.join(tmpdir, "outcome_recovered.json")
+            with open(outcome_recovered, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "career_flight",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "has_warnings": False,
+                        "platforms": {
+                            "youtube": {"status": "completed", "raw_status": "Already Uploaded"},
+                            "instagram": {"status": "completed", "raw_status": "Already Uploaded"},
+                            "tiktok": {"status": "completed", "raw_status": "Inbox Draft"},
+                        },
+                    },
+                    f,
+                )
+            recovered = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-26",
+                run_id="8002",
+                event_name="workflow_dispatch",
+                outcome_json=outcome_recovered,
+                force="true",
+                private_dir=priv_dir,
+            )
+            self.assertEqual(recovered["status"], "completed")
+            self.assertEqual(recovered["platforms"]["tiktok"]["status"], "completed")
+            self.assertNotIn("reason", recovered["platforms"]["tiktok"])
+
 
 if __name__ == "__main__":
     unittest.main()
