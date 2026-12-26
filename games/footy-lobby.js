@@ -451,7 +451,7 @@
     'settings-LRHNIBGX.js',
     'share-JKYCKLCZ.js',
     'stats-H6W2RV5B.js',
-    'var-3FK4IKRD.js',
+    'var-JWR2DNC2.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
