@@ -59,6 +59,8 @@ RSS_ALLOWED_CONTENT_TYPES = (
 )
 RSS_HEADER_MAX_BYTES = 65536
 DEFAULT_ITUNES_TIME_BUDGET_SECONDS = 45.0
+DEFAULT_WIKIDATA_TIME_BUDGET_SECONDS = 35.0
+DEFAULT_OUTBOUND_TIME_BUDGET_SECONDS = 35.0
 DEFAULT_ITUNES_REQUEST_DELAY_SECONDS = 0.2
 WIKIDATA_MAX_ROTATION_PAGES = 10
 
@@ -1728,8 +1730,8 @@ def discover_candidate_domains(
     per_source_limit = max(12, max_candidates)
     for source in sources:
         remaining = _remaining_seconds()
-        if remaining is not None and remaining <= 0:
-            break
+        if source != "curated" and remaining is not None and remaining <= 0:
+            continue
         if source == "itunes":
             itunes_kwargs: dict[str, Any] = {
                 "fetch_url_fn": fetch_url_fn,
@@ -1757,7 +1759,9 @@ def discover_candidate_domains(
                 "rotation_week": rotation_week,
             }
             if remaining is not None:
-                wikidata_kwargs["time_budget_seconds"] = remaining
+                wikidata_kwargs["time_budget_seconds"] = min(
+                    DEFAULT_WIKIDATA_TIME_BUDGET_SECONDS, remaining
+                )
             _extend_pool(
                 discover_wikidata_football_domains(
                     lang_key,
@@ -1772,7 +1776,9 @@ def discover_candidate_domains(
                 "rotation_week": rotation_week,
             }
             if remaining is not None:
-                outbound_kwargs["time_budget_seconds"] = remaining
+                outbound_kwargs["time_budget_seconds"] = min(
+                    DEFAULT_OUTBOUND_TIME_BUDGET_SECONDS, remaining
+                )
             _extend_pool(
                 discover_outbound_links(
                     verified_seed_domains,

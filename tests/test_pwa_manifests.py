@@ -12,12 +12,18 @@ import json
 import re
 import struct
 import unittest
+import zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_PRECACHE_GZIP_BYTES = 160 * 1024  # 163,840 bytes
+LIGHT_LUMINANCE_THRESHOLD = 128.0
+MIN_LIGHT_MEAN_LUMINANCE = 150.0
+MIN_LIGHT_CORNER_LUMINANCE = 180.0
+MAX_DARK_MEAN_LUMINANCE = 100.0
+MAX_DARK_CORNER_LUMINANCE = 80.0
 
 
 def _read_png_dimensions(path: Path) -> tuple[int, int]:
@@ -27,6 +33,189 @@ def _read_png_dimensions(path: Path) -> tuple[int, int]:
         raise AssertionError(f"{path} is not a valid PNG file")
     width, height = struct.unpack(">II", data[16:24])
     return width, height
+
+
+def _hex_color_luminance(hex_color: str) -> float:
+    """Compute Rec. 709 perceived luminance (0..255) for a #RRGGBB hex string."""
+    cleaned = hex_color.strip().lstrip("#")
+    if len(cleaned) != 6:
+        raise AssertionError(f"Expected 6-digit hex color, got {hex_color!r}")
+    r = int(cleaned[0:2], 16)
+    g = int(cleaned[2:4], 16)
+    b = int(cleaned[4:6], 16)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _paeth_predictor(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def _decode_png_rgb_scanlines(data: bytes, source: str = "<bytes>") -> tuple[int, int, list[bytes]]:
+    """Decode an 8-bit non-interlaced RGB, RGBA, or PLTE PNG into RGB scanlines using stdlib only."""
+    if len(data) < 33 or data[:8] != PNG_SIGNATURE:
+        raise AssertionError(f"{source} is not a valid PNG file")
+
+    pos = 8
+    width = height = bit_depth = color_type = interlace = -1
+    palette: bytes | None = None
+    idat_parts: list[bytes] = []
+
+    while pos + 12 <= len(data):
+        length, chunk_type = struct.unpack(">I4s", data[pos : pos + 8])
+        chunk_start = pos + 8
+        chunk_end = chunk_start + length
+        if chunk_end + 4 > len(data):
+            raise AssertionError(f"{source} has truncated {chunk_type!r} chunk")
+        chunk_data = data[chunk_start:chunk_end]
+        pos = chunk_end + 4
+
+        if chunk_type == b"IHDR":
+            if length != 13:
+                raise AssertionError(f"{source} has invalid IHDR length {length}")
+            width, height, bit_depth, color_type, compression, filter_method, interlace = (
+                struct.unpack(">IIBBBBB", chunk_data)
+            )
+            if compression != 0 or filter_method != 0:
+                raise AssertionError(
+                    f"{source} uses unsupported PNG compression/filter ({compression}, {filter_method})"
+                )
+        elif chunk_type == b"PLTE":
+            palette = chunk_data
+        elif chunk_type == b"IDAT":
+            idat_parts.append(chunk_data)
+        elif chunk_type == b"IEND":
+            break
+
+    if width <= 0 or height <= 0:
+        raise AssertionError(f"{source} missing valid IHDR dimensions")
+    if bit_depth != 8:
+        raise AssertionError(f"{source} has unsupported bit depth {bit_depth} (expected 8)")
+    if interlace != 0:
+        raise AssertionError(f"{source} uses interlaced PNG encoding (unsupported)")
+    if color_type not in (2, 3, 6):
+        raise AssertionError(
+            f"{source} has unsupported color_type={color_type} (expected 2=RGB, 3=PLTE, or 6=RGBA)"
+        )
+    if color_type == 3 and (palette is None or len(palette) % 3 != 0 or len(palette) == 0):
+        raise AssertionError(f"{source} is indexed (PLTE) but missing a valid PLTE chunk")
+
+    bpp = {2: 3, 3: 1, 6: 4}[color_type]
+    stride = width * bpp
+    raw = zlib.decompress(b"".join(idat_parts))
+    expected_len = height * (1 + stride)
+    if len(raw) != expected_len:
+        raise AssertionError(
+            f"{source} decompressed IDAT length {len(raw)} != expected {expected_len}"
+        )
+
+    prev_row = bytearray(stride)
+    rgb_rows: list[bytes] = []
+    offset = 0
+
+    for _y in range(height):
+        filter_type = raw[offset]
+        offset += 1
+        scanline = raw[offset : offset + stride]
+        offset += stride
+
+        if filter_type == 0:
+            recon = bytearray(scanline)
+        elif filter_type == 1:
+            recon = bytearray(scanline)
+            for i in range(bpp, stride):
+                recon[i] = (recon[i] + recon[i - bpp]) & 0xFF
+        elif filter_type == 2:
+            recon = bytearray(stride)
+            for i in range(stride):
+                recon[i] = (scanline[i] + prev_row[i]) & 0xFF
+        elif filter_type == 3:
+            recon = bytearray(stride)
+            for i in range(bpp):
+                recon[i] = (scanline[i] + (prev_row[i] >> 1)) & 0xFF
+            for i in range(bpp, stride):
+                recon[i] = (scanline[i] + ((recon[i - bpp] + prev_row[i]) >> 1)) & 0xFF
+        elif filter_type == 4:
+            recon = bytearray(stride)
+            for i in range(bpp):
+                recon[i] = (scanline[i] + _paeth_predictor(0, prev_row[i], 0)) & 0xFF
+            for i in range(bpp, stride):
+                recon[i] = (
+                    scanline[i] + _paeth_predictor(recon[i - bpp], prev_row[i], prev_row[i - bpp])
+                ) & 0xFF
+        else:
+            raise AssertionError(f"{source} has invalid PNG filter type {filter_type}")
+
+        prev_row = recon
+
+        if color_type == 2:
+            rgb_rows.append(bytes(recon))
+        elif color_type == 6:
+            rgb_row = bytearray(width * 3)
+            rgb_row[0::3] = recon[0::4]
+            rgb_row[1::3] = recon[1::4]
+            rgb_row[2::3] = recon[2::4]
+            rgb_rows.append(bytes(rgb_row))
+        else:
+            assert palette is not None
+            rgb_row = bytearray(width * 3)
+            out_idx = 0
+            for idx in recon:
+                p_off = idx * 3
+                rgb_row[out_idx : out_idx + 3] = palette[p_off : p_off + 3]
+                out_idx += 3
+            rgb_rows.append(bytes(rgb_row))
+
+    return width, height, rgb_rows
+
+
+def _compute_png_luminance_stats(path: Path) -> tuple[float, float]:
+    """Return ``(mean_luminance, corner_luminance)`` on a 0..255 Rec. 709 scale."""
+    width, height, rgb_rows = _decode_png_rgb_scanlines(path.read_bytes(), source=str(path))
+
+    # Sample up to ~20,000 evenly distributed pixels across the image for fast, exact polarity checks.
+    step_y = max(1, height // 140)
+    step_x = max(1, width // 140)
+    lum_sum = 0.0
+    sample_count = 0
+
+    for y in range(0, height, step_y):
+        row = rgb_rows[y]
+        for x in range(0, width, step_x):
+            off = x * 3
+            lum_sum += 0.2126 * row[off] + 0.7152 * row[off + 1] + 0.0722 * row[off + 2]
+            sample_count += 1
+
+    mean_luminance = lum_sum / sample_count
+
+    # Average a 4x4 patch in each of the four corners to verify canvas background polarity.
+    patch_w = min(4, width)
+    patch_h = min(4, height)
+    corner_origins = (
+        (0, 0),
+        (width - patch_w, 0),
+        (0, height - patch_h),
+        (width - patch_w, height - patch_h),
+    )
+    corner_sum = 0.0
+    corner_count = 0
+    for cx, cy in corner_origins:
+        for dy in range(patch_h):
+            row = rgb_rows[cy + dy]
+            for dx in range(patch_w):
+                off = (cx + dx) * 3
+                corner_sum += 0.2126 * row[off] + 0.7152 * row[off + 1] + 0.0722 * row[off + 2]
+                corner_count += 1
+
+    corner_luminance = corner_sum / corner_count
+    return mean_luminance, corner_luminance
 
 
 def _resolve_manifest_asset(manifest_url: str, src: str) -> Path:
@@ -242,9 +431,13 @@ class TestPwaManifests(unittest.TestCase):
                     self.assertEqual(f"{w}x{h}", sc_icon.get("sizes"))
 
     def test_screenshots_narrow_and_wide_under_assets_pwa(self) -> None:
-        """Both manifests provide valid narrow and wide PNG screenshots stored under assets/pwa/."""
+        """Both manifests provide valid narrow and wide PNG screenshots matching manifest theme polarity."""
         for spec in self.MANIFEST_SPECS:
             manifest = json.loads((REPO_ROOT / spec["rel_path"]).read_text(encoding="utf-8"))
+            bg_color = manifest["background_color"]
+            bg_luminance = _hex_color_luminance(bg_color)
+            expect_light = bg_luminance >= LIGHT_LUMINANCE_THRESHOLD
+
             screenshots = manifest.get("screenshots", [])
             self.assertGreaterEqual(
                 len(screenshots), 2, f"Expected >=2 screenshots in {spec['rel_path']}"
@@ -275,11 +468,134 @@ class TestPwaManifests(unittest.TestCase):
                 else:
                     self.assertGreater(width, height, f"Wide screenshot {rel} should be landscape")
 
+                mean_lum, corner_lum = _compute_png_luminance_stats(asset_path)
+                if expect_light:
+                    self.assertGreaterEqual(
+                        mean_lum,
+                        MIN_LIGHT_MEAN_LUMINANCE,
+                        f"Screenshot {rel} mean luminance ({mean_lum:.1f}) is too dark for "
+                        f"light manifest background_color {bg_color} (expected >= {MIN_LIGHT_MEAN_LUMINANCE})",
+                    )
+                    self.assertGreaterEqual(
+                        corner_lum,
+                        MIN_LIGHT_CORNER_LUMINANCE,
+                        f"Screenshot {rel} corner luminance ({corner_lum:.1f}) is too dark for "
+                        f"light manifest background_color {bg_color} (expected >= {MIN_LIGHT_CORNER_LUMINANCE})",
+                    )
+                else:
+                    self.assertLessEqual(
+                        mean_lum,
+                        MAX_DARK_MEAN_LUMINANCE,
+                        f"Screenshot {rel} mean luminance ({mean_lum:.1f}) is too light for "
+                        f"dark manifest background_color {bg_color} (expected <= {MAX_DARK_MEAN_LUMINANCE})",
+                    )
+                    self.assertLessEqual(
+                        corner_lum,
+                        MAX_DARK_CORNER_LUMINANCE,
+                        f"Screenshot {rel} corner luminance ({corner_lum:.1f}) is too light for "
+                        f"dark manifest background_color {bg_color} (expected <= {MAX_DARK_CORNER_LUMINANCE})",
+                    )
+
             self.assertEqual(
                 form_factors,
                 {"narrow", "wide"},
                 f"Missing narrow/wide screenshot in {spec['rel_path']}",
             )
+
+    def test_stdlib_png_decoder_handles_rgb_rgba_plte_and_all_filters(self) -> None:
+        """Stdlib PNG decoder accurately unfilters 8-bit RGB, RGBA, and PLTE PNGs across filter types 0-4."""
+
+        def _make_chunk(chunk_type: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(chunk_type + payload) & 0xFFFFFFFF
+            return struct.pack(">I4s", len(payload), chunk_type) + payload + struct.pack(">I", crc)
+
+        def _encode_png(
+            width: int,
+            height: int,
+            color_type: int,
+            rows: list[bytes],
+            filter_types: list[int],
+            palette: bytes | None = None,
+        ) -> bytes:
+            bpp = {2: 3, 3: 1, 6: 4}[color_type]
+            stride = width * bpp
+            prev = bytes(stride)
+            raw = bytearray()
+            for row, ftype in zip(rows, filter_types, strict=True):
+                raw.append(ftype)
+                for i in range(stride):
+                    left = row[i - bpp] if i >= bpp else 0
+                    up = prev[i]
+                    up_left = prev[i - bpp] if i >= bpp else 0
+                    if ftype == 0:
+                        val = row[i]
+                    elif ftype == 1:
+                        val = (row[i] - left) & 0xFF
+                    elif ftype == 2:
+                        val = (row[i] - up) & 0xFF
+                    elif ftype == 3:
+                        val = (row[i] - ((left + up) >> 1)) & 0xFF
+                    elif ftype == 4:
+                        val = (row[i] - _paeth_predictor(left, up, up_left)) & 0xFF
+                    else:
+                        raise ValueError(ftype)
+                    raw.append(val)
+                prev = row
+
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+            parts = [PNG_SIGNATURE, _make_chunk(b"IHDR", ihdr)]
+            if palette is not None:
+                parts.append(_make_chunk(b"PLTE", palette))
+            parts.append(_make_chunk(b"IDAT", zlib.compress(bytes(raw))))
+            parts.append(_make_chunk(b"IEND", b""))
+            return b"".join(parts)
+
+        # 5 rows covering filter types 0, 1, 2, 3, and 4 on 3x5 images.
+        rgb_expected = [
+            bytes([248, 250, 252, 240, 244, 248, 15, 23, 42]),
+            bytes([255, 255, 255, 5, 150, 105, 248, 250, 252]),
+            bytes([241, 245, 249, 226, 232, 240, 203, 213, 225]),
+            bytes([100, 116, 139, 51, 65, 85, 248, 250, 252]),
+            bytes([248, 250, 252, 255, 255, 255, 248, 250, 252]),
+        ]
+        filters = [0, 1, 2, 3, 4]
+
+        # Color type 2 (RGB)
+        rgb_png = _encode_png(3, 5, 2, rgb_expected, filters)
+        self.assertEqual(_decode_png_rgb_scanlines(rgb_png, "synthetic-rgb"), (3, 5, rgb_expected))
+
+        # Color type 6 (RGBA)
+        rgba_rows = []
+        for row in rgb_expected:
+            out = bytearray()
+            for i in range(0, len(row), 3):
+                out.extend(row[i : i + 3])
+                out.append(255)
+            rgba_rows.append(bytes(out))
+        rgba_png = _encode_png(3, 5, 6, rgba_rows, filters)
+        self.assertEqual(
+            _decode_png_rgb_scanlines(rgba_png, "synthetic-rgba"), (3, 5, rgb_expected)
+        )
+
+        # Color type 3 (PLTE indexed)
+        palette_colors = [
+            bytes([248, 250, 252]),
+            bytes([15, 23, 42]),
+            bytes([5, 150, 105]),
+        ]
+        palette_bytes = b"".join(palette_colors)
+        idx_rows = [
+            bytes([0, 1, 2]),
+            bytes([2, 0, 1]),
+            bytes([1, 2, 0]),
+            bytes([0, 0, 1]),
+            bytes([0, 2, 0]),
+        ]
+        plte_expected = [b"".join(palette_colors[i] for i in row) for row in idx_rows]
+        plte_png = _encode_png(3, 5, 3, idx_rows, filters, palette=palette_bytes)
+        self.assertEqual(
+            _decode_png_rgb_scanlines(plte_png, "synthetic-plte"), (3, 5, plte_expected)
+        )
 
     def test_all_spanish_html_pages_link_to_spanish_manifest(self) -> None:
         """Every Spanish HTML file with a manifest link must resolve to /es/manifest.json."""
