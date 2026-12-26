@@ -451,7 +451,7 @@
     'chunk-WBZD5W2V.js',
     'modal-CAIDL6PU.js',
     'onboarding-5SJ2EKQK.js',
-    'settings-FS6NJYM6.js',
+    'settings-CW6V6IAU.js',
     'share-EDHGOQG2.js',
     'stats-T3LGOIE6.js',
     'var-VEO7WDQT.js',
