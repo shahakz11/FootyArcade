@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
+import email.utils
 import html as html_module
 import json
 import pathlib
@@ -34,6 +36,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
@@ -80,11 +83,17 @@ DEFAULT_ES_CSV = REPO_ROOT / "outreach_spanish_leads.csv"
 MIN_EN_LEADS = 50
 MIN_ES_LEADS = 50
 MIN_FOOTBALL_TRIVIA_DIRECTORIES = 2
+MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES = 2
+MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_EN_US_NA_LEADS = 10
 MIN_ES_LATAM_LEADS = 24
 MIN_ES_LATAM_PODCASTS = 4
+MIN_ES_LATAM_FANTASY_LEADS = 3
+MAX_EN_GENERIC_GAMING_BLOGS = 8
 REQUIRED_ES_LATAM_COUNTRIES = ("argentina", "mexico", "colombia", "peru", "chile")
 MIN_ES_LEADS_PER_LATAM_COUNTRY = 2
+DEFAULT_FEED_STALENESS_DAYS = 180
+ITUNES_LOOKUP_URL = "https://itunes.apple.com/lookup"
 
 REQUIRED_COLUMNS = (
     "Status",
@@ -307,6 +316,27 @@ _ES_OTHER_LATAM_RE = re.compile(
     r"(\buruguay\b|\becuador\b|\bparaguay\b|\bbolivia\b|\bvenezuela\b|\blatam\b|\blatinoamerica\b|\.com\.uy\b|\.uy\b)"
 )
 _ES_SPAIN_RE = re.compile(r"(\bespana\b|\bespanol[a]?\b)")
+_ES_FANTASY_TERM_RE = re.compile(r"\b(fantasy|prode|gran\s+dt)\b")
+_EN_FOOTBALL_SIGNAL_RE = re.compile(
+    r"\b(football|soccer|futbol|footy|fpl|mls|usmnt|nwsl|usl|premier\s+league)\b"
+)
+_EN_GENERIC_GAMING_BLOG_RE = re.compile(
+    r"\b(wordle|daily\s+trivia|daily\s+game|daily\s+games|puzzle|browser\s+directory|indie\s+media|quiz\s+platform)\b"
+)
+_APPLE_PODCAST_ID_RE = re.compile(r"/id(\d+)(?:[/?#]|$)", re.IGNORECASE)
+_RSS_LINK_TAG_RE = re.compile(
+    r"""<link\b[^>]*\brel\s*=\s*["'][^"']*\balternate\b[^"']*["'][^>]*>""",
+    re.IGNORECASE,
+)
+_RSS_TYPE_ATTR_RE = re.compile(
+    r"""\btype\s*=\s*["']application/(?:rss|atom)\+xml["']""",
+    re.IGNORECASE,
+)
+_HREF_ATTR_RE = re.compile(r"""\bhref\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_ITUNES_EMAIL_RE = re.compile(
+    r"<itunes:email\b[^>]*>(.*?)</itunes:email>", re.IGNORECASE | re.DOTALL
+)
+_CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 
 
 SPOTIFY_CREATORS_HOSTS = frozenset(
@@ -419,17 +449,38 @@ def is_es_podcast_lead(row: dict[str, str]) -> bool:
     return "podcast" in company_and_cat
 
 
+def is_es_latam_fantasy_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Spanish lead is a LatAm fantasy football or prode platform/community."""
+    if not is_es_latam_lead(row):
+        return False
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    return bool(_ES_FANTASY_TERM_RE.search(company_and_cat))
+
+
+def is_en_generic_gaming_blog(row: dict[str, str]) -> bool:
+    """Returns True if an English lead is a generic Wordle/puzzle/gaming blog (not football-specific)."""
+    if is_football_trivia_directory(row):
+        return False
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    if _EN_FOOTBALL_SIGNAL_RE.search(company_and_cat):
+        return False
+    cat = _ascii_lower(row.get("Category", ""))
+    return bool(_EN_GENERIC_GAMING_BLOG_RE.search(cat))
+
+
 def compute_portfolio_coverage(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
 ) -> dict[str, Any]:
     """Computes deterministic offline category and regional portfolio coverage metrics."""
-    trivia_count = sum(1 for row in en_rows if is_football_trivia_directory(row)) + sum(
-        1 for row in es_rows if is_football_trivia_directory(row)
-    )
+    en_trivia_count = sum(1 for row in en_rows if is_football_trivia_directory(row))
+    es_trivia_count = sum(1 for row in es_rows if is_football_trivia_directory(row))
+    trivia_count = en_trivia_count + es_trivia_count
     en_us_na_count = sum(1 for row in en_rows if is_en_us_na_lead(row))
+    en_generic_gaming_count = sum(1 for row in en_rows if is_en_generic_gaming_blog(row))
     es_latam_count = 0
     es_latam_podcasts = 0
+    es_latam_fantasy = 0
     country_counts: dict[str, int] = {c: 0 for c in REQUIRED_ES_LATAM_COUNTRIES}
 
     for row in es_rows:
@@ -437,15 +488,21 @@ def compute_portfolio_coverage(
             es_latam_count += 1
             if is_es_podcast_lead(row):
                 es_latam_podcasts += 1
+            if is_es_latam_fantasy_lead(row):
+                es_latam_fantasy += 1
         for country in detect_es_latam_countries(row):
             if country in country_counts:
                 country_counts[country] += 1
 
     return {
         "football_trivia_directories": trivia_count,
+        "en_football_trivia_directories": en_trivia_count,
+        "es_football_trivia_directories": es_trivia_count,
         "en_us_na_leads": en_us_na_count,
+        "en_generic_gaming_blogs": en_generic_gaming_count,
         "es_latam_leads": es_latam_count,
         "es_latam_podcasts": es_latam_podcasts,
+        "es_latam_fantasy_leads": es_latam_fantasy,
         "es_latam_countries": country_counts,
     }
 
@@ -484,9 +541,13 @@ def validate_offline_rows(
     min_es: int = MIN_ES_LEADS,
     enforce_coverage_quotas: bool | None = None,
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_en_trivia_directories: int | None = None,
+    min_es_trivia_directories: int | None = None,
     min_en_us_na: int = MIN_EN_US_NA_LEADS,
     min_es_latam: int = MIN_ES_LATAM_LEADS,
     min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
+    min_es_latam_fantasy: int | None = None,
+    max_en_generic_gaming_blogs: int | None = None,
     required_es_latam_countries: tuple[str, ...] = REQUIRED_ES_LATAM_COUNTRIES,
     min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
 ) -> VerificationReport:
@@ -631,16 +692,55 @@ def validate_offline_rows(
     )
     if should_enforce_quotas:
         cov = report.coverage
+        eff_min_en_trivia = (
+            min_en_trivia_directories
+            if min_en_trivia_directories is not None
+            else (MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES if min_en >= MIN_EN_LEADS else 0)
+        )
+        eff_min_es_trivia = (
+            min_es_trivia_directories
+            if min_es_trivia_directories is not None
+            else (MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES if min_es >= MIN_ES_LEADS else 0)
+        )
+        eff_min_es_latam_fantasy = (
+            min_es_latam_fantasy
+            if min_es_latam_fantasy is not None
+            else (MIN_ES_LATAM_FANTASY_LEADS if min_es >= MIN_ES_LEADS else 0)
+        )
+        eff_max_en_generic_gaming = (
+            max_en_generic_gaming_blogs
+            if max_en_generic_gaming_blogs is not None
+            else MAX_EN_GENERIC_GAMING_BLOGS
+        )
+
         if cov["football_trivia_directories"] < min_trivia_directories:
             report.errors.append(
                 "Portfolio coverage quota unmet: expected at least "
                 f"{min_trivia_directories} dedicated football trivia or daily football game "
                 f"directories/hubs, found {cov['football_trivia_directories']}"
             )
+        if cov["en_football_trivia_directories"] < eff_min_en_trivia:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_en_trivia} English football trivia or daily football game "
+                f"directories/hubs, found {cov['en_football_trivia_directories']}"
+            )
+        if cov["es_football_trivia_directories"] < eff_min_es_trivia:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_es_trivia} Spanish football trivia or daily football game "
+                f"directories/hubs, found {cov['es_football_trivia_directories']}"
+            )
         if cov["en_us_na_leads"] < min_en_us_na:
             report.errors.append(
                 "Portfolio coverage quota unmet: expected at least "
                 f"{min_en_us_na} US or North America English leads, found {cov['en_us_na_leads']}"
+            )
+        if cov["en_generic_gaming_blogs"] > eff_max_en_generic_gaming:
+            report.errors.append(
+                "Portfolio coverage quota exceeded: expected at most "
+                f"{eff_max_en_generic_gaming} English generic Wordle or gaming blogs, "
+                f"found {cov['en_generic_gaming_blogs']}"
             )
         if cov["es_latam_leads"] < min_es_latam:
             report.errors.append(
@@ -652,6 +752,12 @@ def validate_offline_rows(
                 "Portfolio coverage quota unmet: expected at least "
                 f"{min_es_latam_podcasts} LatAm Spanish football podcasts, "
                 f"found {cov['es_latam_podcasts']}"
+            )
+        if cov["es_latam_fantasy_leads"] < eff_min_es_latam_fantasy:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_es_latam_fantasy} LatAm Spanish fantasy football targets, "
+                f"found {cov['es_latam_fantasy_leads']}"
             )
         country_counts = cov.get("es_latam_countries") or {}
         for country in required_es_latam_countries:
@@ -867,6 +973,145 @@ def is_waf_challenge(
     return False
 
 
+def extract_apple_podcast_id(url: str) -> str | None:
+    """Extracts the numeric Apple Podcasts collection ID from a podcasts.apple.com URL."""
+    parsed = urllib.parse.urlparse(str(url or "").strip())
+    host = _normalize_host(parsed.hostname or "")
+    if host != "podcasts.apple.com":
+        return None
+    match = _APPLE_PODCAST_ID_RE.search(parsed.path or "")
+    return match.group(1) if match else None
+
+
+def extract_itunes_emails_from_rss(xml_text: str) -> set[str]:
+    """Extracts normalized email addresses from <itunes:email> tags in a podcast RSS feed."""
+    if not xml_text:
+        return set()
+    found: set[str] = set()
+    for raw in _ITUNES_EMAIL_RE.findall(xml_text):
+        cleaned = _CDATA_RE.sub(r"\1", raw).strip()
+        cleaned = html_module.unescape(cleaned).strip().lower()
+        if cleaned and EMAIL_REGEX.match(cleaned):
+            found.add(cleaned)
+    return found
+
+
+def _parse_feed_datetime(raw: str) -> datetime.datetime | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        dt = email.utils.parsedate_to_datetime(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.UTC)
+        return dt.astimezone(datetime.UTC)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    iso_candidate = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+    try:
+        dt = datetime.datetime.fromisoformat(iso_candidate)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.UTC)
+        return dt.astimezone(datetime.UTC)
+    except ValueError:
+        return None
+
+
+def parse_latest_feed_date(xml_text: str) -> datetime.datetime | None:
+    """Parses the most recent post/episode timestamp from an RSS or Atom XML feed."""
+    if not xml_text:
+        return None
+    latest: datetime.datetime | None = None
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        # Fallback regex scan when feed XML is truncated at max_bytes.
+        for raw in re.findall(
+            r"<(?:pubDate|updated|published|dc:date)\b[^>]*>(.*?)</(?:pubDate|updated|published|dc:date)>",
+            xml_text,
+            re.IGNORECASE | re.DOTALL,
+        ):
+            dt = _parse_feed_datetime(_CDATA_RE.sub(r"\1", raw))
+            if dt and (latest is None or dt > latest):
+                latest = dt
+        return latest
+
+    date_tags = {"pubdate", "updated", "published", "date"}
+    # Prefer item/entry timestamps so channel-level lastBuildDate does not mask dormant feeds.
+    entry_dates: list[datetime.datetime] = []
+    all_dates: list[datetime.datetime] = []
+    for elem in root.iter():
+        local_tag = elem.tag.rsplit("}", 1)[-1].lower()
+        if local_tag in ("item", "entry"):
+            for child in elem:
+                child_tag = child.tag.rsplit("}", 1)[-1].lower()
+                if child_tag in date_tags and child.text:
+                    dt = _parse_feed_datetime(child.text)
+                    if dt:
+                        entry_dates.append(dt)
+        elif local_tag in date_tags and elem.text:
+            dt = _parse_feed_datetime(elem.text)
+            if dt:
+                all_dates.append(dt)
+
+    pool = entry_dates or all_dates
+    return max(pool) if pool else None
+
+
+def extract_feed_urls_from_html(base_url: str, html: str) -> list[str]:
+    """Extracts RSS/Atom alternate feed URLs from HTML <link rel="alternate"> tags."""
+    if not html:
+        return []
+    urls: list[str] = []
+    seen: set[str] = set()
+    for tag in _RSS_LINK_TAG_RE.findall(html):
+        if not _RSS_TYPE_ATTR_RE.search(tag):
+            continue
+        if "comments" in tag.lower():
+            continue
+        href_match = _HREF_ATTR_RE.search(tag)
+        if not href_match:
+            continue
+        resolved = urllib.parse.urljoin(base_url, html_module.unescape(href_match.group(1)).strip())
+        parsed = urllib.parse.urlparse(resolved)
+        if "/comments/" in (parsed.path or "").lower():
+            continue
+        if parsed.scheme in ("http", "https") and parsed.netloc and resolved not in seen:
+            seen.add(resolved)
+            urls.append(resolved)
+    return urls
+
+
+def fetch_apple_podcast_feed_info(
+    podcast_id: str,
+    timeout: int = 10,
+) -> tuple[set[str], datetime.datetime | None, str | None]:
+    """Queries iTunes Lookup API and fetches the podcast RSS feed for itunes:email & latest pubDate."""
+    lookup_url = f"{ITUNES_LOOKUP_URL}?id={urllib.parse.quote(str(podcast_id))}"
+    status, _final, body, _err, _headers = fetch_http_status(
+        lookup_url, timeout=timeout, max_bytes=131072
+    )
+    if status != 200 or not body:
+        return set(), None, None
+    try:
+        payload = json.loads(body)
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return set(), None, None
+    results = payload.get("results") or []
+    feed_url = None
+    if isinstance(results, list) and results and isinstance(results[0], dict):
+        feed_url = str(results[0].get("feedUrl") or "").strip() or None
+    if not feed_url:
+        return set(), None, None
+
+    rss_status, _rss_final, rss_body, _rss_err, _rss_headers = fetch_http_status(
+        feed_url, timeout=timeout, max_bytes=131072
+    )
+    if rss_status != 200 or not rss_body:
+        return set(), None, feed_url
+    return extract_itunes_emails_from_rss(rss_body), parse_latest_feed_date(rss_body), feed_url
+
+
 def run_live_checks(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
@@ -874,8 +1119,11 @@ def run_live_checks(
     *,
     timeout: int = 10,
     max_workers: int = 12,
+    max_stale_days: int | None = DEFAULT_FEED_STALENESS_DAYS,
+    now: datetime.datetime | None = None,
 ) -> VerificationReport:
     report.live_checked = True
+    ref_now = (now or datetime.datetime.now(datetime.UTC)).astimezone(datetime.UTC)
     all_rows = [
         (f"EN row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(en_rows, 1)
     ]
@@ -886,8 +1134,11 @@ def run_live_checks(
     # 1. Collect unique email domains, fallback URLs, playmaker.best URLs, and trivia-directory leads
     domain_to_rows: dict[str, list[str]] = {}
     fallback_to_entries: dict[str, list[tuple[str, str]]] = {}
+    apple_podcast_ids: dict[str, list[tuple[str, str, str]]] = {}
     playmaker_urls: dict[str, list[str]] = {}
     trivia_directory_targets: list[tuple[str, str | None, list[str]]] = []
+    row_to_non_social_fbs: dict[str, list[str]] = {}
+    row_to_domain: dict[str, str] = {}
 
     for label, row in all_rows:
         email = (row.get("Recipient Email") or "").strip().lower()
@@ -895,10 +1146,19 @@ def run_live_checks(
         if "@" in email:
             email_domain = email.rsplit("@", 1)[1]
             domain_to_rows.setdefault(email_domain, []).append(label)
+            if email_domain not in PUBLIC_WEBMAIL_DOMAINS:
+                row_to_domain[label] = email_domain
 
         row_fb_urls = extract_http_urls(row.get("Fallback URL / Handle") or "")
         for fb_url in row_fb_urls:
             fallback_to_entries.setdefault(fb_url, []).append((label, email))
+            pod_id = extract_apple_podcast_id(fb_url)
+            if pod_id:
+                apple_podcast_ids.setdefault(pod_id, []).append((label, email, fb_url))
+
+        non_social_fbs = [u for u in row_fb_urls if not is_social_or_platform_url(u)]
+        if non_social_fbs:
+            row_to_non_social_fbs[label] = non_social_fbs
 
         if is_football_trivia_directory(row):
             non_webmail_domain = (
@@ -906,7 +1166,6 @@ def run_live_checks(
                 if email_domain and email_domain not in PUBLIC_WEBMAIL_DOMAINS
                 else None
             )
-            non_social_fbs = [u for u in row_fb_urls if not is_social_or_platform_url(u)]
             trivia_directory_targets.append((label, non_webmail_domain, non_social_fbs))
 
         for raw_pm in PLAYMAKER_URL_REGEX.findall(row.get("Email Body") or ""):
@@ -970,23 +1229,23 @@ def run_live_checks(
                 ok_body = body
         return domain, errs, warns, ok_body
 
+    domain_results: dict[str, tuple[list[str], list[str], str]] = {}
     domain_ok_bodies: dict[str, str] = {}
     report.mx_checked = len(domain_to_rows)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         for domain, errs, warns, ok_body in pool.map(_check_domain, sorted(domain_to_rows)):
+            domain_results[domain] = (errs, warns, ok_body)
             if ok_body:
                 domain_ok_bodies[domain] = ok_body
-            rows_str = ", ".join(domain_to_rows[domain][:3])
-            for err in errs:
-                report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
-            for warn in warns:
-                report.warnings.append(f"{warn} (used by {rows_str})")
 
     # 3. Check fallback URLs + extract published contact-page emails
-    def _check_fallback(url: str) -> tuple[str, list[str], list[str], str]:
+    confirmed_contact_rows: set[str] = set()
+
+    def _check_fallback(url: str) -> tuple[str, list[str], list[str], str, set[str]]:
         errs: list[str] = []
         warns: list[str] = []
         ok_body = ""
+        confirmed_here: set[str] = set()
         status, final_url, body, err_msg, headers = fetch_http_status(
             url, timeout=timeout, max_bytes=524288
         )
@@ -1023,7 +1282,15 @@ def run_live_checks(
                 ):
                     published_emails = extract_emails_from_html(body)
                     for label, expected_email in fallback_to_entries[url]:
-                        if expected_email and expected_email not in published_emails:
+                        if expected_email and expected_email in published_emails:
+                            exp_domain = (
+                                expected_email.rsplit("@", 1)[1] if "@" in expected_email else ""
+                            )
+                            if exp_domain and is_cross_domain_redirect(
+                                exp_domain, final_url or url
+                            ):
+                                confirmed_here.add(label)
+                        elif expected_email and expected_email not in published_emails:
                             if published_emails:
                                 sample = ", ".join(sorted(published_emails)[:5])
                                 warns.append(
@@ -1035,22 +1302,125 @@ def run_live_checks(
                                     f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
                                     f"not found on contact page {url} (no emails extracted; may be JS-rendered)"
                                 )
-        return url, errs, warns, ok_body
+        return url, errs, warns, ok_body, confirmed_here
 
     fallback_ok_bodies: dict[str, str] = {}
+    fallback_results: list[tuple[str, list[str], list[str]]] = []
     report.fallback_urls_checked = len(fallback_to_entries)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for url, errs, warns, ok_body in pool.map(_check_fallback, sorted(fallback_to_entries)):
+        for url, errs, warns, ok_body, confirmed_here in pool.map(
+            _check_fallback, sorted(fallback_to_entries)
+        ):
+            fallback_results.append((url, errs, warns))
+            confirmed_contact_rows.update(confirmed_here)
             if ok_body:
                 fallback_ok_bodies[url] = ok_body
-            rows_str = ", ".join(label for label, _ in fallback_to_entries[url][:3])
-            for err in errs:
-                report.errors.append(f"[LIVE FALLBACK] {err} (used by {rows_str})")
-            for warn in warns:
-                if warn.startswith("[LIVE FALLBACK EMAIL]"):
-                    report.warnings.append(warn)
-                else:
-                    report.warnings.append(f"{warn} (used by {rows_str})")
+
+    # 3b. Check Apple Podcasts RSS feeds for itunes:email confirmation and episode freshness
+    freshness_checked_rows: set[str] = set()
+    stale_feed_warnings: list[str] = []
+    if apple_podcast_ids:
+
+        def _check_podcast(
+            pod_id: str,
+        ) -> tuple[str, set[str], datetime.datetime | None, str | None]:
+            emails, latest_dt, feed_url = fetch_apple_podcast_feed_info(pod_id, timeout=timeout)
+            return pod_id, emails, latest_dt, feed_url
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            for pod_id, pod_emails, latest_dt, feed_url in pool.map(
+                _check_podcast, sorted(apple_podcast_ids)
+            ):
+                for label, expected_email, _fb_url in apple_podcast_ids[pod_id]:
+                    if expected_email and expected_email in pod_emails:
+                        confirmed_contact_rows.add(label)
+                    if latest_dt is not None:
+                        freshness_checked_rows.add(label)
+                        if (
+                            max_stale_days is not None
+                            and max_stale_days > 0
+                            and (ref_now - latest_dt).days > max_stale_days
+                        ):
+                            stale_feed_warnings.append(
+                                f"[LIVE FEED STALE] {label}: podcast RSS feed {feed_url or pod_id} "
+                                f"last published {latest_dt.date().isoformat()} "
+                                f"(>{max_stale_days} days ago)"
+                            )
+
+    # Emit domain errors & warnings (suppressing bare-domain HTTP warnings when MX is valid
+    # and every lead on that domain has a verified contact-page or podcast RSS confirmation).
+    for domain in sorted(domain_to_rows):
+        errs, warns, _ok_body = domain_results[domain]
+        rows_for_domain = domain_to_rows[domain]
+        rows_str = ", ".join(rows_for_domain[:3])
+        all_rows_confirmed = (
+            not errs
+            and bool(rows_for_domain)
+            and all(row_lbl in confirmed_contact_rows for row_lbl in rows_for_domain)
+        )
+        for err in errs:
+            report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
+        for warn in warns:
+            if all_rows_confirmed and warn.startswith("[LIVE DOMAIN HTTP]"):
+                continue
+            report.warnings.append(f"{warn} (used by {rows_str})")
+
+    for url, errs, warns in fallback_results:
+        rows_str = ", ".join(label for label, _ in fallback_to_entries[url][:3])
+        for err in errs:
+            report.errors.append(f"[LIVE FALLBACK] {err} (used by {rows_str})")
+        for warn in warns:
+            if warn.startswith("[LIVE FALLBACK EMAIL]"):
+                report.warnings.append(warn)
+            else:
+                report.warnings.append(f"{warn} (used by {rows_str})")
+
+    # 3c. Optional live RSS/Atom freshness check for leads with alternate feed links in fetched HTML
+    if max_stale_days is not None and max_stale_days > 0:
+        feed_url_to_rows: dict[str, list[str]] = {}
+        for label, _row in all_rows:
+            if label in freshness_checked_rows:
+                continue
+            discovered_feed: str | None = None
+            if label in row_to_domain:
+                dom = row_to_domain[label]
+                html_body = domain_ok_bodies.get(dom)
+                if html_body:
+                    feeds = extract_feed_urls_from_html(f"https://{dom}/", html_body)
+                    if feeds:
+                        discovered_feed = feeds[0]
+            if not discovered_feed:
+                for fb_url in row_to_non_social_fbs.get(label, ()):
+                    html_body = fallback_ok_bodies.get(fb_url)
+                    if html_body:
+                        feeds = extract_feed_urls_from_html(fb_url, html_body)
+                        if feeds:
+                            discovered_feed = feeds[0]
+                            break
+            if discovered_feed:
+                feed_url_to_rows.setdefault(discovered_feed, []).append(label)
+
+        if feed_url_to_rows:
+
+            def _check_feed(feed_url: str) -> tuple[str, datetime.datetime | None]:
+                st, _fin, body, _err, _hdrs = fetch_http_status(
+                    feed_url, timeout=timeout, max_bytes=131072
+                )
+                if st != 200 or not body:
+                    return feed_url, None
+                return feed_url, parse_latest_feed_date(body)
+
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                for feed_url, latest_dt in pool.map(_check_feed, sorted(feed_url_to_rows)):
+                    if latest_dt is not None and (ref_now - latest_dt).days > max_stale_days:
+                        for label in feed_url_to_rows[feed_url]:
+                            stale_feed_warnings.append(
+                                f"[LIVE FEED STALE] {label}: feed {feed_url} "
+                                f"last published {latest_dt.date().isoformat()} "
+                                f"(>{max_stale_days} days ago)"
+                            )
+
+    report.warnings.extend(stale_feed_warnings)
 
     for label, email_domain, non_social_fbs in trivia_directory_targets:
         fetched_bodies: list[str] = []
@@ -1090,10 +1460,15 @@ def verify_files(
     min_en: int = MIN_EN_LEADS,
     min_es: int = MIN_ES_LEADS,
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_en_trivia_directories: int = MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_es_trivia_directories: int = MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES,
     min_en_us_na: int = MIN_EN_US_NA_LEADS,
     min_es_latam: int = MIN_ES_LATAM_LEADS,
     min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
+    min_es_latam_fantasy: int = MIN_ES_LATAM_FANTASY_LEADS,
+    max_en_generic_gaming_blogs: int = MAX_EN_GENERIC_GAMING_BLOGS,
     min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
+    max_stale_days: int | None = DEFAULT_FEED_STALENESS_DAYS,
     timeout: int = 10,
 ) -> VerificationReport:
     en_fields, en_rows = load_csv_rows(en_csv)
@@ -1106,13 +1481,23 @@ def verify_files(
         min_en=min_en,
         min_es=min_es,
         min_trivia_directories=min_trivia_directories,
+        min_en_trivia_directories=min_en_trivia_directories,
+        min_es_trivia_directories=min_es_trivia_directories,
         min_en_us_na=min_en_us_na,
         min_es_latam=min_es_latam,
         min_es_latam_podcasts=min_es_latam_podcasts,
+        min_es_latam_fantasy=min_es_latam_fantasy,
+        max_en_generic_gaming_blogs=max_en_generic_gaming_blogs,
         min_per_latam_country=min_per_latam_country,
     )
     if live:
-        run_live_checks(en_rows, es_rows, report, timeout=timeout)
+        run_live_checks(
+            en_rows,
+            es_rows,
+            report,
+            timeout=timeout,
+            max_stale_days=max_stale_days,
+        )
     return report
 
 
@@ -1125,14 +1510,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-en", type=int, default=MIN_EN_LEADS)
     parser.add_argument("--min-es", type=int, default=MIN_ES_LEADS)
     parser.add_argument("--min-trivia", type=int, default=MIN_FOOTBALL_TRIVIA_DIRECTORIES)
+    parser.add_argument("--min-en-trivia", type=int, default=MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES)
+    parser.add_argument("--min-es-trivia", type=int, default=MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-en-us-na", type=int, default=MIN_EN_US_NA_LEADS)
     parser.add_argument("--min-es-latam", type=int, default=MIN_ES_LATAM_LEADS)
     parser.add_argument("--min-es-latam-podcasts", type=int, default=MIN_ES_LATAM_PODCASTS)
+    parser.add_argument("--min-es-latam-fantasy", type=int, default=MIN_ES_LATAM_FANTASY_LEADS)
+    parser.add_argument(
+        "--max-en-generic-gaming-blogs", type=int, default=MAX_EN_GENERIC_GAMING_BLOGS
+    )
     parser.add_argument("--min-per-latam-country", type=int, default=MIN_ES_LEADS_PER_LATAM_COUNTRY)
+    parser.add_argument(
+        "--max-stale-days",
+        type=int,
+        default=DEFAULT_FEED_STALENESS_DAYS,
+        help="Warn in --live mode when an RSS/Atom feed has no post within N days (0 disables).",
+    )
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Perform live DNS MX, domain parking, fallback URL, and playmaker.best HTTP checks.",
+        help="Perform live DNS MX, domain parking, fallback URL, feed freshness, and playmaker.best HTTP checks.",
     )
     parser.add_argument("--timeout", type=int, default=10)
     parser.add_argument("--json", action="store_true", help="Emit JSON summary to stdout.")
@@ -1145,10 +1542,15 @@ def main(argv: list[str] | None = None) -> int:
         min_en=args.min_en,
         min_es=args.min_es,
         min_trivia_directories=args.min_trivia,
+        min_en_trivia_directories=args.min_en_trivia,
+        min_es_trivia_directories=args.min_es_trivia,
         min_en_us_na=args.min_en_us_na,
         min_es_latam=args.min_es_latam,
         min_es_latam_podcasts=args.min_es_latam_podcasts,
+        min_es_latam_fantasy=args.min_es_latam_fantasy,
+        max_en_generic_gaming_blogs=args.max_en_generic_gaming_blogs,
         min_per_latam_country=args.min_per_latam_country,
+        max_stale_days=args.max_stale_days if args.max_stale_days > 0 else None,
         timeout=args.timeout,
     )
 
@@ -1165,10 +1567,14 @@ def main(argv: list[str] | None = None) -> int:
             f"  English leads: {report.en_count} (min {args.min_en})\n"
             f"  Spanish leads: {report.es_count} (min {args.min_es})\n"
             f"  Total leads:   {report.en_count + report.es_count}\n"
-            f"  Coverage:      trivia_dirs={cov.get('football_trivia_directories', 0)} (min {args.min_trivia}), "
+            f"  Coverage:      trivia_dirs={cov.get('football_trivia_directories', 0)} "
+            f"(en={cov.get('en_football_trivia_directories', 0)}/min {args.min_en_trivia}, "
+            f"es={cov.get('es_football_trivia_directories', 0)}/min {args.min_es_trivia}), "
             f"en_us_na={cov.get('en_us_na_leads', 0)} (min {args.min_en_us_na}), "
+            f"en_generic_gaming={cov.get('en_generic_gaming_blogs', 0)} (max {args.max_en_generic_gaming_blogs}), "
             f"es_latam={cov.get('es_latam_leads', 0)} (min {args.min_es_latam}), "
-            f"es_latam_podcasts={cov.get('es_latam_podcasts', 0)} (min {args.min_es_latam_podcasts})\n"
+            f"es_latam_podcasts={cov.get('es_latam_podcasts', 0)} (min {args.min_es_latam_podcasts}), "
+            f"es_latam_fantasy={cov.get('es_latam_fantasy_leads', 0)} (min {args.min_es_latam_fantasy})\n"
             f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)"
         )
         if args.live:

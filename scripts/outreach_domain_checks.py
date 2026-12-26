@@ -68,6 +68,7 @@ _STRUCTURED_SCRIPT_REGEX = re.compile(
     r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL
 )
 _JSON_LD_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/ld\+json["']""", re.IGNORECASE)
+_JSON_SCRIPT_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/json["']""", re.IGNORECASE)
 _NEXT_DATA_ATTR_REGEX = re.compile(r"""\bid\s*=\s*["']__NEXT_DATA__["']""", re.IGNORECASE)
 _CFEMAIL_REGEX = re.compile(r"""data-cfemail\s*=\s*["']?([0-9a-fA-F]+)["']?""", re.IGNORECASE)
 JSON_UNICODE_ESCAPE_REGEX = re.compile(r"\\u([0-9a-fA-F]{4})")
@@ -296,9 +297,13 @@ def _collect_emails_from_text(text: str, candidates: set[str]) -> None:
 
 
 def _extract_structured_script_emails(html: str, candidates: set[str]) -> None:
-    """Extracts email candidates from JSON-LD and Next.js __NEXT_DATA__ script blocks."""
+    """Extracts email candidates from JSON-LD, application/json, and Next.js __NEXT_DATA__ script blocks."""
     for attrs, content in _STRUCTURED_SCRIPT_REGEX.findall(html):
-        if not (_JSON_LD_ATTR_REGEX.search(attrs) or _NEXT_DATA_ATTR_REGEX.search(attrs)):
+        if not (
+            _JSON_LD_ATTR_REGEX.search(attrs)
+            or _JSON_SCRIPT_ATTR_REGEX.search(attrs)
+            or _NEXT_DATA_ATTR_REGEX.search(attrs)
+        ):
             continue
         raw_json = (content or "").strip()
         if not raw_json:
@@ -311,8 +316,11 @@ def _extract_structured_script_emails(html: str, candidates: set[str]) -> None:
         while stack:
             item = stack.pop()
             if isinstance(item, str):
-                if "@" in item or "mailto:" in item.lower():
-                    normalized = html_module.unescape(item)
+                if "@" in item or "mailto:" in item.lower() or "\\u" in item:
+                    normalized = JSON_UNICODE_ESCAPE_REGEX.sub(
+                        lambda m: chr(int(m.group(1), 16)), item
+                    )
+                    normalized = html_module.unescape(normalized)
                     normalized = MAILTO_REGEX.sub(
                         lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", normalized
                     )

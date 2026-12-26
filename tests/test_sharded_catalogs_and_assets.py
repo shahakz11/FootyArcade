@@ -7,6 +7,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import fetch_daily
 from scripts.verify_this_and_that_llm import load_all_players_catalog
@@ -2586,6 +2587,271 @@ vm.createContext(sandbox);
             24000,
             f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 24000 B",
         )
+
+    def test_catalog_build_manifest_cache_hit_on_committed_shards(self):
+        manifest_path = os.path.join(ROOT_DIR, "data", "catalog_build_manifest.json")
+        self.assertTrue(
+            os.path.isfile(manifest_path),
+            "Missing data/catalog_build_manifest.json",
+        )
+        with open(manifest_path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        self.assertEqual(manifest.get("schema_version"), fetch_daily.CATALOG_SCHEMA_VERSION)
+
+        players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        clubs_dir = os.path.join(ROOT_DIR, "games", "catalog", "clubs")
+
+        with (
+            mock.patch.object(
+                fetch_daily, "ALL_PLAYERS_FILE", os.path.join(ROOT_DIR, "all_players.json")
+            ),
+            mock.patch.object(
+                fetch_daily, "ALL_CLUBS_FILE", os.path.join(ROOT_DIR, "all_clubs.json")
+            ),
+            mock.patch.object(
+                fetch_daily,
+                "ALIASES_CONFIG_FILE",
+                os.path.join(ROOT_DIR, "data", "aliases_config.json"),
+            ),
+            mock.patch.object(fetch_daily, "CATALOG_BUILD_MANIFEST_FILE", manifest_path),
+            mock.patch.object(fetch_daily, "OUTPUT_DIR", os.path.join(ROOT_DIR, "games")),
+            mock.patch.object(
+                fetch_daily, "CATALOG_DIR", os.path.join(ROOT_DIR, "games", "catalog")
+            ),
+            mock.patch.object(
+                fetch_daily,
+                "_write_catalog_shards",
+                wraps=fetch_daily._write_catalog_shards,
+            ) as write_spy,
+        ):
+            self.assertEqual(
+                manifest["players"]["fingerprint"],
+                fetch_daily._compute_catalog_fingerprint("players"),
+            )
+            self.assertEqual(
+                manifest["clubs"]["fingerprint"],
+                fetch_daily._compute_catalog_fingerprint("clubs"),
+            )
+            self.assertTrue(
+                fetch_daily._verify_catalog_output_integrity(
+                    players_dir,
+                    manifest["players"]["file_count"],
+                    require_adaptive_manifest=True,
+                )
+            )
+            self.assertTrue(
+                fetch_daily._verify_catalog_output_integrity(
+                    clubs_dir,
+                    manifest["clubs"]["file_count"],
+                    require_adaptive_manifest=False,
+                )
+            )
+
+            fetch_daily.export_static_libraries()
+            write_spy.assert_not_called()
+
+    def test_export_static_libraries_invalidation_integrity_and_force_rebuild(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_dir = os.path.join(tmpdir, "games")
+            catalog_dir = os.path.join(output_dir, "catalog")
+            players_dir = os.path.join(catalog_dir, "players")
+            clubs_dir = os.path.join(catalog_dir, "clubs")
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+
+            players_file = os.path.join(tmpdir, "all_players.json")
+            clubs_file = os.path.join(tmpdir, "all_clubs.json")
+            aliases_file = os.path.join(data_dir, "aliases_config.json")
+            manifest_file = os.path.join(data_dir, "catalog_build_manifest.json")
+
+            players_payload = [
+                {
+                    "Name": "Lionel Messi",
+                    "PlayerID": "28003",
+                    "MarketValue": 50000000,
+                    "Aliases": ["Leo Messi"],
+                },
+                {
+                    "Name": "Kylian Mbappé",
+                    "PlayerID": "342229",
+                    "MarketValue": 180000000,
+                    "Aliases": ["Mbappe"],
+                },
+            ]
+            clubs_payload = [
+                {
+                    "name": "FC Barcelona",
+                    "club_id": "131",
+                    "market_value": 900000000,
+                    "aliases": ["Barca"],
+                },
+                {
+                    "name": "Real Madrid",
+                    "club_id": "418",
+                    "market_value": 1000000000,
+                    "aliases": ["Los Blancos"],
+                },
+            ]
+            aliases_payload = {"player_aliases": {}, "club_aliases": {}}
+
+            def _write_json(path, payload):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f, ensure_ascii=False)
+
+            _write_json(players_file, players_payload)
+            _write_json(clubs_file, clubs_payload)
+            _write_json(aliases_file, aliases_payload)
+
+            def _load_players():
+                with open(players_file, encoding="utf-8") as f:
+                    return json.load(f)
+
+            def _load_clubs():
+                with open(clubs_file, encoding="utf-8") as f:
+                    return json.load(f)
+
+            with (
+                mock.patch.object(fetch_daily, "OUTPUT_DIR", output_dir),
+                mock.patch.object(fetch_daily, "CATALOG_DIR", catalog_dir),
+                mock.patch.object(fetch_daily, "CATALOG_BUILD_MANIFEST_FILE", manifest_file),
+                mock.patch.object(fetch_daily, "ALL_PLAYERS_FILE", players_file),
+                mock.patch.object(fetch_daily, "ALL_CLUBS_FILE", clubs_file),
+                mock.patch.object(fetch_daily, "ALIASES_CONFIG_FILE", aliases_file),
+                mock.patch.object(
+                    fetch_daily, "get_processed_all_players_list", side_effect=_load_players
+                ),
+                mock.patch.object(
+                    fetch_daily, "get_processed_all_clubs_list", side_effect=_load_clubs
+                ),
+                mock.patch.object(
+                    fetch_daily,
+                    "_write_catalog_shards",
+                    wraps=fetch_daily._write_catalog_shards,
+                ) as write_spy,
+            ):
+                # 1. Cold build (no manifest yet) rebuilds both catalogs
+                fetch_daily.export_static_libraries()
+                self.assertEqual(
+                    [call.args[0] for call in write_spy.call_args_list],
+                    [players_dir, clubs_dir],
+                )
+                self.assertTrue(os.path.isfile(manifest_file))
+                self.assertFalse(os.path.exists(os.path.join(clubs_dir, "_manifest.json")))
+
+                # 2. Clean cache hit skips both catalogs and still removes legacy monolithic JS files
+                write_spy.reset_mock()
+                legacy_players = os.path.join(output_dir, "footy-players.js")
+                legacy_clubs = os.path.join(output_dir, "footy-clubs.js")
+                for legacy_path in (legacy_players, legacy_clubs):
+                    with open(legacy_path, "w", encoding="utf-8") as f:
+                        f.write("// legacy")
+                fetch_daily.export_static_libraries()
+                write_spy.assert_not_called()
+                self.assertFalse(os.path.exists(legacy_players))
+                self.assertFalse(os.path.exists(legacy_clubs))
+
+                # 3. Single-catalog invalidation: modifying all_clubs.json rebuilds only clubs
+                write_spy.reset_mock()
+                clubs_payload.append(
+                    {
+                        "name": "Arsenal",
+                        "club_id": "11",
+                        "market_value": 850000000,
+                        "aliases": ["Gunners"],
+                    }
+                )
+                _write_json(clubs_file, clubs_payload)
+                fetch_daily.export_static_libraries()
+                self.assertEqual([call.args[0] for call in write_spy.call_args_list], [clubs_dir])
+
+                # 4. Single-catalog invalidation: modifying all_players.json rebuilds only players
+                write_spy.reset_mock()
+                players_payload.append(
+                    {
+                        "Name": "Lamine Yamal",
+                        "PlayerID": "937958",
+                        "MarketValue": 150000000,
+                        "Aliases": [],
+                    }
+                )
+                _write_json(players_file, players_payload)
+                fetch_daily.export_static_libraries()
+                self.assertEqual([call.args[0] for call in write_spy.call_args_list], [players_dir])
+
+                # 5. Shared aliases_config.json invalidates both catalogs
+                write_spy.reset_mock()
+                aliases_payload["club_aliases"]["fcb"] = "FC Barcelona"
+                _write_json(aliases_file, aliases_payload)
+                fetch_daily.export_static_libraries()
+                self.assertEqual(
+                    [call.args[0] for call in write_spy.call_args_list],
+                    [players_dir, clubs_dir],
+                )
+
+                # 6. Missing players/_manifest.json triggers player-only rebuild
+                write_spy.reset_mock()
+                os.remove(os.path.join(players_dir, "_manifest.json"))
+                fetch_daily.export_static_libraries()
+                self.assertEqual([call.args[0] for call in write_spy.call_args_list], [players_dir])
+                self.assertTrue(os.path.isfile(os.path.join(players_dir, "_manifest.json")))
+
+                # 7. Missing player shard triggers player-only rebuild
+                write_spy.reset_mock()
+                player_shards = [
+                    fname
+                    for fname in sorted(os.listdir(players_dir))
+                    if fname.endswith(".json") and fname not in ("_seed.json", "_manifest.json")
+                ]
+                self.assertTrue(player_shards)
+                os.remove(os.path.join(players_dir, player_shards[0]))
+                fetch_daily.export_static_libraries()
+                self.assertEqual([call.args[0] for call in write_spy.call_args_list], [players_dir])
+                self.assertTrue(os.path.isfile(os.path.join(players_dir, player_shards[0])))
+
+                # 8. Unexpected clubs/_manifest.json triggers club-only rebuild
+                write_spy.reset_mock()
+                with open(os.path.join(clubs_dir, "_manifest.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+                fetch_daily.export_static_libraries()
+                self.assertEqual([call.args[0] for call in write_spy.call_args_list], [clubs_dir])
+                self.assertFalse(os.path.exists(os.path.join(clubs_dir, "_manifest.json")))
+
+                # 9. Malformed catalog_build_manifest.json fails closed to full rebuild
+                write_spy.reset_mock()
+                with open(manifest_file, "w", encoding="utf-8") as f:
+                    f.write("{not valid json")
+                fetch_daily.export_static_libraries()
+                self.assertEqual(
+                    [call.args[0] for call in write_spy.call_args_list],
+                    [players_dir, clubs_dir],
+                )
+
+                # 10. force_rebuild=True bypasses valid manifest and regenerates both catalogs
+                write_spy.reset_mock()
+                fetch_daily.export_static_libraries(force_rebuild=True)
+                self.assertEqual(
+                    [call.args[0] for call in write_spy.call_args_list],
+                    [players_dir, clubs_dir],
+                )
+
+    def test_main_forwards_force_catalog_rebuild_flag(self):
+        for argv, expected_force in (
+            (["fetch_daily.py", "--game", "top_transfers"], False),
+            (["fetch_daily.py", "--game", "top_transfers", "--force-catalog-rebuild"], True),
+        ):
+            with (
+                mock.patch("sys.argv", argv),
+                mock.patch.object(
+                    fetch_daily,
+                    "export_static_libraries",
+                    side_effect=RuntimeError("stop-after-export"),
+                ) as export_mock,
+                mock.patch.object(fetch_daily, "load_schedule_ledger", return_value={}),
+                mock.patch.object(fetch_daily, "load_game_cycle_days", return_value={}),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "stop-after-export"):
+                    fetch_daily.main()
+                export_mock.assert_called_once_with(force_rebuild=expected_force)
 
 
 if __name__ == "__main__":

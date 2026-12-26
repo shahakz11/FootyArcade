@@ -55,7 +55,7 @@ class TestUploadScheduling(unittest.TestCase):
         self.assertEqual(games[0]["id"], "passport_fc")
 
     def test_select_games_daily_and_auto_mode(self):
-        """Daily/auto mode returns one daily game alternating between Player Chain and Passport FC."""
+        """Daily/short/video/evening-auto modes follow the 5:2 weekday cadence (Wed-Sun Passport FC, Mon-Tue Player Chain)."""
         daily_games = select_games_for_mode(mode="daily")
         self.assertEqual(len(daily_games), 1)
         self.assertIn(daily_games[0]["id"], ["player_chain", "passport_fc"])
@@ -68,6 +68,49 @@ class TestUploadScheduling(unittest.TestCase):
         video_auto = select_games_for_mode(mode="auto", curr_hour=17)
         self.assertEqual(len(video_auto), 1)
         self.assertIn(video_auto[0]["id"], ["player_chain", "passport_fc"])
+
+        # Full 7-day sequence: 2026-10-12 (Mon) .. 2026-10-18 (Sun)
+        monday = datetime.date(2026, 10, 12)
+        weekly_ids = [
+            select_games_for_mode(
+                mode="short", date_override=(monday + datetime.timedelta(days=offset)).isoformat()
+            )[0]["id"]
+            for offset in range(7)
+        ]
+        self.assertEqual(
+            weekly_ids,
+            [
+                "player_chain",
+                "player_chain",
+                "passport_fc",
+                "passport_fc",
+                "passport_fc",
+                "passport_fc",
+                "passport_fc",
+            ],
+        )
+        self.assertEqual(weekly_ids.count("passport_fc"), 5)
+        self.assertEqual(weekly_ids.count("player_chain"), 2)
+
+        # Explicit overrides remain unaffected by weekday cadence
+        self.assertEqual(
+            select_games_for_mode(mode="midday", date_override="2026-10-18")[0]["id"],
+            "player_chain",
+        )
+        self.assertEqual(
+            select_games_for_mode(mode="evening", date_override="2026-10-12")[0]["id"],
+            "passport_fc",
+        )
+        self.assertEqual(
+            select_games_for_mode(selected_game="player_chain", date_override="2026-10-18")[0][
+                "id"
+            ],
+            "player_chain",
+        )
+        self.assertEqual(
+            select_games_for_mode(selected_game="passport_fc", date_override="2026-10-12")[0]["id"],
+            "passport_fc",
+        )
 
     def test_select_games_both_and_all(self):
         """Both mode returns 2 games; all_games returns 6 games."""
