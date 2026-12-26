@@ -17,6 +17,7 @@ function extractRarityEventFields(opts) {
   const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
   return {
     rarity_score: Math.round(opts.rarityScore),
+    is_live_rarity: Boolean(opts.isLiveRarity),
     ...(tier && { rarity_tier: tier }),
     ...(pick && { rarest_pick: pick }),
   };
