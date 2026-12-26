@@ -931,6 +931,346 @@ class TestThisAndThatVerifier(unittest.TestCase):
                 f"Expected unmapped player_id ERROR, got: {errs}",
             )
 
+    def test_top5_club_seasons_registry_parity_and_relegation_exclusions(self):
+        """data/top5_club_seasons.json covers all 5 leagues with all_clubs.json parity and excludes relegated seasons."""
+        from scripts.build_league_membership_index import (
+            _is_verified_pre_2012_eu_club_season,
+            load_top5_club_seasons,
+        )
+
+        t5_path = os.path.join(PROJECT_ROOT, "data", "top5_club_seasons.json")
+        self.assertTrue(os.path.exists(t5_path), "data/top5_club_seasons.json must exist")
+
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        numeric_club_ids = {
+            c["club_id"]
+            for c in all_clubs
+            if isinstance(c, dict)
+            and isinstance(c.get("club_id"), int)
+            and not isinstance(c.get("club_id"), bool)
+            and c["club_id"] > 0
+        }
+
+        registry = load_top5_club_seasons(root_dir=PROJECT_ROOT)
+        for comp in ("GB1", "ES1", "L1", "IT1", "FR1"):
+            self.assertIn(comp, registry)
+            self.assertGreater(len(registry[comp]), 0)
+            for cid, seasons in registry[comp].items():
+                self.assertIn(cid, numeric_club_ids, f"{comp} club_id={cid} missing from all_clubs")
+                self.assertTrue(all(1950 <= yr <= 2011 for yr in seasons))
+
+        # Verify specific pre-2012 relegated/lower-division exclusions (fail-closed)
+        excluded_cases = [
+            ("GB1", 180, range(2005, 2012)),  # Southampton
+            ("GB1", 512, range(1985, 2008)),  # Stoke City
+            ("GB1", 1071, range(1950, 2005)),  # Wigan Athletic
+            ("ES1", 3709, range(1950, 2004)),  # Getafe
+            ("ES1", 681, (2007, 2008, 2009)),  # Real Sociedad
+            ("L1", 533, range(1950, 2008)),  # TSG Hoffenheim
+            ("IT1", 6195, range(2001, 2007)),  # Napoli
+        ]
+        for comp, cid, forbidden_years in excluded_cases:
+            for yr in forbidden_years:
+                self.assertFalse(
+                    _is_verified_pre_2012_eu_club_season(
+                        comp, cid, yr, is_from_club=False, top5_club_seasons=registry
+                    ),
+                    f"Expected {comp} club_id={cid} season={yr} to be excluded",
+                )
+
+        # Positive top-flight seasons must be accepted
+        self.assertTrue(
+            _is_verified_pre_2012_eu_club_season(
+                "GB1", 180, 2003, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        self.assertTrue(
+            _is_verified_pre_2012_eu_club_season(
+                "GB1", 512, 2008, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        self.assertTrue(
+            _is_verified_pre_2012_eu_club_season(
+                "L1", 533, 2008, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        self.assertTrue(
+            _is_verified_pre_2012_eu_club_season(
+                "IT1", 6195, 2007, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        # Fail-closed for unknown clubs and post-2011 seasons
+        self.assertFalse(
+            _is_verified_pre_2012_eu_club_season(
+                "GB1", 999999, 2000, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        self.assertFalse(
+            _is_verified_pre_2012_eu_club_season(
+                "GB1", 11, 2012, is_from_club=False, top5_club_seasons=registry
+            )
+        )
+        # Mid-season Jan-May loan return from relegated club (Reading 08/09) must NOT shift to 07/08
+        self.assertFalse(
+            _is_verified_pre_2012_eu_club_season(
+                "GB1",
+                1032,
+                2008,
+                is_from_club=True,
+                is_mid_season=True,
+                top5_club_seasons=registry,
+            )
+        )
+
+    def test_live_league_membership_index_excludes_lower_div_players_and_retains_top_flight_stars(
+        self,
+    ):
+        """Live data/league_membership_index.json excludes Southampton lower-div players and keeps legends."""
+        index_path = os.path.join(PROJECT_ROOT, "data", "league_membership_index.json")
+        with open(index_path, encoding="utf-8") as f:
+            comps = json.load(f)["competitions"]
+
+        gb1_pids = set(comps["GB1"]["player_ids"])
+        for pid, name in (
+            (136581, "Aaron Martin"),
+            (84781, "Oscar Gobern"),
+            (31555, "Dan Harding"),
+        ):
+            self.assertNotIn(
+                pid, gb1_pids, f"Lower-division-only player {name} (pid={pid}) must not be in GB1"
+            )
+
+        retained_stars = {
+            3207: ("Thierry Henry", ("GB1", "ES1", "FR1", "IT1")),
+            3139: ("David Beckham", ("GB1", "ES1", "IT1", "FR1")),
+            3455: ("Zlatan Ibrahimovic", ("GB1", "ES1", "IT1", "FR1")),
+            3373: ("Ronaldinho", ("FR1", "ES1", "IT1")),
+            3140: ("Ronaldo", ("ES1", "IT1")),
+            4153: ("Roberto Baggio", ("IT1",)),
+        }
+        for pid, (name, expected_comps) in retained_stars.items():
+            for comp in expected_comps:
+                self.assertIn(
+                    pid,
+                    set(comps[comp]["player_ids"]),
+                    f"Verified top-flight star {name} (pid={pid}) must remain in {comp}",
+                )
+
+    def test_build_league_membership_index_gates_career_summary_and_historical_careers(self):
+        """Step 5 blocks undated player_career_stats_summary bypasses and gates historical_careers by season overlap."""
+        import tempfile
+
+        from scripts.build_league_membership_index import build_league_membership_index
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dc_dir = os.path.join(tmpdir, "dc")
+            salimt_dir = os.path.join(tmpdir, "salimt")
+            os.makedirs(os.path.join(salimt_dir, "transfer_history"), exist_ok=True)
+            os.makedirs(os.path.join(salimt_dir, "player_profiles"), exist_ok=True)
+            os.makedirs(dc_dir, exist_ok=True)
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"player_id": 1001, "Name": "Undated PCS Bypass Player"},
+                        {"player_id": 1002, "Name": "Relegated Southampton Transfer"},
+                        {"player_id": 1003, "Name": "Top-Flight Southampton Legend"},
+                        {"player_id": 1004, "Name": "Post-Relegation Historical Career"},
+                        {"player_id": 1005, "Name": "Valid Historical Career Legend"},
+                    ],
+                    f,
+                )
+            with open(os.path.join(tmpdir, "all_clubs.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"club_id": 11, "name": "Arsenal", "market_value": 100},
+                        {"club_id": 180, "name": "Southampton", "market_value": 100},
+                    ],
+                    f,
+                )
+            with open(
+                os.path.join(tmpdir, "data", "top5_club_seasons.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "competitions": {
+                            "GB1": {
+                                "league_name": "Premier League",
+                                "clubs": {
+                                    "11": list(range(1950, 2012)),
+                                    "180": list(range(1978, 2005)),
+                                },
+                            }
+                        },
+                    },
+                    f,
+                )
+            with open(os.path.join(tmpdir, "historical_careers.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "Post-Relegation Historical Career": {
+                            "player_id": 1004,
+                            "clubs": ["Southampton"],
+                            "birth_year": 1990,  # active 2006..2011 -> no overlap with 1978..2004
+                        },
+                        "Valid Historical Career Legend": {
+                            "player_id": 1005,
+                            "clubs": ["Southampton"],
+                            "birth_year": 1975,  # active 1991..2011 -> overlaps 1978..2004
+                        },
+                    },
+                    f,
+                )
+            with open(
+                os.path.join(tmpdir, "data", "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "profiles": {
+                            "1001": {
+                                "player_id": 1001,
+                                "club": {"clubs": ["Arsenal", "Southampton"]},
+                            }
+                        },
+                    },
+                    f,
+                )
+
+            with open(os.path.join(dc_dir, "clubs.csv"), "w", encoding="utf-8", newline="") as f:
+                f.write("club_id,name,domestic_competition_id\n")
+                f.write("11,Arsenal,GB1\n")
+                f.write("180,Southampton,GB1\n")
+            with open(
+                os.path.join(dc_dir, "appearances.csv"), "w", encoding="utf-8", newline=""
+            ) as f:
+                f.write("competition_id,player_id,player_club_id\n")
+            with open(
+                os.path.join(dc_dir, "transfers.csv"), "w", encoding="utf-8", newline=""
+            ) as f:
+                f.write("player_id,transfer_date,transfer_season,from_club_id,to_club_id\n")
+                # 1002 joined Southampton in 2009/10 (League One) -> must be rejected
+                f.write("1002,2009-09-01,09/10,1,180\n")
+                # 1003 joined Southampton in 2002/03 (Premier League) -> must be accepted
+                f.write("1003,2002-07-01,02/03,1,180\n")
+            with open(
+                os.path.join(salimt_dir, "transfer_history", "transfer_history.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                f.write("player_id,season_name,transfer_date,from_team_id,to_team_id\n")
+
+            idx = build_league_membership_index(
+                root_dir=tmpdir, dc_path=dc_dir, salimt_path=salimt_dir
+            )
+            gb1_pids = set(idx["competitions"]["GB1"]["player_ids"])
+            self.assertNotIn(1001, gb1_pids, "Undated PCS club list must not grant GB1 credit")
+            self.assertNotIn(1002, gb1_pids, "Southampton 2009/10 transfer must not grant GB1")
+            self.assertIn(1003, gb1_pids, "Southampton 2002/03 transfer must grant GB1")
+            self.assertNotIn(
+                1004, gb1_pids, "Post-relegation historical_careers span must not grant GB1"
+            )
+            self.assertIn(1005, gb1_pids, "Overlapping historical_careers span must grant GB1")
+
+    def test_audit_supporting_datasets_validates_top5_club_seasons_and_lower_div_regressions(self):
+        """PuzzleVerifier.audit_supporting_datasets passes on live top5_club_seasons and catches regressions."""
+        import shutil
+        import tempfile
+
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
+        t5_errors = [
+            i
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and i["game_id"] == "top5_club_seasons"
+        ]
+        self.assertEqual(
+            t5_errors,
+            [],
+            f"Expected 0 top5_club_seasons errors on live files, got: {t5_errors}",
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            shutil.copyfile(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            with open(
+                os.path.join(tmpdir, "data", "top5_club_seasons.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "competitions": {
+                            "GB1": {
+                                "league_name": "Premier League",
+                                "clubs": {
+                                    "180": [2004, 2009],  # 2009 is relegated Southampton!
+                                    "9999999": [2000],  # unmapped club_id
+                                },
+                            },
+                            "ES1": {"league_name": "La Liga", "clubs": {"418": [2000]}},
+                            "L1": {"league_name": "Bundesliga", "clubs": {"27": [2000]}},
+                            "IT1": {"league_name": "Serie A", "clubs": {"5": [2000]}},
+                            "FR1": {"league_name": "Ligue 1", "clubs": {"583": [2000]}},
+                        },
+                    },
+                    f,
+                )
+            with open(
+                os.path.join(tmpdir, "data", "league_membership_index.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "sources": ["synthetic"],
+                        "competitions": {
+                            "GB1": {
+                                "league_name": "Premier League",
+                                "club_ids": [11],
+                                "player_ids": [3207, 136581],
+                            }
+                        },
+                    },
+                    f,
+                )
+
+            verifier2 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier2.audit_supporting_datasets(root_dir=tmpdir)
+            t5_errs = [
+                i["message"]
+                for i in verifier2.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "top5_club_seasons"
+            ]
+            lmi_errs = [
+                i["message"]
+                for i in verifier2.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "league_membership_index"
+            ]
+            self.assertTrue(
+                any("club_id=9999999" in m and "missing from all_clubs.json" in m for m in t5_errs),
+                f"Expected unmapped club_id ERROR in top5_club_seasons, got: {t5_errs}",
+            )
+            self.assertTrue(
+                any("Southampton" in m and "2009" in m for m in t5_errs),
+                f"Expected Southampton 2009 relegated season ERROR, got: {t5_errs}",
+            )
+            self.assertTrue(
+                any("player_id=136581" in m for m in lmi_errs),
+                f"Expected lower-division player_id=136581 ERROR in GB1, got: {lmi_errs}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

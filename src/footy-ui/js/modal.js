@@ -26,7 +26,6 @@ import {
   fetchDailyBenchmark,
   renderCommunityBenchmarkHtml,
   collectPlayedDatesFromRecord,
-  computeArcadeStreakFromRecords,
   computeUtcDayDiff,
   ICON_DOWNLOAD,
   ICON_LEADERBOARD,
@@ -687,7 +686,12 @@ export function FootyModal(cfg, facade) {
       }
       const isReturningPlayer = totalPlayed > 1;
       const today = todayStr();
-      const arcadeStreak = computeArcadeStreakFromRecords(dailyRecords, today);
+      const lastStreakUpdate = getLastArcadeStreakUpdate();
+      const arcadeStreakMetrics = computeArcadeStreakMetrics(dailyRecords, today);
+      const arcadeStreak = Math.max(
+        arcadeStreakMetrics.currentArcadeStreak,
+        lastStreakUpdate?.current || 0
+      );
       const playedDates = new Set();
       for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
       let earliestPriorDate = null;
