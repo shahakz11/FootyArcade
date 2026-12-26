@@ -978,6 +978,8 @@ async function runShareAttributionTests() {
     'Trigger Source',
     'Surface',
     'Slot Picks',
+    'Streak Freezes Remaining',
+    'Backup Source',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

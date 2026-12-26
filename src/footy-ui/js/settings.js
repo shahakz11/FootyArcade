@@ -209,6 +209,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
       'fa-settings-btn': 'header_settings_btn',
       'stats-lobby-backup-btn': 'stats_modal_backup_btn',
+      'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
     }[triggerId] ||
     triggerId ||
     'programmatic';
@@ -303,6 +304,11 @@ export function openSettingsModal(triggerEl, opts = {}) {
         err?.message || (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
         'error'
       );
+      trackEvent('backup_export_error', {
+        method: 'code',
+        reason: 'export_failed',
+        entry_source,
+      });
     }
   });
 
@@ -323,10 +329,15 @@ export function openSettingsModal(triggerEl, opts = {}) {
         err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
         'error'
       );
+      trackEvent('backup_export_error', {
+        method: 'json',
+        reason: 'export_failed',
+        entry_source,
+      });
     }
   });
 
-  const runRestoreFromText = (rawText) => {
+  const runRestoreFromText = (rawText, backupSource = 'code') => {
     const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
     if (!String(rawText || '').trim()) {
       showBackupStatus(
@@ -338,6 +349,12 @@ export function openSettingsModal(triggerEl, opts = {}) {
         ),
         'error'
       );
+      trackEvent('backup_restore_error', {
+        method: mode,
+        backup_source: backupSource,
+        reason: 'empty_input',
+        entry_source,
+      });
       return;
     }
     if (mode === 'replace' && !replaceConfirmed) {
@@ -360,6 +377,12 @@ export function openSettingsModal(triggerEl, opts = {}) {
         res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
         'error'
       );
+      trackEvent('backup_restore_error', {
+        method: mode,
+        backup_source: backupSource,
+        reason: 'invalid_payload',
+        entry_source,
+      });
       return;
     }
     if (backupInput) backupInput.value = '';
@@ -378,11 +401,16 @@ export function openSettingsModal(triggerEl, opts = {}) {
       ),
       'success'
     );
-    trackEvent('backup_restore', { method: mode, value: res.keyCount, entry_source });
+    trackEvent('backup_restore', {
+      method: mode,
+      backup_source: backupSource,
+      value: res.keyCount,
+      entry_source,
+    });
   };
 
   backupRestoreBtn?.addEventListener('click', () => {
-    runRestoreFromText(backupInput?.value || '');
+    runRestoreFromText(backupInput?.value || '', 'code');
   });
 
   backupImportFileBtn?.addEventListener('click', () => {
@@ -397,13 +425,20 @@ export function openSettingsModal(triggerEl, opts = {}) {
       reader.onload = () => {
         const text = String(reader.result || '');
         if (backupInput) backupInput.value = text;
-        runRestoreFromText(text);
+        runRestoreFromText(text, 'file');
       };
       reader.onerror = () => {
+        const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
         showBackupStatus(
           isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
           'error'
         );
+        trackEvent('backup_restore_error', {
+          method: mode,
+          backup_source: 'file',
+          reason: 'file_read_error',
+          entry_source,
+        });
       };
       reader.readAsText(file);
     }
