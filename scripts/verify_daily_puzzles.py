@@ -6204,12 +6204,28 @@ class PuzzleVerifier:
                     lineup_norms.add(normalize_str(pname))
                     if ac_name:
                         lineup_norms.add(normalize_str(ac_name))
+                is_hidden_slot = bool(entry.get("is_hidden"))
                 if "market_value" in entry:
                     mv = entry.get("market_value")
                     if mv is None:
                         pid_str = str(entry_pid).strip() if entry_pid is not None else ""
                         peak_mv = peak_mv_map.get(pid_str) if pid_str else None
-                        if peak_mv is not None:
+                        if is_hidden_slot:
+                            self.log_issue(
+                                "linem_up",
+                                puzzle_num,
+                                "ERROR",
+                                f"{side_label} lineup entry #{idx} ({pname}, player_id={entry_pid}): "
+                                f"hidden player has null market_value"
+                                + (
+                                    f" despite verified peak_market_value={peak_mv}"
+                                    if peak_mv is not None
+                                    else ""
+                                ),
+                                "player",
+                                ac_name or pname,
+                            )
+                        elif peak_mv is not None:
                             self.log_issue(
                                 "linem_up",
                                 puzzle_num,
@@ -6238,6 +6254,16 @@ class PuzzleVerifier:
                             "player",
                             ac_name or pname,
                         )
+                elif is_hidden_slot:
+                    self.log_issue(
+                        "linem_up",
+                        puzzle_num,
+                        "ERROR",
+                        f"{side_label} lineup entry #{idx} ({pname}, player_id={entry_pid}): "
+                        f"hidden player is missing market_value",
+                        "player",
+                        ac_name or pname,
+                    )
             if isinstance(hidden_list, list):
                 for hp in hidden_list:
                     hp_name = (
@@ -6564,12 +6590,29 @@ class PuzzleVerifier:
                                 allow_empty=False,
                             )
                             peak_mv = prof.get("peak_market_value")
-                            if isinstance(peak_mv, (int, float)) and peak_mv < 0:
+                            if isinstance(peak_mv, bool) or (
+                                peak_mv is not None and not isinstance(peak_mv, (int, float))
+                            ):
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: invalid non-numeric peak_market_value={peak_mv!r}",
+                                )
+                            elif isinstance(peak_mv, (int, float)) and peak_mv < 0:
                                 self.log_issue(
                                     "player_career_stats_summary",
                                     0,
                                     "ERROR",
                                     f"{label}: negative peak_market_value={peak_mv}",
+                                )
+                            elif isinstance(peak_mv, (int, float)) and peak_mv == 0:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: non-positive peak_market_value={peak_mv} "
+                                    f"(expected positive valuation or null)",
                                 )
                             if "image_url" in prof:
                                 from more_or_less_generator import is_valid_portrait_url
@@ -7752,7 +7795,20 @@ class PuzzleVerifier:
                     else:
                         pid_str = str(pid) if pid is not None else ""
                         peak_mv = peak_mv_map.get(pid_str)
-                        if peak_mv is not None:
+                        if slot.get("is_hidden"):
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"hidden player has null market_value"
+                                + (
+                                    f" despite verified peak_market_value={peak_mv}"
+                                    if peak_mv is not None
+                                    else ""
+                                ),
+                            )
+                        elif peak_mv is not None:
                             self.log_issue(
                                 dataset_label,
                                 0,
