@@ -399,7 +399,7 @@
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
     return n;
   }
@@ -8041,45 +8041,33 @@
   function _renderShareControlsHtml(snapshot, lang, surface, opts = {}) {
     const showInvite = opts.includeInvite !== false;
     const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
-    const shareRankAria = _t(
-      'lb_share_rank_aria',
-      'Share or copy your leaderboard rank',
-      'Compartir o copiar tu puesto en la clasificación',
-      null,
-      lang
-    );
     const waAria = _t(
       'lb_share_wa_aria',
-      'Share your rank on WhatsApp',
-      'Compartir tu puesto por WhatsApp',
+      'WhatsApp: Share your rank',
+      'WhatsApp: Compartir tu puesto',
       null,
       lang
     );
     const pngLabel = _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang);
-    const pngAria = _t(
+    const pngDesc = _t(
       'lb_share_png_aria',
-      'Download or share 1080x1080 rank PNG card',
-      'Descargar o compartir tarjeta PNG 1080x1080 de tu puesto',
+      'Download or share 1080x1080 rank image',
+      'Descargar o compartir imagen 1080x1080 de tu puesto',
       null,
       lang
     );
+    const pngDescId = `fa-lb-png-desc-${escapeStatsHtml(surface)}`;
     const inviteLabel = _t('lb_invite_friends', 'Invite Friends', 'Invitar Amigos', null, lang);
-    const inviteAria = _t(
-      'lb_invite_friends_aria',
-      'Copy or share Playmaker invite link for friends',
-      'Copiar o compartir enlace de invitación a Playmaker',
-      null,
-      lang
-    );
 
     const rankBtns = snapshot?.me
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(shareRankAria)}">${escapeStatsHtml(shareRankLabel)}</button>` +
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(shareRankLabel)}</button>` +
         `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--wa" data-lb-action="share-wa" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(waAria)}">WhatsApp</button>` +
-        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(pngAria)}">${escapeStatsHtml(pngLabel)}</button>`
+        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-describedby="${pngDescId}">${escapeStatsHtml(pngLabel)}</button>` +
+        `<span id="${pngDescId}" class="fa-sr-only">${escapeStatsHtml(pngDesc)}</span>`
       : '';
 
     const inviteBtn = showInvite
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(inviteLabel)}</button>`
       : '';
 
     if (!rankBtns && !inviteBtn) return '';

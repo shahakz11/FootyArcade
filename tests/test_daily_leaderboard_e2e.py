@@ -1153,26 +1153,44 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
 
         matrix = [
-            ("light", {"width": 1280, "height": 800}),
-            ("light", {"width": 390, "height": 844}),
-            ("dark", {"width": 1280, "height": 800}),
-            ("dark", {"width": 390, "height": 844}),
+            ("/", "en", "Leaderboard standings", "light", {"width": 1280, "height": 800}),
+            ("/", "en", "Leaderboard standings", "light", {"width": 390, "height": 844}),
+            ("/", "en", "Leaderboard standings", "dark", {"width": 1280, "height": 800}),
+            ("/", "en", "Leaderboard standings", "dark", {"width": 390, "height": 844}),
+            ("/es/", "es", "Tabla de clasificación", "light", {"width": 1280, "height": 800}),
+            ("/es/", "es", "Tabla de clasificación", "dark", {"width": 1280, "height": 800}),
         ]
 
-        for theme, viewport in matrix:
-            with self.subTest(theme=theme, viewport=viewport):
+        for route, lang, expected_region_aria, theme, viewport in matrix:
+            with self.subTest(route=route, lang=lang, theme=theme, viewport=viewport):
                 backend = _MockLeaderboardBackend()
                 page, guard = self._open_page_with_backend(
                     backend,
                     viewport=viewport,
                     extra_init_script=f"localStorage.setItem('footy_theme', {theme!r});",
                 )
-                page.goto(self.url_for("/"), wait_until="domcontentloaded")
+                page.goto(self.url_for(route), wait_until="domcontentloaded")
                 page.evaluate(
                     "(t) => document.documentElement.setAttribute('data-theme', t)", theme
                 )
                 page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
                 page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                if axe_src:
+                    page.add_script_tag(content=axe_src)
+                    section_violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run('#fa-daily-leaderboard-section', {
+                                runOnly: { type: 'rule', values: ['label-content-name-mismatch'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        section_violations,
+                        [],
+                        f"axe-core label-content-name-mismatch violations on #fa-daily-leaderboard-section ({lang} {theme} {viewport}): {section_violations}",
+                    )
 
                 page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
                 modal = page.locator("#fa-daily-leaderboard-modal")
@@ -1196,7 +1214,7 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 self.assertTrue(body_info["hasClass"])
                 self.assertEqual(body_info["tabIndex"], "0")
                 self.assertEqual(body_info["role"], "region")
-                self.assertEqual(body_info["ariaLabel"], "Leaderboard standings")
+                self.assertEqual(body_info["ariaLabel"], expected_region_aria)
                 self.assertGreater(body_info["scrollHeight"], body_info["clientHeight"])
 
                 page.locator("#fa-lb-modal-body").focus()
@@ -1257,11 +1275,17 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
 
                 # 4. Live axe-core audit when axe-core bundle is available
                 if axe_src:
-                    page.add_script_tag(content=axe_src)
                     violations = page.evaluate(
                         """async () => {
                             const res = await axe.run('#fa-daily-leaderboard-modal', {
-                                runOnly: { type: 'rule', values: ['scrollable-region-focusable', 'color-contrast'] }
+                                runOnly: {
+                                    type: 'rule',
+                                    values: [
+                                        'scrollable-region-focusable',
+                                        'color-contrast',
+                                        'label-content-name-mismatch',
+                                    ]
+                                }
                             });
                             return res.violations;
                         }"""
@@ -1269,14 +1293,14 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     self.assertEqual(
                         violations,
                         [],
-                        f"axe-core violations in {theme} {viewport}: {violations}",
+                        f"axe-core violations in {lang} {theme} {viewport}: {violations}",
                     )
 
                 # 5. FootyDialog Escape dismissal preserved
                 page.keyboard.press("Escape")
                 modal.wait_for(state="hidden", timeout=5000)
 
-                self.assert_no_page_errors(guard, context=f"modal a11y {theme} {viewport}")
+                self.assert_no_page_errors(guard, context=f"modal a11y {lang} {theme} {viewport}")
 
     def test_keyboard_tablist_navigation_en_and_es(self) -> None:
         """ArrowRight, ArrowLeft, Home, and End switch tabs, roving tabindex, and tabpanel aria-labelledby."""
