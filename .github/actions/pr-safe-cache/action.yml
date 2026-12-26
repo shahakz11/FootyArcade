@@ -1,0 +1,40 @@
+name: PR-Safe Cache
+description: Restore cache read-only on pull_request events and restore/save read-write on non-PR events.
+
+inputs:
+  path:
+    description: A list of files, directories, and wildcard patterns to cache and restore.
+    required: true
+  key:
+    description: An explicit key for restoring and saving the cache.
+    required: true
+  restore-keys:
+    description: An ordered multiline string of prefix-matched keys to use for restoring stale cache if no exact cache hit occurred.
+    required: false
+    default: ''
+
+outputs:
+  cache-hit:
+    description: "'true' when an exact cache hit occurred, otherwise empty or 'false'."
+    value: ${{ steps.cache-pr.outputs.cache-hit || steps.cache-rw.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore cache (pull request)
+      id: cache-pr
+      if: ${{ github.event_name == 'pull_request' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+
+    - name: Restore and save cache
+      id: cache-rw
+      if: ${{ github.event_name != 'pull_request' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}

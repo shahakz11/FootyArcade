@@ -1,4 +1,7 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/stats-modal.css';
 import {
   $id,
   $el,
@@ -876,7 +879,12 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     labelledBy: 'stats-modal-title',
     onRequestClose: closeStatsModal,
   });
-  trackEvent('stats_modal_open', { game_id: 'lobby' });
+  const entrySource =
+    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+  trackEvent('stats_modal_open', {
+    game_id: 'lobby',
+    ...(entrySource ? { entry_source: entrySource } : {}),
+  });
 }
 
 export function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -1007,7 +1015,12 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
     labelledBy: 'stats-modal-title',
     onRequestClose: closeStatsModal,
   });
-  trackEvent('stats_modal_open', { game_id: gameId });
+  const entrySource =
+    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+  trackEvent('stats_modal_open', {
+    game_id: gameId,
+    ...(entrySource ? { entry_source: entrySource } : {}),
+  });
 
   const benchReqSeq = ++statsBenchmarkSeq;
   const isArchivePath = /_(?:p|d)\d+\.html$/i.test(

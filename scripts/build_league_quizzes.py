@@ -149,7 +149,12 @@ def build_competition_quiz_questions(
         wc_matches = _load_world_cup_linem_matches(root_dir) if root_dir else []
         scores_pool = ["3-3", "4-2", "1-0", "2-1", "2-0", "3-1", "1-1", "3-0"]
         for i, m in enumerate(wc_matches[:3]):
-            clash = m.get("clash_name") or f"{m.get('home_club_name')} vs {m.get('away_club_name')}"
+            home_n = m.get("home_club_name", "")
+            away_n = m.get("away_club_name", "")
+            if is_es and home_n and away_n:
+                clash = f"{translate_nationality_es(home_n)} vs {translate_nationality_es(away_n)}"
+            else:
+                clash = m.get("clash_name") or f"{home_n} vs {away_n}"
             score_str = f"{m.get('home_club_score', 0)}-{m.get('away_club_score', 0)}"
             opts, cidx = _deterministic_options(
                 score_str, [s for s in scores_pool if s != score_str], f"wc-match-{i}-{slug}"
@@ -460,16 +465,16 @@ def render_league_quiz_section(league_name: str, questions: list[dict], lang: st
                     <span data-quiz-status>{"Pregunta 1 de 15" if is_es else "Question 1 of 15"}</span>
                     <span data-quiz-score class="text-accent font-bold">{"Puntuación: 0/15" if is_es else "Score: 0/15"}</span>
                 </div>
-                <h3 data-quiz-prompt class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug">{_esc(questions[0]["prompt"])}</h3>
+                <h3 data-quiz-prompt tabindex="-1" class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{_esc(questions[0]["prompt"])}</h3>
                 <div data-quiz-options class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-                <div data-quiz-feedback class="hidden rounded-xl p-3 text-sm leading-relaxed border"></div>
+                <div data-quiz-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
                 <div class="flex justify-end">
                     <button type="button" data-quiz-next class="hidden px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">{"Siguiente Pregunta" if is_es else "Next Question"}</button>
                 </div>
             </div>
 
             <div data-quiz-summary class="hidden text-center py-6 space-y-4">
-                <div class="font-mono text-xs uppercase tracking-widest text-accent">{_esc(finished_title)}</div>
+                <h3 data-quiz-summary-heading tabindex="-1" class="inline-block font-mono text-xs uppercase tracking-widest text-accent rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{_esc(finished_title)}</h3>
                 <div data-quiz-final-score class="font-headline text-5xl italic text-on-background">0 / 15</div>
                 <p class="text-sm text-on-surface-variant max-w-md mx-auto">{_esc(finished_sub)}</p>
                 <button type="button" data-quiz-replay class="px-6 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">{_esc(replay_lbl)}</button>

@@ -1,3 +1,14 @@
+/* ── Settings Switch Control Theme Tokens ── */
+:root {
+  --fa-switch-bg: #cbd5e1;
+  --fa-switch-thumb-bg: #334155;
+}
+
+:root[data-theme='dark'] {
+  --fa-switch-bg: #374151;
+  --fa-switch-thumb-bg: #ffffff;
+}
+
 /* ── Shared Display Settings Modal (#fa-settings-modal) (Deferred) ── */
 #fa-settings-modal {
   position: fixed;
@@ -389,26 +400,4 @@
   background: var(--fa-badge-solved-bg);
   border-color: var(--fa-correct-hex);
   color: var(--fa-correct-hex);
-}
-
-/* ── High Contrast & Light Mode Modal Overrides (Deferred) ──── */
-:root[data-contrast='high'] .fa-modal-share-actions > #modal-image-btn,
-:root[data-contrast='high'] .fa-png-ready-badge {
-  border-color: var(--fa-correct-hex) !important;
-}
-
-:root[data-theme='light'] .fa-modal-card {
-  background: var(--fa-card-bg);
-  border-color: var(--fa-border-default);
-  color: var(--fa-text-primary);
-  box-shadow: var(--fa-card-shadow);
-}
-
-:root[data-theme='light'] .fa-modal-card.is-partial #modal-title {
-  text-shadow: none;
-}
-
-:root[data-theme='light'] .htp-c-h .htp-l,
-:root[data-theme='light'] .htp-c-h .htp-m {
-  color: var(--fa-positive-text, #065f46);
 }

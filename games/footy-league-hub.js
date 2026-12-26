@@ -65,7 +65,7 @@
       '.fa-lm-hub-bar-wrap,.fa-lm-card-progress{gap:.75rem}' +
       '.fa-lm-hub-label,.fa-lm-hub-cta,.fa-lm-completed-badge{text-transform:uppercase}' +
       '.fa-lm-hub-count,.fa-lm-card-count{white-space:nowrap}' +
-      '.fa-lm-hub-track,.fa-lm-card-track{box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg);border:1px solid var(--fa-input-border-resting);overflow:hidden}' +
+      '.fa-lm-hub-track,.fa-lm-card-track{box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg,var(--fa-border-default));border:1px solid var(--fa-input-border-resting);overflow:hidden}' +
       '.fa-lm-hub-fill,.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease}' +
       '#fa-league-hub-progress{background:var(--fa-strip-bg);backdrop-filter:blur(12px);border:1px solid var(--fa-input-border-resting);border-radius:.875rem;padding:.875rem 1.25rem;flex-wrap:wrap;justify-content:space-between;gap:.875rem 1.25rem;box-shadow:var(--fa-strip-shadow)}' +
       '#fa-league-hub-progress.hidden{display:none!important}' +

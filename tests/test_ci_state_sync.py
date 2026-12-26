@@ -844,15 +844,41 @@ class TestWorkflowWiring(unittest.TestCase):
         )
 
         # Slot deduplication guard after Restore Automation State and slot recording after publisher
+        checkout_idx = content.index("- name: Check out repository")
+        python_idx = content.index("- name: Set up Python")
+        resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
         restore_state_idx = content.index("- name: Restore Automation State")
         slot_guard_idx = content.index("- name: Check Publishing Slot Ledger")
+        ffmpeg_idx = content.index("- name: Set up FFmpeg")
+        prep_reqs_idx = content.index(
+            "- name: Prepare pipeline requirements (exclude playwright and greenlet)"
+        )
+        cache_pip_idx = content.index("- name: Cache pip packages (pipeline)")
+        install_py_idx = content.index("- name: Install Python dependencies")
+        playwright_idx = content.index("- name: Set up Playwright Chromium")
+        node_idx = content.index("- name: Set up Node.js for Remotion Video Engine")
+        video_engine_idx = content.index("- name: Install Video Engine Dependencies")
         restore_creds_idx = content.index("- name: Restore API Secrets & Credentials")
         publisher_idx = content.index("- name: Run Shorts & Reels Publisher")
         record_slot_idx = content.index("- name: Record Completed Publishing Slot")
+        sync_tiktok_idx = content.index("- name: Sync Rotated TikTok Secret")
         save_state_idx = content.index("- name: Save Automation State")
+        self.assertLess(checkout_idx, python_idx)
+        self.assertLess(python_idx, resolve_slot_idx)
+        self.assertLess(resolve_slot_idx, es_readiness_idx)
         self.assertLess(es_readiness_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
-        self.assertLess(slot_guard_idx, restore_creds_idx)
+        for heavy_idx in (
+            ffmpeg_idx,
+            prep_reqs_idx,
+            cache_pip_idx,
+            install_py_idx,
+            playwright_idx,
+            node_idx,
+            video_engine_idx,
+            restore_creds_idx,
+        ):
+            self.assertLess(slot_guard_idx, heavy_idx)
         self.assertLess(publisher_idx, record_slot_idx)
         self.assertLess(record_slot_idx, save_state_idx)
         self.assertIn("scripts/ci_state_sync.py check-slot", content)
@@ -860,6 +886,56 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("steps.slot-guard.outputs.skip != 'true'", content)
         record_slot_step = content[record_slot_idx:save_state_idx]
         self.assertIn("steps.es-readiness.outputs.skip != 'true'", record_slot_step)
+
+        # Heavy setup steps must be gated on slot-guard skip != 'true'
+        for step_name in (
+            "Set up FFmpeg",
+            "Prepare pipeline requirements (exclude playwright and greenlet)",
+            "Cache pip packages (pipeline)",
+            "Install Python dependencies",
+            "Set up Playwright Chromium",
+            "Set up Node.js for Remotion Video Engine",
+            "Install Video Engine Dependencies",
+        ):
+            start = content.index(f"- name: {step_name}")
+            next_step = content.find("\n      - name: ", start + 1)
+            step_block = content[start : next_step if next_step != -1 else len(content)]
+            self.assertIn(
+                "if: steps.slot-guard.outputs.skip != 'true'",
+                step_block,
+                f"Step {step_name!r} must be gated on slot-guard skip != 'true'",
+            )
+
+        # Publisher step wires per-platform skip flags and --outcome-json
+        pub_block = content[publisher_idx:record_slot_idx]
+        self.assertIn("id: publish-shorts", pub_block)
+        self.assertIn("steps.slot-guard.outputs.skip_youtube", pub_block)
+        self.assertIn("steps.slot-guard.outputs.skip_instagram", pub_block)
+        self.assertIn("steps.slot-guard.outputs.skip_tiktok", pub_block)
+        self.assertIn("--no-youtube", pub_block)
+        self.assertIn("--no-instagram", pub_block)
+        self.assertIn("--no-tiktok", pub_block)
+        self.assertIn("--outcome-json", pub_block)
+
+        # Record Completed Publishing Slot runs on partial failure via always() and outcome JSON
+        record_block = content[
+            record_slot_idx : content.index("- name: Auto-Reply to Correct Answers on Recent Reels")
+        ]
+        self.assertIn(
+            "if: always() && steps.slot-guard.outputs.skip != 'true' && "
+            "steps.resolve-slot.outputs.dry_run != 'true' && "
+            "steps.publish-shorts.outcome != 'skipped'",
+            record_block,
+        )
+        self.assertIn("--outcome-json", record_block)
+
+        # Tail state/secret sync steps skip duplicate runs via always() && skip != 'true'
+        sync_tiktok_block = content[sync_tiktok_idx:save_state_idx]
+        self.assertIn("if: always() && steps.slot-guard.outputs.skip != 'true'", sync_tiktok_block)
+        save_state_block = content[
+            save_state_idx : content.index("- name: Clean up API secrets & credentials")
+        ]
+        self.assertIn("if: always() && steps.slot-guard.outputs.skip != 'true'", save_state_block)
 
     def test_auto_reply_workflow_has_state_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
@@ -1460,6 +1536,323 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
                 self.assertIn("skip=true", f.read())
             with open(summary, encoding="utf-8") as f:
                 self.assertIn("2026-12-25, linem_up, es", f.read())
+
+    def test_legacy_binary_ledger_compatibility(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(priv_dir, exist_ok=True)
+            ledger_path = os.path.join(priv_dir, state_sync.SLOT_LEDGER_FILENAME)
+            # Legacy binary entry without `platforms`
+            with open(ledger_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "2026-12-25|this_and_that|en": {
+                            "utc_date": "2026-12-25",
+                            "mode": "this_and_that",
+                            "lang": "en",
+                            "status": "completed",
+                            "completed_at": "2026-12-25T00:35:00Z",
+                            "run_id": "4001",
+                        }
+                    },
+                    f,
+                )
+
+            gh_out = os.path.join(tmpdir, "out.txt")
+            res = state_sync.check_slot_ledger(
+                mode="this_and_that",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv_dir,
+                github_output=gh_out,
+            )
+            self.assertTrue(res["skip"])
+            self.assertTrue(res["already_completed"])
+            self.assertTrue(res["skip_youtube"])
+            self.assertTrue(res["skip_instagram"])
+            self.assertTrue(res["skip_tiktok"])
+            with open(gh_out, encoding="utf-8") as f:
+                out_text = f.read()
+            self.assertIn("skip=true\n", out_text)
+            self.assertIn("skip_youtube=true\n", out_text)
+            self.assertIn("skip_instagram=true\n", out_text)
+            self.assertIn("skip_tiktok=true\n", out_text)
+
+            # force=true clears all skips on legacy entries
+            res_force = state_sync.check_slot_ledger(
+                mode="this_and_that",
+                lang="en",
+                utc_date="2026-12-25",
+                force=True,
+                private_dir=priv_dir,
+            )
+            self.assertFalse(res_force["skip"])
+            self.assertFalse(res_force["skip_youtube"])
+            self.assertFalse(res_force["skip_instagram"])
+            self.assertFalse(res_force["skip_tiktok"])
+
+    def test_partial_platform_recording_and_retry_skip_outputs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(priv_dir, exist_ok=True)
+            outcome1_path = os.path.join(tmpdir, "outcome1.json")
+            with open(outcome1_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "career_flight",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": True,
+                        "platforms": {
+                            "youtube": {"status": "completed", "raw_status": "Live Now"},
+                            "instagram": {"status": "completed", "raw_status": "Live Now"},
+                            "tiktok": {
+                                "status": "failed",
+                                "raw_status": "Upload Error",
+                                "classification": "platform_upload_error",
+                            },
+                        },
+                    },
+                    f,
+                )
+
+            # 1. Partial failure records youtube & instagram completed, tiktok failed
+            entry1 = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                run_id="51845307249",
+                event_name="workflow_dispatch",
+                outcome_json=outcome1_path,
+                private_dir=priv_dir,
+            )
+            self.assertEqual(entry1["status"], "partial")
+            self.assertEqual(entry1["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(entry1["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(entry1["platforms"]["tiktok"]["status"], "failed")
+            self.assertNotIn("completed_at", entry1)
+
+            # 2. Retry check emits skip=false with skip_youtube=true, skip_instagram=true, skip_tiktok=false
+            gh_out_retry = os.path.join(tmpdir, "out_retry.txt")
+            summary_retry = os.path.join(tmpdir, "summary_retry.md")
+            res_retry = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv_dir,
+                github_output=gh_out_retry,
+                step_summary=summary_retry,
+            )
+            self.assertFalse(res_retry["skip"])
+            self.assertFalse(res_retry["already_completed"])
+            self.assertTrue(res_retry["skip_youtube"])
+            self.assertTrue(res_retry["skip_instagram"])
+            self.assertFalse(res_retry["skip_tiktok"])
+            with open(gh_out_retry, encoding="utf-8") as f:
+                out_text = f.read()
+            self.assertIn("skip=false\n", out_text)
+            self.assertIn("skip_youtube=true\n", out_text)
+            self.assertIn("skip_instagram=true\n", out_text)
+            self.assertIn("skip_tiktok=false\n", out_text)
+            with open(summary_retry, encoding="utf-8") as f:
+                self.assertIn("Partial retry", f.read())
+
+            # 3. force=true clears all per-platform skips even on partial slot
+            gh_out_force = os.path.join(tmpdir, "out_force.txt")
+            res_force = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force="true",
+                private_dir=priv_dir,
+                github_output=gh_out_force,
+            )
+            self.assertFalse(res_force["skip"])
+            self.assertFalse(res_force["skip_youtube"])
+            self.assertFalse(res_force["skip_instagram"])
+            self.assertFalse(res_force["skip_tiktok"])
+            with open(gh_out_force, encoding="utf-8") as f:
+                force_text = f.read()
+            self.assertIn("skip_youtube=false\n", force_text)
+            self.assertIn("skip_instagram=false\n", force_text)
+            self.assertIn("skip_tiktok=false\n", force_text)
+
+            # 4. Retry run skips YT/IG and succeeds on TikTok -> monotonically upgrades to completed
+            outcome2_path = os.path.join(tmpdir, "outcome2.json")
+            with open(outcome2_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "career_flight",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "platforms": {
+                            "youtube": {"status": "skipped", "raw_status": "Skipped"},
+                            "instagram": {"status": "skipped", "raw_status": "Skipped"},
+                            "tiktok": {"status": "completed", "raw_status": "Inbox Draft"},
+                        },
+                    },
+                    f,
+                )
+            entry2 = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                run_id="51845307250",
+                event_name="schedule",
+                outcome_json=outcome2_path,
+                private_dir=priv_dir,
+            )
+            self.assertEqual(entry2["status"], "completed")
+            self.assertIn("completed_at", entry2)
+            self.assertEqual(entry2["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(entry2["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(entry2["platforms"]["tiktok"]["status"], "completed")
+
+            # 5. Subsequent check skips entire slot
+            res_done = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv_dir,
+            )
+            self.assertTrue(res_done["skip"])
+            self.assertTrue(res_done["already_completed"])
+
+            # 6. Missing outcome JSON fails safe and does not mark a fresh slot completed
+            missing_res = state_sync.record_slot_completion(
+                mode="played_with",
+                lang="en",
+                utc_date="2026-12-25",
+                outcome_json=os.path.join(tmpdir, "does_not_exist.json"),
+                private_dir=priv_dir,
+            )
+            self.assertEqual(missing_res, {})
+            res_unrecorded = state_sync.check_slot_ledger(
+                mode="played_with",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv_dir,
+            )
+            self.assertFalse(res_unrecorded["skip"])
+
+    def test_concurrent_per_platform_slot_merge_is_deterministic_and_monotonic(self):
+        remote_obj = {
+            "2026-12-25|career_flight|en": {
+                "utc_date": "2026-12-25",
+                "mode": "career_flight",
+                "lang": "en",
+                "status": "partial",
+                "updated_at": "2026-12-25T07:05:00Z",
+                "run_id": "2001",
+                "platforms": {
+                    "youtube": {
+                        "status": "completed",
+                        "completed_at": "2026-12-25T07:05:00Z",
+                        "run_id": "2001",
+                    },
+                    "instagram": {
+                        "status": "completed",
+                        "completed_at": "2026-12-25T07:05:00Z",
+                        "run_id": "2001",
+                    },
+                    "tiktok": {
+                        "status": "failed",
+                        "updated_at": "2026-12-25T07:05:00Z",
+                        "run_id": "2001",
+                    },
+                },
+            },
+            "2026-12-25|played_with|en": {
+                "utc_date": "2026-12-25",
+                "mode": "played_with",
+                "lang": "en",
+                "status": "completed",
+                "completed_at": "2026-12-25T14:04:00Z",
+                "run_id": "2002",
+            },
+        }
+        local_obj = {
+            "2026-12-25|career_flight|en": {
+                "utc_date": "2026-12-25",
+                "mode": "career_flight",
+                "lang": "en",
+                "status": "partial",
+                "updated_at": "2026-12-25T07:10:00Z",
+                "run_id": "2003",
+                "platforms": {
+                    "youtube": {
+                        "status": "skipped",
+                        "updated_at": "2026-12-25T07:10:00Z",
+                        "run_id": "2003",
+                    },
+                    "instagram": {
+                        "status": "failed",
+                        "updated_at": "2026-12-25T07:10:00Z",
+                        "run_id": "2003",
+                    },
+                    "tiktok": {
+                        "status": "completed",
+                        "completed_at": "2026-12-25T07:10:00Z",
+                        "run_id": "2003",
+                    },
+                },
+            },
+            "2026-12-25|played_with|en": {
+                "utc_date": "2026-12-25",
+                "mode": "played_with",
+                "lang": "en",
+                "status": "partial",
+                "updated_at": "2026-12-25T14:09:00Z",
+                "run_id": "2004",
+                "platforms": {
+                    "youtube": {
+                        "status": "completed",
+                        "completed_at": "2026-12-25T14:09:00Z",
+                        "run_id": "2004",
+                    },
+                    "instagram": {
+                        "status": "failed",
+                        "updated_at": "2026-12-25T14:09:00Z",
+                        "run_id": "2004",
+                    },
+                    "tiktok": {
+                        "status": "failed",
+                        "updated_at": "2026-12-25T14:09:00Z",
+                        "run_id": "2004",
+                    },
+                },
+            },
+        }
+        remote_bytes = json.dumps(remote_obj).encode("utf-8")
+        local_bytes = json.dumps(local_obj).encode("utf-8")
+
+        merged_rl = state_sync._merge_json_state(
+            "shorts_slot_ledger.json", remote_bytes, local_bytes
+        )
+        merged_lr = state_sync._merge_json_state(
+            "shorts_slot_ledger.json", local_bytes, remote_bytes
+        )
+        self.assertEqual(merged_rl, merged_lr)
+
+        parsed = json.loads(merged_rl.decode("utf-8"))
+        # Disjoint partial completions merge monotonically to completed
+        cf = parsed["2026-12-25|career_flight|en"]
+        self.assertEqual(cf["status"], "completed")
+        self.assertEqual(cf["platforms"]["youtube"]["status"], "completed")
+        self.assertEqual(cf["platforms"]["instagram"]["status"], "completed")
+        self.assertEqual(cf["platforms"]["tiktok"]["status"], "completed")
+
+        # Legacy completed entry is never downgraded by a later partial entry
+        pw = parsed["2026-12-25|played_with|en"]
+        self.assertEqual(pw["status"], "completed")
+        self.assertEqual(pw["platforms"]["youtube"]["status"], "completed")
+        self.assertEqual(pw["platforms"]["instagram"]["status"], "completed")
+        self.assertEqual(pw["platforms"]["tiktok"]["status"], "completed")
 
 
 if __name__ == "__main__":

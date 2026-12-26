@@ -56,14 +56,14 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=77" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=77" />
-<link rel="modulepreload" href="../../games/chunks/chunk-OUSTPNOI.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-YNJ2HU7U.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=77"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=78" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=78" />
+<link rel="modulepreload" href="../../games/chunks/chunk-SVJ3ZXRP.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-SVVJLNM5.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=78"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -218,7 +218,7 @@ class="w-full h-full object-cover object-top" />
 <div id="teammate-img-fallback"
 class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
 <span class="material-symbols-outlined text-2xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
-<span class="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
+<span class="sr-only sm:not-sr-only text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
 </div>
 </div>
 <p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">¿Quién es este compañero?</p>
@@ -876,9 +876,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=77"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=77"></script>
-<script defer src="../../games/footy-permalink.min.js?v=77"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../games/footy-permalink.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 4, "main_player": {"player_id": 288230, "name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "peak_value_eur": 120000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/288230-1684148641.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 40, "flag": "🇫🇷"}, {"player_id": 646740, "name": "Gavi", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/646740-1682685701.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 63, "flag": "🇪🇸"}, {"player_id": 69751, "name": "Jordi Alba", "nationality": "Spain", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69751-1740774854.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 110, "flag": "🇪🇸"}, {"player_id": 636688, "name": "Alejandro Balde", "nationality": "Spain", "position": "Defender", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/636688-1662836200.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 31, "flag": "🇪🇸"}, {"player_id": 112515, "name": "Marcos Alonso", "nationality": "Spain", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/112515-1694505734.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 25, "flag": "🇪🇸"}, {"player_id": 282041, "name": "Presnel Kimpembe", "nationality": "France", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/282041-1672304083.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 284854, "name": "Carles Aleñá", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/284854-1669364902.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 16, "flag": "🇪🇸"}, {"player_id": 16922, "name": "Kevin-Prince Boateng", "nationality": "Ghana", "position": "Midfield", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/16922-1657098909.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 3, "flag": "🇬🇭"}, {"player_id": 111819, "name": "Neto", "nationality": "Brazil", "position": "Goalkeeper", "peak_value_eur": 18000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/111819-1725051877.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 12, "flag": "🇧🇷"}, {"player_id": 223725, "name": "Munir El Haddadi", "nationality": "Morocco", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/223725-1687272900.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 8, "flag": "🇲🇦"}]};
@@ -900,7 +900,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../../games/engines/teammates.min.js?v=77"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../games/engines/teammates.min.js?v=78"></script>
 </body>
 </html>

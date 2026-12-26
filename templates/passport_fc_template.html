@@ -55,13 +55,13 @@
     </noscript>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=77"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=77"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-OUSTPNOI.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-YNJ2HU7U.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=78"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SVJ3ZXRP.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SVVJLNM5.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=77"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -277,38 +277,8 @@
             </div>
         </section>
 
-    </main>
-
-    <!-- How To Play Modal -->
-    <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-on-background font-title">Goal:</strong> Fill today's club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>
-                <p><strong class="text-on-background font-title">1. Progressive Stamps:</strong> Name any qualifying footballer who played for today's anchor club and represented the designated nationality. Each destination unlocks once you solve the previous one!</p>
-                <p><strong class="text-on-background font-title">2. Escalating Difficulty:</strong> The passport starts with major footballing nations (large talent pool) and ascends to <em>The Unicorn</em> — a rare nation with only 1 or 2 eligible legends in club history.</p>
-                <p><strong class="text-on-background font-title">3. Any Valid Player Works:</strong> If Barcelona &amp; France is active, you can name any French player who wore the Blaugrana shirt (e.g. Henry, Griezmann, Dembélé, Thuram, Umtiti, or Koundé).</p>
-                <p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player qualifies, appeal the decision via official VAR review.</p>
-                <p><strong class="text-on-background font-title">5. Hints &amp; Skip:</strong> Reveal position clues if you need guidance, or skip ahead to the next destination without losing a life.</p>
-                <p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout club history (updated to June 2026).</p>
-            
-    <!-- /PARTIAL:how_to_play_modal -->
-
-    <!-- End Game Result Modal -->
-    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Steps" score_id="modal-score" score_initial="0/4" -->
-    <!-- SLOT:extra -->
-            <!-- Anchor Club Card in Modal -->
-            <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">ANCHOR CLUB</span>
-                <span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-            </div>
-
-            <!-- Giphy GIF Element -->
-            <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
-            </div>
-    <!-- /SLOT:extra -->
-    <!-- /PARTIAL:result_modal -->
-
-    <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-    <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+        <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+        <section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Game Guide and More Challenges">
         <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
         <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -464,15 +434,45 @@
         <div id="fa-game-suggestions" data-current-game="passport_fc">
                 <!-- GEO:SUGGESTIONS_START --><!-- GEO:SUGGESTIONS_END -->
             </div>
-    </section>
+        </section>
+
+    </main>
 
     <!-- Footer -->
     <!-- PARTIAL:game_footer -->
 
+    <!-- How To Play Modal -->
+    <!-- PARTIAL:how_to_play_modal -->
+                <p><strong class="text-on-background font-title">Goal:</strong> Fill today's club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>
+                <p><strong class="text-on-background font-title">1. Progressive Stamps:</strong> Name any qualifying footballer who played for today's anchor club and represented the designated nationality. Each destination unlocks once you solve the previous one!</p>
+                <p><strong class="text-on-background font-title">2. Escalating Difficulty:</strong> The passport starts with major footballing nations (large talent pool) and ascends to <em>The Unicorn</em> — a rare nation with only 1 or 2 eligible legends in club history.</p>
+                <p><strong class="text-on-background font-title">3. Any Valid Player Works:</strong> If Barcelona &amp; France is active, you can name any French player who wore the Blaugrana shirt (e.g. Henry, Griezmann, Dembélé, Thuram, Umtiti, or Koundé).</p>
+                <p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player qualifies, appeal the decision via official VAR review.</p>
+                <p><strong class="text-on-background font-title">5. Hints &amp; Skip:</strong> Reveal position clues if you need guidance, or skip ahead to the next destination without losing a life.</p>
+                <p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout club history (updated to June 2026).</p>
+            
+    <!-- /PARTIAL:how_to_play_modal -->
+
+    <!-- End Game Result Modal -->
+    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Steps" score_id="modal-score" score_initial="0/4" -->
+    <!-- SLOT:extra -->
+            <!-- Anchor Club Card in Modal -->
+            <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">ANCHOR CLUB</span>
+                <span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+            </div>
+
+            <!-- Giphy GIF Element -->
+            <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
+            </div>
+    <!-- /SLOT:extra -->
+    <!-- /PARTIAL:result_modal -->
+
     <!-- Shared component library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=77"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=77"></script>
-    <script defer src="../games/footy-permalink.min.js?v=77"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=78"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=78"></script>
+    <script defer src="../games/footy-permalink.min.js?v=78"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -534,7 +534,7 @@
         const GAME_NOTE = "Transfer and appearance data updated to June 2026.";
     </script>
 
-    <script defer src="../games/footy-engine-kit.min.js?v=77"></script>
-    <script defer src="../games/engines/passport_fc.min.js?v=77"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=78"></script>
+    <script defer src="../games/engines/passport_fc.min.js?v=78"></script>
 </body>
 </html>

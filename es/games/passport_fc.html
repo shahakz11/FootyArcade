@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=77"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=77"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-OUSTPNOI.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-YNJ2HU7U.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=77" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-SVJ3ZXRP.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-SVVJLNM5.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=77"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -92,7 +92,7 @@
         }
     </style>
 <!-- GEO:JSONLD_START -->
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/es/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/es/","inLanguage":"es","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Quiz de Nacionalidades de Fútbol - Pasaporte FC","description":"Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.","inLanguage":"es","url":"https://playmaker.best/es/games/passport_fc.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-09-14","dateModified":"2026-12-24","genre":["Trivia","Deportes"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://playmaker.best/es/"},{"@type":"ListItem","position":2,"name":"Pasaporte FC","item":"https://playmaker.best/es/games/passport_fc.html"}]},{"@type":"HowTo","name":"Cómo jugar a Pasaporte FC","description":"Instrucciones paso a paso para jugar a Pasaporte FC en Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Revisa el club ancla y el nivel 1","text":"Consulta el club destacado del día y empieza por el nivel 1, una nación con muchos jugadores elegibles."},{"@type":"HowToStep","position":2,"name":"Desbloquea sellos progresivos","text":"Nombra a cualquier futbolista sénior válido por nacionalidad antes de agotar tus 5 vidas para abrir el siguiente sello."},{"@type":"HowToStep","position":3,"name":"Acierta El Unicornio","text":"Supera el nivel 4 nombrando a una de las 1 o 2 leyendas únicas de esa nación en la historia del club."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Qué es Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde consigues 4 sellos progresivos para un club ancla destacado."}},{"@type":"Question","name":"¿Cuántas vidas tengo en Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Empiezas con 5 vidas en Pasaporte FC. Cada fallo cuesta 1 vida, y cualquier futbolista elegible del club y país sella el nivel."}},{"@type":"Question","name":"¿Qué jugadores son válidos en Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."}},{"@type":"Question","name":"¿Se puede jugar Pasaporte FC en modo Pasar y Jugar para 2 jugadores?","acceptedAnswer":{"@type":"Answer","text":"Sí. Pulsa Pasar y Jugar en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/es/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/es/","inLanguage":"es","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Quiz de Nacionalidades de Fútbol - Pasaporte FC","description":"Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.","inLanguage":"es","url":"https://playmaker.best/es/games/passport_fc.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-09-14","dateModified":"2026-12-25","genre":["Trivia","Deportes"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://playmaker.best/es/"},{"@type":"ListItem","position":2,"name":"Pasaporte FC","item":"https://playmaker.best/es/games/passport_fc.html"}]},{"@type":"HowTo","name":"Cómo jugar a Pasaporte FC","description":"Instrucciones paso a paso para jugar a Pasaporte FC en Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Revisa el club ancla y el nivel 1","text":"Consulta el club destacado del día y empieza por el nivel 1, una nación con muchos jugadores elegibles."},{"@type":"HowToStep","position":2,"name":"Desbloquea sellos progresivos","text":"Nombra a cualquier futbolista sénior válido por nacionalidad antes de agotar tus 5 vidas para abrir el siguiente sello."},{"@type":"HowToStep","position":3,"name":"Acierta El Unicornio","text":"Supera el nivel 4 nombrando a una de las 1 o 2 leyendas únicas de esa nación en la historia del club."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Qué es Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde consigues 4 sellos progresivos para un club ancla destacado."}},{"@type":"Question","name":"¿Cuántas vidas tengo en Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Empiezas con 5 vidas en Pasaporte FC. Cada fallo cuesta 1 vida, y cualquier futbolista elegible del club y país sella el nivel."}},{"@type":"Question","name":"¿Qué jugadores son válidos en Pasaporte FC?","acceptedAnswer":{"@type":"Answer","text":"Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."}},{"@type":"Question","name":"¿Se puede jugar Pasaporte FC en modo Pasar y Jugar para 2 jugadores?","acceptedAnswer":{"@type":"Answer","text":"Sí. Pulsa Pasar y Jugar en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
@@ -272,77 +272,8 @@ Por favor selecciona un futbolista de la lista desplegable.
 <div id="summary-breakdown-container" class="space-y-3">
 </div>
 </section>
-</main>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-</button>
-<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
-<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
-<p><strong class="text-on-background font-title">Objetivo:</strong> Completa el pasaporte del club reuniendo los 4 sellos de nacionalidad para el <strong class="text-on-background font-title">Club Ancla</strong> destacado.</p>
-<p><strong class="text-on-background font-title">1. Sellos Progresivos:</strong> Nombra a cualquier futbolista válido que haya jugado en el club ancla representando a la nacionalidad indicada. ¡Cada país se desbloquea al acertar el anterior!</p>
-<p><strong class="text-on-background font-title">2. Dificultad Creciente:</strong> El pasaporte empieza con grandes potencias futbolísticas y asciende hasta <em>El Unicornio</em> — un país insólito con solo 1 o 2 leyendas en la historia del club.</p>
-<p><strong class="text-on-background font-title">3. Cualquier Jugador Válido Sirve:</strong> Si el reto es Barcelona y Francia, puedes nombrar a cualquier francés que haya vestido la camiseta blaugrana (ej. Henry, Griezmann, Dembélé, Thuram, Umtiti o Koundé).</p>
-<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador es válido, apela la decisión mediante la revisión oficial del VAR.</p>
-<p><strong class="text-on-background font-title">5. Pistas y Saltar:</strong> Revela pistas de posición si necesitas ayuda, o salta al siguiente país sin perder vidas.</p>
-<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y fichajes oficiales del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>
-
-</div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
-</div>
-</div>
-
-<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
-<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
-</button>
-<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div class="space-y-1 sm:space-y-2">
-<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡COMPLETADO!</h2>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
-</div>
-
-<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">CLUB ANCLA</span>
-<span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-</div>
-
-<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="GIF de celebración del jugador" />
-</div>
-
-<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Pasos</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/4</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
-<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-</div>
-</div>
-
-<div id="bit-wrapper" class="hidden space-y-2">
-<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
-<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
-</div>
-
-<div class="flex gap-3 pt-1">
-<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
-<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
-</div>
-</div>
-</div>
-
-<section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
+<section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
 <!-- GEO:ARTICLE_START -->
 <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -651,6 +582,7 @@ Ediciones por Liga · Pasaporte FC
 <!-- GEO:SUGGESTIONS_END -->
 </div>
 </section>
+</main>
 
 <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
 <div class="flex items-center justify-center gap-4 text-on-surface-variant">
@@ -845,15 +777,83 @@ Ediciones por Liga · Pasaporte FC
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=77"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=77"></script>
-<script defer src="../../games/footy-permalink.min.js?v=77"></script>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+</button>
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
+<p><strong class="text-on-background font-title">Objetivo:</strong> Completa el pasaporte del club reuniendo los 4 sellos de nacionalidad para el <strong class="text-on-background font-title">Club Ancla</strong> destacado.</p>
+<p><strong class="text-on-background font-title">1. Sellos Progresivos:</strong> Nombra a cualquier futbolista válido que haya jugado en el club ancla representando a la nacionalidad indicada. ¡Cada país se desbloquea al acertar el anterior!</p>
+<p><strong class="text-on-background font-title">2. Dificultad Creciente:</strong> El pasaporte empieza con grandes potencias futbolísticas y asciende hasta <em>El Unicornio</em> — un país insólito con solo 1 o 2 leyendas en la historia del club.</p>
+<p><strong class="text-on-background font-title">3. Cualquier Jugador Válido Sirve:</strong> Si el reto es Barcelona y Francia, puedes nombrar a cualquier francés que haya vestido la camiseta blaugrana (ej. Henry, Griezmann, Dembélé, Thuram, Umtiti o Koundé).</p>
+<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador es válido, apela la decisión mediante la revisión oficial del VAR.</p>
+<p><strong class="text-on-background font-title">5. Pistas y Saltar:</strong> Revela pistas de posición si necesitas ayuda, o salta al siguiente país sin perder vidas.</p>
+<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y fichajes oficiales del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>
+
+</div>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
+</div>
+</div>
+
+<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+</button>
+<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡COMPLETADO!</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
+
+<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">CLUB ANCLA</span>
+<span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+</div>
+
+<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="GIF de celebración del jugador" />
+</div>
+
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Pasos</span>
+<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/4</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
+<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+</div>
+</div>
+
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
+<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
+<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
+</div>
+</div>
+</div>
+
+<script defer src="../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../games/footy-permalink.min.js?v=78"></script>
 
 <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Porto", "total_steps": 4, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Argentina", "pool_size": 16, "sample_players": ["Lisandro López", "Lucho González", "Alan Varela"], "valid_players": ["Lisandro López", "Lucho González", "Alan Varela", "Nicolás Otamendi", "Nehuén Pérez", "Fernando Belluschi", "Agustín Marchesín", "Renzo Saravia", "Tomás Pérez", "Lucas Mareque", "Federico Scoppa", "Hugo Ibarra", "Diego Váleri", "Mario Bolatti", "Mariano González", "Ernesto Farías"], "valid_player_ids": [27661, 26244, 756990, 54781, 491693, 26460, 54534, 268642, 1152154, 39114, 78621, 6985, 54588, 52343, 21409, 18539], "rarity_weights": "8877666555555555"}, {"step_number": 2, "difficulty": "Medium", "nationality": "Uruguay", "pool_size": 5, "sample_players": ["Cristian Rodríguez", "Álvaro Pereira", "Maximiliano Pereira"], "valid_players": ["Cristian Rodríguez", "Álvaro Pereira", "Maximiliano Pereira", "Jorge Fucile", "Luis Aguiar"], "valid_player_ids": [33448, 54859, 57834, 44057, 51454], "rarity_weights": "87765"}, {"step_number": 3, "difficulty": "Hard", "nationality": "Algeria", "pool_size": 3, "sample_players": ["Rabah Madjer", "Yacine Brahimi", "Nabil Ghilas"], "valid_players": ["Rabah Madjer", "Yacine Brahimi", "Nabil Ghilas"], "valid_player_ids": ["custom:player:rabah-madjer-algeria-attack", 60517, 193515], "rarity_weights": "876"}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Japan", "pool_size": 1, "sample_players": ["Shoya Nakajima"], "valid_players": ["Shoya Nakajima"], "valid_player_ids": [188911], "rarity_weights": "8"}]};
+        const DAILY_PASSPORT_GAME = {"club": "Fenerbahçe", "total_steps": 4, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Senegal", "pool_size": 7, "sample_players": ["Mamadou Niang", "Papiss Cissé", "Moussa Sow"], "valid_players": ["Mamadou Niang", "Papiss Cissé", "Moussa Sow", "Issiar Dia", "Mame Thiam", "Abdoulaye Ba", "Lamine Diack"], "valid_player_ids": [6118, 33952, 22382, 43942, 163053, 106837, 649024], "rarity_weights": "8776555"}, {"step_number": 2, "difficulty": "Medium", "nationality": "Serbia", "pool_size": 6, "sample_players": ["Dušan Tadić", "Filip Kostić", "Milos Krasic"], "valid_players": ["Dušan Tadić", "Filip Kostić", "Milos Krasic", "Lazar Markovic", "Ognjen Mimović", "Misko Mirkovic"], "valid_player_ids": [36139, 161011, 18828, 144303, 851551, 151614], "rarity_weights": "887755"}, {"step_number": 3, "difficulty": "Hard", "nationality": "Ghana", "pool_size": 3, "sample_players": ["Stephen Appiah", "André Ayew", "Alexander Djiku"], "valid_players": ["Stephen Appiah", "André Ayew", "Alexander Djiku"], "valid_player_ids": [5975, 45403, 250844], "rarity_weights": "876"}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Belgium", "pool_size": 1, "sample_players": ["Michy Batshuayi"], "valid_players": ["Michy Batshuayi"], "valid_player_ids": [179184], "rarity_weights": "8"}]};
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
-        const PUZZLE_NUMBER    = 102;
-        const PUZZLE_ID        = 129;
+        const PUZZLE_NUMBER    = 103;
+        const PUZZLE_ID        = 130;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -869,7 +869,7 @@ Ediciones por Liga · Pasaporte FC
         
         
     </script>
-<script defer src="../../games/footy-engine-kit.min.js?v=77"></script>
-<script defer src="../../games/engines/passport_fc.min.js?v=77"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../games/engines/passport_fc.min.js?v=78"></script>
 </body>
 </html>
