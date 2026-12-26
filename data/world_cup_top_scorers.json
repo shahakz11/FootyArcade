@@ -824,12 +824,12 @@
         "nationality": "Italy"
       },
       {
-        "player_id": "custom:player:igor-belanov-ukraine-attack",
+        "player_id": "custom:player:igor-belanov-russia-attack",
         "player_name": "Igor Belanov",
         "club_name": "Dynamo Kyiv",
         "goals": 4,
         "appearances": 4,
-        "nationality": "Ukraine"
+        "nationality": "Russia"
       },
       {
         "player_id": "custom:player:rudi-voller-germany-attack",
@@ -853,7 +853,7 @@
     "selected_target": "FIFA World Cup 1982",
     "scorers": [
       {
-        "player_id": 102059,
+        "player_id": 116757,
         "player_name": "Paolo Rossi",
         "club_name": "Juventus",
         "goals": 6,
@@ -1002,7 +1002,7 @@
         "nationality": "Germany"
       },
       {
-        "player_id": 102059,
+        "player_id": 116757,
         "player_name": "Paolo Rossi",
         "club_name": "Vicenza",
         "goals": 3,
