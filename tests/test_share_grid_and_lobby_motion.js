@@ -389,12 +389,12 @@ async function run() {
     assert.strictEqual(shareCalled, false);
   }
 
-  // 3. Verify critical CSS stayed flat (<= 34517 B, +80 B over 34437 B for shared footer social reflow guardrail) and deferred CSS contains new tactile motion rules
+  // 3. Verify critical CSS stayed flat (<= 34544 B, +107 B over 34437 B for main's dark-theme contrast tokens + shared footer social reflow guardrail) and deferred CSS contains new tactile motion rules
   {
     const critBytes = fs.statSync(path.join(ROOT, 'games', 'footy-ui.min.css')).size;
     assert.ok(
-      critBytes <= 34517,
-      `games/footy-ui.min.css grew beyond 34517 B baseline: ${critBytes} B`
+      critBytes <= 34544,
+      `games/footy-ui.min.css grew beyond 34544 B baseline: ${critBytes} B`
     );
     const lobbyDefCss = fs.readFileSync(
       path.join(ROOT, 'games', 'footy-lobby-deferred.css'),

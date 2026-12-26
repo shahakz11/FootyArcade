@@ -178,7 +178,7 @@
       link: 'games/anyone_but.html',
       link_es: 'es/games/anyone_but.html',
       icon: 'person_off',
-      accentHex: '#ff6699',
+      accentHex: '#ff94b8',
       initialLives: 5,
       launchDate: '2026-10-31',
       cycleDays: 360,
@@ -406,6 +406,7 @@
   let stopDailyStripCountdown = null;
   const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const OFFLINE_PACK_KEY = 'footy_offline_pack_v1';
+  const OFFLINE_PACK_TIMEOUT_MS = 30000;
   const cloudSvg = (inner) =>
     `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>${inner}</svg>`;
   const CLOUD_CHECK_SVG = cloudSvg('<path d="m9.5 14 2 2 4-4"/>');
@@ -414,6 +415,39 @@
   let offlinePackTrigger = null;
   let offlineSwListenerBound = false;
   let offlinePackLastSource = 'manual';
+  let offlinePackTimer = null;
+  let offlinePackRequestId = 0;
+  let offlinePackActiveRequestId = 0;
+  let offlinePackTimedOut = false;
+
+  function clearOfflinePackTimer() {
+    if (offlinePackTimer !== null) {
+      clearTimeout(offlinePackTimer);
+      offlinePackTimer = null;
+    }
+  }
+
+  function isOfflineStorageError(error) {
+    const text = String(error || '').toLowerCase();
+    return (
+      text.includes('quota') ||
+      text.includes('security') ||
+      text.includes('storage') ||
+      text.includes('notallowed')
+    );
+  }
+
+  function getOfflinePackErrorToast(lang, error) {
+    const isEs = lang === 'es';
+    if (isOfflineStorageError(error)) {
+      return isEs
+        ? 'No se pudo guardar sin conexión. Revisa el almacenamiento del navegador.'
+        : "Couldn't save offline. Check browser storage settings or free space.";
+    }
+    return isEs
+      ? 'No se pudo guardar sin conexión. Inténtalo de nuevo.'
+      : "Couldn't save offline. Please try again.";
+  }
 
   function resolveAssetVersion() {
     if (typeof document === 'undefined') return '';
@@ -439,23 +473,23 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-275QDI3U.js',
-    'chunk-3DHV7E3U.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
-    'chunk-LB3UJJKX.js',
     'chunk-NWOGPJ3Z.js',
+    'chunk-NXHFPISE.js',
     'chunk-OS7GAGEE.js',
-    'chunk-QNPURRNW.js',
-    'chunk-R5JWGGAW.js',
+    'chunk-S2ZYZAW3.js',
+    'chunk-SEWAUEHF.js',
     'chunk-WBZD5W2V.js',
-    'daily-scorecard-share-AWA54YII.js',
-    'modal-CAIDL6PU.js',
-    'onboarding-5SJ2EKQK.js',
-    'settings-CW6V6IAU.js',
-    'share-EDHGOQG2.js',
-    'stats-T3LGOIE6.js',
-    'var-VEO7WDQT.js',
+    'chunk-WLPBZ7FD.js',
+    'chunk-Y3J2ZZRS.js',
+    'daily-scorecard-share-UCSQ4B3S.js',
+    'modal-RPMDYUY7.js',
+    'onboarding-C77WPZUA.js',
+    'settings-W7N3B73K.js',
+    'share-ZXVVIP6K.js',
+    'stats-SYGUM3S7.js',
+    'var-37H47372.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -603,6 +637,10 @@
       sw.addEventListener('message', (ev) => {
         const m = ev?.data;
         if (m?.type !== 'DAILY_PACK_STATUS') return;
+        clearOfflinePackTimer();
+        offlinePackActiveRequestId = 0;
+        const wasTimedOut = offlinePackTimedOut;
+        offlinePackTimedOut = false;
         const today = getUtcTodayStr();
         const currentVersion = resolveAssetVersion();
         const ready = Boolean(m.ready);
@@ -621,6 +659,9 @@
           dateKey: today,
         };
         syncOfflinePillDom(offlinePackState.lang);
+        if (!ready && triggerSource === 'manual' && !wasTimedOut) {
+          ui()?.toast?.(getOfflinePackErrorToast(offlinePackState.lang, m.error), 'error');
+        }
         ui()?.trackEvent?.('offline_pack_ready', {
           locale: offlinePackState.lang,
           ready,
@@ -643,18 +684,52 @@
         l
       );
       if (!urls.length) return false;
+      clearOfflinePackTimer();
+      const requestId = ++offlinePackRequestId;
+      offlinePackActiveRequestId = requestId;
+      offlinePackTimedOut = false;
       offlinePackLastSource = triggerSource;
       offlinePackState = { status: 'saving', lang: l, version: currentVersion, dateKey: today };
       syncOfflinePillDom(l);
+      offlinePackTimer = setTimeout(() => {
+        if (offlinePackActiveRequestId !== requestId) return;
+        offlinePackTimer = null;
+        offlinePackActiveRequestId = 0;
+        offlinePackTimedOut = true;
+        if (offlinePackState.status !== 'saving') return;
+        offlinePackState = {
+          ...offlinePackState,
+          status: 'save',
+          lang: l,
+          version: currentVersion,
+        };
+        syncOfflinePillDom(l);
+        if (triggerSource === 'manual') {
+          ui()?.toast?.(getOfflinePackErrorToast(l), 'error');
+        }
+      }, OFFLINE_PACK_TIMEOUT_MS);
       Promise.resolve(sw.ready)
         .then((reg) => {
+          if (offlinePackActiveRequestId !== requestId) return;
           const target = reg?.active || sw.controller;
-          if (!target?.postMessage) throw 0;
+          if (!target?.postMessage) throw new Error('ServiceWorkerUnavailable');
           target.postMessage({ type: 'CACHE_DAILY_PACK', urls, dateKey: today });
         })
-        .catch(() => {
-          offlinePackState.status = 'save';
+        .catch((err) => {
+          if (offlinePackActiveRequestId !== requestId) return;
+          clearOfflinePackTimer();
+          offlinePackActiveRequestId = 0;
+          offlinePackTimedOut = false;
+          offlinePackState = {
+            ...offlinePackState,
+            status: 'save',
+            lang: l,
+            version: currentVersion,
+          };
           syncOfflinePillDom(l);
+          if (triggerSource === 'manual') {
+            ui()?.toast?.(getOfflinePackErrorToast(l, err?.name || err?.message || err), 'error');
+          }
         });
       return true;
     };
@@ -1956,6 +2031,7 @@
     '#c084fc': 'purple',
     '#a855f7': 'purple',
     '#ff6699': 'pink',
+    '#ff94b8': 'pink',
     '#ec4899': 'pink',
     '#06b6d4': 'teal',
     '#f43f5e': 'rose',

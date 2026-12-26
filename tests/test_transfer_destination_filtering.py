@@ -689,7 +689,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertNotIn("2026-07-01", df_out["transfer_date"].tolist())
 
     def test_transfer_csvs_and_league_packs_respect_cutoff_canonical_clubs_and_transfer_type(self):
-        """Verify all transfer CSVs and 63 league-pack JSONs enforce <= 2026-06-30 cutoff, canonical clubs, and non-blank transfer_type."""
+        """Verify all transfer CSVs and 72 league-pack JSONs enforce <= 2026-06-30 cutoff, canonical clubs, and non-blank transfer_type."""
         import csv
         import glob
         import json
@@ -740,9 +740,9 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             [("Besiktas", "Aston Villa"), ("Roma", "Besiktas"), ("Chelsea", "Roma")],
         )
 
-        # Verify all 63 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs
+        # Verify all 72 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs
         pack_files = sorted(glob.glob("games/league-packs/*/transfer_destination/*.json"))
-        self.assertEqual(len(pack_files), 63)
+        self.assertEqual(len(pack_files), 72)
         for fp in pack_files:
             with open(fp, encoding="utf-8") as f:
                 data = json.load(f)

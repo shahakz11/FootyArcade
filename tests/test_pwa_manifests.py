@@ -11,9 +11,11 @@ import gzip
 import json
 import re
 import struct
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -598,26 +600,29 @@ class TestPwaManifests(unittest.TestCase):
         )
 
     def test_all_spanish_html_pages_link_to_spanish_manifest(self) -> None:
-        """Every Spanish HTML file with a manifest link must resolve to /es/manifest.json."""
+        """Every Spanish HTML file must contain at least one <link rel="manifest"> resolving to /es/manifest.json."""
         es_dir = REPO_ROOT / "es"
         checked = 0
         violations: list[str] = []
 
         for html_path in sorted(es_dir.rglob("*.html")):
+            rel_path = html_path.relative_to(REPO_ROOT).as_posix()
             text = html_path.read_text(encoding="utf-8", errors="ignore")
-            for match in re.finditer(
-                r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', text, re.IGNORECASE
-            ):
+            matches = list(
+                re.finditer(r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', text, re.IGNORECASE)
+            )
+            if not matches:
+                violations.append(f"{rel_path} is missing <link rel='manifest'>")
+                continue
+            for match in matches:
                 href_match = re.search(r'href=["\']([^"\']+)["\']', match.group(0), re.IGNORECASE)
                 self.assertIsNotNone(href_match, f"Manifest link without href in {html_path}")
                 href = href_match.group(1)
-                page_url = "https://playmaker.best/" + html_path.relative_to(REPO_ROOT).as_posix()
+                page_url = "https://playmaker.best/" + rel_path
                 resolved_path = urlparse(urljoin(page_url, href)).path
                 checked += 1
                 if resolved_path != "/es/manifest.json":
-                    violations.append(
-                        f"{html_path.relative_to(REPO_ROOT)} has href={href!r} -> {resolved_path!r}"
-                    )
+                    violations.append(f"{rel_path} has href={href!r} -> {resolved_path!r}")
 
         self.assertGreaterEqual(
             checked, 100, f"Expected >=100 Spanish pages with manifest links, got {checked}"
@@ -625,8 +630,29 @@ class TestPwaManifests(unittest.TestCase):
         self.assertEqual(
             violations,
             [],
-            "Spanish HTML pages pointing to non-Spanish manifest:\n" + "\n".join(violations[:20]),
+            "Spanish HTML pages missing or pointing to non-Spanish manifest:\n"
+            + "\n".join(violations[:20]),
         )
+
+    def test_spanish_manifest_check_fails_when_page_omits_manifest_link(self) -> None:
+        """test_all_spanish_html_pages_link_to_spanish_manifest fails if any es/**/*.html omits <link rel="manifest">."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp)
+            es_dir = fake_root / "es"
+            es_dir.mkdir(parents=True)
+            for idx in range(100):
+                (es_dir / f"page_{idx:03d}.html").write_text(
+                    '<!DOCTYPE html><html><head><link rel="manifest" href="/es/manifest.json"></head></html>',
+                    encoding="utf-8",
+                )
+            (es_dir / "missing_manifest.html").write_text(
+                "<!DOCTYPE html><html><head><title>No manifest</title></head><body>ok</body></html>",
+                encoding="utf-8",
+            )
+            with mock.patch(f"{__name__}.REPO_ROOT", fake_root):
+                with self.assertRaises(AssertionError) as ctx:
+                    self.test_all_spanish_html_pages_link_to_spanish_manifest()
+            self.assertIn("es/missing_manifest.html", str(ctx.exception))
 
     def test_robots_allows_spanish_manifest_and_sw_precache_budget(self) -> None:
         """robots.txt allows /es/manifest.json and sw.js precaches ./es/manifest.json within 160 KiB gz9 without new PWA assets."""

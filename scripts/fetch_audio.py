@@ -31,7 +31,6 @@ import sys
 import tempfile
 import urllib.error
 import urllib.parse
-import urllib.request
 import wave
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -48,6 +47,14 @@ from scripts.audio_manager import (  # noqa: E402
     _get_audio_duration,
     _is_sfx_filename,
 )
+from scripts.media_ingest_utils import (  # noqa: E402
+    WIKIMEDIA_COMMONS_API_URL,
+    download_http_stream,
+    fetch_json,
+    is_allowed_wikimedia_license,
+    redact_common_secrets,
+    search_wikimedia_commons_items,
+)
 from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
 
 DEFAULT_AUDIO_MANIFEST_PATH = os.path.join(BASE_DIR, "private", "audio_manifest.json")
@@ -57,7 +64,7 @@ DEFAULT_TRACK_DURATION_SEC = 12.0
 DEFAULT_HTTP_USER_AGENT = "PlaymakerAudioCurator/1.0 (https://footyarcade.com)"
 
 PIXABAY_AUDIO_SEARCH_URL = "https://pixabay.com/api/"
-WIKIMEDIA_API_URL = "https://commons.wikimedia.org/w/api.php"
+WIKIMEDIA_API_URL = WIKIMEDIA_COMMONS_API_URL
 
 ALLOWED_AUDIO_MIME_PREFIXES = (
     "audio/mpeg",
@@ -77,11 +84,6 @@ DEFAULT_AUDIO_QUERIES: tuple[str, ...] = (
 )
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
-_SENSITIVE_KEY_PARAM_RE = re.compile(r"([?&](?:key|api_key|token)=)[^&\s]+", re.IGNORECASE)
-_SENSITIVE_HEADER_RE = re.compile(
-    r"((?:set-)?cookie|authorization|x-api-key)\s*[:=]\s*[^\r\n]+",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True)
@@ -223,15 +225,7 @@ class AudioPipelineReport:
 
 def redact_audio_secrets(text: str, *, secrets: Sequence[str] = ()) -> str:
     """Redacts API keys and auth headers from logs and audit summaries."""
-    if not text:
-        return ""
-    sanitized = str(text)
-    for secret in secrets:
-        if secret and len(secret) >= 4:
-            sanitized = sanitized.replace(secret, "[REDACTED_KEY]")
-    sanitized = _SENSITIVE_KEY_PARAM_RE.sub(r"\1[REDACTED_KEY]", sanitized)
-    sanitized = _SENSITIVE_HEADER_RE.sub(r"\1: [REDACTED]", sanitized)
-    return sanitized[:400]
+    return redact_common_secrets(text, secrets=secrets)[:400]
 
 
 def slugify_audio_name(name: str) -> str:
@@ -241,36 +235,16 @@ def slugify_audio_name(name: str) -> str:
     return cleaned[:64]
 
 
-def is_allowed_audio_license(license_short: str, license_url: str = "") -> tuple[bool, str]:
-    """
-    Accepts CC0 / Public Domain and commercial-safe CC-BY licenses.
-    Rejects NC (Non-Commercial), ND (No-Derivatives), or unknown licenses.
-    """
-    combined = f"{license_short} {license_url}".strip().lower()
-    if not combined:
-        return (False, "missing license metadata")
-    if any(
-        bad in combined for bad in ("-nc", "nc-", "noncommercial", "non-commercial", "-nd", "nd-")
-    ):
-        return (False, f"non-commercial or no-derivatives license ({license_short})")
-    if any(ok in combined for ok in ("cc0", "public domain", "pd-", "cc-zero", "pdm")):
-        return (True, "CC0/Public Domain")
-    if re.search(r"\bcc[\s_-]*by\b", combined):
-        return (True, license_short or "CC-BY")
-    return (False, f"unsupported license ({license_short})")
-
-
-def _strip_html(raw: str) -> str:
-    return re.sub(r"<[^>]+>", "", str(raw or "")).strip()
+is_allowed_audio_license = is_allowed_wikimedia_license
 
 
 def _fetch_json(url: str, headers: dict[str, str] | None = None, timeout: float = 20.0) -> Any:
-    req_headers = {"User-Agent": DEFAULT_HTTP_USER_AGENT}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return fetch_json(
+        url,
+        headers=headers,
+        timeout=timeout,
+        user_agent=DEFAULT_HTTP_USER_AGENT,
+    )
 
 
 def _download_http_stream(
@@ -279,12 +253,13 @@ def _download_http_stream(
     headers: dict[str, str] | None = None,
     timeout: float = 45.0,
 ) -> None:
-    req_headers = {"User-Agent": DEFAULT_HTTP_USER_AGENT}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest_path, "wb") as out_fh:
-        shutil.copyfileobj(resp, out_fh)
+    download_http_stream(
+        url,
+        dest_path,
+        headers=headers,
+        timeout=timeout,
+        user_agent=DEFAULT_HTTP_USER_AGENT,
+    )
 
 
 def load_audio_manifest(manifest_path: str | None) -> dict[str, Any]:
@@ -598,56 +573,21 @@ def search_wikimedia_audio_candidates(
     """
     Searches Wikimedia Commons for CC0 / CC-BY instrumental music audio files.
     """
-    params = urllib.parse.urlencode(
-        {
-            "action": "query",
-            "format": "json",
-            "generator": "search",
-            "gsrnamespace": "6",
-            "gsrlimit": str(max(limit * 3, 12)),
-            "gsrsearch": f"{query} filetype:audio",
-            "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
-        }
+    items = search_wikimedia_commons_items(
+        f"{query} filetype:audio",
+        limit=limit,
+        fetch_json_fn=_fetch_json,
+        error_prefix=f"wikimedia audio search failed for {query!r}",
+        redact_fn=redact_audio_secrets,
+        errors=errors,
     )
-    url = f"{WIKIMEDIA_API_URL}?{params}"
-    try:
-        payload = _fetch_json(url)
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
-        if errors is not None:
-            errors.append(
-                f"wikimedia audio search failed for {query!r}: {redact_audio_secrets(str(exc))}"
-            )
-        return []
-
-    pages = (payload.get("query") or {}).get("pages") if isinstance(payload, dict) else {}
-    if not isinstance(pages, dict):
-        return []
 
     candidates: list[dict[str, Any]] = []
-    for page in pages.values():
-        if not isinstance(page, dict):
+    for item in items:
+        if not any(item["mime"].startswith(prefix) for prefix in ALLOWED_AUDIO_MIME_PREFIXES):
             continue
-        title = str(page.get("title") or "")
-        ii_list = page.get("imageinfo") or []
-        if not ii_list or not isinstance(ii_list[0], dict):
-            continue
-        info = ii_list[0]
-        mime = str(info.get("mime") or "").lower()
-        if not any(mime.startswith(prefix) for prefix in ALLOWED_AUDIO_MIME_PREFIXES):
-            continue
-        download_url = str(info.get("url") or "").strip()
-        if not download_url:
-            continue
-        extmeta = info.get("extmetadata") or {}
-        lic_short = _strip_html((extmeta.get("LicenseShortName") or {}).get("value", ""))
-        lic_url = _strip_html((extmeta.get("LicenseUrl") or {}).get("value", ""))
-        ok_lic, _ = is_allowed_audio_license(lic_short, lic_url)
-        if not ok_lic:
-            continue
-        artist = _strip_html((extmeta.get("Artist") or {}).get("value", "")) or "Wikimedia Commons"
-        clean_title = re.sub(r"^File:", "", title, flags=re.IGNORECASE)
-        stem = os.path.splitext(clean_title)[0]
+        artist = item["artist"] or "Wikimedia Commons"
+        stem = os.path.splitext(item["clean_title"])[0]
         slug = slugify_audio_name(f"wikimedia_{stem}")
         if not slug or _is_sfx_filename(f"{slug}.mp3"):
             continue
@@ -656,10 +596,10 @@ def search_wikimedia_audio_candidates(
                 "source": "wikimedia",
                 "slug": slug,
                 "title": stem,
-                "download_url": download_url,
-                "source_url": str(info.get("descriptionurl") or download_url),
-                "license": lic_short or "CC-BY",
-                "license_url": lic_url,
+                "download_url": item["download_url"],
+                "source_url": item["description_url"],
+                "license": item["license_short"] or "CC-BY",
+                "license_url": item["license_url"],
                 "attribution": artist,
             }
         )

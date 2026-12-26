@@ -189,7 +189,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(muted, surface_container), 4.5)
 
         # Anyone But pairs
-        accent_ab = hex_to_rgb("#ff6699")
+        accent_ab = hex_to_rgb("#ff94b8")
         surface = hex_to_rgb("#131313")
         pill_bar = hex_to_rgb("#121212")
         white_5_over_bg = composite_rgba("#ffffff", 0.05, "#0e0e0e")
@@ -201,13 +201,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(accent_ab, background), 4.5)
         self.assertGreaterEqual(contrast_ratio(accent_ab, lang_pill_layered_bg), 4.5)
         self.assertGreaterEqual(
-            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.20, "#121212")), 4.5
+            contrast_ratio(accent_ab, composite_rgba("#ff94b8", 0.20, "#121212")), 4.5
         )
         self.assertGreaterEqual(
-            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.15, "#131313")), 4.5
+            contrast_ratio(accent_ab, composite_rgba("#ff94b8", 0.15, "#131313")), 4.5
         )
         self.assertGreaterEqual(
-            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.05, "#131313")), 4.5
+            contrast_ratio(accent_ab, composite_rgba("#ff94b8", 0.05, "#131313")), 4.5
         )
         self.assertGreaterEqual(contrast_ratio(accent_ab, white_5_over_bg), 4.5)
         self.assertGreaterEqual(contrast_ratio(accent_ab, white_5_over_surface), 4.5)
@@ -268,7 +268,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
 
     def test_anyone_but_template_and_compiled_tokens(self):
-        """Verify Anyone But uses #ff6699 (255, 102, 153), full-opacity hint labels, text-black buttons, and compliant footer."""
+        """Verify Anyone But uses #ff94b8 (255, 148, 184), full-opacity hint labels, text-black buttons, and compliant footer."""
         compiled_en = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
         compiled_es = sorted(
             glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html"))
@@ -285,7 +285,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             encoding="utf-8",
         ) as f:
             ab_engine = f.read()
-        self.assertIn("#ff6699", ab_engine, "Expected #ff6699 in src/engines/anyone_but.js")
+        self.assertIn("#ff94b8", ab_engine, "Expected #ff94b8 in src/engines/anyone_but.js")
         self.assertNotIn("#ff0055", ab_engine)
         self.assertNotIn("text-accent/70", ab_engine)
 
@@ -299,7 +299,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
             self.assertNotIn("#ff0055", content, f"Legacy #ff0055 found in {path}")
             self.assertNotIn("255, 0, 85", content, f"Legacy RGB 255, 0, 85 found in {path}")
-            self.assertIn("255, 102, 153", content, f"Expected RGB 255, 102, 153 in {path}")
+            self.assertIn("255, 148, 184", content, f"Expected RGB 255, 148, 184 in {path}")
             self.assertIn("engines/anyone_but.min.js?v=", content)
             self.assertNotIn(
                 "text-accent/70",
@@ -329,26 +329,26 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
 
     def test_anyone_but_registry_sync(self):
-        """Verify #ff6699 is synced across games.json, footy-ui.js, registry.js, and footy-lobby.js."""
+        """Verify #ff94b8 is synced across games.json, footy-ui.js, registry.js, and footy-lobby.js."""
         with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         ab = next(g for g in games if g["id"] == "anyone_but")
-        self.assertEqual(ab["accentHex"].lower(), "#ff6699")
+        self.assertEqual(ab["accentHex"].lower(), "#ff94b8")
 
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), encoding="utf-8") as f:
             ui_js = f.read()
-        self.assertRegex(ui_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
+        self.assertRegex(ui_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff94b8'")
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
             encoding="utf-8",
         ) as f:
             reg_js = f.read()
-        self.assertRegex(reg_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
+        self.assertRegex(reg_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff94b8'")
 
         with open(os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), encoding="utf-8") as f:
             lobby_js = f.read()
-        self.assertRegex(lobby_js, r"id:\s*'anyone_but'[\s\S]*?accentHex:\s*'#ff6699'")
+        self.assertRegex(lobby_js, r"id:\s*'anyone_but'[\s\S]*?accentHex:\s*'#ff94b8'")
 
     def test_this_and_that_registry_sync(self):
         """Verify #c084fc is synced across games.json, footy-ui.js, and footy-lobby.js."""
@@ -809,10 +809,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             css = f.read()
 
         for token in (
-            "--fa-text-muted: #94a3b8;",
-            "--fa-text-placeholder: #94a3b8;",
-            "--fa-text-locked: #94a3b8;",
-            "--fa-text-geo-meta: #94a3b8;",
+            "--fa-text-muted: #b0becf;",
+            "--fa-text-placeholder: #b0becf;",
+            "--fa-text-locked: #b0becf;",
+            "--fa-text-geo-meta: #b0becf;",
         ):
             self.assertIn(token, css, f"Missing AA contrast token {token} in games/footy-ui.css")
 
@@ -1253,8 +1253,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertRegex(
             min_css,
-            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#94a3b8\b",
-            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#94a3b8 token",
+            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#b0becf\b",
+            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#b0becf token",
         )
         self.assertRegex(
             feedback_chunk_js,
