@@ -257,7 +257,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: 'npm'
+
+      - name: Cache root npm dependencies
+        uses: ./.github/actions/pr-safe-cache
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-root-
 
       - name: Build minified shared runtime assets
         run: |
