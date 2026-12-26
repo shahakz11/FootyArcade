@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v79';
+const CACHE_NAME = 'playmaker-v80';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -18,19 +18,19 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=79',
-  './games/footy-ui.min.css?v=79',
-  './games/fonts/material-symbols-outlined.woff2?v=79',
-  './games/footy-shell.min.js?v=79',
-  './games/footy-ui.min.js?v=79',
+  './games/tailwind.min.css?v=80',
+  './games/footy-ui.min.css?v=80',
+  './games/fonts/material-symbols-outlined.woff2?v=80',
+  './games/footy-shell.min.js?v=80',
+  './games/footy-ui.min.js?v=80',
   './games/chunks/chunk-AOTC567X.js',
   './games/chunks/chunk-PIQIC2MU.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/chunk-ZGZDSFIN.js',
   './games/chunks/delegated-analytics-OQMW2JMY.js',
   './games/chunks/header-overflow-26VQ7WYJ.js',
-  './games/footy-lobby.min.js?v=79',
-  './games/footy-sfx.min.js?v=79',
+  './games/footy-lobby.min.js?v=80',
+  './games/footy-sfx.min.js?v=80',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
 
@@ -130,7 +130,7 @@ async function handleCacheDailyPack(data, event) {
       const batch = normalized.slice(i, i + DAILY_PACK_BATCH_SIZE);
       const results = await Promise.allSettled(
         batch.map(async (urlObj) => {
-          const isHtml = urlObj.pathname.endsWith('.html');
+          const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
           const isImmutableChunk =
             urlObj.pathname.includes('/games/chunks/') && urlObj.pathname.endsWith('.js');
           const cacheKey = isHtml
