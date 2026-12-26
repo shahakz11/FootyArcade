@@ -8,10 +8,10 @@
   },
   "players": {
     "file_count": 2940,
-    "fingerprint": "129f7253d4249148e543b84bdcfcacfaace2b4ab776c901c87e7a2d1214b71e0",
-    "seed_bytes": 27179,
+    "fingerprint": "ec561715a72d7704046089f4cd060e43086f5673b008da1441917e76c1e8e560",
+    "seed_bytes": 27213,
     "shard_count": 2938,
-    "total_bytes": 14269476
+    "total_bytes": 14270007
   },
   "schema_version": 1
 }
