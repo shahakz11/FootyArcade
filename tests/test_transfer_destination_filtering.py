@@ -615,7 +615,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertEqual(cleaned[1]["transfer_fee"], 15000000.0)
         self.assertEqual(cleaned[1]["transfer_type"], "Transfer")
 
-        # Legitimate return to origin club before repeating (A->B) is preserved
+        # Legitimate return to origin club before repeating (Alpha->Beta) is preserved
         legit_return = [
             {
                 "from_club_name": "Club Alpha",
