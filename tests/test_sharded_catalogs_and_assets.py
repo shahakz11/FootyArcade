@@ -870,10 +870,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         lobby_deferred_gz_bytes = len(
             gzip.compress(lobby_deferred_min_css.encode("utf-8"), compresslevel=9)
         )
+        # Lobby deferred CSS budget (raw cap raised from 18,000 B to 18,500 B for
+        # high-contrast amber .fa-daily-strip-cta[data-cta-mode='resume'] styles in PR #970)
         self.assertLessEqual(
             lobby_deferred_raw_bytes,
-            18000,
-            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,000 B budget: {lobby_deferred_raw_bytes} B",
+            18500,
+            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,500 B budget: {lobby_deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             lobby_deferred_gz_bytes,

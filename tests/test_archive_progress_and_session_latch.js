@@ -671,6 +671,155 @@ function run() {
     );
   }
 
+  // 5. NEXT_PRIORITY ranks in_progress ahead of unplayed (even isNew) and uses resume_next_game CTA copy
+  {
+    for (const [lang, pathname, expectedPrefix] of [
+      ['en', '/', 'RESUME:'],
+      ['es', '/es/', 'REANUDAR:'],
+    ]) {
+      const stripEl = createDomElement('DIV', 'fa-daily-progress-strip');
+      const gridEl = createDomElement('DIV', 'games-grid');
+      const modalEl = createDomElement('DIV', 'result-modal');
+      const modalCard = createDomElement('DIV', 'modal-card');
+      modalCard.className = 'fa-modal-card';
+      modalEl.appendChild(modalCard);
+      const titleEl = createDomElement('H2', 'modal-title');
+      modalCard.appendChild(titleEl);
+
+      const env = createEnv({
+        pathname,
+        includeLobby: true,
+        elements: {
+          'fa-daily-progress-strip': stripEl,
+          'games-grid': gridEl,
+          'result-modal': modalEl,
+          'modal-card': modalCard,
+          'modal-title': titleEl,
+        },
+      });
+      const { FootyUI, FootyLobby } = env.sandbox;
+
+      // Mark an older non-new game (club_connect) as in_progress while newer games (isNew) remain unplayed
+      const ccNum = FootyUI.getGamePuzzleNum('club_connect');
+      new FootyUI.FootyStorage('club_connect').saveInProgress(ccNum, { step: 1 }, false);
+
+      const snap = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang });
+      assert.strictEqual(
+        snap.nextGame.id,
+        'club_connect',
+        `${lang}: in_progress club_connect must rank ahead of unplayed isNew games`
+      );
+      assert.strictEqual(snap.nextGame.status, 'in_progress');
+
+      // Lobby strip CTA uses localized resume_next_game copy + data-cta-mode="resume"
+      FootyLobby.loadGames({ lang });
+      assert.ok(
+        stripEl.innerHTML.includes(expectedPrefix) &&
+          stripEl.innerHTML.includes('data-cta-mode="resume"'),
+        `${lang}: lobby CTA must display ${expectedPrefix} with data-cta-mode="resume", got ${stripEl.innerHTML}`
+      );
+
+      // End-game modal CTA uses localized resume_next_game copy + data-cta-mode="resume"
+      const modal = new FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      modal.show({
+        gameId: 'player_chain',
+        won: true,
+        score: 4,
+        maxScore: 4,
+        isRestore: true,
+      });
+      const ctaWrap = modalCard.querySelector('#fa-modal-next-game-wrap');
+      assert.ok(
+        ctaWrap &&
+          ctaWrap.innerHTML.includes(expectedPrefix) &&
+          ctaWrap.innerHTML.includes('data-cta-mode="resume"'),
+        `${lang}: modal CTA must display ${expectedPrefix} with data-cta-mode="resume"`
+      );
+    }
+    console.log(
+      '  ✓ 5. NEXT_PRIORITY prioritizes in_progress ahead of unplayed/isNew with EN & ES RESUME/REANUDAR CTA copy'
+    );
+  }
+
+  // 6. computeArchiveProgress routes solved 7-day archive cards to _p{puzzleNum - 8}.html when puzzleNum > 8, else _d1.html
+  {
+    const grid = createDomElement('DIV', 'games-grid');
+    const env = createEnv({
+      pathname: '/',
+      includeLobby: true,
+      elements: { 'games-grid': grid },
+    });
+    const { FootyUI, FootyLobby } = env.sandbox;
+
+    const ttNum = FootyUI.getGamePuzzleNum('top_transfers');
+    assert.ok(ttNum > 8, 'top_transfers puzzleNum should exceed 8');
+    const ttStorage = new FootyUI.FootyStorage('top_transfers');
+    for (let d = 1; d <= 7; d++) {
+      ttStorage.recordResult(ttNum - d, true, 10, 10, true, 'win');
+    }
+
+    // Override a low-numbered game (puzzleNum <= 8) with all archive days solved
+    const origGetNum = FootyUI.getGamePuzzleNum;
+    FootyUI.getGamePuzzleNum = (g) =>
+      g === 'more_or_less' || g?.id === 'more_or_less' ? 6 : origGetNum(g);
+    const molStorage = new FootyUI.FootyStorage('more_or_less');
+    for (let d = 1; d <= 5; d++) {
+      molStorage.recordResult(6 - d, true, 5, 5, true, 'win');
+    }
+
+    FootyLobby.loadGames({ lang: 'en' });
+    FootyUI.getGamePuzzleNum = origGetNum;
+
+    const ttCard = grid.children.find((c) => c.getAttribute('data-game-id') === 'top_transfers');
+    assert.ok(
+      ttCard &&
+        ttCard.innerHTML.includes('>7/7<') &&
+        ttCard.innerHTML.includes(`href="games/top_transfers_p${ttNum - 8}.html"`),
+      `Solved 7/7 archive card with puzzleNum=${ttNum} must route to _p${ttNum - 8}.html`
+    );
+
+    const molCard = grid.children.find((c) => c.getAttribute('data-game-id') === 'more_or_less');
+    assert.ok(
+      molCard &&
+        molCard.innerHTML.includes('>5/5<') &&
+        molCard.innerHTML.includes('href="games/more_or_less_d1.html"') &&
+        !molCard.innerHTML.includes('_p0.html') &&
+        !molCard.innerHTML.includes('_p-'),
+      'Solved archive card with puzzleNum <= 8 must keep _d1.html fallback without _p0 or negative URLs'
+    );
+    console.log(
+      '  ✓ 6. computeArchiveProgress routes solved 7-day cards to _p{N-8}.html when N>8 and keeps _d1.html when N<=8'
+    );
+  }
+
+  // 7. player_chain #reopen-modal-btn invokes modal.show({ ..., isRestore: true }) via shared payload builder
+  {
+    const playerChainSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'player_chain.js'),
+      'utf8'
+    );
+    const reopenIdx = playerChainSrc.indexOf("getElementById('reopen-modal-btn')");
+    assert.ok(reopenIdx > 0, 'player_chain.js must wire #reopen-modal-btn');
+    const reopenBlock = playerChainSrc.slice(reopenIdx, reopenIdx + 1200);
+    assert.ok(
+      reopenBlock.includes('modal.show(') &&
+        reopenBlock.includes('buildResultModalPayload(') &&
+        reopenBlock.includes('isRestore: true'),
+      '#reopen-modal-btn must call modal.show(buildResultModalPayload({ isRestore: true, ... }))'
+    );
+    assert.strictEqual(
+      reopenBlock.includes('FootyDialog.open'),
+      false,
+      '#reopen-modal-btn must not bypass modal.show() by directly opening FootyDialog'
+    );
+    console.log(
+      '  ✓ 7. player_chain #reopen-modal-btn refreshes result modal via modal.show({ ..., isRestore: true })'
+    );
+  }
+
   console.log('\n✅ All unified archive progress & session latch tests passed!');
 }
 
