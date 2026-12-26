@@ -410,7 +410,7 @@
     `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>${inner}</svg>`;
   const CLOUD_CHECK_SVG = cloudSvg('<path d="m9.5 14 2 2 4-4"/>');
   const CLOUD_SAVE_SVG = cloudSvg('<path d="M12 12v6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/>');
-  let offlinePackState = { status: 'save', lang: 'en', version: '' };
+  let offlinePackState = { status: 'save', lang: 'en', version: '', dateKey: '' };
   let offlinePackTrigger = null;
   let offlineSwListenerBound = false;
   let offlinePackLastSource = 'manual';
@@ -449,7 +449,7 @@
     'chunk-Q5BVODM3.js',
     'chunk-QNPURRNW.js',
     'chunk-YFL2CXWM.js',
-    'modal-DLYUF5QB.js',
+    'modal-UQJWPW3E.js',
     'onboarding-5SJ2EKQK.js',
     'settings-DNVUUPN5.js',
     'share-EDHGOQG2.js',
@@ -496,35 +496,65 @@
     return e !== '2g' && e !== 'slow-2g';
   }
 
-  const packStamp = (l, v) => `${l}|${v || ''}`;
-  const isPackReady = (l, v) => {
+  const packStamp = (l, v, dateKey = getUtcTodayStr()) =>
+    `${l}|${v || ''}|${getUtcTodayStr(dateKey)}`;
+  function readOfflinePackMap() {
     try {
-      return global.localStorage?.getItem?.(OFFLINE_PACK_KEY) === packStamp(l, v);
+      const raw = global.localStorage?.getItem?.(OFFLINE_PACK_KEY);
+      if (!raw) return {};
+      const trimmed = String(raw).trim();
+      if (!trimmed.startsWith('{')) return {};
+      const parsed = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      const map = {};
+      for (const key of ['en', 'es']) {
+        if (typeof parsed[key] === 'string' && parsed[key]) {
+          map[key] = parsed[key];
+        }
+      }
+      return map;
     } catch (_) {
-      return false;
+      return {};
     }
+  }
+  function writeOfflinePackStamp(l, v, dateKey = getUtcTodayStr()) {
+    try {
+      const langKey = l === 'es' ? 'es' : 'en';
+      const map = readOfflinePackMap();
+      map[langKey] = packStamp(langKey, v, dateKey);
+      global.localStorage?.setItem?.(OFFLINE_PACK_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+  const isPackReady = (l, v, dateKey = getUtcTodayStr()) => {
+    const langKey = l === 'es' ? 'es' : 'en';
+    const map = readOfflinePackMap();
+    return map[langKey] === packStamp(langKey, v, dateKey);
   };
 
   function syncOfflinePackStateForToday(lang) {
     const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en';
     const v = resolveAssetVersion();
-    const ready = isPackReady(l, v);
+    const today = getUtcTodayStr();
+    const ready = isPackReady(l, v, today);
     const nextStatus = ready
       ? 'ready'
       : offlinePackState.lang === l &&
           offlinePackState.version === v &&
+          offlinePackState.dateKey === today &&
           offlinePackState.status === 'saving'
         ? 'saving'
         : 'save';
     if (
       offlinePackState.lang !== l ||
       offlinePackState.version !== v ||
+      offlinePackState.dateKey !== today ||
       offlinePackState.status !== nextStatus
     ) {
       offlinePackState = {
         status: nextStatus,
         lang: l,
         version: v,
+        dateKey: today,
       };
       return true;
     }
@@ -559,10 +589,12 @@
     if (!sw?.ready) return;
     const l = lang === 'es' ? 'es' : 'en';
     const v = resolveAssetVersion();
+    const initialDateKey = getUtcTodayStr();
     offlinePackState = {
-      status: isPackReady(l, v) ? 'ready' : 'save',
+      status: isPackReady(l, v, initialDateKey) ? 'ready' : 'save',
       lang: l,
       version: v,
+      dateKey: initialDateKey,
     };
 
     if (!offlineSwListenerBound && sw.addEventListener) {
@@ -575,21 +607,18 @@
         const ready = Boolean(m.ready);
         const cachedCount = Number.isFinite(Number(m.cachedCount)) ? Number(m.cachedCount) : 0;
         const totalCount = Number.isFinite(Number(m.totalCount)) ? Number(m.totalCount) : 0;
-        const dateKey = m.dateKey || today;
+        const dateKey =
+          typeof m.dateKey === 'string' && UTC_DATE_RE.test(m.dateKey) ? m.dateKey : today;
         const triggerSource = offlinePackLastSource === 'manual' ? 'manual' : 'auto_prefetch';
+        if (ready) {
+          writeOfflinePackStamp(offlinePackState.lang, currentVersion, dateKey);
+        }
         offlinePackState = {
           ...offlinePackState,
-          status: ready ? 'ready' : 'save',
+          status: ready && dateKey === today ? 'ready' : 'save',
           version: currentVersion,
+          dateKey: today,
         };
-        if (ready) {
-          try {
-            global.localStorage?.setItem?.(
-              OFFLINE_PACK_KEY,
-              packStamp(offlinePackState.lang, currentVersion)
-            );
-          } catch (_) {}
-        }
         syncOfflinePillDom(offlinePackState.lang);
         ui()?.trackEvent?.('offline_pack_ready', {
           locale: offlinePackState.lang,
@@ -614,7 +643,7 @@
       );
       if (!urls.length) return false;
       offlinePackLastSource = triggerSource;
-      offlinePackState = { status: 'saving', lang: l, version: currentVersion };
+      offlinePackState = { status: 'saving', lang: l, version: currentVersion, dateKey: today };
       syncOfflinePillDom(l);
       Promise.resolve(sw.ready)
         .then((reg) => {
@@ -634,15 +663,17 @@
     Promise.resolve(sw.ready)
       .then(() => {
         const currentVersion = resolveAssetVersion();
-        const ready = isPackReady(l, currentVersion);
+        const today = getUtcTodayStr();
+        const ready = isPackReady(l, currentVersion, today);
         if (ready) {
-          offlinePackState = { status: 'ready', lang: l, version: currentVersion };
+          offlinePackState = { status: 'ready', lang: l, version: currentVersion, dateKey: today };
         } else if (
           offlinePackState.lang !== l ||
           offlinePackState.version !== currentVersion ||
+          offlinePackState.dateKey !== today ||
           offlinePackState.status !== 'saving'
         ) {
-          offlinePackState = { status: 'save', lang: l, version: currentVersion };
+          offlinePackState = { status: 'save', lang: l, version: currentVersion, dateKey: today };
         }
         syncOfflinePillDom(l);
       })
@@ -1520,8 +1551,11 @@
     }
 
     const offlineVersion = resolveAssetVersion();
+    const offlineDateKey = getUtcTodayStr();
     const currentOfflineStatus =
-      offlinePackState.lang === lang && offlinePackState.version === offlineVersion
+      offlinePackState.lang === lang &&
+      offlinePackState.version === offlineVersion &&
+      offlinePackState.dateKey === offlineDateKey
         ? offlinePackState.status
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
@@ -1545,14 +1579,15 @@
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
       const currentVersion = resolveAssetVersion();
+      const today = getUtcTodayStr();
       if (
         offlinePackState.lang === lang &&
         offlinePackState.version === currentVersion &&
+        offlinePackState.dateKey === today &&
         (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
       ) {
         return;
       }
-      const today = getUtcTodayStr();
       if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
         ui()?.trackEvent?.('offline_pack_save_click', {
           locale: lang,

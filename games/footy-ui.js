@@ -1583,66 +1583,72 @@
    */
   // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
-    '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
-      'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
-      'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
-      'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
-      'apol limassol|apollon limassol;' +
+    '08 homburg|fc 08 homburg;1 fc koln|cologne|fc koln|koln;' +
+      '1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;ac milan|milan;' +
+      'acf fiorentina|fiorentina;aek athens|pae aek;afc ajax|ajax|ajax amsterdam;' +
+      'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
+      'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
+      'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
+      'alaves|deportivo alaves;anderlecht|rsc anderlecht;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-      'arsenal de sarandi|arsenal sarandi;arsenal|arsenal fc;' +
-      'as monaco|association sportive de monaco|monaco;as roma|associazione sportiva roma|roma;' +
-      'asteras tripolis|a g s asteras tripolis;aston villa;atalanta|atalanta bc;' +
-      'athletic bilbao|athletic|athletic club|bilbao;' +
-      'athletico pr|athletico paranaense|atletico paranaense|clube atletico paranaense;' +
+      'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
+      'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
+      'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
+      'athletico pr|athletico paranaense|atletico paranaense|atletico pr|clube atletico paranaense;' +
       'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
       'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
-      'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
+      'barcelona sc|barcelona guayaquil|barcelona sporting club|guayaquil|guayaquil city|ldu guayaquil;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
       'bayern munich|bayern|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
       'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
-      'birmingham|birmingham city;bologna|bologna fc 1909;' +
+      'benevento|benevento calcio;birmingham|birmingham city;bologna|bologna fc 1909;' +
       'borussia dortmund|b dortmund|bor dortmund|dortmund;' +
-      'borussia monchengladbach|borussia m gladbach|m gladbach;bournemouth|afc bournemouth;' +
+      'borussia monchengladbach|borussia m gladbach|m gladbach;' +
       'brighton and hove albion|brighton|brighton hove albion;' +
-      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
-      'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
-      'chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
+      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cagliari|cagliari calcio;' +
+      'cardiff city|cardiff;celta vigo|celta|celta de vigo|real celta de vigo s a d;' +
+      'cercle brugge;chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
       'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
-      'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
+      'coventry|coventry city;cruz azul|cd cruz azul;cska moscow|pfk cska moskva;' +
+      'darmstadt 98|darmstadt;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
       'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
       'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
+      'emirates|emirates club;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
-      'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-      'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
+      'eto gyor|eto fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
+      'feyenoord rotterdam|feyenoord;frosinone|frosinone calcio;' +
       'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-      'galatasaray|galatasaray sk;genoa|genoa cfc;gz r and f|guangzhou r and f;' +
-      'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;' +
-      'hannover 96|hannover;hertha berlin|hertha bsc;hull city|hull;' +
+      'galatasaray|galatasaray sk;glykon neron|ao glykon neron;gz r and f|guangzhou r and f;' +
+      'hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;hannover 96|hannover;' +
+      'heidenheim 1846|fussballclub heidenheim 1846;hertha berlin|hertha bsc;hull city|hull;' +
       'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
       'inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;lask|lask linz;' +
-      'leeds united|leeds;leicester city|leicester|leicester sa;lens|racing club de lens;' +
-      'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
-      'livorno|livorno 1915;lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;' +
-      'luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
-      'lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;' +
+      'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
+      'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
+      'leicester city|leicester|leicester sa;lens|racing club de lens;' +
+      'lille osc|lille|losc lille;liverpool montevideo;livorno|livorno 1915;' +
+      'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;lommel|lommel sk;' +
+      'los angeles|los angeles fc;luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
+      'lyon|lyon decines|ol|ol lyon|olymp lyon|olympique lyon|olympique lyonnais;' +
       'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
       'manchester city|man city;manchester united|man united|man utd;' +
       'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
-      'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
+      'molde|molde fk;neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
+      'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
-      'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
-      'paderborn 07|paderborn|sc paderborn;paris saint germain|paris sg|psg;' +
-      'pescara|delfino pescara 1936;peterborough|peterborough united;pisa|pisa sporting;' +
+      'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
+      'orlando|orlando city;paderborn 07|paderborn|sc paderborn;' +
+      'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
+      'peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-      'queens park rangers;' +
+      'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
       'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -1650,20 +1656,23 @@
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'recr huelva|recreativo de huelva|recreativo huelva;' +
       'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-      'royal charleroi sporting|charleroi;rsc anderlecht|anderlecht;sabah|sabah fk;' +
-      'salernitana|salernitana 1919;sampdoria|uc sampdoria;' +
-      'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
-      'sheffield united|sheff utd;shrewsbury|shrewsbury town;sl benfica|benfica;' +
-      'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
-      'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
-      'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
-      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;' +
+      'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
+      'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
+      'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
+      'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
+      'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
+      'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
+      'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
+      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'stade brestois 29|stade brestois;stade reims|stade de reims;' +
+      'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
+      'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
+      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
       'tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
-      'u catolica|universidad catolica;union sg|union saint gilloise;' +
-      'valencia|valencia cf|valencia s a d;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;' +
+      'u catolica|universidad catolica;u craiova|univ craiova;udinese|udinese calcio;' +
+      'union sg|union saint gilloise;valencia|valencia cf|valencia s a d;verona|hellas verona;' +
+      'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;vicenza|lr vicenza;' +
       'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
       'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
       'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
@@ -1679,7 +1688,7 @@
   const _stripClubAffixBase = (norm) =>
     norm
       .replace(
-        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv)\s+/,
+        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
         ''
       )
       .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$/, '')
@@ -26346,6 +26355,277 @@
     'this_and_that',
   ]);
 
+  const TIMELINE_CLUE_MODES = new Set(['played_with', 'club_connect']);
+  const TIMELINE_ROUND_MODES = new Set(['teammates', 'more_or_less']);
+
+  function _tlLoc(key, fallback) {
+    return typeof window !== 'undefined' && window.FootyI18n?.tr
+      ? window.FootyI18n.tr(key, fallback)
+      : fallback;
+  }
+
+  function _tlMk(tag, cls, text, parent, id) {
+    const el = $el(tag);
+    if (id) el.id = id;
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    parent?.appendChild?.(el);
+    return el;
+  }
+
+  function _normalizeTimelineSteps(entries) {
+    if (typeof window !== 'undefined' && window.FootyEngineKit?.normalizeGuessHistory) {
+      return window.FootyEngineKit.normalizeGuessHistory(entries);
+    }
+    return Array.isArray(entries)
+      ? entries.filter((e) => e && typeof e === 'object' && e.label)
+      : [];
+  }
+
+  function computeGuessTimelineSummary(history, opts) {
+    const steps = _normalizeTimelineSteps(history);
+    const cfg = opts || {};
+    const isEs = isSpanishLocale();
+    const gameId = String(cfg.gameId || '').toLowerCase();
+    const isClueMode = TIMELINE_CLUE_MODES.has(gameId);
+    const isRoundMode = TIMELINE_ROUND_MODES.has(gameId);
+
+    const guessSteps = steps.filter((s) => s.action === 'guess');
+    const correctGuesses = guessSteps.filter((s) => s.outcome === 'correct');
+    const accuracyVal =
+      guessSteps.length > 0
+        ? `${Math.round((correctGuesses.length / guessSteps.length) * 100)}%`
+        : '—';
+
+    let cluesLabel;
+    let cluesVal;
+    if (isClueMode) {
+      cluesLabel = _tlLoc('timeline_clues_used', isEs ? 'Pistas usadas' : 'Clues Used');
+      const maxClue = steps.reduce((acc, s) => Math.max(acc, s.clueNum || 0), 0);
+      const totalClues =
+        steps.reduce((acc, s) => Math.max(acc, s.totalClues || 0), 0) ||
+        (typeof cfg.maxScore === 'number' && Number.isFinite(cfg.maxScore) && cfg.maxScore > 0
+          ? Math.round(cfg.maxScore)
+          : 5);
+      const used = Math.max(1, Math.min(totalClues, maxClue || 1));
+      cluesVal = `${used}/${totalClues}`;
+    } else {
+      cluesLabel = _tlLoc('timeline_hints_used', isEs ? 'Pistas usadas' : 'Hints Used');
+      const hintCount = steps.filter((s) => s.action === 'hint' || s.action === 'reveal').length;
+      cluesVal = String(hintCount);
+    }
+
+    const fmtUnit = (num) => {
+      if (isClueMode) return isEs ? `Pista ${num}` : `Clue ${num}`;
+      if (isRoundMode) return isEs ? `Ronda ${num}` : `Round ${num}`;
+      return isEs ? `Paso ${num}` : `Step ${num}`;
+    };
+
+    let turningPointVal = '—';
+    const isWin = cfg.outcome === 'win' || Boolean(cfg.won);
+    if (isWin && correctGuesses.length > 0) {
+      const solveStep = isClueMode ? correctGuesses[correctGuesses.length - 1] : correctGuesses[0];
+      const n = isClueMode || isRoundMode ? solveStep.clueNum || solveStep.step : solveStep.step;
+      turningPointVal = fmtUnit(n);
+    } else {
+      const firstBreak = steps.find(
+        (s) => s.outcome === 'wrong' || s.outcome === 'skipped' || s.action === 'reveal'
+      );
+      if (firstBreak) {
+        const n =
+          isClueMode || isRoundMode ? firstBreak.clueNum || firstBreak.step : firstBreak.step;
+        turningPointVal = fmtUnit(n);
+      } else if (steps.length > 0) {
+        const last = steps[steps.length - 1];
+        turningPointVal = fmtUnit(
+          isClueMode || isRoundMode ? last.clueNum || last.step : last.step
+        );
+      }
+    }
+
+    return {
+      steps,
+      accuracyLabel: _tlLoc('timeline_accuracy', isEs ? 'Precisión' : 'Accuracy'),
+      accuracyVal,
+      cluesLabel,
+      cluesVal,
+      turningPointLabel: _tlLoc('timeline_turning_point', isEs ? 'Punto clave' : 'Turning Point'),
+      turningPointVal,
+    };
+  }
+
+  function renderTimelineIconSvg(outcome, action) {
+    if (outcome === 'correct') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    }
+    if (outcome === 'wrong') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    }
+    if (outcome === 'skipped' || action === 'skip') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>';
+    }
+    if (action === 'hint') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>';
+    }
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  }
+
+  function renderModalGuessTimeline(container, opts) {
+    if (!container || !opts || typeof document === 'undefined') return;
+    const summary = computeGuessTimelineSummary(opts.guessHistory, opts);
+    if (summary.steps.length === 0) {
+      container.classList?.add('hidden');
+      container.textContent = '';
+      return;
+    }
+
+    const isEs = isSpanishLocale();
+    const titleText = _tlLoc('timeline_title', isEs ? 'Revisa tu partida' : 'Review Your Run');
+    const stepCountText =
+      summary.steps.length === 1
+        ? isEs
+          ? '1 paso'
+          : '1 step'
+        : isEs
+          ? `${summary.steps.length} pasos`
+          : `${summary.steps.length} steps`;
+    const listRegionLabel = _tlLoc(
+      'timeline_region_label',
+      isEs ? 'Historial cronológico de intentos y pistas' : 'Chronological guess and clue timeline'
+    );
+
+    container.classList?.remove('hidden');
+    container.classList?.remove('is-expanded');
+    container.setAttribute?.('aria-label', titleText);
+    container.textContent = '';
+
+    const toggleBtn = _tlMk(
+      'button',
+      'fa-timeline-toggle',
+      null,
+      container,
+      'modal-guess-timeline-toggle'
+    );
+    toggleBtn.type = 'button';
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.setAttribute('aria-controls', 'modal-guess-timeline-panel');
+
+    const titleWrap = _tlMk('span', 'fa-timeline-title-wrap', null, toggleBtn);
+    _tlMk('span', 'fa-timeline-title font-headline', titleText, titleWrap);
+    _tlMk('span', 'fa-timeline-count-pill', stepCountText, titleWrap);
+
+    const chevron = _tlMk('span', 'fa-timeline-chevron', '', toggleBtn);
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+    const metricsRow = _tlMk(
+      'div',
+      'fa-timeline-metrics',
+      null,
+      container,
+      'modal-guess-timeline-metrics'
+    );
+    const metricDefs = [
+      {
+        id: 'modal-timeline-accuracy',
+        label: summary.accuracyLabel,
+        value: summary.accuracyVal,
+        accent: false,
+      },
+      {
+        id: 'modal-timeline-clues',
+        label: summary.cluesLabel,
+        value: summary.cluesVal,
+        accent: false,
+      },
+      {
+        id: 'modal-timeline-turning-point',
+        label: summary.turningPointLabel,
+        value: summary.turningPointVal,
+        accent: true,
+      },
+    ];
+    for (const m of metricDefs) {
+      const cell = _tlMk('div', 'fa-timeline-metric', null, metricsRow);
+      _tlMk('span', 'fa-timeline-metric-label', m.label, cell);
+      _tlMk(
+        'span',
+        `fa-timeline-metric-val font-headline tabular-nums${m.accent ? ' is-accent' : ''}`,
+        m.value,
+        cell,
+        m.id
+      );
+    }
+
+    const panel = _tlMk('div', 'fa-timeline-drawer', null, container, 'modal-guess-timeline-panel');
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-labelledby', 'modal-guess-timeline-toggle');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.setAttribute('inert', '');
+
+    const inner = _tlMk('div', 'fa-timeline-drawer-inner', null, panel);
+    const scrollWrap = _tlMk('div', 'fa-timeline-scroll', null, inner);
+    scrollWrap.setAttribute('tabindex', '0');
+    scrollWrap.setAttribute('role', 'region');
+    scrollWrap.setAttribute('aria-label', listRegionLabel);
+
+    const list = _tlMk('ol', 'fa-timeline-list', null, scrollWrap);
+    const outcomeCopy = (s) => {
+      if (s.outcome === 'correct') return isEs ? 'Acierto' : 'Correct solve';
+      if (s.outcome === 'wrong') return isEs ? 'Fallo' : 'Wrong guess';
+      if (s.outcome === 'skipped') return isEs ? 'Saltado' : 'Skipped';
+      if (s.action === 'hint') return isEs ? 'Pista' : 'Hint used';
+      return isEs ? 'Revelado' : 'Revealed';
+    };
+    const answerPrefix = isEs ? 'Respuesta' : 'Answer';
+
+    summary.steps.forEach((s, idx) => {
+      const isWinningHighlight =
+        s.outcome === 'correct' &&
+        (idx === summary.steps.length - 1 ||
+          TIMELINE_CLUE_MODES.has(String(opts.gameId || '').toLowerCase()));
+      const li = _tlMk(
+        'li',
+        `fa-timeline-step fa-timeline-step--${s.outcome}${isWinningHighlight ? ' is-highlight' : ''}`,
+        null,
+        list
+      );
+      const badge = _tlMk('div', `fa-timeline-icon fa-timeline-icon--${s.outcome}`, '', li);
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = renderTimelineIconSvg(s.outcome, s.action);
+
+      const content = _tlMk('div', 'fa-timeline-content', null, li);
+      const header = _tlMk('div', 'fa-timeline-step-head', null, content);
+      _tlMk('span', 'fa-timeline-step-label', s.label, header);
+      _tlMk('span', `fa-timeline-step-badge is-${s.outcome}`, `· ${outcomeCopy(s)}`, header);
+
+      if (s.context) {
+        _tlMk('p', 'fa-timeline-step-context', s.context, content);
+      }
+      if (s.target && s.outcome !== 'correct' && s.target.toLowerCase() !== s.label.toLowerCase()) {
+        _tlMk('p', 'fa-timeline-step-target', `${answerPrefix}: ${s.target}`, content);
+      }
+    });
+
+    const setExpanded = (nextExpanded) => {
+      toggleBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+      panel.setAttribute('aria-hidden', nextExpanded ? 'false' : 'true');
+      if (nextExpanded) {
+        container.classList?.add('is-expanded');
+        panel.removeAttribute?.('inert');
+      } else {
+        container.classList?.remove('is-expanded');
+        panel.setAttribute?.('inert', '');
+      }
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const cur = toggleBtn.getAttribute('aria-expanded') === 'true';
+      setExpanded(!cur);
+    });
+  }
+
   function _serializeCompactSlotPicks(opts) {
     if (!opts || typeof opts !== 'object') return '';
     const raw = opts.slotPicks;
@@ -27526,14 +27806,11 @@
         }
         if (timelineBox) {
           timelineBox.classList?.remove('hidden');
-          const kit = typeof window !== 'undefined' && window.FootyEngineKit;
-          if (kit?.renderModalGuessTimeline) {
-            kit.renderModalGuessTimeline(timelineBox, {
-              ...opts,
-              gameId: activeGameId,
-              guessHistory,
-            });
-          }
+          renderModalGuessTimeline(timelineBox, {
+            ...opts,
+            gameId: activeGameId,
+            guessHistory,
+          });
         }
       } else if (timelineBox) {
         timelineBox.classList?.add('hidden');
@@ -29766,6 +30043,9 @@
       onRequestClose: () => close(opts.onCancel),
     });
   }
+
+  FootyModal.computeGuessTimelineSummary = computeGuessTimelineSummary;
+  FootyModal.renderModalGuessTimeline = renderModalGuessTimeline;
 
   // ── Module: src/footy-ui/js/runtime-bootstrap.js ──
   // Shared runtime bootstrap helpers for ESM (index.js, shell.js) and

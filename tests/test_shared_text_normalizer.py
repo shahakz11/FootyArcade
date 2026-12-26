@@ -798,6 +798,8 @@ class TestStaticConsolidationAndImports(unittest.TestCase):
         # Also test direct scripts-directory import (simulating running from inside scripts/)
         scripts_dir = os.path.join(PROJECT_ROOT, "scripts")
         for mod_name in [
+            "name_normalization",
+            "nationality_utils",
             "alias_utils",
             "enrich_club_market_values",
             "enrich_player_market_values",
@@ -815,6 +817,34 @@ class TestStaticConsolidationAndImports(unittest.TestCase):
                 proc.returncode,
                 0,
                 f"Direct import from scripts/ failed for {mod_name}:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}",
+            )
+
+    def test_single_source_of_truth_for_invisible_regex_and_canonical_latin_map(self):
+        from scripts import alias_utils, name_normalization, nationality_utils
+
+        # Shared object identity for INVISIBLE_CHARS_RE across all three modules
+        self.assertIs(alias_utils.INVISIBLE_CHARS_RE, name_normalization.INVISIBLE_CHARS_RE)
+        self.assertIs(nationality_utils.INVISIBLE_CHARS_RE, name_normalization.INVISIBLE_CHARS_RE)
+
+        # Public SPECIAL_LATIN_TRANS exported and aliased to _SPECIAL_LATIN_TRANS
+        self.assertIs(
+            name_normalization.SPECIAL_LATIN_TRANS, name_normalization._SPECIAL_LATIN_TRANS
+        )
+        self.assertIs(nationality_utils.SPECIAL_LATIN_TRANS, name_normalization.SPECIAL_LATIN_TRANS)
+
+        # LATIN_MAPS["canonical"] equals SPECIAL_LATIN_MAP but is an independent shallow copy
+        self.assertEqual(alias_utils.LATIN_MAPS["canonical"], name_normalization.SPECIAL_LATIN_MAP)
+        self.assertIsNot(alias_utils.LATIN_MAPS["canonical"], name_normalization.SPECIAL_LATIN_MAP)
+
+        # Static guardrail: alias_utils.py and nationality_utils.py do not duplicate the regex literal
+        invisible_pattern = r"[\u200b-\u200f\u202a-\u202e\ufeff]"
+        for rel_path in ("scripts/alias_utils.py", "scripts/nationality_utils.py"):
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
+                src = f.read()
+            self.assertNotIn(
+                invisible_pattern,
+                src,
+                f"{rel_path} still duplicates the invisible-character regex pattern",
             )
 
 

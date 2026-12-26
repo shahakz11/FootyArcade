@@ -778,8 +778,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
         # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, to
-        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, and to
-        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering)
+        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, to
+        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering,
+        # and to 7.5 KB after PR #1001 added shared guessHistory schema normalization/append helpers
+        # while keeping modal timeline rendering inside the lazy modal.js chunk)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -797,7 +799,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            7.0,
+            7.5,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -2205,8 +2207,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 + 1700,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1700} B with lazy FootyModal",
+            52294 + 1900,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1900} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

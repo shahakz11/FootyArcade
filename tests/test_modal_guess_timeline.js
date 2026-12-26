@@ -326,7 +326,10 @@ function runTests() {
         totalClues: 5,
       },
     ]);
-    const summary = kit.computeGuessTimelineSummary(sample, { gameId: 'played_with', won: true });
+    const summary = ctx.FootyUI.FootyModal.computeGuessTimelineSummary(sample, {
+      gameId: 'played_with',
+      won: true,
+    });
     assert.strictEqual(summary.accuracyVal, '50%', '1 correct out of 2 guesses = 50%');
     assert.strictEqual(summary.cluesLabel, 'Clues Used', 'Clue mode uses Clues Used label');
     assert.strictEqual(summary.cluesVal, '2/5', 'max clueNum = 2 out of 5');
@@ -336,12 +339,12 @@ function runTests() {
   // 2. renderModalGuessTimeline DOM, ARIA, click toggle, and EN/ES copy
   {
     const { ctx, document } = createSandbox({ lang: 'en' });
-    const kit = ctx.FootyEngineKit;
+    const modalApi = ctx.FootyUI.FootyModal;
     const host = document.createElement('div');
     host.id = 'modal-guess-timeline';
     document.body.appendChild(host);
 
-    kit.renderModalGuessTimeline(host, {
+    modalApi.renderModalGuessTimeline(host, {
       gameId: 'played_with',
       won: true,
       guessHistory: [
@@ -395,7 +398,7 @@ function runTests() {
     const esHost = esEnv.document.createElement('div');
     esHost.id = 'modal-guess-timeline';
     esEnv.document.body.appendChild(esHost);
-    esEnv.ctx.FootyEngineKit.renderModalGuessTimeline(esHost, {
+    esEnv.ctx.FootyUI.FootyModal.renderModalGuessTimeline(esHost, {
       gameId: 'played_with',
       won: true,
       guessHistory: [

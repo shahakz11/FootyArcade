@@ -69,6 +69,19 @@ class TestNationalityTaxonomy(unittest.TestCase):
             self.assertEqual(normalize_nationality(raw), expected)
             self.assertTrue(is_known_nationality(raw))
 
+    def test_normalize_key_sharp_s_and_invisible_chars(self):
+        from scripts.nationality_utils import _normalize_key
+
+        self.assertEqual(_normalize_key("Großbritannien"), "grossbritannien")
+        self.assertEqual(_normalize_key("GROẞBRITANNIEN"), "grossbritannien")
+        self.assertEqual(_normalize_key("ß"), "ss")
+        self.assertEqual(_normalize_key("ẞ"), "ss")
+        self.assertEqual(_normalize_key("\ufeff\u200bTürkiye\u200e"), "turkiye")
+        self.assertEqual(_normalize_key("Færøerne"), "faeroerne")
+        self.assertEqual(_normalize_key("FÆRØERNE"), "faeroerne")
+        self.assertEqual(_normalize_key("İstanbul"), "istanbul")
+        self.assertEqual(_normalize_key("Þórður & Ðorđe"), "thordur and dorde")
+
     def test_dual_citizenship_splitting(self):
         self.assertEqual(normalize_nationality("Türkiye  Germany"), "Turkey")
         self.assertEqual(normalize_nationality("Cote d'Ivoire / France"), "Ivory Coast")
