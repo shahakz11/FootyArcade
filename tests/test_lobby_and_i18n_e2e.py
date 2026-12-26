@@ -914,6 +914,46 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     ("en", "/guides/football-trivia-mistakes/", "", "", False),
                 ),
             },
+            {
+                "name": "europa_league_hub_en_to_es_and_back",
+                "start": "/leagues/europa-league/?ref=1#hub",
+                "steps": (
+                    ("es", "/es/ligas/europa-league/", "?ref=1", "#hub", False),
+                    ("en", "/leagues/europa-league/", "?ref=1", "#hub", False),
+                ),
+            },
+            {
+                "name": "ballon_dor_hub_en_to_es_and_back",
+                "start": "/awards/ballon-dor/?ref=1",
+                "steps": (
+                    ("es", "/es/premios/balon-de-oro/", "?ref=1", "", False),
+                    ("en", "/awards/ballon-dor/", "?ref=1", "", False),
+                ),
+            },
+            {
+                "name": "clubs_directory_en_to_es_and_back",
+                "start": "/clubs/",
+                "steps": (
+                    ("es", "/es/clubes/", "", "", False),
+                    ("en", "/clubs/", "", "", False),
+                ),
+            },
+            {
+                "name": "new_club_hub_en_to_es_and_back",
+                "start": "/clubs/sporting-cp/?ref=1",
+                "steps": (
+                    ("es", "/es/clubes/sporting-cp/", "?ref=1", "", False),
+                    ("en", "/clubs/sporting-cp/", "?ref=1", "", False),
+                ),
+            },
+            {
+                "name": "new_club_hub_es_to_en_and_back",
+                "start": "/es/clubes/flamengo/#top",
+                "steps": (
+                    ("en", "/clubs/flamengo/", "", "#top", False),
+                    ("es", "/es/clubes/flamengo/", "", "#top", False),
+                ),
+            },
         )
 
         for case in transitions:
@@ -1000,6 +1040,83 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             self.assertIn("challenged you", banner_text)
 
                 guard.assert_no_errors(case["name"])
+
+    def test_clubs_directory_renders_all_40_club_links_en_and_es(self):
+        """/clubs/ and /es/clubes/ render all 40 club hub links with valid localized href prefixes."""
+        cases = (
+            ("en", "/clubs/", "/clubs/", re.compile(r"^/clubs/([a-z0-9-]+)/$")),
+            ("es", "/es/clubes/", "/es/clubes/", re.compile(r"^/es/clubes/([a-z0-9-]+)/$")),
+        )
+        slugs_by_lang: dict[str, set[str]] = {}
+
+        for lang, route, expected_prefix, href_re in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page()
+                resp = page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self.assertIsNotNone(resp, f"{route}: navigation response was None")
+                self.assertEqual(resp.status, 200, f"{route}: expected HTTP 200, got {resp.status}")
+                self.assertEqual(
+                    page.evaluate("() => document.documentElement.lang"),
+                    lang,
+                    f"{route}: expected <html lang='{lang}'>",
+                )
+
+                cards = page.evaluate(
+                    """() => Array.from(
+                        document.querySelectorAll('main section.grid a.glass-card')
+                    ).map((a) => ({
+                        href: a.getAttribute('href') || '',
+                        title: (a.querySelector('h2')?.textContent || '').trim(),
+                        text: (a.textContent || '').trim(),
+                    }))"""
+                )
+                self.assertEqual(
+                    len(cards),
+                    40,
+                    f"{route}: expected 40 club hub links, found {len(cards)}",
+                )
+
+                slugs: list[str] = []
+                for card in cards:
+                    href = card["href"]
+                    self.assertTrue(
+                        href.startswith(expected_prefix),
+                        f"{route}: club link {href!r} must start with {expected_prefix!r}",
+                    )
+                    match = href_re.match(href)
+                    self.assertIsNotNone(
+                        match,
+                        f"{route}: club link {href!r} does not match {href_re.pattern}",
+                    )
+                    self.assertTrue(
+                        card["title"],
+                        f"{route}: club link {href!r} is missing an <h2> title",
+                    )
+                    self.assertNotIn(
+                        "<",
+                        card["text"],
+                        f"{route}: club link {href!r} contains broken markup in text: {card['text']!r}",
+                    )
+                    self.assertNotIn(
+                        ">",
+                        card["text"],
+                        f"{route}: club link {href!r} contains broken markup in text: {card['text']!r}",
+                    )
+                    slugs.append(match.group(1))
+
+                self.assertEqual(
+                    len(set(slugs)),
+                    40,
+                    f"{route}: expected 40 unique club slugs, found {len(set(slugs))}",
+                )
+                slugs_by_lang[lang] = set(slugs)
+                guard.assert_no_errors(f"clubs directory {route}")
+
+        self.assertEqual(
+            slugs_by_lang["en"],
+            slugs_by_lang["es"],
+            "EN /clubs/ and ES /es/clubes/ must expose identical 40 club slug sets",
+        )
 
     def test_lobby_stats_modal_lazy_load_and_mobile_drilldown_en_and_es(self):
         """Lobby #lobby-stats-btn lazy-loads stats chunk, drills into a game, and restores focus on mobile."""

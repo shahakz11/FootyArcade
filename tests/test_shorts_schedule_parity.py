@@ -673,7 +673,7 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
             )
 
     def test_night_this_and_that_cron_runs_after_utc_deploy(self):
-        """Playmaker 6 (Night This & That) is scheduled at 00:30 UTC, after the 00:02 UTC deploy."""
+        """Playmaker 6 (This & That) is scheduled at 09:00 UTC in peak 06-11_utc, after the 00:00 UTC deploy."""
         from scripts.setup_cronjob_org import JOB_SPECS
 
         tat_en_jobs = [
@@ -685,11 +685,11 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual(len(tat_en_jobs), 1)
         job = tat_en_jobs[0]
-        self.assertEqual(job["utc_hour"], 0)
-        self.assertEqual(job["utc_minute"], 30)
-        self.assertEqual(job["schedule"]["hours"], [0])
-        self.assertEqual(job["schedule"]["minutes"], [30])
-        self.assertIn("00:30 UTC", job["cron_display"])
+        self.assertEqual(job["utc_hour"], 9)
+        self.assertEqual(job["utc_minute"], 0)
+        self.assertEqual(job["schedule"]["hours"], [9])
+        self.assertEqual(job["schedule"]["minutes"], [0])
+        self.assertIn("09:00 UTC", job["cron_display"])
 
     async def test_this_and_that_captions_use_chrono_pnum_while_loader_and_renderer_use_content_id(
         self,
@@ -1022,14 +1022,28 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
         self.assertEqual(
             expected_map,
             {
-                "30 0 * * *": ("this_and_that", "en"),
-                "0 3 * * *": ("linem_up", "en"),
                 "0 7 * * *": ("career_flight", "en"),
+                "0 9 * * *": ("this_and_that", "en"),
+                "0 11 * * *": ("linem_up", "en"),
                 "0 14 * * *": ("played_with", "en"),
                 "0 17 * * *": ("short", "en"),
             },
         )
         self.assertFalse(any(lang == "es" for _, lang in expected_map.values()))
+
+        # Zero slots in 00-05_utc and >= 45 minutes between every adjacent pair
+        slot_minutes = sorted(
+            int(cron_expr.split()[1]) * 60 + int(cron_expr.split()[0]) for cron_expr in expected_map
+        )
+        self.assertTrue(
+            all(m >= 6 * 60 for m in slot_minutes), f"Found 00-05_utc slot: {expected_map}"
+        )
+        for idx in range(len(slot_minutes)):
+            curr_min = slot_minutes[idx]
+            next_min = (
+                slot_minutes[idx + 1] if idx + 1 < len(slot_minutes) else slot_minutes[0] + 1440
+            )
+            self.assertGreaterEqual(next_min - curr_min, 45)
 
         workflow_crons = self._extract_workflow_crons(self.workflow_text)
         self.assertEqual(len(workflow_crons), len(set(workflow_crons)), "Duplicate cron entries")
@@ -1076,8 +1090,9 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
                 self.assertNotIn("lang", outputs)
                 self.assertEqual(outputs["dry_run"], "false")
                 self.assertEqual(outputs["game"], "")
+                self.assertEqual(outputs["trigger_source"], "schedule")
 
-            # Manual workflow_dispatch with dry_run=true
+            # Manual workflow_dispatch with dry_run=true defaults trigger_source to manual
             gh_out_dispatch = os.path.join(tmpdir, "out_dispatch.txt")
             proc_dispatch = subprocess.run(
                 ["bash", "-c", run_script],
@@ -1103,6 +1118,30 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
             self.assertNotIn("lang", dispatch_outputs)
             self.assertEqual(dispatch_outputs["dry_run"], "true")
             self.assertEqual(dispatch_outputs["fast"], "true")
+            self.assertEqual(dispatch_outputs["trigger_source"], "manual")
+
+            # Automated cron-job.org workflow_dispatch preserves trigger_source=cronjob_org
+            gh_out_cron = os.path.join(tmpdir, "out_cron.txt")
+            proc_cron = subprocess.run(
+                ["bash", "-c", run_script],
+                cwd=BASE_DIR,
+                env={
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "EVENT_NAME": "workflow_dispatch",
+                    "INPUT_MODE": "short",
+                    "INPUT_TRIGGER_SOURCE": "cronjob_org",
+                    "GITHUB_OUTPUT": gh_out_cron,
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_cron.returncode, 0, proc_cron.stderr)
+            with open(gh_out_cron, encoding="utf-8") as f:
+                cron_outputs = dict(
+                    line.split("=", 1) for line in f.read().splitlines() if "=" in line
+                )
+            self.assertEqual(cron_outputs["mode"], "short")
+            self.assertEqual(cron_outputs["trigger_source"], "cronjob_org")
 
             # Unknown schedule fails fast
             gh_out_bad = os.path.join(tmpdir, "out_bad.txt")

@@ -1157,6 +1157,12 @@ export function getOpenChallengeSyncState(challengeId) {
   return { status: 'idle', participantId, pendingEntry: null, errorCode: '' };
 }
 
+export function getOpenChallengePlayerName(challengeId) {
+  const id = normalizeOpenChallengeId(challengeId);
+  const joined = id ? _readJoinedOpenChallenge(id) : null;
+  return sanitizeChallengeName(joined?.playerName || getChallengeName() || '');
+}
+
 export function hasSubmittedOpenChallenge(challengeId) {
   const id = normalizeOpenChallengeId(challengeId);
   if (!id) return false;
@@ -1220,7 +1226,13 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {})
   const playerName = sanitizeChallengeName(
     rawEntry?.playerName || rawEntry?.name || joined?.playerName || getChallengeName()
   );
-  if (!playerName) return { status: 'error', message: 'Player name is required' };
+  if (!playerName) {
+    return {
+      status: 'error',
+      errorCode: 'missing_player_name',
+      message: 'Player name is required',
+    };
+  }
 
   const entry = _normalizeEntryPayload(rawEntry, playerName, participantId);
   if (!entry) return { status: 'error', message: 'Invalid score payload' };
@@ -1622,7 +1634,7 @@ function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName) {
   return `${base} · ${_ocT('oc_created_by', `Created by ${creatorName}`, `Creado por ${creatorName}`, { name: creatorName })}`;
 }
 
-function _readValidatedOcName(input, errEl) {
+function _readValidatedOcName(input, errEl, errorId = 'fa-oc-form-error') {
   const cleaned = sanitizeChallengeName(input?.value || '');
   if (!cleaned) {
     if (errEl) {
@@ -1633,11 +1645,11 @@ function _readValidatedOcName(input, errEl) {
       );
       errEl.classList?.remove('hidden');
     }
-    setFieldInvalid(input, 'fa-oc-form-error', true);
+    setFieldInvalid(input, errorId, true);
     input?.focus?.();
     return '';
   }
-  setFieldInvalid(input, 'fa-oc-form-error', false);
+  setFieldInvalid(input, errorId, false);
   if (errEl) {
     errEl.textContent = '';
     errEl.classList?.add('hidden');
@@ -1645,16 +1657,24 @@ function _readValidatedOcName(input, errEl) {
   return cleaned;
 }
 
-function _bindOcNameInputValidation(input, errEl) {
+function _bindOcNameInputValidation(input, errEl, errorId = 'fa-oc-form-error') {
   input?.addEventListener?.('input', () => {
     if (sanitizeChallengeName(input.value || '')) {
-      setFieldInvalid(input, 'fa-oc-form-error', false);
+      setFieldInvalid(input, errorId, false);
       if (errEl) {
         errEl.textContent = '';
         errEl.classList?.add('hidden');
       }
     }
   });
+}
+
+export function validateOpenChallengeName(input, errEl, errorId = 'fa-oc-form-error') {
+  return _readValidatedOcName(input, errEl, errorId);
+}
+
+export function bindOpenChallengeNameInput(input, errEl, errorId = 'fa-oc-form-error') {
+  return _bindOcNameInputValidation(input, errEl, errorId);
 }
 
 function _renderOcNameFields(inputId) {
@@ -1758,7 +1778,7 @@ function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry, 
   }
 }
 
-function _renderJoinView(card, challenge) {
+function _renderJoinView(card, challenge, opts = {}) {
   const isEs = isSpanishLocale();
   const title = _ocT('oc_join_heading', 'Join Open Challenge', 'Unirse al Reto Abierto');
   const sub = _resolvePuzzleSubtitle(challenge.gameId, challenge.puzzleNum, challenge.creatorName);
@@ -1824,13 +1844,17 @@ function _renderJoinView(card, challenge) {
       if (!cleaned) return;
       setChallengeName(cleaned);
       const participantId = getOpenChallengeParticipantId();
-      _writeJoinedOpenChallenge(challenge.id, {
-        participantId,
-        playerName: cleaned,
-        isCreator: _isOpenChallengeCreator(challenge, participantId),
-        submitted: false,
-        joinedAt: new Date().toISOString(),
-      });
+      const existingJoined = _readJoinedOpenChallenge(challenge.id);
+      const alreadySubmitted = hasSubmittedOpenChallenge(challenge.id);
+      if (!alreadySubmitted) {
+        _writeJoinedOpenChallenge(challenge.id, {
+          participantId,
+          playerName: cleaned,
+          isCreator: _isOpenChallengeCreator(challenge, participantId),
+          submitted: false,
+          joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
+        });
+      }
       _setScopeOpenChallengeId(
         challenge.gameId,
         challenge.puzzleNum,
@@ -1839,9 +1863,16 @@ function _renderJoinView(card, challenge) {
       );
       runtimeState.activeOpenChallenge = challenge;
 
-      const hasCompletedGame = Boolean(
-        runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
-      );
+      const entrySource =
+        opts.pendingEntry && opts.pendingEntry.score !== undefined
+          ? opts.pendingEntry
+          : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+              runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
+            ? runtimeState.pendingOpenChallengeEntry.entry
+            : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
+              ? runtimeState.lastEndGameOpts
+              : null;
+      const hasCompletedGame = Boolean(entrySource);
       trackEvent('open_challenge_joined', {
         gameId: challenge.gameId,
         puzzleNum: challenge.puzzleNum,
@@ -1850,22 +1881,50 @@ function _renderJoinView(card, challenge) {
       });
 
       // If this device already completed the puzzle before joining, submit immediately and show dashboard
-      if (hasCompletedGame) {
+      if (hasCompletedGame && !alreadySubmitted) {
+        const submitBtn = _ocQ(card, 'fa-oc-join-submit-btn');
+        if (submitBtn) submitBtn.disabled = true;
         const subRes = await submitOpenChallengeEntry(
           challenge.id,
-          Object.assign({}, runtimeState.lastEndGameOpts, { playerName: cleaned })
+          Object.assign({}, entrySource, { playerName: cleaned })
         );
-        if (subRes?.synced === false || subRes?.localFallback) {
+        if (subRes?.status === 'success' || subRes?.status === 'pending_sync' || subRes?.terminal) {
+          if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+            runtimeState.pendingOpenChallengeEntry = null;
+          }
+        }
+        if (
+          subRes?.status === 'pending_sync' ||
+          subRes?.synced === false ||
+          subRes?.localFallback
+        ) {
           toast(_ocSubmitUnsyncedMsg(), 'error');
         }
         const updated = subRes?.challenge || challenge;
         renderOpenChallengeBanner(updated);
+        if (window.FootyUI?._challengeApi) {
+          runtimeState.refreshModalChallengeCards?.(window.FootyUI._challengeApi, {
+            skipAutoSubmit: true,
+          });
+        }
         _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
         _focusOpenChallengeView('#fa-oc-copy-btn');
         return;
       }
 
       renderOpenChallengeBanner(challenge);
+      if (window.FootyUI?._challengeApi) {
+        runtimeState.refreshModalChallengeCards?.(window.FootyUI._challengeApi, {
+          skipAutoSubmit: alreadySubmitted,
+        });
+      }
+      if (alreadySubmitted) {
+        _renderDashboardView(card, runtimeState.activeOpenChallenge || challenge, {
+          shareSurface: 'oc_join_submit',
+        });
+        _focusOpenChallengeView('#fa-oc-copy-btn');
+        return;
+      }
       closeOpenChallengeModal();
     };
   }
@@ -2421,8 +2480,15 @@ export function openOpenChallengeModal(opts = {}) {
     mode = active ? 'dashboard' : 'create';
   }
 
+  const pendingEntry =
+    opts.pendingEntry && opts.pendingEntry.score !== undefined
+      ? opts.pendingEntry
+      : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+        ? runtimeState.pendingOpenChallengeEntry.entry
+        : null;
+
   if (mode === 'join' && active) {
-    _renderJoinView(card, active);
+    _renderJoinView(card, active, { pendingEntry });
   } else if (mode === 'dashboard' && active) {
     _renderDashboardView(card, active, {
       returning: Boolean(opts.returning),

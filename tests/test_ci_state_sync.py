@@ -863,6 +863,20 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("scripts/ci_state_sync.py record-slot", content)
         self.assertIn("steps.slot-guard.outputs.skip != 'true'", content)
 
+        # trigger_source choice input and resolve-slot export
+        self.assertIn("trigger_source:", content)
+        self.assertIn("- cronjob_org", content)
+        resolve_block = content[resolve_slot_idx:restore_state_idx]
+        self.assertIn(
+            "INPUT_TRIGGER_SOURCE: ${{ github.event.inputs.trigger_source }}", resolve_block
+        )
+        self.assertIn('echo "trigger_source=${RESOLVED_TRIGGER_SOURCE}"', resolve_block)
+
+        # slot-guard passes INPUT_GAME via --game
+        slot_guard_block = content[slot_guard_idx:ffmpeg_idx]
+        self.assertIn("INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}", slot_guard_block)
+        self.assertIn('--game "$INPUT_GAME"', slot_guard_block)
+
         # Heavy setup steps must be gated on slot-guard skip != 'true'
         for step_name in (
             "Set up FFmpeg",
@@ -903,6 +917,8 @@ class TestWorkflowWiring(unittest.TestCase):
             "steps.publish-shorts.outcome != 'skipped'",
             record_block,
         )
+        self.assertIn("INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}", record_block)
+        self.assertIn('--game "$INPUT_GAME"', record_block)
         self.assertIn("--outcome-json", record_block)
 
         # Tail state/secret sync steps skip duplicate runs via always() && skip != 'true'
@@ -1597,6 +1613,145 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
         self.assertEqual(pw["platforms"]["youtube"]["status"], "completed")
         self.assertEqual(pw["platforms"]["instagram"]["status"], "completed")
         self.assertEqual(pw["platforms"]["tiktok"]["status"], "completed")
+
+    def test_format_slot_key_normalizes_optional_game_override(self):
+        self.assertEqual(
+            state_sync._format_slot_key("2026-12-26", "short", "en"),
+            "2026-12-26|short|en",
+        )
+        self.assertEqual(
+            state_sync._format_slot_key("2026-12-26", "short", "en", None),
+            "2026-12-26|short|en",
+        )
+        self.assertEqual(
+            state_sync._format_slot_key("2026-12-26", "short", "en", ""),
+            "2026-12-26|short|en",
+        )
+        self.assertEqual(
+            state_sync._format_slot_key("2026-12-26", "short", "en", "   "),
+            "2026-12-26|short|en",
+        )
+        self.assertEqual(
+            state_sync._format_slot_key("2026-12-26", "short", "en", " Top_Transfers "),
+            "2026-12-26|short|en|top_transfers",
+        )
+
+    def test_game_override_slot_is_isolated_from_scheduled_slot_and_cli_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            gh_out_sched = os.path.join(tmpdir, "gh_out_sched.txt")
+            gh_out_override = os.path.join(tmpdir, "gh_out_override.txt")
+            outcome_path = os.path.join(tmpdir, "outcome.json")
+            with open(outcome_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "short",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "platforms": {
+                            "youtube": {"status": "completed"},
+                            "instagram": {"status": "completed"},
+                            "tiktok": {"status": "completed"},
+                        },
+                    },
+                    f,
+                )
+
+            # 1. Manual override with game=top_transfers records 4-part key with game field
+            rc_rec = state_sync.main(
+                [
+                    "record-slot",
+                    "--mode",
+                    "short",
+                    "--lang",
+                    "en",
+                    "--game",
+                    "top_transfers",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--run-id",
+                    "7001",
+                    "--event-name",
+                    "workflow_dispatch",
+                    "--outcome-json",
+                    outcome_path,
+                    "--private-dir",
+                    priv_dir,
+                ]
+            )
+            self.assertEqual(rc_rec, 0)
+
+            ledger = state_sync._load_slot_ledger(priv_dir)
+            self.assertIn("2026-12-26|short|en|top_transfers", ledger)
+            self.assertNotIn("2026-12-26|short|en", ledger)
+            self.assertEqual(
+                ledger["2026-12-26|short|en|top_transfers"]["game"],
+                "top_transfers",
+            )
+
+            # 2. Scheduled run (empty/whitespace game) must NOT be skipped
+            rc_sched = state_sync.main(
+                [
+                    "check-slot",
+                    "--mode",
+                    "short",
+                    "--lang",
+                    "en",
+                    "--game",
+                    "   ",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--private-dir",
+                    priv_dir,
+                    "--github-output",
+                    gh_out_sched,
+                ]
+            )
+            self.assertEqual(rc_sched, 0)
+            with open(gh_out_sched, encoding="utf-8") as f:
+                sched_out = f.read()
+            self.assertIn("skip=false\n", sched_out)
+            self.assertIn("slot_key=2026-12-26|short|en\n", sched_out)
+
+            # 3. Duplicate manual run with same game=top_transfers IS skipped
+            rc_dup = state_sync.main(
+                [
+                    "check-slot",
+                    "--mode",
+                    "short",
+                    "--lang",
+                    "en",
+                    "--game",
+                    "top_transfers",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--private-dir",
+                    priv_dir,
+                    "--github-output",
+                    gh_out_override,
+                ]
+            )
+            self.assertEqual(rc_dup, 0)
+            with open(gh_out_override, encoding="utf-8") as f:
+                override_out = f.read()
+            self.assertIn("skip=true\n", override_out)
+            self.assertIn("slot_key=2026-12-26|short|en|top_transfers\n", override_out)
+
+            # 4. Recording scheduled slot without game writes 3-part key and omits 'game'
+            sched_entry = state_sync.record_slot_completion(
+                mode="short",
+                lang="en",
+                game="  ",
+                utc_date="2026-12-26",
+                run_id="7002",
+                event_name="schedule",
+                private_dir=priv_dir,
+            )
+            self.assertNotIn("game", sched_entry)
+            ledger_after = state_sync._load_slot_ledger(priv_dir)
+            self.assertIn("2026-12-26|short|en", ledger_after)
+            self.assertIn("2026-12-26|short|en|top_transfers", ledger_after)
 
 
 if __name__ == "__main__":
