@@ -14,6 +14,8 @@ on:
       - 'daily_*_games.csv'
       - 'data/approved_override_ledger.json'
       - 'data/player_career_stats_summary.json'
+      - 'games/league-packs/**'
+      - 'games/pools/**'
 
 permissions:
   contents: read
@@ -64,17 +66,17 @@ jobs:
             --defer-mark-applied \
             --applied-manifest /tmp/applied_reviews.json
 
-      - name: Check for tracked daily CSV or override ledger changes
+      - name: Check for tracked daily CSV, league pack, or override ledger changes
         id: changes
         run: |
-          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json)"
+          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/)"
           if [ -n "$CHANGED" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
-            echo "Detected daily CSV or override ledger updates:"
+            echo "Detected daily CSV, league pack, or override ledger updates:"
             echo "$CHANGED"
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
-            echo "No daily CSV or override ledger changes detected."
+            echo "No daily CSV, league pack, or override ledger changes detected."
           fi
 
       - name: Stamp Applied Date for already-present overrides or reviews (no git diff)
@@ -113,8 +115,8 @@ jobs:
       - name: Prepare override PR body and clean non-override files
         if: steps.changes.outputs.has_changes == 'true'
         run: |
-          # Keep the PR focused solely on the updated daily_*_games.csv and override ledger files
-          git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true
+          # Keep the PR focused solely on updated daily CSVs, league packs, shared pools, and override ledger files
+          git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true
 
           python3 - <<'PY'
           import json
@@ -178,7 +180,7 @@ jobs:
         uses: ./.github/actions/sync-automation-pr
         with:
           branch: chore/sync-approved-overrides
-          add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'
+          add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'
           commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'
           pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'
           pr-body-file: /tmp/override_pr_body.md
