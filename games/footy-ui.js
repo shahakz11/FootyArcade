@@ -19989,8 +19989,8 @@
     const pendingEntry =
       opts.pendingEntry && opts.pendingEntry.score !== undefined
         ? opts.pendingEntry
-        : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
-          ? runtimeState.pendingOpenChallengeEntry.entry
+        : active?.id && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+          ? runtimeState.pendingOpenChallengeEntry.entry || null
           : null;
 
     if (mode === 'join' && active) {
