@@ -14,6 +14,7 @@ import {
   isClubMatch,
   isNationalityMatch,
   isPlayerMatch,
+  resolveBoardAwarePlayer,
   dedupePlayers,
 } from './normalization.js';
 import { FootyCatalog } from './catalog.js';
@@ -274,6 +275,7 @@ function initFootyUIRuntime(global) {
       isClubMatch,
       isNationalityMatch,
       isPlayerMatch,
+      resolveBoardAwarePlayer,
       dedupePlayers,
       initPWAInstall,
       showIOSInstallSheet,
