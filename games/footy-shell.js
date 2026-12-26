@@ -399,7 +399,7 @@
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
     return n;
   }
@@ -8041,45 +8041,33 @@
   function _renderShareControlsHtml(snapshot, lang, surface, opts = {}) {
     const showInvite = opts.includeInvite !== false;
     const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
-    const shareRankAria = _t(
-      'lb_share_rank_aria',
-      'Share or copy your leaderboard rank',
-      'Compartir o copiar tu puesto en la clasificación',
-      null,
-      lang
-    );
     const waAria = _t(
       'lb_share_wa_aria',
-      'Share your rank on WhatsApp',
-      'Compartir tu puesto por WhatsApp',
+      'WhatsApp: Share your rank',
+      'WhatsApp: Compartir tu puesto',
       null,
       lang
     );
     const pngLabel = _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang);
-    const pngAria = _t(
+    const pngDesc = _t(
       'lb_share_png_aria',
-      'Download or share 1080x1080 rank PNG card',
-      'Descargar o compartir tarjeta PNG 1080x1080 de tu puesto',
+      'Download or share 1080x1080 rank image',
+      'Descargar o compartir imagen 1080x1080 de tu puesto',
       null,
       lang
     );
+    const pngDescId = `fa-lb-png-desc-${escapeStatsHtml(surface)}`;
     const inviteLabel = _t('lb_invite_friends', 'Invite Friends', 'Invitar Amigos', null, lang);
-    const inviteAria = _t(
-      'lb_invite_friends_aria',
-      'Copy or share Playmaker invite link for friends',
-      'Copiar o compartir enlace de invitación a Playmaker',
-      null,
-      lang
-    );
 
     const rankBtns = snapshot?.me
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(shareRankAria)}">${escapeStatsHtml(shareRankLabel)}</button>` +
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(shareRankLabel)}</button>` +
         `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--wa" data-lb-action="share-wa" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(waAria)}">WhatsApp</button>` +
-        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(pngAria)}">${escapeStatsHtml(pngLabel)}</button>`
+        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-describedby="${pngDescId}">${escapeStatsHtml(pngLabel)}</button>` +
+        `<span id="${pngDescId}" class="fa-sr-only">${escapeStatsHtml(pngDesc)}</span>`
       : '';
 
     const inviteBtn = showInvite
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(inviteLabel)}</button>`
       : '';
 
     if (!rankBtns && !inviteBtn) return '';
@@ -9284,6 +9272,18 @@
     return Promise.resolve(_state.snapshots[key]);
   }
 
+  function _setHidden(el, hidden) {
+    if (!el) return;
+    const shouldHide = Boolean(hidden);
+    el.classList?.toggle?.('hidden', shouldHide);
+    el.hidden = shouldHide;
+    if (shouldHide) {
+      el.setAttribute?.('hidden', '');
+    } else {
+      el.removeAttribute?.('hidden');
+    }
+  }
+
   function _ensureFullModalEl(lang) {
     let modal = $id('fa-daily-leaderboard-modal');
     if (modal) return modal;
@@ -9324,7 +9324,7 @@
       `<button type="button" id="fa-lb-jump-me-btn" class="fa-lb-jump-btn hidden"></button>` +
       `</div>` +
       `</div>` +
-      `<div id="fa-lb-invite-bar" class="fa-lb-invite-bar hidden"></div>` +
+      `<div id="fa-lb-invite-bar" class="fa-lb-invite-bar hidden" hidden></div>` +
       `<form id="fa-lb-nickname-form" class="fa-lb-nick-form" novalidate>` +
       `<label for="fa-lb-nickname-input" id="fa-lb-nickname-label" class="fa-lb-nick-label"></label>` +
       `<div class="fa-lb-nick-row"><input type="text" id="fa-lb-nickname-input" class="fa-lb-nick-input" maxlength="16" autocomplete="nickname" /><button type="submit" id="fa-lb-nickname-submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm"></button></div>` +
@@ -9333,9 +9333,13 @@
       `<div id="fa-lb-modal-tabpanel" class="fa-lb-modal-tabpanel" role="tabpanel" aria-labelledby="fa-lb-modal-tab-daily">` +
       `<div id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region" aria-label="${escapeStatsHtml(standingsRegionAria)}"></div>` +
       `</div>` +
-      `<div id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden"></div>` +
+      `<div id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden" hidden></div>` +
       `</div>`;
     document.body?.appendChild?.(modal);
+    _setHidden($id('fa-lb-modal-toolbar'), false);
+    _setHidden($id('fa-lb-invite-bar'), true);
+    _setHidden($id('fa-lb-nickname-form'), false);
+    _setHidden($id('fa-lb-modal-footer'), true);
 
     const selectModalPeriod = (nextPeriod) => {
       if (_state.period !== nextPeriod) {
@@ -10349,24 +10353,24 @@
       modalScopeBar.innerHTML = _renderScopePillsHtml(lang, true);
     }
 
-    if (toolbar) toolbar.classList.toggle('hidden', !isStandings);
+    _setHidden(toolbar, !isStandings);
     if (inviteBar) {
       if (isStandings && isPrivate && activeLeague) {
-        inviteBar.classList.remove('hidden');
+        _setHidden(inviteBar, false);
         inviteBar.innerHTML = _renderInviteBarHtml(
           activeLeague.code,
           snapshot?.league?.name || activeLeague.name,
           lang
         );
       } else {
-        inviteBar.classList.add('hidden');
+        _setHidden(inviteBar, true);
         inviteBar.innerHTML = '';
       }
     }
     if (nickForm) {
       // Keep nickname form visible on Global standings (preserves existing UX & E2E tests),
       // and hide during private league standings (matching mockup) or create/join views.
-      nickForm.classList.toggle('hidden', !isStandings || isPrivate);
+      _setHidden(nickForm, !isStandings || isPrivate);
     }
 
     if (heading) {
@@ -10620,9 +10624,9 @@
 
     if (footerEl) {
       if (!isStandings || (isPrivate && !snapshot?.me)) {
-        footerEl.classList.add('hidden');
+        _setHidden(footerEl, true);
       } else {
-        footerEl.classList.remove('hidden');
+        _setHidden(footerEl, false);
         if (snapshot?.me) {
           const me = snapshot.me;
           const youLabel = _t(
@@ -13318,6 +13322,10 @@
     const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
     const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
     const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+    const importFileAriaLbl = _tKey(
+      'backup_import_file_aria',
+      isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
+    );
     const pastePlaceholder = _tKey(
       'backup_paste_placeholder',
       isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
@@ -13390,7 +13398,7 @@
       `<div class="fa-reminder-actions fa-backup-restore-actions">` +
       `<button type="button" id="fa-backup-restore-btn" class="fa-reminder-btn fa-reminder-btn--primary"><span>${esc(restoreBtnLbl)}</span></button>` +
       `<button type="button" id="fa-backup-import-file-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_UPLOAD, 15, 'shrink-0')}<span>${esc(importFileLbl)}</span></button>` +
-      `<input type="file" id="fa-backup-file-input" class="fa-sr-only" accept=".json,application/json" />` +
+      `<input type="file" id="fa-backup-file-input" hidden tabindex="-1" aria-hidden="true" aria-label="${esc(importFileAriaLbl)}" accept=".json,application/json" />` +
       `</div>` +
       `<p id="fa-backup-status" class="fa-backup-status hidden" role="status" aria-live="polite"></p>` +
       `</div></div></div>`;

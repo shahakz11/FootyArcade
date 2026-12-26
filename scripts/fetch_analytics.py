@@ -17,7 +17,7 @@ import argparse
 import urllib.request
 import urllib.parse
 import urllib.error
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from collections import defaultdict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -206,8 +206,9 @@ def analyze_youtube(force_reauth=False):
     print("\n--- YouTube Analytics API (v2) Reports ---")
     try:
         yt_analytics = googleapiclient.discovery.build("youtubeAnalytics", "v2", credentials=creds)
-        start_date = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d")
-        end_date = datetime.now().strftime("%Y-%m-%d")
+        now_utc = datetime.now(UTC)
+        start_date = (now_utc - timedelta(days=60)).strftime("%Y-%m-%d")
+        end_date = now_utc.strftime("%Y-%m-%d")
         report = (
             yt_analytics.reports()
             .query(

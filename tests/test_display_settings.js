@@ -93,26 +93,38 @@ function createHarness(pathname, opts = {}) {
       },
       set innerHTML(v) {
         el._innerHTML = String(v || '');
+        el._parsedChildren = [];
         // Register known interactive IDs created inside modal innerHTML for querySelector/getElementById
-        const idMatches = el._innerHTML.matchAll(/id="([^"]+)"/g);
-        for (const m of idMatches) {
-          const cid = m[1];
-          if (!elementsById.has(cid)) {
-            const sub = createEl('button', cid);
-            sub.parentNode = el;
-            // Sync initial aria-checked if present
-            const checkedRe = new RegExp(`id="${cid}"[^>]*aria-checked="(true|false)"`);
-            const cm = el._innerHTML.match(checkedRe);
-            if (cm) sub.setAttribute('aria-checked', cm[1]);
-            const roleRe = new RegExp(`id="${cid}"[^>]*role="([^"]+)"`);
-            const rm = el._innerHTML.match(roleRe);
-            if (rm) sub.setAttribute('role', rm[1]);
+        const tagMatches = el._innerHTML.matchAll(
+          /<([a-zA-Z][a-zA-Z0-9-]*)([^>]*\bid="([^"]+)"[^>]*)>/g
+        );
+        for (const m of tagMatches) {
+          const tag = m[1];
+          const rawAttrs = m[2];
+          const cid = m[3];
+          const sub = elementsById.has(cid) ? elementsById.get(cid) : createEl(tag, cid);
+          sub.tagName = String(tag || 'DIV').toUpperCase();
+          sub.parentNode = el;
+          const syncAttr = (name) => {
+            const am = rawAttrs.match(new RegExp(`\\b${name}="([^"]*)"`));
+            if (am) sub.setAttribute(name, am[1]);
+            else sub.removeAttribute(name);
+          };
+          syncAttr('aria-checked');
+          syncAttr('role');
+          syncAttr('tabindex');
+          syncAttr('aria-hidden');
+          syncAttr('aria-label');
+          syncAttr('type');
+          syncAttr('href');
+          const classMatch = rawAttrs.match(/\bclass="([^"]*)"/);
+          sub.className = classMatch ? classMatch[1] : '';
+          if (/(?:^|\s)hidden(?:\s|\/|$|=)/.test(rawAttrs)) {
+            sub.setAttribute('hidden', '');
           } else {
-            const existing = elementsById.get(cid);
-            const checkedRe = new RegExp(`id="${cid}"[^>]*aria-checked="(true|false)"`);
-            const cm = el._innerHTML.match(checkedRe);
-            if (cm) existing.setAttribute('aria-checked', cm[1]);
+            sub.removeAttribute('hidden');
           }
+          el._parsedChildren.push(sub);
         }
       },
       get textContent() {
@@ -177,7 +189,17 @@ function createHarness(pathname, opts = {}) {
         }
         return null;
       },
-      querySelectorAll() {
+      querySelectorAll(sel) {
+        if (!sel || !el._parsedChildren?.length) return [];
+        const focusableTags = new Set(['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+        if (sel.includes('button:not([disabled])')) {
+          return el._parsedChildren.filter((c) => {
+            if (!focusableTags.has(c.tagName)) return false;
+            if (c.tagName === 'A' && !c.hasAttribute('href')) return false;
+            if (c.tagName === 'INPUT' && c.getAttribute('type') === 'hidden') return false;
+            return true;
+          });
+        }
         return [];
       },
       contains(target) {
@@ -193,7 +215,7 @@ function createHarness(pathname, opts = {}) {
   if (!opts.omitThemeColorMeta) {
     const themeColorMeta = createEl('meta');
     themeColorMeta.setAttribute('name', 'theme-color');
-    themeColorMeta.setAttribute('content', '#0e0e0e');
+    themeColorMeta.setAttribute('content', '#0f172a');
     head.appendChild(themeColorMeta);
   }
   const body = createEl('body', 'body');
@@ -472,6 +494,77 @@ test('opens #fa-settings-modal, toggles Dark Theme and High Contrast, persists, 
   assert.strictEqual(h.document.activeElement, trigger, 'Focus should return to #fa-settings-btn');
 });
 
+test('hides and labels #fa-backup-file-input in EN and ES and excludes it from FootyDialog focus order', () => {
+  const cases = [
+    {
+      path: '/games/top_transfers.html',
+      pageType: 'game',
+      expectedAriaLabel: 'Import JSON backup file',
+    },
+    {
+      path: '/es/games/top_transfers.html',
+      pageType: 'game',
+      expectedAriaLabel: 'Importar archivo JSON de copia de seguridad',
+    },
+  ];
+
+  for (const tc of cases) {
+    const h = createHarness(tc.path, { pageType: tc.pageType });
+    h.fireDOMContentLoaded();
+    h.document.getElementById('fa-settings-btn').click();
+
+    const modal = h.document.getElementById('fa-settings-modal');
+    const fileInput = h.document.getElementById('fa-backup-file-input');
+    const importBtn = h.document.getElementById('fa-backup-import-file-btn');
+
+    assert.ok(fileInput, `#fa-backup-file-input should exist on ${tc.path}`);
+    assert.ok(importBtn, `#fa-backup-import-file-btn should exist on ${tc.path}`);
+    assert.strictEqual(fileInput.hasAttribute('hidden'), true, 'file input must carry hidden');
+    assert.strictEqual(
+      fileInput.getAttribute('tabindex'),
+      '-1',
+      'file input must carry tabindex="-1"'
+    );
+    assert.strictEqual(
+      fileInput.getAttribute('aria-hidden'),
+      'true',
+      'file input must carry aria-hidden="true"'
+    );
+    assert.strictEqual(
+      fileInput.getAttribute('aria-label'),
+      tc.expectedAriaLabel,
+      `file input must carry localized aria-label on ${tc.path}`
+    );
+    assert.strictEqual(
+      fileInput.classList.contains('fa-sr-only'),
+      false,
+      'file input must not use .fa-sr-only'
+    );
+
+    const focusable = h.FootyUI.FootyDialog.getFocusableElements(modal);
+    const focusableIds = focusable.map((el) => el.id);
+    assert.ok(
+      focusableIds.includes('fa-backup-import-file-btn'),
+      'Import JSON button must remain in FootyDialog focusable elements'
+    );
+    assert.ok(
+      !focusableIds.includes('fa-backup-file-input'),
+      'Hidden file input must be excluded from FootyDialog focusable elements'
+    );
+
+    let fileClickCount = 0;
+    fileInput.addEventListener('click', () => {
+      fileClickCount += 1;
+    });
+    importBtn.click();
+    assert.strictEqual(
+      fileClickCount,
+      1,
+      'Clicking #fa-backup-import-file-btn must programmatically trigger #fa-backup-file-input'
+    );
+  }
+});
+
 test('falls back safely when localStorage is unavailable or corrupted', () => {
   const blocked = createHarness('/index.html', { pageType: 'lobby', throwStorage: true });
   blocked.fireDOMContentLoaded();
@@ -622,13 +715,13 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Light/Dark 
     '#f8fafc'
   );
 
-  // Saved dark mode -> #0e0e0e before first paint
+  // Saved dark mode -> #0f172a before first paint
   const darkHarness = createHarness('/games/top_transfers.html', {
     initialPrefs: JSON.stringify({ theme: 'dark', contrast: 'default' }),
   });
   assert.strictEqual(
     darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#0e0e0e'
+    '#0f172a'
   );
 
   // Creates <meta name="theme-color"> if not yet parsed in <head>
@@ -641,14 +734,14 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Light/Dark 
     '#f8fafc'
   );
 
-  // Live toggle in Display Settings updates #f8fafc -> #0e0e0e -> #f8fafc
+  // Live toggle in Display Settings updates #f8fafc -> #0f172a -> #f8fafc
   lightHarness.fireDOMContentLoaded();
   lightHarness.document.getElementById('fa-settings-btn').click();
   const darkSwitch = lightHarness.document.getElementById('fa-toggle-dark-theme');
   darkSwitch.click();
   assert.strictEqual(
     lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#0e0e0e'
+    '#0f172a'
   );
   darkSwitch.click();
   assert.strictEqual(
