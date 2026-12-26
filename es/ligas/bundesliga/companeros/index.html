@@ -53,21 +53,21 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=96" />
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=96" />
-<link rel="modulepreload" href="../../../../games/chunks/chunk-AGJYVP7T.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-NARMCHAI.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-R7XYZHYP.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=96"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=100" />
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=100" />
+<link rel="modulepreload" href="../../../../games/chunks/chunk-2FRWNAWK.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-2OSHKFRA.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-XNEPRUQ3.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=100"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=100"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=100"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=96",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=87fac836bc8a",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=100",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=87fac836bc8a",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -323,7 +323,7 @@ Nombra 10 Compañeros de la Estrella de Hoy
 </h2>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-xl mx-auto">
 <div
 class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -370,14 +370,14 @@ Dificultad: Más fácil → Más difícil
 Puntuación: <span id="current-score-num">0</span>/10
 </span>
 </div>
-<div id="round-progress-bar" class="grid grid-cols-10 gap-1.5" role="progressbar"
+<div id="round-progress-bar" class="grid grid-cols-10 gap-1.5 min-h-[8px]" role="progressbar"
 aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="Progreso de 10 rondas">
 </div>
 </div>
 </section>
 
 <section id="active-round-card"
-class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-6 shadow-2xl space-y-2 sm:space-y-5 relative z-30">
+class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-6 shadow-2xl space-y-2 sm:space-y-5 relative z-30 min-h-[460px] sm:min-h-[550px]">
 <div class="flex items-center justify-between gap-2">
 <span id="round-tier-badge"
 class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-wider">Ronda 1/10</span>
@@ -509,7 +509,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
                         Escaleras de 10 Compañeros Verificadas de la Bundesliga (Transfermarkt)
                     </h3>
-                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                    <div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">
                         <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
                             <thead class="border-b border-white/10">
                                 <tr>
@@ -671,7 +671,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Datos Rápidos · Bundesliga Compañeros
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
                     <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                         <tbody class="divide-y divide-white/5">
                             <tr>
@@ -1179,10 +1179,10 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=96"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=96"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=96"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=96"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=100"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=100"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=100"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=100"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Retratos de jugadores y partidos juntos basados en registros de Transfermarkt.";
@@ -1201,7 +1201,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=96"></script>
-<script defer src="../../../../games/engines/teammates.min.js?v=96"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=100"></script>
+<script defer src="../../../../games/engines/teammates.min.js?v=100"></script>
 </body>
 </html>

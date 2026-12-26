@@ -8,6 +8,7 @@
 
 @import './tokens-and-base.css';
 @import './lobby-and-bars.css';
+@import './daily-progress.css';
 @import './feedback-and-focus.css';
 @import './accessibility-and-reflow.css';
 @import './theme-overrides.css';

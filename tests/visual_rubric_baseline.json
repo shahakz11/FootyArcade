@@ -67,5 +67,8 @@
         "/games/passport_fc.html": 0
       }
     }
+  },
+  "cls": {
+    "max_cls": 0.1
   }
 }

@@ -56,19 +56,19 @@ content="Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Pred
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=96" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=96" />
-<link rel="modulepreload" href="../../games/chunks/chunk-AGJYVP7T.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-NARMCHAI.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-R7XYZHYP.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=96"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=100" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=100" />
+<link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-2OSHKFRA.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=100"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=100"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=100"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -202,7 +202,7 @@ Compara Estadísticas Verificadas en 10 Rondas
 </h2>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-2xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-2xl mx-auto">
 <div
 class="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -942,9 +942,9 @@ Ediciones por Liga · Más o Menos
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=96"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=96"></script>
-<script defer src="../../games/footy-permalink.min.js?v=96"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=100"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=100"></script>
+<script defer src="../../games/footy-permalink.min.js?v=100"></script>
 
 <script id="daily-game-data">
         const DAILY_MOREORLESS_GAME = {"game_day": 14, "total_rounds": 10, "chain": [{"player_id": 930571, "name": "Oscar Gloukh", "nationality": "Israel", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/930571-1754993380.png?lm=1", "stat_key": "club.appearances", "stat_value": 54, "flag": "🇮🇱"}, {"player_id": 131789, "name": "Roberto Firmino", "nationality": "Brazil", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/131789-1762261875.jpg?lm=1", "stat_key": "club.assists", "stat_value": 130, "flag": "🇧🇷"}, {"player_id": 371149, "name": "Evan Ndicka", "nationality": "Ivory Coast", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/371149-1757605149.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 345, "flag": "🇨🇮"}, {"player_id": 668547, "name": "Máximo Perrone", "nationality": "Argentina", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/668547-1681246573.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 129, "flag": "🇦🇷"}, {"player_id": 636688, "name": "Alejandro Balde", "nationality": "Spain", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/636688-1662836200.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 175, "flag": "🇪🇸"}, {"player_id": 56810, "name": "Adrien Silva", "nationality": "Portugal", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/56810-1445432802.jpg?lm=1", "stat_key": "club.goals", "stat_value": 57, "flag": "🇵🇹"}, {"player_id": 4673, "name": "Wesley Sneijder", "nationality": "Netherlands", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/4673-1473587409.jpeg?lm=1", "stat_key": "international.caps", "stat_value": 134, "flag": "🇳🇱"}, {"player_id": 505653, "name": "Fábio Silva", "nationality": "Portugal", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/505653-1766483527.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 232, "flag": "🇵🇹"}, {"player_id": 46104, "name": "Stevan Jovetić", "nationality": "Montenegro", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/46104-1762903681.png?lm=1", "stat_key": "overall.total_goals", "stat_value": 172, "flag": "🇲🇪"}, {"player_id": 357885, "name": "Pablo Fornals", "nationality": "Spain", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/357885-1773344365.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 468, "flag": "🇪🇸"}, {"player_id": 399776, "name": "Pau Torres", "nationality": "Spain", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/399776-1765899002.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 318, "disambiguation": "Villarreal", "flag": "🇪🇸"}]};
@@ -967,7 +967,7 @@ Ediciones por Liga · Más o Menos
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=96"></script>
-<script defer src="../../games/engines/more_or_less.min.js?v=96"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=100"></script>
+<script defer src="../../games/engines/more_or_less.min.js?v=100"></script>
 </body>
 </html>

@@ -231,6 +231,84 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 
+/* ── Open Challenge Trigger & Filter Chip Controls ────────── */
+.fa-filter-chip-oc {
+  gap: 6px;
+}
+.fa-oc-ico {
+  font-size: 15px;
+  line-height: 1;
+}
+.fa-oc-lobby-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.fa-filter-chip-oc.is-active,
+.fa-oc-lobby-btn {
+  color: var(--fa-partial-text);
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  background: rgba(var(--fa-partial-rgb), 0.14);
+}
+.fa-filter-chip-oc.is-active,
+.fa-oc-lobby-btn:hover,
+.fa-oc-lobby-btn.is-active,
+html[data-contrast='high'] .fa-oc-lobby-btn {
+  border-color: var(--fa-partial-text);
+}
+.fa-oc-lobby-btn {
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #fa-oc-lobby-btn {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+.fa-header-oc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Header Archive Navigation Status Dots ───────────────── */
+.fa-nav-status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+.fa-nav-status-dot--won {
+  background: #10b981;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+}
+.fa-nav-status-dot--partial {
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+.fa-nav-status-dot--loss {
+  background: #ef4444;
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+}
+.fa-nav-status-dot--in_progress {
+  background: #ffb95f;
+  box-shadow: 0 0 0 1px rgba(238, 152, 0, 0.45);
+}
+.fa-nav-status-dot--unplayed {
+  background: transparent;
+  border: 1.5px solid currentColor;
+  opacity: 0.55;
+}
+
 /* ── Puzzle badge in header ───────────────────────────────── */
 #puzzle-badge {
   font-family: monospace;
