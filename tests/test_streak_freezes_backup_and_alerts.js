@@ -25,8 +25,10 @@ const stripMod = (rel) =>
   fs
     .readFileSync(path.join(ROOT_DIR, rel), 'utf8')
     .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
+    .replace(/^\s*export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];\s*$/gm, '')
     .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
 const remindersCode = stripMod('src/footy-ui/js/reminders.js');
+const streakCoreCode = stripMod('src/footy-ui/js/streak-core.js');
 const arcadeStreakCode = stripMod('src/footy-ui/js/arcade-streak.js');
 const backupCode = stripMod('src/footy-ui/js/backup.js');
 
@@ -379,6 +381,7 @@ function createHarness(opts = {}) {
       const FootyAnnouncer = { announce: () => {} };
       const trackEvent = () => {};
       ${remindersCode}
+      ${streakCoreCode}
       ${arcadeStreakCode}
       ${backupCode}
       return {
@@ -907,6 +910,147 @@ test('renders Arcade Streak, freeze badge, and milestone celebrations at 3, 7, 1
   assert.ok(
     !hiddenBanner || hiddenBanner.classList.contains('hidden'),
     'Non-milestone day must hide milestone celebration banner'
+  );
+});
+
+// ────────────────────────────────────────────────────────
+// 7. Hardened repair guards: stale streak, freeze refund, and non-missed day badge suppression
+// ────────────────────────────────────────────────────────
+test('does not resurrect stale streak, refunds spent freeze on _d1 repair, and suppresses repaired badge on non-missed days', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const d2 = shift(today, -2);
+  const d16 = shift(today, -16);
+
+  // Bug 2: 16-day stale streak of 10 must not resurrect to 10 or 11
+  const hStale = createHarness({
+    pathname: '/archive/top_transfers_d1.html',
+    initialStore: {
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 10,
+        best: 10,
+        freezes: 0,
+        lastPlayedDate: d16,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const staleRes = hStale.FootyUI.recordYesterdayRepair(today);
+  assert.strictEqual(staleRes.repaired, true);
+  assert.strictEqual(staleRes.current, 1, 'Stale 16-day streak must NOT resurrect to 10 or 11');
+  assert.strictEqual(staleRes.best, 10, 'Best streak must remain preserved');
+
+  // Bug 3: Playing today (spending a freeze) then completing _d1 refunds the freeze
+  const hRefund = createHarness({
+    pathname: '/games/top_transfers.html',
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 5,
+        won: 5,
+        streak: 5,
+        bestStreak: 5,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          8: { won: true, score: 5, maxScore: 5, date: d2 },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 1,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const todayStorage = new hRefund.FootyUI.FootyStorage('top_transfers');
+  const liveRes = todayStorage.recordResult(10, true, 5, 5, false, 'win', { puzzleDate: today });
+  assert.strictEqual(
+    liveRes.streak,
+    6,
+    'Live play after 1-day gap with freeze must preserve streak'
+  );
+  assert.strictEqual(liveRes.arcadeStreakUpdate.freezeUsed, true);
+  assert.strictEqual(liveRes.arcadeStreakUpdate.freezes, 0);
+  assert.ok(liveRes.arcadeStreakUpdate.frozenDates.includes(d1));
+
+  hRefund.window.location.pathname = '/archive/top_transfers_d1.html';
+  const d1Storage = new hRefund.FootyUI.FootyStorage('top_transfers');
+  const repairRes = d1Storage.recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+  assert.strictEqual(repairRes.arcadeStreakUpdate.repaired, true);
+  assert.strictEqual(repairRes.arcadeStreakUpdate.freezeRefunded, true);
+  assert.strictEqual(repairRes.arcadeStreakUpdate.freezes, 1, 'Spent freeze must be refunded to 1');
+  assert.strictEqual(
+    repairRes.arcadeStreakUpdate.frozenDates.includes(d1),
+    false,
+    'Yesterday must be removed from frozenDates'
+  );
+  assert.ok(
+    repairRes.arcadeStreakUpdate.repairedDates.includes(d1),
+    'Yesterday must be added to repairedDates'
+  );
+
+  // Bug 4: Completing _d1 when yesterday was already played must NOT repair or show badge
+  const hPlayed = createHarness({
+    pathname: '/archive/club_connect_d1.html',
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 9,
+        history: {
+          8: { won: true, score: 5, maxScore: 5, date: d2 },
+          9: { won: true, score: 5, maxScore: 5, date: d1 },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d1,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const extraD1Storage = new hPlayed.FootyUI.FootyStorage('club_connect');
+  const noRepairRes = extraD1Storage.recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+  assert.strictEqual(noRepairRes.arcadeStreakUpdate.repaired, false);
+  assert.strictEqual(noRepairRes.arcadeStreakUpdate.alreadyCounted, true);
+  assert.strictEqual(
+    hPlayed.FootyUI.getArcadeStreakState().repairedDates.length,
+    0,
+    'repairedDates must remain empty when yesterday was already played'
+  );
+
+  const modalInst = new hPlayed.FootyUI.FootyModal({ gameId: 'club_connect' });
+  modalInst.show({
+    won: true,
+    score: '5/5',
+    streak: 1,
+    shareText: 'Playmaker test',
+    gameId: 'club_connect',
+  });
+  const row = hPlayed.document.getElementById('modal-arcade-streak-row');
+  assert.ok(
+    !row || !row.innerHTML.includes('is-repaired'),
+    'Yesterday repaired badge must be hidden when yesterday was already played'
   );
 });
 

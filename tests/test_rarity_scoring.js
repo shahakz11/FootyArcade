@@ -1037,6 +1037,23 @@ function getAllText(el) {
   esKit.renderModalRarityRow(esDoc.getElementById('modal-rarity-row'), esStaticSummary);
   const esStatusStatic = esDoc.getElementById('modal-rarity-status');
   assert.ok(getAllText(esStatusStatic).includes('Estimado'));
+
+  // 8f. Non-daily routes (liveBenchmarkEligible: false) show static-estimate copy without 20-play unlock text
+  enKit.renderModalRarityRow(enRowStatic, {
+    ...staticSummary,
+    liveBenchmarkEligible: false,
+  });
+  const enNonDailyStatus = getAllText(enDoc.getElementById('modal-rarity-status')).trim();
+  assert.strictEqual(enNonDailyStatus, 'Estimated rarity');
+  assert.ok(!enNonDailyStatus.includes('20 plays'));
+
+  esKit.renderModalRarityRow(esDoc.getElementById('modal-rarity-row'), {
+    ...esStaticSummary,
+    liveBenchmarkEligible: false,
+  });
+  const esNonDailyStatus = getAllText(esDoc.getElementById('modal-rarity-status')).trim();
+  assert.strictEqual(esNonDailyStatus, 'Rareza estimada');
+  assert.ok(!esNonDailyStatus.includes('20 partidas'));
 }
 
 console.log('test_rarity_scoring.js: all assertions passed');

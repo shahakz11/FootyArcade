@@ -827,17 +827,22 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
+        # Deferred CSS budget & split regression guardrail
+        # (raw cap raised from 22,000 B to 23,500 B and gzip9 cap from 4,600 B to 4,900 B
+        # for in-game --fa-rarity-{pick,rarest,popular}-* theme tokens and
+        # .fa-pick-rarity-badge rules extracted from lazy modals.css in PR #926;
+        # modal-only --fa-rarity-missed-* tokens and .fa-pick-rarity-badge--missed stay lazy)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
             deferred_raw_bytes,
-            22000,
-            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 22,000 B budget: {deferred_raw_bytes} B",
+            23500,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 23,500 B budget: {deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             deferred_gz_bytes,
-            4600,
-            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 4,600 B budget: {deferred_gz_bytes} B",
+            4900,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 4,900 B budget: {deferred_gz_bytes} B",
         )
         lobby_deferred_raw_bytes = len(lobby_deferred_min_css.encode("utf-8"))
         lobby_deferred_gz_bytes = len(
@@ -2117,6 +2122,7 @@ vm.createContext(sandbox);
         preload_re = re.compile(
             r'<link\s+rel="modulepreload"\s+href="([^"]*games/chunks/([^"]+\.js))"\s*/?>'
         )
+        ui_preload_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
         for path in game_pages:
             with open(path, encoding="utf-8") as f:
                 html = f.read()
@@ -2137,7 +2143,9 @@ vm.createContext(sandbox);
             self.assertGreater(head_end, 0, f"{rel} missing </head>")
             head_html = html[:head_end]
             found_preload_hrefs = [m.group(1) for m in preload_re.finditer(head_html)]
-            expected_preload_hrefs = [f"{expected_prefix}games/chunks/{c}" for c in static_chunks]
+            expected_preload_hrefs = [
+                f"{expected_prefix}games/chunks/{c}" for c in ui_preload_chunks
+            ]
             self.assertEqual(
                 found_preload_hrefs,
                 expected_preload_hrefs,
