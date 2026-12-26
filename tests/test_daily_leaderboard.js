@@ -2713,6 +2713,379 @@ async function run() {
     assert.strictEqual(sheets.get('Private_League_Members')._rows.length, 2); // header + p_new_1
   });
 
+  await test('GAS Private Leagues: score submission refreshes Last Active At (bounded to 1 write/day) and Day 91 prune preserves active & pre-deploy stale leagues', () => {
+    const { ctx, post, sheets, sheetWriteCounts } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+
+    const day89Ms = Date.now();
+    const day0Iso = new Date(day89Ms - 89 * 86400 * 1000).toISOString();
+    const day89Date = ctx.formatDailyLeaderboardUtcDate_(new Date(day89Ms));
+    const day89Iso = new Date(day89Ms).toISOString();
+    const day91Ms = day89Ms + 2 * 86400 * 1000;
+
+    // 1. ACTV01: Created on Day 0, active member submits a score on Day 89 via handleSubmitDailyLeaderboardScore_
+    lSheet.appendRow(['ACTV01', 'Daily Grinders', 'p_active_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['ACTV01', 'p_active_1', 'Grinder', day0Iso, 'active']);
+
+    // 2. STAL02: Pre-deploy stale league (Last Active At stuck at Day 0) with a Day 89 row already in Daily_Leaderboard_Entries
+    lSheet.appendRow(['STAL02', 'Legacy Crew', 'p_legacy_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['STAL02', 'p_legacy_1', 'Legacy', day0Iso, 'active']);
+    lbSheet.appendRow([
+      "'" + day89Date,
+      'p_legacy_1',
+      'Legacy',
+      'top_transfers',
+      8,
+      10,
+      80,
+      day89Iso,
+    ]);
+
+    // 3. DEAD03: Created on Day 0, no member activity in 90 days
+    lSheet.appendRow(['DEAD03', 'Ghost Town', 'p_ghost_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['DEAD03', 'p_ghost_1', 'Ghost', day0Iso, 'active']);
+
+    // 4. LEFT04: Created on Day 0, only member with a Day 89 score has status='left'
+    lSheet.appendRow(['LEFT04', 'Former Squad', 'p_legacy_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['LEFT04', 'p_legacy_1', 'Legacy', day0Iso, 'left']);
+
+    // Submit score on Day 89 for p_active_1 -> must touch ACTV01 Last Active At once
+    sheetWriteCounts.clear();
+    const sub1 = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_1',
+      nickname: 'Grinder',
+      utcDate: day89Date,
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(sub1.status, 'success');
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_Leagues') || 0,
+      1,
+      'First score submission of UTC day should update Private_Leagues Last Active At once'
+    );
+    assert.strictEqual(
+      String(lSheet._rows[1][4]).slice(0, 10),
+      day89Date,
+      'ACTV01 Last Active At must refresh to Day 89'
+    );
+
+    // Second score submission on the same UTC day -> skips redundant Private_Leagues write
+    sheetWriteCounts.clear();
+    const sub2 = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_1',
+      nickname: 'Grinder',
+      utcDate: day89Date,
+      entries: [{ gameId: 'top_scorers', score: 10, maxScore: 10 }],
+    });
+    assert.strictEqual(sub2.status, 'success');
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_Leagues') || 0,
+      0,
+      'Same-day score submission must skip redundant Private_Leagues Last Active At writes'
+    );
+
+    // Run prune on Day 91: ACTV01 and STAL02 must survive; DEAD03 and LEFT04 must be pruned
+    const pruneRes = ctx.pruneExpiredDailyLeaderboardEntries(day91Ms);
+    assert.strictEqual(pruneRes.prunedLeagues, 2);
+    assert.strictEqual(pruneRes.prunedLeagueMembers, 2);
+
+    const remainingCodes = sheets
+      .get('Private_Leagues')
+      ._rows.slice(1)
+      .map((r) => r[0]);
+    assert.deepStrictEqual(remainingCodes, ['ACTV01', 'STAL02']);
+
+    // STAL02's Last Active At must have been backfilled to Day 89 by the pre-prune backstop
+    const stal02Row = sheets.get('Private_Leagues')._rows.find((r) => r[0] === 'STAL02');
+    assert.ok(stal02Row, 'Expected STAL02 to survive pruning');
+    assert.strictEqual(
+      String(stal02Row[4]).slice(0, 10),
+      day89Date,
+      'Pre-prune backstop must update Last Active At on rescued league'
+    );
+  });
+
+  await test('GAS Private Leagues: Joined At takes nickname precedence over older daily entries, and newer scores override later', () => {
+    const { ctx, post, get, sheets } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    const nowMs = Date.now();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const t0Iso = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+    const t1Iso = new Date(nowMs - 1 * 3600 * 1000).toISOString();
+    const t2Iso = new Date(nowMs + 1 * 3600 * 1000).toISOString();
+
+    // Seed earlier T0 score under OldNick for both creator and joiner
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_create',
+      'OldNick',
+      'top_transfers',
+      8,
+      10,
+      80,
+      t0Iso,
+    ]);
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_rejoin',
+      'OldNick',
+      'top_scorers',
+      7,
+      10,
+      70,
+      t0Iso,
+    ]);
+
+    // 1. Creator creates league at T0 + 1h (now) as NewNick -> NewNick must win over T0 OldNick
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_nick_create',
+      nickname: 'NewNick',
+      leagueName: 'Nick Precedence FC',
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    const snapCreate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_create',
+    });
+    assert.strictEqual(snapCreate.status, 'success');
+    assert.strictEqual(snapCreate.entries[0].nickname, 'NewNick');
+    assert.strictEqual(snapCreate.entries[0].totalPoints, 80);
+    assert.strictEqual(snapCreate.me.nickname, 'NewNick');
+
+    // 2. Active member joins as OldNick earlier, then rejoins as NewNick -> Joined At updates & NewNick wins
+    const mSheet = sheets.get('Private_League_Members');
+    mSheet.appendRow([code, 'p_nick_rejoin', 'OldNick', t1Iso, 'active']);
+    const rejoinRes = post({
+      type: 'join_private_league',
+      participantId: 'p_nick_rejoin',
+      nickname: 'NewNick',
+      leagueCode: code,
+    });
+    assert.strictEqual(rejoinRes.status, 'success');
+    assert.strictEqual(rejoinRes.alreadyMember, true);
+
+    const rejoinMemberRow = mSheet._rows.find((r) => r[1] === 'p_nick_rejoin');
+    assert.strictEqual(rejoinMemberRow[2], 'NewNick');
+    assert.ok(
+      Date.parse(String(rejoinMemberRow[3])) > Date.parse(t1Iso),
+      'Rejoining with a new nickname must update Joined At (column 4)'
+    );
+
+    const snapRejoin = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_rejoin',
+    });
+    assert.strictEqual(snapRejoin.status, 'success');
+    const rejoinEntry = snapRejoin.entries.find((e) => e.isMe);
+    assert.ok(rejoinEntry, 'Expected rejoining member entry');
+    assert.strictEqual(rejoinEntry.nickname, 'NewNick');
+    assert.strictEqual(rejoinEntry.totalPoints, 70);
+    assert.strictEqual(snapRejoin.me.nickname, 'NewNick');
+
+    // 3. Submitting a newer score at T0 + 2h as LaterNick overrides NewNick
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_create',
+      'LaterNick',
+      'top_scorers',
+      9,
+      10,
+      90,
+      t2Iso,
+    ]);
+    ctx.invalidatePrivateLeagueCache_(code, todayUtc);
+
+    const snapLater = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_create',
+    });
+    assert.strictEqual(snapLater.status, 'success');
+    assert.strictEqual(snapLater.entries[0].nickname, 'LaterNick');
+    assert.strictEqual(snapLater.entries[0].totalPoints, 170);
+    assert.strictEqual(snapLater.me.nickname, 'LaterNick');
+  });
+
+  await test('Client Private Leagues: create & join await syncOptedInDailyScores before loading standings and tolerate sync failures', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    async function runOnboardingFlow(mode, { failSync = false } = {}) {
+      const { ctx, document, localStorage } = createMiniDom('en');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      localStorage.setItem(
+        'footy_v2_top_transfers',
+        JSON.stringify({
+          played: 1,
+          won: 1,
+          streak: 1,
+          maxStreak: 1,
+          lastPlayedDate: today,
+          lastPuzzleNum: 100,
+          history: { 100: { date: today, won: true, outcome: 'win', score: 9, maxScore: 10 } },
+        })
+      );
+
+      let syncedPoints = 0;
+      const callOrder = [];
+      let resolveStandingsFetch = null;
+      const standingsFetched = new Promise((resolve) => {
+        resolveStandingsFetch = resolve;
+      });
+
+      const fetchImpl = async (url, init) => {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body);
+          if (body.type === 'create_private_league') {
+            callOrder.push('create_private_league');
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                nickname: body.nickname,
+                league: { code: 'SYNC01', name: body.leagueName, memberCount: 1 },
+              }),
+            };
+          }
+          if (body.type === 'join_private_league') {
+            callOrder.push('join_private_league');
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                alreadyMember: false,
+                nickname: body.nickname,
+                league: { code: 'SYNC02', name: 'Joined Crew', memberCount: 2 },
+              }),
+            };
+          }
+          if (body.type === 'submit_daily_leaderboard_score') {
+            callOrder.push('submit_start');
+            await new Promise((r) => setTimeout(r, 25));
+            if (failSync) {
+              callOrder.push('submit_error');
+              throw new Error('Simulated offline failure');
+            }
+            syncedPoints = 90;
+            callOrder.push('submit_done');
+            return {
+              ok: true,
+              json: async () => ({ status: 'success', nickname: body.nickname, upserted: 1 }),
+            };
+          }
+        }
+        if (String(url).includes('leagueCode=SYNC0')) {
+          callOrder.push(`get_standings:pts=${syncedPoints}`);
+          const resp = {
+            status: 'success',
+            period: 'daily',
+            maxGames: 12,
+            totalPlayers: 1,
+            league: {
+              code: mode === 'create' ? 'SYNC01' : 'SYNC02',
+              name: mode === 'create' ? 'Sunday 5-a-Side' : 'Joined Crew',
+              memberCount: 1,
+            },
+            entries: [
+              {
+                rank: 1,
+                nickname: 'Alex',
+                gamesCompleted: syncedPoints > 0 ? 1 : 0,
+                totalPoints: syncedPoints,
+                isMe: true,
+              },
+            ],
+            me: {
+              rank: 1,
+              nickname: 'Alex',
+              gamesCompleted: syncedPoints > 0 ? 1 : 0,
+              totalPoints: syncedPoints,
+            },
+          };
+          resolveStandingsFetch(resp);
+          return { ok: true, json: async () => resp };
+        }
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', period: 'daily', entries: [], totalPlayers: 0 }),
+        };
+      };
+
+      const modal = ui.openDailyLeaderboardModal({ lang: 'en', fetchImpl });
+      const form = document.createElement('form');
+      form.id = mode === 'create' ? 'fa-lb-create-league-form' : 'fa-lb-join-league-form';
+      if (mode === 'create') {
+        const nameInput = document.createElement('input');
+        nameInput.id = 'fa-lb-create-name';
+        nameInput.value = 'Sunday 5-a-Side';
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-create-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(nameInput);
+        form.appendChild(nickInput);
+      } else {
+        const codeInput = document.createElement('input');
+        codeInput.id = 'fa-lb-join-code';
+        codeInput.value = 'SYNC02';
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-join-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(codeInput);
+        form.appendChild(nickInput);
+      }
+      modal.appendChild(form);
+      modal.dispatchEvent({ type: 'submit', target: form, preventDefault: () => {} });
+
+      const firstStandings = await standingsFetched;
+      return { callOrder, firstStandings };
+    }
+
+    // 1. Create League awaits sync before fetching standings -> first render gets 90 pts
+    const createOk = await runOnboardingFlow('create');
+    assert.deepStrictEqual(createOk.callOrder, [
+      'create_private_league',
+      'submit_start',
+      'submit_done',
+      'get_standings:pts=90',
+    ]);
+    assert.strictEqual(createOk.firstStandings.me.totalPoints, 90);
+
+    // 2. Join League awaits sync before fetching standings -> first render gets 90 pts
+    const joinOk = await runOnboardingFlow('join');
+    assert.deepStrictEqual(joinOk.callOrder, [
+      'join_private_league',
+      'submit_start',
+      'submit_done',
+      'get_standings:pts=90',
+    ]);
+    assert.strictEqual(joinOk.firstStandings.me.totalPoints, 90);
+
+    // 3. Offline sync failure must not block transitioning to standings
+    const createOffline = await runOnboardingFlow('create', { failSync: true });
+    assert.deepStrictEqual(createOffline.callOrder, [
+      'create_private_league',
+      'submit_start',
+      'submit_error',
+      'get_standings:pts=0',
+    ]);
+    assert.strictEqual(createOffline.firstStandings.status, 'success');
+  });
+
   await test('Client Private Leagues: create, join, leave, scope persistence, ?league=CODE deep link, and EN/ES markup', async () => {
     assert.ok(INDEX_HTML.includes('id="fa-lb-scope-bar"'));
     assert.ok(INDEX_HTML.includes('+ League'));
