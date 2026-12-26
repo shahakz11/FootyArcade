@@ -53,12 +53,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  flex-wrap: nowrap;
+  gap: 0.35rem 0.5rem;
   font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   line-height: 1.3;
   margin-bottom: 0.45rem;
+}
+
+.fa-modal-daily-progress-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
 }
 
 .fa-modal-daily-progress-count {
@@ -83,8 +91,8 @@
 .fa-modal-reset-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem 0.625rem;
+  flex-shrink: 0;
+  gap: 0.35rem 0.5rem;
   max-width: 100%;
 }
 
@@ -92,10 +100,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   min-height: 44px;
   max-width: 100%;
-  padding: 0.5rem 0.875rem;
+  padding: 0.45rem 0.75rem;
   border-radius: 9999px;
   border: 1px solid rgba(var(--fa-correct-rgb), 0.5);
   background: rgba(var(--fa-correct-rgb), 0.12);
@@ -111,6 +119,38 @@
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .fa-modal-daily-progress {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .fa-modal-daily-progress-header {
+    gap: 0.35rem;
+    font-size: 0.625rem;
+    line-height: 1.2;
+    margin-bottom: 0.35rem;
+  }
+
+  .fa-modal-reminder-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 359px) {
+  .fa-modal-daily-progress-header {
+    flex-wrap: wrap;
+  }
+
+  .fa-modal-reset-group {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .fa-modal-reminder-btn:hover {
@@ -1001,6 +1041,27 @@ html[data-contrast='high'] .fa-png-preview-btn {
 :root[data-theme='light'] .fa-milestone-banner-emblem.is-amber,
 :root[data-theme='light'] .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
   color: #b45309;
+}
+
+@media (max-width: 480px) {
+  .fa-modal-milestone-banner {
+    padding: 0.5rem 0.65rem;
+    gap: 0.5rem;
+  }
+
+  .fa-milestone-banner-emblem {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .fa-milestone-banner-title {
+    font-size: 0.92rem;
+  }
+
+  .fa-milestone-banner-share-btn {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.625rem;
+  }
 }
 
 :root[data-contrast='high'] .fa-modal-milestone-banner {

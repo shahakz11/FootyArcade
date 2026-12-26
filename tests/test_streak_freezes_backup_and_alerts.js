@@ -890,10 +890,11 @@ test('renders Arcade Streak, freeze badge, and milestone celebrations at 3, 7, 1
     );
     assert.ok(row.innerHTML.includes('❄️ 1/2'), 'Row must show active freeze count');
 
-    const banner = h.document.getElementById('modal-streak-milestone');
-    assert.ok(banner, `Milestone ${m} must render #modal-streak-milestone banner`);
+    const banner = h.document.getElementById('fa-modal-milestone-banner');
+    assert.ok(banner, `Milestone ${m} must render unified #fa-modal-milestone-banner`);
     assert.strictEqual(banner.classList.contains('hidden'), false);
     assert.ok(banner.innerHTML.includes(String(m)), `Milestone banner must reference ${m} days`);
+    assert.strictEqual(h.document.getElementById('modal-streak-milestone'), null);
   }
 
   // Non-milestone day (e.g. 4) must hide milestone banner
@@ -907,7 +908,7 @@ test('renders Arcade Streak, freeze badge, and milestone celebrations at 3, 7, 1
     shareText: 'Playmaker test',
     gameId: 'top_transfers',
   });
-  const hiddenBanner = h.document.getElementById('modal-streak-milestone');
+  const hiddenBanner = h.document.getElementById('fa-modal-milestone-banner');
   assert.ok(
     !hiddenBanner || hiddenBanner.classList.contains('hidden'),
     'Non-milestone day must hide milestone celebration banner'

@@ -448,7 +448,7 @@
     'chunk-WBZD5W2V.js',
     'chunk-WMHEDKQQ.js',
     'header-overflow-2EFXH6E6.js',
-    'modal-6VRBS42B.js',
+    'modal-7GIXLCDK.js',
     'onboarding-JQYO22MW.js',
     'settings-3BT2C4WT.js',
     'share-GCI3WZU2.js',
