@@ -214,6 +214,7 @@
 #fa-h2h-image-btn:focus-visible,
 .fa-modal-oc-btn:focus-visible,
 .fa-modal-oc-create-btn:focus-visible,
+.fa-modal-oc-join-link:focus-visible,
 .fa-oc-action-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
@@ -311,8 +312,61 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
-.fa-modal-oc-actions .fa-modal-oc-btn--primary {
+.fa-modal-oc-actions .fa-modal-oc-btn--primary,
+.fa-modal-oc-actions .fa-modal-oc-btn--full {
   grid-column: 1 / -1;
+}
+.fa-modal-oc-claim {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+.fa-modal-oc-claim-copy {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--fa-text-strong);
+  text-align: left;
+}
+.fa-modal-oc-claim-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  text-align: left;
+}
+.fa-modal-oc-claim-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.fa-modal-oc-claim-input {
+  flex: 1 1 9rem;
+  min-width: 0;
+  min-height: 44px;
+}
+.fa-modal-oc-claim-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.fa-modal-oc-join-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.fa-modal-oc-join-link:hover {
+  filter: brightness(1.1);
 }
 .fa-modal-oc-btn,
 .fa-modal-oc-create-btn {
