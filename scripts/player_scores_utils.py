@@ -14,7 +14,10 @@ import json
 import os
 import re
 
-from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+try:
+    from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+except ModuleNotFoundError:
+    from kaggle_cache import resolve_or_download_kaggle_dataset
 
 _DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 

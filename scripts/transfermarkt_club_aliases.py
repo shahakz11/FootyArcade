@@ -9,7 +9,10 @@ Zero third-party dependencies (Python stdlib only).
 
 from __future__ import annotations
 
-from scripts.player_scores_utils import CLUB_PREFIX_PATTERN, CLUB_SUFFIX_PATTERN
+try:
+    from scripts.player_scores_utils import CLUB_PREFIX_PATTERN, CLUB_SUFFIX_PATTERN
+except ModuleNotFoundError:
+    from player_scores_utils import CLUB_PREFIX_PATTERN, CLUB_SUFFIX_PATTERN
 
 TRANSFERMARKT_COMMON_CLUB_ALIASES: dict[str, str] = {
     # Germany

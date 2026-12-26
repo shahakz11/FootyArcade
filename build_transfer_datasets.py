@@ -11,6 +11,7 @@ except ImportError:
     pd = None
 from scripts.alias_utils import (
     build_normalized_club_alias_map,
+    canonicalize_club_name,
     load_aliases_config,
     get_club_alias_map,
     clean_career_transfers,
@@ -26,42 +27,25 @@ from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
-from scripts.transfermarkt_club_aliases import (
-    TRANSFER_DATASET_DEFAULT_ALIASES,
-    normalize_al_prefix,
-    strip_club_affixes,
-)
+from scripts.transfermarkt_club_aliases import TRANSFER_DATASET_DEFAULT_ALIASES
 
 
 def build_transfer_club_cleaner(loaded_aliases: dict[str, str] | None = None):
-    """Build the transfer-dataset club-name cleaner with optional config overrides."""
-    aliases = {**TRANSFER_DATASET_DEFAULT_ALIASES, **(loaded_aliases or {})}
-    normalized_aliases = {normalize_search_text(k): v for k, v in aliases.items() if k}
+    """Build the transfer-dataset club-name cleaner delegating to canonicalize_club_name()."""
+    override_aliases = dict(loaded_aliases) if loaded_aliases else None
+    normalized_overrides = (
+        build_normalized_club_alias_map(override_aliases) if override_aliases else None
+    )
 
     def clean_club_name(val):
-        if not isinstance(val, str):
-            return ""
-        val = val.strip().strip(".").strip('"').strip("'")
-        if not val:
-            return ""
-
-        if val in aliases:
-            return aliases[val]
-        norm_val = normalize_search_text(val)
-        if norm_val in normalized_aliases:
-            return normalized_aliases[norm_val]
-
-        cleaned = strip_club_affixes(val)
-
-        if cleaned in aliases:
-            return aliases[cleaned]
-        norm_cleaned = normalize_search_text(cleaned)
-        if norm_cleaned in normalized_aliases:
-            return normalized_aliases[norm_cleaned]
-
-        cleaned = normalize_al_prefix(cleaned)
-
-        return cleaned if cleaned else val
+        return canonicalize_club_name(
+            val,
+            alias_map=override_aliases,
+            normalized_alias_map=normalized_overrides,
+            filter_youth=False,
+            filter_non_clubs=True,
+            use_config_aliases=True,
+        )
 
     return clean_club_name
 
