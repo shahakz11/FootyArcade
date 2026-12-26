@@ -547,9 +547,19 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
   modal1.show({ won: true, score: 10, maxScore: 10, streak: 7, gameId: 'top_transfers' });
 
   const dailyBox = enEnv.document.getElementById('fa-modal-daily-progress');
+  const ctaWrap = enEnv.document.getElementById('fa-modal-next-game-wrap');
   assert.ok(dailyBox.classList.contains('is-daily-sweep'));
   assert.ok(dailyBox.innerHTML.includes('DAILY SWEEP 12/12'));
-  assert.ok(enEnv.elements.shareBtn.classList.contains('is-daily-sweep-primary'));
+  assert.ok(
+    ctaWrap.innerHTML.includes('id="fa-modal-share-scorecard-btn"') &&
+      ctaWrap.innerHTML.includes('is-daily-sweep-primary'),
+    '12/12 modal must style #fa-modal-share-scorecard-btn with is-daily-sweep-primary'
+  );
+  assert.strictEqual(
+    enEnv.elements.shareBtn.classList.contains('is-daily-sweep-primary'),
+    false,
+    'Single-game #modal-share-btn must not receive is-daily-sweep-primary'
+  );
   assert.deepStrictEqual(enEnv.sfxCalls, ['dailySweep']);
 
   // Second live modal open on the same day must NOT replay dailySweep
