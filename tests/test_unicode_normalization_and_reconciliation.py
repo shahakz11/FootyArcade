@@ -304,7 +304,7 @@ class TestCareerDbReconciliation(unittest.TestCase):
         self.assertGreater(len(by_norm["thiago silva"]), 1)
         self.assertTrue(all(isinstance(e, int) for e, _ in by_norm["thiago silva"]))
 
-        # Canonical single entities
+        # Canonical single numeric entities
         self.assertEqual(by_norm["angel di maria"], [(45320, "Ángel Di María")])
         self.assertEqual(by_norm["luis figo"], [(3446, "Luis Figo")])
 
@@ -368,7 +368,7 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         step1 = data["steps"][0]
         self.assertEqual(step1["nationality"], "Turkey")
         # Unverified Galatasaray appearance Berat Luş (1076981) was pruned in #670,
-        # and Jem Karacan was pruned by the #958 career DB rebuild.
+        # and Jem Karacan (61447) was pruned in #958's career DB rebuild.
         self.assertEqual(step1["pool_size"], 162)
         self.assertEqual(len(step1["valid_players"]), 162)
         self.assertIn("Hamit Altintop", step1["valid_players"])
