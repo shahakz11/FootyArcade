@@ -358,21 +358,30 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         self.assertNotIn(132098, pids)
 
     def test_paolo_rossi_homonym_rejected_by_p2446_guard_and_subotic_nationality_parity(self):
-        """CatalogResolver rejects Paolo Rossi homonym (102059 vs P2446=116757), and Neven Subotic (40995) is Serbia."""
-        resolver = CatalogResolver(self.all_players)
-        status, match, reason = resolver.resolve(
-            {
-                "qid": "Q178628",
-                "label": "Paolo Rossi",
-                "tm_ids": {116757},
-                "birth_year": 1956,
-                "nationalities": {"Italy"},
-                "positions": {"association football forward"},
-            }
-        )
+        """P2446 guard rejects homonym 102059 when 116757 is absent, live catalog resolves Q178628 to 116757, and Subotic is Serbia."""
+        paolo_record = {
+            "qid": "Q178628",
+            "label": "Paolo Rossi",
+            "tm_ids": {116757},
+            "birth_year": 1956,
+            "nationalities": {"Italy"},
+            "positions": {"association football forward"},
+        }
+        # 1. Without 116757 in the catalog, P2446 guard strictly rejects numeric homonym 102059
+        homonym_only_players = [p for p in self.all_players if p.get("player_id") != 116757]
+        homonym_resolver = CatalogResolver(homonym_only_players)
+        status, match, reason = homonym_resolver.resolve(paolo_record)
         self.assertEqual(status, "not_in_catalog")
         self.assertIsNone(match)
         self.assertEqual(reason, "tm_id_mismatch_homonym_rejected")
+
+        # 2. In the full catalog, Q178628 resolves deterministically via P2446 to 116757 (never 102059)
+        resolver = CatalogResolver(self.all_players)
+        live_status, live_match, live_method = resolver.resolve(paolo_record)
+        self.assertEqual(live_status, "resolved")
+        self.assertIsNotNone(live_match)
+        self.assertEqual(live_match["player_id"], 116757)
+        self.assertEqual(live_method, "p2446_transfermarkt_id")
 
         subotic_ap = next(p for p in self.all_players if p.get("player_id") == 40995)
         with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
@@ -649,27 +658,31 @@ class TestThisAndThatIntegrity(unittest.TestCase):
                 )
 
     def test_real_madrid_ballon_dor_pool_includes_alfredo_di_stefano_in_daily_and_league_pack(self):
-        """Day 216 and la-liga-tat-40 both accept 10 Real Madrid Ballon d'Or winners including Alfredo Di Stéfano."""
-        self.assertEqual(TROPHY_CLUB_MAX_ANSWERS, 10)
+        """Day 216 and la-liga-tat-49 both accept 11 Real Madrid Ballon d'Or winners including Alfredo Di Stéfano and Raymond Kopa."""
+        self.assertEqual(TROPHY_CLUB_MAX_ANSWERS, 11)
         self.assertEqual(MAX_ANSWERS, 9)
 
         rm_bd_pool = self.engine.get_trophy_club_members("ballon_dor", "Real Madrid")
-        self.assertEqual(len(rm_bd_pool), 10)
+        self.assertEqual(len(rm_bd_pool), 11)
         self.assertIn("Alfredo Di Stéfano", rm_bd_pool)
+        self.assertIn("Raymond Kopa", rm_bd_pool)
         valid, sorted_names = self.engine._validate_pool(rm_bd_pool, category="trophy_club")
         self.assertTrue(valid)
-        self.assertEqual(len(sorted_names), 10)
+        self.assertEqual(len(sorted_names), 11)
 
         di_stefano_id = "custom:player:alfredo-di-stefano-argentina-attack"
+        kopa_id = "custom:player:raymond-kopa-france-midfield"
         day216 = next(r for r in self.rows if int(r["game_day"]) == 216)
         self.assertEqual(day216["statement_a"], "Won the Ballon d'Or")
         self.assertEqual(day216["statement_b"], "Played for Real Madrid")
-        self.assertEqual(int(day216["total_answers"]), 10)
+        self.assertEqual(int(day216["total_answers"]), 11)
         day216_answers = json.loads(day216["answer_names"])
         day216_pids = json.loads(day216["valid_player_ids"])
-        self.assertEqual(len(day216_answers), 10)
+        self.assertEqual(len(day216_answers), 11)
         self.assertIn("Alfredo Di Stéfano", day216_answers)
+        self.assertIn("Raymond Kopa", day216_answers)
         self.assertIn(di_stefano_id, day216_pids)
+        self.assertIn(kopa_id, day216_pids)
 
         la_dir = os.path.join(PROJECT_ROOT, "games", "league-packs", "la-liga", "this_and_that")
         la_liga_rm = None
@@ -699,9 +712,11 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             "Expected Real Madrid Ballon d'Or puzzle in games/league-packs/la-liga/this_and_that",
         )
         la_data = la_liga_rm["data"]
-        self.assertEqual(la_data["total_answers"], 10)
+        self.assertEqual(la_data["total_answers"], 11)
         self.assertIn("Alfredo Di Stéfano", la_data["answer_names"])
+        self.assertIn("Raymond Kopa", la_data["answer_names"])
         self.assertIn(di_stefano_id, la_data["valid_player_ids"])
+        self.assertIn(kopa_id, la_data["valid_player_ids"])
 
     def test_verifier_flags_zero_club_honours_entry_as_tier1_error(self):
         """PuzzleVerifier.audit_master_entities reports a Tier 1 ERROR when an honours entry has 0 club records."""
