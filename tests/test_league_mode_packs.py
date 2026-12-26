@@ -1578,6 +1578,105 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             # 1 selected day x 1 step x 4 JSON columns = 4 calls (not 16 for all 4 days)
             self.assertEqual(spy.call_count, 4)
 
+    def test_league_mode_override_ledger_replay_is_byte_identical(self):
+        """In-place League Mode patching + ledger recording produces byte-identical chunk, pool, and manifest files as a full build_all_league_pack_files rebuild."""
+        import shutil
+        import tempfile
+
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_replay_") as tmpdir:
+            packs_root = Path(tmpdir) / "games" / "league-packs"
+            pools_root = Path(tmpdir) / "games" / "pools"
+            ledger_path = Path(tmpdir) / "approved_override_ledger.json"
+
+            for gid in ("player_chain", "club_connect", "top_transfers"):
+                shutil.copytree(
+                    PACKS_ROOT / "premier-league" / gid,
+                    packs_root / "premier-league" / gid,
+                )
+            shutil.copytree(PACKS_ROOT / "_pools", packs_root / "_pools")
+            shutil.copytree(REPO_ROOT / "games" / "pools", pools_root)
+
+            overrides = [
+                {
+                    "rowIndex": 201,
+                    "gameId": "player_chain",
+                    "puzzleId": "league:premier-league:gylfi-sigurdsson-1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "step_number": 2,
+                },
+                {
+                    "rowIndex": 202,
+                    "gameId": "club_connect",
+                    "puzzleId": "league:premier-league:liverpool",
+                    "player_name": "Bayern Munich",
+                },
+                {
+                    "rowIndex": 203,
+                    "gameId": "top_transfers",
+                    "puzzleId": "league:premier-league:liverpool",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "from_club": "Real Madrid",
+                    "to_club": "Liverpool",
+                    "fee_amount": 99000000,
+                    "year": "2024",
+                },
+            ]
+            for item in overrides:
+                ok, msg = vdp.apply_approved_override_to_league_pack(
+                    item,
+                    ledger_path=str(ledger_path),
+                    league_packs_root=str(packs_root),
+                    name_pools_dir=str(pools_root),
+                )
+                self.assertTrue(ok, f"In-place apply failed for {item['gameId']}: {msg}")
+
+            rebuilt_name_pools: dict[str, tuple[str, bytes]] = {}
+            rebuilt_files = build_league_packs.build_all_league_pack_files(
+                root_dir=str(REPO_ROOT),
+                name_pools_out=rebuilt_name_pools,
+                ledger_path=str(ledger_path),
+            )
+
+            for gid in ("player_chain", "club_connect", "top_transfers"):
+                patched_c0 = (packs_root / "premier-league" / gid / "c0.json").read_bytes()
+                patched_idx = (packs_root / "premier-league" / gid / "index.json").read_bytes()
+                self.assertEqual(
+                    rebuilt_files[f"premier-league/{gid}/c0.json"],
+                    patched_c0,
+                    f"Rebuilt premier-league/{gid}/c0.json must be byte-identical to in-place patched chunk",
+                )
+                self.assertEqual(
+                    rebuilt_files[f"premier-league/{gid}/index.json"],
+                    patched_idx,
+                    f"Rebuilt premier-league/{gid}/index.json must be byte-identical to in-place patched manifest",
+                )
+
+            # Verify player_chain step-0 shared pool & lazy name pool bytes are also byte-identical
+            patched_pc_c0 = json.loads(
+                (packs_root / "premier-league" / "player_chain" / "c0.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            pool_id = patched_pc_c0["puzzles"][0]["data"]["steps"][0]["valid_players_pool"]["id"]
+            patched_pool_bytes = (packs_root / "_pools" / f"{pool_id}.json").read_bytes()
+            self.assertEqual(
+                rebuilt_files[f"_pools/{pool_id}.json"],
+                patched_pool_bytes,
+                f"Rebuilt _pools/{pool_id}.json must be byte-identical to in-place patched pool",
+            )
+            name_pool_id = json.loads(patched_pool_bytes.decode("utf-8"))["valid_names_pool"]["id"]
+            patched_name_pool_bytes = (pools_root / f"{name_pool_id}.json").read_bytes()
+            self.assertIn(name_pool_id, rebuilt_name_pools)
+            self.assertEqual(
+                rebuilt_name_pools[name_pool_id][1],
+                patched_name_pool_bytes,
+                f"Rebuilt games/pools/{name_pool_id}.json must be byte-identical to in-place patched name pool",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

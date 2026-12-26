@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "78"
+ASSET_VERSION = "79"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -4092,9 +4092,8 @@ def load_anyone_but(puzzle_num, csv_path="daily_anyone_but_games.csv"):
     return game_data, extra
 
 
-def load_this_and_that(puzzle_num):
+def load_this_and_that(puzzle_num, csv_path="daily_this_and_that_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the this_and_that game."""
-    csv_path = "daily_this_and_that_games.csv"
     index = _get_csv_row_index(csv_path)
     if index is None:
         print(f"  ERROR: {csv_path} not found.")

@@ -1063,16 +1063,48 @@ FootyUI.bootGamePermalink(
       const nVal = norm(val);
       const isEs = FootyUI.isSpanishLocale();
 
-      // Resolve input against player catalog
+      // Resolve input against unsolved board targets first, then catalog fallback
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      const boardTargets = [];
+      const secondaryTargets = [];
+      if (!selected) {
+        for (let i = 0; i < validAnswerNames.length; i++) {
+          const ansName = validAnswerNames[i];
+          if (!ansName) continue;
+          const ansPid = normalizePid(validPlayerIds[i]);
+          const ansDetail = Array.isArray(puzzleData.answer_details)
+            ? puzzleData.answer_details[i]
+            : null;
+          const cand = { Name: ansName };
+          if (ansPid !== null) cand.player_id = validPlayerIds[i];
+          const ansNat = (ansDetail && (ansDetail.nationality || ansDetail.Nationality)) || '';
+          if (ansNat) cand.Nationality = ansNat;
+          const slotKey = getAnswerSlotKey(i);
+          if (guessedPlayers.has(slotKey) || manuallyRevealed.has(i)) {
+            secondaryTargets.push(cand);
+          } else {
+            boardTargets.push(cand);
+          }
+        }
+      }
       const matchedPlayer =
         selected ||
-        allPlayersList.find((p) => FootyUI.isPlayerMatch(p, val) || norm(p.Name) === nVal) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(val)
-          : null) ||
-        (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(val) : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: val,
+          selected,
+          targets: boardTargets,
+          secondaryTargets,
+          pools: [allPlayersList],
+          fallback: async () =>
+            allPlayersList.find((p) => FootyUI.isPlayerMatch(p, val) || norm(p.Name) === nVal) ||
+            (dropdown && typeof dropdown.resolveMatch === 'function'
+              ? await dropdown.resolveMatch(val)
+              : null) ||
+            (dropdown && typeof dropdown.getTopMatch === 'function'
+              ? dropdown.getTopMatch(val)
+              : null),
+        }));
 
       if (gameOver) return;
 
