@@ -136,8 +136,121 @@
   color: #f59e0b;
 }
 :root[data-contrast='high'] .fa-daily-strip-streak--milestone,
+:root[data-contrast='high'] .fa-daily-strip-streak--frost,
+:root[data-contrast='high'] .fa-daily-strip-streak--repair,
 :root[data-contrast='high'] .fa-daily-sweep-banner {
   border-width: 2px;
+}
+
+/* ── Lobby Comeback Streak Pill Grace States & Banner Variants ── */
+.fa-daily-strip-streak--frost {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(3, 105, 161, 0.5);
+  color: #0369a1;
+}
+.fa-daily-strip-streak--repair {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(180, 83, 9, 0.5);
+  color: #92400e;
+}
+[data-theme='dark'] .fa-daily-strip-streak--frost {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #bae6fd;
+}
+[data-theme='dark'] .fa-daily-strip-streak--repair {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.62);
+  color: #fde68a;
+}
+.fa-streak-risk-banner--comeback .fa-streak-risk-cta {
+  border-color: var(--sr-cb);
+}
+.fa-streak-risk-banner--repair {
+  border-left: 4px solid #f59e0b;
+  --sr-cb: #b45309;
+  --sr-cf: #fff;
+}
+.fa-streak-risk-banner--frost {
+  border-color: rgba(56, 189, 248, 0.48);
+  border-left: 4px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.11);
+  --sr-t: #0369a1;
+  --sr-cb: #0369a1;
+  --sr-cf: #fff;
+}
+[data-theme='dark'] .fa-streak-risk-banner {
+  --sr-t: #ffc174;
+  --sr-cb: rgba(245, 158, 11, 0.2);
+  --sr-cbr: rgba(245, 158, 11, 0.65);
+  --sr-cf: #fde68a;
+}
+[data-theme='dark'] .fa-streak-risk-banner--repair {
+  --sr-cb: #f59e0b;
+  --sr-cf: #2a1700;
+}
+[data-theme='dark'] .fa-streak-risk-banner--frost {
+  --sr-t: #7dd3fc;
+  --sr-cb: #38bdf8;
+  --sr-cf: #082f49;
+}
+.fa-streak-risk-copy {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.fa-streak-risk-title {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  color: var(--sr-t);
+}
+.fa-streak-risk-desc {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: var(--fa-text-primary);
+}
+.fa-streak-risk-actions,
+.fa-streak-risk-dismiss {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.fa-streak-risk-actions {
+  gap: 0.45rem;
+}
+.fa-streak-risk-dismiss {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--fa-text-muted);
+  cursor: pointer;
+}
+.fa-streak-risk-dismiss:hover {
+  color: var(--fa-text-strong);
+  background: var(--fa-surface-subtle-hover-bg);
+}
+.fa-streak-risk-actions :focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .fa-streak-risk-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .fa-streak-risk-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .fa-streak-risk-cta {
+    flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fa-daily-strip-streak--milestone,

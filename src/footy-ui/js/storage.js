@@ -79,10 +79,17 @@ const isDateProtected = (d) => {
   return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
 };
 
+const hasBankedStreakFreeze = () => {
+  const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+  return !!(s && Number(s.freezes) > 0);
+};
+
 const getActiveStreak = (d) => {
   const t = todayStr();
   const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
-  return k !== null && ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1))))
+  return k !== null &&
+    ((k >= 0 && k <= 1) ||
+      (k === 2 && (isDateProtected(shiftUtcDateStr(t, -1)) || hasBankedStreakFreeze())))
     ? d.streak
     : 0;
 };

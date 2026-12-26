@@ -475,10 +475,10 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 28000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 33200, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(enGz9 < 12600, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 14800, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(enRaw < 29200, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 34400, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(enGz9 < 13000, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 15200, `ES bundle gz9 size too large: ${esGz9} B`);
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
   );

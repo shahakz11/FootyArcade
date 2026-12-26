@@ -131,6 +131,22 @@ function _longestRun(playedSet, frozenSet) {
   return best;
 }
 
+function _walkStreak(startDate, playedSet, frozenSet, shift) {
+  let cursor = startDate;
+  let count = 0;
+  while (cursor) {
+    if (playedSet.has(cursor)) {
+      count++;
+      cursor = shift(cursor, -1);
+    } else if (frozenSet.has(cursor)) {
+      cursor = shift(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return count;
+}
+
 export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOverride) {
   const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
   const today = _refDate(referenceDate);
@@ -142,27 +158,52 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
   const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));
 
   const yesterday = shift(today, -1);
+  const twoDaysAgo = shift(today, -2);
   const playedToday = playedSet.has(today);
-  let cursor = playedToday ? today : yesterday && playedSet.has(yesterday) ? yesterday : null;
+  const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
+  const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+
   let currentArcadeStreak = 0;
-  while (cursor) {
-    if (playedSet.has(cursor)) {
-      currentArcadeStreak++;
-      cursor = shift(cursor, -1);
-    } else if (frozenSet.has(cursor)) {
-      cursor = shift(cursor, -1);
-    } else {
-      break;
-    }
+  if (playedToday) {
+    currentArcadeStreak = _walkStreak(today, playedSet, frozenSet, shift);
+  } else if (playedYesterday) {
+    currentArcadeStreak = _walkStreak(yesterday, playedSet, frozenSet, shift);
   }
   if (!currentArcadeStreak && state.current > 0 && state.lastPlayedDate) {
     const diff = udiff(state.lastPlayedDate, today);
     if (diff === 0 || diff === 1) currentArcadeStreak = state.current;
   }
 
+  let comebackStatus = 'none';
+  let recoverableStreak = 0;
+  let missedDate = null;
+  let isRecoverable = false;
+
+  if (!playedToday && !playedYesterday && yesterday) {
+    let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
+    if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+      const diff = udiff(state.lastPlayedDate, today);
+      if (diff === 2) gapStreak = state.current;
+    }
+    if (gapStreak > 0) {
+      missedDate = yesterday;
+      recoverableStreak = gapStreak;
+      isRecoverable = true;
+      if (frozenYesterday) {
+        currentArcadeStreak = gapStreak;
+        comebackStatus = 'frozen_grace';
+      } else if (state.freezes > 0) {
+        comebackStatus = 'freeze_ready';
+      } else {
+        comebackStatus = 'repair_available';
+      }
+    }
+  }
+
   const bestArcadeStreak = Math.max(
     state.best,
     currentArcadeStreak,
+    recoverableStreak,
     _longestRun(playedSet, frozenSet)
   );
   const sortedPlayed = Array.from(playedSet).sort();
@@ -176,6 +217,10 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
     playedToday,
     isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+    comebackStatus,
+    recoverableStreak,
+    missedDate,
+    isRecoverable,
   };
 }
 

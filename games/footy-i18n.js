@@ -42,6 +42,21 @@
       streak_risk_cta: 'Remind Me',
       streak_risk_dismiss_aria: 'Dismiss streak alert',
       streak_risk_freeze_note: '{count} freeze ready',
+      streak_pill_freeze_ready: 'FREEZE READY',
+      streak_pill_repairable: 'REPAIRABLE',
+      streak_tag_freeze_ready: 'Freeze Ready',
+      streak_tag_frozen_grace: 'Protected',
+      streak_tag_repairable: 'Repairable',
+      streak_comeback_freeze_title: 'Your {count}-day Played Streak is protected!',
+      streak_comeback_freeze_desc:
+        'Play 1 game today before {resetTime} to apply your Streak Freeze and keep it alive.',
+      streak_comeback_frozen_desc:
+        'Yesterday is covered by a Streak Freeze. Complete 1 game today before {resetTime} to extend your streak.',
+      streak_comeback_play_cta: 'Play Today to Save',
+      streak_comeback_repair_title: 'Your {count}-day Played Streak can be repaired!',
+      streak_comeback_repair_desc:
+        'Complete 1 yesterday archive puzzle before {resetTime} to restore your streak.',
+      streak_comeback_repair_cta: "Repair Yesterday's Puzzle",
       rem_desc_local: 'Choose when to get reminded before the {resetTime} reset',
       backup_section_title: 'BACKUP & RESTORE',
       backup_desc: 'Save or move your game history and streaks across devices with no account.',
@@ -699,6 +714,21 @@
       streak_risk_cta: 'Recordatorio',
       streak_risk_dismiss_aria: 'Ocultar aviso de racha',
       streak_risk_freeze_note: '{count} escudo listo',
+      streak_pill_freeze_ready: 'ESCUDO LISTO',
+      streak_pill_repairable: 'REPARABLE',
+      streak_tag_freeze_ready: 'Escudo Listo',
+      streak_tag_frozen_grace: 'Protegida',
+      streak_tag_repairable: 'Reparable',
+      streak_comeback_freeze_title: '¡Tu Racha Jugada de {count} días está protegida!',
+      streak_comeback_freeze_desc:
+        'Juega 1 partida hoy antes de {resetTime} para aplicar tu Escudo de Racha y mantenerla viva.',
+      streak_comeback_frozen_desc:
+        'Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de {resetTime} para extender tu racha.',
+      streak_comeback_play_cta: 'Jugar hoy para salvar',
+      streak_comeback_repair_title: '¡Tu Racha Jugada de {count} días se puede reparar!',
+      streak_comeback_repair_desc:
+        'Completa 1 puzzle del archivo de ayer antes de {resetTime} para restaurar tu racha.',
+      streak_comeback_repair_cta: 'Reparar puzzle de ayer',
       rem_desc_local: 'Elige cuándo recibir aviso antes del reinicio {resetTime}',
       backup_section_title: 'COPIA DE SEGURIDAD Y RESTAURACIÓN',
       backup_desc: 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.',

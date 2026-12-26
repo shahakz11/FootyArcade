@@ -57,3 +57,36 @@
     opacity: 1;
   }
 }
+
+/* ── Comeback & Streak Risk Alert Banner ─────────────────── */
+.fa-streak-risk-banner {
+  --sr-t: #92400e;
+  --sr-cb: rgba(245, 158, 11, 0.18);
+  --sr-cbr: rgba(180, 83, 9, 0.55);
+  --sr-cf: #92400e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.11);
+  color: var(--fa-text-strong);
+}
+.fa-streak-risk-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sr-cbr);
+  background: var(--sr-cb);
+  color: var(--sr-cf);
+  font: 700 0.74rem var(--fa-font-mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}

@@ -5903,6 +5903,22 @@
     return best;
   }
 
+  function _walkStreak(startDate, playedSet, frozenSet, shift) {
+    let cursor = startDate;
+    let count = 0;
+    while (cursor) {
+      if (playedSet.has(cursor)) {
+        count++;
+        cursor = shift(cursor, -1);
+      } else if (frozenSet.has(cursor)) {
+        cursor = shift(cursor, -1);
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
   function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOverride) {
     const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
     const today = _refDate(referenceDate);
@@ -5914,27 +5930,52 @@
     const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));
 
     const yesterday = shift(today, -1);
+    const twoDaysAgo = shift(today, -2);
     const playedToday = playedSet.has(today);
-    let cursor = playedToday ? today : yesterday && playedSet.has(yesterday) ? yesterday : null;
+    const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
+    const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+
     let currentArcadeStreak = 0;
-    while (cursor) {
-      if (playedSet.has(cursor)) {
-        currentArcadeStreak++;
-        cursor = shift(cursor, -1);
-      } else if (frozenSet.has(cursor)) {
-        cursor = shift(cursor, -1);
-      } else {
-        break;
-      }
+    if (playedToday) {
+      currentArcadeStreak = _walkStreak(today, playedSet, frozenSet, shift);
+    } else if (playedYesterday) {
+      currentArcadeStreak = _walkStreak(yesterday, playedSet, frozenSet, shift);
     }
     if (!currentArcadeStreak && state.current > 0 && state.lastPlayedDate) {
       const diff = udiff(state.lastPlayedDate, today);
       if (diff === 0 || diff === 1) currentArcadeStreak = state.current;
     }
 
+    let comebackStatus = 'none';
+    let recoverableStreak = 0;
+    let missedDate = null;
+    let isRecoverable = false;
+
+    if (!playedToday && !playedYesterday && yesterday) {
+      let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
+      if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+        const diff = udiff(state.lastPlayedDate, today);
+        if (diff === 2) gapStreak = state.current;
+      }
+      if (gapStreak > 0) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
+        if (frozenYesterday) {
+          currentArcadeStreak = gapStreak;
+          comebackStatus = 'frozen_grace';
+        } else if (state.freezes > 0) {
+          comebackStatus = 'freeze_ready';
+        } else {
+          comebackStatus = 'repair_available';
+        }
+      }
+    }
+
     const bestArcadeStreak = Math.max(
       state.best,
       currentArcadeStreak,
+      recoverableStreak,
       _longestRun(playedSet, frozenSet)
     );
     const sortedPlayed = Array.from(playedSet).sort();
@@ -5948,6 +5989,10 @@
       lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
       playedToday,
       isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+      comebackStatus,
+      recoverableStreak,
+      missedDate,
+      isRecoverable,
     };
   }
 
@@ -6201,11 +6246,17 @@
     return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
   };
 
+  const hasBankedStreakFreeze = () => {
+    const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+    return !!(s && Number(s.freezes) > 0);
+  };
+
   const getActiveStreak = (d) => {
     const t = todayStr();
     const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
     return k !== null &&
-      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1))))
+      ((k >= 0 && k <= 1) ||
+        (k === 2 && (isDateProtected(shiftUtcDateStr(t, -1)) || hasBankedStreakFreeze())))
       ? d.streak
       : 0;
   };
@@ -6676,6 +6727,79 @@
   const STREAK_RISK_DISMISSED_KEY = 'footy_v2_streak_risk_dismissed';
 
   const _RISK_UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function resolveComebackCtaTarget(comebackStatus, opts) {
+    if (!comebackStatus || comebackStatus === 'none') return null;
+    const cfg = opts || {};
+    const isEs = cfg.lang === 'es';
+    const { readCached: rc, normalizeMain: nm, shiftUtcDateStr: shift } = runtimeState._st || {};
+    const today =
+      typeof cfg.referenceDate === 'string' && _RISK_UTC_RE.test(cfg.referenceDate)
+        ? cfg.referenceDate
+        : todayStr();
+    const yesterday = shift ? shift(today, -1) : null;
+    const games = Array.isArray(cfg.games) && cfg.games.length ? cfg.games : GAMES_REGISTRY;
+    const recordsByGameId = cfg.recordsByGameId || null;
+    const completedStatuses = new Set(['won', 'partial', 'loss']);
+
+    const getRecord = (gameId) => {
+      if (recordsByGameId && Object.hasOwn(recordsByGameId, gameId)) {
+        return recordsByGameId[gameId];
+      }
+      return rc ? rc(`footy_v2_${gameId}`, nm)?.d || null : null;
+    };
+
+    const prefix = isEs ? '/es/games/' : '/games/';
+
+    if (comebackStatus === 'repair_available') {
+      for (const g of games) {
+        const id = g?.id;
+        if (!id) continue;
+        const yNum = yesterday ? getGamePuzzleNum(g, yesterday) : getGamePuzzleNum(g, today) - 1;
+        if (!yNum || yNum < 1) continue;
+        const rec = getRecord(id);
+        const hist = rec?.history || {};
+        if (!hist[`bit_${yNum}`] && !hist[String(yNum)]) {
+          return {
+            gameId: id,
+            href: `${prefix}${id}_d1.html`,
+            kind: 'repair',
+          };
+        }
+      }
+      const fallbackId = games[0]?.id || 'top_transfers';
+      return {
+        gameId: fallbackId,
+        href: `${prefix}${fallbackId}_d1.html`,
+        kind: 'repair',
+      };
+    }
+
+    for (const g of games) {
+      const id = g?.id;
+      if (!id) continue;
+      const status = g?.status || g?.todayStatus?.status;
+      if (status && completedStatuses.has(status)) continue;
+      const rec = getRecord(id);
+      const todayNum = getGamePuzzleNum(g, today);
+      const hist = rec?.history || {};
+      const playedTodayEntry =
+        (todayNum > 0 && hist[String(todayNum)]?.date === today) || rec?.lastPlayedDate === today;
+      if (!playedTodayEntry) {
+        return {
+          gameId: id,
+          href: `${prefix}${id}.html`,
+          kind: 'play_today',
+        };
+      }
+    }
+    const fallbackId = games[0]?.id || 'top_transfers';
+    return {
+      gameId: fallbackId,
+      href: `${prefix}${fallbackId}.html`,
+      kind: 'play_today',
+    };
+  }
 
   function isStreakRiskDismissedToday(referenceDate) {
     const today =
@@ -14602,7 +14726,25 @@
     const streakMetrics = computeArcadeStreakMetrics(rawRecords, referenceDate);
     const arcadeStreak = streakMetrics.currentArcadeStreak;
     const bestArcadeStreak = streakMetrics.bestArcadeStreak;
+    const comebackStatus = streakMetrics.comebackStatus || 'none';
+    const recoverableStreak = streakMetrics.recoverableStreak || 0;
+    const missedDate = streakMetrics.missedDate || null;
+    const isRecoverable = Boolean(streakMetrics.isRecoverable);
+    const displayArcadeStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
     const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
+    const recordsByGameId = {};
+    games.forEach((g, idx) => {
+      recordsByGameId[g.id] = rawRecords[idx];
+    });
+    const comebackCta =
+      comebackStatus !== 'none' && playedTodayCount === 0
+        ? resolveComebackCtaTarget(comebackStatus, {
+            lang,
+            referenceDate,
+            games,
+            recordsByGameId,
+          })
+        : null;
 
     return {
       totalPlayed,
@@ -14610,10 +14752,16 @@
       winPct,
       arcadeStreak,
       currentArcadeStreak: arcadeStreak,
+      displayArcadeStreak,
       bestArcadeStreak,
       streakFreezes: streakMetrics.freezes,
       maxStreakFreezes: streakMetrics.maxFreezes,
       isStreakAtRisk,
+      comebackStatus,
+      recoverableStreak,
+      missedDate,
+      isRecoverable,
+      comebackCta,
       bestGameStreak,
       playedTodayCount,
       totalGames: games.length,
@@ -14930,67 +15078,168 @@
     const playNowLabel = isEs ? 'Jugar' : 'Play';
     const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
+    const comebackStatus = lobbyData.comebackStatus || 'none';
+    const isComebackActive =
+      comebackStatus !== 'none' &&
+      lobbyData.playedTodayCount === 0 &&
+      lobbyData.displayArcadeStreak > 0;
+    const isRepairComeback = comebackStatus === 'repair_available';
+    const isFrostComeback = comebackStatus === 'freeze_ready' || comebackStatus === 'frozen_grace';
+
+    const comebackTagText = isRepairComeback
+      ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
+      : comebackStatus === 'freeze_ready'
+        ? statsT('streak_tag_freeze_ready', isEs ? 'Escudo Listo' : 'Freeze Ready')
+        : comebackStatus === 'frozen_grace'
+          ? statsT('streak_tag_frozen_grace', isEs ? 'Protegida' : 'Protected')
+          : '';
+    const comebackTagHtml =
+      isComebackActive && comebackTagText
+        ? `<span class="fa-stats-comeback-tag fa-stats-comeback-tag--${isRepairComeback ? 'repair' : 'frost'}" id="stats-val-comeback-tag" data-comeback-status="${escapeStatsHtml(comebackStatus)}">${escapeStatsHtml(comebackTagText)}</span>`
+        : '';
+
     const freezeBadgeHtml =
       lobbyData.streakFreezes > 0
         ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
             isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
           )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
         : '';
+    const streakMetricExtras = comebackTagHtml + freezeBadgeHtml;
+    const streakValCls = isRepairComeback
+      ? ' is-comeback-repair'
+      : isFrostComeback
+        ? ' is-comeback-frost'
+        : '';
 
     const summaryHtml = [
       ['played', lobbyData.totalPlayed, playedLabel, '', ''],
       ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
-      ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, '', freezeBadgeHtml],
+      [
+        'arcadestreak',
+        lobbyData.displayArcadeStreak,
+        arcadeStreakLabel,
+        streakValCls,
+        streakMetricExtras,
+      ],
       ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
       ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
     ]
       .map(
         ([k, v, lbl, x, extra]) =>
-          `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
+          `<div class="fa-stats-metric${x === ' is-accent' ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
       )
       .join('');
 
-    const showRiskBanner = lobbyData.isStreakAtRisk && !isStreakRiskDismissedToday();
-    const resetInfo = showRiskBanner ? formatLocalUtcResetTime({ isEs }) : null;
-    const riskTitle = showRiskBanner
-      ? statsT(
+    const showBanner =
+      (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
+    const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
+    let riskBannerHtml = '';
+    if (showBanner) {
+      const dismissAria = statsT(
+        'streak_risk_dismiss_aria',
+        isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
+      );
+      if (isComebackActive) {
+        const count = lobbyData.displayArcadeStreak;
+        const variantCls = isRepairComeback
+          ? 'fa-streak-risk-banner--repair'
+          : 'fa-streak-risk-banner--frost';
+        const iconText = isRepairComeback ? '🛠️' : '❄️';
+        const bannerTitle = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_title',
+              { count },
+              isEs
+                ? `¡Tu Racha Jugada de ${count} días se puede reparar!`
+                : `Your ${count}-day Played Streak can be repaired!`
+            )
+          : statsT(
+              'streak_comeback_freeze_title',
+              { count },
+              isEs
+                ? `¡Tu Racha Jugada de ${count} días está protegida!`
+                : `Your ${count}-day Played Streak is protected!`
+            );
+        const bannerDesc = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_desc',
+              { resetTime: resetInfo.label },
+              isEs
+                ? `Completa 1 puzzle del archivo de ayer antes de ${resetInfo.label} para restaurar tu racha.`
+                : `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
+            )
+          : comebackStatus === 'frozen_grace'
+            ? statsT(
+                'streak_comeback_frozen_desc',
+                { resetTime: resetInfo.label },
+                isEs
+                  ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetInfo.label} para extender tu racha.`
+                  : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
+              )
+            : statsT(
+                'streak_comeback_freeze_desc',
+                { resetTime: resetInfo.label },
+                isEs
+                  ? `Juega 1 partida hoy antes de ${resetInfo.label} para aplicar tu Escudo de Racha y mantenerla viva.`
+                  : `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
+              );
+        const ctaLabel = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_cta',
+              isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle"
+            )
+          : statsT(
+              'streak_comeback_play_cta',
+              isEs ? 'Jugar hoy para salvar' : 'Play Today to Save'
+            );
+        const ctaHref =
+          lobbyData.comebackCta?.href ||
+          (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+        const ctaCls = isRepairComeback
+          ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
+          : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
+
+        riskBannerHtml =
+          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--comeback ${variantCls}" data-comeback-status="${escapeStatsHtml(comebackStatus)}" role="status">` +
+          `<div class="fa-streak-risk-header">` +
+          `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title"><span aria-hidden="true">${iconText}</span> ${escapeStatsHtml(bannerTitle)}</strong>` +
+          `<span class="fa-streak-risk-desc">${escapeStatsHtml(bannerDesc)}</span></div>` +
+          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button>` +
+          `</div>` +
+          `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}">${escapeStatsHtml(ctaLabel)}</a></div>` +
+          `</div>`;
+      } else {
+        const riskTitle = statsT(
           'streak_risk_title',
           { count: lobbyData.arcadeStreak },
           isEs
             ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
             : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
-        )
-      : '';
-    const riskDesc = showRiskBanner
-      ? statsT(
+        );
+        const riskDesc = statsT(
           'streak_risk_desc',
           { resetTime: resetInfo.label },
           isEs
             ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
             : `Complete 1 game today before ${resetInfo.label}.`
-        )
-      : '';
-    const riskFreezeNote =
-      showRiskBanner && lobbyData.streakFreezes > 0
-        ? ` · ❄️ ${statsT(
-            'streak_risk_freeze_note',
-            { count: lobbyData.streakFreezes },
-            isEs
-              ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
-              : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
-          )}`
-        : '';
-    const riskBannerHtml = showRiskBanner
-      ? `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
-        `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
-        `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
-        `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(
-          statsT(
-            'streak_risk_dismiss_aria',
-            isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
-          )
-        )}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`
-      : '';
+        );
+        const riskFreezeNote =
+          lobbyData.streakFreezes > 0
+            ? ` · ❄️ ${statsT(
+                'streak_risk_freeze_note',
+                { count: lobbyData.streakFreezes },
+                isEs
+                  ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
+                  : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+              )}`
+            : '';
+        riskBannerHtml =
+          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+          `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
+          `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
+          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`;
+      }
+    }
 
     const rowsHtml = lobbyData.games
       .map((game) => {
