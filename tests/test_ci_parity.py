@@ -4492,12 +4492,17 @@ updates:
                         r"printf '%s' \"\$TIKTOK_CONFIG\" > private/tiktok_config\.json",
                         "chmod 600 private/tiktok_config.json",
                     ),
+                    (
+                        r"printf '%s' \"\$TIKTOK_BUSINESS_CONFIG\" > private/tiktok_business_config\.json",
+                        "chmod 600 private/tiktok_business_config.json",
+                    ),
                 ),
                 (
                     "private/youtube_token.json",
                     "private/youtube_token.pickle",
                     "private/instagram_config.json",
                     "private/tiktok_config.json",
+                    "private/tiktok_business_config.json",
                     '"$RUNNER_TEMP/tiktok_config.sha256"',
                 ),
                 ("- name: Sync Rotated TikTok Secret", "- name: Save Automation State"),
@@ -4517,11 +4522,16 @@ updates:
                         r"printf '%s' \"\$INSTAGRAM_CONFIG\" > private/instagram_config\.json",
                         "chmod 600 private/instagram_config.json",
                     ),
+                    (
+                        r"printf '%s' \"\$TIKTOK_BUSINESS_CONFIG\" > private/tiktok_business_config\.json",
+                        "chmod 600 private/tiktok_business_config.json",
+                    ),
                 ),
                 (
                     "private/youtube_token.json",
                     "private/youtube_token.pickle",
                     "private/instagram_config.json",
+                    "private/tiktok_business_config.json",
                 ),
                 ("- name: Save Automation State",),
             ),
@@ -4555,7 +4565,7 @@ updates:
         # Reject echo-based secret writes/pipes
         self.assertNotRegex(
             restore_action_text,
-            r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)\}?\b[^\n]*(?:>|\|)",
+            r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG|TIKTOK_BUSINESS_CONFIG)\}?\b[^\n]*(?:>|\|)",
             "restore-social-credentials action must not write or pipe secrets using echo",
         )
 
@@ -4591,6 +4601,54 @@ updates:
                     restore_block,
                     f"{workflow_path.name} must delegate credential restoration to ./.github/actions/restore-social-credentials",
                 )
+                self.assertIn(
+                    "tiktok-business-config: ${{ secrets.TIKTOK_BUSINESS_CONFIG }}",
+                    restore_block,
+                    f"{workflow_path.name} must pass secrets.TIKTOK_BUSINESS_CONFIG to restore-social-credentials",
+                )
+                self.assertIn(
+                    "require-tiktok-business: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}",
+                    restore_block,
+                    f"{workflow_path.name} must pass vars.REQUIRE_TIKTOK_AUTO_REPLY via require-tiktok-business",
+                )
+
+                if workflow_path == DAILY_SHORTS_WORKFLOW_PATH:
+                    auto_reply_marker = "- name: Auto-Reply to Correct Answers on Recent Reels"
+                    self.assertIn(
+                        auto_reply_marker,
+                        workflow_text,
+                        f"{workflow_path.name} must define {auto_reply_marker!r}",
+                    )
+                    auto_reply_start = workflow_text.index(auto_reply_marker)
+                    auto_reply_next = re.search(
+                        r"\n\s+- name:",
+                        workflow_text[auto_reply_start + len(auto_reply_marker) :],
+                    )
+                    self.assertIsNotNone(
+                        auto_reply_next,
+                        f"{workflow_path.name} must have steps after {auto_reply_marker!r}",
+                    )
+                    assert auto_reply_next is not None
+                    auto_reply_block = workflow_text[
+                        auto_reply_start : auto_reply_start
+                        + len(auto_reply_marker)
+                        + auto_reply_next.start()
+                    ]
+                    self.assertIn(
+                        "if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must gate on steps.resolve-slot.outputs.dry_run",
+                    )
+                    self.assertNotIn(
+                        "github.event.inputs.dry_run",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must not gate on raw github.event.inputs.dry_run",
+                    )
+                    self.assertIn(
+                        "REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must pass REQUIRE_TIKTOK_AUTO_REPLY in env",
+                    )
 
                 # Require printf '%s' + chmod 600 for every secret file in the shared composite action
                 for write_pattern, chmod_cmd in secret_writes:
