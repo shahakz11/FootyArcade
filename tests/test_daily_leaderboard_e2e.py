@@ -157,6 +157,81 @@ class _MockLeaderboardBackend:
         self.post_status: int = 200
         self.include_submit_snapshot: bool = True
         self.requests: list[dict[str, Any]] = []
+        self.leagues: dict[str, dict[str, Any]] = {}
+        self.next_created_code: str = "F9M4X2"
+        self.get_delay_ms: int = 0
+        self.hold_gets: bool = False
+        self.held_gets: list[tuple[Route, dict[str, Any], int]] = []
+        self.abort_next_get: bool = False
+
+    def add_league(
+        self,
+        code: str,
+        name: str,
+        *,
+        member_count: int = 3,
+        daily_entries: list[dict[str, Any]] | None = None,
+        weekly_entries: list[dict[str, Any]] | None = None,
+        me_daily: dict[str, Any] | None = None,
+        me_weekly: dict[str, Any] | None = None,
+    ) -> None:
+        norm = code.strip().upper()
+        self.leagues[norm] = {
+            "code": norm,
+            "name": name,
+            "memberCount": member_count,
+            "daily_entries": (
+                list(daily_entries)
+                if daily_entries is not None
+                else [
+                    {
+                        "rank": 1,
+                        "nickname": "CaptainClub",
+                        "gamesCompleted": 10,
+                        "totalPoints": 920,
+                        "isMe": False,
+                    },
+                    {
+                        "rank": 2,
+                        "nickname": "MidfieldAce",
+                        "gamesCompleted": 9,
+                        "totalPoints": 840,
+                        "isMe": False,
+                    },
+                ]
+            ),
+            "weekly_entries": (
+                list(weekly_entries)
+                if weekly_entries is not None
+                else [
+                    {
+                        "rank": 1,
+                        "nickname": "CaptainClub",
+                        "gamesCompleted": 42,
+                        "totalPoints": 3910,
+                        "isMe": False,
+                    },
+                ]
+            ),
+            "me_daily": me_daily,
+            "me_weekly": me_weekly,
+        }
+
+    def flush_held_gets(self) -> int:
+        flushed = 0
+        while self.held_gets:
+            route, body, status = self.held_gets.pop(0)
+            self._fulfill_json(route, body, status=status)
+            flushed += 1
+        return flushed
+
+    def _deliver_get(self, route: Route, body: dict[str, Any], *, status: int = 200) -> None:
+        if self.hold_gets:
+            self.held_gets.append((route, body, status))
+            return
+        if self.get_delay_ms > 0:
+            time.sleep(self.get_delay_ms / 1000.0)
+        self._fulfill_json(route, body, status=status)
 
     def handle_route(self, route: Route) -> None:
         request = route.request
@@ -167,20 +242,68 @@ class _MockLeaderboardBackend:
         if method == "GET":
             action = (query.get("action") or [""])[0]
             period = (query.get("period") or ["daily"])[0]
-            self.requests.append({"method": "GET", "action": action, "period": period})
+            league_code = (query.get("leagueCode") or [""])[0].strip().upper()
+            self.requests.append(
+                {
+                    "method": "GET",
+                    "action": action,
+                    "period": period,
+                    "leagueCode": league_code,
+                }
+            )
 
             if action == "get_daily_leaderboard":
+                if self.abort_next_get:
+                    self.abort_next_get = False
+                    route.abort("failed")
+                    return
+
                 if self.get_failures_remaining > 0:
                     self.get_failures_remaining -= 1
-                    self._fulfill_json(
+                    self._deliver_get(
                         route,
                         {"status": "error", "message": "Service temporarily unavailable"},
                         status=200,
                     )
                     return
 
+                if league_code:
+                    league = self.leagues.get(league_code)
+                    if not league:
+                        self._deliver_get(
+                            route,
+                            {
+                                "status": "error",
+                                "code": "league_not_found",
+                                "message": "League not found",
+                            },
+                            status=200,
+                        )
+                        return
+
+                    is_weekly = period == "weekly"
+                    entries = league["weekly_entries"] if is_weekly else league["daily_entries"]
+                    me_row = league["me_weekly"] if is_weekly else league["me_daily"]
+                    self._deliver_get(
+                        route,
+                        {
+                            "status": "success",
+                            "period": "weekly" if is_weekly else "daily",
+                            "maxGames": 84 if is_weekly else 12,
+                            "totalPlayers": len(entries),
+                            "league": {
+                                "code": league["code"],
+                                "name": league["name"],
+                                "memberCount": league["memberCount"],
+                            },
+                            "entries": entries,
+                            "me": me_row,
+                        },
+                    )
+                    return
+
                 if period == "weekly":
-                    self._fulfill_json(
+                    self._deliver_get(
                         route,
                         {
                             "status": "success",
@@ -193,7 +316,7 @@ class _MockLeaderboardBackend:
                     )
                     return
 
-                self._fulfill_json(
+                self._deliver_get(
                     route,
                     {
                         "status": "success",
@@ -213,8 +336,9 @@ class _MockLeaderboardBackend:
             except json.JSONDecodeError:
                 payload = {}
             self.requests.append({"method": "POST", "payload": payload})
+            req_type = payload.get("type")
 
-            if payload.get("type") == "submit_daily_leaderboard_score":
+            if req_type == "submit_daily_leaderboard_score":
                 if self.post_status >= 400:
                     self._fulfill_json(
                         route,
@@ -261,6 +385,140 @@ class _MockLeaderboardBackend:
                             "me": self.me_daily,
                         }
                 self._fulfill_json(route, response_body)
+                return
+
+            if req_type == "create_private_league":
+                if self.post_status >= 400:
+                    self._fulfill_json(
+                        route,
+                        {"status": "error", "message": "Internal Server Error"},
+                        status=self.post_status,
+                    )
+                    return
+
+                code = self.next_created_code.strip().upper()
+                league_name = str(payload.get("leagueName") or "Friends League")
+                nickname = str(payload.get("nickname") or "Player")
+                me_row = {
+                    "rank": 1,
+                    "nickname": nickname,
+                    "gamesCompleted": 6,
+                    "totalPoints": 540,
+                    "isMe": True,
+                }
+                self.add_league(
+                    code,
+                    league_name,
+                    member_count=1,
+                    daily_entries=[me_row],
+                    weekly_entries=[
+                        {
+                            "rank": 1,
+                            "nickname": nickname,
+                            "gamesCompleted": 20,
+                            "totalPoints": 1820,
+                            "isMe": True,
+                        }
+                    ],
+                    me_daily={k: v for k, v in me_row.items() if k != "isMe"},
+                    me_weekly={
+                        "rank": 1,
+                        "nickname": nickname,
+                        "gamesCompleted": 20,
+                        "totalPoints": 1820,
+                    },
+                )
+                self._fulfill_json(
+                    route,
+                    {
+                        "status": "success",
+                        "nickname": nickname,
+                        "league": {
+                            "code": code,
+                            "name": league_name,
+                            "memberCount": 1,
+                        },
+                    },
+                )
+                return
+
+            if req_type == "join_private_league":
+                if self.post_status >= 400:
+                    self._fulfill_json(
+                        route,
+                        {"status": "error", "message": "Internal Server Error"},
+                        status=self.post_status,
+                    )
+                    return
+
+                code = str(payload.get("leagueCode") or "").strip().upper()
+                nickname = str(payload.get("nickname") or "Player")
+                league = self.leagues.get(code)
+                if not league:
+                    self._fulfill_json(
+                        route,
+                        {
+                            "status": "error",
+                            "code": "league_not_found",
+                            "message": "League not found",
+                        },
+                    )
+                    return
+
+                if not any(r.get("isMe") for r in league["daily_entries"]):
+                    league["memberCount"] += 1
+                    next_rank = len(league["daily_entries"]) + 1
+                    league["daily_entries"].append(
+                        {
+                            "rank": next_rank,
+                            "nickname": nickname,
+                            "gamesCompleted": 5,
+                            "totalPoints": 450,
+                            "isMe": True,
+                        }
+                    )
+                    league["me_daily"] = {
+                        "rank": next_rank,
+                        "nickname": nickname,
+                        "gamesCompleted": 5,
+                        "totalPoints": 450,
+                    }
+                self._fulfill_json(
+                    route,
+                    {
+                        "status": "success",
+                        "nickname": nickname,
+                        "league": {
+                            "code": league["code"],
+                            "name": league["name"],
+                            "memberCount": league["memberCount"],
+                        },
+                    },
+                )
+                return
+
+            if req_type == "leave_private_league":
+                if self.post_status >= 400:
+                    self._fulfill_json(
+                        route,
+                        {"status": "error", "message": "Internal Server Error"},
+                        status=self.post_status,
+                    )
+                    return
+
+                code = str(payload.get("leagueCode") or "").strip().upper()
+                league = self.leagues.get(code)
+                if league:
+                    league["daily_entries"] = [
+                        r for r in league["daily_entries"] if not r.get("isMe")
+                    ]
+                    league["weekly_entries"] = [
+                        r for r in league["weekly_entries"] if not r.get("isMe")
+                    ]
+                    league["me_daily"] = None
+                    league["me_weekly"] = None
+                    league["memberCount"] = max(0, league["memberCount"] - 1)
+                self._fulfill_json(route, {"status": "success", "leagueCode": code})
                 return
 
         self._fulfill_json(route, {"status": "error", "message": "Unsupported mock request"})
@@ -1187,6 +1445,319 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         self.assertIsNone(pg_input.get_attribute("aria-invalid"))
         self.assertIsNone(pg_input.get_attribute("aria-describedby"))
         self.assert_no_page_errors(guard2, context="post-game nickname aria-invalid")
+
+    def test_private_league_create_and_invite_code_join_flows(self) -> None:
+        """Creating a league and joining another via 6-char invite code persist state and render standings."""
+        backend = _MockLeaderboardBackend()
+        backend.next_created_code = "F9M4X2"
+        backend.add_league("K7P9M2", "Sunday 5-a-Side", member_count=3)
+
+        page, guard = self._open_page_with_backend(backend)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+        # 1. Create a private league from lobby "+ League" pill
+        page.locator('#fa-lb-scope-bar [data-lb-action="open-league-manage"]').click()
+        modal = page.locator("#fa-daily-leaderboard-modal")
+        modal.wait_for(state="visible", timeout=5000)
+        page.locator("#fa-lb-create-name").fill("Pub Quiz XI")
+        page.locator("#fa-lb-create-nick").fill("ManagerMax")
+        page.locator('#fa-lb-create-league-form button[type="submit"]').click()
+
+        page.locator("#fa-lb-invite-code-val").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.locator("#fa-lb-invite-code-val").inner_text().strip(), "F9M4X2")
+        self.assertEqual(page.locator("#fa-lb-modal-heading").inner_text().strip(), "PUB QUIZ XI")
+        self.assertIn("ManagerMax", page.locator("#fa-lb-modal-body").inner_text())
+
+        stored_leagues = page.evaluate(
+            "() => JSON.parse(localStorage.getItem('fa_private_leagues_v1') || '[]')"
+        )
+        self.assertEqual([item["code"] for item in stored_leagues], ["F9M4X2"])
+        self.assertEqual(page.evaluate("() => localStorage.getItem('fa_daily_lb_scope')"), "F9M4X2")
+        self.assertEqual(
+            page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')"), "ManagerMax"
+        )
+
+        # 2. Join an existing private league via 6-char invite code
+        page.locator('#fa-lb-modal-scope-bar [data-lb-action="open-league-manage"]').click()
+        page.locator("#fa-lb-join-code").wait_for(state="visible", timeout=5000)
+        page.locator("#fa-lb-join-code").fill("k7p9m2")
+        page.locator('#fa-lb-join-league-form button[type="submit"]').click()
+
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-invite-code-val')?.textContent?.trim() === 'K7P9M2'",
+            timeout=5000,
+        )
+        self.assertEqual(
+            page.locator("#fa-lb-modal-heading").inner_text().strip(), "SUNDAY 5-A-SIDE"
+        )
+        modal_text = page.locator("#fa-lb-modal-body").inner_text()
+        self.assertIn("CaptainClub", modal_text)
+        self.assertIn("ManagerMax", modal_text)
+
+        stored_codes = page.evaluate(
+            "() => JSON.parse(localStorage.getItem('fa_private_leagues_v1') || '[]').map((l) => l.code)"
+        )
+        self.assertIn("F9M4X2", stored_codes)
+        self.assertIn("K7P9M2", stored_codes)
+        self.assertEqual(page.evaluate("() => localStorage.getItem('fa_daily_lb_scope')"), "K7P9M2")
+        self.assert_no_page_errors(guard, context="private league create and join")
+
+    def test_private_league_deeplink_join_and_slow_network_input_preservation(self) -> None:
+        """?league=CODE strips param, preserves typed nickname & focus across delayed GETs, and joins."""
+        backend = _MockLeaderboardBackend()
+        backend.add_league("K7P9M2", "Sunday 5-a-Side", member_count=4)
+        backend.hold_gets = True
+
+        page, guard = self._open_page_with_backend(backend)
+        page.goto(self.url_for("/?league=K7P9M2"), wait_until="domcontentloaded")
+
+        nick = page.locator("#fa-lb-deeplink-nick")
+        nick.wait_for(state="visible", timeout=10000)
+        self.assertNotIn("league=", page.url)
+
+        # Type into #fa-lb-deeplink-nick while metadata + global daily GETs are still in flight
+        nick.focus()
+        nick.fill("Striker99")
+        page.wait_for_function(
+            "() => Boolean(document.querySelector('#fa-lb-deeplink-join-form'))", timeout=5000
+        )
+
+        # Release delayed GET responses and confirm heading/member count patch in place without wiping input/focus
+        backend.hold_gets = False
+        flushed = backend.flush_held_gets()
+        self.assertGreaterEqual(flushed, 1)
+
+        page.wait_for_function(
+            """() => {
+                const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                return Boolean(h && h.textContent.includes('Sunday 5-a-Side'));
+            }""",
+            timeout=5000,
+        )
+        self.assertEqual(nick.input_value(), "Striker99")
+        self.assertEqual(page.evaluate("() => document.activeElement?.id"), "fa-lb-deeplink-nick")
+        self.assertIn(
+            "4 members",
+            page.locator("#fa-lb-deeplink-join-form .fa-lb-manage-desc").inner_text(),
+        )
+
+        # Submit deep-link join
+        page.locator('#fa-lb-deeplink-join-form button[type="submit"]').click()
+        page.locator("#fa-lb-invite-code-val").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.locator("#fa-lb-invite-code-val").inner_text().strip(), "K7P9M2")
+        self.assertIn("Striker99", page.locator("#fa-lb-modal-body").inner_text())
+        self.assert_no_page_errors(guard, context="deeplink slow-network input preservation")
+
+    def test_private_league_deeplink_invalid_code_renders_error_card(self) -> None:
+        """Unknown ?league=CODE settles into an error card once metadata GET returns league_not_found."""
+        backend = _MockLeaderboardBackend()
+        backend.hold_gets = True
+
+        page, guard = self._open_page_with_backend(backend)
+        page.goto(self.url_for("/?league=BAD999"), wait_until="domcontentloaded")
+        page.locator("#fa-lb-deeplink-nick").wait_for(state="visible", timeout=10000)
+
+        backend.hold_gets = False
+        backend.flush_held_gets()
+
+        err_el = page.locator("#fa-lb-modal-body .fa-lb-status-text--error")
+        err_el.wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.locator("#fa-lb-deeplink-join-form").count(), 0)
+        self.assert_no_page_errors(guard, context="deeplink invalid code error card")
+
+    def test_pre_hydration_click_replay_and_create_form_preservation(self) -> None:
+        """First pre-hydration click on + League or Weekly tab executes immediately; create form survives slow GET."""
+        no_io_script = """
+        window.IntersectionObserver = class {
+          constructor() {}
+          observe() {}
+          disconnect() {}
+          unobserve() {}
+        };
+        """
+
+        # 1. Single pre-hydration click on "+ League" opens manage modal & preserves #fa-lb-create-name across delayed GET
+        backend = _MockLeaderboardBackend()
+        backend.hold_gets = True
+        page, guard = self._open_page_with_backend(backend, extra_init_script=no_io_script)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.wait_for_function("() => Boolean(window.FootyLobby)", timeout=10000)
+
+        add_btn = page.locator(
+            '#fa-daily-leaderboard-section [data-lb-action="open-league-manage"]'
+        )
+        add_btn.scroll_into_view_if_needed()
+        add_btn.click()
+
+        create_name = page.locator("#fa-lb-create-name")
+        create_name.wait_for(state="visible", timeout=5000)
+        create_name.focus()
+        create_name.fill("Derby Day FC")
+
+        backend.hold_gets = False
+        backend.flush_held_gets()
+        # Wait for lobby preview table behind modal to finish hydrating
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=5000)
+
+        self.assertEqual(create_name.input_value(), "Derby Day FC")
+        self.assertEqual(page.evaluate("() => document.activeElement?.id"), "fa-lb-create-name")
+        self.assert_no_page_errors(guard, context="pre-hydration + League click replay")
+
+        # 2. Single pre-hydration click on Weekly tab switches to Weekly immediately
+        backend2 = _MockLeaderboardBackend()
+        page2, guard2 = self._open_page_with_backend(backend2, extra_init_script=no_io_script)
+        page2.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page2.wait_for_function("() => Boolean(window.FootyLobby)", timeout=10000)
+
+        weekly_tab = page2.locator("#fa-lb-tab-weekly")
+        weekly_tab.scroll_into_view_if_needed()
+        weekly_tab.click()
+
+        page2.wait_for_function(
+            "() => document.getElementById('fa-lb-tab-weekly')?.getAttribute('aria-selected') === 'true'",
+            timeout=5000,
+        )
+        page2.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page2.locator("#fa-lb-title").inner_text().strip(), "WEEKLY LEADERBOARD")
+        self.assertIn("WeeklyKing", page2.locator("#fa-lb-preview-body").inner_text())
+        self.assert_no_page_errors(guard2, context="pre-hydration Weekly tab click replay")
+
+    def test_private_league_scope_persistence_leave_confirm_and_stale_removal(self) -> None:
+        """Scope switching persists across reload; 2-step leave confirmation and stale-league removal work."""
+        backend = _MockLeaderboardBackend()
+        backend.add_league("K7P9M2", "Sunday 5-a-Side", member_count=3)
+
+        seed_script = """
+        localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+        localStorage.setItem(
+          'fa_private_leagues_v1',
+          JSON.stringify([
+            { code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-01-01T00:00:00Z' },
+            { code: 'OLD404', name: 'Deleted Cup', joinedAt: '2026-01-01T00:00:00Z' }
+          ])
+        );
+        """
+        page, guard = self._open_page_with_backend(backend, extra_init_script=seed_script)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+        # Switch to private scope K7P9M2 and reload to verify persistence
+        page.locator('#fa-lb-scope-bar [data-lb-scope="K7P9M2"]').click()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-title')?.textContent?.trim() === 'SUNDAY 5-A-SIDE'",
+            timeout=5000,
+        )
+        self.assertEqual(page.evaluate("() => localStorage.getItem('fa_daily_lb_scope')"), "K7P9M2")
+
+        # Reload (clear seed_script side effect by navigating directly — init script only re-seeds leagues, not scope)
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-title')?.textContent?.trim() === 'SUNDAY 5-A-SIDE'",
+            timeout=10000,
+        )
+
+        # Open modal and test 2-step leave confirmation (Cancel then Confirm Leave)
+        page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+        page.locator("#fa-daily-leaderboard-modal").wait_for(state="visible", timeout=5000)
+        page.locator('#fa-lb-invite-bar [data-lb-action="prompt-leave-league"]').click()
+        confirm_box = page.locator(".fa-lb-leave-confirm")
+        confirm_box.wait_for(state="visible", timeout=5000)
+
+        # Cancel leaves membership intact
+        page.locator('[data-lb-action="cancel-leave-league"]').click()
+        confirm_box.wait_for(state="hidden", timeout=5000)
+
+        # Prompt again and confirm leave
+        page.locator('#fa-lb-invite-bar [data-lb-action="prompt-leave-league"]').click()
+        confirm_box.wait_for(state="visible", timeout=5000)
+        page.locator('[data-lb-action="confirm-leave-league"]').click()
+
+        page.wait_for_function(
+            "() => localStorage.getItem('fa_daily_lb_scope') === 'global'", timeout=5000
+        )
+        self.assertEqual(
+            page.locator("#fa-lb-modal-heading").inner_text().strip(), "GLOBAL ARCADE LEADERBOARD"
+        )
+
+        # Switch to stale league OLD404 -> league_not_found -> click Remove League
+        page.locator('#fa-lb-modal-scope-bar [data-lb-scope="OLD404"]').click()
+        remove_btn = page.locator('#fa-lb-modal-body [data-lb-action="remove-stale-league"]')
+        remove_btn.wait_for(state="visible", timeout=5000)
+        remove_btn.click()
+
+        page.wait_for_function(
+            "() => localStorage.getItem('fa_daily_lb_scope') === 'global'", timeout=5000
+        )
+        remaining = page.evaluate(
+            "() => JSON.parse(localStorage.getItem('fa_private_leagues_v1') || '[]')"
+        )
+        self.assertEqual(remaining, [])
+        self.assert_no_page_errors(guard, context="scope persistence, leave confirm, stale removal")
+
+    def test_private_league_es_localization_and_error_recovery(self) -> None:
+        """Spanish (/es/) private league copy renders localized UI and recovers from HTTP 500 & offline GET."""
+        backend = _MockLeaderboardBackend()
+        backend.add_league("ES2026", "Liga Amigos", member_count=5)
+        backend.post_status = 500
+
+        page, guard = self._open_page_with_backend(
+            backend,
+            allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN, "Failed to load resource"],
+        )
+        page.goto(self.url_for("/es/?league=ES2026"), wait_until="domcontentloaded")
+
+        # Verify Spanish deep-link modal copy
+        page.locator("#fa-lb-deeplink-nick").wait_for(state="visible", timeout=10000)
+        self.assertEqual(
+            page.locator("#fa-lb-modal-heading").inner_text().strip(), "INVITACIÓN A LIGA"
+        )
+        page.wait_for_function(
+            """() => {
+                const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                return Boolean(h && h.textContent.includes('Únete a "Liga Amigos"'));
+            }""",
+            timeout=5000,
+        )
+        self.assertIn(
+            "5 miembros",
+            page.locator("#fa-lb-deeplink-join-form .fa-lb-manage-desc").inner_text(),
+        )
+
+        # HTTP 500 on join shows error feedback, re-enables submit, and does not save league
+        page.locator("#fa-lb-deeplink-nick").fill("ElPichichi")
+        submit_btn = page.locator('#fa-lb-deeplink-join-form button[type="submit"]')
+        submit_btn.click()
+
+        fb = page.locator("#fa-lb-deeplink-feedback")
+        fb.wait_for(state="visible", timeout=5000)
+        self.assertFalse(submit_btn.is_disabled())
+        self.assertEqual(
+            page.evaluate(
+                "() => JSON.parse(localStorage.getItem('fa_private_leagues_v1') || '[]')"
+            ),
+            [],
+        )
+
+        # Recover when server returns 200, then test offline GET failure & Retry on private league
+        backend.post_status = 200
+        backend.abort_next_get = True
+        submit_btn.click()
+
+        retry_btn = page.locator('#fa-lb-modal-body [data-lb-action="retry"]')
+        retry_btn.wait_for(state="visible", timeout=5000)
+        self.assertEqual(retry_btn.inner_text().strip(), "Reintentar")
+        retry_btn.click()
+
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-modal-body')?.textContent?.includes('ElPichichi')",
+            timeout=5000,
+        )
+        self.assertEqual(page.locator("#fa-lb-modal-heading").inner_text().strip(), "LIGA AMIGOS")
+        self.assert_no_page_errors(guard, context="ES localization and HTTP 500/offline recovery")
 
 
 if __name__ == "__main__":

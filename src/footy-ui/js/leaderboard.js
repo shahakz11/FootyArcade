@@ -2354,22 +2354,9 @@ function _renderManagePanelHtml(lang) {
   );
 }
 
-function _renderDeepLinkJoinHtml(lang) {
+function _getDeepLinkJoinCopy(lang) {
   const code = _state.pendingInviteCode;
   const meta = _state.pendingInviteMeta;
-  const err = _state.pendingInviteError;
-  const savedNick = escapeStatsHtml(getDailyLeaderboardNickname());
-
-  const cancelLabel = _t('lb_cancel', 'Cancel', 'Cancelar', null, lang);
-  if (err) {
-    return (
-      `<div class="fa-lb-deeplink-card">` +
-      `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
-      `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
-      `</div>`
-    );
-  }
-
   const leagueHeading = meta?.name
     ? _t(
         'lb_deeplink_heading_named',
@@ -2395,6 +2382,25 @@ function _renderDeepLinkJoinHtml(lang) {
           { code },
           lang
         );
+  return { leagueHeading, memberInfo };
+}
+
+function _renderDeepLinkJoinHtml(lang) {
+  const code = _state.pendingInviteCode;
+  const err = _state.pendingInviteError;
+  const savedNick = escapeStatsHtml(getDailyLeaderboardNickname());
+
+  const cancelLabel = _t('lb_cancel', 'Cancel', 'Cancelar', null, lang);
+  if (err) {
+    return (
+      `<div class="fa-lb-deeplink-card">` +
+      `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+      `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
+      `</div>`
+    );
+  }
+
+  const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
   const nickLabel = _t('lb_your_nickname_label', 'Your nickname', 'Tu apodo', null, lang);
   const nickPh = _t(
     'lb_nickname_placeholder',
@@ -2695,9 +2701,28 @@ function _renderFullModalContent(lang) {
 
   if (bodyEl) {
     if (_state.modalView === 'manage') {
-      bodyEl.innerHTML = _renderManagePanelHtml(lang);
+      const hasManageForms =
+        Boolean(bodyEl.querySelector?.('#fa-lb-create-league-form')) ||
+        Boolean(bodyEl.querySelector?.('#fa-lb-join-league-form'));
+      if (!hasManageForms) {
+        bodyEl.innerHTML = _renderManagePanelHtml(lang);
+      }
     } else if (_state.modalView === 'deep-link-join') {
-      bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
+      const existingDeepLinkForm = bodyEl.querySelector?.('#fa-lb-deeplink-join-form');
+      const existingCode = existingDeepLinkForm?.querySelector?.('#fa-lb-deeplink-code')?.value;
+      if (
+        existingDeepLinkForm &&
+        !_state.pendingInviteError &&
+        existingCode === _state.pendingInviteCode
+      ) {
+        const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
+        const headingEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-title');
+        const descEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-desc');
+        if (headingEl) headingEl.textContent = leagueHeading;
+        if (descEl) descEl.textContent = memberInfo;
+      } else {
+        bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
+      }
     } else if (isLoading && !snapshot) {
       bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
     } else if (errObj && !snapshot) {
@@ -2828,6 +2853,10 @@ export function openDailyLeaderboardModal(opts = {}) {
     setFieldInvalid(nickInput, 'fa-lb-nickname-feedback', false);
   }
 
+  if (modal.classList.contains('hidden')) {
+    const bodyEl = $id('fa-lb-modal-body');
+    if (bodyEl) bodyEl.innerHTML = '';
+  }
   modal.classList.remove('hidden');
   _renderFullModalContent(lang);
 
@@ -3043,6 +3072,9 @@ export function initLobbyLeaderboard(opts = {}) {
   }
 
   _renderLobbyCard(lang);
+  if (typeof opts.onReady === 'function') {
+    opts.onReady();
+  }
   return _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
 }
 
