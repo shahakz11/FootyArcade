@@ -53,7 +53,7 @@
       link: 'games/transfer_destination.html',
       link_es: 'es/games/transfer_destination.html',
       icon: 'alt_route',
-      accentHex: '#39ff14',
+      accentHex: '#059669',
       initialLives: 5,
       launchDate: '2026-07-27',
       cycleDays: 360,
@@ -437,22 +437,22 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-27Y6E264.js',
+    'chunk-6OYP2PE6.js',
     'chunk-D5AEM6ST.js',
-    'chunk-HGMSFHY3.js',
+    'chunk-EEPQL6DR.js',
+    'chunk-GRQVDC6F.js',
     'chunk-HHMCCGHL.js',
     'chunk-OS7GAGEE.js',
-    'chunk-R3ZJKYVI.js',
-    'chunk-SMBHAIP3.js',
+    'chunk-SGVMZ66V.js',
+    'chunk-UAT77U4I.js',
     'chunk-W6CXWXHT.js',
-    'chunk-ZQF33ZIQ.js',
-    'header-overflow-CPQP64ZP.js',
-    'modal-JKRCT2I5.js',
-    'onboarding-LKYDNT4F.js',
-    'settings-QDWZ3B26.js',
-    'share-TI6JTG5K.js',
-    'stats-22PX3LF7.js',
-    'var-3L3QQ5EW.js',
+    'header-overflow-A44BFVDT.js',
+    'modal-EIWK6Z45.js',
+    'onboarding-OTBW2YIS.js',
+    'settings-2YR7B7ZO.js',
+    'share-MARYZ7AK.js',
+    'stats-K7ZBEQ53.js',
+    'var-CNLMRMYB.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1821,6 +1821,7 @@
 
   const ACCENT_HEX_TO_HUE = {
     '#00f0ff': 'cyan',
+    '#059669': 'emerald',
     '#39ff14': 'green',
     '#f59e0b': 'amber',
     '#a3e635': 'lime',
@@ -1891,7 +1892,7 @@
   }
 
   function buildGameCard(game, lang, copy) {
-    const hue = resolveAccentHue(game.accentHex || '#39ff14');
+    const hue = resolveAccentHue(game.accentHex || '#059669');
     const isComingSoon = game.status === 'coming_soon';
     const todayStatus = game.todayStatus || { status: 'unplayed' };
     const stats = game.stats || { streak: 0 };
@@ -1926,10 +1927,10 @@
     const statusCfg = {
       won: [
         'won',
-        'bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14]',
+        'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400',
         'check_circle',
         `${copy.solvedBadge}${scoreStr}`,
-        'text-[#39ff14]',
+        'text-emerald-400',
       ],
       partial: [
         'partial',
@@ -2676,7 +2677,7 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
-    const accentColor = opts.accentColor || '#39ff14';
+    const accentColor = opts.accentColor || '#059669';
     if (lang === 'es' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.('es');
     const applyAccent = () => {
       if (typeof ui()?.initAccentColor === 'function') {

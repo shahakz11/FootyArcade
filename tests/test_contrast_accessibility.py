@@ -514,7 +514,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
 
-        self.assertIn("--fa-input-border-resting: #8a8a8a;", css)
+        self.assertIn("--fa-input-border-resting: #94a3b8;", css)
         self.assertRegex(
             css,
             r"input#guess-input\s*\{\s*border-color:\s*var\(--fa-input-border-resting,\s*#8a8a8a\);\s*\}",
@@ -809,10 +809,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             css = f.read()
 
         for token in (
-            "--fa-text-muted: #a3a3a3;",
-            "--fa-text-placeholder: #a3a3a3;",
-            "--fa-text-locked: #a3a3a3;",
-            "--fa-text-geo-meta: #a3a3a3;",
+            "--fa-text-muted: #94a3b8;",
+            "--fa-text-placeholder: #94a3b8;",
+            "--fa-text-locked: #94a3b8;",
+            "--fa-text-geo-meta: #94a3b8;",
         ):
             self.assertIn(token, css, f"Missing AA contrast token {token} in games/footy-ui.css")
 
@@ -1253,8 +1253,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertRegex(
             min_css,
-            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#a3a3a3\b",
-            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#a3a3a3 token",
+            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#94a3b8\b",
+            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#94a3b8 token",
         )
         self.assertRegex(
             feedback_chunk_js,
@@ -3796,7 +3796,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             "games/chunks/modal-*.js must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
         )
         for cls_name, token_name in (
-            ("won", "--fa-correct-hex"),
+            ("won", "--fa-positive-text"),
             ("partial", "--fa-partial-text"),
             ("loss", "--fa-error-text"),
             ("in_progress", "--fa-in-progress-text"),
@@ -4007,8 +4007,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     }"""
                 )
                 if theme == "dark":
-                    self.assertEqual(sweep_info["color"], "rgb(6, 18, 12)")
-                    self.assertIn("rgb(0, 255, 135)", sweep_info["bgImage"])
+                    self.assertEqual(sweep_info["color"], "rgb(2, 6, 23)")
+                    self.assertIn("rgb(16, 185, 129)", sweep_info["bgImage"])
                 else:
                     self.assertEqual(sweep_info["color"], "rgb(255, 255, 255)")
                     self.assertIn("rgb(4, 120, 87)", sweep_info["bgImage"])

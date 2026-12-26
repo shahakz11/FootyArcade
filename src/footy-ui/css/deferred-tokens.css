@@ -65,47 +65,47 @@
 
 :root[data-theme='dark'] {
   /* WhatsApp & surface accents (Opt-in Dark mode) */
-  --fa-whatsapp-bg: #1ce876;
-  --fa-whatsapp-rgb: 28, 232, 118;
-  --fa-whatsapp-text: #000000;
-  --fa-surface-hover-bg: #1a1a1a;
-  --fa-surface-subtle-hover-bg: rgba(255, 255, 255, 0.1);
+  --fa-whatsapp-bg: #10b981;
+  --fa-whatsapp-rgb: 16, 185, 129;
+  --fa-whatsapp-text: #020617;
+  --fa-surface-hover-bg: #334155;
+  --fa-surface-subtle-hover-bg: rgba(148, 163, 184, 0.14);
   --fa-card-shadow:
-    0 24px 48px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
-  --fa-strip-bg: linear-gradient(180deg, rgba(20, 28, 30, 0.92) 0%, rgba(12, 16, 18, 0.96) 100%);
-  --fa-strip-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
-  --fa-scrollbar-thumb: rgba(255, 255, 255, 0.2);
+    0 20px 44px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 0 rgba(148, 163, 184, 0.14);
+  --fa-strip-bg: #1e293b;
+  --fa-strip-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
+  --fa-scrollbar-thumb: rgba(148, 163, 184, 0.28);
 
   /* Dropdown & autocomplete tokens */
-  --fa-dropdown-bg: #131313;
-  --fa-dropdown-text: #e5e2e1;
-  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.18);
-  --fa-dropdown-border: rgba(255, 255, 255, 0.05);
-  --fa-dropdown-badge-bg: rgba(255, 255, 255, 0.05);
-  --fa-dropdown-badge-text: #a3a3a3;
-  --fa-dropdown-badge-active-bg: rgba(255, 255, 255, 0.12);
-  --fa-dropdown-retry-color: #00e5ff;
-  --fa-dropdown-retry-hover-bg: rgba(0, 229, 255, 0.12);
+  --fa-dropdown-bg: #1e293b;
+  --fa-dropdown-text: #f8fafc;
+  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.12);
+  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.2);
+  --fa-dropdown-border: rgba(148, 163, 184, 0.18);
+  --fa-dropdown-badge-bg: rgba(148, 163, 184, 0.12);
+  --fa-dropdown-badge-text: #cbd5e1;
+  --fa-dropdown-badge-active-bg: rgba(148, 163, 184, 0.2);
+  --fa-dropdown-retry-color: #38bdf8;
+  --fa-dropdown-retry-hover-bg: rgba(56, 189, 248, 0.14);
 
   /* Deferred outcome & status badges */
   --fa-badge-missed-bg: rgba(239, 68, 68, 0.16);
   --fa-badge-missed-border: rgba(248, 113, 113, 0.48);
   --fa-badge-missed-text: #fca5a5;
-  --fa-badge-new-bg: rgba(0, 240, 255, 0.14);
-  --fa-badge-new-border: rgba(0, 240, 255, 0.4);
-  --fa-badge-new-text: #00f0ff;
+  --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
+  --fa-badge-new-border: rgba(56, 189, 248, 0.4);
+  --fa-badge-new-text: #38bdf8;
 
   /* Rarity badges (Dark mode) */
-  --fa-rarity-pick-bg: #121518;
-  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
-  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  --fa-rarity-rarest-bg: #0f161a;
-  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.72);
-  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  --fa-rarity-popular-bg: #1e2022;
-  --fa-rarity-popular-border: rgba(255, 255, 255, 0.24);
-  --fa-rarity-popular-text: #d4d4d8;
+  --fa-rarity-pick-bg: #0f172a;
+  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.55);
+  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-rarest-bg: #0f172a;
+  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.72);
+  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-popular-bg: #1e293b;
+  --fa-rarity-popular-border: rgba(148, 163, 184, 0.28);
+  --fa-rarity-popular-text: #cbd5e1;
   --fa-rarity-missed-bg: #261215;
   --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
   --fa-rarity-missed-text: #fca5a5;
@@ -114,15 +114,15 @@
   --fa-info-banner-bg: rgba(56, 189, 248, 0.12);
   --fa-info-banner-border: rgba(56, 189, 248, 0.4);
   --fa-info-banner-text: #e0f2fe;
-  --fa-htp-surface: #0c0d10;
-  --fa-htp-card-bg: #14161b;
+  --fa-htp-surface: #0f172a;
+  --fa-htp-card-bg: #1e293b;
 
   /* Switch, stats bars, CTA & interactive controls */
-  --fa-switch-bg: #374151;
+  --fa-switch-bg: #334155;
   --fa-switch-thumb-bg: #ffffff;
-  --fa-stats-bar-bg: #232b28;
-  --fa-cta-pill-bg: rgba(0, 0, 0, 0.18);
-  --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
+  --fa-stats-bar-bg: #334155;
+  --fa-cta-pill-bg: rgba(2, 6, 23, 0.2);
+  --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
   --fa-toast-info-color: #ffd700;
   --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
 }

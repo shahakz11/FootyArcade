@@ -310,7 +310,7 @@
 }
 
 .fa-backup-textarea:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 16, 185, 129));
   outline-offset: 2px;
 }
 

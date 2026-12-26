@@ -58,8 +58,8 @@ content="Play our daily 10-round football Higher or Lower stats quiz. Predict Mo
 
 <link rel="stylesheet" href="../games/tailwind.min.css?v=78" />
 <link rel="stylesheet" href="../games/footy-ui.min.css?v=78" />
-<link rel="modulepreload" href="../games/chunks/chunk-SVJ3ZXRP.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-SVVJLNM5.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-PFG6J7CL.js"/>
 <link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
 <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
@@ -72,6 +72,14 @@ content="Play our daily 10-round football Higher or Lower stats quiz. Predict Mo
             --fa-accent-glow: rgba(251, 113, 133, 0.25);
             --fa-text-glow-blur: 20px;
             --fa-text-glow-color: rgba(251, 113, 133, 0.4);
+        }
+
+        :root[data-theme="dark"]:not([data-contrast="high"]) #challenger-role-badge {
+            color: #fda4af;
+        }
+
+        :root[data-theme="dark"][data-contrast="high"] #challenger-role-badge {
+            color: var(--fa-positive-text, #ffcfb3);
         }
 
         .mol-portrait-frame {

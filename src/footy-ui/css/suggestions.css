@@ -119,6 +119,18 @@
   color: var(--fa-text-strong) !important;
 }
 
+:root[data-theme='dark']:not([data-contrast='high'])
+  .fa-suggestion-card[data-game-id='transfer_destination']
+  .fa-suggestion-title {
+  color: #10b981 !important;
+}
+
+:root[data-theme='dark'][data-contrast='high']
+  .fa-suggestion-card[data-game-id='transfer_destination']
+  .fa-suggestion-title {
+  color: var(--fa-positive-text, #ffcfb3) !important;
+}
+
 :root:not([data-theme='dark']) .fa-suggestion-card:hover .fa-suggestion-title {
   filter: none;
   color: var(--fa-correct-hex) !important;
