@@ -170,9 +170,9 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             self.assertGreaterEqual(float(tr["transfer_fee"]), 1_000_000)
 
         # Destination game runs reversed (most recent first):
-        # Lille -> Milan, then Sporting CP -> Lille
+        # Lille -> AC Milan, then Sporting CP -> Lille
         self.assertEqual(transfers[0]["from_club_name"], "Lille")
-        self.assertEqual(transfers[0]["to_club_name"], "Milan")
+        self.assertEqual(transfers[0]["to_club_name"], "AC Milan")
         self.assertEqual(transfers[1]["from_club_name"], "Sporting CP")
         self.assertEqual(transfers[1]["to_club_name"], "Lille")
 
@@ -288,8 +288,8 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         cleaned = clean_career_transfers(mock_raw)
         self.assertEqual(len(cleaned), 2)
         self.assertEqual(cleaned[0]["from_club_name"], "Inter")
-        self.assertEqual(cleaned[0]["to_club_name"], "Fenerbahce")
-        self.assertEqual(cleaned[1]["from_club_name"], "Fenerbahce")
+        self.assertEqual(cleaned[0]["to_club_name"], "Fenerbahçe")
+        self.assertEqual(cleaned[1]["from_club_name"], "Fenerbahçe")
         self.assertEqual(cleaned[1]["to_club_name"], "Fiorentina")
 
     def test_fetch_daily_defensively_filters_same_club(self):
@@ -607,8 +607,8 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             [(r["from_club_name"], r["to_club_name"], r["transfer_date"]) for r in cleaned],
             [
                 ("Chelsea", "Roma", "2021-08-17"),
-                ("Roma", "Beşiktaş", "2026-01-26"),
-                ("Beşiktaş", "Aston Villa", "2026-01-27"),
+                ("Roma", "Besiktas", "2026-01-26"),
+                ("Besiktas", "Aston Villa", "2026-01-27"),
             ],
         )
         # Merged transfer_type from collapsed duplicate and kept max fee
@@ -737,7 +737,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertEqual(day105["transfers"][0]["to_club_name"], "Aston Villa")
         self.assertEqual(
             [(t["from_club_name"], t["to_club_name"]) for t in day105["transfers"]],
-            [("Beşiktaş", "Aston Villa"), ("Roma", "Beşiktaş"), ("Chelsea", "Roma")],
+            [("Besiktas", "Aston Villa"), ("Roma", "Besiktas"), ("Chelsea", "Roma")],
         )
 
         # Verify all 63 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs

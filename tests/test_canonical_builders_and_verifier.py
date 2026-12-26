@@ -1076,8 +1076,8 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                     {
                         "player_name": "Zinédine Zidane",
                         "nationality_name": "France",
-                        "from_club_name": "AC Milan",
-                        "to_club_name": "RB Leipzig",
+                        "from_club_name": "Milan",
+                        "to_club_name": "Leipzig",
                         "transfer_fee": "77500000.0",
                         "transfer_date": "2001-07-09",
                         "game_day": "2",
@@ -1094,8 +1094,8 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             with open(csv_path, encoding="utf-8") as f:
                 row = next(csv.DictReader(f))
             self.assertEqual(row["player_name"], "Zinedine Zidane")
-            self.assertEqual(row["from_club_name"], "Milan")
-            self.assertEqual(row["to_club_name"], "Leipzig")
+            self.assertEqual(row["from_club_name"], "AC Milan")
+            self.assertEqual(row["to_club_name"], "RB Leipzig")
             self.assertEqual(row["game_day"], "2")
 
     def test_verifier_top_transfers_fails_on_aliases_and_nationality_mismatch(self):
@@ -1106,8 +1106,8 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             "transfers": [
                 {
                     "player_name": "Zinédine Zidane",
-                    "from_club_name": "AC Milan",
-                    "to_club_name": "RB Leipzig",
+                    "from_club_name": "Milan",
+                    "to_club_name": "Leipzig",
                     "transfer_fee": 77500000,
                     "transfer_date": "2001-07-09",
                 },
@@ -1138,11 +1138,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             f"Expected non-canonical player_name error, got: {errors}",
         )
         self.assertTrue(
-            any("Non-canonical from_club_name 'AC Milan'" in msg for msg in errors),
+            any("Non-canonical from_club_name 'Milan'" in msg for msg in errors),
             f"Expected non-canonical from_club_name error, got: {errors}",
         )
         self.assertTrue(
-            any("Non-canonical to_club_name 'RB Leipzig'" in msg for msg in errors),
+            any("Non-canonical to_club_name 'Leipzig'" in msg for msg in errors),
             f"Expected non-canonical to_club_name error, got: {errors}",
         )
         self.assertTrue(
@@ -1205,6 +1205,367 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
         self.assertEqual(
             errors, [], f"Expected 0 errors on repaired Player Chain days, got: {errors}"
+        )
+
+
+class TestUnifiedClubCanonicalizerAndVerifier(unittest.TestCase):
+    """Regression suite for unified club canonicalization and Tier 1 verifier coverage."""
+
+    def _new_verifier(self):
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        return PuzzleVerifier(strict_league_data=True)
+
+    def test_all_three_club_canonicalizers_agree_and_are_idempotent(self):
+        """canonical_club_name, clean_club_name, and build_transfer_club_cleaner must agree on all acceptance clubs and stay idempotent."""
+        import build_player_chain_datasets as bpc
+        import build_transfer_datasets as btr
+        from scripts.alias_utils import (
+            CLUB_YOUTH_PATTERNS,
+            canonical_club_name,
+            canonicalize_club_name,
+        )
+
+        transfer_cleaner = btr.build_transfer_club_cleaner()
+
+        expected_cases = {
+            "Milan": "AC Milan",
+            "AC Milan": "AC Milan",
+            "Leipzig": "RB Leipzig",
+            "RB Leipzig": "RB Leipzig",
+            "Atalanta BC": "Atalanta",
+            "Atalanta": "Atalanta",
+            "VfB Stuttgart": "Stuttgart",
+            "Stuttgart": "Stuttgart",
+            "1.FSV Mainz 05": "Mainz 05",
+            "Mainz 05": "Mainz 05",
+            "FC Schalke 04": "Schalke",
+            "Schalke": "Schalke",
+            "Stade Rennais": "Rennes",
+            "Rennes": "Rennes",
+            "Paris FC": "Paris FC",
+            "UD Almería": "Almería",
+            "Almería": "Almería",
+            "FC Metz": "Metz",
+            "Metz": "Metz",
+            "Bayern Munich": "Bayern Munich",
+            "Borussia Dortmund": "Borussia Dortmund",
+            "Bayer Leverkusen": "Bayer Leverkusen",
+            "Borussia Mönchengladbach": "Borussia Mönchengladbach",
+            "Eintracht Frankfurt": "Eintracht Frankfurt",
+            "Hertha Berlin": "Hertha Berlin",
+            "FSV Frankfurt": "FSV Frankfurt",
+            "Willem II": "Willem II",
+            "Aberystwyth": "Aberystwyth",
+        }
+        for raw, expected in expected_cases.items():
+            a = canonical_club_name(raw)
+            b = bpc.clean_club_name(raw)
+            c = transfer_cleaner(raw)
+            self.assertEqual(
+                a, expected, f"canonical_club_name({raw!r}) = {a!r}, expected {expected!r}"
+            )
+            self.assertEqual(
+                b, expected, f"clean_club_name({raw!r}) = {b!r}, expected {expected!r}"
+            )
+            self.assertEqual(
+                c, expected, f"transfer_cleaner({raw!r}) = {c!r}, expected {expected!r}"
+            )
+            # Idempotency
+            self.assertEqual(canonicalize_club_name(a), a)
+            self.assertEqual(bpc.clean_club_name(b), b)
+            self.assertEqual(transfer_cleaner(c), c)
+
+        # Youth filtering preserved in clean_club_name; non-club filtering preserved in both
+        for youth in ("Chelsea U21", "Arsenal Youth"):
+            self.assertEqual(
+                bpc.clean_club_name(youth), "", f"clean_club_name should filter {youth!r}"
+            )
+        for non_club in ("Without Club", "Retired"):
+            self.assertEqual(
+                bpc.clean_club_name(non_club), "", f"clean_club_name should filter {non_club!r}"
+            )
+            self.assertEqual(
+                transfer_cleaner(non_club), "", f"transfer_cleaner should filter {non_club!r}"
+            )
+
+        # Idempotency & parity across all clubs in historical_careers.json
+        with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
+            hist = json.load(f)
+        hist_clubs = sorted(
+            {
+                c
+                for info in hist.values()
+                if isinstance(info, dict)
+                for c in info.get("clubs", [])
+                if c
+            }
+        )
+        for club in hist_clubs:
+            if CLUB_YOUTH_PATTERNS.search(club):
+                continue
+            a = canonical_club_name(club)
+            b = bpc.clean_club_name(club)
+            c = transfer_cleaner(club)
+            self.assertEqual(
+                a, b, f"historical_careers parity mismatch for {club!r}: {a!r} vs {b!r}"
+            )
+            self.assertEqual(
+                a, c, f"historical_careers parity mismatch for {club!r}: {a!r} vs {c!r}"
+            )
+            self.assertEqual(canonicalize_club_name(a), a, f"Non-idempotent club {club!r} -> {a!r}")
+
+    def test_paris_fc_protection_and_psg_separation(self):
+        """Paris FC must never collapse to 'Paris' or 'Paris Saint-Germain' across any canonicalizer."""
+        import build_player_chain_datasets as bpc
+        import build_transfer_datasets as btr
+        from scripts.alias_utils import canonical_club_name
+
+        transfer_cleaner = btr.build_transfer_club_cleaner()
+        for variant in ("Paris FC", "Paris FC.", "paris fc"):
+            self.assertEqual(canonical_club_name(variant), "Paris FC")
+            self.assertEqual(bpc.clean_club_name(variant), "Paris FC")
+            self.assertEqual(transfer_cleaner(variant), "Paris FC")
+        for psg_variant in ("PSG", "Paris SG", "Paris Saint-Germain"):
+            self.assertEqual(canonical_club_name(psg_variant), "Paris Saint-Germain")
+            self.assertEqual(bpc.clean_club_name(psg_variant), "Paris Saint-Germain")
+            self.assertEqual(transfer_cleaner(psg_variant), "Paris Saint-Germain")
+
+    def test_verifier_canonicalize_club_token_flags_masked_affix_and_alias_changes(self):
+        """_canonicalize_club_token() must flag is_non_canon=True whenever canonicalization alters a token."""
+        verifier = self._new_verifier()
+
+        non_canon_cases = {
+            "UD Almería": "Almería",
+            "FC Metz": "Metz",
+            "Milan": "AC Milan",
+            "Leipzig": "RB Leipzig",
+            "Atalanta BC": "Atalanta",
+            "VfB Stuttgart": "Stuttgart",
+            "1.FSV Mainz 05": "Mainz 05",
+            "FC Schalke 04": "Schalke",
+            "Stade Rennais": "Rennes",
+            "Monaco": "AS Monaco",
+        }
+        for raw, expected in non_canon_cases.items():
+            canon, is_non_canon = verifier._canonicalize_club_token(raw)
+            self.assertEqual(canon, expected, f"Unexpected canonical for {raw!r}: {canon!r}")
+            self.assertTrue(
+                is_non_canon,
+                f"_canonicalize_club_token({raw!r}) masked non-canonical token (returned is_non_canon=False)",
+            )
+
+        canon_cases = (
+            "Almería",
+            "Metz",
+            "AC Milan",
+            "RB Leipzig",
+            "Atalanta",
+            "Stuttgart",
+            "Mainz 05",
+            "Schalke",
+            "Rennes",
+            "Paris FC",
+            "AS Monaco",
+        )
+        for raw in canon_cases:
+            canon, is_non_canon = verifier._canonicalize_club_token(raw)
+            self.assertEqual(canon, raw)
+            self.assertFalse(
+                is_non_canon, f"Canonical club {raw!r} falsely flagged as non-canonical"
+            )
+
+        # National teams are skipped (except Monaco -> AS Monaco checked above)
+        for nation in ("France", "Brazil", "Argentina", "Italy", "Spain"):
+            canon, is_non_canon = verifier._canonicalize_club_token(nation)
+            self.assertEqual(canon, nation)
+            self.assertFalse(
+                is_non_canon,
+                f"National team {nation!r} should not be flagged as non-canonical club",
+            )
+
+    def test_audit_league_packs_covers_all_12_modes_and_world_cup_top_scorers(self):
+        """audit_league_packs() must flag non-canonical clubs across all 12 league-pack modes and world-cup/top_scorers while skipping national teams."""
+        mode_payloads = {
+            ("premier-league", "top_transfers"): {
+                "puzzles": [
+                    {
+                        "id": 1,
+                        "data": {
+                            "mode": "club",
+                            "name": "Milan",
+                            "transfers": [
+                                {"from_club_name": "UD Almería", "to_club_name": "AC Milan"}
+                            ],
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "transfer_destination"): {
+                "puzzles": [
+                    {
+                        "id": 2,
+                        "data": {
+                            "transfers": [{"from_club_name": "FC Metz", "to_club_name": "Leipzig"}]
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "passport_fc"): {
+                "puzzles": [{"id": 3, "data": {"club": "Atalanta BC"}}]
+            },
+            ("premier-league", "club_connect"): {
+                "puzzles": [{"id": 4, "data": {"club": "VfB Stuttgart"}}]
+            },
+            ("premier-league", "anyone_but"): {
+                "puzzles": [
+                    {
+                        "id": 5,
+                        "data": {
+                            "tables": [
+                                {
+                                    "table_number": 1,
+                                    "label": "Played for BOTH 1.FSV Mainz 05 & Arsenal",
+                                }
+                            ]
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "this_and_that"): {
+                "puzzles": [
+                    {
+                        "id": 6,
+                        "data": {
+                            "statement_a": "Played for FC Schalke 04",
+                            "statement_b": "Played for Arsenal",
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "played_with"): {
+                "puzzles": [
+                    {
+                        "id": 7,
+                        "data": {"steps": [{"step_number": 1, "shared_clubs": ["Stade Rennais"]}]},
+                    }
+                ]
+            },
+            ("premier-league", "teammates"): {
+                "puzzles": [
+                    {
+                        "id": 8,
+                        "data": {
+                            "teammates": [{"name": "Test Player", "shared_clubs": ["UD Almería"]}]
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "more_or_less"): {
+                "puzzles": [
+                    {
+                        "id": 9,
+                        "data": {
+                            "chain": [
+                                {"name": "Test Player", "disambiguation": "FC Metz"},
+                                {"name": "Other Player", "disambiguation": "Arsenal"},
+                            ]
+                        },
+                    }
+                ]
+            },
+            ("premier-league", "player_chain"): {
+                "puzzles": [
+                    {
+                        "id": 10,
+                        "data": {"steps": [{"club": "Milan", "active_clubs": ["Milan", "France"]}]},
+                    }
+                ]
+            },
+            ("premier-league", "top_scorers"): {
+                "puzzles": [
+                    {
+                        "id": 11,
+                        "data": {"scorers": [{"player_name": "Test", "club_name": "Leipzig"}]},
+                    }
+                ]
+            },
+            ("premier-league", "linem_up"): {
+                "puzzles": [
+                    {
+                        "id": 12,
+                        "data": {"home_club_name": "Atalanta BC", "away_club_name": "Arsenal"},
+                    }
+                ]
+            },
+            ("world-cup", "top_scorers"): {
+                "puzzles": [
+                    {
+                        "id": 13,
+                        "data": {
+                            "scorers": [
+                                {"player_name": "Nat Player", "club_name": "France"},
+                                {"player_name": "Club Player", "club_name": "VfB Stuttgart"},
+                            ]
+                        },
+                    }
+                ]
+            },
+            ("world-cup", "top_transfers"): {
+                "puzzles": [
+                    {
+                        "id": 14,
+                        "data": {
+                            "mode": "nationality",
+                            "name": "Argentina",
+                            "transfers": [
+                                {
+                                    "from_club_name": "Barcelona",
+                                    "to_club_name": "Paris Saint-Germain",
+                                }
+                            ],
+                        },
+                    }
+                ]
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            packs_root = os.path.join(tmpdir, "games", "league-packs")
+            for (league, mode), payload in mode_payloads.items():
+                mdir = os.path.join(packs_root, league, mode)
+                os.makedirs(mdir, exist_ok=True)
+                with open(os.path.join(mdir, "c0.json"), "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+
+            verifier = self._new_verifier()
+            verifier.audit_league_packs(root_dir=tmpdir)
+
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        expected_targets = [
+            "premier-league/top_transfers/c0.json",
+            "premier-league/transfer_destination/c0.json",
+            "premier-league/passport_fc/c0.json",
+            "premier-league/club_connect/c0.json",
+            "premier-league/anyone_but/c0.json",
+            "premier-league/this_and_that/c0.json",
+            "premier-league/played_with/c0.json",
+            "premier-league/teammates/c0.json",
+            "premier-league/more_or_less/c0.json",
+            "premier-league/player_chain/c0.json",
+            "premier-league/top_scorers/c0.json",
+            "premier-league/linem_up/c0.json",
+            "world-cup/top_scorers/c0.json",
+        ]
+        for target in expected_targets:
+            self.assertTrue(
+                any(target in msg for msg in errors),
+                f"audit_league_packs() missed non-canonical club in {target}; errors={errors}",
+            )
+        # National-team tokens must NOT be flagged
+        self.assertFalse(
+            any("'France'" in msg or "'Argentina'" in msg for msg in errors),
+            f"audit_league_packs() falsely flagged a national team token: {errors}",
         )
 
 

@@ -2829,6 +2829,22 @@ class PuzzleVerifier:
                 l_pos = raw_lpos.lower()
                 from build_player_chain_datasets import clean_club_name as _clean_club
 
+                for hc_club in linfo.get("clubs") or []:
+                    hc_club_str = str(hc_club or "").strip()
+                    if not hc_club_str:
+                        continue
+                    canon_hc_club, is_non_canon_hc = self._canonicalize_club_token(hc_club_str)
+                    if is_non_canon_hc:
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"historical_careers.json ('{lname}'): non-canonical club '{hc_club_str}' "
+                            f"(expected '{canon_hc_club}')",
+                            "club",
+                            hc_club_str,
+                        )
+
                 l_clubs = {
                     normalize_search_text(_clean_club(c) or c)
                     for c in (linfo.get("clubs") or [])
@@ -4627,9 +4643,8 @@ class PuzzleVerifier:
         return alias_map, norm_alias_map
 
     def _canonicalize_club_token(self, club_name):
-        """Return (canonical_name, is_non_canonical) for a club token against data/aliases_config.json."""
-        from build_player_chain_datasets import clean_club_name
-        from scripts.alias_utils import normalize_search_text
+        """Return (canonical_name, is_non_canonical) for a club token via the authoritative canonicalizer."""
+        from scripts.alias_utils import canonicalize_club_name
 
         raw = str(club_name or "").strip()
         if not raw:
@@ -4637,18 +4652,16 @@ class PuzzleVerifier:
         if raw in self.canonical_nationalities and raw != "Monaco":
             return raw, False
         alias_map, norm_alias_map = self._get_club_alias_maps()
-        if raw in alias_map:
-            canon = alias_map[raw]
-            return canon, canon != raw
-        norm = normalize_search_text(raw)
-        if norm and norm in norm_alias_map:
-            canon = norm_alias_map[norm]
-            return canon, canon != raw
-        cleaned = clean_club_name(raw)
-        if cleaned and cleaned in alias_map:
-            canon = alias_map[cleaned]
-            return canon, canon != raw
-        return cleaned or raw, False
+        canon = canonicalize_club_name(
+            raw,
+            alias_map=alias_map,
+            normalized_alias_map=norm_alias_map,
+            filter_youth=False,
+            filter_non_clubs=False,
+            use_config_aliases=True,
+        )
+        resolved = canon or raw
+        return resolved, resolved != raw
 
     def audit_player_chain(self, puzzle_num):
         game_data, _ = load_player_chain(puzzle_num, include_rarity=False)
@@ -8302,6 +8315,39 @@ class PuzzleVerifier:
                 for idx, v in enumerate(obj):
                     _walk_pack(v, rel_path, f"{json_path}[{idx}]")
 
+        def _check_lp_club(club_val, location, field_label="club"):
+            raw_club = str(club_val or "").strip()
+            if not raw_club or (raw_club in self.canonical_nationalities and raw_club != "Monaco"):
+                return
+            canon_club, is_non_canon = self._canonicalize_club_token(raw_club)
+            if is_non_canon:
+                self.log_issue(
+                    "league_packs",
+                    0,
+                    "ERROR",
+                    f"{location}: non-canonical {field_label} '{raw_club}' (expected '{canon_club}')",
+                    "club",
+                    raw_club,
+                )
+
+        def _extract_anyone_but_clubs(label):
+            lbl = str(label or "").strip()
+            if not lbl:
+                return []
+            m_both = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
+            if m_both:
+                return [m_both.group(1).strip(), m_both.group(2).strip()]
+            m_who = re.search(r"who played for (.+)$", lbl)
+            if m_who:
+                return [m_who.group(1).strip()]
+            return []
+
+        def _extract_this_and_that_club(statement):
+            stmt = str(statement or "").strip()
+            if stmt.startswith("Played for "):
+                return stmt[len("Played for ") :].strip()
+            return ""
+
         peak_mv_map = None
         for pack_path in pack_files:
             rel_path = os.path.relpath(pack_path, root_dir)
@@ -8319,193 +8365,270 @@ class PuzzleVerifier:
             _walk_pack(payload, rel_path, "")
 
             rel_posix = rel_path.replace(os.sep, "/")
-            if (
-                rel_posix.startswith("games/league-packs/world-cup/top_scorers/c")
-                and rel_posix.endswith(".json")
-                and isinstance(payload, dict)
-            ):
-                puzzles = payload.get("puzzles")
-                if isinstance(puzzles, list):
-                    self._audit_world_cup_top_scorers_entries(
-                        puzzles,
-                        dataset_label="league_packs",
-                        source_label=rel_posix,
-                    )
-            elif (
-                rel_posix.startswith("games/league-packs/world-cup/linem_up/c")
-                and rel_posix.endswith(".json")
-                and isinstance(payload, dict)
-            ):
-                puzzles = payload.get("puzzles")
-                if isinstance(puzzles, list):
-                    if peak_mv_map is None:
-                        peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
-                    self._audit_world_cup_linem_up_matches(
-                        puzzles,
-                        dataset_label="league_packs",
-                        source_label=rel_posix,
-                        root_dir=root_dir,
-                        peak_mv_map=peak_mv_map,
-                    )
-            elif (
-                "/player_chain/c" in rel_posix
-                and rel_posix.endswith(".json")
-                and isinstance(payload, dict)
-            ):
-                puzzles = payload.get("puzzles")
-                if isinstance(puzzles, list):
-                    for p_idx, raw_pz in enumerate(puzzles):
-                        if not isinstance(raw_pz, dict):
+            if not (rel_posix.endswith(".json") and isinstance(payload, dict)):
+                continue
+            puzzles = payload.get("puzzles")
+            if not isinstance(puzzles, list):
+                continue
+
+            # World Cup specialized structural & factual audits (do not skip club-token auditing)
+            if rel_posix.startswith("games/league-packs/world-cup/top_scorers/c"):
+                self._audit_world_cup_top_scorers_entries(
+                    puzzles,
+                    dataset_label="league_packs",
+                    source_label=rel_posix,
+                )
+            elif rel_posix.startswith("games/league-packs/world-cup/linem_up/c"):
+                if peak_mv_map is None:
+                    peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                self._audit_world_cup_linem_up_matches(
+                    puzzles,
+                    dataset_label="league_packs",
+                    source_label=rel_posix,
+                    root_dir=root_dir,
+                    peak_mv_map=peak_mv_map,
+                )
+
+            # Club-token canonicalization audits across all 12 league-pack modes
+            if "/player_chain/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    target_lbl = str(gdata.get("target_player") or f"#{p_idx}").strip()
+                    seen_lp_canons = {}
+                    for st in gdata.get("steps", []) or []:
+                        if not isinstance(st, dict):
                             continue
-                        gdata = (
-                            raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
-                        )
-                        target_lbl = str(gdata.get("target_player") or f"#{p_idx}").strip()
-                        seen_lp_canons = {}
-                        for st in gdata.get("steps", []) or []:
-                            if not isinstance(st, dict):
-                                continue
-                            s_num = st.get("step_number", 1)
-                            club = str(st.get("club") or "").strip()
-                            if club and not (
-                                club in self.canonical_nationalities and club != "Monaco"
-                            ):
-                                canon_club, is_non_canon = self._canonicalize_club_token(club)
-                                if is_non_canon:
+                        s_num = st.get("step_number", 1)
+                        club = str(st.get("club") or "").strip()
+                        if club and not (club in self.canonical_nationalities and club != "Monaco"):
+                            canon_club, is_non_canon = self._canonicalize_club_token(club)
+                            if is_non_canon:
+                                self.log_issue(
+                                    "league_packs",
+                                    0,
+                                    "ERROR",
+                                    f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
+                                    f"non-canonical club '{club}' (expected '{canon_club}')",
+                                    "club",
+                                    club,
+                                )
+                            if canon_club:
+                                if canon_club in seen_lp_canons:
+                                    prev_s, prev_raw = seen_lp_canons[canon_club]
                                     self.log_issue(
                                         "league_packs",
                                         0,
                                         "ERROR",
                                         f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
-                                        f"non-canonical club '{club}' (expected '{canon_club}')",
+                                        f"duplicate canonical club '{canon_club}' "
+                                        f"('{club}' duplicates step {prev_s} '{prev_raw}')",
                                         "club",
                                         club,
                                     )
-                                if canon_club:
-                                    if canon_club in seen_lp_canons:
-                                        prev_s, prev_raw = seen_lp_canons[canon_club]
-                                        self.log_issue(
-                                            "league_packs",
-                                            0,
-                                            "ERROR",
-                                            f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
-                                            f"duplicate canonical club '{canon_club}' "
-                                            f"('{club}' duplicates step {prev_s} '{prev_raw}')",
-                                            "club",
-                                            club,
-                                        )
-                                    else:
-                                        seen_lp_canons[canon_club] = (s_num, club)
-                            active_clubs = st.get("active_clubs")
-                            if isinstance(active_clubs, list):
-                                for ac in active_clubs:
-                                    ac_str = str(ac or "").strip()
-                                    if not ac_str or (
-                                        ac_str in self.canonical_nationalities
-                                        and ac_str != "Monaco"
-                                    ):
-                                        continue
-                                    ac_canon, ac_non_canon = self._canonicalize_club_token(ac_str)
-                                    if ac_non_canon and ac_str != club:
-                                        self.log_issue(
-                                            "league_packs",
-                                            0,
-                                            "ERROR",
-                                            f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
-                                            f"active_clubs contains non-canonical club '{ac_str}' "
-                                            f"(expected '{ac_canon}')",
-                                            "club",
-                                            ac_str,
-                                        )
-                            vp = st.get("valid_players")
-                            vp_ids = st.get("valid_player_ids")
-                            if isinstance(vp, list) and isinstance(vp_ids, list):
-                                if len(vp_ids) != len(vp):
+                                else:
+                                    seen_lp_canons[canon_club] = (s_num, club)
+                        active_clubs = st.get("active_clubs")
+                        if isinstance(active_clubs, list):
+                            for ac in active_clubs:
+                                ac_str = str(ac or "").strip()
+                                if not ac_str or (
+                                    ac_str in self.canonical_nationalities and ac_str != "Monaco"
+                                ):
+                                    continue
+                                ac_canon, ac_non_canon = self._canonicalize_club_token(ac_str)
+                                if ac_non_canon and ac_str != club:
                                     self.log_issue(
                                         "league_packs",
                                         0,
                                         "ERROR",
                                         f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
-                                        f"valid_player_ids length ({len(vp_ids)}) != valid_players length ({len(vp)})",
+                                        f"active_clubs contains non-canonical club '{ac_str}' "
+                                        f"(expected '{ac_canon}')",
+                                        "club",
+                                        ac_str,
                                     )
-                                else:
-                                    for v_name, v_pid in zip(vp, vp_ids):
-                                        pid = normalize_entity_id(v_pid)
-                                        canon_nm = (
-                                            resolver.canonical_name_for_id(pid)
-                                            if pid is not None
-                                            else None
+                        vp = st.get("valid_players")
+                        vp_ids = st.get("valid_player_ids")
+                        if isinstance(vp, list) and isinstance(vp_ids, list):
+                            if len(vp_ids) != len(vp):
+                                self.log_issue(
+                                    "league_packs",
+                                    0,
+                                    "ERROR",
+                                    f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
+                                    f"valid_player_ids length ({len(vp_ids)}) != valid_players length ({len(vp)})",
+                                )
+                            else:
+                                for v_name, v_pid in zip(vp, vp_ids):
+                                    pid = normalize_entity_id(v_pid)
+                                    canon_nm = (
+                                        resolver.canonical_name_for_id(pid)
+                                        if pid is not None
+                                        else None
+                                    )
+                                    if canon_nm and str(v_name or "").strip() != canon_nm:
+                                        self.log_issue(
+                                            "league_packs",
+                                            0,
+                                            "ERROR",
+                                            f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
+                                            f"valid_player_id={pid} name '{v_name}' != canonical '{canon_nm}'",
+                                            "player",
+                                            str(v_name or ""),
                                         )
-                                        if canon_nm and str(v_name or "").strip() != canon_nm:
-                                            self.log_issue(
-                                                "league_packs",
-                                                0,
-                                                "ERROR",
-                                                f"{rel_posix}[{p_idx}] ({target_lbl}) step {s_num}: "
-                                                f"valid_player_id={pid} name '{v_name}' != canonical '{canon_nm}'",
-                                                "player",
-                                                str(v_name or ""),
-                                            )
-            elif (
-                "/top_scorers/c" in rel_posix
-                and not rel_posix.startswith("games/league-packs/world-cup/")
-                and rel_posix.endswith(".json")
-                and isinstance(payload, dict)
-            ):
-                puzzles = payload.get("puzzles")
-                if isinstance(puzzles, list):
-                    for p_idx, raw_pz in enumerate(puzzles):
-                        if not isinstance(raw_pz, dict):
+            elif "/top_scorers/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for s_idx, sc in enumerate(gdata.get("scorers", []) or []):
+                        if not isinstance(sc, dict):
                             continue
-                        gdata = (
-                            raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                        _check_lp_club(
+                            sc.get("club_name"),
+                            f"{rel_posix}[{p_idx}].scorers[{s_idx}]",
+                            field_label="club_name",
                         )
-                        for s_idx, sc in enumerate(gdata.get("scorers", []) or []):
-                            if not isinstance(sc, dict):
-                                continue
-                            c_name = str(sc.get("club_name") or "").strip()
-                            if not c_name:
-                                continue
-                            canon_club, is_non_canon = self._canonicalize_club_token(c_name)
-                            if is_non_canon:
-                                self.log_issue(
-                                    "league_packs",
-                                    0,
-                                    "ERROR",
-                                    f"{rel_posix}[{p_idx}].scorers[{s_idx}]: "
-                                    f"non-canonical club_name '{c_name}' (expected '{canon_club}')",
-                                    "club",
-                                    c_name,
-                                )
-            elif (
-                "/linem_up/c" in rel_posix
-                and not rel_posix.startswith("games/league-packs/world-cup/")
-                and rel_posix.endswith(".json")
-                and isinstance(payload, dict)
-            ):
-                puzzles = payload.get("puzzles")
-                if isinstance(puzzles, list):
-                    for p_idx, raw_pz in enumerate(puzzles):
-                        if not isinstance(raw_pz, dict):
+            elif "/linem_up/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for c_key in ("home_club_name", "away_club_name"):
+                        _check_lp_club(gdata.get(c_key), f"{rel_posix}[{p_idx}].{c_key}")
+            elif "/top_transfers/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    if str(gdata.get("mode") or "").strip().lower() == "club":
+                        _check_lp_club(gdata.get("name"), f"{rel_posix}[{p_idx}].name")
+                    for t_idx, tr in enumerate(gdata.get("transfers", []) or []):
+                        if not isinstance(tr, dict):
                             continue
-                        gdata = (
-                            raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                        for c_key in ("from_club_name", "to_club_name"):
+                            _check_lp_club(
+                                tr.get(c_key),
+                                f"{rel_posix}[{p_idx}].transfers[{t_idx}].{c_key}",
+                                field_label=c_key,
+                            )
+            elif "/transfer_destination/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for t_idx, tr in enumerate(gdata.get("transfers", []) or []):
+                        if not isinstance(tr, dict):
+                            continue
+                        for c_key in ("from_club_name", "to_club_name"):
+                            _check_lp_club(
+                                tr.get(c_key),
+                                f"{rel_posix}[{p_idx}].transfers[{t_idx}].{c_key}",
+                                field_label=c_key,
+                            )
+            elif "/passport_fc/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    _check_lp_club(gdata.get("club"), f"{rel_posix}[{p_idx}].club")
+            elif "/club_connect/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    _check_lp_club(gdata.get("club"), f"{rel_posix}[{p_idx}].club")
+                    for pl_idx, pl in enumerate(gdata.get("players", []) or []):
+                        if not isinstance(pl, dict):
+                            continue
+                        _check_lp_club(
+                            pl.get("from_club_name"),
+                            f"{rel_posix}[{p_idx}].players[{pl_idx}].from_club_name",
+                            field_label="from_club_name",
                         )
-                        for c_key in ("home_club_name", "away_club_name"):
-                            c_name = str(gdata.get(c_key) or "").strip()
-                            if not c_name:
-                                continue
-                            canon_club, is_non_canon = self._canonicalize_club_token(c_name)
-                            if is_non_canon:
-                                self.log_issue(
-                                    "league_packs",
-                                    0,
-                                    "ERROR",
-                                    f"{rel_posix}[{p_idx}].{c_key}: "
-                                    f"non-canonical club '{c_name}' (expected '{canon_club}')",
-                                    "club",
-                                    c_name,
+            elif "/anyone_but/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for t_idx, tbl in enumerate(gdata.get("tables", []) or []):
+                        if not isinstance(tbl, dict):
+                            continue
+                        for club_tok in _extract_anyone_but_clubs(tbl.get("label")):
+                            _check_lp_club(
+                                club_tok,
+                                f"{rel_posix}[{p_idx}].tables[{t_idx}].label",
+                            )
+            elif "/this_and_that/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for s_key in ("statement_a", "statement_b"):
+                        club_tok = _extract_this_and_that_club(gdata.get(s_key))
+                        if club_tok:
+                            _check_lp_club(club_tok, f"{rel_posix}[{p_idx}].{s_key}")
+                    for d_idx, det in enumerate(gdata.get("answer_details", []) or []):
+                        if not isinstance(det, dict):
+                            continue
+                        for d_key in ("detail_a", "detail_b"):
+                            club_tok = _extract_this_and_that_club(det.get(d_key))
+                            if club_tok:
+                                _check_lp_club(
+                                    club_tok,
+                                    f"{rel_posix}[{p_idx}].answer_details[{d_idx}].{d_key}",
                                 )
+            elif "/played_with/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for st_idx, st in enumerate(gdata.get("steps", []) or []):
+                        if not isinstance(st, dict):
+                            continue
+                        for c_val in st.get("shared_clubs", []) or []:
+                            _check_lp_club(
+                                c_val,
+                                f"{rel_posix}[{p_idx}].steps[{st_idx}].shared_clubs",
+                            )
+            elif "/teammates/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for tm_idx, tm in enumerate(gdata.get("teammates", []) or []):
+                        if not isinstance(tm, dict):
+                            continue
+                        for c_val in tm.get("shared_clubs", []) or []:
+                            _check_lp_club(
+                                c_val,
+                                f"{rel_posix}[{p_idx}].teammates[{tm_idx}].shared_clubs",
+                            )
+            elif "/more_or_less/c" in rel_posix:
+                for p_idx, raw_pz in enumerate(puzzles):
+                    if not isinstance(raw_pz, dict):
+                        continue
+                    gdata = raw_pz.get("data") if isinstance(raw_pz.get("data"), dict) else raw_pz
+                    for c_key in ("club", "club_name"):
+                        if gdata.get(c_key):
+                            _check_lp_club(gdata.get(c_key), f"{rel_posix}[{p_idx}].{c_key}")
+                    for ch_idx, item in enumerate(gdata.get("chain", []) or []):
+                        if not isinstance(item, dict):
+                            continue
+                        for c_key in ("club", "club_name", "disambiguation"):
+                            val = str(item.get(c_key) or "").strip()
+                            if not val:
+                                continue
+                            if c_key == "disambiguation" and (
+                                val.startswith("b. ") or val.isdigit()
+                            ):
+                                continue
+                            _check_lp_club(
+                                val,
+                                f"{rel_posix}[{p_idx}].chain[{ch_idx}].{c_key}",
+                            )
 
         return len(self.issues) - issues_before
 
