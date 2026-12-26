@@ -8161,7 +8161,7 @@
   const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -22954,15 +22954,15 @@
     const canvas = spec.renderCanvas();
     const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
     const blob = await canvasToPngBlob(canvas);
-    const exportWith = async (forceDownload) => {
+    const exportWith = async (forceDownload, action) => {
       try {
         const res = await exportScorecardBlob(blob, {
           ...spec.exportOpts,
           ...(forceDownload ? { navigatorObj: {} } : {}),
         });
-        return onExport(res);
+        return onExport(res, action);
       } catch (err) {
-        return onError(err);
+        return onError(err, action);
       }
     };
     return {
@@ -22970,8 +22970,8 @@
       blob,
       filename: spec.exportOpts.filename,
       title: spec.exportOpts.title,
-      savePng: () => exportWith(true),
-      sharePng: () => exportWith(false),
+      savePng: () => exportWith(true, 'save_png'),
+      sharePng: () => exportWith(false, 'share_image'),
     };
   }
 
@@ -23485,6 +23485,7 @@
 
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFields) {
     const shareSurface = opts?.shareSurface || opts?.share_surface;
+    const entrySource = opts?.entrySource || opts?.entry_source;
     trackEvent('share', {
       method,
       shareChannel,
@@ -23497,6 +23498,7 @@
       maxScore: opts.maxScore,
       lives: opts.lives,
       ...(shareSurface && { share_surface: shareSurface }),
+      ...(entrySource && { entry_source: entrySource }),
       ...extractRarityEventFields(opts),
       ...extraFields,
     });
@@ -24248,6 +24250,11 @@
     };
   }
 
+  const PREVIEW_ACTION_SHARE_SURFACE = {
+    save_png: 'png_preview_save_btn',
+    share_image: 'png_preview_share_btn',
+  };
+
   /**
    * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
    * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
@@ -24260,11 +24267,20 @@
     const lang = isSpanishLocale() ? 'es' : 'en';
     const renderer = await _resolveRenderer(opts);
     const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-    const track = (m, extra) =>
-      _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
+    const trackForAction = (action) => (m, extra) => {
+      const actionSurface = PREVIEW_ACTION_SHARE_SURFACE[action];
+      return _trackShareEvent(
+        m,
+        'image',
+        ctx.shareUrl,
+        resolvedGameId,
+        opts,
+        actionSurface ? { ...extra, share_surface: actionSurface } : extra
+      );
+    };
     return renderer.createScorecardPreview(ctx, {
-      onExport: (res) => _finalizeImageExport(res, lang, track),
-      onError: (err) => _handleImageExportError(err, lang, track),
+      onExport: (res, action) => _finalizeImageExport(res, lang, trackForAction(action)),
+      onError: (err, action) => _handleImageExportError(err, lang, trackForAction(action)),
     });
   }
 
@@ -25300,6 +25316,34 @@
   const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
   const CONFETTI_DURATION_MS = 1800;
   const COUNTUP_DURATION_MS = 550;
+  const _trackedCelebrationKeys = new Set();
+
+  function _claimCelebrationKey(key) {
+    let storageAvailable = false;
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+        storageAvailable = true;
+        if (localStorage.getItem(key) === '1') return false;
+      }
+    } catch (_) {
+      storageAvailable = false;
+    }
+    if (!storageAvailable && _trackedCelebrationKeys.has(key)) return false;
+    let persisted = false;
+    if (storageAvailable) {
+      try {
+        localStorage.setItem(key, '1');
+        persisted = localStorage.getItem(key) === '1';
+      } catch (_) {
+        persisted = false;
+      }
+    }
+    if (!persisted) {
+      if (_trackedCelebrationKeys.has(key)) return false;
+      _trackedCelebrationKeys.add(key);
+    }
+    return true;
+  }
 
   const CONFETTI_PIECES = [
     { x: -112, y: -26, r: -48, d: 0, c: '#059669', w: 9, h: 9, rad: 2 },
@@ -25911,6 +25955,73 @@
           extraDetails: opts.title,
           ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
         });
+
+        const isPassAndPlaySession = Boolean(
+          opts.isPassAndPlay ||
+          opts.passAndPlay ||
+          (typeof window !== 'undefined' &&
+            (window.FootyPassAndPlay?.isActive?.() || window.FootyPassAndPlay?.active))
+        );
+        const canTrackDailyCelebration =
+          !isArchivePath &&
+          !activeLeague &&
+          !isLeagueReplay &&
+          !meta.leagueSlug &&
+          !leagueApi?.active?.slug &&
+          !isPassAndPlaySession;
+        if (canTrackDailyCelebration) {
+          const lastArcadeUpdate = getLastArcadeStreakUpdate();
+          const resolvedArcadeStreak = Number.isFinite(opts.arcadeStreak)
+            ? Number(opts.arcadeStreak)
+            : Math.max(arcadeStreak, lastArcadeUpdate?.current || 0);
+          if (dailySnapshot?.allCompleted) {
+            const sweepTrackKey = `fa_daily_sweep_tracked_${today}`;
+            if (_claimCelebrationKey(sweepTrackKey)) {
+              trackEvent('daily_sweep_completed', {
+                daily_completed: dailyCompleted ?? dailySnapshot.completed,
+                total_count: dailySnapshot.total,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+          if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
+            const perGameMilestoneKey = `fa_streak_milestone_tracked_per_game_${activeGameId || 'game'}_${resolvedStreak}_${today}`;
+            if (_claimCelebrationKey(perGameMilestoneKey)) {
+              trackEvent('streak_milestone_reached', {
+                surface: 'per_game',
+                value: resolvedStreak,
+                streak: resolvedStreak,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+          const arcadeMilestone =
+            Number.isFinite(opts.arcadeStreakMilestone) &&
+            STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+              ? Number(opts.arcadeStreakMilestone)
+              : lastArcadeUpdate &&
+                  !lastArcadeUpdate.alreadyCounted &&
+                  STREAK_MILESTONES.includes(lastArcadeUpdate.milestone)
+                ? lastArcadeUpdate.milestone
+                : STREAK_MILESTONES.includes(resolvedArcadeStreak) &&
+                    (!lastArcadeUpdate || lastArcadeUpdate.current === resolvedArcadeStreak)
+                  ? resolvedArcadeStreak
+                  : null;
+          if (arcadeMilestone) {
+            const arcadeMilestoneKey = `fa_streak_milestone_tracked_arcade_${arcadeMilestone}_${today}`;
+            if (_claimCelebrationKey(arcadeMilestoneKey)) {
+              trackEvent('streak_milestone_reached', {
+                surface: 'arcade',
+                value: arcadeMilestone,
+                streak: resolvedStreak,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+        }
       }
 
       // opts: { won, outcome, isPartial, score, maxScore, streak, extraText, shareText, backInTimeLinks, playerName, targetName, targetType }
@@ -27590,9 +27701,20 @@
           };
       };
 
-      const openPngPreviewSheet = (triggerEl) => {
+      let pngPreviewOpenedAt = 0;
+      let pngPreviewEntrySource = '';
+      const openPngPreviewSheet = (triggerEl, entrySource) => {
+        const resolvedEntrySource =
+          entrySource ||
+          (triggerEl === pngReadyBadgeBtn
+            ? 'result_modal_png_ready_badge'
+            : 'result_modal_image_btn');
         if (!modalCard || typeof document.createElement !== 'function') {
-          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          window.FootyUI?.shareImage?.({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          });
           return;
         }
 
@@ -27609,12 +27731,30 @@
         );
         const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
+        const trackPngPreviewClose = (reason) => {
+          const durationMs =
+            pngPreviewOpenedAt > 0 ? Math.max(0, Date.now() - pngPreviewOpenedAt) : 0;
+          trackEvent('png_preview_close', {
+            entry_source: pngPreviewEntrySource || resolvedEntrySource,
+            reason,
+            duration_ms: durationMs,
+          });
+          pngPreviewOpenedAt = 0;
+        };
+
         let sheet = $id('fa-png-preview-sheet');
         if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
           sheet.classList?.add?.('hidden');
+          trackPngPreviewClose('toggle_btn');
           triggerEl?.focus?.();
           return;
         }
+
+        pngPreviewOpenedAt = Date.now();
+        pngPreviewEntrySource = resolvedEntrySource;
+        trackEvent('png_preview_open', {
+          entry_source: resolvedEntrySource,
+        });
 
         if (!sheet) {
           sheet = ensureBox(
@@ -27653,18 +27793,31 @@
           closeBtn.onclick = (e) => {
             e?.preventDefault?.();
             sheet.classList?.add?.('hidden');
+            trackPngPreviewClose('close_btn');
             triggerEl?.focus?.();
           };
         }
 
         if (typeof window.FootyUI?.renderScorecardPreview !== 'function') {
           sheet.setAttribute?.('aria-busy', 'false');
-          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          trackEvent('png_preview_error', {
+            entry_source: resolvedEntrySource,
+            outcome_reason: 'renderer_unavailable',
+          });
+          window.FootyUI?.shareImage?.({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          });
           return;
         }
 
         Promise.resolve(
-          window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
+          window.FootyUI.renderScorecardPreview({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          })
         )
           .then((preview) => {
             sheet.setAttribute?.('aria-busy', 'false');
@@ -27672,6 +27825,10 @@
             const saveBtn = qId(sheet, 'fa-png-save-btn');
             const shareImgBtn = qId(sheet, 'fa-png-share-btn');
             if (!preview || !preview.dataUrl) {
+              trackEvent('png_preview_error', {
+                entry_source: resolvedEntrySource,
+                outcome_reason: 'empty_data_url',
+              });
               if (stage) {
                 stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
               }
@@ -27710,6 +27867,10 @@
           })
           .catch(() => {
             sheet.setAttribute?.('aria-busy', 'false');
+            trackEvent('png_preview_error', {
+              entry_source: resolvedEntrySource,
+              outcome_reason: 'render_exception',
+            });
             const stage = qId(sheet, 'fa-png-preview-stage');
             if (stage) {
               stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
@@ -27723,7 +27884,7 @@
         pngReadyBadgeBtn.onclick = (e) => {
           e?.preventDefault?.();
           e?.stopPropagation?.();
-          openPngPreviewSheet(pngReadyBadgeBtn);
+          openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
         };
       }
 
@@ -27740,7 +27901,7 @@
           shareSurface: 'result_modal_copy_btn',
         })
       );
-      bindShare(imageBtn, () => openPngPreviewSheet(imageBtn));
+      bindShare(imageBtn, () => openPngPreviewSheet(imageBtn, 'result_modal_image_btn'));
       bindShare(shareBtn, () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
       );

@@ -211,6 +211,7 @@ function _buildChallengePayloadFromOpts(opts) {
 
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFields) {
   const shareSurface = opts?.shareSurface || opts?.share_surface;
+  const entrySource = opts?.entrySource || opts?.entry_source;
   trackEvent('share', {
     method,
     shareChannel,
@@ -223,6 +224,7 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFie
     maxScore: opts.maxScore,
     lives: opts.lives,
     ...(shareSurface && { share_surface: shareSurface }),
+    ...(entrySource && { entry_source: entrySource }),
     ...extractRarityEventFields(opts),
     ...extraFields,
   });
@@ -946,6 +948,11 @@ function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, l
   };
 }
 
+const PREVIEW_ACTION_SHARE_SURFACE = {
+  save_png: 'png_preview_save_btn',
+  share_image: 'png_preview_share_btn',
+};
+
 /**
  * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
  * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
@@ -958,11 +965,20 @@ export async function renderScorecardPreview(opts) {
   const lang = isSpanishLocale() ? 'es' : 'en';
   const renderer = await _resolveRenderer(opts);
   const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-  const track = (m, extra) =>
-    _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
+  const trackForAction = (action) => (m, extra) => {
+    const actionSurface = PREVIEW_ACTION_SHARE_SURFACE[action];
+    return _trackShareEvent(
+      m,
+      'image',
+      ctx.shareUrl,
+      resolvedGameId,
+      opts,
+      actionSurface ? { ...extra, share_surface: actionSurface } : extra
+    );
+  };
   return renderer.createScorecardPreview(ctx, {
-    onExport: (res) => _finalizeImageExport(res, lang, track),
-    onError: (err) => _handleImageExportError(err, lang, track),
+    onExport: (res, action) => _finalizeImageExport(res, lang, trackForAction(action)),
+    onError: (err, action) => _handleImageExportError(err, lang, trackForAction(action)),
   });
 }
 

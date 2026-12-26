@@ -2741,15 +2741,15 @@ export async function createScorecardPreview(specCtx, { onExport, onError }) {
   const canvas = spec.renderCanvas();
   const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
   const blob = await canvasToPngBlob(canvas);
-  const exportWith = async (forceDownload) => {
+  const exportWith = async (forceDownload, action) => {
     try {
       const res = await exportScorecardBlob(blob, {
         ...spec.exportOpts,
         ...(forceDownload ? { navigatorObj: {} } : {}),
       });
-      return onExport(res);
+      return onExport(res, action);
     } catch (err) {
-      return onError(err);
+      return onError(err, action);
     }
   };
   return {
@@ -2757,8 +2757,8 @@ export async function createScorecardPreview(specCtx, { onExport, onError }) {
     blob,
     filename: spec.exportOpts.filename,
     title: spec.exportOpts.title,
-    savePng: () => exportWith(true),
-    sharePng: () => exportWith(false),
+    savePng: () => exportWith(true, 'save_png'),
+    sharePng: () => exportWith(false, 'share_image'),
   };
 }
 
