@@ -426,6 +426,10 @@ def build_league_membership_index(
                     if cid_raw.isdigit():
                         comp_club_ids[comp].add(int(cid_raw))
 
+    # Verified upstream Transfermarkt (player_id, club_id) mis-taggings to ignore:
+    # - Dario Baccin (15453) played for Al-Ittihad Tripoli (13505), not Al-Ittihad Jeddah (8023).
+    misattributed_player_clubs = {(15453, 8023)}
+
     def _apply_transfer_row(
         pid: int,
         from_cid_raw: str,
@@ -436,6 +440,8 @@ def build_league_membership_index(
             if not cid_raw.isdigit():
                 continue
             cid = int(cid_raw)
+            if (pid, cid) in misattributed_player_clubs:
+                continue
             for comp in club_to_transfer_comps.get(cid, ()):
                 comp_player_ids[comp].add(pid)
             for comp in eu_club_to_comps.get(cid, ()):
