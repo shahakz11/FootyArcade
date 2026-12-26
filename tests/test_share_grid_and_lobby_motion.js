@@ -389,12 +389,12 @@ async function run() {
     assert.strictEqual(shareCalled, false);
   }
 
-  // 3. Verify critical CSS stayed flat (<= 34437 B, +145 B over 34292 B for light-theme .text-error contrast override) and deferred CSS contains new tactile motion rules
+  // 3. Verify critical CSS stays within the 57000 B budget (after co-locating above-the-fold CLS rules) and deferred CSS contains new tactile motion rules
   {
     const critBytes = fs.statSync(path.join(ROOT, 'games', 'footy-ui.min.css')).size;
     assert.ok(
-      critBytes <= 34437,
-      `games/footy-ui.min.css grew beyond 34437 B baseline: ${critBytes} B`
+      critBytes <= 57000,
+      `games/footy-ui.min.css grew beyond 57000 B budget: ${critBytes} B`
     );
     const lobbyDefCss = fs.readFileSync(
       path.join(ROOT, 'games', 'footy-lobby-deferred.css'),

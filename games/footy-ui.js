@@ -5843,7 +5843,7 @@
     const text = bar && $id(opts?.textId || 'game-note-text');
     if (!text) return false;
     text.textContent = note;
-    bar.classList.remove('hidden');
+    bar.classList.remove('hidden', 'fa-note-pending');
     bar.classList.add?.('fa-note-collapsible');
     return true;
   }

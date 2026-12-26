@@ -4,17 +4,13 @@
   /* Surface accents used in deferred & hub strip CSS */
   --fa-surface-hover-bg: #f8fafc;
   --fa-surface-subtle-hover-bg: rgba(15, 23, 42, 0.09);
-  --fa-strip-bg: #ffffff;
-  --fa-strip-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.1);
 
   /* Deferred status badges */
   --fa-badge-new-bg: #e0f2fe;
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
 
-  /* CTA & toast controls */
-  --fa-cta-pill-bg: rgba(0, 0, 0, 0.22);
-  --fa-cta-shadow: 0 4px 14px rgba(5, 150, 105, 0.18);
+  /* Toast controls */
   --fa-toast-info-color: #92400e;
   --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
@@ -23,17 +19,13 @@
   /* Surface accents (Opt-in Dark mode) */
   --fa-surface-hover-bg: #334155;
   --fa-surface-subtle-hover-bg: rgba(148, 163, 184, 0.14);
-  --fa-strip-bg: #1e293b;
-  --fa-strip-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
 
   /* Deferred status badges */
   --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
   --fa-badge-new-border: rgba(56, 189, 248, 0.4);
   --fa-badge-new-text: #38bdf8;
 
-  /* CTA & toast controls */
-  --fa-cta-pill-bg: rgba(2, 6, 23, 0.2);
-  --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
+  /* Toast controls */
   --fa-toast-info-color: #ffd700;
   --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
 }
