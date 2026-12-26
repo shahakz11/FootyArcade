@@ -2760,6 +2760,54 @@ async function runTests() {
     assert.strictEqual(shareRes.method, 'image_download');
     assert.strictEqual(shareRes.downloaded, true);
     assert.strictEqual(downloadedFiles[0], 'playmaker-leaderboard-daily-rank-18.png');
+
+    // 4. Private League EN daily PNG card with league name, member count, pinned player outside top 5, and invite code
+    const privateEnCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        utcDate: '2026-12-26',
+        lang: 'en',
+        totalPlayers: 9,
+        maxGames: 12,
+        league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 9 },
+        entries: baseEntries,
+        me: { rank: 7, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360 },
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.strictEqual(privateEnCanvas.width, 1080);
+    assert.strictEqual(privateEnCanvas.height, 1080);
+    assert.ok(privateEnCanvas._texts.includes('PRIVATE LEAGUE · DAILY'));
+    assert.ok(privateEnCanvas._texts.includes('SUNDAY 5-A-SIDE'));
+    assert.ok(privateEnCanvas._texts.some((t) => t.includes('9 MEMBERS')));
+    assert.ok(privateEnCanvas._texts.includes('Alice'));
+    assert.ok(privateEnCanvas._texts.includes('#7'));
+    assert.ok(privateEnCanvas._texts.some((t) => t.includes('Code K7P9M2')));
+    assert.ok(!privateEnCanvas._texts.includes('GLOBAL DAILY TOP'));
+
+    // 5. Private League ES weekly PNG card with member count, TÚ badge, and invite code
+    const privateEsCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'weekly',
+        lang: 'es',
+        totalPlayers: 6,
+        maxGames: 84,
+        league: { code: 'K7P9M2', name: 'Peña Domingo', memberCount: 6 },
+        entries: baseEntries.map((e, i) => (i === 0 ? { ...e, nickname: 'Alice', isMe: true } : e)),
+        me: { rank: 1, nickname: 'Alice', gamesCompleted: 12, totalPoints: 1140 },
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(privateEsCanvas.width, 1080);
+    assert.strictEqual(privateEsCanvas.height, 1080);
+    assert.ok(privateEsCanvas._texts.includes('LIGA PRIVADA · SEMANAL'));
+    assert.ok(privateEsCanvas._texts.includes('PEÑA DOMINGO'));
+    assert.ok(privateEsCanvas._texts.some((t) => t.includes('6 MIEMBROS')));
+    assert.ok(privateEsCanvas._texts.includes('TÚ'));
+    assert.ok(privateEsCanvas._texts.some((t) => t.includes('Código K7P9M2')));
+    assert.ok(!privateEsCanvas._texts.includes('TOP SEMANAL GLOBAL'));
   }
 
   // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
