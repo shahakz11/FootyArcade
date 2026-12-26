@@ -90,6 +90,52 @@
       }));
   };
 
+  function bootLazyModules(tasks, target = typeof window !== 'undefined' ? window : null) {
+    const pending = new Set(tasks.map(([load, init]) => ({ load, init, active: false })));
+    let bound = false;
+
+    const cleanup = () => {
+      if (bound && pending.size === 0) {
+        bound = false;
+        target?.removeEventListener?.('online', run);
+      }
+    };
+
+    const run = () => {
+      for (const task of pending) {
+        if (task.active) continue;
+        task.active = true;
+        Promise.resolve()
+          .then(task.load)
+          .then(
+            (mod) => {
+              task.active = false;
+              if (!pending.has(task)) return;
+              pending.delete(task);
+              cleanup();
+              task.init(mod);
+            },
+            () => {
+              task.active = false;
+              if (!bound && pending.size > 0 && target?.addEventListener) {
+                bound = true;
+                target.addEventListener('online', run);
+              }
+            }
+          );
+      }
+    };
+
+    run();
+    return {
+      retry: run,
+      cancel: () => {
+        pending.clear();
+        cleanup();
+      },
+    };
+  }
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -3728,7 +3774,8 @@
         typeof opts.loadRenderer === 'function'
           ? await opts.loadRenderer()
           : await _loadMilestoneRenderer();
-      const shareUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const baseUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const shareUrl = `${baseUrl}?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=${encodeURIComponent(resolved.id)}`;
       const shareText = isEs
         ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
         : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
@@ -3742,7 +3789,11 @@
         downloadImpl: opts.downloadImpl,
       });
       if (result.method === 'web_share_image' || result.downloaded !== false) {
-        if (result.method !== 'cancelled') {
+        if (
+          result.method !== 'web_share_image' &&
+          result.method !== 'cancelled' &&
+          result.downloaded !== false
+        ) {
           toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
         }
         trackEvent('milestone_badge_share', {
