@@ -239,8 +239,3 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   border-color: var(--fa-rarity-rarest-border);
   color: var(--fa-rarity-rarest-text);
 }
-.fa-pick-rarity-badge--missed {
-  background-color: var(--fa-rarity-missed-bg);
-  border-color: var(--fa-rarity-missed-border);
-  color: var(--fa-rarity-missed-text);
-}

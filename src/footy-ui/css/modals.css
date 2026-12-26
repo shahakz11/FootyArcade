@@ -446,6 +446,31 @@
 }
 
 /* ── Result Modal Rarity Score Row & Rarity Badges ───────── */
+:root {
+  --fa-rarity-missed-bg: #fef2f2;
+  --fa-rarity-missed-border: rgba(239, 68, 68, 0.45);
+  --fa-rarity-missed-text: #991b1b;
+}
+:root[data-theme='dark'] {
+  --fa-rarity-missed-bg: #261215;
+  --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
+  --fa-rarity-missed-text: #fca5a5;
+}
+:root[data-contrast='high'] {
+  --fa-rarity-missed-bg: #e0f2fe;
+  --fa-rarity-missed-border: #075985;
+  --fa-rarity-missed-text: #0c4a6e;
+}
+:root[data-theme='dark'][data-contrast='high'] {
+  --fa-rarity-missed-bg: #0c1b29;
+  --fa-rarity-missed-border: rgba(56, 189, 248, 0.65);
+  --fa-rarity-missed-text: #bae6fd;
+}
+.fa-pick-rarity-badge--missed {
+  background-color: var(--fa-rarity-missed-bg);
+  border-color: var(--fa-rarity-missed-border);
+  color: var(--fa-rarity-missed-text);
+}
 #modal-rarity-row {
   overflow-wrap: anywhere;
 }
