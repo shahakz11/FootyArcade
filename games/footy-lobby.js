@@ -471,6 +471,7 @@
     [
       'footy-ui-deferred.min.css',
       'footy-lobby-deferred.min.css',
+      'footy-gameplay-deferred.min.css',
       'footy-engine-kit.min.js',
       'footy-pass-and-play.min.js',
       'footy-top10-engine.min.js',

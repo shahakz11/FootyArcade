@@ -27,6 +27,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.tiktok_uploader import (
+    TIKTOK_INBOX_FULL_ERROR_CODE,
+    TikTokInboxFullError,
     load_config,
     refresh_access_token,
     get_valid_access_token,
@@ -162,6 +164,141 @@ class TestTikTokUploader(unittest.TestCase):
             # For files <= 64MB, single-chunk upload is used per TikTok guidelines
             self.assertEqual(total_chunks, 1)
             self.assertEqual(tot_size, 12 * 1024 * 1024)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_init_video_publish_raises_inbox_full_error_on_pending_share_limit(
+        self, mock_urlopen, _mock_token
+    ):
+        import io
+        import urllib.error
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"0" * 4096)
+            temp_path = f.name
+
+        unaudited_body = json.dumps(
+            {
+                "error": {
+                    "code": "unaudited_client_can_only_post_to_private_accounts",
+                    "message": "unaudited_client",
+                    "log_id": "log_direct_1",
+                }
+            }
+        ).encode("utf-8")
+        inbox_full_body = json.dumps(
+            {
+                "error": {
+                    "code": "spam_risk_too_many_pending_share",
+                    "message": "spam_risk_too_many_pending_share",
+                    "log_id": "log_inbox_42",
+                }
+            }
+        ).encode("utf-8")
+
+        mock_urlopen.side_effect = [
+            urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/video/init/",
+                code=403,
+                msg="Forbidden",
+                hdrs={},
+                fp=io.BytesIO(unaudited_body),
+            ),
+            urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+                code=400,
+                msg="Bad Request",
+                hdrs={},
+                fp=io.BytesIO(inbox_full_body),
+            ),
+        ]
+
+        try:
+            with self.assertRaises(TikTokInboxFullError) as ctx:
+                init_video_publish(video_path=temp_path, caption="Test #football")
+            err = ctx.exception
+            self.assertEqual(err.error_code, TIKTOK_INBOX_FULL_ERROR_CODE)
+            self.assertEqual(err.http_status, 400)
+            self.assertEqual(err.log_id, "log_inbox_42")
+            self.assertIn("spam_risk_too_many_pending_share", str(err))
+            self.assertIn("Creator Inbox", str(err))
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_init_video_publish_raises_inbox_full_error_on_200_json_error_code(
+        self, mock_urlopen, _mock_token
+    ):
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"0" * 4096)
+            temp_path = f.name
+
+        try:
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(
+                {
+                    "error": {
+                        "code": "spam_risk_too_many_pending_share",
+                        "message": "spam_risk_too_many_pending_share",
+                        "log_id": "log_json_99",
+                    }
+                }
+            ).encode("utf-8")
+            mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+            with self.assertRaises(TikTokInboxFullError) as ctx:
+                init_video_publish(video_path=temp_path, caption="Test #football")
+            self.assertEqual(ctx.exception.log_id, "log_json_99")
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_init_video_publish_genuine_inbox_error_remains_runtime_error(
+        self, mock_urlopen, _mock_token
+    ):
+        import io
+        import urllib.error
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"0" * 4096)
+            temp_path = f.name
+
+        unaudited_body = json.dumps(
+            {"error": {"code": "unaudited_client", "message": "unaudited_client"}}
+        ).encode("utf-8")
+        server_err_body = json.dumps(
+            {"error": {"code": "internal_error", "message": "upstream 500"}}
+        ).encode("utf-8")
+
+        mock_urlopen.side_effect = [
+            urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/video/init/",
+                code=403,
+                msg="Forbidden",
+                hdrs={},
+                fp=io.BytesIO(unaudited_body),
+            ),
+            urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+                code=500,
+                msg="Internal Server Error",
+                hdrs={},
+                fp=io.BytesIO(server_err_body),
+            ),
+        ]
+
+        try:
+            with self.assertRaises(RuntimeError) as ctx:
+                init_video_publish(video_path=temp_path, caption="Test #football")
+            self.assertNotIsInstance(ctx.exception, TikTokInboxFullError)
+            self.assertIn("HTTP 500", str(ctx.exception))
         finally:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
