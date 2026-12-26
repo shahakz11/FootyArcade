@@ -147,9 +147,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         with self.record_lock:
             return list(self.recorded_responses)
 
-    def _register_and_activate_sw(self, page) -> dict:
-        """Load /index.html and wait until /sw.js is active and controlling the page."""
-        page.goto(f"{self.base_url}/index.html", wait_until="load")
+    def _register_and_activate_sw(self, page, path: str = "/index.html") -> dict:
+        """Load the given page and wait until /sw.js is active and controlling the page."""
+        page.goto(f"{self.base_url}{path}", wait_until="load")
         return page.evaluate(
             """async () => {
                 if (!('serviceWorker' in navigator)) {
@@ -491,8 +491,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         context_uncached = self._new_context()
         try:
             page, guard = self._open_page(context_uncached)
-            # Register SW via /index.html so '/' itself is NOT yet in Cache Storage.
-            self._register_and_activate_sw(page)
+            # Register SW via a non-lobby page (/about.html) so '/' is neither visited
+            # nor auto-prefetched into Cache Storage by footy-lobby.js's daily pack.
+            self._register_and_activate_sw(page, path="/about.html")
 
             root_cached_initially = page.evaluate(
                 """async ({ cacheName, url }) => {
@@ -525,7 +526,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         context_cached = self._new_context()
         try:
             page, guard = self._open_page(context_cached)
-            self._register_and_activate_sw(page)
+            self._register_and_activate_sw(page, path="/about.html")
             page.goto(root_url, wait_until="load")
             self._wait_for_cached_url(page, root_url)
 
