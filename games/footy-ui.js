@@ -8864,7 +8864,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -19639,7 +19639,10 @@
             subRes?.status === 'pending_sync' ||
             subRes?.terminal
           ) {
-            if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+            if (
+              challenge?.id &&
+              runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id
+            ) {
               runtimeState.pendingOpenChallengeEntry = null;
             }
           }
@@ -23768,6 +23771,7 @@
     const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
     return {
       rarity_score: Math.round(opts.rarityScore),
+      is_live_rarity: Boolean(opts.isLiveRarity),
       ...(tier && { rarity_tier: tier }),
       ...(pick && { rarest_pick: pick }),
     };
@@ -26904,6 +26908,7 @@
                 reason: bench.ready ? 'ready' : 'low_sample',
                 method: bench._fromCache ? 'cache_hit' : 'network',
                 locale: isEs ? 'es' : 'en',
+                is_live_rarity: Boolean(opts.isLiveRarity),
               });
             });
           }
