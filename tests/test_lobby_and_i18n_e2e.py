@@ -1295,6 +1295,70 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
         guard.assert_no_errors("lobby UTC rollover and live sync")
 
+    def test_lobby_unified_bit_and_live_archive_progress(self):
+        """Lobby card archive badge unifies bit_<n> and canonical-date live <n> history, ignores mismatched dates, and targets first unplayed _d<N>.html."""
+        for locale, route in (("en", "/index.html"), ("es", "/es/index.html")):
+            with self.subTest(locale=locale, route=route):
+                page, guard = self._new_guarded_page()
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.clock.pause_at("2026-12-23T12:00:00Z")
+                # On 2026-12-23, top_transfers (launchDate 2026-07-27) is puzzle #150.
+                # Archive window covers d=1..7 (#149..#143):
+                #   d=1 (#149): bit_149 archive win -> counted (1)
+                #   d=2 (#148): live '148' with canonical date 2026-12-21 -> counted (2)
+                #   d=3 (#147): live '147' with mismatched date 2026-01-01 -> ignored (first unplayed!)
+                #   d=4 (#146): bit_146 archive win -> counted (3)
+                #   d=5 (#145): live '145' with canonical date 2026-12-18 -> counted (4)
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                        played: 4, won: 4, streak: 0, bestStreak: 2,
+                        lastPlayedDate: '2026-12-21', lastPuzzleNum: 148,
+                        history: {
+                            'bit_149': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-23' },
+                            '148': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-21' },
+                            '147': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-01-01' },
+                            'bit_146': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-22' },
+                            '145': { won: true, outcome: 'partial', score: 7, maxScore: 10, date: '2026-12-18' }
+                        }
+                    }));
+                    """
+                )
+
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                self._wait_for_lobby_cards(page, 12)
+                page.wait_for_selector(
+                    '#games-grid a[data-archive-game-id="top_transfers"]',
+                    timeout=5000,
+                )
+
+                archive_info = page.evaluate(
+                    """() => {
+                        const link = document.querySelector('#games-grid a[data-archive-game-id="top_transfers"]');
+                        const badge = link ? link.querySelector('[data-archive-progress="true"]') : null;
+                        return {
+                            href: link ? link.getAttribute('href') : null,
+                            daysAgo: link ? link.getAttribute('data-days-ago') : null,
+                            progressText: badge ? badge.textContent.trim() : null,
+                        };
+                    }"""
+                )
+                self.assertEqual(
+                    archive_info["progressText"],
+                    "4/7",
+                    f"{route}: expected 4/7 unified archive progress (2 bit_ + 2 valid live, ignoring mismatched date), got {archive_info}",
+                )
+                self.assertEqual(
+                    archive_info["daysAgo"],
+                    "3",
+                    f"{route}: expected firstUnplayedDay=3 (mismatched live d=3 skipped), got {archive_info}",
+                )
+                self.assertTrue(
+                    (archive_info["href"] or "").endswith("top_transfers_d3.html"),
+                    f"{route}: expected archive href ending with top_transfers_d3.html, got {archive_info}",
+                )
+                guard.assert_no_errors(f"lobby unified archive progress {route}")
+
     def test_mobile_lobby_cue_mask_and_mol_theme_breakdown_polish(self):
         """Verify 390x844 EN/ES lobby cue opaque backdrop, light MoL portrait frames, and zero-guess breakdown hiding."""
         themes = (
@@ -1319,6 +1383,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     # 1. Lobby filter pills scroll cue opaque backdrop
                     page.goto(f"{self.base_url}{lobby_route}", wait_until="domcontentloaded")
                     page.wait_for_selector(".fa-filter-pills-cue", timeout=5000)
+                    page.wait_for_selector(
+                        ".fa-filter-pills-wrap.has-overflow-right",
+                        timeout=5000,
+                    )
                     page.evaluate(
                         """([t, c]) => {
                             document.documentElement.setAttribute('data-theme', t);
