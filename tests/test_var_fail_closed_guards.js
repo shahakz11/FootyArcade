@@ -2151,7 +2151,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 238, 'Expected 238 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 243, 'Expected 243 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -2183,6 +2183,7 @@ function testCanonicalClubAliasesExhaustive() {
     ['Atletico CP', 'Atletico Madrid'],
     ['FC Inter', 'Inter Milan'],
     ['Sporting FC', 'Sporting CP'],
+    ['Vitória FC', 'EC Vitória'],
     ['Athletic FC', 'Athletic Bilbao'],
   ];
   for (const [distinctClub, majorClub] of isolatedClubPairs) {

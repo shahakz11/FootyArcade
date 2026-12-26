@@ -472,7 +472,7 @@ MANUAL_LEGENDS = {
         "position": "Defender",
         "clubs": {"Fluminense", "AC Milan", "Paris Saint-Germain", "Chelsea"},
     },
-    "Luís Figo": {
+    "Luis Figo": {
         "player_id": 3446,
         "nationality": "Portugal",
         "position": "Attack",
@@ -1443,8 +1443,8 @@ def build_player_career_database(cache_path=None):
         for hname, hinfo in hist_data.items()
         if hinfo.get("player_id") is not None
     }
-    manual_with_pids = {}
     if isinstance(MANUAL_LEGENDS, dict):
+        manual_with_pids = {}
         for mname, minfo in MANUAL_LEGENDS.items():
             merged_info = dict(minfo)
             if not merged_info.get("player_id"):
@@ -1452,6 +1452,8 @@ def build_player_career_database(cache_path=None):
                 if h_pid is not None:
                     merged_info["player_id"] = h_pid
             manual_with_pids[mname] = merged_info
+    else:
+        manual_with_pids = MANUAL_LEGENDS
 
     # Manual legendary career enrichments (reconciled against numeric Transfermarkt IDs)
     reconcile_legend_records(
