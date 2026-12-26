@@ -605,7 +605,19 @@ async function runTests() {
   const modalSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'modal.js'), 'utf8');
   assert.ok(
     modalSrc.includes('fa-modal-milestone-banner'),
-    'modal.js must render #fa-modal-milestone-banner above #fa-modal-daily-progress'
+    'modal.js must render #fa-modal-milestone-banner inside #fa-modal-action-zone'
+  );
+  assert.ok(
+    !modalSrc.includes("milestoneBox.id = 'modal-streak-milestone'"),
+    'modal.js must not create legacy duplicate #modal-streak-milestone node'
+  );
+  assert.ok(
+    !modalSrc.includes("milestoneEl.id = 'fa-modal-streak-milestone'"),
+    'modal.js must not create legacy duplicate #fa-modal-streak-milestone node'
+  );
+  assert.ok(
+    modalSrc.includes("setAttribute?.('data-milestone-tier'"),
+    'modal.js must expose data-milestone-tier on unified #fa-modal-milestone-banner for streak milestones'
   );
 
   const lobbySrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
