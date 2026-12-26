@@ -245,37 +245,6 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   letter-spacing: 0.1em;
 }
 
-/* ── Header Archive Navigation Status Dots ───────────────── */
-.fa-nav-status-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  margin-left: 2px;
-}
-.fa-nav-status-dot--won {
-  background: #10b981;
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
-}
-.fa-nav-status-dot--partial {
-  background: #f59e0b;
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
-}
-.fa-nav-status-dot--loss {
-  background: #ef4444;
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
-}
-.fa-nav-status-dot--in_progress {
-  background: #ffb95f;
-  box-shadow: 0 0 0 1px rgba(238, 152, 0, 0.45);
-}
-.fa-nav-status-dot--unplayed {
-  background: transparent;
-  border: 1.5px solid currentColor;
-  opacity: 0.55;
-}
-
 /* ── Responsive give-up / add-life bar (WCAG 2.2 SC 1.4.10 / C31) ── */
 #fa-lives-bar {
   display: flex;
