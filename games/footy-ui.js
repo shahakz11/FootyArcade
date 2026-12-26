@@ -90,6 +90,52 @@
       }));
   };
 
+  function bootLazyModules(tasks, target = typeof window !== 'undefined' ? window : null) {
+    const pending = new Set(tasks.map(([load, init]) => ({ load, init, active: false })));
+    let bound = false;
+
+    const cleanup = () => {
+      if (bound && pending.size === 0) {
+        bound = false;
+        target?.removeEventListener?.('online', run);
+      }
+    };
+
+    const run = () => {
+      for (const task of pending) {
+        if (task.active) continue;
+        task.active = true;
+        Promise.resolve()
+          .then(task.load)
+          .then(
+            (mod) => {
+              task.active = false;
+              if (!pending.has(task)) return;
+              pending.delete(task);
+              cleanup();
+              task.init(mod);
+            },
+            () => {
+              task.active = false;
+              if (!bound && pending.size > 0 && target?.addEventListener) {
+                bound = true;
+                target.addEventListener('online', run);
+              }
+            }
+          );
+      }
+    };
+
+    run();
+    return {
+      retry: run,
+      cancel: () => {
+        pending.clear();
+        cleanup();
+      },
+    };
+  }
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -1759,6 +1805,112 @@
       _hasAlias(_aliasesOf(guess), normT) ||
       _hasAlias(_aliasesOf(target), normG)
     );
+  }
+
+  async function resolveBoardAwarePlayer({
+    rawGuess,
+    selected,
+    targets,
+    secondaryTargets,
+    pools,
+    fallback,
+  } = {}) {
+    if (selected) return selected;
+    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
+    const normRaw = raw ? normalizeStr(raw) : '';
+    if (!raw || !normRaw) {
+      return typeof fallback === 'function' ? await fallback() : null;
+    }
+
+    const poolList = [];
+    if (Array.isArray(pools)) {
+      for (let i = 0; i < pools.length; i++) {
+        if (pools[i]) poolList.push(pools[i]);
+      }
+    } else if (pools) {
+      poolList.push(pools);
+    }
+    const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+    if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
+      poolList.push(catalogLoaded);
+    }
+
+    const hydrateById = (pidStr) => {
+      if (pidStr === null) return null;
+      for (let i = 0; i < poolList.length; i++) {
+        const pool = poolList[i];
+        if (pool instanceof Map) {
+          const hit = pool.get(pidStr);
+          if (hit) return hit;
+        } else if (Array.isArray(pool)) {
+          for (let j = 0; j < pool.length; j++) {
+            const p = pool[j];
+            if (p && _extractId(p, 'player_id') === pidStr) return p;
+          }
+        }
+      }
+      return null;
+    };
+
+    const toResolvedTarget = (target, pidStr) => {
+      const hydrated = hydrateById(pidStr);
+      if (hydrated) {
+        return hydrated.Name
+          ? hydrated
+          : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
+      }
+      const name = _strOf(target, 1);
+      if (typeof target === 'object' && target) {
+        const out = { ...target, Name: name };
+        if (pidStr !== null && out.player_id == null) {
+          out.player_id = target.id ?? pidStr;
+        }
+        return out;
+      }
+      return name ? { Name: name } : null;
+    };
+
+    const matchList = (list) => {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const targetPids = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const target = list[i];
+        if (!target) continue;
+        const pidStr = _extractId(target, 'player_id');
+        if (pidStr !== null) targetPids.add(pidStr);
+        const tName = _strOf(target, 1);
+        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
+          return toResolvedTarget(target, pidStr);
+        }
+      }
+      if (targetPids.size > 0) {
+        for (let i = 0; i < poolList.length; i++) {
+          const pool = poolList[i];
+          if (pool instanceof Map) {
+            for (const pidStr of targetPids) {
+              const rec = pool.get(pidStr);
+              if (rec && isPlayerMatch(raw, rec)) {
+                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+              }
+            }
+          } else if (Array.isArray(pool)) {
+            for (let j = 0; j < pool.length; j++) {
+              const rec = pool[j];
+              if (!rec) continue;
+              const pidStr = _extractId(rec, 'player_id');
+              if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
+                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    };
+
+    const boardMatch = matchList(targets) || matchList(secondaryTargets);
+    if (boardMatch) return boardMatch;
+    return typeof fallback === 'function' ? await fallback() : null;
   }
 
   function dedupePlayers(rawPlayers) {
@@ -7507,7 +7659,8 @@
         typeof opts.loadRenderer === 'function'
           ? await opts.loadRenderer()
           : await _loadMilestoneRenderer();
-      const shareUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const baseUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const shareUrl = `${baseUrl}?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=${encodeURIComponent(resolved.id)}`;
       const shareText = isEs
         ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
         : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
@@ -7521,7 +7674,11 @@
         downloadImpl: opts.downloadImpl,
       });
       if (result.method === 'web_share_image' || result.downloaded !== false) {
-        if (result.method !== 'cancelled') {
+        if (
+          result.method !== 'web_share_image' &&
+          result.method !== 'cancelled' &&
+          result.downloaded !== false
+        ) {
           toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
         }
         trackEvent('milestone_badge_share', {
@@ -19258,7 +19415,8 @@
         const entrySource =
           opts.pendingEntry && opts.pendingEntry.score !== undefined
             ? opts.pendingEntry
-            : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+            : challenge?.id &&
+                runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
                 runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
               ? runtimeState.pendingOpenChallengeEntry.entry
               : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
@@ -19885,7 +20043,9 @@
     const pendingEntry =
       opts.pendingEntry && opts.pendingEntry.score !== undefined
         ? opts.pendingEntry
-        : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+        : active?.id &&
+            runtimeState.pendingOpenChallengeEntry?.challengeId === active.id &&
+            runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
           ? runtimeState.pendingOpenChallengeEntry.entry
           : null;
 
@@ -20224,6 +20384,12 @@
         tileLossBorder: high ? '#7f1d1d' : '#b91c1c',
         tileEmpty: '#cbd5e1',
         tileEmptyBorder: '#94a3b8',
+        pillTextWin: '#06120c',
+        pillTextPartial: '#06120c',
+        pillTextLoss: high ? '#ffffff' : '#06120c',
+        statusWinText: high ? '#9a3412' : '#047857',
+        statusPartialText: high ? '#0369a1' : '#854d0e',
+        statusLossText: '#b91c1c',
         rarityBg: high ? 'rgba(2, 132, 199, 0.14)' : 'rgba(99, 102, 241, 0.12)',
         rarityBorder: high ? '#0284c7' : '#6366f1',
         rarityText: high ? '#0369a1' : '#4338ca',
@@ -20257,6 +20423,12 @@
       tileLossBorder: high ? '#fda4af' : '#f87171',
       tileEmpty: '#334155',
       tileEmptyBorder: '#475569',
+      pillTextWin: '#06120c',
+      pillTextPartial: '#06120c',
+      pillTextLoss: '#ffffff',
+      statusWinText: high ? '#f97316' : '#10b981',
+      statusPartialText: high ? '#38bdf8' : '#facc15',
+      statusLossText: high ? '#f43f5e' : '#ef4444',
       rarityBg: high ? 'rgba(56, 189, 248, 0.18)' : 'rgba(139, 92, 246, 0.18)',
       rarityBorder: high ? '#38bdf8' : '#a78bfa',
       rarityText: high ? '#bae6fd' : '#ddd6fe',
@@ -20419,7 +20591,7 @@
     ctx.restore();
   }
 
-  function drawFooter(ctx, palette, promptText) {
+  function drawFooter(ctx, palette, promptText, isEs = false) {
     ctx.save();
     ctx.strokeStyle = palette.panelBorder;
     ctx.lineWidth = 2;
@@ -20432,13 +20604,36 @@
     ctx.textBaseline = 'middle';
     ctx.font = `600 24px ${FONT_BODY}`;
     ctx.fillStyle = palette.textMuted;
-    ctx.fillText(fitText(ctx, promptText, 560), 96, CARD_SIZE - 104);
+    ctx.fillText(fitText(ctx, promptText, isEs ? 540 : 560), 96, CARD_SIZE - 104);
 
     ctx.textAlign = 'right';
     ctx.font = `700 26px ${FONT_MONO}`;
     ctx.fillStyle = palette.accent;
-    ctx.fillText('playmaker.best', CARD_SIZE - 96, CARD_SIZE - 104);
+    ctx.fillText(isEs ? 'playmaker.best/es' : 'playmaker.best', CARD_SIZE - 96, CARD_SIZE - 104);
     ctx.restore();
+  }
+
+  function parseFiniteNumber(val) {
+    if (val === null || val === undefined || typeof val === 'boolean') return null;
+    if (typeof val === 'string' && val.trim() === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function formatRarestPickLine(raw, isEs) {
+    if (!raw) return '';
+    if (typeof raw === 'string') {
+      const name = raw.trim();
+      return name ? `${isEs ? 'ELECCIÓN MÁS RARA' : 'RAREST PICK'}: ${name}` : '';
+    }
+    if (typeof raw === 'object') {
+      const name = String(raw.name || '').trim();
+      if (!name) return '';
+      const weight = parseFiniteNumber(raw.weight ?? raw.pct ?? raw.pickPct);
+      const pctSuffix = weight !== null && weight > 0 ? ` (${Math.round(weight)}%)` : '';
+      return `${isEs ? 'ELECCIÓN MÁS RARA' : 'RAREST PICK'}: ${name}${pctSuffix}`;
+    }
+    return '';
   }
 
   function drawTile(ctx, x, y, size, kind, palette) {
@@ -20730,6 +20925,13 @@
           ? palette.tilePartial
           : palette.tileLoss;
 
+    const outcomeTextColor =
+      outcome === 'win'
+        ? palette.pillTextWin
+        : outcome === 'partial'
+          ? palette.pillTextPartial
+          : palette.pillTextLoss;
+
     drawPill(ctx, {
       text: outcomeLabel,
       font: `800 24px ${FONT_MONO}`,
@@ -20739,14 +20941,24 @@
       y: cursorY + 6,
       h: 46,
       fill: outcomeColor,
-      color: palette.theme === 'dark' && outcome !== 'loss' ? '#06120c' : '#ffffff',
+      color: outcomeTextColor,
     });
     cursorY += 78;
 
     // Central Emoji Tile Grid Panel
     const rows = parseEmojiGridRows(opts.emojiGrid);
-    const hasRarity = Number.isFinite(Number(opts.rarityScore));
-    const gridPanelHeight = hasRarity ? 228 : 292;
+    const parsedRarity = parseFiniteNumber(opts.rarityScore);
+    const hasRarity = parsedRarity !== null;
+    const rarestPickLine = formatRarestPickLine(opts.rarestPick, isEs);
+    const hasRarestPick = Boolean(rarestPickLine);
+    const gridPanelHeight =
+      hasRarity && hasRarestPick
+        ? opts.leagueName
+          ? 186
+          : 208
+        : hasRarity || hasRarestPick
+          ? 228
+          : 292;
     const gridPanelY = cursorY;
 
     ctx.save();
@@ -20786,34 +20998,67 @@
 
     cursorY = gridPanelY + gridPanelHeight + 24;
 
-    // Optional Rarity Badge for open-answer modes
-    if (hasRarity) {
-      const roundedRarity = Math.round(Number(opts.rarityScore));
+    // Optional Rarity Badge (with live indicator & rarest pick) for open-answer modes
+    if (hasRarity || hasRarestPick) {
+      const roundedRarity = hasRarity ? Math.round(parsedRarity) : null;
       const rarityLabel = isEs ? 'RAREZA' : 'RARITY SCORE';
       const tierSuffix = opts.rarityTier ? ` · ${String(opts.rarityTier).toUpperCase()}` : '';
-      const rarityText = `${rarityLabel}: ${roundedRarity}${tierSuffix}`;
+      const sampleCount = parseFiniteNumber(opts.liveSampleCount);
+      const liveSuffix = opts.isLiveRarity
+        ? ` · ${isEs ? 'EN VIVO' : 'LIVE'}${sampleCount !== null && sampleCount > 0 ? ` (${Math.round(sampleCount)})` : ''}`
+        : '';
+      const rarityText = hasRarity
+        ? `${rarityLabel}: ${roundedRarity}${tierSuffix}${liveSuffix}`
+        : '';
 
-      drawPill(ctx, {
-        text: rarityText,
-        maxTextW: CARD_SIZE - 230,
-        font: `700 24px ${FONT_MONO}`,
-        x: 96,
-        y: cursorY,
-        w: CARD_SIZE - 192,
-        h: 60,
-        r: 18,
-        fill: palette.rarityBg,
-        stroke: palette.rarityBorder,
-        color: palette.rarityText,
-      });
-      cursorY += 80;
+      if (hasRarity && hasRarestPick) {
+        const boxH = 84;
+        ctx.save();
+        drawBox(
+          ctx,
+          96,
+          cursorY,
+          CARD_SIZE - 192,
+          boxH,
+          18,
+          palette.rarityBg,
+          palette.rarityBorder,
+          2
+        );
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 22px ${FONT_MONO}`;
+        ctx.fillStyle = palette.rarityText;
+        ctx.fillText(fitText(ctx, rarityText, CARD_SIZE - 230), CARD_SIZE / 2, cursorY + 28);
+        ctx.font = `600 19px ${FONT_BODY}`;
+        ctx.fillStyle = palette.textSecondary;
+        ctx.fillText(fitText(ctx, rarestPickLine, CARD_SIZE - 230), CARD_SIZE / 2, cursorY + 58);
+        ctx.restore();
+        cursorY += boxH + 18;
+      } else {
+        drawPill(ctx, {
+          text: hasRarity ? rarityText : rarestPickLine,
+          maxTextW: CARD_SIZE - 230,
+          font: hasRarity ? `700 24px ${FONT_MONO}` : `600 21px ${FONT_BODY}`,
+          x: 96,
+          y: cursorY,
+          w: CARD_SIZE - 192,
+          h: 60,
+          r: 18,
+          fill: palette.rarityBg,
+          stroke: palette.rarityBorder,
+          color: palette.rarityText,
+        });
+        cursorY += 80;
+      }
     }
 
-    // Stats Row (Score/Clues/Result, optional Lives, optional Streak)
+    // Stats Row (Score/Clues/Result, optional Lives, optional Time, optional Streak)
     const score = opts.score ?? 0;
     const maxScore = opts.maxScore ?? 10;
     const lives = opts.lives ?? 0;
     const streak = Number(opts.streak) || 0;
+    const timeStr = formatTimeSec(opts.solveTimeSec);
     const hasLives =
       typeof opts.hasLives === 'boolean' ? opts.hasLives : opts.gameId !== 'teammates';
     const lowerIsBetter =
@@ -20823,7 +21068,7 @@
         ? {
             label: isEs ? 'RESULTADO' : 'RESULT',
             value: isEs ? 'FALLADO' : 'MISSED',
-            color: palette.tileLoss,
+            color: palette.statusLossText,
           }
         : {
             label: isEs ? 'PISTAS' : 'CLUES',
@@ -20843,6 +21088,13 @@
         color: palette.textPrimary,
       });
     }
+    if (timeStr) {
+      stats.push({
+        label: isEs ? 'TIEMPO' : 'TIME',
+        value: timeStr,
+        color: palette.textPrimary,
+      });
+    }
     if (streak > 0) {
       stats.push({
         label: isEs ? 'RACHA' : 'STREAK',
@@ -20857,6 +21109,7 @@
     drawBox(ctx, 96, statsY, CARD_SIZE - 192, statsH, 22, palette.panelBg, palette.panelBorder);
 
     const colW = (CARD_SIZE - 192) / stats.length;
+    const statValFont = stats.length >= 4 ? `800 38px ${FONT_DISPLAY}` : `800 44px ${FONT_DISPLAY}`;
     stats.forEach((stat, idx) => {
       const cx = 96 + colW * idx + colW / 2;
       if (idx > 0) {
@@ -20869,7 +21122,7 @@
       }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 44px ${FONT_DISPLAY}`;
+      ctx.font = statValFont;
       ctx.fillStyle = stat.color;
       ctx.fillText(stat.value, cx, statsY + 42);
 
@@ -20880,7 +21133,7 @@
     ctx.restore();
 
     const challengePrompt = isEs ? '¿Puedes superar mi puntuación?' : 'Can you beat my score?';
-    drawFooter(ctx, palette, challengePrompt);
+    drawFooter(ctx, palette, challengePrompt, isEs);
 
     return canvas;
   }
@@ -20976,24 +21229,32 @@
       won: {
         color: palette.tileWin,
         border: palette.tileWinBorder,
+        markColor: palette.pillTextWin,
+        labelColor: palette.statusWinText,
         label: isEs ? 'RESUELTO' : 'SOLVED',
         mark: '✓',
       },
       partial: {
         color: palette.tilePartial,
         border: palette.tilePartialBorder,
+        markColor: palette.pillTextPartial,
+        labelColor: palette.statusPartialText,
         label: isEs ? 'PARCIAL' : 'PARTIAL',
         mark: '⚡',
       },
       loss: {
         color: palette.tileLoss,
         border: palette.tileLossBorder,
+        markColor: palette.pillTextLoss,
+        labelColor: palette.statusLossText,
         label: isEs ? 'FALLADO' : 'MISSED',
         mark: '✕',
       },
       unplayed: {
         color: palette.tileEmpty,
         border: palette.tileEmptyBorder,
+        markColor: palette.textPrimary,
+        labelColor: palette.textMuted,
         label: isEs ? 'PENDIENTE' : 'UNPLAYED',
         mark: '—',
       },
@@ -21029,12 +21290,7 @@
       ctx.fillStyle = meta.color;
       ctx.fill();
       ctx.font = `800 18px ${FONT_BODY}`;
-      ctx.fillStyle =
-        status === 'unplayed'
-          ? palette.textPrimary
-          : palette.theme === 'dark' && status !== 'loss'
-            ? '#06120c'
-            : '#ffffff';
+      ctx.fillStyle = meta.markColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(meta.mark, x + tileW - 30, y + 35);
@@ -21047,7 +21303,7 @@
 
       // Status Label
       ctx.font = `700 16px ${FONT_MONO}`;
-      ctx.fillStyle = status === 'unplayed' ? palette.textMuted : meta.color;
+      ctx.fillStyle = meta.labelColor;
       ctx.fillText(meta.label, x + 40, y + 88);
       ctx.restore();
     });
@@ -21055,7 +21311,8 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? '12 juegos diarios de fútbol' : '12 daily football trivia games'
+      isEs ? '12 juegos diarios de fútbol' : '12 daily football trivia games',
+      isEs
     );
 
     return canvas;
@@ -21423,7 +21680,8 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? 'Duelo Local 2 Jugadores · Pasar y Jugar' : '2-Player Local Match · Pass & Play'
+      isEs ? 'Duelo Local 2 Jugadores · Pasar y Jugar' : '2-Player Local Match · Pass & Play',
+      isEs
     );
 
     return canvas;
@@ -21669,7 +21927,8 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? 'Reto Amigo · ¿Puedes superarlo?' : 'Friend Challenge · Can you beat it?'
+      isEs ? 'Reto Amigo · ¿Puedes superarlo?' : 'Friend Challenge · Can you beat it?',
+      isEs
     );
 
     return canvas;
@@ -21721,16 +21980,18 @@
       if (foundBelow) pinnedRow = foundBelow;
     }
 
-    const totalPlayers = Number.isFinite(Number(opts.totalPlayers))
-      ? Math.max(0, Math.round(Number(opts.totalPlayers)))
-      : normalized.length;
-    const solvedPct = Number.isFinite(Number(opts.solvedPct))
-      ? Math.max(0, Math.min(100, Math.round(Number(opts.solvedPct))))
-      : totalPlayers > 0
-        ? Math.round(
-            (normalized.filter((r) => r.outcome === 'win').length / normalized.length) * 100
-          )
-        : 0;
+    const parsedTotalPlayers = parseFiniteNumber(opts.totalPlayers);
+    const totalPlayers =
+      parsedTotalPlayers !== null ? Math.max(0, Math.round(parsedTotalPlayers)) : normalized.length;
+    const parsedSolvedPct = parseFiniteNumber(opts.solvedPct);
+    const solvedPct =
+      parsedSolvedPct !== null
+        ? Math.max(0, Math.min(100, Math.round(parsedSolvedPct)))
+        : normalized.length > 0
+          ? Math.round(
+              (normalized.filter((r) => r.outcome === 'win').length / normalized.length) * 100
+            )
+          : 0;
     const bestTimeStr =
       String(opts.bestTimeStr || '').trim() ||
       formatTimeSec(opts.bestTimeSec) ||
@@ -22039,7 +22300,7 @@
         ? 'Reto Abierto · ¿Puedes liderar la tabla?'
         : 'Open Challenge · Can you top the board?';
 
-    drawFooter(ctx, palette, footerPrompt);
+    drawFooter(ctx, palette, footerPrompt, isEs);
 
     return canvas;
   }
@@ -22430,7 +22691,7 @@
           ? 'Clasificación Global · ¿Llegas al Top 5?'
           : 'Global Leaderboard · Crack the Top 5?';
 
-    drawFooter(ctx, palette, footerPrompt);
+    drawFooter(ctx, palette, footerPrompt, isEs);
 
     return canvas;
   }
@@ -22747,10 +23008,26 @@
     const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
       resolvedGameId
     );
+    const parsedRarity = parseFiniteNumber(opts.rarityScore);
     const rarityScore =
-      isRarityMode && Number.isFinite(Number(opts.rarityScore))
-        ? Math.round(Number(opts.rarityScore))
+      isRarityMode && parsedRarity !== null ? Math.round(parsedRarity) : undefined;
+    const isLiveRarity = rarityScore !== undefined && Boolean(opts.isLiveRarity);
+    const parsedSampleCount = parseFiniteNumber(opts.liveSampleCount);
+    const liveSampleCount =
+      isLiveRarity && parsedSampleCount !== null && parsedSampleCount > 0
+        ? Math.round(parsedSampleCount)
+        : 0;
+    const rarestPick =
+      isRarityMode &&
+      ((typeof opts.rarestPick === 'string' && opts.rarestPick.trim()) ||
+        (opts.rarestPick &&
+          typeof opts.rarestPick === 'object' &&
+          String(opts.rarestPick.name || '').trim()))
+        ? opts.rarestPick
         : undefined;
+    const parsedSolveTime = parseFiniteNumber(opts.solveTimeSec);
+    const solveTimeSec =
+      parsedSolveTime !== null && parsedSolveTime > 0 ? Math.round(parsedSolveTime) : undefined;
 
     let streak = Number(opts.streak) || 0;
     if (
@@ -22803,6 +23080,10 @@
       streak,
       rarityScore,
       rarityTier: rarityScore !== undefined ? rarityTier : '',
+      rarestPick,
+      isLiveRarity,
+      liveSampleCount,
+      solveTimeSec,
       lang,
       displayPrefs,
     };
@@ -26382,6 +26663,21 @@
                     opts.isLiveRarity = true;
                     opts.liveSampleCount = liveSummary.liveSampleCount;
                     kit.renderModalRarityRow(rarityRow, liveSummary);
+                    if (isChallengeRenderCurrent()) {
+                      if (window.FootyUI?._challengeApi) {
+                        renderH2HComparison(window.FootyUI._challengeApi);
+                      } else if (runtimeState.activeChallenge) {
+                        window.FootyUI?._loadChallenge?.()
+                          .then((api) => {
+                            if (api && isChallengeRenderCurrent()) renderH2HComparison(api);
+                          })
+                          .catch(() => {});
+                      }
+                      const openSheet = $id('fa-png-preview-sheet');
+                      if (openSheet && !openSheet.classList?.contains?.('hidden')) {
+                        openPngPreviewSheet(null, { refresh: true });
+                      }
+                    }
                   }
                 }
               }
@@ -27592,7 +27888,8 @@
           };
       };
 
-      const openPngPreviewSheet = (triggerEl) => {
+      let pngPreviewSeq = 0;
+      const openPngPreviewSheet = (triggerEl, { refresh = false } = {}) => {
         if (!modalCard || typeof document.createElement !== 'function') {
           window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
           return;
@@ -27612,7 +27909,7 @@
         const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
         let sheet = $id('fa-png-preview-sheet');
-        if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
+        if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
           sheet.classList?.add?.('hidden');
           triggerEl?.focus?.();
           return;
@@ -27645,10 +27942,12 @@
           `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
           `</div>` +
           `</div>`;
-        scrollToElement(sheet, {
-          behavior: suppressMotion ? 'auto' : 'smooth',
-          block: 'nearest',
-        });
+        if (!refresh) {
+          scrollToElement(sheet, {
+            behavior: suppressMotion ? 'auto' : 'smooth',
+            block: 'nearest',
+          });
+        }
 
         const closeBtn = qId(sheet, 'fa-png-close-btn');
         if (closeBtn) {
@@ -27665,10 +27964,12 @@
           return;
         }
 
+        const myPreviewSeq = ++pngPreviewSeq;
         Promise.resolve(
           window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
         )
           .then((preview) => {
+            if (myPreviewSeq !== pngPreviewSeq) return;
             sheet.setAttribute?.('aria-busy', 'false');
             const stage = qId(sheet, 'fa-png-preview-stage');
             const saveBtn = qId(sheet, 'fa-png-save-btn');
@@ -27711,6 +28012,7 @@
             }
           })
           .catch(() => {
+            if (myPreviewSeq !== pngPreviewSeq) return;
             sheet.setAttribute?.('aria-busy', 'false');
             const stage = qId(sheet, 'fa-png-preview-stage');
             if (stage) {
@@ -28658,6 +28960,7 @@
         isClubMatch,
         isNationalityMatch,
         isPlayerMatch,
+        resolveBoardAwarePlayer,
         dedupePlayers,
         initPWAInstall,
         showIOSInstallSheet,

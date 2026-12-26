@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "79"
+ASSET_VERSION = "80"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -2876,6 +2876,10 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "share",
     "stats",
     "var",
+)
+
+PRECACHE_BOOT_CHUNK_PREFIXES = (
+    "delegated-analytics",
     "header-overflow",
 )
 
@@ -2884,12 +2888,17 @@ def _is_offline_essential_chunk_name(chunk_name):
     return any(chunk_name.startswith(f"{prefix}-") for prefix in OFFLINE_ESSENTIAL_CHUNK_PREFIXES)
 
 
+def _is_precache_boot_chunk_name(chunk_name):
+    return any(chunk_name.startswith(f"{prefix}-") for prefix in PRECACHE_BOOT_CHUNK_PREFIXES)
+
+
 def get_static_entry_chunks(
     entry_rel_path="games/footy-ui.min.js",
     root_dir=ROOT_DIR,
     include_offline_essential=False,
+    include_precache_boot=False,
 ):
-    """Extracts sorted static ESM chunks imported by an entry bundle (optionally plus offline-essential chunks)."""
+    """Extracts sorted static ESM chunks imported by an entry bundle (optionally plus offline-essential or precache boot chunks)."""
     entry_path = os.path.join(root_dir, *entry_rel_path.split("/"))
     if not os.path.isfile(entry_path):
         return []
@@ -2907,9 +2916,12 @@ def get_static_entry_chunks(
             visited.add(chunk_name)
             queue.append(chunk_name)
 
-    if include_offline_essential:
+    if include_offline_essential or include_precache_boot:
         for chunk_name in dynamic_entry_re.findall(entry_text):
-            if _is_offline_essential_chunk_name(chunk_name) and chunk_name not in visited:
+            matches_dynamic = (
+                include_offline_essential and _is_offline_essential_chunk_name(chunk_name)
+            ) or (include_precache_boot and _is_precache_boot_chunk_name(chunk_name))
+            if matches_dynamic and chunk_name not in visited:
                 visited.add(chunk_name)
                 queue.append(chunk_name)
 
@@ -2928,12 +2940,17 @@ def get_static_entry_chunks(
     return sorted(visited)
 
 
-def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=False):
-    """Extracts sorted static ESM chunks imported by games/footy-ui.min.js (optionally plus offline-essential chunks)."""
+def get_static_footy_ui_chunks(
+    root_dir=ROOT_DIR,
+    include_offline_essential=False,
+    include_precache_boot=False,
+):
+    """Extracts sorted static ESM chunks imported by games/footy-ui.min.js (optionally plus offline-essential or precache boot chunks)."""
     return get_static_entry_chunks(
         entry_rel_path="games/footy-ui.min.js",
         root_dir=root_dir,
         include_offline_essential=include_offline_essential,
+        include_precache_boot=include_precache_boot,
     )
 
 
@@ -2947,8 +2964,12 @@ def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
 
 
 def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
-    """Extracts sorted static ESM chunks (with transitive static deps) for sw.js precaching."""
-    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=False)
+    """Extracts sorted static ESM chunks and boot chunks (with transitive static deps) for sw.js precaching."""
+    return get_static_footy_ui_chunks(
+        root_dir=root_dir,
+        include_offline_essential=False,
+        include_precache_boot=True,
+    )
 
 
 def get_daily_pack_lazy_chunks(root_dir=ROOT_DIR):
@@ -4092,9 +4113,8 @@ def load_anyone_but(puzzle_num, csv_path="daily_anyone_but_games.csv"):
     return game_data, extra
 
 
-def load_this_and_that(puzzle_num):
+def load_this_and_that(puzzle_num, csv_path="daily_this_and_that_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the this_and_that game."""
-    csv_path = "daily_this_and_that_games.csv"
     index = _get_csv_row_index(csv_path)
     if index is None:
         print(f"  ERROR: {csv_path} not found.")
