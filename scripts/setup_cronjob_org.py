@@ -4,14 +4,13 @@ scripts/setup_cronjob_org.py
 
 Automated configuration tool for cron-job.org.
 Sets up all Playmaker daily automated cloud cron jobs:
-1. 05:00 AM Local (03:00 UTC): Early Morning Lin'em Up Head-to-Head Short & Reel
-2. 10:00 AM Local (07:00 UTC): Career Flight Map Short & Reel
-3. 01:30 PM Local (10:30 UTC): Midday H2H Comparison Carousel
+1. 10:00 AM Local (07:00 UTC): Career Flight Map Short & Reel
+2. 12:00 PM Local (09:00 UTC): Morning This & That Short & Reel
+3. 02:00 PM Local (11:00 UTC): Midday Lin'em Up Head-to-Head Short & Reel
 4. 05:00 PM Local (14:00 UTC): Afternoon Played With Short & Reel
 5. 08:00 PM Local (17:00 UTC): Evening UGC Short / Reel
-6. 03:30 AM Local (00:30 UTC): Night This & That Short & Reel
-7. 03:00 AM Local (00:00 UTC): Daily Firebase Deployment
-8. Hourly at :30: Social Media Auto-Reply Bot
+6. 03:00 AM Local (00:00 UTC): Daily Firebase Deployment
+7. Every 2 hours at :30: Social Media Auto-Reply Bot
 """
 
 import argparse
@@ -85,36 +84,36 @@ JOB_SPECS = [
         },
     },
     {
-        "title": "⚽ Playmaker 6: Night This & That Short & Reel",
+        "title": "⚽ Playmaker 6: Morning This & That Short & Reel",
         "description": "Publishes daily This & That 3D stadium lineup short to YouTube Shorts, Instagram Reels & TikTok",
         "workflow": "daily_shorts_reels.yml",
         "body": {
             "ref": "main",
             "inputs": {"mode": "this_and_that", "trigger_source": "cronjob_org"},
         },
-        "cron_display": "Every day at 3:30 AM Local (00:30 UTC)",
-        "utc_hour": 0,
-        "utc_minute": 30,
+        "cron_display": "Every day at 12:00 PM Local (09:00 UTC)",
+        "utc_hour": 9,
+        "utc_minute": 0,
         "schedule": {
             "timezone": "UTC",
-            "hours": [0],
-            "minutes": [30],
+            "hours": [9],
+            "minutes": [0],
             "mdays": [-1],
             "months": [-1],
             "wdays": [-1],
         },
     },
     {
-        "title": "⚽ Playmaker 7: Early Morning Lin'em Up Head-to-Head Short & Reel",
+        "title": "⚽ Playmaker 7: Midday Lin'em Up Head-to-Head Short & Reel",
         "description": "Publishes daily Lin'em Up 8-round avatar comparison short to YouTube Shorts, Instagram Reels & TikTok",
         "workflow": "daily_shorts_reels.yml",
         "body": {"ref": "main", "inputs": {"mode": "linem_up", "trigger_source": "cronjob_org"}},
-        "cron_display": "Every day at 5:00 AM Local (03:00 UTC)",
-        "utc_hour": 3,
+        "cron_display": "Every day at 2:00 PM Local (11:00 UTC)",
+        "utc_hour": 11,
         "utc_minute": 0,
         "schedule": {
             "timezone": "UTC",
-            "hours": [3],
+            "hours": [11],
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
@@ -585,12 +584,8 @@ def deploy_via_cronjob_api(api_key, github_token, *, force: bool = False) -> boo
         title = j.get("title", "")
         ext_body = (j.get("extendedData") or {}).get("body")
         jkey = _extract_job_key(j.get("url", ""), ext_body, title)
-        # Check for obsolete H2H carousel jobs or outdated English Lin'em Up jobs
-        if (
-            "H2H" in title
-            or "Carousel" in title
-            or ("[ES]" not in title and "Lin'em" in title and "Early Morning" not in title)
-        ):
+        # Check for obsolete H2H carousel jobs
+        if "H2H" in title or "Carousel" in title:
             print(f"  🗑️ Removing obsolete job: '{title}' (ID: {jid})...")
             try:
                 _api_request_json(

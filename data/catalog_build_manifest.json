@@ -1,0 +1,17 @@
+{
+  "clubs": {
+    "file_count": 625,
+    "fingerprint": "28730d861a5c917bf18117370ffa0f3b0ec1fe6e09b2af9b276d6b4276cb817a",
+    "seed_bytes": 21470,
+    "shard_count": 624,
+    "total_bytes": 1329747
+  },
+  "players": {
+    "file_count": 2940,
+    "fingerprint": "aee0921064b93b5bca35960ed59fbe3a725a123fd2a70fd1a602e3dae167da55",
+    "seed_bytes": 27256,
+    "shard_count": 2938,
+    "total_bytes": 14267966
+  },
+  "schema_version": 1
+}
