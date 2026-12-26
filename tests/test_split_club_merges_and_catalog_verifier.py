@@ -7,15 +7,15 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestSplitClubMergesAndCatalogVerifier(unittest.TestCase):
-    def test_willem_ii_preserved_while_reserve_ii_still_stripped(self):
+    def test_willem_ii_preserved_while_reserve_squads_rejected(self):
         from scripts.alias_utils import CLUB_SUFFIX_RE, canonical_club_name
 
         self.assertEqual(canonical_club_name("Willem II"), "Willem II")
         self.assertEqual(CLUB_SUFFIX_RE.sub("", "Willem II").strip(), "Willem II")
-        self.assertEqual(CLUB_SUFFIX_RE.sub("", "Willem II U19").strip(), "Willem II")
-        # Genuine reserve squads must still strip II
-        self.assertEqual(canonical_club_name("Bayern Munich II"), "Bayern Munich")
-        self.assertEqual(canonical_club_name("Borussia Dortmund II"), "Borussia Dortmund")
+        self.assertEqual(canonical_club_name("Willem II U19"), "")
+        # Reserve squads must be rejected rather than collapsed into senior clubs
+        self.assertEqual(canonical_club_name("Bayern Munich II"), "")
+        self.assertEqual(canonical_club_name("Borussia Dortmund II"), "")
 
     def test_placeholder_and_junk_club_names_excluded(self):
         from scripts.alias_utils import is_placeholder_or_punctuation_club_name
