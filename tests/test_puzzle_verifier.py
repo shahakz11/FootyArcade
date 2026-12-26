@@ -8130,12 +8130,14 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
         self.assertIn("'daily_*_games.csv'", top_level)
         self.assertIn("'data/approved_override_ledger.json'", top_level)
         self.assertIn("'data/player_career_stats_summary.json'", top_level)
+        self.assertIn("'games/league-packs/**'", top_level)
+        self.assertIn("'games/pools/**'", top_level)
         self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json",
+            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
             wf_text,
         )
         self.assertIn(
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
             wf_text,
         )
 
