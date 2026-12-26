@@ -1478,11 +1478,11 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("concurrency:", audit_text)
         self.assertIn("cancel-in-progress: false", audit_text)
         self.assertIn(
-            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet --fail-on-ai-outage',
             audit_text,
         )
         self.assertIn("name: puzzle-audit-reports", audit_text)
-        self.assertIn("continue-on-error: true", audit_text)
+        self.assertNotIn("continue-on-error: true", audit_text)
 
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
