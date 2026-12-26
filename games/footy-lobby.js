@@ -449,6 +449,7 @@
     'chunk-QNPURRNW.js',
     'chunk-R5JWGGAW.js',
     'chunk-WBZD5W2V.js',
+    'daily-scorecard-share-AWA54YII.js',
     'modal-CAIDL6PU.js',
     'onboarding-5SJ2EKQK.js',
     'settings-CW6V6IAU.js',
