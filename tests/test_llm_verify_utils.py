@@ -753,6 +753,165 @@ class TestLlmVerifyUtils(unittest.TestCase):
         tracker.reset()
         self.assertEqual(tracker.get_unhealthy(), {})
 
+    def test_max_answers_for_category_and_this_and_that_row_caps(self):
+        from scripts.llm_verify_utils import (
+            max_answers_for_category,
+            update_this_and_that_csv_pools,
+        )
+        from build_this_and_that_datasets import (
+            max_answers_for_category as builder_max_answers_for_category,
+        )
+        from scripts.verify_daily_puzzles import (
+            max_answers_for_category as vdp_max_answers_for_category,
+        )
+        from scripts.verify_this_and_that_llm import (
+            max_answers_for_category as standalone_max_answers_for_category,
+        )
+
+        self.assertIs(max_answers_for_category, builder_max_answers_for_category)
+        self.assertIs(max_answers_for_category, vdp_max_answers_for_category)
+        self.assertIs(max_answers_for_category, standalone_max_answers_for_category)
+
+        self.assertEqual(max_answers_for_category("trophy_club"), 10)
+        self.assertEqual(max_answers_for_category("club_nation"), 10)
+        self.assertEqual(max_answers_for_category("club_club"), 11)
+        self.assertEqual(max_answers_for_category("club_league"), 9)
+        self.assertEqual(max_answers_for_category(""), 9)
+
+        tat_csv = os.path.join(self.tmpdir, "tat_caps.csv")
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+        base_8 = [f"Base {i}" for i in range(1, 9)]
+        extras = ["Extra One", "Extra Two", "Extra Three", "Extra Four"]
+        mock_catalog = {
+            p.lower(): {"Name": p, "player_id": 1000 + idx, "MarketValue": 10_000_000}
+            for idx, p in enumerate(base_8 + extras, start=1)
+        }
+        with open(tat_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            for day, cat in (
+                (1, "club_league"),
+                (2, "trophy_club"),
+                (3, "club_nation"),
+                (4, "club_club"),
+            ):
+                w.writerow(
+                    {
+                        "game_day": str(day),
+                        "category": cat,
+                        "statement_a": "A",
+                        "statement_b": "B",
+                        "statement_a_es": "A_es",
+                        "statement_b_es": "B_es",
+                        "total_answers": "8",
+                        "answer_names": json.dumps(base_8),
+                        "valid_player_ids": json.dumps(list(range(1001, 1009))),
+                        "answer_details": json.dumps([{"name": p} for p in base_8]),
+                    }
+                )
+
+        updated, added_by_day = update_this_and_that_csv_pools(
+            [(1, extras), (2, extras), (3, extras), (4, extras)],
+            csv_path=tat_csv,
+            catalog=mock_catalog,
+        )
+        self.assertTrue(updated)
+        self.assertEqual(len(added_by_day[1]), 1)  # club_league: 8 -> 9
+        self.assertEqual(len(added_by_day[2]), 2)  # trophy_club: 8 -> 10
+        self.assertEqual(len(added_by_day[3]), 2)  # club_nation: 8 -> 10
+        self.assertEqual(len(added_by_day[4]), 3)  # club_club: 8 -> 11
+
+        with open(tat_csv, encoding="utf-8") as f:
+            by_day = {int(r["game_day"]): r for r in csv.DictReader(f)}
+        self.assertEqual(by_day[1]["total_answers"], "9")
+        self.assertEqual(by_day[2]["total_answers"], "10")
+        self.assertEqual(by_day[3]["total_answers"], "10")
+        self.assertEqual(by_day[4]["total_answers"], "11")
+
+    def test_emit_review_candidates_and_tier1_rollback_guard(self):
+        from scripts.llm_verify_utils import (
+            apply_csv_update_with_tier1_rollback,
+            emit_review_candidates,
+        )
+
+        queue_path = os.path.join(self.tmpdir, "review_queue.jsonl")
+        sample_rec = [
+            {
+                "source": "verify_anyone_but_llm",
+                "game_id": "anyone_but",
+                "puzzle_num": 5,
+                "field": "answers (Table 1)",
+                "current": "Missing from Table 1",
+                "correct": "Untracked Legend",
+                "reason": "Missing career stats",
+                "category": "cutoff_review",
+            }
+        ]
+        # Dry run must not create files or invoke webhook
+        webhook_calls = []
+        dry_res = emit_review_candidates(
+            sample_rec,
+            review_queue_path=queue_path,
+            report_sheet=True,
+            dry_run=True,
+            webhook_fn=lambda **kw: webhook_calls.append(kw) or True,
+        )
+        self.assertEqual(dry_res, {"written": 0, "sheet_posted": False})
+        self.assertFalse(os.path.exists(queue_path))
+        self.assertEqual(webhook_calls, [])
+
+        # Live run appends JSONL and posts webhook
+        live_res = emit_review_candidates(
+            sample_rec,
+            review_queue_path=queue_path,
+            report_sheet=True,
+            dry_run=False,
+            webhook_fn=lambda **kw: webhook_calls.append(kw) or True,
+        )
+        self.assertEqual(live_res, {"written": 1, "sheet_posted": True})
+        with open(queue_path, encoding="utf-8") as f:
+            lines = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["correct"], "Untracked Legend")
+        self.assertEqual(len(webhook_calls), 1)
+        self.assertEqual(webhook_calls[0]["flagged_reviews"][0]["correct"], "Untracked Legend")
+
+        # Tier 1 rollback restores exact pre-edit bytes when new error appears
+        csv_path = os.path.join(self.tmpdir, "rollback_test.csv")
+        original_content = b"game_day,val\r\n1,good\r\n"
+        with open(csv_path, "wb") as f:
+            f.write(original_content)
+
+        audit_calls = []
+
+        def _failing_audit(_gid, _pnum, _cp):
+            audit_calls.append(1)
+            return [] if len(audit_calls) == 1 else ["New Tier 1 ERROR introduced"]
+
+        committed, _res, errs = apply_csv_update_with_tier1_rollback(
+            csv_path,
+            "this_and_that",
+            1,
+            lambda: open(csv_path, "wb").write(b"game_day,val\r\n1,corrupted\r\n"),
+            dry_run=False,
+            audit_fn=_failing_audit,
+        )
+        self.assertFalse(committed)
+        self.assertEqual(errs, ["New Tier 1 ERROR introduced"])
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_content)
+
 
 if __name__ == "__main__":
     unittest.main()

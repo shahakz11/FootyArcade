@@ -267,6 +267,7 @@ from scripts.llm_verify_utils import (
     expand_player_aliases,
     get_gemini_api_key,
     load_career_stats_profiles_lookup,
+    max_answers_for_category,
     update_anyone_but_csv_pools,
     update_pool_csv_rows,
     update_this_and_that_csv_pools,
@@ -5836,8 +5837,6 @@ class PuzzleVerifier:
         if not answers or len(answers) == 0:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
         else:
-            from build_this_and_that_datasets import max_answers_for_category
-
             max_tat_answers = max_answers_for_category(game_data.get("category", ""))
             if not (4 <= len(answers) <= max_tat_answers):
                 self.log_issue(
@@ -6046,7 +6045,13 @@ class PuzzleVerifier:
         return (
             question,
             summary_str,
-            {"type": "this_and_that", "statement_a": st_a, "statement_b": st_b, "answers": answers},
+            {
+                "type": "this_and_that",
+                "category": (game_data.get("category") or "").strip(),
+                "statement_a": st_a,
+                "statement_b": st_b,
+                "answers": answers,
+            },
         )
 
     def audit_linem_up(self, puzzle_num):
@@ -8438,11 +8443,13 @@ def build_tier2_tasks(game_meta, include_step1=False):
             elif m_type == "this_and_that":
                 st_a = (meta.get("statement_a") or "").strip()
                 st_b = (meta.get("statement_b") or "").strip()
+                category = (meta.get("category") or "").strip()
+                max_tat_answers = max_answers_for_category(category)
                 answers = list(meta.get("answers") or [])
-                if len(answers) >= 9:
+                if len(answers) >= max_tat_answers:
                     print(
                         f"  ℹ️  Skipping [{gid} #{p_num}] This & That pool "
-                        f"(already at maximum size {len(answers)} >= 9)"
+                        f"(already at maximum size {len(answers)} >= {max_tat_answers})"
                     )
                     continue
                 c_desc = f"Satisfies BOTH: {st_a} AND {st_b}"
@@ -8452,6 +8459,8 @@ def build_tier2_tasks(game_meta, include_step1=False):
                         "kind": "this_and_that_pool",
                         "game_id": gid,
                         "puzzle_num": p_num,
+                        "category": category,
+                        "max_pool_size": max_tat_answers,
                         "statement_a": st_a,
                         "statement_b": st_b,
                         "criteria_desc": c_desc,
@@ -8939,7 +8948,12 @@ def execute_tier2_tasks(
             )
             if _log_ai_error_or_skipped_warning(gid, p_num, "This & That pool", res):
                 continue
-            approved_additions = _filter_pool_additions(gid, p_num, 1, task, res, max_pool_size=9)
+            max_tat_pool = task.get("max_pool_size")
+            if max_tat_pool is None:
+                max_tat_pool = max_answers_for_category(task.get("category", ""))
+            approved_additions = _filter_pool_additions(
+                gid, p_num, 1, task, res, max_pool_size=max_tat_pool
+            )
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
             if approved_additions:
@@ -10430,10 +10444,11 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             existing_norms = expand_player_aliases(existing_list, catalog_lookup)
             if normalize_str(corr) in existing_norms:
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
-            if len(existing_list) >= 9:
+            max_tat_answers = max_answers_for_category(first_row.get("category", ""))
+            if len(existing_list) >= max_tat_answers:
                 return (
                     False,
-                    f"Pool for [{gid} #{pnum}] {field} is already at maximum size (9); "
+                    f"Pool for [{gid} #{pnum}] {field} is already at maximum size ({max_tat_answers}); "
                     f"cannot append '{corr}'",
                 )
             updated, _added = update_this_and_that_csv_pools(
@@ -10502,12 +10517,14 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                         break
                     continue
 
-                if gid == "this_and_that" and field == "answer_names" and len(new_list) > 9:
-                    return (
-                        False,
-                        f"Pool for [{gid} #{pnum}] {field} exceeds maximum size (9) "
-                        f"({len(new_list)} entries)",
-                    )
+                if gid == "this_and_that" and field == "answer_names":
+                    max_tat_answers = max_answers_for_category(r.get("category", ""))
+                    if len(new_list) > max_tat_answers:
+                        return (
+                            False,
+                            f"Pool for [{gid} #{pnum}] {field} exceeds maximum size ({max_tat_answers}) "
+                            f"({len(new_list)} entries)",
+                        )
 
                 r[field] = json.dumps(new_list, ensure_ascii=False)
                 if count_col and count_col in fieldnames:
@@ -11280,8 +11297,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 canonical_player_name,
                 resolved_pid,
             )
-            from build_this_and_that_datasets import max_answers_for_category
-
             max_tat_answers = max_answers_for_category(r.get("category", ""))
             if not (4 <= len(new_list) <= max_tat_answers):
                 return (
@@ -12220,6 +12235,12 @@ def main():
         help="Fail non-zero when --mark-applied-from-manifest or --mark-reviews-applied-from-manifest receives a missing or empty manifest.",
     )
     parser.add_argument(
+        "--fail-on-ai-outage",
+        action="store_true",
+        default=False,
+        help="Exit non-zero when --ai-guard runs without GEMINI_API_KEY or when 100%% of AI checks return error/skipped.",
+    )
+    parser.add_argument(
         "--exit-zero",
         action="store_true",
         default=False,
@@ -12507,14 +12528,25 @@ def main():
         and check["result"].get("status") == "skipped"
     )
 
-    if error_count == 0 and fixes_count == 0:
-        overall_status = "PASS"
-    elif error_count == 0 and fixes_count > 0:
+    ai_outage = bool(
+        args.ai_guard
+        and (
+            not has_ai_key
+            or (
+                len(verifier.ai_checks) > 0
+                and (ai_error_count + ai_skipped_count) == len(verifier.ai_checks)
+            )
+        )
+    )
+
+    if error_count > 0:
+        overall_status = "PARTIAL_FIX" if fixes_count > 0 else "FAIL"
+    elif ai_outage:
+        overall_status = "AI_OUTAGE"
+    elif fixes_count > 0:
         overall_status = "FIXED"
-    elif fixes_count > 0 and error_count > 0:
-        overall_status = "PARTIAL_FIX"
     else:
-        overall_status = "FAIL"
+        overall_status = "PASS"
 
     print("\n-------------------------------------------------------")
     print(f"VERIFICATION SUMMARY: {overall_status}")
@@ -12554,6 +12586,7 @@ def main():
             "skippedLeagueChecks": len(verifier.skipped_league_checks),
             "aiErrorCount": ai_error_count,
             "aiSkippedCount": ai_skipped_count,
+            "aiOutage": ai_outage,
             "issues": verifier.issues,
             "fixes": verifier.fixes,
             "ai_checks": verifier.ai_checks,
@@ -12623,7 +12656,7 @@ def main():
             flagged_reviews=flagged_reviews,
         )
 
-    if overall_status == "FAIL" and not args.exit_zero:
+    if not args.exit_zero and (overall_status == "FAIL" or (ai_outage and args.fail_on_ai_outage)):
         sys.exit(1)
 
 
