@@ -1807,6 +1807,138 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             },
         )
 
+    def test_score_football_relevance_rejects_generic_multi_sport_terms_and_bare_champions(self):
+        off_topic_cases = [
+            (
+                "backseattriviarumble.com",
+                "Backseat Trivia Rumble | Daily Lineup Quiz",
+                "<html><body>Test your trivia lineup and daily quiz skills with friends.</body></html>",
+                "en",
+            ),
+            (
+                "dailysportstrivia.com",
+                "Daily Sports Standings & Fixtures",
+                "<html><body>Check tonight's NBA and MLB standings, fixtures, lineup, and transfers.</body></html>",
+                "en",
+            ),
+            (
+                "championsoftrivia.com",
+                "Champions of Trivia Quiz",
+                "<html><body>Become the champions of movie and history trivia.</body></html>",
+                "en",
+            ),
+            (
+                "campeonesquiz.es",
+                "Quiz de Champions y Trivia",
+                "<html><body>Demuestra que eres de los champions en cultura general y trivia.</body></html>",
+                "es",
+            ),
+        ]
+        for domain, title, html, lang in off_topic_cases:
+            with self.subTest(domain=domain, lang=lang):
+                res = outreach_discovery.score_football_relevance(
+                    domain, title, html, language=lang
+                )
+                self.assertFalse(
+                    res["is_relevant"],
+                    f"Expected {domain} to be rejected as non-football, got {res}",
+                )
+
+        valid_cases = [
+            (
+                "premierfootynews.com",
+                "Premier Footy News",
+                "<html><body>Premier League football news, fixtures, and transfer rumours.</body></html>",
+                "en",
+            ),
+            (
+                "futbolpuro.es",
+                "Fútbol Puro",
+                "<html><body>Actualidad de LaLiga, fútbol español y Champions League.</body></html>",
+                "es",
+            ),
+        ]
+        for domain, title, html, lang in valid_cases:
+            with self.subTest(domain=domain, lang=lang):
+                res = outreach_discovery.score_football_relevance(
+                    domain, title, html, language=lang
+                )
+                self.assertTrue(
+                    res["is_relevant"],
+                    f"Expected valid football site {domain} to pass, got {res}",
+                )
+
+    def test_is_excluded_discovery_domain_rejects_non_target_cctlds(self):
+        rejected_domains = [
+            "meinsportpodcast.de",
+            "footmercato.fr",
+            "calcioquiz.it",
+            "voetbalnieuws.nl",
+            "futebolbr.br",
+            "futebolbr.com.br",
+            "abola.pt",
+            "pilkanozna.pl",
+            "sportbox.ru",
+            "soccerking.jp",
+            "soccerking.co.jp",
+            "kfootball.kr",
+            "fotbollskanalen.se",
+            "fotball.no",
+            "bold.dk",
+            "futis.fi",
+            "mackolik.tr",
+            "mackolik.com.tr",
+        ]
+        for dom in rejected_domains:
+            with self.subTest(rejected=dom):
+                self.assertTrue(outreach_discovery.is_excluded_discovery_domain(dom))
+
+        allowed_domains = [
+            "careerwego.com",
+            "footballtrivia.co.uk",
+            "panenka.org",
+            "elgrafico.com.ar",
+            "record.com.mx",
+            "onesoccer.ca",
+            "diariofutbol.es",
+        ]
+        for dom in allowed_domains:
+            with self.subTest(allowed=dom):
+                self.assertFalse(outreach_discovery.is_excluded_discovery_domain(dom))
+
+    def test_classify_candidate_region_and_bucket_prefers_cctld_over_country_hint(self):
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket(
+                "meinsportpodcast.de", "en", source="itunes_podcasts", country_hint="US"
+            ),
+            ("DE", "football_media"),
+        )
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket(
+                "footynews.co.uk", "en", source="itunes_podcasts", country_hint="US"
+            ),
+            ("GB", "football_media"),
+        )
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket(
+                "diariofutbol.es", "es", source="itunes_podcasts", country_hint="MX"
+            ),
+            ("ES", "football_podcast"),
+        )
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket(
+                "usfootyblog.com", "en", source="itunes_podcasts", country_hint="US"
+            ),
+            ("US", "us_na_media"),
+        )
+        # Curated seed metadata still takes precedence
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket(
+                "worldsoccertalk.com", "en", country_hint="GB"
+            ),
+            ("US", "us_na_media"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
