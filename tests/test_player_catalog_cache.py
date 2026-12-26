@@ -1333,6 +1333,128 @@ class TestPlayerCatalogCache(unittest.TestCase):
             self.assertNotIn("River Plate", clubs)
             self.assertNotIn("Liverpool Montevideo", clubs)
 
+    def test_symlinked_workspaces_reuse_career_caches_and_copied_files_isolate(self):
+        """Symlinked temp workspaces pointing to the same read-only catalog files hit warm caches while copied modified files produce distinct keys."""
+        fake_db = (
+            {"Player A": {"Arsenal"}},
+            {"Player A": {"id": 301, "nationality": "England"}},
+            {"Arsenal": {301}},
+            {301: "Player A"},
+            {301: {"Arsenal"}},
+        )
+        hist_v1 = {
+            "Legend One": {
+                "player_id": "custom:player:legend-one",
+                "clubs": ["Real Madrid"],
+            }
+        }
+        hist_v2 = {
+            "Legend One": {
+                "player_id": "custom:player:legend-one",
+                "clubs": ["Real Madrid", "Inter"],
+            }
+        }
+        stats = {
+            "profiles": {
+                "302": {"player_id": 302, "club": {"clubs": ["AC Milan"]}},
+            }
+        }
+        all_players = [
+            {"Name": "Player A", "player_id": 301, "Nationality": "England"},
+            {"Name": "Player B", "player_id": 302, "Nationality": "Italy"},
+        ]
+        cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with (
+            tempfile.TemporaryDirectory() as src_dir,
+            tempfile.TemporaryDirectory() as sym_dir,
+            tempfile.TemporaryDirectory() as copy_dir,
+        ):
+            pkl_path = os.path.join(src_dir, ".player_career_db.pkl")
+            hist_path = os.path.join(src_dir, "historical_careers.json")
+            stats_path = os.path.join(src_dir, "data", "player_career_stats_summary.json")
+            cfg_path = os.path.join(src_dir, "data", "aliases_config.json")
+            players_path = os.path.join(src_dir, "all_players.json")
+
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db, f)
+            _write_json(hist_path, hist_v1)
+            _write_json(stats_path, stats)
+            _write_json(cfg_path, cfg)
+            _write_json(players_path, all_players)
+
+            # Symlinked workspace mirrors TestVarOverrideCsvApplierSync._run_in_isolated_csv_workspace
+            for entry in os.listdir(src_dir):
+                os.symlink(os.path.join(src_dir, entry), os.path.join(sym_dir, entry))
+
+            # Copied workspace symlinks read-only files except a modified copy of historical_careers.json
+            for entry in os.listdir(src_dir):
+                src_entry = os.path.join(src_dir, entry)
+                dst_entry = os.path.join(copy_dir, entry)
+                if entry == "historical_careers.json":
+                    _write_json(dst_entry, hist_v2)
+                else:
+                    os.symlink(src_entry, dst_entry)
+
+            # 1) load_cached_career_club_index reuses warm entry across symlinked workspace
+            idx_src = player_catalog_cache.load_cached_career_club_index(src_dir)
+            idx_sym = player_catalog_cache.load_cached_career_club_index(sym_dir)
+            self.assertIs(idx_src, idx_sym)
+
+            idx_copy = player_catalog_cache.load_cached_career_club_index(copy_dir)
+            self.assertIsNot(idx_src, idx_copy)
+            self.assertIn("Inter", idx_copy["entity_to_clubs"]["custom:player:legend-one"])
+            self.assertNotIn("Inter", idx_src["entity_to_clubs"]["custom:player:legend-one"])
+
+            # 2) load_merged_career_db_cached reuses warm entry across symlinked workspace
+            merged_src = player_catalog_cache.load_merged_career_db_cached(src_dir)
+            merged_sym = player_catalog_cache.load_merged_career_db_cached(sym_dir)
+            self.assertIs(merged_src, merged_sym)
+
+            merged_copy = player_catalog_cache.load_merged_career_db_cached(copy_dir)
+            self.assertIsNot(merged_src, merged_copy)
+            self.assertIn("Inter", merged_copy[4]["custom:player:legend-one"])
+            self.assertNotIn("Inter", merged_src[4]["custom:player:legend-one"])
+
+            # 3) load_cached_passport_career_club_index reuses warm entry across symlinked workspace
+            calls = []
+
+            def _fake_passport_builder(base_dir):
+                calls.append(base_dir)
+                idx = player_catalog_cache.load_cached_career_club_index(base_dir)
+                return (idx["entity_to_clubs"], {})
+
+            pass_src = player_catalog_cache.load_cached_passport_career_club_index(
+                src_dir, builder=_fake_passport_builder
+            )
+            pass_sym = player_catalog_cache.load_cached_passport_career_club_index(
+                sym_dir, builder=_fake_passport_builder
+            )
+            self.assertIs(pass_src, pass_sym)
+            self.assertEqual(len(calls), 1)
+
+            pass_copy = player_catalog_cache.load_cached_passport_career_club_index(
+                copy_dir, builder=_fake_passport_builder
+            )
+            self.assertIsNot(pass_src, pass_copy)
+            self.assertEqual(len(calls), 2)
+
+            # 4) evict_json_cache_path cleanly evicts entries referencing the canonical path
+            player_catalog_cache.evict_json_cache_path(hist_path)
+            idx_after_evict = player_catalog_cache.load_cached_career_club_index(src_dir)
+            self.assertIsNot(idx_src, idx_after_evict)
+            merged_after_evict = player_catalog_cache.load_merged_career_db_cached(src_dir)
+            self.assertIsNot(merged_src, merged_after_evict)
+            pass_after_evict = player_catalog_cache.load_cached_passport_career_club_index(
+                src_dir, builder=_fake_passport_builder
+            )
+            self.assertIsNot(pass_src, pass_after_evict)
+            self.assertEqual(len(calls), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

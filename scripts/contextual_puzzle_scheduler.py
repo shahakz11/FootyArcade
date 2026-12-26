@@ -53,13 +53,14 @@ CROSS_MODE_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
 # are preserved verbatim.
 DYNAMIC_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
 
-# Cross-mode player uniqueness across the 5 player-centric modes (blocks same-day and consecutive-day repeats).
+# Cross-mode player uniqueness across the 6 player-centric modes (blocks same-day and consecutive-day repeats).
 CROSS_MODE_PLAYER_GAMES = (
     "played_with",
     "teammates",
     "transfer_destination",
     "player_chain",
     "anyone_but",
+    "more_or_less",
 )
 CROSS_MODE_PLAYER_MIN_DAYS = 2
 
@@ -850,6 +851,11 @@ def load_puzzle_metadata(base_dir=None):
     # 12. More or Less (11-player deterministic chains from more_or_less_generator)
     puzzle_to_more_or_less_players = {}
     puzzle_to_more_or_less_player_names = {}
+    more_or_less_club_puzzles = {}
+    more_or_less_pair_puzzles = {}
+    more_or_less_nat_puzzles = {}
+    puzzle_to_more_or_less_clubs = {}
+    puzzle_to_more_or_less_nats = {}
     mol_stats_path = os.path.join(root, "data", "player_career_stats_summary.json")
     if os.path.exists(mol_stats_path):
         root_games_path = os.path.join(root, "games.json")
@@ -874,24 +880,92 @@ def load_puzzle_metadata(base_dir=None):
                 abs_stats,
                 all_players_path=all_players_path if os.path.exists(all_players_path) else None,
             )
+            pool_by_pid = {}
+            for profile in pool:
+                prof_pid = str(profile.get("player_id") or "").strip()
+                if prof_pid and prof_pid not in pool_by_pid:
+                    pool_by_pid[prof_pid] = profile
+
             mol_players = {}
             mol_names = {}
+            mol_club_puzzles_raw = defaultdict(list)
+            mol_pair_puzzles_raw = defaultdict(list)
+            mol_nat_puzzles_raw = defaultdict(list)
+            mol_puzzle_clubs = {}
+            mol_puzzle_nats = {}
+
             for pnum in range(1, int(mol_cycle_days) + 1):
                 puzzle = mol_gen.generate_more_or_less_puzzle_from_pool(pool, pnum)
                 seen_pids = []
                 names_map = {}
+                clubs_set = set()
+                nats_set = set()
                 for node in puzzle.get("chain", ()):
                     pid = str(node.get("player_id") or "").strip()
                     if pid and pid not in names_map:
                         seen_pids.append(pid)
                         names_map[pid] = str(node.get("name") or pid).strip() or pid
+
+                    profile = pool_by_pid.get(pid) if pid else None
+                    if profile:
+                        raw_primary = profile.get("primary_club")
+                        if raw_primary:
+                            canon_primary = canonicalize_club_name(raw_primary)
+                            if canon_primary:
+                                clubs_set.add(canon_primary)
+                        for raw_club in profile.get("clubs") or ():
+                            canon_club = canonicalize_club_name(raw_club)
+                            if canon_club:
+                                clubs_set.add(canon_club)
+
+                    raw_nat = str(
+                        node.get("nationality")
+                        or (profile.get("nationality") if profile else "")
+                        or ""
+                    ).strip()
+                    if raw_nat:
+                        canon_nat = canonicalize_nationality(raw_nat)
+                        if canon_nat:
+                            nats_set.add(canon_nat)
+
                 if seen_pids:
                     mol_players[pnum] = tuple(seen_pids)
                     mol_names[pnum] = names_map
-            cached_mol = (mol_players, mol_names)
+                if clubs_set:
+                    sorted_clubs = sorted(clubs_set)
+                    mol_puzzle_clubs[pnum] = frozenset(sorted_clubs)
+                    for c in sorted_clubs:
+                        mol_club_puzzles_raw[c].append(pnum)
+                    for i in range(len(sorted_clubs)):
+                        for j in range(i + 1, len(sorted_clubs)):
+                            mol_pair_puzzles_raw[(sorted_clubs[i], sorted_clubs[j])].append(pnum)
+                if nats_set:
+                    sorted_nats = sorted(nats_set)
+                    mol_puzzle_nats[pnum] = frozenset(sorted_nats)
+                    for n in sorted_nats:
+                        mol_nat_puzzles_raw[n].append(pnum)
+
+            for idx_map in (mol_club_puzzles_raw, mol_pair_puzzles_raw, mol_nat_puzzles_raw):
+                for k in idx_map:
+                    idx_map[k].sort()
+
+            cached_mol = (
+                mol_players,
+                mol_names,
+                dict(mol_club_puzzles_raw),
+                dict(mol_pair_puzzles_raw),
+                dict(mol_nat_puzzles_raw),
+                mol_puzzle_clubs,
+                mol_puzzle_nats,
+            )
             _MORE_OR_LESS_PLAYERS_CACHE[mol_cache_key] = cached_mol
         puzzle_to_more_or_less_players = dict(cached_mol[0])
         puzzle_to_more_or_less_player_names = dict(cached_mol[1])
+        more_or_less_club_puzzles = dict(cached_mol[2])
+        more_or_less_pair_puzzles = dict(cached_mol[3])
+        more_or_less_nat_puzzles = dict(cached_mol[4])
+        puzzle_to_more_or_less_clubs = dict(cached_mol[5])
+        puzzle_to_more_or_less_nats = dict(cached_mol[6])
 
     # Deterministic sorting for every index
     for idx_map in (
@@ -1044,6 +1118,11 @@ def load_puzzle_metadata(base_dir=None):
         },
         "puzzle_to_more_or_less_players": puzzle_to_more_or_less_players,
         "puzzle_to_more_or_less_player_names": puzzle_to_more_or_less_player_names,
+        "more_or_less_club_puzzles": more_or_less_club_puzzles,
+        "more_or_less_pair_puzzles": more_or_less_pair_puzzles,
+        "more_or_less_nat_puzzles": more_or_less_nat_puzzles,
+        "puzzle_to_more_or_less_clubs": puzzle_to_more_or_less_clubs,
+        "puzzle_to_more_or_less_nats": puzzle_to_more_or_less_nats,
     }
 
 
@@ -1135,33 +1214,49 @@ def _entities_for_puzzle(game_id, pnum, metadata):
     return []
 
 
-def _cross_mode_player_for_puzzle(game_id, pnum, metadata):
+def _cross_mode_players_for_puzzle(game_id, pnum, metadata):
     """
-    Return the canonical (player_id, player_name) for a player-centric mode
-    (played_with, teammates, transfer_destination, player_chain, anyone_but),
-    or (None, None) for non-player-centric modes.
+    Return a list of canonical (player_id, player_name) tuples for a player-centric mode
+    (played_with, teammates, transfer_destination, player_chain, anyone_but, more_or_less),
+    or [] for non-player-centric modes.
     """
     if game_id == "played_with":
         pid = metadata.get("puzzle_to_played_with_mystery_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_played_with_mystery_name", {}).get(pnum, pid)
-        return (pid, pname) if pid else (None, None)
+        return [(pid, pname)] if pid else []
     if game_id == "teammates":
         pid = metadata.get("puzzle_to_teammates_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_teammates_player_name", {}).get(pnum, pid)
-        return (pid, pname) if pid else (None, None)
+        return [(pid, pname)] if pid else []
     if game_id == "transfer_destination":
         pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_destination_player_name", {}).get(pnum, pid)
-        return (pid, pname) if pid else (None, None)
+        return [(pid, pname)] if pid else []
     if game_id == "player_chain":
         pid = metadata.get("puzzle_to_player_chain_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_player_chain_player_name", {}).get(pnum, pid)
-        return (pid, pname) if pid else (None, None)
+        return [(pid, pname)] if pid else []
     if game_id == "anyone_but":
         pid = metadata.get("puzzle_to_anyone_but_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_anyone_but_player_name", {}).get(pnum, pid)
-        return (pid, pname) if pid else (None, None)
-    return (None, None)
+        return [(pid, pname)] if pid else []
+    if game_id == "more_or_less":
+        raw_names = metadata.get("puzzle_to_more_or_less_player_names", {}).get(pnum, {})
+        return [
+            (pid, raw_names.get(pid, pid))
+            for pid in metadata.get("puzzle_to_more_or_less_players", {}).get(pnum, ())
+            if pid
+        ]
+    return []
+
+
+def _cross_mode_player_for_puzzle(game_id, pnum, metadata):
+    """
+    Return the primary canonical (player_id, player_name) for a player-centric mode,
+    or (None, None) for non-player-centric modes.
+    """
+    players = _cross_mode_players_for_puzzle(game_id, pnum, metadata)
+    return players[0] if players else (None, None)
 
 
 def _cross_mode_clubs_for_puzzle(game_id, pnum, metadata):
@@ -1520,6 +1615,7 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
+            ("more_or_less", FREEZE_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_pairs = defaultdict(list)
@@ -1553,6 +1649,7 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
+            ("more_or_less", FREEZE_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_nats = defaultdict(list)
@@ -1695,6 +1792,9 @@ def build_schedule_ledger(
     this_and_that_club_puzzles = metadata["this_and_that_club_puzzles"]
     this_and_that_pair_puzzles = metadata["this_and_that_pair_puzzles"]
     puzzle_to_this_and_that_clubs = metadata["puzzle_to_this_and_that_clubs"]
+    more_or_less_club_puzzles = metadata.get("more_or_less_club_puzzles", {})
+    more_or_less_pair_puzzles = metadata.get("more_or_less_pair_puzzles", {})
+    puzzle_to_more_or_less_clubs = metadata.get("puzzle_to_more_or_less_clubs", {})
 
     passport_nat_puzzles = metadata.get("passport_nat_puzzles", {})
     puzzle_to_passport_nats = metadata.get("puzzle_to_passport_nats", {})
@@ -1710,6 +1810,8 @@ def build_schedule_ledger(
     puzzle_to_anyone_but_nats = metadata.get("puzzle_to_anyone_but_nats", {})
     this_and_that_nat_puzzles = metadata.get("this_and_that_nat_puzzles", {})
     puzzle_to_this_and_that_nats = metadata.get("puzzle_to_this_and_that_nats", {})
+    more_or_less_nat_puzzles = metadata.get("more_or_less_nat_puzzles", {})
+    puzzle_to_more_or_less_nats = metadata.get("puzzle_to_more_or_less_nats", {})
 
     mode_nat_lookahead = {
         "transfer_destination": {
@@ -1747,6 +1849,11 @@ def build_schedule_ledger(
             "puzzle_to_nats": puzzle_to_this_and_that_nats,
             "nat_puzzles": this_and_that_nat_puzzles,
         },
+        "more_or_less": {
+            "nats_bucket": "more_or_less_nats",
+            "puzzle_to_nats": puzzle_to_more_or_less_nats,
+            "nat_puzzles": more_or_less_nat_puzzles,
+        },
     }
 
     pair_club_lookahead = {
@@ -1781,6 +1888,14 @@ def build_schedule_ledger(
             "puzzle_to_pairs": None,
             "pair_puzzles": this_and_that_pair_puzzles,
             "club_puzzles": this_and_that_club_puzzles,
+        },
+        "more_or_less": {
+            "pairs_bucket": "more_or_less_pairs",
+            "clubs_bucket": "more_or_less_clubs",
+            "puzzle_to_clubs": puzzle_to_more_or_less_clubs,
+            "puzzle_to_pairs": None,
+            "pair_puzzles": more_or_less_pair_puzzles,
+            "club_puzzles": more_or_less_club_puzzles,
         },
     }
 
@@ -1852,9 +1967,9 @@ def build_schedule_ledger(
                 if store is not None and entity_key:
                     store[entity_key] = d_idx
 
-            cm_pid, _ = _cross_mode_player_for_puzzle(gid, pnum, metadata)
-            if cm_pid:
-                last_used_cross_mode_players[cm_pid] = d_idx
+            for cm_pid, _ in _cross_mode_players_for_puzzle(gid, pnum, metadata):
+                if cm_pid:
+                    last_used_cross_mode_players[cm_pid] = d_idx
 
         ledger[d_str] = day_entry
 
@@ -1966,16 +2081,16 @@ def build_schedule_ledger(
                             if last_e is not None and (day_idx - last_e) < min_gap:
                                 return False
 
-                # 5. Cross-mode player uniqueness across the 5 player-centric modes
+                # 5. Cross-mode player uniqueness across the 6 player-centric modes
                 #    (blocks same-day and consecutive-day repeats).
-                cm_pid, _ = _cross_mode_player_for_puzzle(game_id, pnum, metadata)
-                if cm_pid:
-                    last_cm_day = last_used_cross_mode_players.get(cm_pid)
-                    if (
-                        last_cm_day is not None
-                        and (day_idx - last_cm_day) < CROSS_MODE_PLAYER_MIN_DAYS
-                    ):
-                        return False
+                for cm_pid, _ in _cross_mode_players_for_puzzle(game_id, pnum, metadata):
+                    if cm_pid:
+                        last_cm_day = last_used_cross_mode_players.get(cm_pid)
+                        if (
+                            last_cm_day is not None
+                            and (day_idx - last_cm_day) < CROSS_MODE_PLAYER_MIN_DAYS
+                        ):
+                            return False
 
                 # 6. Non-matchday same-day cross-mode club uniqueness across the 5 club-centric modes
                 if not is_matchday and not is_matchday_date:
@@ -2150,9 +2265,9 @@ def build_schedule_ledger(
                 store = _entity_store(bucket)
                 if store is not None and entity_key:
                     store[entity_key] = day_idx
-            cm_pid, _ = _cross_mode_player_for_puzzle(game_id, pnum, metadata)
-            if cm_pid:
-                last_used_cross_mode_players[cm_pid] = day_idx
+            for cm_pid, _ in _cross_mode_players_for_puzzle(game_id, pnum, metadata):
+                if cm_pid:
+                    last_used_cross_mode_players[cm_pid] = day_idx
             for canon_club, _ in _cross_mode_clubs_for_puzzle(game_id, pnum, metadata):
                 if canon_club:
                     day_used_clubs.add(canon_club)
@@ -2430,11 +2545,11 @@ def build_schedule_ledger(
                         e_last = store.get(entity_key, -(10**9))
                         if e_last > last_e:
                             last_e = e_last
-                cm_pid, _ = _cross_mode_player_for_puzzle(game_id, candidate, metadata)
-                if cm_pid:
-                    cm_last = last_used_cross_mode_players.get(cm_pid, -(10**9))
-                    if cm_last > last_e:
-                        last_e = cm_last
+                for cm_pid, _ in _cross_mode_players_for_puzzle(game_id, candidate, metadata):
+                    if cm_pid:
+                        cm_last = last_used_cross_mode_players.get(cm_pid, -(10**9))
+                        if cm_last > last_e:
+                            last_e = cm_last
                 if not is_matchday_date:
                     for canon_club, _ in _cross_mode_clubs_for_puzzle(game_id, candidate, metadata):
                         if canon_club and canon_club in day_used_clubs and day_idx > last_e:
@@ -2886,7 +3001,11 @@ def build_schedule_ledger(
         if "this_and_that" in game_meta_map:
             select_pair_and_club_matchday("this_and_that")
 
-        # L. All remaining active games from games.json (more_or_less and any future active modes)
+        # L. More or Less (Dual-Club Derby Pair -> Single-Club -> International Nationality Matchday Target)
+        if "more_or_less" in game_meta_map:
+            select_pair_and_club_matchday("more_or_less")
+
+        # M. All remaining active games from games.json (any future active modes)
         for gid in game_ids:
             if gid not in day_entry["puzzles"]:
                 select_from_rotation(gid)
@@ -3127,9 +3246,10 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
                             )
                     last_seen_entities[bucket][entity_key] = day_idx
 
-            # 3. Cross-mode player uniqueness across the 5 player-centric modes
-            cm_pid, cm_pname = _cross_mode_player_for_puzzle(g, pnum, metadata)
-            if cm_pid:
+            # 3. Cross-mode player uniqueness across the 6 player-centric modes
+            for cm_pid, cm_pname in _cross_mode_players_for_puzzle(g, pnum, metadata):
+                if not cm_pid:
+                    continue
                 if cm_pid in day_players_seen:
                     if current_date > cross_mode_cutoff:
                         prev_g, prev_pnum, _ = day_players_seen[cm_pid]
