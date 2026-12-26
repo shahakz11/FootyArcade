@@ -1061,6 +1061,51 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
                 self.assertEqual(p950["club"]["distinct_clubs_count"], 3)
                 self.assertEqual(p950["club"]["primary_club"], "Atletico Madrid")
 
+    def test_peak_market_value_fallbacks_and_null_normalization(self):
+        """Missing highest_market_value_in_eur falls back to market_value_in_eur, player_valuations.csv, then None (never 0.0)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            valuations_csv = os.path.join(tmpdir, "player_valuations.csv")
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,market_value_in_eur,image_url,"
+                    "international_caps,international_goals\n"
+                    "961,Peak Direct,Spain,Attack,Centre-Forward,25000000,10000000,,10,2\n"
+                    "962,Fallback Current,Germany,Midfield,Central Midfield,,4500000,,5,0\n"
+                    "963,Fallback Valuations,Italy,Defender,Centre-Back,0,,,12,1\n"
+                    "964,Unverified Null,France,Attack,Right Winger,,,,0,0\n"
+                )
+            with open(valuations_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,date,market_value_in_eur\n"
+                    "963,2022-06-01,2000000\n"
+                    "963,2023-06-01,7500000\n"
+                    "964,2023-06-01,0\n"
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "player_valuations_csv": valuations_csv,
+                "appearances_csv": None,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": None,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                self.assertEqual(agg.get_player_career_stats(961)["peak_market_value"], 25000000.0)
+                self.assertEqual(agg.get_player_career_stats(962)["peak_market_value"], 4500000.0)
+                self.assertEqual(agg.get_player_career_stats(963)["peak_market_value"], 7500000.0)
+                self.assertIsNone(agg.get_player_career_stats(964)["peak_market_value"])
+
 
 if __name__ == "__main__":
     unittest.main()
