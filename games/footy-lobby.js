@@ -437,22 +437,22 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-6OYP2PE6.js',
     'chunk-D5AEM6ST.js',
     'chunk-EEPQL6DR.js',
     'chunk-HHMCCGHL.js',
     'chunk-HYFYY6SV.js',
     'chunk-NWOGPJ3Z.js',
+    'chunk-OMNEGTG3.js',
     'chunk-OS7GAGEE.js',
+    'chunk-S7Y5LC3X.js',
     'chunk-SGVMZ66V.js',
-    'chunk-UAT77U4I.js',
     'chunk-W6CXWXHT.js',
     'header-overflow-A44BFVDT.js',
-    'modal-6XJT6CJU.js',
+    'modal-CSQTHEOD.js',
     'onboarding-KAM7FVGI.js',
-    'settings-57NJP5BZ.js',
+    'settings-IKHHVSRA.js',
     'share-MARYZ7AK.js',
-    'stats-SWJWKA2E.js',
+    'stats-FSIBCWYL.js',
     'var-XVGOD3IT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -821,31 +821,85 @@
 
     const today = getUtcTodayStr(referenceDate);
     const yesterday = shiftUtcDateStr(today, -1);
+    const twoDaysAgo = shiftUtcDateStr(today, -2);
     const playedToday = dates.has(today);
-    let cursor = playedToday ? today : dates.has(yesterday) ? yesterday : null;
+    const playedYesterday = Boolean(yesterday && dates.has(yesterday));
+    const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+
+    const walkFrom = (startDate) => {
+      let cur = startDate;
+      let count = 0;
+      while (cur) {
+        if (dates.has(cur)) {
+          count++;
+          cur = shiftUtcDateStr(cur, -1);
+        } else if (frozenSet.has(cur)) {
+          cur = shiftUtcDateStr(cur, -1);
+        } else {
+          break;
+        }
+      }
+      return count;
+    };
+
+    const todayMs = parseUtcDateMs(today);
+    const storedLastMs = parseUtcDateMs(stored?.lastPlayedDate);
+    const storedDiff =
+      todayMs !== null && storedLastMs !== null
+        ? Math.round((todayMs - storedLastMs) / 86400000)
+        : null;
+    const storedCurrent = Math.max(0, Math.floor(Number(stored?.current) || 0));
 
     let streak = 0;
-    while (cursor) {
-      if (dates.has(cursor)) {
-        streak++;
-        cursor = shiftUtcDateStr(cursor, -1);
-      } else if (frozenSet.has(cursor)) {
-        cursor = shiftUtcDateStr(cursor, -1);
-      } else {
-        break;
+    if (playedToday) {
+      streak = walkFrom(today);
+    } else if (playedYesterday) {
+      streak = walkFrom(yesterday);
+    }
+    if (streak === 0 && storedCurrent > 0 && (storedDiff === 0 || storedDiff === 1)) {
+      streak = storedCurrent;
+    }
+
+    const freezes = Math.max(0, Math.min(2, Math.floor(Number(stored?.freezes) || 0)));
+
+    let comebackStatus = 'none';
+    let recoverableStreak = 0;
+    let missedDate = null;
+    let isRecoverable = false;
+
+    if (!playedToday && !playedYesterday && yesterday) {
+      let gapStreak = twoDaysAgo ? walkFrom(twoDaysAgo) : 0;
+      if (gapStreak === 0 && storedCurrent > 0 && storedDiff === 2) {
+        gapStreak = storedCurrent;
+      }
+      if (gapStreak > 0) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
+        if (frozenYesterday) {
+          streak = gapStreak;
+          comebackStatus = 'frozen_grace';
+        } else if (freezes > 0) {
+          comebackStatus = 'freeze_ready';
+        } else {
+          comebackStatus = 'repair_available';
+        }
       }
     }
 
     const longestRun = computeLongestRunFromSets(dates, frozenSet);
     const storedBest = Math.max(0, Math.floor(Number(stored?.best) || 0));
-    const bestArcadeStreak = Math.max(storedBest, streak, longestRun);
-    const freezes = Math.max(0, Math.min(2, Math.floor(Number(stored?.freezes) || 0)));
+    const bestArcadeStreak = Math.max(storedBest, streak, recoverableStreak, longestRun);
 
     const result = {
       currentArcadeStreak: streak,
       bestArcadeStreak,
       freezes,
       playedToday,
+      comebackStatus,
+      recoverableStreak,
+      missedDate,
+      isRecoverable,
     };
     if (
       _arcadeStreakSummaryCache &&
@@ -918,49 +972,98 @@
     } catch (_) {}
   }
 
+  function resolveLobbyComebackCtaTarget(comebackStatus, opts) {
+    if (!comebackStatus || comebackStatus === 'none') return null;
+    const cfg = opts || {};
+    const isEs = cfg.lang === 'es';
+    const prefix = isEs ? '/es/games/' : '/games/';
+    const snapshot = cfg.snapshot || null;
+    const statsByGameId = cfg.statsByGameId || null;
+    const registry = ui()?.GAMES_REGISTRY || [];
+    const gameList =
+      Array.isArray(snapshot?.games) && snapshot.games.length ? snapshot.games : registry;
+    const getPuzzleNum = ui()?.getGamePuzzleNum;
+    const today = getUtcTodayStr(cfg.referenceDate);
+    const yesterday = shiftUtcDateStr(today, -1);
+
+    const readGameRecord = (id) => {
+      if (statsByGameId && Object.hasOwn(statsByGameId, id)) return statsByGameId[id];
+      try {
+        const raw = typeof localStorage !== 'undefined' && localStorage.getItem(`footy_v2_${id}`);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return null;
+    };
+
+    if (comebackStatus === 'repair_available') {
+      for (const g of gameList) {
+        const id = g?.id;
+        if (!id) continue;
+        const regEntry = registry.find((r) => r.id === id) || g;
+        const yNum =
+          typeof getPuzzleNum === 'function'
+            ? yesterday
+              ? getPuzzleNum(regEntry, yesterday)
+              : getPuzzleNum(regEntry, today) - 1
+            : 1;
+        if (yNum < 1) continue;
+        const rec = readGameRecord(id);
+        const hist = rec?.history || {};
+        if (!hist[`bit_${yNum}`] && !hist[String(yNum)]) {
+          return { gameId: id, href: `${prefix}${id}_d1.html`, kind: 'repair' };
+        }
+      }
+      const fallbackId = gameList[0]?.id || 'top_transfers';
+      return { gameId: fallbackId, href: `${prefix}${fallbackId}_d1.html`, kind: 'repair' };
+    }
+
+    if (snapshot?.nextGame?.id) {
+      return {
+        gameId: snapshot.nextGame.id,
+        href: `${prefix}${snapshot.nextGame.id}.html`,
+        kind: 'play_today',
+      };
+    }
+    const completedStatuses = new Set(['won', 'partial', 'loss']);
+    for (const g of gameList) {
+      const id = g?.id;
+      if (!id) continue;
+      if (g?.status && completedStatuses.has(g.status)) continue;
+      const rec = readGameRecord(id);
+      if (rec?.lastPlayedDate !== today) {
+        return { gameId: id, href: `${prefix}${id}.html`, kind: 'play_today' };
+      }
+    }
+    const fallbackId = gameList[0]?.id || 'top_transfers';
+    return { gameId: fallbackId, href: `${prefix}${fallbackId}.html`, kind: 'play_today' };
+  }
+
   function renderLobbyStreakRiskBanner(strip, opts) {
     if (!strip || typeof document === 'undefined') return;
     const existing = document.getElementById('fa-streak-risk-banner');
-    const { arcadeStreak, completed, freezes, lang } = opts;
+    const {
+      arcadeStreak,
+      completed,
+      freezes,
+      lang,
+      comebackStatus = 'none',
+      recoverableStreak = 0,
+      snapshot = null,
+      statsByGameId = null,
+    } = opts;
     const isEs = lang === 'es';
-    if (arcadeStreak < 2 || completed > 0 || isStreakRiskDismissedTodayLocal()) {
+    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isComeback = comebackStatus !== 'none' && displayStreak > 0;
+
+    if ((!isComeback && arcadeStreak < 2) || completed > 0 || isStreakRiskDismissedTodayLocal()) {
       existing?.remove?.();
       return;
     }
     const banner = existing || document.createElement('div');
     banner.id = 'fa-streak-risk-banner';
-    banner.className = 'fa-streak-risk-banner mb-3';
     banner.setAttribute('role', 'status');
 
     const resetLabel = formatLocalResetLabel(isEs);
-    const titleText = tr(
-      'streak_risk_title',
-      isEs
-        ? `¡Tu Racha Jugada de ${arcadeStreak} días está en riesgo!`
-        : `Your ${arcadeStreak}-day Played Streak is at risk!`,
-      { count: arcadeStreak },
-      lang
-    );
-    const descText = tr(
-      'streak_risk_desc',
-      isEs
-        ? `Completa 1 juego hoy antes de ${resetLabel}.`
-        : `Complete 1 game today before ${resetLabel}.`,
-      { resetTime: resetLabel },
-      lang
-    );
-    const freezeText =
-      freezes > 0
-        ? ` · ❄️ ${tr(
-            'streak_risk_freeze_note',
-            isEs
-              ? `${freezes} escudo${freezes > 1 ? 's' : ''} listo${freezes > 1 ? 's' : ''}`
-              : `${freezes} freeze${freezes > 1 ? 's' : ''} ready`,
-            { count: freezes },
-            lang
-          )}`
-        : '';
-    const ctaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
     const dismissAria = tr(
       'streak_risk_dismiss_aria',
       isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
@@ -968,13 +1071,130 @@
       lang
     );
 
-    banner.innerHTML =
-      `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${titleText}</strong>` +
-      `<span class="fa-streak-risk-desc">${descText}${freezeText}</span></div>` +
-      `<div class="fa-streak-risk-actions">` +
-      `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta">${ctaText}</button>` +
-      `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
-      `</div>`;
+    if (isComeback) {
+      const isRepair = comebackStatus === 'repair_available';
+      const variantCls = isRepair
+        ? 'fa-streak-risk-banner--repair'
+        : 'fa-streak-risk-banner--frost';
+      banner.className = `fa-streak-risk-banner fa-streak-risk-banner--comeback ${variantCls} mb-3`;
+      banner.setAttribute('data-comeback-status', comebackStatus);
+
+      const iconText = isRepair ? '🛠️' : '❄️';
+      const titleText = isRepair
+        ? tr(
+            'streak_comeback_repair_title',
+            isEs
+              ? `¡Tu Racha Jugada de ${displayStreak} días se puede reparar!`
+              : `Your ${displayStreak}-day Played Streak can be repaired!`,
+            { count: displayStreak },
+            lang
+          )
+        : tr(
+            'streak_comeback_freeze_title',
+            isEs
+              ? `¡Tu Racha Jugada de ${displayStreak} días está protegida!`
+              : `Your ${displayStreak}-day Played Streak is protected!`,
+            { count: displayStreak },
+            lang
+          );
+      const descText = isRepair
+        ? tr(
+            'streak_comeback_repair_desc',
+            isEs
+              ? `Completa 1 puzzle del archivo de ayer antes de ${resetLabel} para restaurar tu racha.`
+              : `Complete 1 yesterday archive puzzle before ${resetLabel} to restore your streak.`,
+            { resetTime: resetLabel },
+            lang
+          )
+        : comebackStatus === 'frozen_grace'
+          ? tr(
+              'streak_comeback_frozen_desc',
+              isEs
+                ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetLabel} para extender tu racha.`
+                : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetLabel} to extend your streak.`,
+              { resetTime: resetLabel },
+              lang
+            )
+          : tr(
+              'streak_comeback_freeze_desc',
+              isEs
+                ? `Juega 1 partida hoy antes de ${resetLabel} para aplicar tu Escudo de Racha y mantenerla viva.`
+                : `Play 1 game today before ${resetLabel} to apply your Streak Freeze and keep it alive.`,
+              { resetTime: resetLabel },
+              lang
+            );
+      const ctaText = isRepair
+        ? tr(
+            'streak_comeback_repair_cta',
+            isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle",
+            null,
+            lang
+          )
+        : tr(
+            'streak_comeback_play_cta',
+            isEs ? 'Jugar hoy para salvar' : 'Play Today to Save',
+            null,
+            lang
+          );
+      const target = resolveLobbyComebackCtaTarget(comebackStatus, {
+        lang,
+        snapshot,
+        statsByGameId,
+      });
+      const ctaHref =
+        target?.href || (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+      const ctaCls = isRepair
+        ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
+        : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
+
+      banner.innerHTML =
+        `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title"><span aria-hidden="true">${iconText}</span> ${titleText}</strong>` +
+        `<span class="fa-streak-risk-desc">${descText}</span></div>` +
+        `<div class="fa-streak-risk-actions">` +
+        `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="${ctaCls}" data-comeback-action="${target?.kind || ''}">${ctaText}</a>` +
+        `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
+        `</div>`;
+    } else {
+      banner.className = 'fa-streak-risk-banner mb-3';
+      banner.removeAttribute?.('data-comeback-status');
+
+      const titleText = tr(
+        'streak_risk_title',
+        isEs
+          ? `¡Tu Racha Jugada de ${arcadeStreak} días está en riesgo!`
+          : `Your ${arcadeStreak}-day Played Streak is at risk!`,
+        { count: arcadeStreak },
+        lang
+      );
+      const descText = tr(
+        'streak_risk_desc',
+        isEs
+          ? `Completa 1 juego hoy antes de ${resetLabel}.`
+          : `Complete 1 game today before ${resetLabel}.`,
+        { resetTime: resetLabel },
+        lang
+      );
+      const freezeText =
+        freezes > 0
+          ? ` · ❄️ ${tr(
+              'streak_risk_freeze_note',
+              isEs
+                ? `${freezes} escudo${freezes > 1 ? 's' : ''} listo${freezes > 1 ? 's' : ''}`
+                : `${freezes} freeze${freezes > 1 ? 's' : ''} ready`,
+              { count: freezes },
+              lang
+            )}`
+          : '';
+      const ctaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+
+      banner.innerHTML =
+        `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${titleText}</strong>` +
+        `<span class="fa-streak-risk-desc">${descText}${freezeText}</span></div>` +
+        `<div class="fa-streak-risk-actions">` +
+        `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta">${ctaText}</button>` +
+        `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
+        `</div>`;
+    }
 
     if (!existing && strip.parentNode) {
       strip.parentNode.insertBefore(banner, strip);
@@ -982,6 +1202,7 @@
     banner.querySelector('#fa-streak-risk-dismiss-btn')?.addEventListener('click', () => {
       dismissStreakRiskTodayLocal();
       banner.remove?.();
+      document.getElementById('stats-streak-risk-banner')?.remove?.();
     });
     const remindBtn = banner.querySelector('#fa-streak-risk-remind-btn');
     remindBtn?.addEventListener('click', () => {
@@ -1289,10 +1510,23 @@
     const streakSummary = calculateArcadeStreakSummary(cfg.statsByGameId);
     const arcadeStreak =
       typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : streakSummary.currentArcadeStreak;
+    const comebackStatus =
+      typeof cfg.comebackStatus === 'string'
+        ? cfg.comebackStatus
+        : streakSummary.comebackStatus || 'none';
+    const recoverableStreak =
+      typeof cfg.recoverableStreak === 'number'
+        ? cfg.recoverableStreak
+        : streakSummary.recoverableStreak || 0;
+    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
     renderLobbyStreakRiskBanner(strip, {
       arcadeStreak,
       completed: snapshot.completed,
       freezes: streakSummary.freezes,
+      comebackStatus,
+      recoverableStreak,
+      snapshot,
+      statsByGameId: cfg.statsByGameId,
       lang,
     });
 
@@ -1302,35 +1536,55 @@
       { completed: snapshot.completed, total: snapshot.total },
       lang
     );
+    const isComebackPill =
+      comebackStatus !== 'none' && displayStreak > 0 && snapshot.completed === 0;
+    const isRepairPill = isComebackPill && comebackStatus === 'repair_available';
     const milestoneTier =
-      arcadeStreak >= 30
+      !isComebackPill && displayStreak >= 30
         ? 30
-        : arcadeStreak >= 14
+        : !isComebackPill && displayStreak >= 14
           ? 14
-          : arcadeStreak >= 7
+          : !isComebackPill && displayStreak >= 7
             ? 7
-            : arcadeStreak >= 3
+            : !isComebackPill && displayStreak >= 3
               ? 3
               : null;
-    const streakTierCls = milestoneTier
-      ? ` fa-daily-strip-streak--milestone fa-streak-tier-${milestoneTier}`
-      : '';
-    const streakTierAttr = milestoneTier ? ` data-milestone-tier="${milestoneTier}"` : '';
-    const streakFlameHtml = milestoneTier
-      ? '<svg class="fa-daily-strip-streak-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z"/></svg>'
+    const streakTierCls = isComebackPill
+      ? isRepairPill
+        ? ' fa-daily-strip-streak--repair'
+        : ' fa-daily-strip-streak--frost'
+      : milestoneTier
+        ? ` fa-daily-strip-streak--milestone fa-streak-tier-${milestoneTier}`
+        : '';
+    const streakTierAttr = isComebackPill
+      ? ` data-comeback-status="${comebackStatus}"`
+      : milestoneTier
+        ? ` data-milestone-tier="${milestoneTier}"`
+        : '';
+    const streakFlameHtml = isComebackPill
+      ? ''
+      : milestoneTier
+        ? '<svg class="fa-daily-strip-streak-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z"/></svg>'
+        : '';
+    const streakBaseText =
+      displayStreak === 1
+        ? tr('daily_streak_pill_one', isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK', null, lang)
+        : tr(
+            'daily_streak_pill',
+            isEs ? `RACHA DE ${displayStreak} DÍAS` : `${displayStreak}-DAY STREAK`,
+            { count: displayStreak },
+            lang
+          );
+    const streakGraceSuffix = isComebackPill
+      ? ` · ${
+          isRepairPill
+            ? tr('streak_pill_repairable', isEs ? 'REPARABLE' : 'REPAIRABLE', null, lang)
+            : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
+        }`
       : '';
     const streakPillHtml =
-      arcadeStreak > 0
-        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${
-            arcadeStreak === 1
-              ? tr('daily_streak_pill_one', isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK', null, lang)
-              : tr(
-                  'daily_streak_pill',
-                  isEs ? `RACHA DE ${arcadeStreak} DÍAS` : `${arcadeStreak}-DAY STREAK`,
-                  { count: arcadeStreak },
-                  lang
-                )
-          }</span>`
+      displayStreak > 0
+        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</span>`
         : '';
 
     const badgeDefaultText = tr('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf', null, lang);
@@ -2590,7 +2844,10 @@
     }
 
     const streakSummary = calculateArcadeStreakSummary(preloadedStats);
-    const arcadeStreak = streakSummary.currentArcadeStreak;
+    const arcadeStreak =
+      streakSummary.currentArcadeStreak > 0
+        ? streakSummary.currentArcadeStreak
+        : streakSummary.recoverableStreak || 0;
     const bestArcadeStreak = streakSummary.bestArcadeStreak;
     const setVal = (id, val) => {
       const el = document.getElementById(id);

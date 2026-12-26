@@ -133,6 +133,61 @@
   border-color: rgba(2, 132, 199, 0.35);
 }
 
+.fa-stats-metric-val.is-comeback-repair {
+  color: #ffc174;
+}
+
+.fa-stats-metric-val.is-comeback-frost {
+  color: #7dd3fc;
+}
+
+:root[data-theme='light'] .fa-stats-metric-val.is-comeback-repair {
+  color: #b45309;
+}
+
+:root[data-theme='light'] .fa-stats-metric-val.is-comeback-frost {
+  color: #0369a1;
+}
+
+.fa-stats-comeback-tag {
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.14rem 0.45rem;
+  border-radius: 0.375rem;
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.fa-stats-comeback-tag--repair {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #ffc174;
+}
+
+.fa-stats-comeback-tag--frost {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+}
+
+:root[data-theme='light'] .fa-stats-comeback-tag--repair {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(180, 83, 9, 0.4);
+  color: #92400e;
+}
+
+:root[data-theme='light'] .fa-stats-comeback-tag--frost {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(3, 105, 161, 0.4);
+  color: #0369a1;
+}
+
 .fa-streak-risk-banner {
   display: flex;
   align-items: center;
@@ -149,6 +204,32 @@
   margin: 0.85rem 0 0;
 }
 
+.fa-streak-risk-banner--comeback.fa-streak-risk-banner--stats {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  padding: 0.8rem 0.9rem;
+}
+
+.fa-streak-risk-banner--repair {
+  border-color: rgba(245, 158, 11, 0.45);
+  border-left: 4px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.11);
+}
+
+.fa-streak-risk-banner--frost {
+  border-color: rgba(56, 189, 248, 0.48);
+  border-left: 4px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.11);
+}
+
+.fa-streak-risk-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .fa-streak-risk-copy {
   display: flex;
   flex-direction: column;
@@ -157,14 +238,18 @@
 }
 
 .fa-streak-risk-title {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   line-height: 1.25;
-  color: #fbbf24;
+  color: #ffc174;
+}
+
+.fa-streak-risk-banner--frost .fa-streak-risk-title {
+  color: #7dd3fc;
 }
 
 .fa-streak-risk-desc {
-  font-size: 0.74rem;
-  line-height: 1.35;
+  font-size: 0.75rem;
+  line-height: 1.38;
   color: var(--fa-text-primary);
 }
 
@@ -175,21 +260,56 @@
   flex-shrink: 0;
 }
 
+.fa-streak-risk-cta-row {
+  display: flex;
+  width: 100%;
+}
+
 .fa-streak-risk-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0.35rem 0.7rem;
+  padding: 0.45rem 0.9rem;
   border-radius: 0.6rem;
   border: 1px solid rgba(245, 158, 11, 0.65);
   background: rgba(245, 158, 11, 0.2);
   color: #fde68a;
   font-family: var(--fa-font-mono);
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    filter 0.16s ease,
+    transform 0.12s ease;
+}
+
+.fa-streak-risk-cta:hover {
+  filter: brightness(1.06);
+}
+
+.fa-streak-risk-cta:focus-visible,
+.fa-streak-risk-dismiss:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: 2px;
+}
+
+.fa-streak-risk-cta-row .fa-streak-risk-cta {
+  width: 100%;
+}
+
+.fa-streak-risk-cta--repair {
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #2a1700;
+}
+
+.fa-streak-risk-cta--frost {
+  border-color: #38bdf8;
+  background: #38bdf8;
+  color: #082f49;
 }
 
 .fa-streak-risk-dismiss {
@@ -214,6 +334,22 @@
 :root[data-theme='light'] .fa-streak-risk-title,
 :root[data-theme='light'] .fa-streak-risk-cta {
   color: #92400e;
+}
+
+:root[data-theme='light'] .fa-streak-risk-banner--frost .fa-streak-risk-title {
+  color: #0369a1;
+}
+
+:root[data-theme='light'] .fa-streak-risk-cta--repair {
+  border-color: #b45309;
+  background: #b45309;
+  color: #ffffff;
+}
+
+:root[data-theme='light'] .fa-streak-risk-cta--frost {
+  border-color: #0369a1;
+  background: #0369a1;
+  color: #ffffff;
 }
 
 .fa-lobby-footer-actions {

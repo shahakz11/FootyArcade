@@ -439,8 +439,163 @@
   color: #f59e0b;
 }
 :root[data-contrast=high] .fa-daily-strip-streak--milestone,
+:root[data-contrast=high] .fa-daily-strip-streak--frost,
+:root[data-contrast=high] .fa-daily-strip-streak--repair,
 :root[data-contrast=high] .fa-daily-sweep-banner {
   border-width: 2px;
+}
+.fa-daily-strip-streak--frost {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(3, 105, 161, 0.5);
+  color: #0369a1;
+}
+.fa-daily-strip-streak--repair {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(180, 83, 9, 0.5);
+  color: #92400e;
+}
+:root[data-theme=dark] .fa-daily-strip-streak--frost {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #bae6fd;
+}
+:root[data-theme=dark] .fa-daily-strip-streak--repair {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.62);
+  color: #fde68a;
+}
+.fa-streak-risk-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--fa-text-strong);
+}
+.fa-streak-risk-banner--repair {
+  border-color: rgba(245, 158, 11, 0.48);
+  border-left: 4px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.11);
+}
+.fa-streak-risk-banner--frost {
+  border-color: rgba(56, 189, 248, 0.48);
+  border-left: 4px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.11);
+}
+.fa-streak-risk-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.fa-streak-risk-title {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  color: #92400e;
+}
+.fa-streak-risk-banner--frost .fa-streak-risk-title {
+  color: #0369a1;
+}
+:root[data-theme=dark] .fa-streak-risk-title {
+  color: #ffc174;
+}
+:root[data-theme=dark] .fa-streak-risk-banner--frost .fa-streak-risk-title {
+  color: #7dd3fc;
+}
+.fa-streak-risk-desc {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: var(--fa-text-primary);
+}
+.fa-streak-risk-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+.fa-streak-risk-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(180, 83, 9, 0.55);
+  background: rgba(245, 158, 11, 0.18);
+  color: #92400e;
+  font-family: var(--fa-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:root[data-theme=dark] .fa-streak-risk-cta {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+.fa-streak-risk-cta--repair {
+  border-color: #b45309;
+  background: #b45309;
+  color: #ffffff;
+}
+.fa-streak-risk-cta--frost {
+  border-color: #0369a1;
+  background: #0369a1;
+  color: #ffffff;
+}
+:root[data-theme=dark] .fa-streak-risk-cta--repair {
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #2a1700;
+}
+:root[data-theme=dark] .fa-streak-risk-cta--frost {
+  border-color: #38bdf8;
+  background: #38bdf8;
+  color: #082f49;
+}
+.fa-streak-risk-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--fa-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.fa-streak-risk-dismiss:hover {
+  color: var(--fa-text-strong);
+  background: var(--fa-surface-subtle-hover-bg);
+}
+.fa-streak-risk-cta:focus-visible,
+.fa-streak-risk-dismiss:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .fa-streak-risk-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .fa-streak-risk-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .fa-streak-risk-actions .fa-streak-risk-cta {
+    flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fa-daily-strip-streak--milestone,

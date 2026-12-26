@@ -135,6 +135,22 @@ function computeLongestHistoricalRun(playedSet, frozenSet) {
   return best;
 }
 
+function walkStreakFromCursor(startDate, playedSet, frozenSet, shift) {
+  let cursor = startDate;
+  let count = 0;
+  while (cursor) {
+    if (playedSet.has(cursor)) {
+      count++;
+      cursor = shift(cursor, -1);
+    } else if (frozenSet.has(cursor)) {
+      cursor = shift(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return count;
+}
+
 export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOverride) {
   const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
   const today =
@@ -152,19 +168,16 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
   const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));
 
   const yesterday = shift(today, -1);
+  const twoDaysAgo = shift(today, -2);
   const playedToday = playedSet.has(today);
-  let cursor = playedToday ? today : yesterday && playedSet.has(yesterday) ? yesterday : null;
+  const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
+  const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
 
   let currentFromDates = 0;
-  while (cursor) {
-    if (playedSet.has(cursor)) {
-      currentFromDates++;
-      cursor = shift(cursor, -1);
-    } else if (frozenSet.has(cursor)) {
-      cursor = shift(cursor, -1);
-    } else {
-      break;
-    }
+  if (playedToday) {
+    currentFromDates = walkStreakFromCursor(today, playedSet, frozenSet, shift);
+  } else if (playedYesterday) {
+    currentFromDates = walkStreakFromCursor(yesterday, playedSet, frozenSet, shift);
   }
 
   let currentArcadeStreak = currentFromDates;
@@ -175,8 +188,36 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     }
   }
 
+  let comebackStatus = 'none';
+  let recoverableStreak = 0;
+  let missedDate = null;
+  let isRecoverable = false;
+
+  if (!playedToday && !playedYesterday && yesterday) {
+    let gapStreak = twoDaysAgo ? walkStreakFromCursor(twoDaysAgo, playedSet, frozenSet, shift) : 0;
+    if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+      const diff = udiff(state.lastPlayedDate, today);
+      if (diff === 2) {
+        gapStreak = state.current;
+      }
+    }
+    if (gapStreak > 0) {
+      missedDate = yesterday;
+      recoverableStreak = gapStreak;
+      isRecoverable = true;
+      if (frozenYesterday) {
+        currentArcadeStreak = gapStreak;
+        comebackStatus = 'frozen_grace';
+      } else if (state.freezes > 0) {
+        comebackStatus = 'freeze_ready';
+      } else {
+        comebackStatus = 'repair_available';
+      }
+    }
+  }
+
   const longestRun = computeLongestHistoricalRun(playedSet, frozenSet);
-  const bestArcadeStreak = Math.max(state.best, currentArcadeStreak, longestRun);
+  const bestArcadeStreak = Math.max(state.best, currentArcadeStreak, recoverableStreak, longestRun);
   const sortedPlayed = Array.from(playedSet).sort();
   const latestPlayed = sortedPlayed.length
     ? sortedPlayed[sortedPlayed.length - 1]
@@ -192,6 +233,83 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     lastPlayedDate: latestPlayed || null,
     playedToday,
     isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+    comebackStatus,
+    recoverableStreak,
+    missedDate,
+    isRecoverable,
+  };
+}
+
+export function resolveComebackCtaTarget(comebackStatus, opts) {
+  if (!comebackStatus || comebackStatus === 'none') return null;
+  const cfg = opts || {};
+  const isEs = cfg.lang === 'es';
+  const { readCached: rc, normalizeMain: nm, shiftUtcDateStr: shift } = _st();
+  const today =
+    typeof cfg.referenceDate === 'string' && _STREAK_UTC_RE.test(cfg.referenceDate)
+      ? cfg.referenceDate
+      : todayStr();
+  const yesterday = shift ? shift(today, -1) : null;
+  const games = Array.isArray(cfg.games) && cfg.games.length ? cfg.games : GAMES_REGISTRY;
+  const recordsByGameId = cfg.recordsByGameId || null;
+  const completedStatuses = new Set(['won', 'partial', 'loss']);
+
+  const getRecord = (gameId) => {
+    if (recordsByGameId && Object.hasOwn(recordsByGameId, gameId)) {
+      return recordsByGameId[gameId];
+    }
+    return rc ? rc(`footy_v2_${gameId}`, nm)?.d || null : null;
+  };
+
+  const prefix = isEs ? '/es/games/' : '/games/';
+
+  if (comebackStatus === 'repair_available') {
+    for (const g of games) {
+      const id = g?.id;
+      if (!id) continue;
+      const yNum = yesterday ? getGamePuzzleNum(g, yesterday) : getGamePuzzleNum(g, today) - 1;
+      if (!yNum || yNum < 1) continue;
+      const rec = getRecord(id);
+      const hist = rec?.history || {};
+      if (!hist[`bit_${yNum}`] && !hist[String(yNum)]) {
+        return {
+          gameId: id,
+          href: `${prefix}${id}_d1.html`,
+          kind: 'repair',
+        };
+      }
+    }
+    const fallbackId = games[0]?.id || 'top_transfers';
+    return {
+      gameId: fallbackId,
+      href: `${prefix}${fallbackId}_d1.html`,
+      kind: 'repair',
+    };
+  }
+
+  for (const g of games) {
+    const id = g?.id;
+    if (!id) continue;
+    const status = g?.status || g?.todayStatus?.status;
+    if (status && completedStatuses.has(status)) continue;
+    const rec = getRecord(id);
+    const todayNum = getGamePuzzleNum(g, today);
+    const hist = rec?.history || {};
+    const playedTodayEntry =
+      (todayNum > 0 && hist[String(todayNum)]?.date === today) || rec?.lastPlayedDate === today;
+    if (!playedTodayEntry) {
+      return {
+        gameId: id,
+        href: `${prefix}${id}.html`,
+        kind: 'play_today',
+      };
+    }
+  }
+  const fallbackId = games[0]?.id || 'top_transfers';
+  return {
+    gameId: fallbackId,
+    href: `${prefix}${fallbackId}.html`,
+    kind: 'play_today',
   };
 }
 
