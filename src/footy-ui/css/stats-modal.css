@@ -204,7 +204,8 @@
   margin: 0.85rem 0 0;
 }
 
-.fa-streak-risk-banner--comeback.fa-streak-risk-banner--stats {
+.fa-streak-risk-banner--comeback.fa-streak-risk-banner--stats,
+.fa-streak-risk-banner--has-actions.fa-streak-risk-banner--stats {
   flex-direction: column;
   align-items: stretch;
   gap: 0.65rem;
@@ -260,6 +261,21 @@
   flex-shrink: 0;
 }
 
+.fa-streak-risk-actions--stats {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 0.5rem;
+}
+
+.fa-streak-risk-actions--stats .fa-streak-risk-play-cta {
+  flex: 1 1 11rem;
+}
+
+.fa-streak-risk-actions--stats .fa-streak-risk-remind-cta {
+  flex: 0 1 auto;
+}
+
 .fa-streak-risk-cta-row {
   display: flex;
   width: 100%;
@@ -300,6 +316,13 @@
   width: 100%;
 }
 
+.fa-streak-risk-play-cta {
+  gap: 0.35rem;
+  border-color: #10b981;
+  background: #10b981;
+  color: #002113;
+}
+
 .fa-streak-risk-cta--repair {
   border-color: #f59e0b;
   background: #f59e0b;
@@ -334,6 +357,12 @@
 :root[data-theme='light'] .fa-streak-risk-title,
 :root[data-theme='light'] .fa-streak-risk-cta {
   color: #92400e;
+}
+
+:root[data-theme='light'] .fa-streak-risk-play-cta {
+  border-color: #047857;
+  background: #047857;
+  color: #ffffff;
 }
 
 :root[data-theme='light'] .fa-streak-risk-banner--frost .fa-streak-risk-title {

@@ -153,7 +153,6 @@ function createHarness(opts = {}) {
       click() {
         el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
       },
-      focus() {},
       querySelector(sel) {
         if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
         if (sel === '.fa-modal-card' || sel === ':scope > div' || sel === 'div') {
@@ -167,6 +166,12 @@ function createHarness(opts = {}) {
       contains(target) {
         if (target === el) return true;
         return children.some((c) => c === target || (c.contains && c.contains(target)));
+      },
+      focus() {
+        document.activeElement = el;
+      },
+      scrollIntoView(opts) {
+        el.scrolledIntoViewOpts = opts || true;
       },
     };
     if (id) el.id = id;
@@ -657,7 +662,7 @@ test('computes and renders bestArcadeStreak in Lobby and Stats Modal, and shows 
     '3-day streak with 0 games today must be at risk'
   );
 
-  // Open Stats Modal -> risk banner appears
+  // Open Stats Modal -> risk banner appears with Play CTA, Remind Me, and Dismiss
   h.FootyUI.openStatsModal('lobby');
   const statsModal = h.document.getElementById('stats-modal');
   assert.ok(
@@ -665,9 +670,61 @@ test('computes and renders bestArcadeStreak in Lobby and Stats Modal, and shows 
     'Stats modal must render #stats-streak-risk-banner when streak is at risk'
   );
   assert.ok(
+    statsModal.innerHTML.includes('id="stats-streak-risk-play-btn"'),
+    'Stats modal risk banner must render #stats-streak-risk-play-btn Play CTA'
+  );
+  assert.ok(
+    statsModal.innerHTML.includes('id="stats-streak-risk-remind-btn"'),
+    'Stats modal risk banner must render #stats-streak-risk-remind-btn Remind Me CTA'
+  );
+  assert.ok(
     statsModal.innerHTML.includes('id="stats-val-bestarcadestreak"'),
     'Stats modal must render #stats-val-bestarcadestreak'
   );
+
+  // Clicking #stats-streak-risk-remind-btn closes Stats modal and opens Settings focused on reminders
+  const statsRemindBtn = statsModal.querySelector('#stats-streak-risk-remind-btn');
+  assert.ok(statsRemindBtn, 'Expected #stats-streak-risk-remind-btn element');
+  statsRemindBtn.click();
+  assert.strictEqual(
+    statsModal.classList.contains('hidden'),
+    true,
+    'Clicking #stats-streak-risk-remind-btn must close the stats modal'
+  );
+  const settingsModal = h.document.getElementById('fa-settings-modal');
+  assert.ok(
+    settingsModal && !settingsModal.classList.contains('hidden'),
+    'Clicking #stats-streak-risk-remind-btn must open Settings modal'
+  );
+  assert.strictEqual(
+    h.document.activeElement?.id,
+    'fa-reminder-time-input',
+    'Settings modal opened from stats risk banner must focus #fa-reminder-time-input'
+  );
+  h.FootyUI.closeSettingsModal();
+
+  // Lobby daily strip renders streak-at-risk banner with Play CTA linking to next unplayed game
+  const lobbyStrip = h.document.createElement('div');
+  lobbyStrip.id = 'fa-daily-progress-strip';
+  h.document.body.appendChild(lobbyStrip);
+  h.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  const lobbyBanner = h.document.getElementById('fa-streak-risk-banner');
+  assert.ok(lobbyBanner, 'Lobby must render #fa-streak-risk-banner when streak is at risk');
+  assert.ok(
+    lobbyBanner.innerHTML.includes('id="fa-streak-risk-play-btn"'),
+    'Lobby risk banner must render #fa-streak-risk-play-btn linking to next unplayed game'
+  );
+  assert.ok(
+    /id="fa-streak-risk-play-btn"\s+href="games\/[a-z_]+\.html"/.test(lobbyBanner.innerHTML),
+    'Lobby #fa-streak-risk-play-btn must have a non-empty game href'
+  );
+  lobbyBanner.querySelector('#fa-streak-risk-remind-btn').click();
+  assert.strictEqual(
+    h.document.activeElement?.id,
+    'fa-reminder-time-input',
+    'Clicking lobby #fa-streak-risk-remind-btn must focus #fa-reminder-time-input in Settings'
+  );
+  h.FootyUI.closeSettingsModal();
 
   // Dismiss risk banner -> hidden for today
   h.FootyUI.dismissStreakRiskBanner();
@@ -813,7 +870,7 @@ test('exports and restores PM1. backup code and JSON in merge and replace modes 
 // ────────────────────────────────────────────────────────
 // 5. Timezone-aware reminders & local reset time copy
 // ────────────────────────────────────────────────────────
-test('emits TZID in .ics, ctz in Google Calendar URL, and local reset time next to 00:00 UTC', () => {
+test('emits RFC 5545 floating local timestamps in .ics, ctz in Google Calendar URL, and local reset time next to 00:00 UTC', () => {
   const h = createHarness();
   const now = new Date(2026, 11, 22, 12, 0, 0);
 
@@ -823,9 +880,18 @@ test('emits TZID in .ics, ctz in Google Calendar URL, and local reset time next 
     now,
     timeZone: 'America/Argentina/Buenos_Aires',
   });
-  assert.ok(ics.includes('X-WR-TIMEZONE:America/Argentina/Buenos_Aires\r\n'));
-  assert.ok(ics.includes('DTSTART;TZID=America/Argentina/Buenos_Aires:20261223T090000\r\n'));
-  assert.ok(ics.includes('DTEND;TZID=America/Argentina/Buenos_Aires:20261223T091500\r\n'));
+  assert.strictEqual(
+    ics.includes('X-WR-TIMEZONE:'),
+    false,
+    '.ics must not emit X-WR-TIMEZONE when using floating local timestamps'
+  );
+  assert.strictEqual(
+    ics.includes('TZID='),
+    false,
+    '.ics must not emit bare TZID without VTIMEZONE'
+  );
+  assert.ok(ics.includes('DTSTART:20261223T090000\r\n'));
+  assert.ok(ics.includes('DTEND:20261223T091500\r\n'));
 
   const gcal = new URL(
     h.FootyUI.buildGoogleCalendarUrl({
