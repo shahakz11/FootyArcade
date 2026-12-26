@@ -11057,11 +11057,33 @@
                   : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
               )}`
             : '';
+        const nextRiskGame =
+          lobbyData.games.find((g) => g.status === 'unplayed') ||
+          lobbyData.games.find((g) => g.status === 'in_progress') ||
+          null;
+        const playCtaLabel = nextRiskGame?.name
+          ? statsT(
+              'streak_risk_play_cta',
+              { game: nextRiskGame.name },
+              isEs ? `Jugar ${nextRiskGame.name}` : `Play ${nextRiskGame.name}`
+            )
+          : statsT('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game');
+        const playCtaHtml =
+          nextRiskGame && nextRiskGame.href
+            ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
+            : '';
+        const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
         riskBannerHtml =
-          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--has-actions" role="status">` +
+          `<div class="fa-streak-risk-header">` +
           `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
           `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
-          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`;
+          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button>` +
+          `</div>` +
+          `<div class="fa-streak-risk-actions fa-streak-risk-actions--stats">` +
+          playCtaHtml +
+          `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>` +
+          `</div></div>`;
       }
     }
 
@@ -11218,6 +11240,14 @@
       dismissStreakRiskBanner();
       modal.querySelector('#stats-streak-risk-banner')?.remove?.();
       $id('fa-streak-risk-banner')?.remove?.();
+    });
+    const statsRemindBtn = modal.querySelector('#stats-streak-risk-remind-btn');
+    statsRemindBtn?.addEventListener('click', () => {
+      closeStatsModal();
+      window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
+        focusSection: 'reminders',
+        entrySource: 'stats_streak_risk_banner',
+      });
     });
     const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
     backupBtn?.addEventListener('click', () => {
@@ -11770,22 +11800,19 @@
   }
 
   function buildDailyReminderIcs(opts = {}) {
-    const { isEs, url, title, description, timeZone } = _resolveReminderCopy(opts, 'ics');
+    const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
     const { base, start, end } = _resolveReminderDates(
       opts.time ?? getReminderPrefs().time,
       opts.now
     );
-    const dtStartLine = timeZone
-      ? `DTSTART;TZID=${timeZone}:${_fmtDt(start)}`
-      : `DTSTART:${_fmtDt(start)}`;
-    const dtEndLine = timeZone ? `DTEND;TZID=${timeZone}:${_fmtDt(end)}` : `DTEND:${_fmtDt(end)}`;
+    const dtStartLine = `DTSTART:${_fmtDt(start)}`;
+    const dtEndLine = `DTEND:${_fmtDt(end)}`;
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//Playmaker//Daily Football Trivia Reminders//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      ...(timeZone ? [`X-WR-TIMEZONE:${timeZone}`] : []),
       'BEGIN:VEVENT',
       `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
       `DTSTAMP:${_fmtDt(base, 1)}`,
@@ -12510,7 +12537,7 @@
         _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
         _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
       ) +
-      `</div><div class="fa-settings-section fa-reminders-section">` +
+      `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
       `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
       `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
@@ -12554,6 +12581,7 @@
       triggerEl?._faEntrySourceOverride ||
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
+        'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
         'fa-settings-btn': 'header_settings_btn',
         'stats-lobby-backup-btn': 'stats_modal_backup_btn',
       }[triggerId] ||
@@ -12812,7 +12840,11 @@
       labelledBy: 'fa-settings-modal-title',
       onRequestClose: closeSettingsModal,
     });
-    if (opts?.focusSection === 'backup') {
+    if (opts?.focusSection === 'reminders') {
+      const remindersSec = modal.querySelector('#fa-settings-reminders');
+      remindersSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+      modal.querySelector('#fa-reminder-time-input')?.focus?.();
+    } else if (opts?.focusSection === 'backup') {
       const backupSec = modal.querySelector('#fa-backup-section');
       backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
       modal.querySelector('#fa-backup-copy-btn')?.focus?.();
