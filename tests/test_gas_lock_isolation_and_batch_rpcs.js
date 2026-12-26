@@ -1973,8 +1973,10 @@ function runTests() {
       'Regression: checkOpenChallengeRateLimit_ called LockService.getDocumentLock()'
     );
     assert.strictEqual(env.lockStats.docLockAcquires, 0);
-    assert.strictEqual(env.lockStats.scriptLockAcquires, 4);
-    assert.strictEqual(env.lockStats.scriptLockReleases, 4);
+    // Warm get_open_challenge now returns lock-free from CacheService before rate limiting
+    // (1 direct checkOpenChallengeRateLimit_ + get_daily_benchmarks + get_daily_leaderboard = 3)
+    assert.strictEqual(env.lockStats.scriptLockAcquires, 3);
+    assert.strictEqual(env.lockStats.scriptLockReleases, 3);
 
     // When ScriptLock is busy, checkOpenChallengeRateLimit_ fails closed and never falls back to DocumentLock
     const heldScriptLock = env.sandbox.LockService.getScriptLock();

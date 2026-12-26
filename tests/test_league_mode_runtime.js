@@ -5318,5 +5318,64 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(dailyStartOpts.puzzleId, 63);
   }
 
+  // 22. League pack rematch URL (?league=premier-league&oc_rematch=1) suppresses How-To-Play and boots Open Challenge after load
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_transfers',
+      count: 1,
+      puzzles: [
+        {
+          id: 'pl-1',
+          puzzle_num: 1,
+          data: { club: 'Arsenal', transfers: [] },
+        },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=premier-league&oc_rematch=1&oc_parent=oc_round1',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+    let initOpenChallengeCalls = 0;
+    let initHowToPlayCalls = 0;
+    sandbox.FootyUI.initOpenChallenge = () => {
+      initOpenChallengeCalls += 1;
+    };
+    sandbox.FootyUI.initHowToPlay = () => {
+      initHowToPlayCalls += 1;
+    };
+    sandbox.FootyUI.shouldAutoOpenHowToPlay = () => true;
+    sandbox.FootyUI.resolveOnboardingGameId = () => 'top_transfers';
+    const origGetById = sandbox.document.getElementById;
+    sandbox.document.getElementById = (id) =>
+      id === 'how-to-play-modal' ? { id, dataset: {} } : origGetById(id);
+
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'top_transfers',
+        embeddedData: { club: 'Daily Club', transfers: [] },
+        embeddedPuzzleNum: 1,
+      },
+      () => {}
+    );
+    assert.strictEqual(
+      initOpenChallengeCalls,
+      1,
+      '?league=premier-league&oc_rematch=1 must initialize Open Challenge after league load'
+    );
+    assert.strictEqual(
+      initHowToPlayCalls,
+      0,
+      '?league=premier-league&oc_rematch=1 must suppress How-To-Play modal'
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();

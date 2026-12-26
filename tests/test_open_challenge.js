@@ -1097,8 +1097,11 @@ function createClientEnv({
     assert.strictEqual(submitLimited.status, 'rate_limited');
     assert.strictEqual(submitLimited.scope, 'participant');
 
-    // 3. get_open_challenge per-participant cap (60/min)
+    // 3. get_open_challenge per-participant cap (60/min) on cold cache misses
+    // (warm cache hits are intentionally lock-free and bypass rate limiting)
+    const targetCacheKey = `open_challenge_v1_${targetChallenge.challenge.id}`;
     for (let i = 0; i < 60; i++) {
+      gas.cacheStore.delete(targetCacheKey);
       const res = gas.get({
         action: 'get_open_challenge',
         id: targetChallenge.challenge.id,
@@ -1106,6 +1109,7 @@ function createClientEnv({
       });
       assert.strictEqual(res.status, 'success');
     }
+    gas.cacheStore.delete(targetCacheKey);
     const getLimited = gas.get({
       action: 'get_open_challenge',
       id: targetChallenge.challenge.id,
@@ -1352,8 +1356,9 @@ function createClientEnv({
       0,
       'checkOpenChallengeRateLimit_ and cached doGet handlers must make 0 DocumentLock calls'
     );
-    assert.strictEqual(busyDocGas.lockCalls.scriptLock, 4);
-    assert.strictEqual(busyDocGas.lockCalls.scriptRelease, 4);
+    // Warm get_open_challenge now returns lock-free from CacheService before rate limiting
+    assert.strictEqual(busyDocGas.lockCalls.scriptLock, 3);
+    assert.strictEqual(busyDocGas.lockCalls.scriptRelease, 3);
   });
 
   await test('GAS: domain guard and puzzleUrl validation reject non-production, off-host, and template URLs', () => {
@@ -2706,7 +2711,7 @@ function createClientEnv({
       'Open_Challenge_Entries!A2:A',
     ]);
     assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[1], [
-      'Open_Challenges!A2:J2',
+      'Open_Challenges!A2:K2',
       'Open_Challenge_Entries!A2:K2',
       'Open_Challenge_Entries!A4:K5',
     ]);
@@ -6616,6 +6621,362 @@ function createClientEnv({
     const finalRoom = gas.get({ action: 'get_open_challenge', id: ocId }).challenge;
     assert.strictEqual(finalRoom.entries.length, 2);
     assert.strictEqual(finalRoom.entries[1].maxScore, 6, 'Second entry must stay pinned to 6/6');
+  });
+
+  await test('GAS: warm cache-hit get_open_challenge succeeds lock-free even when DocumentLock and ScriptLock are held', () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_warm_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(created.status, 'success');
+    const id = created.challenge.id;
+
+    // Simulate both DocumentLock and ScriptLock held by concurrent traffic
+    const busyLock = { tryLock: () => false, releaseLock: () => {} };
+    gas.sandbox.LockService.getDocumentLock = () => busyLock;
+    gas.sandbox.LockService.getScriptLock = () => busyLock;
+
+    const warmRes = gas.get({
+      action: 'get_open_challenge',
+      id,
+      participantId: 'p_warm_reader',
+    });
+    assert.strictEqual(
+      warmRes.status,
+      'success',
+      `Warm cache-hit get_open_challenge must succeed under held locks, got ${JSON.stringify(warmRes)}`
+    );
+    assert.strictEqual(warmRes.challenge.id, id);
+  });
+
+  await test('GAS: parentChallengeId links Round 1 -> Round 2, invalidates parent cache, preserves first link on concurrent clicks, and parses legacy rows', () => {
+    const gas = createGasSandbox();
+    // Round 1 creation
+    const r1 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(r1.status, 'success');
+    assert.strictEqual(r1.challenge.nextChallengeId, '');
+
+    // Reject malformed parentChallengeId
+    const badParent = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: 'bad!id',
+    });
+    assert.strictEqual(badParent.status, 'error');
+
+    // Warm Round 1 cache before Round 2 creation
+    const r1Before = gas.get({ action: 'get_open_challenge', id: r1.challenge.id });
+    assert.strictEqual(r1Before.challenge.nextChallengeId, '');
+
+    // Round 2 creation with parentChallengeId
+    const r2 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+    });
+    assert.strictEqual(r2.status, 'success');
+    assert.strictEqual(r2.challenge.nextChallengeId, '');
+
+    // Parent cache must have been invalidated, so reading Round 1 immediately exposes nextChallengeId
+    const r1After = gas.get({ action: 'get_open_challenge', id: r1.challenge.id });
+    assert.strictEqual(r1After.status, 'success');
+    assert.strictEqual(
+      r1After.challenge.nextChallengeId,
+      r2.challenge.id,
+      'Round 1 must expose linked Round 2 nextChallengeId'
+    );
+
+    // Concurrent second rematch click referencing Round 1 must NOT overwrite existing nextChallengeId
+    const r2Duplicate = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Sam',
+      participantId: 'p_sam',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+    });
+    assert.strictEqual(r2Duplicate.status, 'success');
+    gas.cacheStore.delete(`open_challenge_v1_${r1.challenge.id}`);
+    const r1AfterDup = gas.get({ action: 'get_open_challenge', id: r1.challenge.id });
+    assert.strictEqual(
+      r1AfterDup.challenge.nextChallengeId,
+      r2.challenge.id,
+      'Existing Round 1 -> Round 2 link must be preserved on concurrent rematch creation'
+    );
+
+    // Legacy 10-column row without Next Challenge ID parses cleanly as empty string
+    const sheet = gas.sheets.get('Open_Challenges');
+    sheet._rows.push([
+      'oc_legacy10',
+      '2026-12-20T00:00:00.000Z',
+      'top_transfers',
+      90,
+      '',
+      'Legacy',
+      'p_legacy',
+      'https://playmaker.best/games/top_transfers.html',
+      'en',
+      '',
+    ]);
+    const legacyRes = gas.get({ action: 'get_open_challenge', id: 'oc_legacy10' });
+    assert.strictEqual(legacyRes.status, 'success');
+    assert.strictEqual(legacyRes.challenge.nextChallengeId, '');
+  });
+
+  await test('Client UI: rate_limited responses with retryAfterSec show localized EN/ES busy copy in initOpenChallenge, createOpenChallenge, and dashboard refresh', async () => {
+    for (const locale of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers.html?oc=oc_rl45test',
+        expectFrag: '45s',
+        expectBusy: 'busy',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers.html?oc=oc_rl45test',
+        expectFrag: '45s',
+        expectBusy: 'ocupad',
+      },
+    ]) {
+      const toasts = [];
+      const env = createClientEnv({
+        url: locale.url,
+        lang: locale.lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({
+            status: 'rate_limited',
+            scope: 'global',
+            retryAfterSec: 45,
+            message: 'Too many requests, please retry shortly',
+          }),
+        }),
+      });
+      const toastContainer = env.document.createElement('div');
+      toastContainer.id = 'fa-toast-container';
+      const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+      toastContainer.appendChild = (item) => {
+        toasts.push({ msg: item.textContent, className: item.className });
+        return origAppendToast(item);
+      };
+      env.document.body.appendChild(toastContainer);
+
+      // 1. fetchOpenChallenge returns rate_limited directly (not networkError)
+      const fetchRes = await env.FootyUI.fetchOpenChallenge('oc_rl45test');
+      assert.strictEqual(fetchRes.status, 'rate_limited');
+      assert.strictEqual(fetchRes.retryAfterSec, 45);
+      assert.ok(fetchRes.message.includes(locale.expectFrag));
+      assert.ok(fetchRes.message.toLowerCase().includes(locale.expectBusy));
+
+      // 2. initOpenChallenge renders busy banner with retry timing instead of connection error
+      await env.FootyUI.initOpenChallenge();
+      const bannerText =
+        env.document
+          .getElementById('fa-challenge-banner')
+          ?.querySelector('.fa-challenge-banner-text')?.textContent || '';
+      assert.ok(
+        bannerText.includes(locale.expectFrag) &&
+          bannerText.toLowerCase().includes(locale.expectBusy),
+        `[${locale.lang}] Expected busy banner with 45s, got: ${bannerText}`
+      );
+      assert.ok(
+        !bannerText.toLowerCase().includes('connection') &&
+          !bannerText.toLowerCase().includes('conexión'),
+        `[${locale.lang}] Banner must not show generic connection error copy: ${bannerText}`
+      );
+
+      // 3. createOpenChallenge returns rate_limited with localized message
+      const createRes = await env.FootyUI.createOpenChallenge({
+        creatorName: 'Alex',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        lang: locale.lang,
+      });
+      assert.strictEqual(createRes.status, 'rate_limited');
+      assert.strictEqual(createRes.retryAfterSec, 45);
+      assert.ok(
+        createRes.message.includes(locale.expectFrag) &&
+          createRes.message.toLowerCase().includes(locale.expectBusy),
+        `[${locale.lang}] Expected busy create message, got: ${createRes.message}`
+      );
+
+      // 4. Dashboard refresh shows rate-limited busy toast with retry timing
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: {
+          id: 'oc_rl45test',
+          gameId: 'top_transfers',
+          puzzleNum: 97,
+          leagueSlug: '',
+          creatorName: 'Alex',
+          lang: locale.lang,
+          entries: [
+            {
+              playerName: 'Alex',
+              score: 8,
+              maxScore: 10,
+              lives: 3,
+              outcome: 'win',
+              isMe: true,
+              isHost: true,
+            },
+          ],
+        },
+      });
+      const refreshBtn = env.document.getElementById('fa-oc-refresh-btn');
+      assert.ok(refreshBtn, 'Refresh button must exist');
+      await refreshBtn.onclick();
+      const lastToast = toasts[toasts.length - 1];
+      assert.ok(
+        lastToast &&
+          lastToast.msg.includes(locale.expectFrag) &&
+          lastToast.msg.toLowerCase().includes(locale.expectBusy),
+        `[${locale.lang}] Expected rate-limit refresh toast, got: ${JSON.stringify(lastToast)}`
+      );
+    }
+  });
+
+  await test('Client UI: rematch URL carries oc_parent, Round 1 dashboard shows Join Next Round when nextChallengeId is set, and oc_rematch=1 preserves active scoped challenge', async () => {
+    const postedBodies = [];
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1&oc_parent=oc_round1a',
+      lang: 'en',
+      fetchImpl: async (url, init) => {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body);
+          postedBodies.push(body);
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              challenge: {
+                id: 'oc_round2b',
+                gameId: body.gameId,
+                puzzleNum: body.puzzleNum,
+                leagueSlug: body.leagueSlug || '',
+                creatorName: body.creatorName,
+                lang: body.lang || 'en',
+                nextChallengeId: '',
+                isCreator: true,
+                entries: [],
+              },
+            }),
+          };
+        }
+        if (String(url).includes('id=oc_round2b')) {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              challenge: {
+                id: 'oc_round2b',
+                gameId: 'club_connect',
+                puzzleNum: 97,
+                leagueSlug: '',
+                creatorName: 'Alex',
+                lang: 'en',
+                nextChallengeId: '',
+                entries: [],
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ status: 'not_found' }) };
+      },
+    });
+    env.FootyUI.setChallengeName('Alex');
+
+    // 1. resolveOpenChallengeRematchTarget includes oc_parent
+    const challengeApi = await env.FootyUI._loadChallenge();
+    const target = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_round1a', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'en' }
+    );
+    assert.strictEqual(target.type, 'game');
+    assert.ok(target.url.includes('oc_rematch=1'), `Expected oc_rematch=1 in ${target.url}`);
+    assert.ok(
+      target.url.includes('oc_parent=oc_round1a'),
+      `Expected oc_parent=oc_round1a in ${target.url}`
+    );
+
+    // 2. initOpenChallenge with oc_rematch=1&oc_parent=oc_round1a opens Create modal and forwards parentChallengeId on submit
+    await env.FootyUI.initOpenChallenge();
+    const createForm = env.document.getElementById('fa-oc-create-form');
+    assert.ok(createForm, 'Create modal must open when no active scoped challenge exists');
+    await createForm.onsubmit({ preventDefault() {} });
+    assert.strictEqual(postedBodies.length, 1);
+    assert.strictEqual(
+      postedBodies[0].parentChallengeId,
+      'oc_round1a',
+      'Create POST must forward parentChallengeId from oc_parent query param'
+    );
+
+    // 3. Re-running initOpenChallenge with oc_rematch=1 when active scoped challenge ALREADY exists opens Dashboard instead of Create
+    await env.FootyUI.initOpenChallenge();
+    assert.ok(
+      !env.document.getElementById('fa-oc-create-form'),
+      'oc_rematch=1 must not overwrite active scoped challenge with Create form'
+    );
+    assert.ok(
+      env.document.getElementById('fa-oc-refresh-btn'),
+      'oc_rematch=1 with active scoped challenge must open existing Dashboard'
+    );
+
+    // 4. Round 1 dashboard with nextChallengeId renders Join Next Round button instead of generic rematch CTA
+    const navigated = [];
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: {
+        id: 'oc_round1a',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        leagueSlug: '',
+        creatorName: 'Alex',
+        lang: 'en',
+        nextChallengeId: 'oc_round2b',
+        entries: [
+          {
+            playerName: 'Alex',
+            score: 9,
+            maxScore: 10,
+            lives: 4,
+            outcome: 'win',
+            isMe: true,
+            isHost: true,
+          },
+        ],
+      },
+      onNavigate: (url, meta) => navigated.push({ url, meta }),
+    });
+    const nextBtn = env.document.getElementById('fa-oc-next-round-btn');
+    assert.ok(nextBtn, 'Round 1 dashboard with nextChallengeId must render #fa-oc-next-round-btn');
+    assert.ok(
+      !env.document.getElementById('fa-oc-rematch-btn'),
+      'Generic rematch button must be replaced by Join Next Round when nextChallengeId is present'
+    );
+    assert.strictEqual(nextBtn.getAttribute('data-next-challenge-id'), 'oc_round2b');
+    await nextBtn.onclick();
+    assert.strictEqual(navigated.length, 1);
+    assert.ok(
+      navigated[0].url.includes('club_connect_p97.html?oc=oc_round2b'),
+      `Join Next Round must navigate to linked Round 2 URL, got: ${navigated[0].url}`
+    );
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);

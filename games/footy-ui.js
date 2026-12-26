@@ -18200,6 +18200,7 @@
     const matchId = gameId === 'linem_up' ? _resolveLeagueMatchId(gameId, opts.matchId) : '';
     const lang = opts.lang || (isSpanishLocale() ? 'es' : 'en');
     const entrySource = opts.entrySource || opts.entry_source || '';
+    const parentChallengeId = normalizeOpenChallengeId(opts.parentChallengeId);
     const participantId = getOpenChallengeParticipantId();
     const initialEntry = opts.initialEntry
       ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
@@ -18213,12 +18214,28 @@
       puzzleNum,
       leagueSlug,
       ...(matchId ? { matchId } : {}),
+      ...(parentChallengeId ? { parentChallengeId } : {}),
       lang,
       puzzleUrl: typeof window !== 'undefined' && window.location ? window.location.href : '',
       ...(initialEntry ? { initialEntry } : {}),
     };
 
     const data = await _ocPost(requestBody);
+    if (data?.status === 'rate_limited') {
+      const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+      trackEvent('open_challenge_create_failed', {
+        gameId,
+        puzzleNum,
+        ...(entrySource ? { entry_source: entrySource } : {}),
+        reason: 'rate_limited',
+        extraDetails: `reason: rate_limited | retry_after_sec: ${retryAfterSec}${entrySource ? ` | entry_source: ${entrySource}` : ''}`,
+      });
+      return {
+        status: 'rate_limited',
+        retryAfterSec,
+        message: _ocRateLimitMsg(retryAfterSec, 'create'),
+      };
+    }
     if (data?.status !== 'success' || !data.challenge?.id) {
       const reason = !data
         ? 'network_error'
@@ -18288,6 +18305,55 @@
     );
   }
 
+  function _ocNormalizeRetryAfterSec(raw) {
+    const n = Math.ceil(Number(raw));
+    return Number.isFinite(n) && n >= 1 ? Math.min(n, 3600) : 0;
+  }
+
+  function _ocRateLimitMsg(retryAfterSec, context = 'default') {
+    const sec = _ocNormalizeRetryAfterSec(retryAfterSec);
+    if (context === 'load') {
+      return sec > 0
+        ? _ocT(
+            'oc_rate_limited_load_sec',
+            `Open Challenge is busy right now — please wait ${sec}s and try again, or play solo.`,
+            `El Reto Abierto está ocupado ahora mismo — espera ${sec}s e inténtalo de nuevo, o juega en solitario.`,
+            { sec }
+          )
+        : _ocT(
+            'oc_rate_limited_load',
+            'Open Challenge is busy right now — please wait a moment and try again, or play solo.',
+            'El Reto Abierto está ocupado ahora mismo — espera un momento e inténtalo de nuevo, o juega en solitario.'
+          );
+    }
+    if (context === 'refresh') {
+      return sec > 0
+        ? _ocT(
+            'oc_rate_limited_refresh_sec',
+            `Live leaderboard is busy — please wait ${sec}s before refreshing again.`,
+            `La clasificación en vivo está ocupada — espera ${sec}s antes de actualizar de nuevo.`,
+            { sec }
+          )
+        : _ocT(
+            'oc_rate_limited_refresh',
+            'Live leaderboard is busy — please wait a moment before refreshing again.',
+            'La clasificación en vivo está ocupada — espera un momento antes de actualizar de nuevo.'
+          );
+    }
+    return sec > 0
+      ? _ocT(
+          'oc_rate_limited_sec',
+          `Server is busy right now — please wait ${sec}s and try again.`,
+          `El servidor está ocupado ahora mismo — espera ${sec}s e inténtalo de nuevo.`,
+          { sec }
+        )
+      : _ocT(
+          'oc_rate_limited',
+          'Server is busy right now — please wait a moment and try again.',
+          'El servidor está ocupado ahora mismo — espera un momento e inténtalo de nuevo.'
+        );
+  }
+
   async function fetchOpenChallenge(challengeId) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
@@ -18309,6 +18375,14 @@
               runtimeState.activeOpenChallenge = data.challenge;
             }
             return { status: 'success', challenge: data.challenge };
+          }
+          if (data?.status === 'rate_limited') {
+            const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+            return {
+              status: 'rate_limited',
+              retryAfterSec,
+              message: _ocRateLimitMsg(retryAfterSec, 'load'),
+            };
           }
           if (data?.status === 'not_found') {
             return { status: 'not_found', message: data.message || 'Challenge not found' };
@@ -18936,7 +19010,10 @@
     );
   }
 
-  function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry, entrySource }) {
+  function _renderCreateView(
+    card,
+    { gameId, puzzleNum, leagueSlug, initialEntry, entrySource, parentChallengeId }
+  ) {
     const resolvedEntrySource = entrySource || 'direct';
     trackEvent('open_challenge_create_opened', {
       gameId,
@@ -18989,6 +19066,7 @@
           leagueSlug,
           lang,
           entrySource: resolvedEntrySource,
+          parentChallengeId,
           initialEntry: resolvedInitial,
         });
         if (res?.status === 'success' && res.challenge) {
@@ -19377,9 +19455,23 @@
     const playCtaHtml = needsPlayCta
       ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
-    const rematchTarget = myEntry ? resolveOpenChallengeRematchTarget(challenge, { lang }) : null;
+    const nextChallengeId = normalizeOpenChallengeId(challenge.nextChallengeId);
+    const rematchTarget =
+      !nextChallengeId && myEntry ? resolveOpenChallengeRematchTarget(challenge, { lang }) : null;
     let rematchCtaHtml = '';
-    if (rematchTarget) {
+    if (nextChallengeId) {
+      const nextRoundLabel = _ocT(
+        'oc_join_next_round_cta',
+        'Join Next Round',
+        'Unirme a la Siguiente Ronda'
+      );
+      const nextRoundAria = _ocT(
+        'oc_join_next_round_aria',
+        'Open the linked next round Open Challenge',
+        'Abrir el Reto Abierto de la siguiente ronda'
+      );
+      rematchCtaHtml = `<button id="fa-oc-next-round-btn" type="button" class="fa-oc-primary-btn fa-oc-next-round-btn" data-next-challenge-id="${escapeStatsHtml(nextChallengeId)}" aria-label="${escapeStatsHtml(nextRoundAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(nextRoundLabel)}</span></button>`;
+    } else if (rematchTarget) {
       const rematchLabel =
         rematchTarget.type === 'game'
           ? _ocT(
@@ -19589,17 +19681,19 @@
           refreshBtn.disabled = false;
           refreshBtn.setAttribute?.('aria-label', refreshAria);
           toast(
-            res?.fromCache
-              ? _ocT(
-                  'oc_refresh_cached_error',
-                  "Couldn't refresh live rankings. Showing last saved standings.",
-                  'No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.'
-                )
-              : _ocT(
-                  'oc_refresh_error',
-                  "Couldn't refresh live rankings right now. Please try again.",
-                  'No se pudo actualizar la clasificación en vivo ahora mismo. Inténtalo de nuevo.'
-                ),
+            res?.status === 'rate_limited'
+              ? _ocRateLimitMsg(res.retryAfterSec, 'refresh')
+              : res?.fromCache
+                ? _ocT(
+                    'oc_refresh_cached_error',
+                    "Couldn't refresh live rankings. Showing last saved standings.",
+                    'No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.'
+                  )
+                : _ocT(
+                    'oc_refresh_error',
+                    "Couldn't refresh live rankings right now. Please try again.",
+                    'No se pudo actualizar la clasificación en vivo ahora mismo. Inténtalo de nuevo.'
+                  ),
             'error'
           );
         }
@@ -19660,6 +19754,59 @@
       };
     }
 
+    const nextRoundBtn = _ocQ(card, 'fa-oc-next-round-btn');
+    if (nextRoundBtn && nextChallengeId) {
+      nextRoundBtn.onclick = async () => {
+        if (nextRoundBtn.disabled) return;
+        nextRoundBtn.disabled = true;
+        trackEvent('open_challenge_next_round_clicked', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          challenge_id: challenge.id,
+          next_challenge_id: nextChallengeId,
+          locale: lang,
+          useBeacon: true,
+          extraDetails: `challenge_id: ${challenge.id} | next_challenge_id: ${nextChallengeId}`,
+        });
+        let targetUrl;
+        const nextRes = await fetchOpenChallenge(nextChallengeId);
+        if (nextRes?.status === 'rate_limited') {
+          nextRoundBtn.disabled = false;
+          toast(_ocRateLimitMsg(nextRes.retryAfterSec, 'load'), 'error');
+          return;
+        }
+        if (nextRes?.status === 'success' && nextRes.challenge) {
+          targetUrl = buildOpenChallengeUrl(nextRes.challenge.id, {
+            gameId: nextRes.challenge.gameId,
+            puzzleNum: nextRes.challenge.puzzleNum,
+            leagueSlug: nextRes.challenge.leagueSlug,
+            matchId: nextRes.challenge.matchId,
+            lang,
+          });
+        } else {
+          targetUrl = buildOpenChallengeUrl(nextChallengeId, {
+            gameId: challenge.gameId,
+            puzzleNum: challenge.puzzleNum,
+            leagueSlug: challenge.leagueSlug,
+            lang,
+          });
+        }
+        if (typeof opts.onNavigate === 'function') {
+          opts.onNavigate(targetUrl, {
+            type: 'next_round',
+            challengeId: nextChallengeId,
+            url: targetUrl,
+          });
+        } else if (typeof window !== 'undefined' && window.location) {
+          if (typeof window.location.assign === 'function') {
+            window.location.assign(targetUrl);
+          } else {
+            window.location.href = targetUrl;
+          }
+        }
+      };
+    }
+
     const rematchBtn = _ocQ(card, 'fa-oc-rematch-btn');
     if (rematchBtn && rematchTarget) {
       rematchBtn.onclick = () => {
@@ -19700,12 +19847,15 @@
     if (snap?.nextGame?.url) {
       const baseUrl = snap.nextGame.url;
       const sep = baseUrl.includes('?') ? '&' : '?';
+      const parentId = normalizeOpenChallengeId(challenge?.id);
+      const parentQuery = parentId ? `&oc_parent=${encodeURIComponent(parentId)}` : '';
       return {
         type: 'game',
         game: snap.nextGame,
         gameId: snap.nextGame.id || '',
         title: snap.nextGame.title || snap.nextGame.id || '',
-        url: `${baseUrl}${sep}oc_rematch=1`,
+        url: `${baseUrl}${sep}oc_rematch=1${parentQuery}`,
+        parentChallengeId: parentId,
         locale: lang,
         league: snap.league || '',
       };
@@ -19753,6 +19903,7 @@
         returning: Boolean(opts.returning),
         shareSurface: opts.shareSurface || 'header_btn',
         isRefresh: Boolean(opts.isRefresh),
+        onNavigate: opts.onNavigate,
       });
       if (!opts.skipAutoRetry && getOpenChallengeSyncState(active.id)?.status === 'pending_sync') {
         retryPendingOpenChallengeSync(active.id, {
@@ -19787,6 +19938,7 @@
         leagueSlug,
         initialEntry: opts.initialEntry || null,
         entrySource: opts.entrySource || opts.entry_source || opts.shareSurface || 'direct',
+        parentChallengeId: normalizeOpenChallengeId(opts.parentChallengeId),
       });
     }
 
@@ -19903,7 +20055,7 @@
         renderInvalidChallengeBanner();
         return null;
       }
-      const renderOcLinkError = (reason) => {
+      const renderOcLinkError = (reason, extra = {}) => {
         trackEvent('challenge_link_invalid', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
@@ -19915,17 +20067,19 @@
         const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
         if (textEl) {
           textEl.textContent =
-            reason === 'network_error'
-              ? _ocT(
-                  'oc_load_error_banner',
-                  "Couldn't load this Open Challenge right now — check your connection or play solo.",
-                  'No pudimos cargar este Reto Abierto ahora mismo — comprueba tu conexión o juega en solitario.'
-                )
-              : _ocT(
-                  'oc_not_found',
-                  'This Open Challenge link was not found or has expired — play solo instead!',
-                  'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
-                );
+            reason === 'rate_limited'
+              ? extra.message || _ocRateLimitMsg(extra.retryAfterSec, 'load')
+              : reason === 'network_error'
+                ? _ocT(
+                    'oc_load_error_banner',
+                    "Couldn't load this Open Challenge right now — check your connection or play solo.",
+                    'No pudimos cargar este Reto Abierto ahora mismo — comprueba tu conexión o juega en solitario.'
+                  )
+                : _ocT(
+                    'oc_not_found',
+                    'This Open Challenge link was not found or has expired — play solo instead!',
+                    'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
+                  );
         }
         return null;
       };
@@ -19947,6 +20101,12 @@
 
       if (!challenge) {
         const res = await fetchOpenChallenge(id);
+        if (res?.status === 'rate_limited') {
+          return renderOcLinkError('rate_limited', {
+            retryAfterSec: res.retryAfterSec,
+            message: res.message,
+          });
+        }
         if (res?.status !== 'success' || !res.challenge) {
           return renderOcLinkError(res?.status === 'error' ? 'network_error' : 'not_found');
         }
@@ -20010,6 +20170,8 @@
 
     let existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
     const searchStr = window.location.search || '';
+    const searchParams = new URLSearchParams(searchStr);
+    const parentChallengeId = normalizeOpenChallengeId(searchParams.get('oc_parent') || '');
     const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(searchStr);
     const wantsRematch = /[?&]oc_rematch=1(?:&|$)/.test(searchStr);
     if (existing) {
@@ -20026,10 +20188,22 @@
       renderOpenChallengeBanner(existing);
     }
     if (wantsRematch) {
-      openOpenChallengeModal({ mode: 'create', entrySource: 'oc_rematch' });
-      _focusOpenChallengeView(
-        getChallengeName() ? '#fa-oc-submit-create-btn' : '#fa-oc-name-input'
-      );
+      if (existing) {
+        openOpenChallengeModal({
+          mode: 'dashboard',
+          challenge: existing,
+          shareSurface: 'oc_rematch_existing',
+        });
+      } else {
+        openOpenChallengeModal({
+          mode: 'create',
+          entrySource: 'oc_rematch',
+          parentChallengeId,
+        });
+        _focusOpenChallengeView(
+          getChallengeName() ? '#fa-oc-submit-create-btn' : '#fa-oc-name-input'
+        );
+      }
     } else if (wantsOc) {
       openOpenChallengeModal(
         existing
