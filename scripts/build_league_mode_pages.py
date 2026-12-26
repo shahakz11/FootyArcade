@@ -5555,12 +5555,7 @@ def _render_editorial_article(
             + "\n".join(cells)
             + "\n                            </tr>"
         )
-    record_table_html = (
-        '                <div class="space-y-2.5 pt-1">\n'
-        '                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
-        f"                        {html_lib.escape(table_title)}\n"
-        "                    </h3>\n"
-        '                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">\n'
+    record_table_inner = (
         '                        <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">\n'
         '                            <thead class="border-b border-white/10">\n'
         "                                <tr>\n"
@@ -5570,8 +5565,20 @@ def _render_editorial_article(
         '                            <tbody class="divide-y divide-white/5">\n'
         + "\n".join(tbody_rows)
         + "\n                            </tbody>\n"
-        "                        </table>\n"
-        "                    </div>\n"
+        "                        </table>"
+    )
+    record_table_wrapper = _render_scrollable_table_wrapper(
+        record_table_inner,
+        "transfermarkt-records-heading",
+        extra_classes="rounded-xl border border-white/10 bg-black/20 px-3 py-2",
+        indent="                    ",
+    )
+    record_table_html = (
+        '                <div class="space-y-2.5 pt-1">\n'
+        '                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
+        f"                        {html_lib.escape(table_title)}\n"
+        "                    </h3>\n"
+        f"{record_table_wrapper}\n"
         "                </div>\n"
     )
 
@@ -5647,6 +5654,21 @@ def _render_editorial_article(
     )
 
 
+def _render_scrollable_table_wrapper(
+    table_html, heading_id, extra_classes="", indent="                "
+):
+    """Wrap a data table in a keyboard-focusable accessible scroll region (WCAG 2.2 SC 2.1.1 / SC 2.4.7)."""
+    classes = "overflow-x-auto fa-scroll-region"
+    if extra_classes:
+        classes = f"{classes} {extra_classes}"
+    escaped_id = html_lib.escape(str(heading_id), quote=True)
+    return (
+        f'{indent}<div class="{classes}" tabindex="0" role="region" aria-labelledby="{escaped_id}">\n'
+        f"{table_html}\n"
+        f"{indent}</div>"
+    )
+
+
 def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
@@ -5704,18 +5726,25 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
         for q, a in faqs
     )
 
+    quick_facts_table_html = (
+        '                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">\n'
+        '                        <tbody class="divide-y divide-white/5">\n'
+        f"{rows_html}\n"
+        "                        </tbody>\n"
+        "                    </table>"
+    )
+    quick_facts_wrapper_html = _render_scrollable_table_wrapper(
+        quick_facts_table_html,
+        "quick-facts-heading",
+        indent="                ",
+    )
+
     return f"""<!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     {html_lib.escape(qf_heading)}
                 </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-{rows_html}
-                        </tbody>
-                    </table>
-                </div>
+{quick_facts_wrapper_html}
             </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
