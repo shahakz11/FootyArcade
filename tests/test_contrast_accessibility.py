@@ -3643,6 +3643,20 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                             f"{mode_name} {item['sel']} must include .fa-sr-only accessible text",
                         )
 
+                # 2b. Verify #modal-rarity-breakdown starts collapsed in <details> and expands cleanly
+                details_closed = page.evaluate(
+                    "() => { const d = document.getElementById('modal-rarity-breakdown'); return Boolean(d && d.tagName === 'DETAILS' && !d.open); }"
+                )
+                self.assertTrue(
+                    details_closed,
+                    f"{mode_name} #modal-rarity-breakdown must start collapsed inside <details>",
+                )
+                page.locator("#modal-rarity-breakdown > summary").click()
+                page.wait_for_function(
+                    "() => Boolean(document.getElementById('modal-rarity-breakdown')?.open)",
+                    timeout=2000,
+                )
+
                 # 3. Verify semantic table, inline benchmark names, keyboard focus ring & arrow-key scroll
                 a11y_info = page.evaluate(
                     """() => {

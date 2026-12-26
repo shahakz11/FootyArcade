@@ -1338,14 +1338,21 @@ async function runAsyncModalTests() {
       initialLives: 5,
     });
 
-    // Verify DOM ordering: #modal-emoji-preview -> shareActionRow -> #bit-wrapper
+    // Verify DOM ordering: #fa-modal-action-zone (containing shareActionRow) -> #modal-emoji-preview -> #bit-wrapper
+    const actionZoneF = envFail.mockWin.document.getElementById('fa-modal-action-zone');
+    const actionZoneIdx = cardF.children.indexOf(actionZoneF);
     const previewIdx = cardF.children.findIndex((c) => c.id === 'modal-emoji-preview');
-    const actionsIdx = cardF.children.indexOf(actionRowF);
     const bitIdx = cardF.children.indexOf(bitWrapF);
+    assert.ok(actionZoneF && actionZoneIdx >= 0, '#fa-modal-action-zone must be in modalCard');
+    assert.strictEqual(
+      actionRowF.parentElement,
+      actionZoneF,
+      'Share action row must sit inside #fa-modal-action-zone'
+    );
     assert.ok(previewIdx >= 0, '#modal-emoji-preview must be in modalCard');
     assert.ok(
-      previewIdx < actionsIdx && actionsIdx < bitIdx,
-      `Share action row must sit directly below #modal-emoji-preview and above #bit-wrapper (indices: preview=${previewIdx}, actions=${actionsIdx}, bit=${bitIdx})`
+      actionZoneIdx < previewIdx && previewIdx < bitIdx,
+      `#fa-modal-action-zone must sit above #modal-emoji-preview and #bit-wrapper (indices: actionZone=${actionZoneIdx}, preview=${previewIdx}, bit=${bitIdx})`
     );
     assert.ok(
       envFail.mockWin.document.getElementById('modal-copy-btn'),
