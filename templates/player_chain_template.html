@@ -314,38 +314,8 @@
             </div>
         </section>
 
-    </main>
-
-    <!-- How To Play Modal -->
-    <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
-                <p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
-                <p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
-                <p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
-                <p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
-                <p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
-                <p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
-            
-    <!-- /PARTIAL:how_to_play_modal -->
-
-    <!-- End Game Result Modal (Matching Transfer Destination / Club Connect pattern with Giphy) -->
-    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Steps" score_id="modal-score" score_initial="0/0" -->
-    <!-- SLOT:extra -->
-            <!-- Player reveal card -->
-            <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
-                <span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-            </div>
-
-            <!-- Giphy GIF Element -->
-            <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
-            </div>
-    <!-- /SLOT:extra -->
-    <!-- /PARTIAL:result_modal -->
-
-    <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-    <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+        <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+        <section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Game Guide and More Challenges">
         <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
         <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -501,10 +471,40 @@
         <div id="fa-game-suggestions" data-current-game="player_chain">
                 <!-- GEO:SUGGESTIONS_START --><!-- GEO:SUGGESTIONS_END -->
             </div>
-    </section>
+        </section>
+
+    </main>
 
     <!-- Footer -->
     <!-- PARTIAL:game_footer -->
+
+    <!-- How To Play Modal -->
+    <!-- PARTIAL:how_to_play_modal -->
+                <p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
+                <p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
+                <p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
+                <p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
+                <p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
+                <p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
+                <p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
+            
+    <!-- /PARTIAL:how_to_play_modal -->
+
+    <!-- End Game Result Modal (Matching Transfer Destination / Club Connect pattern with Giphy) -->
+    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Steps" score_id="modal-score" score_initial="0/0" -->
+    <!-- SLOT:extra -->
+            <!-- Player reveal card -->
+            <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
+                <span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+            </div>
+
+            <!-- Giphy GIF Element -->
+            <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
+            </div>
+    <!-- /SLOT:extra -->
+    <!-- /PARTIAL:result_modal -->
 
     <!-- Shared component library -->
     <script defer src="../games/footy-i18n.en.min.js?v=78"></script>

@@ -1,4 +1,5 @@
 // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
+import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/challenge.css';
 import {

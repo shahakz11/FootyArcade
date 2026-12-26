@@ -1225,6 +1225,10 @@ function buildFootyUiCss() {
   const deferredDevOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.css');
   const deferredMinOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.min.css');
 
+  const lobbyDeferredEntry = path.join(ROOT, 'src', 'footy-ui', 'css', 'lobby-deferred.css');
+  const lobbyDeferredDevOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.css');
+  const lobbyDeferredMinOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.min.css');
+
   const banner =
     '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n';
 
@@ -1268,6 +1272,26 @@ function buildFootyUiCss() {
     outfile: deferredMinOutfile,
   });
 
+  const lobbyDeferredDevResult = esbuild.buildSync({
+    entryPoints: [lobbyDeferredEntry],
+    bundle: true,
+    minify: false,
+    external: ['./fonts/*'],
+    write: false,
+    outfile: lobbyDeferredDevOutfile,
+  });
+  const lobbyDeferredDevContent = banner + lobbyDeferredDevResult.outputFiles[0].text;
+
+  const lobbyDeferredMinResult = esbuild.buildSync({
+    entryPoints: [lobbyDeferredEntry],
+    bundle: true,
+    minify: true,
+    external: ['./fonts/*'],
+    legalComments: 'none',
+    write: false,
+    outfile: lobbyDeferredMinOutfile,
+  });
+
   const criticalRawMin = criticalMinResult.outputFiles[0].text;
   const criticalRootMatch = criticalRawMin.match(/:root\{([^}]+)\}/);
   const sharedRootVars = new Set(
@@ -1281,6 +1305,10 @@ function buildFootyUiCss() {
     deferredMinResult.outputFiles[0].text,
     sharedRootVars
   );
+  let lobbyDeferredMinContent = compactMinifiedCss(
+    lobbyDeferredMinResult.outputFiles[0].text,
+    sharedRootVars
+  );
 
   const cssAliases = [
     ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
@@ -1291,7 +1319,13 @@ function buildFootyUiCss() {
   const cssDir = path.join(ROOT, 'src', 'footy-ui', 'css');
   const lazyCssRawCorpus = fs
     .readdirSync(cssDir)
-    .filter((name) => name.endsWith('.css') && name !== 'index.css' && name !== 'deferred.css')
+    .filter(
+      (name) =>
+        name.endsWith('.css') &&
+        name !== 'index.css' &&
+        name !== 'deferred.css' &&
+        name !== 'lobby-deferred.css'
+    )
     .map((name) => {
       const res = esbuild.buildSync({
         entryPoints: [path.join(cssDir, name)],
@@ -1312,12 +1346,14 @@ function buildFootyUiCss() {
       criticalMinContent.split(literal).length -
       1 +
       (deferredMinContent.split(literal).length - 1) +
+      (lobbyDeferredMinContent.split(literal).length - 1) +
       (lazyCssRawCorpus.split(literal).length - 1);
     if (totalOccurrences > 3) {
       rootDefs.push(`${varName}:${literal}`);
       activeCssAliases.push([varName, literal]);
       criticalMinContent = criticalMinContent.replaceAll(literal, `var(${varName})`);
       deferredMinContent = deferredMinContent.replaceAll(literal, `var(${varName})`);
+      lobbyDeferredMinContent = lobbyDeferredMinContent.replaceAll(literal, `var(${varName})`);
     }
   }
   if (rootDefs.length > 0) {
@@ -1339,6 +1375,16 @@ function buildFootyUiCss() {
         relOut: 'games/footy-ui-deferred.min.css',
         absOut: deferredMinOutfile,
         content: deferredMinContent,
+      },
+      {
+        relOut: 'games/footy-lobby-deferred.css',
+        absOut: lobbyDeferredDevOutfile,
+        content: lobbyDeferredDevContent,
+      },
+      {
+        relOut: 'games/footy-lobby-deferred.min.css',
+        absOut: lobbyDeferredMinOutfile,
+        content: lobbyDeferredMinContent,
       },
     ],
   };
@@ -1886,6 +1932,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-shell.min.js',
   'games/footy-ui.min.css',
   'games/footy-ui-deferred.min.css',
+  'games/footy-lobby-deferred.min.css',
   'games/footy-i18n.en.min.js',
   'games/footy-i18n.es.min.js',
   'games/footy-lobby.min.js',

@@ -13,6 +13,7 @@ Regression test suite covering shorts pipeline reliability fixes:
 import ast
 import datetime
 import io
+import json
 import os
 import sys
 import tempfile
@@ -252,6 +253,100 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
             self.assertFalse(wrote)
             self.assertFalse(os.path.exists(healthy_file))
 
+    def test_main_writes_sanitized_outcome_json_before_exiting_1_on_partial_failure(self):
+        partial_results = [
+            {
+                "game": "Career Flight",
+                "yt_status": "Live Now",
+                "yt_url": "https://youtube.com/shorts/0B1Cn6-XnvU?token=SECRET_YT_999",
+                "ig_status": "Live Now",
+                "ig_url": "https://instagram.com/reel/DhYql05u1en",
+                "tt_status": "Upload Error",
+                "tt_url": "HTTP 400 spam_risk_too_many_pending_share Bearer SECRET_TT_123",
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            outcome_path = os.path.join(tmpdir, "diag", "publisher_outcome.json")
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "upload_daily_shorts.py",
+                        "--mode",
+                        "career_flight",
+                        "--lang",
+                        "en",
+                        "--outcome-json",
+                        outcome_path,
+                    ],
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.process_all_games",
+                    new=AsyncMock(return_value=partial_results),
+                ),
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    upload_main()
+            self.assertEqual(ctx.exception.code, 1)
+            self.assertTrue(os.path.isfile(outcome_path))
+            with open(outcome_path, encoding="utf-8") as f:
+                raw_text = f.read()
+            self.assertNotIn("SECRET_YT_999", raw_text)
+            self.assertNotIn("SECRET_TT_123", raw_text)
+            self.assertNotIn("Bearer", raw_text)
+
+            payload = json.loads(raw_text)
+            self.assertTrue(payload["has_failures"])
+            self.assertEqual(payload["mode"], "career_flight")
+            self.assertEqual(payload["lang"], "en")
+            self.assertEqual(payload["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(payload["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(payload["platforms"]["tiktok"]["status"], "failed")
+            self.assertEqual(
+                payload["platforms"]["tiktok"]["classification"], "platform_upload_error"
+            )
+
+    def test_main_writes_outcome_json_on_healthy_retry_run(self):
+        retry_results = [
+            {
+                "game": "Career Flight",
+                "yt_status": "Skipped",
+                "yt_url": "—",
+                "ig_status": "Skipped",
+                "ig_url": "—",
+                "tt_status": "Inbox Draft",
+                "tt_url": "publish_id_123",
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            outcome_path = os.path.join(tmpdir, "publisher_outcome.json")
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "upload_daily_shorts.py",
+                        "--mode",
+                        "career_flight",
+                        "--no-youtube",
+                        "--no-instagram",
+                        "--outcome-json",
+                        outcome_path,
+                    ],
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.process_all_games",
+                    new=AsyncMock(return_value=retry_results),
+                ),
+            ):
+                result = upload_main()
+            self.assertEqual(result, retry_results)
+            with open(outcome_path, encoding="utf-8") as f:
+                payload = json.load(f)
+            self.assertFalse(payload["has_failures"])
+            self.assertEqual(payload["platforms"]["youtube"]["status"], "skipped")
+            self.assertEqual(payload["platforms"]["instagram"]["status"], "skipped")
+            self.assertEqual(payload["platforms"]["tiktok"]["status"], "completed")
+
 
 class TestThisAndThatWrappingAndAudio(unittest.TestCase):
     """Verifies day-361 modulo wrapping, invalid day guards, and countdown SFX cues."""
@@ -346,6 +441,31 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
     def test_publisher_step_exports_ci_diagnostics_dir_and_timeout_headroom(self):
         self.assertIn("timeout-minutes: 25", self.workflow_text)
         self.assertIn('CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"', self.workflow_text)
+
+    def test_early_slot_gate_and_always_guards_in_daily_shorts_workflow(self):
+        slot_guard_idx = self.workflow_text.index("- name: Check Publishing Slot Ledger")
+        for heavy_step in (
+            "- name: Set up FFmpeg",
+            "- name: Install Python dependencies",
+            "- name: Set up Playwright Chromium",
+            "- name: Set up Node.js for Remotion Video Engine",
+            "- name: Install Video Engine Dependencies",
+        ):
+            self.assertLess(
+                slot_guard_idx,
+                self.workflow_text.index(heavy_step),
+                f"{heavy_step} must run after Check Publishing Slot Ledger",
+            )
+        self.assertIn(
+            "if: always() && steps.slot-guard.outputs.skip != 'true' && "
+            "steps.resolve-slot.outputs.dry_run != 'true' && "
+            "steps.publish-shorts.outcome != 'skipped'",
+            self.workflow_text,
+        )
+        self.assertGreaterEqual(
+            self.workflow_text.count("if: always() && steps.slot-guard.outputs.skip != 'true'"),
+            2,
+        )
 
 
 if __name__ == "__main__":
