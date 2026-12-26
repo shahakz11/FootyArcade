@@ -2543,7 +2543,7 @@ console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
         self.assertIn("SHELL_HUB_ARCHIVE_TRACKING_OK", proc.stdout)
 
     def test_bilingual_hub_taxonomy_entity_explore_es_modes_and_marketing_controls(self):
-        """Verify 74 bilingual hub routes, hub CTAs, #explore-entities/#explora-entidades, 12 ES mode slugs, and marketing controls."""
+        """Verify 122 bilingual hub routes, hub CTAs, #explore-entities/#explora-entidades, 12 ES mode slugs, and marketing controls."""
         hub_dirs = [
             ("clubs", "clubs"),
             (os.path.join("es", "clubes"), "clubs"),
@@ -2567,8 +2567,8 @@ console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
         hub_routes.sort()
         self.assertEqual(
             len(hub_routes),
-            74,
-            f"Expected 74 bilingual club/nation/play hub pages, found {len(hub_routes)}",
+            122,
+            f"Expected 122 bilingual club/nation/play hub pages, found {len(hub_routes)}",
         )
 
         def _extract_section_hrefs(html_rel_path, section_id):
@@ -2753,7 +2753,7 @@ function bootShell(url, consent = 'granted') {
   return { sb, body, fetchCalls, beaconCalls };
 }
 
-// 1. All 74 bilingual club, nation, and play hub routes classify cleanly (never lobby), while / and /es/ stay lobby
+// 1. All 122 bilingual club, nation, and play hub routes classify cleanly (never lobby), while / and /es/ stay lobby
 for (const [routePath, expectedGameId] of HUB_ROUTES) {
   const { sb } = bootShell(`https://playmaker.best${routePath}`);
   const meta = sb.FootyUI.getActiveGameMetadata();
