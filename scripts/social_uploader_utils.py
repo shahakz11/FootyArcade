@@ -208,7 +208,7 @@ def load_json_config(config_path, missing_message=None):
 
 def log_uploader_message(msg, log_file, log_dir=None):
     """Logs a timestamped message to stdout and appends it to log_file."""
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S")
     formatted = f"[{timestamp}] {msg}"
     print(formatted)
     try:
