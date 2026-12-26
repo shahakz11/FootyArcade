@@ -437,22 +437,23 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-BJKMVZQC.js',
     'chunk-D5AEM6ST.js',
     'chunk-EEPQL6DR.js',
     'chunk-FSOHPSCC.js',
     'chunk-HHMCCGHL.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
+    'chunk-RWXV332G.js',
     'chunk-SGVMZ66V.js',
+    'chunk-W4G6UTVQ.js',
     'chunk-W6CXWXHT.js',
     'chunk-WBZD5W2V.js',
     'header-overflow-A44BFVDT.js',
-    'modal-SPBSYJKZ.js',
+    'modal-MXYEWTCF.js',
     'onboarding-KAM7FVGI.js',
-    'settings-PV3HIF6H.js',
+    'settings-GNHH5SIV.js',
     'share-NJM6BGM2.js',
-    'stats-NQOLOYTN.js',
+    'stats-DRW4XHWA.js',
     'var-ECCI5XQ4.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1211,274 +1212,31 @@
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
-    const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
-    return `${base}?utm_source=${encodeURIComponent(utmSource || 'clipboard')}&utm_medium=social_share&utm_campaign=daily_scorecard`;
+    return ui()?.buildDailyScorecardUrl?.(lang, utmSource);
   }
 
-  function resolveScorecardContext(cfg) {
-    const lang = cfg.lang === 'es' ? 'es' : 'en';
-    const snapshot = cfg.snapshot ||
-      ui()?.FootyDailyProgress?.getSnapshot?.({ context: 'hub', lang }) || {
-        completed: 0,
-        total: 12,
-        games: [],
-      };
-    const arcadeStreak =
-      typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : calculateArcadeStreak();
-    return { lang, snapshot, arcadeStreak };
+  function _withLobbyScorecardDefaults(opts, defaultSurface) {
+    const cfg = opts || {};
+    return {
+      ...cfg,
+      arcadeStreak:
+        typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : calculateArcadeStreak(),
+      ...(defaultSurface ? { shareSurface: cfg.shareSurface || defaultSurface } : {}),
+    };
   }
-
-  const scTitle = (l) =>
-    tr(
-      'daily_scorecard_title',
-      l === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard',
-      null,
-      l
-    );
-  const trackScShare = (
-    method,
-    shareChannel,
-    share_surface,
-    shareUrl,
-    snapshot,
-    streak,
-    locale,
-    extra
-  ) =>
-    ui()?.trackEvent?.('daily_scorecard_share', {
-      method,
-      shareChannel,
-      share_surface,
-      shareUrl,
-      daily_completed: snapshot.completed,
-      streak,
-      locale,
-      ...extra,
-    });
 
   function buildDailyScorecardText(opts) {
-    const cfg = opts || {};
-    const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
-    const dateStr = getUtcTodayStr(cfg.dateStr);
-    const title = scTitle(lang);
-    const completedLine = tr(
-      'daily_scorecard_completed',
-      isEs
-        ? `${snapshot.completed}/${snapshot.total} Completados`
-        : `${snapshot.completed}/${snapshot.total} Completed`,
-      { completed: snapshot.completed, total: snapshot.total },
-      lang
-    );
-
-    const rawGrid = (snapshot.games || [])
-      .map((g) => ({ won: '🟩', partial: '🟨', loss: '🟥' })[g?.status] || '⬛')
-      .join('');
-    const emojiGrid = ui()?.remapEmojiGrid ? ui().remapEmojiGrid(rawGrid) : rawGrid;
-
-    const lines = [`⚽ ${title} · ${dateStr}`, completedLine, emojiGrid];
-    if (arcadeStreak > 0) {
-      const streakLine =
-        arcadeStreak === 1
-          ? tr(
-              'daily_scorecard_streak_one',
-              isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak',
-              null,
-              lang
-            )
-          : tr(
-              'daily_scorecard_streak',
-              isEs ? `Racha Arcade de ${arcadeStreak} días` : `${arcadeStreak}-day Arcade Streak`,
-              { count: arcadeStreak },
-              lang
-            );
-      lines.push(`🔥 ${streakLine}`);
-    }
-    if (cfg.includeUrl !== false) {
-      lines.push(buildDailyScorecardUrl(lang, cfg.utmSource || 'clipboard'));
-    }
-    return lines.join('\n');
-  }
-
-  function copyScorecardText(text) {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true);
-    }
-    try {
-      if (typeof document !== 'undefined' && document.body && document.createElement) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        if (ta.style) ta.style.cssText = 'position:fixed;opacity:0';
-        document.body.appendChild(ta);
-        ta.select?.();
-        const ok = document.execCommand ? Boolean(document.execCommand('copy')) : true;
-        ta.remove ? ta.remove() : document.body.removeChild?.(ta);
-        return Promise.resolve(ok);
-      }
-    } catch (_) {}
-    return Promise.resolve(false);
+    return ui()?.buildDailyScorecardText?.(_withLobbyScorecardDefaults(opts));
   }
 
   function shareDailyScorecard(opts) {
-    const cfg = opts || {};
-    const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
-    const trackShare = (method, ch, url) =>
-      trackScShare(method, ch, 'lobby_daily_scorecard', url, snapshot, arcadeStreak, lang);
-    const copiedMsg = tr(
-      'daily_scorecard_copied',
-      isEs
-        ? '¡Resumen diario copiado al portapapeles! 📋'
-        : 'Daily scorecard copied to clipboard! 📋',
-      null,
-      lang
+    return ui()?.shareDailyScorecard?.(_withLobbyScorecardDefaults(opts, 'lobby_daily_scorecard'));
+  }
+
+  function shareDailyScorecardImage(opts) {
+    return ui()?.shareDailyScorecardImage?.(
+      _withLobbyScorecardDefaults(opts, 'lobby_daily_scorecard_image')
     );
-    const mkText = (utmSource, includeUrl) =>
-      buildDailyScorecardText({
-        snapshot,
-        arcadeStreak,
-        lang,
-        dateStr: cfg.dateStr,
-        utmSource,
-        includeUrl,
-      });
-
-    const performClipboardFallback = () => {
-      const clipboardUrl = buildDailyScorecardUrl(lang, 'clipboard');
-      const text = mkText('clipboard', true);
-      return copyScorecardText(text).then((copied) => {
-        if (copied) {
-          ui()?.toast?.(copiedMsg, 'success');
-          trackShare('clipboard', 'clipboard', clipboardUrl);
-        }
-        return { method: 'clipboard', copied, text };
-      });
-    };
-
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
-      const shareBody = mkText('web_share', false);
-      return Promise.resolve()
-        .then(() => navigator.share({ title: scTitle(lang), text: shareBody, url: shareUrl }))
-        .then(() => {
-          trackShare('web_share', 'web_share', shareUrl);
-          return { method: 'web_share', text: shareBody, url: shareUrl };
-        })
-        .catch((err) => {
-          if (err?.name === 'AbortError') {
-            trackShare('native_share_cancelled', 'web_share', shareUrl);
-            return { method: 'cancelled' };
-          }
-          return performClipboardFallback();
-        });
-    }
-
-    return performClipboardFallback();
-  }
-
-  let _lobbyScorecardPromise = null;
-  function resolveScorecardImageUrl() {
-    const re = /footy-(?:lobby|shell)(?:\.min)?\.js/i;
-    const scripts =
-      (typeof document !== 'undefined' && document.querySelectorAll?.('script[src]')) || [];
-    let baseUrl = '';
-    for (const s of scripts) {
-      const src = s.getAttribute?.('src') || s.src || '';
-      if (re.test(src)) {
-        baseUrl = src;
-        break;
-      }
-    }
-    if (baseUrl) {
-      const replaced = baseUrl.replace(re, 'footy-scorecard-image.min.js');
-      try {
-        return new URL(replaced, global.location?.href || 'https://playmaker.best/').href;
-      } catch (_) {
-        return replaced;
-      }
-    }
-    return `${global.location?.pathname?.includes('/es/') ? '../' : ''}games/footy-scorecard-image.min.js`;
-  }
-
-  function loadScorecardImageModule(customLoader) {
-    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
-    if (global.FootyScorecardImage) return Promise.resolve(global.FootyScorecardImage);
-    return (_lobbyScorecardPromise ??= import(resolveScorecardImageUrl()).catch((err) => {
-      _lobbyScorecardPromise = null;
-      throw err;
-    }));
-  }
-
-  async function shareDailyScorecardImage(opts) {
-    const cfg = opts || {};
-    const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
-    const dateStr = getUtcTodayStr(cfg.dateStr);
-    const shareUrl = buildDailyScorecardUrl(lang, 'image');
-    const trackShare = (method, extra) =>
-      trackScShare(
-        method,
-        'image',
-        'lobby_daily_scorecard_image',
-        shareUrl,
-        snapshot,
-        arcadeStreak,
-        lang,
-        extra
-      );
-
-    const errToast = () =>
-      ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
-
-    try {
-      const renderer = await loadScorecardImageModule(cfg.loadRenderer);
-      const result = await renderer.renderAndShareDailyScorecard(
-        {
-          games: snapshot.games || [],
-          completed: snapshot.completed,
-          total: snapshot.total,
-          arcadeStreak,
-          dateStr,
-          lang,
-          displayPrefs: cfg.displayPrefs || ui()?.getDisplayPrefs?.(),
-        },
-        {
-          filename: `playmaker-daily-${dateStr}.png`,
-          title: scTitle(lang),
-          text: buildDailyScorecardText({
-            snapshot,
-            arcadeStreak,
-            lang,
-            dateStr,
-            utmSource: 'image',
-            includeUrl: true,
-          }),
-          canvasFactory: cfg.canvasFactory,
-          navigatorObj: cfg.navigatorObj,
-          FileCtor: cfg.FileCtor,
-          downloadImpl: cfg.downloadImpl,
-        }
-      );
-
-      if (result.method === 'web_share_image' || result.method === 'cancelled') {
-        trackShare(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
-      } else if (result.downloaded === false) {
-        errToast();
-        trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
-      } else {
-        ui()?.toast?.(tr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang), 'success');
-        trackShare('image_download');
-      }
-      return result;
-    } catch (err) {
-      const outcome_reason =
-        String(err?.name || 'unknown_error')
-          .replace(/[^a-zA-Z0-9_-]/g, '_')
-          .slice(0, 48) || 'unknown_error';
-      errToast();
-      trackShare('image_error', { outcome_reason });
-      return { method: 'error', error: err };
-    }
   }
 
   function renderDailyProgressStrip(opts) {

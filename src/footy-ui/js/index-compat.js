@@ -65,6 +65,15 @@ import {
 } from './onboarding.js';
 import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
 import {
+  buildDailyScorecardUrl,
+  buildDailyScorecardText,
+  copyScorecardText,
+  shareDailyScorecard,
+  resolveScorecardImageUrl,
+  loadScorecardImageModule,
+  shareDailyScorecardImage,
+} from './daily-scorecard-share.js';
+import {
   computeGameStatsData,
   computeLobbyStatsData,
   closeStatsModal,
@@ -311,6 +320,13 @@ function initFootyUIRuntime(global) {
       _challengeApi,
       _loadChallenge: () => Promise.resolve(_challengeApi),
       initGameSuggestions,
+      buildDailyScorecardUrl,
+      buildDailyScorecardText,
+      copyScorecardText,
+      shareDailyScorecard,
+      resolveScorecardImageUrl,
+      loadScorecardImageModule,
+      shareDailyScorecardImage,
       renderOutcomeBadge,
       playSfx,
       syncOptedInDailyScores,

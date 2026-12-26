@@ -587,6 +587,7 @@ async function runTests() {
 
   // 10. FootyLobby #fa-hub-share-image-btn & shareDailyScorecardImage()
   {
+    const shellCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
     const lobbyCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
     const i18nCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
     const tracked = [];
@@ -599,33 +600,29 @@ async function runTests() {
     const sb = {
       window: null,
       document: {
-        readyState: 'complete',
+        readyState: 'loading',
+        documentElement: { lang: 'en', style: { setProperty: () => {} } },
+        head: { appendChild: () => {} },
+        body: { appendChild: () => {}, classList: { add: () => {}, remove: () => {} } },
         getElementById: (id) => (id === 'fa-daily-progress-strip' ? strip : null),
+        querySelector: () => null,
         querySelectorAll: () => [],
+        createElement: () => ({
+          style: {},
+          setAttribute: () => {},
+          appendChild: () => {},
+          classList: { add: () => {} },
+        }),
         addEventListener: () => {},
       },
-      location: { pathname: '/', href: 'https://playmaker.best/' },
-      FootyUI: {
-        FootyDailyProgress: {
-          getSnapshot: () => ({
-            completed: 3,
-            total: 12,
-            remaining: 9,
-            allCompleted: false,
-            nextGame: { id: 'top_scorers', title: 'Top Scorers', url: 'games/top_scorers.html' },
-            games: Array.from({ length: 12 }, (_, i) => ({
-              id: `g${i}`,
-              title: `Game ${i + 1}`,
-              status: i < 3 ? 'won' : 'unplayed',
-            })),
-          }),
-          formatUtcCountdown: () => '12:00:00',
-        },
-        getDisplayPrefs: () => ({ theme: 'dark', contrast: 'default' }),
-        toast: (msg, type) => toasts.push({ msg, type }),
-        trackEvent: (name, params) => tracked.push({ name, params }),
-      },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      navigator: { language: 'en-US', userAgent: 'node-test' },
+      location: { pathname: '/', hostname: 'playmaker.best', href: 'https://playmaker.best/' },
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+      addEventListener: () => {},
       URL,
+      URLSearchParams,
       console,
       setTimeout,
       clearTimeout,
@@ -633,9 +630,31 @@ async function runTests() {
       Date,
     };
     sb.window = sb;
+    sb.self = sb;
     sb.globalThis = sb;
     vm.createContext(sb);
     vm.runInContext(i18nCode, sb);
+    vm.runInContext(shellCode, sb);
+    Object.assign(sb.FootyUI, {
+      FootyDailyProgress: {
+        getSnapshot: () => ({
+          completed: 3,
+          total: 12,
+          remaining: 9,
+          allCompleted: false,
+          nextGame: { id: 'top_scorers', title: 'Top Scorers', url: 'games/top_scorers.html' },
+          games: Array.from({ length: 12 }, (_, i) => ({
+            id: `g${i}`,
+            title: `Game ${i + 1}`,
+            status: i < 3 ? 'won' : 'unplayed',
+          })),
+        }),
+        formatUtcCountdown: () => '12:00:00',
+      },
+      getDisplayPrefs: () => ({ theme: 'dark', contrast: 'default' }),
+      toast: (msg, type) => toasts.push({ msg, type }),
+      trackEvent: (name, params) => tracked.push({ name, params }),
+    });
     vm.runInContext(lobbyCode, sb);
 
     sb.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 4 });

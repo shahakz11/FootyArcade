@@ -1752,6 +1752,15 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "to_game",
             "setting",
             "value",
+            "daily_completed",
+        ):
+            self.assertIn(
+                "games/footy-lobby.js",
+                emitted_keys.get(expected_lobby_key, set()),
+                f"Parity scanner failed to detect {expected_lobby_key!r} from games/footy-lobby.js",
+            )
+
+        for expected_scorecard_key in (
             "share_surface",
             "shareChannel",
             "shareUrl",
@@ -1759,9 +1768,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "streak",
         ):
             self.assertIn(
-                "games/footy-lobby.js",
-                emitted_keys.get(expected_lobby_key, set()),
-                f"Parity scanner failed to detect {expected_lobby_key!r} from games/footy-lobby.js",
+                "src/footy-ui/js/daily-scorecard-share.js",
+                emitted_keys.get(expected_scorecard_key, set()),
+                f"Parity scanner failed to detect {expected_scorecard_key!r} from src/footy-ui/js/daily-scorecard-share.js",
             )
 
         for expected_league_key in ("league_id", "method", "to_game", "extraDetails"):

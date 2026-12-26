@@ -55,6 +55,10 @@ bootstrapFootyRuntime(
   },
   [
     [
+      _once(() => import('./daily-scorecard-share.js')),
+      'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
+    ],
+    [
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],

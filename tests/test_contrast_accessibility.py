@@ -3806,8 +3806,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             modal_chunk_js = f.read()
         self.assertRegex(
             modal_chunk_js,
-            r"#modal-share-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
-            "games/chunks/modal-*.js must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
+            r"#fa-modal-share-scorecard-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
+            "games/chunks/modal-*.js must wire #fa-modal-share-scorecard-btn.is-daily-sweep-primary to CTA tokens",
         )
         for cls_name, token_name in (
             ("won", "--fa-positive-text"),
@@ -3962,8 +3962,16 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
                 page.evaluate(
                     """() => {
-                        const shareBtn = document.getElementById('modal-share-btn');
-                        if (shareBtn) shareBtn.classList.add('is-daily-sweep-primary');
+                        const zone = document.getElementById('fa-modal-action-zone') || document.body;
+                        let sweepBtn = document.getElementById('fa-modal-share-scorecard-btn');
+                        if (!sweepBtn) {
+                            sweepBtn = document.createElement('button');
+                            sweepBtn.id = 'fa-modal-share-scorecard-btn';
+                            sweepBtn.type = 'button';
+                            sweepBtn.className = 'fa-modal-share-scorecard-btn is-daily-sweep-primary';
+                            sweepBtn.textContent = 'SHARE DAILY SCORECARD';
+                            zone.appendChild(sweepBtn);
+                        }
                         const bit = document.getElementById('back-in-time-container');
                         if (bit) {
                             bit.classList.remove('hidden');
@@ -4015,7 +4023,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 # Verify Daily Sweep share button color matches theme CTA token
                 sweep_info = page.evaluate(
                     """() => {
-                        const btn = document.getElementById('modal-share-btn');
+                        const btn = document.getElementById('fa-modal-share-scorecard-btn');
                         const cs = getComputedStyle(btn);
                         return { color: cs.color, bgImage: cs.backgroundImage };
                     }"""
