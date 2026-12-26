@@ -200,13 +200,22 @@ class TestThisAndThatVerifier(unittest.TestCase):
             }
         ]
         csv_path = self._create_temp_csv(csv_rows)
+        queue_path = csv_path + ".review.jsonl"
+        self.addCleanup(lambda: os.path.exists(queue_path) and os.unlink(queue_path))
 
-        status, missing, model_used = verify_puzzle(1, csv_path=csv_path, catalog=self.mock_catalog)
+        status, missing, model_used = verify_puzzle(
+            1, csv_path=csv_path, catalog=self.mock_catalog, review_queue_path=queue_path
+        )
 
         self.assertEqual(status, "ok")
-        # "Fictional Footballer 123" and "Imaginary Player" must be discarded
+        # "Fictional Footballer 123" and "Imaginary Player" must be discarded and routed to review sink
         self.assertEqual(missing, [])
         self.assertEqual(model_used, "gemini-2.5-flash")
+        with open(queue_path, encoding="utf-8") as f:
+            queued = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual(
+            [q["correct"] for q in queued], ["Fictional Footballer 123", "Imaginary Player"]
+        )
 
     @patch("scripts.verify_this_and_that_llm.call_gemini")
     def test_verify_puzzle_no_false_positives(self, mock_gemini):
@@ -296,8 +305,8 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(res.get("qualifying_players"), ["Joe Cole"])
 
     def test_update_puzzle_in_csv_appends_under_9(self):
-        """Test that --fix appends missing players if pool < 9, capping at 9."""
-        initial_answers = [f"Player {i}" for i in range(1, 8)]  # 7 players
+        """Test that --fix appends missing players up to the category cap (trophy_club=10, club_league=9)."""
+        initial_answers = [f"Player {i}" for i in range(1, 9)]  # 8 players
         csv_rows = [
             {
                 "game_day": "1",
@@ -313,7 +322,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         ]
         csv_path = self._create_temp_csv(csv_rows)
 
-        # 3 missing candidates, but only 2 slots remaining (9 - 7 = 2)
+        # 3 missing candidates, only 2 slots remaining for trophy_club (10 - 8 = 2)
         missing_candidates = ["Joe Cole", "Michael Carrick", "Javier Mascherano"]
         updated, added = update_puzzle_in_csv(
             1, missing_candidates, csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
@@ -325,16 +334,16 @@ class TestThisAndThatVerifier(unittest.TestCase):
         # Read back CSV
         with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        self.assertEqual(rows[0]["total_answers"], "9")
+        self.assertEqual(rows[0]["total_answers"], "10")
         final_names = json.loads(rows[0]["answer_names"])
-        self.assertEqual(len(final_names), 9)
+        self.assertEqual(len(final_names), 10)
         self.assertIn("Joe Cole", final_names)
         self.assertIn("Michael Carrick", final_names)
         self.assertNotIn("Javier Mascherano", final_names)
 
         # Check detail structure
         details = json.loads(rows[0]["answer_details"])
-        self.assertEqual(len(details), 9)
+        self.assertEqual(len(details), 10)
         jc_detail = next(d for d in details if d["name"] == "Joe Cole")
         self.assertEqual(jc_detail["nationality"], "England")
         self.assertEqual(jc_detail["position"], "Midfield")
@@ -342,8 +351,9 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(jc_detail["detail_b"], "Played for West Ham United")
 
     def test_update_puzzle_in_csv_skips_when_pool_full(self):
-        """Test that update_puzzle_in_csv does nothing if pool >= 9."""
-        initial_answers = [f"Player {i}" for i in range(1, 10)]  # 9 players
+        """Test that update_puzzle_in_csv does nothing when pool is at its category cap."""
+        initial_10 = [f"Player {i}" for i in range(1, 11)]  # 10 players (trophy_club cap)
+        initial_9 = [f"Player {i}" for i in range(1, 10)]  # 9 players (club_league cap)
         csv_rows = [
             {
                 "game_day": "1",
@@ -352,18 +362,134 @@ class TestThisAndThatVerifier(unittest.TestCase):
                 "statement_b": "B",
                 "statement_a_es": "A_es",
                 "statement_b_es": "B_es",
+                "total_answers": "10",
+                "answer_names": json.dumps(initial_10),
+                "answer_details": json.dumps([{"name": p} for p in initial_10]),
+            },
+            {
+                "game_day": "2",
+                "category": "club_league",
+                "statement_a": "A",
+                "statement_b": "B",
+                "statement_a_es": "A_es",
+                "statement_b_es": "B_es",
                 "total_answers": "9",
-                "answer_names": json.dumps(initial_answers),
-                "answer_details": json.dumps([{"name": p} for p in initial_answers]),
-            }
+                "answer_names": json.dumps(initial_9),
+                "answer_details": json.dumps([{"name": p} for p in initial_9]),
+            },
         ]
         csv_path = self._create_temp_csv(csv_rows)
 
-        updated, added = update_puzzle_in_csv(
+        updated_tc, added_tc = update_puzzle_in_csv(
             1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog
         )
-        self.assertFalse(updated)
-        self.assertEqual(added, [])
+        self.assertFalse(updated_tc)
+        self.assertEqual(added_tc, [])
+
+        updated_cl, added_cl = update_puzzle_in_csv(
+            2, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog
+        )
+        self.assertFalse(updated_cl)
+        self.assertEqual(added_cl, [])
+
+    @patch("scripts.verify_this_and_that_llm.cross_examine_pool_with_ai")
+    def test_verify_puzzle_fix_blocks_single_model_and_rolls_back_tier1_errors(
+        self, mock_consensus
+    ):
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "club_club",
+                "statement_a": "Played for West Ham United",
+                "statement_b": "Played for Chelsea",
+                "statement_a_es": "Jugó en el West Ham United",
+                "statement_b_es": "Jugó en el Chelsea",
+                "total_answers": "1",
+                "answer_names": json.dumps(["Frank Lampard"]),
+                "answer_details": json.dumps([{"name": "Frank Lampard"}]),
+            }
+        ]
+        csv_path = self._create_temp_csv(csv_rows)
+        queue_path = csv_path + ".review.jsonl"
+        self.addCleanup(lambda: os.path.exists(queue_path) and os.unlink(queue_path))
+        with open(csv_path, "rb") as f:
+            original_bytes = f.read()
+
+        # 1) Single-model unconfirmed response must refuse CSV write
+        mock_consensus.return_value = {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "missing_added": ["Joe Cole"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "Unavailable",
+        }
+        status, missing, _ = verify_puzzle(
+            1,
+            csv_path=csv_path,
+            catalog=self.mock_catalog,
+            fix=True,
+            dry_run=False,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
+        )
+        self.assertEqual(status, "unconfirmed")
+        self.assertEqual(missing, [])
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_bytes)
+
+        # 2) Dry-run must not write CSV or review queue
+        mock_consensus.return_value = {
+            "status": "success",
+            "consensus": True,
+            "missing_added": ["Joe Cole", "Unindexed Ghost"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "gemini-3.6-flash",
+        }
+        verify_puzzle(
+            1,
+            csv_path=csv_path,
+            catalog=self.mock_catalog,
+            fix=True,
+            dry_run=True,
+            report_sheet=True,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
+        )
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_bytes)
+        self.assertFalse(os.path.exists(queue_path))
+
+        # 3) 2-model consensus with Tier 1 failure rolls back exact bytes and routes unindexed candidate
+        audit_calls = []
+
+        def _fail_after_write(_gid, _pnum, _cp):
+            audit_calls.append(1)
+            return [] if len(audit_calls) == 1 else ["Tier 1 parity failure"]
+
+        webhook_payloads = []
+        with patch(
+            "scripts.verify_daily_puzzles.send_webhook_report",
+            side_effect=lambda **kw: webhook_payloads.append(kw) or True,
+        ):
+            status_rb, missing_rb, _ = verify_puzzle(
+                1,
+                csv_path=csv_path,
+                catalog=self.mock_catalog,
+                fix=True,
+                dry_run=False,
+                report_sheet=True,
+                review_queue_path=queue_path,
+                audit_fn=_fail_after_write,
+            )
+        self.assertEqual(status_rb, "ok")
+        self.assertEqual(missing_rb, ["Joe Cole"])
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_bytes)
+        with open(queue_path, encoding="utf-8") as f:
+            queued = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual([q["correct"] for q in queued], ["Unindexed Ghost"])
+        self.assertEqual(len(webhook_payloads), 1)
+        self.assertEqual(webhook_payloads[0]["flagged_reviews"][0]["correct"], "Unindexed Ghost")
 
     def test_update_puzzle_in_csv_dry_run(self):
         """Test that dry_run=True returns changes without modifying CSV."""
