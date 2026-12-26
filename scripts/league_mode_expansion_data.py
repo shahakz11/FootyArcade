@@ -693,17 +693,25 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
             "Destino de Fichaje de la UEFA Europa League conecta a grandes clubes vendedores y "
             "compradores europeos —Sevilla, Villarreal, Eintracht Frankfurt, Roma, Benfica, Oporto, "
             "Ajax y Sporting CP— con las cinco grandes ligas. Cada año e importe en euros delimita "
-            "de inmediato al futbolista."
+            "de inmediato al futbolista. Fíjate en los trampolines de julio y agosto tras las finales "
+            "de Gdansk, Sevilla, Budapest, Dublín y Bilbao, cuando atacantes y carrileros de torneos "
+            "de jueves dan el salto a proyectos de Champions por cifras entre 20 y 60 millones."
         ),
         "played_with": (
             "Jugó Con de la UEFA Europa League une compañeros de liga doméstica con sociedades de "
             "eliminatorias europeas entre España, Italia, Alemania, Inglaterra, Francia, Portugal y "
-            "Países Bajos. Si dos pistas no coinciden en liga local, busca el vestuario compartido en Europa."
+            "Países Bajos. Si dos pistas no coinciden en liga local, busca el vestuario compartido en "
+            "Europa. Los ciclos ganadores de Unai Emery, José Luis Mendilibar, Oliver Glasner y Gian "
+            "Piero Gasperini mezclan veteranos sudamericanos con canteranos ibéricos y centrales "
+            "balcánicos que raramente se cruzan en otra competición."
         ),
         "teammates": (
             "Compañeros de la UEFA Europa League reúne diez socios verificados de figuras que "
             "brillaron en torneos continentales. Resuelve primero a los titulares más reconocibles de "
-            "Sevilla, Roma, Villarreal o Leverkusen y apóyate en banderas y valor pico para el resto."
+            "Sevilla, Roma, Villarreal o Leverkusen y apóyate en banderas y valor pico para el resto. "
+            "Recordar las rotaciones de jueves —porteros de copa, extremos revulsivos y laterales "
+            "llegadores en eliminatorias a doble partido— te permite completar la décima casilla sin "
+            "agotar pistas."
         ),
         "passport_fc": (
             "Pasaporte FC de la UEFA Europa League recorre plantillas muy internacionales como Sevilla, "
@@ -722,7 +730,10 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "more_or_less": (
             "Más o Menos de la UEFA Europa League compara totales verificados de carrera en "
             "Transfermarkt entre veteranos europeos y delanteros en racha. Presta atención al cambio "
-            "entre partidos, goles, asistencias y tarjetas para completar las 10 rondas."
+            "entre partidos, goles, asistencias y tarjetas para completar las 10 rondas. Los "
+            "especialistas del segundo torneo UEFA acumulan trayectorias largas en Portugal, Bélgica, "
+            "Países Bajos y España que a menudo superan en encuentros oficiales a estrellas más "
+            "mediáticas con menos temporadas en la élite."
         ),
     },
     "world-cup": {

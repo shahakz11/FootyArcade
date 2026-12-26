@@ -1832,12 +1832,14 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
 
     def test_two_player_guide_bilingual_schema_itemlist_and_word_count(self):
-        """Verify EN/ES 2-player guides emit Article, 10-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
+        """Verify EN/ES 2-player guides emit Article, 12-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
         pnp_slugs = [
             "top_transfers",
             "transfer_destination",
             "top_scorers",
+            "club_connect",
             "player_chain",
+            "played_with",
             "passport_fc",
             "this_and_that",
             "anyone_but",
@@ -1901,13 +1903,15 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn("desempates deterministas", lower_html)
                 self.assertIn("serie acumulada", lower_html)
                 self.assertIn("otro modo 2j", lower_html)
-                self.assertIn("conexión de clubes y jugó con", lower_html)
+                self.assertIn("conexión de clubes", lower_html)
+                self.assertIn("jugó con", lower_html)
             else:
                 self.assertIn("shot clock", lower_html)
                 self.assertIn("deterministic tie-breakers", lower_html)
                 self.assertIn("series counter", lower_html)
                 self.assertIn("cross-game switcher", lower_html)
-                self.assertIn("club connect and played with", lower_html)
+                self.assertIn("club connect", lower_html)
+                self.assertIn("played with", lower_html)
 
     def test_no_verified_verified_duplicates_and_dynamic_td_csv_row_count(self):
         """Verify zero 'verified verified' copy duplicates and Transfer Destination guides match daily_destination_games.csv."""

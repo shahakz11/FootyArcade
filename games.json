@@ -383,6 +383,10 @@
       {
         "question": "How are players ordered in Club Connect?",
         "answer": "The five signings are ordered from least expensive to most expensive transfer fee using Transfermarkt records updated to June 2026."
+      },
+      {
+        "question": "Can I play Club Connect in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Club Connect for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -397,6 +401,10 @@
       {
         "question": "¿Cómo se ordenan los jugadores en Conexión de Clubes?",
         "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Conexión de Clubes en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.",
@@ -408,7 +416,8 @@
     "rulesFormat": "5 player cards revealed one-by-one from cheapest to most expensive signing",
     "rulesFormat_es": "5 cartas reveladas una a una del fichaje más barato al más caro",
     "supportsVar": true,
-    "lowerIsBetter": true
+    "lowerIsBetter": true,
+    "supportsPassAndPlay": true
   },
   {
     "id": "player_chain",
@@ -584,6 +593,10 @@
       {
         "question": "Which matches count in Played With?",
         "answer": "Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026."
+      },
+      {
+        "question": "Can I play Played With in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Played With for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -598,6 +611,10 @@
       {
         "question": "¿Qué partidos cuentan en Jugó Con?",
         "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Jugó Con en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Played With is a daily Guess the Football Player and football & soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
@@ -609,7 +626,8 @@
     "rulesFormat": "5 teammate clue cards ordered from 20th to #1 most shared matches",
     "rulesFormat_es": "5 cartas de compañeros ordenadas del 20.º al #1 en partidos compartidos",
     "supportsVar": false,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "passport_fc",

@@ -920,18 +920,10 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
   ]) {
     const src = fs.readFileSync(path.join(REPO_ROOT, singleBoard), 'utf8');
     const clearCalls = src.match(/wrongGuesses(?:Ctrl)?\??\.clear\??\(/g) || [];
-    if (singleBoard === 'src/engines/club_connect.js') {
-      assert.strictEqual(
-        clearCalls.length,
-        0,
-        `${singleBoard} is a single-board mode without Pass & Play and must not clear wrongGuesses`
-      );
-    } else {
-      assert(
-        clearCalls.length <= 1,
-        `${singleBoard} must only clear wrongGuesses inside its Pass & Play board reset (found ${clearCalls.length})`
-      );
-    }
+    assert(
+      clearCalls.length <= 1,
+      `${singleBoard} must only clear wrongGuesses inside its Pass & Play board reset (found ${clearCalls.length})`
+    );
   }
 
   // Step-based modes (player_chain, passport_fc) must clear wrongGuesses on step advance & pass guessStepIdx
