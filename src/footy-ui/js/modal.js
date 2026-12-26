@@ -1241,6 +1241,21 @@ export function FootyModal(cfg, facade) {
                   opts.isLiveRarity = true;
                   opts.liveSampleCount = liveSummary.liveSampleCount;
                   kit.renderModalRarityRow(rarityRow, liveSummary);
+                  if (isChallengeRenderCurrent()) {
+                    if (window.FootyUI?._challengeApi) {
+                      renderH2HComparison(window.FootyUI._challengeApi);
+                    } else if (runtimeState.activeChallenge) {
+                      window.FootyUI?._loadChallenge?.()
+                        .then((api) => {
+                          if (api && isChallengeRenderCurrent()) renderH2HComparison(api);
+                        })
+                        .catch(() => {});
+                    }
+                    const openSheet = $id('fa-png-preview-sheet');
+                    if (openSheet && !openSheet.classList?.contains?.('hidden')) {
+                      openPngPreviewSheet(null, { refresh: true });
+                    }
+                  }
                 }
               }
             }
@@ -2228,7 +2243,8 @@ export function FootyModal(cfg, facade) {
         };
     };
 
-    const openPngPreviewSheet = (triggerEl) => {
+    let pngPreviewSeq = 0;
+    const openPngPreviewSheet = (triggerEl, { refresh = false } = {}) => {
       if (!modalCard || typeof document.createElement !== 'function') {
         window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
         return;
@@ -2248,7 +2264,7 @@ export function FootyModal(cfg, facade) {
       const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
       let sheet = $id('fa-png-preview-sheet');
-      if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
+      if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
         sheet.classList?.add?.('hidden');
         triggerEl?.focus?.();
         return;
@@ -2281,10 +2297,12 @@ export function FootyModal(cfg, facade) {
         `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
         `</div>` +
         `</div>`;
-      scrollToElement(sheet, {
-        behavior: suppressMotion ? 'auto' : 'smooth',
-        block: 'nearest',
-      });
+      if (!refresh) {
+        scrollToElement(sheet, {
+          behavior: suppressMotion ? 'auto' : 'smooth',
+          block: 'nearest',
+        });
+      }
 
       const closeBtn = qId(sheet, 'fa-png-close-btn');
       if (closeBtn) {
@@ -2301,10 +2319,12 @@ export function FootyModal(cfg, facade) {
         return;
       }
 
+      const myPreviewSeq = ++pngPreviewSeq;
       Promise.resolve(
         window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
       )
         .then((preview) => {
+          if (myPreviewSeq !== pngPreviewSeq) return;
           sheet.setAttribute?.('aria-busy', 'false');
           const stage = qId(sheet, 'fa-png-preview-stage');
           const saveBtn = qId(sheet, 'fa-png-save-btn');
@@ -2347,6 +2367,7 @@ export function FootyModal(cfg, facade) {
           }
         })
         .catch(() => {
+          if (myPreviewSeq !== pngPreviewSeq) return;
           sheet.setAttribute?.('aria-busy', 'false');
           const stage = qId(sheet, 'fa-png-preview-stage');
           if (stage) {
