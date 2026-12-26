@@ -2901,12 +2901,30 @@ const marketingCases = [
   [
     'https://playmaker.best/marketing.html',
     'play/online-challenge/',
-    ['backlink-html-en', 'backlink-md-en', 'boilerplate-short-en', 'boilerplate-long-en'],
+    [
+      'backlink-html-en',
+      'backlink-md-en',
+      'backlink-leagues-html-en',
+      'backlink-leagues-md-en',
+      'backlink-clubs-html-en',
+      'backlink-clubs-md-en',
+      'boilerplate-short-en',
+      'boilerplate-long-en',
+    ],
   ],
   [
     'https://playmaker.best/es/marketing.html',
     'jugar/reto-online/',
-    ['backlink-html-es', 'backlink-md-es', 'boilerplate-short-es', 'boilerplate-long-es'],
+    [
+      'backlink-html-es',
+      'backlink-md-es',
+      'backlink-leagues-html-es',
+      'backlink-leagues-md-es',
+      'backlink-clubs-html-es',
+      'backlink-clubs-md-es',
+      'boilerplate-short-es',
+      'boilerplate-long-es',
+    ],
   ],
 ];
 for (const [pageUrl, heroHref, copyIds] of marketingCases) {

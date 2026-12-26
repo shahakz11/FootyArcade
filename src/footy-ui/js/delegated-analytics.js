@@ -266,6 +266,12 @@ export function initDelegatedAnalyticsTracking() {
               });
             }
           }
+          if (/^mailto:press@playmaker\.best/i.test(cleanHref)) {
+            return trackFrom('press_contact_click', gId, 'press_email', `${mkt} | contact: email`, {
+              method: 'mailto',
+              useBeacon: true,
+            });
+          }
           if (PLAY_OPEN_CHALLENGE_HREF_RE.test(cleanHref)) {
             const hero = 'marketing_hero_cta';
             return trackCta('open_challenge', hero, { to_game: 'play', method: hero });

@@ -427,40 +427,71 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "cada tablero incluye enlaces Open Challenge sin registro, duelos locales", es_html
         )
 
-        # Accurate 7 League Hubs (98 bilingual = 49 EN + 49 ES), FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
+        # Accurate 8 League Hubs, 40 Club Hubs, 16 Nation Hubs, 180 dated answer archives (568 canonical bilingual pages), UEFA Europa League, FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
+        for stale_scale in ("98 bilingual", "7 LEAGUE HUBS", "7 League Hubs"):
+            self.assertNotIn(
+                stale_scale, en_html, f"Stale scale claim {stale_scale!r} in marketing.html"
+            )
+        for stale_scale in ("98 páginas", "7 HUBS DE LIGA", "7 Hubs de Liga"):
+            self.assertNotIn(
+                stale_scale, es_html, f"Stale scale claim {stale_scale!r} in es/marketing.html"
+            )
+
         for token in (
-            "7 LEAGUE HUBS",
+            "8 LEAGUE HUBS",
+            "UEFA Europa League",
             "FIFA World Cup",
-            "98 bilingual",
-            "49 English and 49 Spanish",
+            "568 canonical",
+            "40 Club Hubs",
+            "16 Nation Hubs",
+            "180 dated answer archives",
             f"{pnp_count} of {total_modes}",
             'href="guides/2-player-football-trivia/"',
             'href="play/online-challenge/"',
             "press@playmaker.best",
             'id="backlink-snippets"',
+            'id="backlink-leagues-html-en"',
+            'id="backlink-clubs-html-en"',
+            "Private Friend Leagues",
+            "Live Per-Slot Pick Rarity",
+            "18 Milestone Badges",
             "Global Daily &amp; Weekly Leaderboard",
             "Daily Community Benchmarks",
             "7-Day Archive",
             "June 2026",
+            'width="293" height="80"',
         ):
             self.assertIn(token, en_html, f"Missing {token!r} in marketing.html")
 
         for token in (
-            "7 HUBS DE LIGA",
+            "8 HUBS DE LIGA",
+            "UEFA Europa League",
             "Mundial",
-            "98 páginas canónicas bilingües",
-            "49 páginas en inglés y 49 en español",
+            "568 páginas canónicas",
+            "40 Hubs de Club",
+            "16 Hubs de Selección",
+            "180 archivos diarios",
             f"{pnp_count} de {total_modes}",
             'href="guias/trivia-futbol-2-jugadores/"',
             'href="jugar/reto-online/"',
             "press@playmaker.best",
             'id="backlink-snippets"',
+            'id="backlink-leagues-html-es"',
+            'id="backlink-clubs-html-es"',
+            "Ligas Privadas de Amigos",
+            "Rareza de Elección en Vivo",
+            "18 Insignias",
+            "Esmeralda Editorial",
+            "Papel Editorial",
+            "Pizarra Profunda",
+            "Esmeralda Oscuro",
             "Reto Abierto",
             "Pasar y Jugar",
             "Clasificación Global Diaria y Semanal",
             "Referencias Diarias de la Comunidad",
             "Archivo de 7 Días",
             "junio de 2026",
+            'width="293" height="80"',
         ):
             self.assertIn(token, es_html, f"Missing {token!r} in es/marketing.html")
 

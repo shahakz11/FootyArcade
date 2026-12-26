@@ -343,12 +343,32 @@ function run() {
     'Futbol Sites / Bolavip',
   ]);
 
+  const enHookRegex =
+    /(?:Private Friend Leagues|Pick Rarity|40 Club Hubs|16 Nation Hubs|18 Milestone Badges|Trophy Shelf|Liverpool Club Hub|Arsenal Club Hub)/i;
+  const esHookRegex =
+    /(?:Ligas Privadas|Rareza de Selección|Rareza|40 Hubs de Club|16 Hubs de Selección|18 Insignias|Vitrina de Trofeos)/i;
+  const expectedClubHubRoutes = {
+    'This Is Anfield': 'https://playmaker.best/clubs/liverpool/?',
+    'The Anfield Wrap': 'https://playmaker.best/clubs/liverpool/?',
+    'Arseblog (Arsecast)': 'https://playmaker.best/clubs/arsenal/?',
+  };
+
   for (const lead of outreach.ENGLISH_LEADS) {
     auditPitch(`EN:${lead.company}`, lead.subject, lead.body, false, games);
     assert.ok(
       lead.body.includes('https://playmaker.best/marketing.html?'),
       `EN:${lead.company} must include English press kit UTM link`
     );
+    assert.ok(
+      enHookRegex.test(lead.body),
+      `EN:${lead.company} must include at least one 2026 product hook`
+    );
+    if (expectedClubHubRoutes[lead.company]) {
+      assert.ok(
+        lead.body.includes(expectedClubHubRoutes[lead.company]),
+        `EN:${lead.company} must route to dedicated Club Hub ${expectedClubHubRoutes[lead.company]}`
+      );
+    }
     assert.ok(
       lead.body.includes(outreach.OUTREACH_PRIVACY_EN),
       `EN:${lead.company} must include EN GDPR privacy notice`
@@ -372,6 +392,10 @@ function run() {
       `ES:${lead.company} must include Spanish press kit UTM link`
     );
     assert.ok(
+      esHookRegex.test(lead.body),
+      `ES:${lead.company} must include at least one 2026 product hook`
+    );
+    assert.ok(
       lead.body.includes(outreach.OUTREACH_PRIVACY_ES),
       `ES:${lead.company} must include ES GDPR privacy notice`
     );
@@ -389,7 +413,7 @@ function run() {
     );
   }
   console.log(
-    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, privacy/opt-out footers, scoped opt-in pilot notes`
+    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, 2026 hooks, Club Hub routing, privacy/opt-out footers, scoped opt-in pilot notes`
   );
 
   // 3. Audit dynamic pitch builders across all 4 archetypes in EN & ES
@@ -406,6 +430,10 @@ function run() {
       });
       const tag = `DYNAMIC:${isSpanish ? 'ES' : 'EN'}:${categoryKey}`;
       auditPitch(tag, pitch.subject, pitch.body, isSpanish, games);
+      assert.ok(
+        (isSpanish ? esHookRegex : enHookRegex).test(pitch.body),
+        `${tag}: must include at least one 2026 product hook`
+      );
 
       assert.ok(
         pitch.body.includes(expectedSenderName),
