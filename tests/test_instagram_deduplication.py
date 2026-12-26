@@ -883,14 +883,31 @@ class TestBilingualDeduplicationAndYouTubeLanguageMetadata(unittest.TestCase):
             "https://www.instagram.com/reel/EsPost/",
             "ig_es_1",
             lang="es",
+            account_handle="playmaker_es",
+            account_id="17841400999",
         )
         self.assertIn("2026-10-05_played_with_es", ledger_state)
+        es_entry = ledger_state["2026-10-05_played_with_es"]
+        self.assertEqual(es_entry["account_handle"], "playmaker_es")
+        self.assertEqual(es_entry["account_id"], "17841400999")
 
         posted_es_again, es_url = is_already_posted(
             "played_with", "2026-10-05", target_name="¿QUIÉN SOY? #1", lang="es"
         )
         self.assertTrue(posted_es_again)
         self.assertEqual(es_url, "https://www.instagram.com/reel/EsPost/")
+
+        # Omitting account metadata remains backwards-compatible
+        mark_as_posted(
+            "career_flight",
+            "2026-10-05",
+            "https://www.instagram.com/reel/EnNoAccount/",
+            "ig_en_2",
+            lang="en",
+        )
+        en_entry = ledger_state["2026-10-05_career_flight"]
+        self.assertNotIn("account_handle", en_entry)
+        self.assertNotIn("account_id", en_entry)
 
     def test_youtube_en_and_es_dedupe_isolation_and_language_payload(self):
         import os

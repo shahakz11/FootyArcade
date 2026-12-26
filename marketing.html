@@ -53,20 +53,27 @@
     </noscript>
     <link rel="stylesheet" href="games/tailwind.min.css?v=78"/>
     <link rel="stylesheet" href="games/footy-ui.min.css?v=78"/>
-    <link rel="modulepreload" href="games/chunks/chunk-SVJ3ZXRP.js"/>
-    <link rel="modulepreload" href="games/chunks/chunk-SVVJLNM5.js"/>
+    <link rel="modulepreload" href="games/chunks/chunk-JV4Q3ZN3.js"/>
+    <link rel="modulepreload" href="games/chunks/chunk-PFG6J7CL.js"/>
     <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=78"/>
     </noscript>
     <style>
-        :root { --fa-accent-rgb: 57,255,20; }
+        :root { --fa-accent-rgb: 5,150,105; }
+        :root[data-theme="dark"] { --fa-accent-rgb: 16,185,129; }
         .box-glow {
-            box-shadow: 0 0 25px rgba(57, 255, 20, 0.2);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(5, 150, 105, 0.14);
+        }
+        :root[data-theme="dark"] .box-glow {
+            box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.24);
         }
         .metallic-frame {
-            background: linear-gradient(145deg, #3a3a3a 0%, #1a1a1a 35%, #2d2d2d 65%, #111111 100%);
-            box-shadow: 0 0 28px rgba(57, 255, 20, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 55%, #1e293b 100%);
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        :root[data-theme="dark"] .metallic-frame {
+            box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
         .press-hero-grid {
             display: grid;
@@ -766,31 +773,31 @@
             <h2 class="font-headline text-2xl text-white uppercase italic tracking-wider">BRAND DESIGN TOKENS</h2>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#39ff14]"></div>
+                    <div class="h-10 rounded-lg" style="background-color:#059669"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Pitch Neon</div>
-                        <div class="text-on-surface-variant">#39ff14</div>
+                        <div class="text-white font-bold">Editorial Emerald</div>
+                        <div class="text-on-surface-variant">#059669</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#0e0e0e] border border-white/10"></div>
+                    <div class="h-10 rounded-lg border border-slate-300/60" style="background-color:#F8FAFC"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Pitch Black</div>
-                        <div class="text-on-surface-variant">#0e0e0e</div>
+                        <div class="text-white font-bold">Editorial Paper</div>
+                        <div class="text-on-surface-variant">#F8FAFC</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#131313] border border-white/10"></div>
+                    <div class="h-10 rounded-lg border border-white/10" style="background-color:#0F172A"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Deep Charcoal</div>
-                        <div class="text-on-surface-variant">#131313</div>
+                        <div class="text-white font-bold">Deep Slate</div>
+                        <div class="text-on-surface-variant">#0F172A</div>
                     </div>
                 </div>
                 <div class="bg-surface p-4 rounded-xl border border-white/5 space-y-2">
-                    <div class="h-10 rounded-lg bg-[#e5e2e1]"></div>
+                    <div class="h-10 rounded-lg" style="background-color:#10B981"></div>
                     <div class="text-xs font-mono">
-                        <div class="text-white font-bold">Text Crisp</div>
-                        <div class="text-on-surface-variant">#e5e2e1</div>
+                        <div class="text-white font-bold">Dark Emerald</div>
+                        <div class="text-on-surface-variant">#10B981</div>
                     </div>
                 </div>
             </div>

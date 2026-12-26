@@ -6606,17 +6606,79 @@ function isProductionOutreachPayload_(payload) {
   return true;
 }
 
+const SERIAL_DATE_TZ_FORMATTERS_ = {};
+
+function getSerialDateTzFormatter_(timeZone) {
+  if (Object.prototype.hasOwnProperty.call(SERIAL_DATE_TZ_FORMATTERS_, timeZone)) {
+    return SERIAL_DATE_TZ_FORMATTERS_[timeZone];
+  }
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = formatter;
+    return formatter;
+  } catch (_) {
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = null;
+    return null;
+  }
+}
+
+function getTimeZoneOffsetMs_(utcMs, formatter) {
+  const parts = formatter.formatToParts(new Date(utcMs));
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === 'year') year = parseInt(p.value, 10);
+    else if (p.type === 'month') month = parseInt(p.value, 10);
+    else if (p.type === 'day') day = parseInt(p.value, 10);
+    else if (p.type === 'hour') hour = parseInt(p.value, 10) % 24;
+    else if (p.type === 'minute') minute = parseInt(p.value, 10);
+    else if (p.type === 'second') second = parseInt(p.value, 10);
+  }
+  const msRemainder = ((utcMs % 1000) + 1000) % 1000;
+  const utcWholeSecMs = utcMs - msRemainder;
+  const localAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  return localAsUtcMs - utcWholeSecMs;
+}
+
 /**
  * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
  * into an ISO-8601 UTC timestamp string.
+ * Numeric Sheets serial dates represent wall-clock time in the spreadsheet timezone.
  */
-function toIsoTimestampCellString_(val) {
+function toIsoTimestampCellString_(val, timeZone) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
   }
   if (typeof val === 'number') {
     if (!Number.isFinite(val) || val <= 0) return '';
-    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    const wallMs = Math.round((val - 25569) * 86400000);
+    if (!Number.isFinite(wallMs)) return '';
+    const tz = String(timeZone || getSpreadsheetTimeZoneSafe_() || 'UTC').trim() || 'UTC';
+    let utcMs = wallMs;
+    if (tz !== 'UTC' && tz !== 'Etc/UTC' && tz !== 'GMT' && typeof Intl !== 'undefined') {
+      const formatter = getSerialDateTzFormatter_(tz);
+      if (formatter) {
+        const offset1 = getTimeZoneOffsetMs_(wallMs, formatter);
+        const guess1 = wallMs - offset1;
+        const offset2 = getTimeZoneOffsetMs_(guess1, formatter);
+        utcMs = wallMs - offset2;
+      }
+    }
+    const serialDate = new Date(utcMs);
     if (!isNaN(serialDate.getTime())) {
       return serialDate.toISOString();
     }
@@ -6943,6 +7005,7 @@ function isValidOutreachAttributionRollup_(value) {
  */
 function computeOutreachAttributionRollup(doc) {
   const spreadsheet = doc || getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(spreadsheet);
   const generatedAt = new Date().toISOString();
   const partnerMap = {};
   const segmentMap = {};
@@ -7019,7 +7082,8 @@ function computeOutreachAttributionRollup(doc) {
       if (landings <= 0) continue;
 
       const ts =
-        toIsoTimestampCellString_(row[updatedIdx]) || toIsoTimestampCellString_(row[dateIdx]);
+        toIsoTimestampCellString_(row[updatedIdx], sheetTz) ||
+        toIsoTimestampCellString_(row[dateIdx], sheetTz);
 
       const partner = ensurePartner(source);
       partner.cookieless_landings += landings;
@@ -7107,7 +7171,7 @@ function computeOutreachAttributionRollup(doc) {
 
         const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
         const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
-        const ts = toIsoTimestampCellString_(tsCol[i]);
+        const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
 
         const partner = ensurePartner(source);
         partner[metricField] += 1;

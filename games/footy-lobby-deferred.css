@@ -255,6 +255,8 @@
 .fa-daily-strip-badges-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 44px;
   gap: 0.3rem;
   padding: 0.125rem 0.55rem;
   border-radius: 9999px;
@@ -602,7 +604,7 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
 }
 .fa-bit-status--won {
   background: rgba(var(--fa-correct-rgb, 4, 120, 87), 0.14);
-  color: var(--fa-correct-hex, #065f46);
+  color: var(--fa-positive-text, #065f46);
 }
 .fa-bit-status--partial {
   background: rgba(245, 158, 11, 0.16);
