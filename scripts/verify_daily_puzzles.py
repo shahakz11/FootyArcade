@@ -2538,6 +2538,23 @@ class PuzzleVerifier:
                         sample_name,
                     )
 
+        raw_id_disambig_re = re.compile(r"^#\d+$")
+        for r in self.all_players:
+            if not isinstance(r, dict):
+                continue
+            disambig_val = str(r.get("Disambiguator") or "").strip()
+            if disambig_val and raw_id_disambig_re.match(disambig_val):
+                sample_name = r.get("Name", "")
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json ('{sample_name}', player_id={r.get('player_id')}): "
+                    f"raw numeric Disambiguator '{disambig_val}' must be replaced with a club label",
+                    "player",
+                    sample_name,
+                )
+
         for nm, entries in dup_norm_name_groups:
             by_np = {}
             for _idx, _pid, _name, norm_nat, pos, _is_num, r in entries:
@@ -2845,9 +2862,8 @@ class PuzzleVerifier:
                             lname,
                         )
                     else:
-                        canonical_hc_name = str(
-                            ap_by_id[str(expected_pid)].get("Name") or ""
-                        ).strip()
+                        ap_rec = ap_by_id[str(expected_pid)]
+                        canonical_hc_name = str(ap_rec.get("Name") or "").strip()
                         if canonical_hc_name and lname != canonical_hc_name:
                             self.log_issue(
                                 "master_entities",
@@ -2855,6 +2871,34 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"historical_careers.json ('{lname}'): key name does not match canonical "
                                 f"all_players.json Name '{canonical_hc_name}' for player_id={expected_pid}",
+                                "player",
+                                lname,
+                            )
+                        ap_nat = canonicalize_country(str(ap_rec.get("Nationality") or "")).lower()
+                        if l_nat and ap_nat and l_nat != ap_nat:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"historical_careers.json ('{lname}'): nationality '{linfo.get('nationality')}' "
+                                f"disagrees with all_players.json '{ap_rec.get('Nationality')}' for player_id={expected_pid}",
+                                "player",
+                                lname,
+                            )
+                        ap_pos = str(ap_rec.get("Position") or "").strip().lower()
+                        if (
+                            l_pos
+                            and l_pos != "player"
+                            and ap_pos
+                            and ap_pos != "player"
+                            and l_pos != ap_pos
+                        ):
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"historical_careers.json ('{lname}'): position '{raw_lpos}' "
+                                f"disagrees with all_players.json '{ap_rec.get('Position')}' for player_id={expected_pid}",
                                 "player",
                                 lname,
                             )
