@@ -1478,11 +1478,11 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("concurrency:", audit_text)
         self.assertIn("cancel-in-progress: false", audit_text)
         self.assertIn(
-            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet --fail-on-ai-outage',
             audit_text,
         )
         self.assertIn("name: puzzle-audit-reports", audit_text)
-        self.assertIn("continue-on-error: true", audit_text)
+        self.assertNotIn("continue-on-error: true", audit_text)
 
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
@@ -4023,6 +4023,8 @@ updates:
         )
         self.assertIn("'data/approved_override_ledger.json'", top_level_block)
         self.assertIn("'data/player_career_stats_summary.json'", top_level_block)
+        self.assertIn("'games/league-packs/**'", top_level_block)
+        self.assertIn("'games/pools/**'", top_level_block)
 
         parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
         self.assertFalse(parsed_perms["top_level_contents_write"])
@@ -4076,16 +4078,17 @@ updates:
 
         self.assertIn("if: steps.changes.outputs.has_changes == 'true'", prep_block)
         self.assertIn(
-            "git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true", prep_block
+            "git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true",
+            prep_block,
         )
         self.assertIn("OVERRIDE_SYNC_MANIFEST_START", prep_block)
         self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
         self.assertIn("/tmp/override_pr_body.md", prep_block)
 
         self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json",
+            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
             sync_job_block,
-            "sync-approved-overrides must track data/player_career_stats_summary.json in git status",
+            "sync-approved-overrides must track data/player_career_stats_summary.json, games/league-packs/, and games/pools/ in git status",
         )
 
         # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
@@ -4094,7 +4097,7 @@ updates:
         self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
         for expected_input in (
             "branch: chore/sync-approved-overrides",
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
             "commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'",
             "pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'",
             "pr-body-file: /tmp/override_pr_body.md",
