@@ -537,7 +537,8 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
     includeLobby: true,
   });
   enEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
-    new enEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win');
+    const todayNum = enEnv.FootyUI.getGamePuzzleNum(g) || 10;
+    new enEnv.FootyUI.FootyStorage(g.id).recordResult(todayNum, true, 10, 10, false, 'win');
   });
 
   const modal1 = new enEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
