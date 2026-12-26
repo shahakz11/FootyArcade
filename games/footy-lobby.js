@@ -437,21 +437,21 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-AMSDTCPI.js',
     'chunk-D5AEM6ST.js',
-    'chunk-DSOTEPAJ.js',
     'chunk-HHMCCGHL.js',
+    'chunk-LPUPKI64.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-SKD5DRHV.js',
-    'chunk-VZYRLJPJ.js',
     'chunk-WBZD5W2V.js',
-    'chunk-XDPG6FDO.js',
-    'modal-TUSZA7BK.js',
-    'onboarding-CMOF3EUR.js',
-    'settings-QPTCAJWE.js',
-    'share-GFMFNOC6.js',
-    'stats-2ESZWOGA.js',
-    'var-OWYSUE76.js',
+    'chunk-WTZ537CB.js',
+    'chunk-WZFNE5FP.js',
+    'modal-RJ3HH7J6.js',
+    'onboarding-JGHGTEAH.js',
+    'settings-76INWB7T.js',
+    'share-S62KYBWX.js',
+    'stats-QKNBQG7B.js',
+    'var-MLF2NT4D.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1197,13 +1197,43 @@
     if (!existing && strip.parentNode) {
       strip.parentNode.insertBefore(banner, strip);
     }
+    const todayKey = getUtcTodayStr();
+    const bannerFreezes = Number.isFinite(freezes) ? freezes : 0;
+    const bannerViewKey = 'fa_streak_risk_banner_viewed_lobby';
+    let alreadyViewedToday = false;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        alreadyViewedToday = sessionStorage.getItem(bannerViewKey) === todayKey;
+        if (!alreadyViewedToday) sessionStorage.setItem(bannerViewKey, todayKey);
+      }
+    } catch (_) {}
+    if (!alreadyViewedToday) {
+      ui()?.trackEvent?.('streak_risk_banner_view', {
+        surface: 'lobby',
+        arcade_streak: displayStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayKey,
+      });
+    }
     banner.querySelector('#fa-streak-risk-dismiss-btn')?.addEventListener('click', () => {
       dismissStreakRiskTodayLocal();
+      ui()?.trackEvent?.('streak_risk_banner_dismiss', {
+        surface: 'lobby',
+        arcade_streak: displayStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayKey,
+      });
       banner.remove?.();
       document.getElementById('stats-streak-risk-banner')?.remove?.();
     });
     const remindBtn = banner.querySelector('#fa-streak-risk-remind-btn');
     remindBtn?.addEventListener('click', () => {
+      ui()?.trackEvent?.('reminder_cta_click', {
+        from_game: 'lobby',
+        daily_completed: completed,
+        locale: lang || (isEs ? 'es' : 'en'),
+        entry_source: 'lobby_streak_risk_banner',
+      });
       ui()?.openSettingsModal?.(remindBtn);
     });
   }
