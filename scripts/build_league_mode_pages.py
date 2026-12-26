@@ -6247,6 +6247,20 @@ def render_league_mode_page(
             count=1,
             flags=re.DOTALL,
         )
+        if entry["game_id"] in ("anyone_but", "passport_fc", "player_chain"):
+            sugg_m = re.search(
+                r'(<div\s+id="fa-game-suggestions"[^>]*>[\s\S]*?<!-- GEO:SUGGESTIONS_END -->\s*</div>)',
+                html_text,
+            )
+            if sugg_m and sugg_m.start() < html_text.find("</main>"):
+                sugg_block = sugg_m.group(1)
+                html_text = html_text[: sugg_m.start()] + html_text[sugg_m.end() :]
+                aside_label = "Más desafíos diarios" if is_es else "More Daily Challenges"
+                html_text = html_text.replace(
+                    "</main>",
+                    f'</main>\n\n    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="{aside_label}">\n        {sugg_block}\n    </aside>',
+                    1,
+                )
 
     return html_text
 
