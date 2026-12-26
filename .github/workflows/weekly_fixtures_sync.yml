@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       refresh:
-        description: 'Force refresh all 6 competitions ignoring cache TTL'
+        description: 'Force refresh all 8 competitions ignoring cache TTL'
         required: false
         default: false
         type: boolean

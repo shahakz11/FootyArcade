@@ -38,7 +38,8 @@ FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
 DEFAULT_RAW_CACHE_FILE = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.json")
 DEFAULT_LEDGER_FILE = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
-REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL")
+REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL")
+ESPN_ONLY_COMPETITIONS = frozenset({"EL", "ECL"})
 ESPN_COMPETITION_SLUGS = {
     "PL": "eng.1",
     "PD": "esp.1",
@@ -46,6 +47,8 @@ ESPN_COMPETITION_SLUGS = {
     "BL1": "ger.1",
     "FL1": "fra.1",
     "CL": "uefa.champions",
+    "EL": "uefa.europa",
+    "ECL": "uefa.europa.conf",
 }
 ESPN_STATUS_MAP = {
     "STATUS_FULL_TIME": "FINISHED",
@@ -106,6 +109,7 @@ TOP_TEAMS = {
     "Sporting CP",
     "Feyenoord",
     "PSV Eindhoven",
+    "Ajax",
 }
 INTERNATIONAL_COMPETITIONS = frozenset({"UEFA Nations League", "Nations League", "International"})
 DEDUP_WINDOW_DAYS = 2
@@ -196,6 +200,16 @@ def _get_club_canonical_lookup():
         ("Glasgow Rangers", "Rangers"),
         ("Los Blancos", "Real Madrid"),
         ("Real Sociedad de Futbol", "Real Sociedad"),
+        ("Hapoel Be'er", "H. Beer Sheva"),
+        ("Union St.-Gilloise", "Union SG"),
+        ("AGF", "Aarhus GF"),
+        ("Borac Banja Luka", "B. Banja Luka"),
+        ("Egnatia", "KF Egnatia"),
+        ("F.C. København", "FC Copenhagen"),
+        ("Inter D'Escaldes", "Inter Escaldes"),
+        ("KuPS Kuopio", "KuPS"),
+        ("Lincoln Red Imps", "Lincoln"),
+        ("Sint-Truidense", "Sint-Truidense VV"),
     ):
         t_norm = normalize_search_text(target)
         t_canon = canonicalize_club_key(target)
@@ -352,6 +366,8 @@ HOOK_ES_MAP = {
     "🌍 NATIONS LEAGUE NIGHT!": "🌍 ¡NOCHE DE NATIONS LEAGUE!",
     "🌍 NATIONS LEAGUE QUARTER-FINAL!": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
     "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 ¡DUELO DE NATIONS LEAGUE!",
+    "🌍 EURO 2028 QUALIFIER!": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    "🌍 INTERNATIONAL SHOWDOWN!": "🌍 ¡DUELO INTERNACIONAL!",
 }
 
 
@@ -369,8 +385,10 @@ def generate_hook_es(hook, clash_name="", competition=""):
         return "⭐ ¡NOCHE DE EUROPA LEAGUE!"
     if "conference league" in comp_lower:
         return "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
-    if "nations league" in comp_lower or "international" in comp_lower:
+    if "nations league" in comp_lower:
         return "🌍 ¡DUELO DE NATIONS LEAGUE!"
+    if "international" in comp_lower:
+        return "🌍 ¡DUELO INTERNACIONAL!"
     if comp_clean:
         return f"⚔️ ¡ESPECIAL DE JORNADA DE {comp_clean.upper()}!"
     return "⚔️ ¡ESPECIAL DE JORNADA!"
@@ -479,7 +497,7 @@ def validate_raw_api_cache(
     now_utc=None,
 ):
     """
-    Validate raw API cache for all 6 required competitions, non-empty matches lists,
+    Validate raw API cache for all 8 required competitions, non-empty matches lists,
     non-null valid ISO-8601 fetched_at timestamps, and optional maximum cache age (TTL staleness).
     Returns (is_valid: bool, errors: list[str]).
     """
@@ -1060,6 +1078,77 @@ CURATED_TOURNAMENT_FIXTURES = [
         "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
         "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
     },
+    # Verified 2027 FIFA International Windows (UEFA Euro 2028 Qualifying, non-colliding with club matchdays)
+    {
+        "date": "2027-06-11",
+        "clash_name": "Scotland vs Switzerland",
+        "competition": "International",
+        "home_club": "Scotland",
+        "away_club": "Switzerland",
+        "hashtags": ["#EURO2028", "#Scotland", "#Switzerland", "#SCOSUI"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-06-14",
+        "clash_name": "Denmark vs Scotland",
+        "competition": "International",
+        "home_club": "Denmark",
+        "away_club": "Scotland",
+        "hashtags": ["#EURO2028", "#Denmark", "#Scotland", "#DENSCO"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-09-23",
+        "clash_name": "Switzerland vs Denmark",
+        "competition": "International",
+        "home_club": "Switzerland",
+        "away_club": "Denmark",
+        "hashtags": ["#EURO2028", "#Switzerland", "#Denmark", "#SUIDEN"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-09-27",
+        "clash_name": "Croatia vs Austria",
+        "competition": "International",
+        "home_club": "Croatia",
+        "away_club": "Austria",
+        "hashtags": ["#EURO2028", "#Croatia", "#Austria", "#CROAUT"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-10-04",
+        "clash_name": "Austria vs Croatia",
+        "competition": "International",
+        "home_club": "Austria",
+        "away_club": "Croatia",
+        "hashtags": ["#EURO2028", "#Austria", "#Croatia", "#AUTCRO"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-11-15",
+        "clash_name": "Denmark vs Switzerland",
+        "competition": "International",
+        "home_club": "Denmark",
+        "away_club": "Switzerland",
+        "hashtags": ["#EURO2028", "#Denmark", "#Switzerland", "#DENSUI"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
+    {
+        "date": "2027-11-16",
+        "clash_name": "Czech Republic vs Poland",
+        "competition": "International",
+        "home_club": "Czech Republic",
+        "away_club": "Poland",
+        "hashtags": ["#EURO2028", "#CzechRepublic", "#Poland", "#CZEPOL"],
+        "hook": "🌍 EURO 2028 QUALIFIER!",
+        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+    },
 ]
 
 
@@ -1314,8 +1403,9 @@ def sync_football_data_api(
     """
     Sync and build authentic calendar from Football-Data.org API (when FOOTBALL_DATA_API_KEY
     is configured) with automatic per-competition failover to the free zero-key ESPN Soccer
-    schedule JSON fallback.
-    Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga), FL1 (Ligue 1), CL (Champions League).
+    schedule JSON fallback (and direct ESPN routing for EL and ECL).
+    Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga),
+    FL1 (Ligue 1), CL (Champions League), EL (Europa League), ECL (Conference League).
     """
     import time
 
@@ -1333,7 +1423,7 @@ def sync_football_data_api(
         except Exception as e:
             print(f"⚠️ Could not read cache: {e}")
 
-    comps = ["CL", "PD", "SA", "BL1", "PL", "FL1"]
+    comps = ["CL", "EL", "ECL", "PD", "SA", "BL1", "PL", "FL1"]
     now_utc = datetime.datetime.now(datetime.UTC)
     if refresh:
         stale_comps = list(comps)
@@ -1358,7 +1448,7 @@ def sync_football_data_api(
         for comp in stale_comps:
             data = None
             source = None
-            if token:
+            if token and comp not in ESPN_ONLY_COMPETITIONS:
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
                 primary_data = _fetch_competition_matches(comp, headers)
                 if _has_non_empty_matches(primary_data):
@@ -1377,7 +1467,10 @@ def sync_football_data_api(
                 time.sleep(6.5)  # respect 10 calls/min rate limit
 
             if not _has_non_empty_matches(data):
-                print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
+                if comp in ESPN_ONLY_COMPETITIONS:
+                    print(f"Fetching {comp} directly from free zero-key ESPN Soccer feed...")
+                else:
+                    print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
                 fallback_data = _fetch_espn_competition_matches(comp, now_utc=now_utc)
                 if _has_non_empty_matches(fallback_data):
                     data = fallback_data
@@ -1426,6 +1519,8 @@ def sync_football_data_api(
         "BL1": "Bundesliga",
         "FL1": "Ligue 1",
         "CL": "Champions League",
+        "EL": "Europa League",
+        "ECL": "Conference League",
     }
 
     api_events = []
@@ -1496,6 +1591,7 @@ def sync_football_data_api(
             "Conference League",
             "UEFA Nations League",
             "Nations League",
+            "International",
         ]:
             return 3
         return 4
@@ -1536,7 +1632,7 @@ def main():
     parser.add_argument(
         "--strict-raw-cache",
         action="store_true",
-        help="Fail --validate if football_data_raw.json is missing any of the 6 competitions, has null fetched_at, or exceeds --max-cache-age-hours",
+        help="Fail --validate if football_data_raw.json is missing any of the 8 competitions, has null fetched_at, or exceeds --max-cache-age-hours",
     )
     parser.add_argument(
         "--max-cache-age-hours",
