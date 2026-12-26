@@ -2303,6 +2303,7 @@ ACCENT_HEX_TO_HUE = {
     "#c084fc": "purple",
     "#a855f7": "purple",
     "#ff6699": "pink",
+    "#ff94b8": "pink",
     "#ec4899": "pink",
     "#06b6d4": "teal",
     "#f43f5e": "rose",
@@ -2780,6 +2781,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/this-and-that/", "Serie A"),
             ("/leagues/bundesliga/this-and-that/", "Bundesliga"),
             ("/leagues/ligue-1/this-and-that/", "Ligue 1"),
+            ("/leagues/europa-league/this-and-that/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/esto-y-aquello/", "Premier League"),
@@ -2789,6 +2791,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/esto-y-aquello/", "Serie A"),
             ("/es/ligas/bundesliga/esto-y-aquello/", "Bundesliga"),
             ("/es/ligas/ligue-1/esto-y-aquello/", "Ligue 1"),
+            ("/es/ligas/europa-league/esto-y-aquello/", "Europa League"),
         ],
     },
     "player_chain": {
@@ -2800,6 +2803,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/player-chain/", "Serie A"),
             ("/leagues/bundesliga/player-chain/", "Bundesliga"),
             ("/leagues/ligue-1/player-chain/", "Ligue 1"),
+            ("/leagues/europa-league/player-chain/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/cadena-de-jugadores/", "Premier League"),
@@ -2809,6 +2813,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/cadena-de-jugadores/", "Serie A"),
             ("/es/ligas/bundesliga/cadena-de-jugadores/", "Bundesliga"),
             ("/es/ligas/ligue-1/cadena-de-jugadores/", "Ligue 1"),
+            ("/es/ligas/europa-league/cadena-de-jugadores/", "Europa League"),
         ],
     },
     "club_connect": {
@@ -2819,6 +2824,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/club-connect/", "Serie A"),
             ("/leagues/bundesliga/club-connect/", "Bundesliga"),
             ("/leagues/ligue-1/club-connect/", "Ligue 1"),
+            ("/leagues/europa-league/club-connect/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/conexion-de-clubes/", "Premier League"),
@@ -2827,6 +2833,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/conexion-de-clubes/", "Serie A"),
             ("/es/ligas/bundesliga/conexion-de-clubes/", "Bundesliga"),
             ("/es/ligas/ligue-1/conexion-de-clubes/", "Ligue 1"),
+            ("/es/ligas/europa-league/conexion-de-clubes/", "Europa League"),
         ],
     },
     "top_transfers": {
@@ -2838,6 +2845,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/top-transfers/", "Serie A"),
             ("/leagues/bundesliga/top-transfers/", "Bundesliga"),
             ("/leagues/ligue-1/top-transfers/", "Ligue 1"),
+            ("/leagues/europa-league/top-transfers/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/top-fichajes/", "Premier League"),
@@ -2847,6 +2855,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/top-fichajes/", "Serie A"),
             ("/es/ligas/bundesliga/top-fichajes/", "Bundesliga"),
             ("/es/ligas/ligue-1/top-fichajes/", "Ligue 1"),
+            ("/es/ligas/europa-league/top-fichajes/", "Europa League"),
         ],
     },
     "top_scorers": {
@@ -2858,6 +2867,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/top-scorers/", "Serie A"),
             ("/leagues/bundesliga/top-scorers/", "Bundesliga"),
             ("/leagues/ligue-1/top-scorers/", "Ligue 1"),
+            ("/leagues/europa-league/top-scorers/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/maximos-goleadores/", "Premier League"),
@@ -2867,6 +2877,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/maximos-goleadores/", "Serie A"),
             ("/es/ligas/bundesliga/maximos-goleadores/", "Bundesliga"),
             ("/es/ligas/ligue-1/maximos-goleadores/", "Ligue 1"),
+            ("/es/ligas/europa-league/maximos-goleadores/", "Europa League"),
         ],
     },
     "linem_up": {
@@ -2898,6 +2909,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/transfer-destination/", "Serie A"),
             ("/leagues/bundesliga/transfer-destination/", "Bundesliga"),
             ("/leagues/ligue-1/transfer-destination/", "Ligue 1"),
+            ("/leagues/europa-league/transfer-destination/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/destino-de-fichaje/", "Premier League"),
@@ -2907,6 +2919,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/destino-de-fichaje/", "Serie A"),
             ("/es/ligas/bundesliga/destino-de-fichaje/", "Bundesliga"),
             ("/es/ligas/ligue-1/destino-de-fichaje/", "Ligue 1"),
+            ("/es/ligas/europa-league/destino-de-fichaje/", "Europa League"),
         ],
     },
     "played_with": {
@@ -2918,6 +2931,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/played-with/", "Serie A"),
             ("/leagues/bundesliga/played-with/", "Bundesliga"),
             ("/leagues/ligue-1/played-with/", "Ligue 1"),
+            ("/leagues/europa-league/played-with/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/jugo-con/", "Premier League"),
@@ -2927,6 +2941,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/jugo-con/", "Serie A"),
             ("/es/ligas/bundesliga/jugo-con/", "Bundesliga"),
             ("/es/ligas/ligue-1/jugo-con/", "Ligue 1"),
+            ("/es/ligas/europa-league/jugo-con/", "Europa League"),
         ],
     },
     "teammates": {
@@ -2938,6 +2953,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/teammates/", "Serie A"),
             ("/leagues/bundesliga/teammates/", "Bundesliga"),
             ("/leagues/ligue-1/teammates/", "Ligue 1"),
+            ("/leagues/europa-league/teammates/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/companeros/", "Premier League"),
@@ -2947,6 +2963,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/companeros/", "Serie A"),
             ("/es/ligas/bundesliga/companeros/", "Bundesliga"),
             ("/es/ligas/ligue-1/companeros/", "Ligue 1"),
+            ("/es/ligas/europa-league/companeros/", "Europa League"),
         ],
     },
     "passport_fc": {
@@ -2958,6 +2975,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/passport-fc/", "Serie A"),
             ("/leagues/bundesliga/passport-fc/", "Bundesliga"),
             ("/leagues/ligue-1/passport-fc/", "Ligue 1"),
+            ("/leagues/europa-league/passport-fc/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/pasaporte-fc/", "Premier League"),
@@ -2967,6 +2985,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/pasaporte-fc/", "Serie A"),
             ("/es/ligas/bundesliga/pasaporte-fc/", "Bundesliga"),
             ("/es/ligas/ligue-1/pasaporte-fc/", "Ligue 1"),
+            ("/es/ligas/europa-league/pasaporte-fc/", "Europa League"),
         ],
     },
     "anyone_but": {
@@ -2978,6 +2997,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/anyone-but/", "Serie A"),
             ("/leagues/bundesliga/anyone-but/", "Bundesliga"),
             ("/leagues/ligue-1/anyone-but/", "Ligue 1"),
+            ("/leagues/europa-league/anyone-but/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/cualquiera-menos/", "Premier League"),
@@ -2987,6 +3007,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/cualquiera-menos/", "Serie A"),
             ("/es/ligas/bundesliga/cualquiera-menos/", "Bundesliga"),
             ("/es/ligas/ligue-1/cualquiera-menos/", "Ligue 1"),
+            ("/es/ligas/europa-league/cualquiera-menos/", "Europa League"),
         ],
     },
     "more_or_less": {
@@ -2998,6 +3019,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/serie-a/more-or-less/", "Serie A"),
             ("/leagues/bundesliga/more-or-less/", "Bundesliga"),
             ("/leagues/ligue-1/more-or-less/", "Ligue 1"),
+            ("/leagues/europa-league/more-or-less/", "Europa League"),
         ],
         "es": [
             ("/es/ligas/premier-league/mas-o-menos/", "Premier League"),
@@ -3007,6 +3029,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/serie-a/mas-o-menos/", "Serie A"),
             ("/es/ligas/bundesliga/mas-o-menos/", "Bundesliga"),
             ("/es/ligas/ligue-1/mas-o-menos/", "Ligue 1"),
+            ("/es/ligas/europa-league/mas-o-menos/", "Europa League"),
         ],
     },
 }

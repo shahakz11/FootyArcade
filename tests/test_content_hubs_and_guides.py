@@ -722,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 388 + 2 * len(dated_dirs)
+        expected_total = 410 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -873,7 +873,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertIn("BreadcrumbList", types, f"{rel_path} missing BreadcrumbList JSON-LD")
 
             item_list = next(n for n in ld_nodes if n.get("@type") == "ItemList")
-            self.assertEqual(item_list.get("numberOfItems"), 7)
+            self.assertEqual(item_list.get("numberOfItems"), 8)
             for _en_rel, _es_rel, en_p, es_p, _comp in LEAGUE_HUB_PAIRS:
                 target_href = es_p if lang == "es" else en_p
                 self.assertIn(
@@ -1005,6 +1005,130 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         self.assertEqual(
             total_wrappers, 28, f"Expected 28 league hub table wrappers, verified {total_wrappers}"
+        )
+
+    def test_league_mode_tables_have_accessible_scroll_region_wrappers(self):
+        from scripts import build_league_mode_pages
+
+        # Unit-test the shared helper directly
+        default_wrap = build_league_mode_pages._render_scrollable_table_wrapper(
+            "<table></table>", "quick-facts-heading"
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">',
+            default_wrap,
+        )
+        styled_wrap = build_league_mode_pages._render_scrollable_table_wrapper(
+            "<table></table>",
+            "transfermarkt-records-heading",
+            extra_classes="rounded-xl border border-white/10 bg-black/20 px-3 py-2",
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">',
+            styled_wrap,
+        )
+
+        class _LeagueModeTableParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.headings = {}
+                self._active_heading_id = None
+                self._active_heading_chunks = []
+                self.overflow_wrappers = []
+
+            def handle_starttag(self, tag, attrs):
+                attr_map = dict(attrs)
+                if tag in ("h2", "h3") and attr_map.get("id"):
+                    self._active_heading_id = attr_map["id"]
+                    self._active_heading_chunks = []
+                if tag == "div":
+                    classes = attr_map.get("class", "").split()
+                    if "overflow-x-auto" in classes:
+                        self.overflow_wrappers.append((classes, attr_map))
+
+            def handle_data(self, data):
+                if self._active_heading_id is not None:
+                    self._active_heading_chunks.append(data)
+
+            def handle_endtag(self, tag):
+                if tag in ("h2", "h3") and self._active_heading_id is not None:
+                    text = " ".join("".join(self._active_heading_chunks).split())
+                    self.headings[self._active_heading_id] = text
+                    self._active_heading_id = None
+                    self._active_heading_chunks = []
+
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
+        total_wrappers = 0
+        required_records_classes = {
+            "rounded-xl",
+            "border",
+            "border-white/10",
+            "bg-black/20",
+            "px-3",
+            "py-2",
+        }
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            for lang, rel_url in (("en", entry["en_path"]), ("es", entry["es_path"])):
+                rel_path = f"{rel_url.lstrip('/')}index.html"
+                html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                parser = _LeagueModeTableParser()
+                parser.feed(html)
+
+                self.assertEqual(
+                    len(parser.overflow_wrappers),
+                    2,
+                    f"Expected 2 table scroll wrappers in {rel_path}, found {len(parser.overflow_wrappers)}",
+                )
+
+                seen_labelled_by = set()
+                for classes, attrs in parser.overflow_wrappers:
+                    self.assertIn(
+                        "fa-scroll-region",
+                        classes,
+                        f"{rel_path} wrapper missing fa-scroll-region class",
+                    )
+                    self.assertEqual(
+                        attrs.get("tabindex"), "0", f"{rel_path} wrapper missing tabindex='0'"
+                    )
+                    self.assertEqual(
+                        attrs.get("role"), "region", f"{rel_path} wrapper missing role='region'"
+                    )
+                    labelled_by = attrs.get("aria-labelledby")
+                    self.assertIn(
+                        labelled_by,
+                        {"transfermarkt-records-heading", "quick-facts-heading"},
+                        f"{rel_path} unexpected aria-labelledby={labelled_by!r}",
+                    )
+                    seen_labelled_by.add(labelled_by)
+                    heading_text = parser.headings.get(labelled_by, "")
+                    self.assertTrue(
+                        heading_text,
+                        f"{rel_path} aria-labelledby='{labelled_by}' references missing or empty heading",
+                    )
+                    if labelled_by == "transfermarkt-records-heading":
+                        self.assertTrue(
+                            required_records_classes.issubset(set(classes)),
+                            f"{rel_path} records wrapper missing visual classes: {required_records_classes - set(classes)}",
+                        )
+                    elif labelled_by == "quick-facts-heading":
+                        expected_prefix = "Datos Rápidos" if lang == "es" else "Quick Facts"
+                        self.assertIn(
+                            expected_prefix,
+                            heading_text,
+                            f"{rel_path} ({lang}) quick-facts-heading not localized: {heading_text!r}",
+                        )
+                    total_wrappers += 1
+
+                self.assertEqual(
+                    seen_labelled_by,
+                    {"transfermarkt-records-heading", "quick-facts-heading"},
+                    f"{rel_path} missing expected table wrapper labels: {seen_labelled_by}",
+                )
+
+        self.assertEqual(
+            total_wrappers,
+            376,
+            f"Expected 376 league mode table wrappers across 188 pages, verified {total_wrappers}",
         )
 
     def test_spanish_mundial_grammar_and_laliga_keyword_blending(self):
@@ -1790,7 +1914,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 83)
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 94)
         by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
 
         def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
@@ -2056,8 +2180,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
         ]
         self.assertEqual(
             len(selected),
-            14,
-            "Expected 14 EN/ES pairs (28 pages) for This & That + Player Chain",
+            16,
+            "Expected 16 EN/ES pairs (32 pages) for This & That + Player Chain",
         )
 
         def _extract_main_5grams(html: str) -> set[tuple[str, ...]]:
@@ -2092,7 +2216,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         for (lang, mode_slug), entries in by_lang_mode.items():
             self.assertEqual(
-                len(entries), 7, f"{lang}/{mode_slug} must cover all 7 flagship leagues"
+                len(entries), 8, f"{lang}/{mode_slug} must cover all 8 flagship leagues"
             )
             for i in range(len(entries)):
                 for j in range(i + 1, len(entries)):
@@ -2419,12 +2543,195 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_playwright_league_mode_table_keyboard_scroll(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        handler = functools.partial(_QuietHandler, directory=str(REPO_ROOT))
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        audited_routes = (
+            "/leagues/premier-league/player-chain/",
+            "/es/ligas/premier-league/cadena-de-jugadores/",
+            "/es/ligas/la-liga/cualquiera-menos/",
+        )
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    for theme in ("light", "dark"):
+                        ctx = browser.new_context(
+                            viewport={"width": 320, "height": 568},
+                            service_workers="block",
+                        )
+                        try:
+                            install_external_route_blocker(ctx)
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                                f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: 'default'}}));"
+                                "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_anyone_but_htp_seen', '1');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            records_scrolled = 0
+                            for route in audited_routes:
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}",
+                                    wait_until="domcontentloaded",
+                                )
+                                for sel in ("#close-how-to-play-btn", "#close-how-to-play-btn2"):
+                                    btn = page.locator(sel)
+                                    if btn.count() > 0 and btn.first.is_visible():
+                                        btn.first.click()
+
+                                region_count = page.locator(".fa-scroll-region").count()
+                                self.assertEqual(
+                                    region_count,
+                                    2,
+                                    f"{route} ({theme}) at 320x568 expected 2 .fa-scroll-region elements, found {region_count}",
+                                )
+
+                                # Focus the breadcrumb link immediately above the article and Tab across both regions
+                                last_nav_link = (
+                                    page.locator("article")
+                                    .locator("xpath=preceding-sibling::nav[1]//a")
+                                    .last
+                                )
+                                last_nav_link.focus()
+
+                                reached_ids = set()
+                                for _ in range(60):
+                                    page.keyboard.press("Tab")
+                                    active = page.evaluate(
+                                        """() => {
+                                            const el = document.activeElement;
+                                            if (!el || !el.classList.contains('fa-scroll-region')) return null;
+                                            const style = window.getComputedStyle(el);
+                                            return {
+                                                labelledBy: el.getAttribute('aria-labelledby'),
+                                                role: el.getAttribute('role'),
+                                                focusVisible: el.matches(':focus-visible'),
+                                                outlineStyle: style.outlineStyle,
+                                                outlineWidth: parseFloat(style.outlineWidth) || 0,
+                                                boxShadow: style.boxShadow,
+                                                scrollWidth: el.scrollWidth,
+                                                clientWidth: el.clientWidth,
+                                                scrollLeft: el.scrollLeft,
+                                            };
+                                        }"""
+                                    )
+                                    if not active:
+                                        continue
+                                    lid = active["labelledBy"]
+                                    if lid in reached_ids:
+                                        continue
+                                    reached_ids.add(lid)
+
+                                    self.assertEqual(
+                                        active["role"],
+                                        "region",
+                                        f"{route} ({lid}, {theme}) missing role='region'",
+                                    )
+                                    self.assertTrue(
+                                        active["focusVisible"],
+                                        f"{route} ({lid}, {theme}) did not match :focus-visible on Tab",
+                                    )
+                                    self.assertNotEqual(
+                                        active["outlineStyle"],
+                                        "none",
+                                        f"{route} ({lid}, {theme}) has outline-style: none",
+                                    )
+                                    self.assertGreaterEqual(
+                                        active["outlineWidth"],
+                                        2.0,
+                                        f"{route} ({lid}, {theme}) outline-width < 2px ({active['outlineWidth']})",
+                                    )
+                                    self.assertNotEqual(
+                                        active["boxShadow"],
+                                        "none",
+                                        f"{route} ({lid}, {theme}) missing two-color inner focus ring box-shadow",
+                                    )
+
+                                    if active["scrollWidth"] > active["clientWidth"]:
+                                        before_left = active["scrollLeft"]
+                                        page.keyboard.press("ArrowRight")
+                                        page.wait_for_function(
+                                            "(prev) => document.activeElement && document.activeElement.scrollLeft > prev",
+                                            arg=before_left,
+                                            timeout=2000,
+                                        )
+                                        page.wait_for_timeout(200)
+                                        after_right = page.evaluate(
+                                            "() => document.activeElement.scrollLeft"
+                                        )
+                                        self.assertGreater(
+                                            after_right,
+                                            before_left,
+                                            f"{route} ({lid}, {theme}) failed to scroll right on ArrowRight",
+                                        )
+                                        page.keyboard.press("ArrowLeft")
+                                        page.wait_for_function(
+                                            "(prev) => document.activeElement && document.activeElement.scrollLeft < prev",
+                                            arg=after_right,
+                                            timeout=2000,
+                                        )
+                                        after_left = page.evaluate(
+                                            "() => document.activeElement.scrollLeft"
+                                        )
+                                        self.assertLess(
+                                            after_left,
+                                            after_right,
+                                            f"{route} ({lid}, {theme}) failed to scroll left on ArrowLeft",
+                                        )
+                                        if lid == "transfermarkt-records-heading":
+                                            records_scrolled += 1
+
+                                    if len(reached_ids) == region_count:
+                                        break
+
+                                self.assertEqual(
+                                    reached_ids,
+                                    {"transfermarkt-records-heading", "quick-facts-heading"},
+                                    f"{route} ({theme}) only reached {reached_ids} via Tab",
+                                )
+                                guard.assert_no_errors(f"{route} ({theme}) at 320x568")
+                                guard.clear()
+
+                            self.assertEqual(
+                                records_scrolled,
+                                len(audited_routes),
+                                f"Expected all {len(audited_routes)} records tables to overflow and scroll ({theme}), got {records_scrolled}",
+                            )
+                        finally:
+                            ctx.close()
+                finally:
+                    browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
     def test_curated_24_league_mode_pages_seo_geo_and_static_binding(self):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
+        self.assertNotIn(("europa-league", "linem_up"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]
@@ -2679,7 +2986,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         """All 166 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]

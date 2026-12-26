@@ -67,6 +67,7 @@ const EXPECTED_SHELL_JS_MODULES = [
 const EXPECTED_CRITICAL_CSS_PARTIALS = [
   'tokens-and-base.css',
   'lobby-and-bars.css',
+  'daily-progress.css',
   'feedback-and-focus.css',
   'accessibility-and-reflow.css',
   'theme-overrides.css',
@@ -80,7 +81,7 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'suggestions.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['daily-progress.css', 'lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 

@@ -69,6 +69,7 @@ FLAGSHIP_LEAGUES = (
     "premier-league",
     "la-liga",
     "champions-league",
+    "europa-league",
     "world-cup",
     "serie-a",
     "bundesliga",
@@ -101,6 +102,15 @@ PROMOTED_LEAGUE_MODES = {
         "top_transfers",
         "top_scorers",
         "linem_up",
+        "this_and_that",
+        "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
+    ),
+    "europa-league": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
         "this_and_that",
         "player_chain",
         *WAVE_1_MODES,
@@ -562,6 +572,92 @@ LEAGUE_META = {
                 "entre Inglaterra, España, Italia, Alemania, Francia, Portugal y Países Bajos. "
                 "Usa veteranos europeos que hayan pasado por clubes trampolín como Ajax, Porto o "
                 "Benfica para despejar los primeros pasos y deducir al Jugador Misterioso."
+            ),
+        },
+    },
+    "europa-league": {
+        "name_en": "UEFA Europa League",
+        "name_es": "UEFA Europa League",
+        "short_en": "UEL",
+        "short_es": "Europa League",
+        "prep_es": "de la",
+        "hub_en": "/leagues/europa-league/",
+        "hub_es": "/es/ligas/europa-league/",
+        "award_en": "UEL Top Scorer",
+        "award_es": "Goleador UEL",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
+        "tactics_en": {
+            "club_connect": (
+                "UEFA Europa League Club Connect draws from verified European regulars including "
+                "Sevilla, Villarreal, Roma, Eintracht Frankfurt, Marseille, Athletic Club, Lazio, "
+                "Benfica, Porto, Ajax, Sporting CP, and Bayer Leverkusen. Use Clue #1's Euro fee "
+                "and selling club to pinpoint the country and recruitment tier before risking a life."
+            ),
+            "top_transfers": (
+                "UEFA Europa League Top Transfers compares verified permanent club record signings "
+                "in Transfermarkt Euros (€), excluding loans. Compare smart-recruiting continental "
+                "contenders across Spain, Italy, Germany, France, Portugal, and the Netherlands, "
+                "using signing years to separate closely spaced €20M–€45M arrivals."
+            ),
+            "top_scorers": (
+                "Across 14 verified UEFA Europa League seasons (2012/13–2025/26, 140 verified rows), "
+                "only goals from the group or league phase through the final count. Lock in the "
+                "knockout-stage Golden Boot leaders first, then check club and nationality context "
+                "with your 6 lives to separate tied group-stage finishers."
+            ),
+            "linem_up": (
+                "UEFA Europa League Lin'em Up challenges you to reconstruct six hidden starters "
+                "from verified European knockout nights using formation slots, shirt numbers, and "
+                "nationality flags."
+            ),
+            "this_and_that": (
+                "UEFA Europa League This & That crosses Europa League heavyweights—Sevilla, Roma, "
+                "Villarreal, Eintracht Frankfurt, Benfica, Porto, Ajax, and Marseille—with top "
+                "footballing nations and career milestones. Multi-league European veterans who "
+                "moved across Spain, Italy, England, and Germany unlock tough intersections cleanly."
+            ),
+            "player_chain": (
+                "UEFA Europa League Player Chain links continental careers across Spain, Italy, "
+                "Germany, England, France, Portugal, and the Netherlands. Use Europa League "
+                "stepping-stone clubs like Ajax, Benfica, Porto, Sporting CP, and Sevilla to "
+                "narrow the Mystery Player's era and nationality early."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes de la UEFA Europa League reúne clubes europeos verificados como "
+                "Sevilla, Villarreal, Roma, Eintracht Frankfurt, Marseille, Athletic Club, Lazio, "
+                "Benfica, Oporto, Ajax, Sporting CP y Bayer Leverkusen. Usa el club de origen y el "
+                "coste en euros de la pista #1 para acertar antes de perder tus 3 vidas."
+            ),
+            "top_transfers": (
+                "Top Fichajes de la UEFA Europa League compara los fichajes permanentes más caros "
+                "en euros (€) verificados en Transfermarkt, sin cesiones. Cruza las inversiones "
+                "de clubes de España, Italia, Alemania, Francia, Portugal y Países Bajos usando el "
+                "año de llegada para ordenar operaciones muy igualadas."
+            ),
+            "top_scorers": (
+                "En las 14 temporadas verificadas de la UEFA Europa League (2012/13–2025/26, 140 "
+                "filas verificadas), solo computan los goles desde fase de grupos o fase de liga "
+                "hasta la final. Asegura primero a los grandes goleadores de eliminatorias y usa "
+                "tus 6 vidas para resolver los empates."
+            ),
+            "linem_up": (
+                "Once Inicial de la UEFA Europa League te reta a reconstruir seis titulares "
+                "ocultos de grandes noches europeas combinando formación, dorsal y bandera."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de la UEFA Europa League cruza a grandes clubes del torneo —Sevilla, "
+                "Roma, Villarreal, Eintracht Frankfurt, Benfica, Oporto, Ajax y Marseille— con "
+                "selecciones e hitos de carrera. Piensa en futbolistas que conectaron varias ligas "
+                "europeas para superar las casillas más exigentes."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores de la UEFA Europa League enlaza trayectorias entre España, "
+                "Italia, Alemania, Inglaterra, Francia, Portugal y Países Bajos. Apóyate en clubes "
+                "puente como Ajax, Benfica, Oporto, Sporting CP y Sevilla para acotar rápido al "
+                "Jugador Misterioso."
             ),
         },
     },
@@ -1741,6 +1837,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                         f"Yes—elite transfers between European contenders mean a star can appear on more than one permanent ledger, so always weigh all revealed clues together within your {lives_label}.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "How broad is the European club pool in UEFA Europa League Club Connect?",
+                        f"This continental edition gathers {pack_total} UEFA Europa League regulars across Spain, Italy, Germany, England, France, Portugal, and the Netherlands, including {row0[0]}, {row1[0]}, and {row2[0]}.",
+                    ),
+                    (
+                        "What transfer range appears on Europa League clue boards?",
+                        f"Because the pool blends top-five league contenders with elite talent developers, fees span wide tiers—{row0[0]} runs from {row0[1]} through {row0[2]} ({row0[3]}), while {row_last[0]} reflects a distinct budget profile.",
+                    ),
+                    (
+                        "How do stepping-stone signings expose a Europa League mystery club?",
+                        "When Clue #1 shows a €8M–€20M arrival from a domestic rival or South American feeder club, matching the selling league with the arrival window narrows Europa League regulars like Sevilla, Villarreal, Roma, or Eintracht Frankfurt quickly.",
+                    ),
+                    (
+                        "Can the same footballer appear as a clue for multiple Europa League clubs?",
+                        f"Yes—permanent transfers between European contenders mean a player can appear on more than one club ledger, so weigh every revealed clue together within your {lives_label}.",
+                    ),
+                ],
                 "serie-a": [
                     (
                         "Which Italian clubs are playable in Serie A Club Connect?",
@@ -1852,6 +1966,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     (
                         "How should I adjust strategy when switching from PSG to Benfica or Ajax?",
                         "Check the club's historical fee ceiling before guessing: Portuguese and Dutch Champions League regulars top out near €20M–€35M, unlike €100M+ English, Spanish, or Parisian ledgers.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "How many clubs are covered in UEFA Europa League Top Transfers?",
+                        f"The continental pack spans {pack_total} verified UEFA Europa League clubs across Europe's top divisions, including {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}.",
+                    ),
+                    (
+                        "What is the highest verified signing across Europa League club ledgers?",
+                        f"{top_tr['player_name']} sets the tracked ceiling at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), alongside headline arrivals such as {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "Are loan moves included in UEFA Europa League Top Transfers?",
+                        "No—only verified permanent Transfermarkt fees in Euros (€) count, excluding temporary loans and free transfers across every club ledger.",
+                    ),
+                    (
+                        "How should I adjust strategy between Sevilla, Roma, and Ajax boards?",
+                        "Check each club's historical spending tier first: Portuguese, Dutch, and Spanish UEL specialists cluster heavily around €15M–€35M, making signing-year hints vital for ordering slots #4–#10.",
                     ),
                 ],
                 "world-cup": [
@@ -1985,6 +2117,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                         "A single hat-trick or brace in an open group-stage fixture can launch an Ajax, Porto, or RB Leipzig forward into slots #6–#10 even if their club exits before the quarter-finals.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Which UEFA Europa League campaigns are playable in Top Scorers?",
+                        f"This European pack includes {pack_total} complete UEFA Europa League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, backed by 140 verified Transfermarkt rows.",
+                    ),
+                    (
+                        "Who holds the single-season UEFA Europa League goal record here?",
+                        f"{peak['scorers']} owns the peak campaign with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, while {latest['scorers']} led {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "Do qualifying-round goals count toward Europa League Top Scorers?",
+                        "No—only goals scored from the group stage or league phase through the UEFA Europa League Final count toward each season's verified Top 10 leaderboard.",
+                    ),
+                    (
+                        "How do winter transfers affect Europa League Top Scorers boards?",
+                        "Transfermarkt logs a player under the club where they scored their Europa League tally—such as Bruno Fernandes with Sporting CP in 2019/20—so combine nationality and club clues before risking a life.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Which FIFA World Cup tournaments are covered in World Cup Top Scorers?",
@@ -2116,6 +2266,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                         f"Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like {row_last[0]} plus {row_last[1]} accurately recognize every verified medalist.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "How broad is the European pool in UEFA Europa League This & That?",
+                        f"This continental grid compiles {pack_total} cross-league boards—led by {row0[0]} and {row0[1]} ({row0[2]} qualifying players including {row0[3]})—spanning Europe's top Europa League clubs.",
+                    ),
+                    (
+                        "Do players need to have faced each other in the Europa League to count?",
+                        f"No—any verified senior spell at both listed European clubs since 1990 qualifies. For {row1[0]} and {row1[1]}, {row1[2]} players including {row1[3]} satisfy the intersection.",
+                    ),
+                    (
+                        "Which multi-club veterans unlock the toughest Europa League squares?",
+                        f"Experienced continental travelers who crossed Spain, Italy, England, Germany, and Portugal solve rare pairings like {row2[0]} with {row2[1]} ({row2[3]}) while keeping your {lives_label} safe.",
+                    ),
+                    (
+                        "How are criteria verified across UEFA Europa League This & That?",
+                        f"Playmaker cross-checks Transfermarkt senior appearance and trophy logs (1990–2026) so boards like {row_last[0]} plus {row_last[1]} validate every eligible player accurately.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "What intersections appear in World Cup This & That?",
@@ -2245,6 +2413,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     (
                         "Does every Champions League Player Chain target have verified senior history?",
                         f"Yes—every club node and valid bridge pool is pre-compiled from Transfermarkt senior appearance records updated to June 2026, playable with {lives_label}.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "How big is the UEFA Europa League Player Chain catalog?",
+                        f"Thursday-night knockout specialists anchor {pack_total} career trails—led by {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—tracing badges across Europe's second-tier cup.",
+                    ),
+                    (
+                        "Why do Europa League trails feel different from domestic league packs?",
+                        f"Routes cross Iberian, Italian, German, Dutch, Portuguese, and English dressing rooms, rewarding recall of journeymen and loan spells like {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "How do Sevilla, Ajax, Benfica, and Porto stops help crack a board?",
+                        f"Spotting a classic talent-factory badge beside a major-league powerhouse lets you combine that link with the nationality reveal to pinpoint stars such as {row_last[0]} ({row_last[1]}).",
+                    ),
+                    (
+                        "Are all club hops and bridge candidates checked against official logs?",
+                        f"Every step and accepted bridge footballer comes directly from audited senior appearance archives through June 2026, with {lives_label} per puzzle.",
                     ),
                 ],
                 "world-cup": [
@@ -2510,6 +2696,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     f"Sí: las estrellas que cambiaron entre potencias europeas figuran en varios historiales definitivos, por lo que conviene leer todas las cartas abiertas dentro de tus {lives_label}.",
                 ),
             ],
+            "europa-league": [
+                (
+                    "¿Qué alcance europeo tiene Conexión de Clubes de la UEFA Europa League?",
+                    f"Este paquete continental reúne {pack_total} habituales de la UEFA Europa League repartidos por España, Italia, Alemania, Inglaterra, Francia, Portugal y Países Bajos, incluidos {row0[0]}, {row1[0]} y {row2[0]}.",
+                ),
+                (
+                    "¿Qué rango de traspasos aparece en los tableros de Europa League?",
+                    f"Al combinar clubes de grandes ligas con especialistas en detección de talento, el abanico es amplio: {row0[0]} abarca desde {row0[1]} hasta {row0[2]} ({row0[3]}), mientras {row_last[0]} marca otro perfil económico.",
+                ),
+                (
+                    "¿Cómo ayudan los fichajes puente a descubrir un club de Europa League?",
+                    "Cuando la pista #1 muestra una llegada de €8M a €20M desde un rival doméstico o un club exportador, cruzar la liga de origen con el año acota rápido entre Sevilla, Villarreal, Roma o Eintracht Frankfurt.",
+                ),
+                (
+                    "¿Puede repetirse un futbolista como pista en varios clubes de Europa League?",
+                    f"Sí: los traspasos definitivos entre aspirantes europeos hacen que un mismo jugador figure en varios historiales, así que combina todas las pistas antes de agotar tus {lives_label}.",
+                ),
+            ],
             "serie-a": [
                 (
                     "¿Qué equipos italianos forman parte de Conexión de Clubes de la Serie A?",
@@ -2621,6 +2825,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 (
                     "¿Qué cambia al pasar del PSG o Real Madrid a Benfica o Ajax?",
                     "Ajusta el rango de precio al club: los equipos portugueses y neerlandeses fijan sus récords cerca de €20M–€35M, muy lejos de los €100M+ ingleses o españoles.",
+                ),
+            ],
+            "europa-league": [
+                (
+                    "¿Cuántos clubes europeos reúne Top Fichajes de la UEFA Europa League?",
+                    f"El paquete continental incluye {pack_total} clubes verificados de la UEFA Europa League de las grandes ligas europeas, encabezados por {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}.",
+                ),
+                (
+                    "¿Qué operación lidera los fichajes rastreados en la Europa League?",
+                    f"{top_tr['player_name']} marca el techo rastreado con {top_tr['fee_str']} rumbo a {top_tr['to_club']} ({top_tr['year']}), junto a fichajes destacados como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Se incluyen cesiones en Top Fichajes de la UEFA Europa League?",
+                    "No: solo computan traspasos definitivos verificados en euros (€) según Transfermarkt, excluyendo cesiones temporales y agentes libres.",
+                ),
+                (
+                    "¿Cómo ajustar tu estrategia entre Sevilla, Roma y Ajax?",
+                    "Observa el techo inversor de cada entidad: muchos clubes especialistas de Europa League concentran su top 10 entre €15M y €35M, por lo que el año del fichaje resulta decisivo.",
                 ),
             ],
             "world-cup": [
@@ -2754,6 +2976,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     "Un triplete o doblete en fase de grupos impulsa a atacantes de Ajax, Oporto o Leipzig hacia las casillas #6 a #10 aunque su equipo no llegue a cuartos.",
                 ),
             ],
+            "europa-league": [
+                (
+                    "¿Qué ediciones cubre Máximos Goleadores de la UEFA Europa League?",
+                    f"El paquete europeo reúne {pack_total} campañas completas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, respaldadas por 140 filas verificadas de Transfermarkt.",
+                ),
+                (
+                    "¿Quién posee el récord goleador de una temporada en la Europa League?",
+                    f"{peak['scorers']} lidera el archivo con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, mientras {latest['scorers']} encabezó {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Cuentan las rondas previas en Máximos Goleadores de la Europa League?",
+                    "No: solo computan los goles anotados desde la fase de grupos o fase de liga hasta la final de la UEFA Europa League.",
+                ),
+                (
+                    "¿Cómo influyen los fichajes de invierno en los tableros de Europa League?",
+                    "Transfermarkt asocia al jugador con el club donde firmó sus goles europeos —como Bruno Fernandes en el Sporting CP en 2019/20—, así que cruza bandera y club antes de arriesgar vidas.",
+                ),
+            ],
             "world-cup": [
                 (
                     "¿Qué Copas del Mundo incluye Máximos Goleadores del Mundial?",
@@ -2885,6 +3125,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     f"Sí: Esto y Aquello admite revisión VAR en vivo si crees que un futbolista verificado cumple ambas condiciones antes de agotar tus {lives_label}.",
                 ),
             ],
+            "europa-league": [
+                (
+                    "¿Cuántas combinaciones ofrece Esto y Aquello de la UEFA Europa League?",
+                    f"El archivo continental suma {pack_total} retos verificados —encabezados por {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— centrados en clubes de Europa League.",
+                ),
+                (
+                    "¿Los jugadores deben haber jugado la Europa League juntos para ser válidos?",
+                    "No: basta con haber disputado partidos oficiales sénior en ambos clubes europeos desde 1990 según los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Qué perfil de futbolista desbloquea más rápido los cruces de Europa League?",
+                    "Los veteranos que recorrieron España, Italia, Inglaterra, Alemania y Portugal resuelven con facilidad emparejamientos exigentes sin gastar pistas.",
+                ),
+                (
+                    "¿Se puede usar Revisar VAR en Esto y Aquello de la Europa League?",
+                    f"Sí: puedes lanzar una apelación VAR en directo si consideras que un futbolista verificado cumple ambos criterios dentro de tus {lives_label}.",
+                ),
+            ],
             "world-cup": [
                 (
                     "¿Cuántos retos internacionales tiene Esto y Aquello del Mundial?",
@@ -3014,6 +3272,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 (
                     "¿Se valida la cadena con datos oficiales de carreras de clubes?",
                     "Sí: todos los clubes en secuencia provienen de registros sénior verificados de Transfermarkt, evitando ambigüedades con categorías formativas.",
+                ),
+            ],
+            "europa-league": [
+                (
+                    "¿Qué extensión tiene el repertorio de rutas en la Europa League?",
+                    f"Los especialistas de los jueves protagonizan {pack_total} recorridos de club a club —encabezados por {row0[0]} ({row0[2]} camisetas, {row0[3]}) y {row1[0]} ({row1[2]} camisetas)— a lo largo del segundo certamen UEFA.",
+                ),
+                (
+                    "¿Por qué exigen tanta memoria europea estas escalas consecutivas?",
+                    "Los pasos saltan entre vestuarios ibéricos, italianos, germanos, británicos, franceses, lusos y neerlandeses, recompensando a quienes recuerdan cesiones y fichajes puente.",
+                ),
+                (
+                    "¿Cómo aprovechar pistas de Sevilla, Ajax, Benfica u Oporto sin perder vidas?",
+                    f"Al detectar un club trampolín junto a una potencia de gran liga, asegurar un futbolista enlace revela la nacionalidad y cuida tus {lives_label} para el remate final.",
+                ),
+                (
+                    "¿Están auditados todos los traspasos y futbolistas puente del tablero?",
+                    "Cada escudo de la secuencia y cada puente aceptado surge directamente de registros sénior contrastados hasta junio de 2026.",
                 ),
             ],
             "world-cup": [
@@ -3289,6 +3565,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Consulta el año de llegada o el desembolso en euros para cerrar los puestos bajos y enlazar más tableros continentales.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Identifica al club de Europa League",
+                        f"Comprueba qué club habitual de la UEFA Europa League preside el tablero entre los {pack_total} {unit} verificados.",
+                    ),
+                    (
+                        "Completa el top 10 de fichajes",
+                        f"Elige traspasos permanentes en el buscador para cubrir los diez escalones cuidando tus {lives_label}.",
+                    ),
+                    (
+                        "Aprovecha pistas de año e importe",
+                        "Destapa la temporada de llegada o la cifra en euros para resolver los últimos puestos y seguir avanzando.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Detecta la selección mundialista activa",
@@ -3389,6 +3679,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Aprovecha la pista de país o partidos jugados en los empates del tramo bajo y recorre las ediciones europeas.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Sitúa la edición de Europa League",
+                        f"Comprueba qué temporada de la UEFA Europa League ({era}) se disputa entre las {pack_total} {unit} verificadas.",
+                    ),
+                    (
+                        "Acierta a los diez máximos goleadores",
+                        f"Introduce goleadores de fase de grupos y eliminatorias en el buscador manteniendo a salvo tus {lives_label}.",
+                    ),
+                    (
+                        "Desbloquea bandera o partidos jugados",
+                        "Usa pistas de nacionalidad y apariciones para desempatar los puestos bajos y completar las 14 campañas.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Verifica el Mundial en pantalla",
@@ -3487,6 +3791,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Cruza las cinco compras progresivas",
                         "Cada nueva pista desvela un traspaso de mayor calibre UEFA hasta llegar al récord del club comprador.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Analiza la primera pista de traspaso",
+                        f"Estudia el importe en euros y el año del jugador inicial dentro de los {pack_total} {unit} de la Europa League.",
+                    ),
+                    (
+                        "Adivina el club comprador europeo",
+                        f"Elige el club de Europa League que reunió a esos fichajes permanentes sin agotar tus {lives_label}.",
+                    ),
+                    (
+                        "Sigue la escalada de cinco pistas",
+                        "Cada tarjeta revela una compra más cara hasta el fichaje récord del club misterioso.",
                     ),
                 ],
                 "serie-a": [
@@ -3675,6 +3993,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Recurrir a la demarcación o a Revisar VAR resuelve cruces exigentes a lo largo del archivo continental.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Examina los dos criterios europeos",
+                        f"Revisa los clubes o selecciones exigidos en esta cuadrícula entre los {pack_total} {unit} de la Europa League.",
+                    ),
+                    (
+                        "Conecta trayectorias continentales",
+                        f"Selecciona en el buscador un futbolista que cumpla ambas condiciones disponiendo de {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas o Revisar VAR",
+                        "Apóyate en la pista de posición o en Revisar VAR para validar cruces complejos del archivo europeo.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Detecta las dos condiciones mundialistas",
@@ -3773,6 +4105,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Cierra la cadena europea al instante",
                         "Lanza tu apuesta por el Jugador Misterioso cuando el perfil UEFA quede claro para avanzar por el paquete.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Estudia los clubes iniciales",
+                        f"Revisa los clubes de Europa League revelados al inicio de estas {pack_total} {unit} verificadas.",
+                    ),
+                    (
+                        "Abre pistas con futbolistas puente",
+                        f"Nombra jugadores que hayan vestido todas las camisetas activas conservando tus {lives_label}.",
+                    ),
+                    (
+                        "Resuelve al Jugador Misterioso",
+                        "Envía tu respuesta final en cuanto la secuencia de clubes europeos apunte a una sola carrera.",
                     ),
                 ],
                 "world-cup": [
@@ -3884,6 +4230,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Reveal the arrival year or exact Euro fee when stuck on lower ranks and move smoothly across Europe's elite boards.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Identify the Europa League Club",
+                        f"Check which UEFA Europa League club headlines this 10-man transfer board across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Name Ten Permanent Signings",
+                        f"Select verified Euro-fee arrivals from autocomplete and complete all ten ranks with {lives_label}.",
+                    ),
+                    (
+                        "Use Year and Fee Clues",
+                        "Reveal the signing year or exact Euro fee on tricky lower slots to sweep the Europa League archive.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Check the Featured World Cup Nation",
@@ -3984,6 +4344,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Use nationality and match-count clues to separate tied European scorers and sweep the continental archive.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Check the Europa League Season",
+                        f"See which UEFA Europa League campaign ({era}) is live across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Name Ten Continental Scorers",
+                        f"Pick group-stage and knockout marksmen from the search box while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Reveal Flag or Appearance Clues",
+                        "Use nationality and match-count hints to separate tied scorers across all 14 verified campaigns.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Check the World Cup Edition",
@@ -4082,6 +4456,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Trace the Five-Signing Escalation",
                         "Each extra clue jumps to a bigger UEFA-era purchase by the same club until the club identity clicks.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Read the Opening Transfer Clue",
+                        f"Inspect the first player's Euro fee and arrival window across {pack_total} {unit} of Europa League clubs.",
+                    ),
+                    (
+                        "Name the Shared Buying Club",
+                        f"Identify the Europa League club that signed all revealed players before exhausting your {lives_label}.",
+                    ),
+                    (
+                        "Follow the Five-Clue Ladder",
+                        "Each revealed card climbs to a higher-fee permanent signing by the same European club.",
                     ),
                 ],
                 "serie-a": [
@@ -4270,6 +4658,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Use position hints or Check VAR on rare continental overlaps to conquer the Champions League grid.",
                     ),
                 ],
+                "europa-league": [
+                    (
+                        "Inspect Both European Criteria",
+                        f"Read both active Europa League conditions drawn from {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Pick a Matching Player",
+                        f"Enter a player whose career satisfies both criteria using autocomplete within your {lives_label}.",
+                    ),
+                    (
+                        "Use Hints or Check VAR",
+                        "Reveal position clues or run Check VAR on rare cross-league intersections across the pack.",
+                    ),
+                ],
                 "world-cup": [
                     (
                         "Review Both World Cup Conditions",
@@ -4368,6 +4770,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Crack the Continental Mystery Player",
                         "Submit the Mystery Player as soon as the UEFA club sequence narrows down to one career.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Inspect the Europa League Trail",
+                        f"Study the revealed Europa League clubs in this sequence across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Unlock Clues via Bridge Picks",
+                        f"Name players who wore every active shirt to reveal nationality and role hints inside {lives_label}.",
+                    ),
+                    (
+                        "Solve the Mystery Player",
+                        "Submit the Mystery Player as soon as the European club chain narrows to a single career.",
                     ),
                 ],
                 "world-cup": [
@@ -4628,6 +5044,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Datos Históricos del Mercado Inglés",
                 "la-liga": "Hitos Verificados de Traspasos en LaLiga",
                 "champions-league": "Cifras Clave del Mercado de Champions",
+                "europa-league": "Cifras Clave del Mercado de Europa League",
                 "world-cup": "Récords Verificados por Selección Mundialista",
                 "serie-a": "Referencias Históricas del Mercado del Calcio",
                 "bundesliga": "Marcas Verificadas de Fichajes en Alemania",
@@ -4637,6 +5054,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Cima financiera en Inglaterra",
                 "la-liga": "Techo histórico en España",
                 "champions-league": "Operaciones cumbre en Europa",
+                "europa-league": "Fichajes techo en Europa League",
                 "world-cup": "Picos mundialistas por país",
                 "serie-a": "Máximas inversiones del Calcio",
                 "bundesliga": "Fichajes cumbre en Alemania",
@@ -4646,6 +5064,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Barrera #10 inglesa",
                 "la-liga": "Corte #10 ibérico",
                 "champions-league": "Umbral #10 europeo",
+                "europa-league": "Corte #10 en Europa League",
                 "world-cup": "Listón #10 internacional",
                 "serie-a": "Filtro #10 italiano",
                 "bundesliga": "Exigencia #10 germana",
@@ -4692,6 +5111,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Verified Premier League Transfer Milestones",
                 "la-liga": "La Liga Transfer Archive Highlights",
                 "champions-league": "Champions League Market Benchmarks",
+                "europa-league": "UEFA Europa League Market Benchmarks",
                 "world-cup": "World Cup Nation Transfer Landmarks",
                 "serie-a": "Serie A Historic Transfer Benchmarks",
                 "bundesliga": "Bundesliga Verified Signing Milestones",
@@ -4796,6 +5216,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Datos Verificados del Archivo Goleador Inglés",
                 "la-liga": "Hitos Goleadores Verificados de LaLiga",
                 "champions-league": "Cifras Goleadoras de la Champions League",
+                "europa-league": "Cifras Goleadoras de la UEFA Europa League",
                 "world-cup": "Claves Históricas de la Bota de Oro Mundialista",
                 "serie-a": "Referencias del Capocannoniere en la Serie A",
                 "bundesliga": "Registros de la Torjägerkanone Alemana",
@@ -4833,6 +5254,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Verified Premier League Golden Boot Benchmarks",
                 "la-liga": "La Liga Pichichi Archive Highlights",
                 "champions-league": "Champions League Scoring Milestones",
+                "europa-league": "UEFA Europa League Scoring Milestones",
                 "world-cup": "World Cup Golden Boot Archive Notes",
                 "serie-a": "Serie A Capocannoniere Benchmarks",
                 "bundesliga": "Bundesliga Torjägerkanone Highlights",
@@ -4922,6 +5344,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Claves Verificadas de Clubes de Premier League",
                 "la-liga": "Patrones de Mercado en Conexión de LaLiga",
                 "champions-league": "Radiografía de Clubes de Champions League",
+                "europa-league": "Radiografía de Clubes de Europa League",
                 "serie-a": "Referencias de Fichajes en Conexión del Calcio",
                 "bundesliga": "Datos de Traspasos en Clubes de Bundesliga",
                 "ligue-1": "Tendencias de Fichajes en Clubes de Ligue 1",
@@ -4960,6 +5383,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Premier League Club Connect Benchmarks",
                 "la-liga": "La Liga Club Connect Market Notes",
                 "champions-league": "Champions League Club Connect Highlights",
+                "europa-league": "UEFA Europa League Club Connect Highlights",
                 "serie-a": "Serie A Club Connect Transfer Notes",
                 "bundesliga": "Bundesliga Club Connect Benchmarks",
                 "ligue-1": "Ligue 1 Club Connect Archive Notes",
@@ -5031,6 +5455,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Datos Verificados de Cruces en Premier League",
                 "la-liga": "Referencias Verificadas de Esto y Aquello en LaLiga",
                 "champions-league": "Cruces Históricos de Champions League",
+                "europa-league": "Cruces Históricos de Europa League",
                 "world-cup": "Intersecciones Verificadas de Copa del Mundo",
                 "serie-a": "Datos de Cuadrículas Verificadas de Serie A",
                 "bundesliga": "Cruces Destacados del Archivo de Bundesliga",
@@ -5065,6 +5490,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Premier League Grid Overlap Highlights",
                 "la-liga": "La Liga This & That Verified Benchmarks",
                 "champions-league": "Champions League Grid Intersection Notes",
+                "europa-league": "UEFA Europa League Grid Intersection Notes",
                 "world-cup": "World Cup This & That Archive Highlights",
                 "serie-a": "Serie A Verified Grid Overlap Notes",
                 "bundesliga": "Bundesliga This & That Benchmarks",
@@ -5133,6 +5559,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Datos Verificados de Cadenas en Premier League",
                 "la-liga": "Trayectorias Clave de Cadena de Jugadores en LaLiga",
                 "champions-league": "Rutas Verificadas de Champions League",
+                "europa-league": "Rutas Verificadas de Europa League",
                 "world-cup": "Cadenas Internacionales del Archivo Mundialista",
                 "serie-a": "Trayectorias Verificadas del Calcio",
                 "bundesliga": "Rutas de Clubes Verificadas en Bundesliga",
@@ -5161,6 +5588,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 "premier-league": "Premier League Career Chain Highlights",
                 "la-liga": "La Liga Player Chain Archive Notes",
                 "champions-league": "Champions League Career Trail Benchmarks",
+                "europa-league": "UEFA Europa League Career Trail Benchmarks",
                 "world-cup": "World Cup Player Chain Highlights",
                 "serie-a": "Serie A Verified Career Chain Notes",
                 "bundesliga": "Bundesliga Player Chain Benchmarks",
@@ -5390,6 +5818,15 @@ def _render_editorial_article(
                 f"el traspaso de <strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
                 f"{html_lib.escape(top_tr['to_club'])}) y <strong>{linem_count} noches europeas</strong> como {html_lib.escape(sample_match)}."
             ),
+            "europa-league": (
+                f"En los jueves europeos, <strong>{html_lib.escape(mname)} de la UEFA Europa League</strong> "
+                f"reúne <strong>{pack_total} {html_lib.escape(unit)}</strong> respaldados por Transfermarkt (junio 2026). "
+                f"El archivo continental destaca a <strong>{html_lib.escape(peak['scorers'])}</strong> "
+                f"(<strong>{peak['goals']} goles</strong> con {html_lib.escape(peak['clubs'])} en {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> en {html_lib.escape(latest['season'])} "
+                f"(<strong>{latest['goals']} tantos</strong>) y el fichaje de <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+                f"({html_lib.escape(top_tr['fee_str'])}, {html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
             "world-cup": (
                 f"La edición internacional de <strong>{html_lib.escape(mname)} del Mundial</strong> "
                 f"concentra <strong>{pack_total} {html_lib.escape(unit)}</strong> verificados en Transfermarkt. "
@@ -5476,6 +5913,15 @@ def _render_editorial_article(
                 f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
                 f"{html_lib.escape(top_tr['to_club'])}), and <strong>{linem_count} European nights</strong> including {html_lib.escape(sample_match)}."
             ),
+            "europa-league": (
+                f"On European Thursday nights, <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> packs "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> drawn from verified Transfermarkt archives (June 2026). "
+                f"Continental benchmarks feature <strong>{html_lib.escape(peak['scorers'])}</strong> "
+                f"(<strong>{peak['goals']} goals</strong> for {html_lib.escape(peak['clubs'])} in {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> topping {html_lib.escape(latest['season'])} "
+                f"({latest['goals']} goals), and <strong>{html_lib.escape(top_tr['player_name'])}</strong> at "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
             "world-cup": (
                 f"International football's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> pack "
                 f"gathers <strong>{pack_total} {html_lib.escape(unit)}</strong> from Transfermarkt records. "
@@ -5555,12 +6001,7 @@ def _render_editorial_article(
             + "\n".join(cells)
             + "\n                            </tr>"
         )
-    record_table_html = (
-        '                <div class="space-y-2.5 pt-1">\n'
-        '                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
-        f"                        {html_lib.escape(table_title)}\n"
-        "                    </h3>\n"
-        '                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">\n'
+    record_table_inner = (
         '                        <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">\n'
         '                            <thead class="border-b border-white/10">\n'
         "                                <tr>\n"
@@ -5570,8 +6011,20 @@ def _render_editorial_article(
         '                            <tbody class="divide-y divide-white/5">\n'
         + "\n".join(tbody_rows)
         + "\n                            </tbody>\n"
-        "                        </table>\n"
-        "                    </div>\n"
+        "                        </table>"
+    )
+    record_table_wrapper = _render_scrollable_table_wrapper(
+        record_table_inner,
+        "transfermarkt-records-heading",
+        extra_classes="rounded-xl border border-white/10 bg-black/20 px-3 py-2",
+        indent="                    ",
+    )
+    record_table_html = (
+        '                <div class="space-y-2.5 pt-1">\n'
+        '                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
+        f"                        {html_lib.escape(table_title)}\n"
+        "                    </h3>\n"
+        f"{record_table_wrapper}\n"
         "                </div>\n"
     )
 
@@ -5647,6 +6100,21 @@ def _render_editorial_article(
     )
 
 
+def _render_scrollable_table_wrapper(
+    table_html, heading_id, extra_classes="", indent="                "
+):
+    """Wrap a data table in a keyboard-focusable accessible scroll region (WCAG 2.2 SC 2.1.1 / SC 2.4.7)."""
+    classes = "overflow-x-auto fa-scroll-region"
+    if extra_classes:
+        classes = f"{classes} {extra_classes}"
+    escaped_id = html_lib.escape(str(heading_id), quote=True)
+    return (
+        f'{indent}<div class="{classes}" tabindex="0" role="region" aria-labelledby="{escaped_id}">\n'
+        f"{table_html}\n"
+        f"{indent}</div>"
+    )
+
+
 def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
@@ -5704,18 +6172,25 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
         for q, a in faqs
     )
 
+    quick_facts_table_html = (
+        '                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">\n'
+        '                        <tbody class="divide-y divide-white/5">\n'
+        f"{rows_html}\n"
+        "                        </tbody>\n"
+        "                    </table>"
+    )
+    quick_facts_wrapper_html = _render_scrollable_table_wrapper(
+        quick_facts_table_html,
+        "quick-facts-heading",
+        indent="                ",
+    )
+
     return f"""<!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     {html_lib.escape(qf_heading)}
                 </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-{rows_html}
-                        </tbody>
-                    </table>
-                </div>
+{quick_facts_wrapper_html}
             </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">

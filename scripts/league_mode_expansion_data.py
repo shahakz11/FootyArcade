@@ -335,6 +335,47 @@ EXPANSION_TACTICS_EN: dict[str, dict[str, str]] = {
             "playmaker does not catch you off guard."
         ),
     },
+    "europa-league": {
+        "transfer_destination": (
+            "UEFA Europa League career timelines connect Europe's sharpest recruiting clubs—Sevilla, "
+            "Villarreal, Eintracht Frankfurt, Roma, Benfica, Porto, Ajax, and Sporting CP—with top-five "
+            "league heavyweights. Read each reverse-order Euro fee and selling club to narrow the "
+            "featured player before burning a life."
+        ),
+        "played_with": (
+            "UEFA Europa League Played With clues unite domestic teammates with deep Thursday-night "
+            "knockout squads across Spain, Italy, Germany, England, France, Portugal, and the Netherlands. "
+            "When two teammates never shared a domestic division, check their overlapping Europa League "
+            "or continental club spells."
+        ),
+        "teammates": (
+            "Europa League Teammates ladders pull ten verified partners from a star's continental club "
+            "career. Knock out the obvious knockout-stage starters from Sevilla, Roma, Villarreal, "
+            "Marseille, or Leverkusen first, then use market-value and nationality clues for the lower rungs."
+        ),
+        "passport_fc": (
+            "UEFA Europa League Passport FC spans Europe's most cosmopolitan squads—from Sevilla, "
+            "Roma, and Eintracht Frankfurt to Ajax, Benfica, Porto, and Sporting CP. Climbing from "
+            "Tier 1 common nations to Tier 4 unicorns rewards knowing which rare African, Nordic, "
+            "Balkan, or South American internationals logged senior minutes since 1990. Portuguese "
+            "and Dutch contenders host deep global pipelines, while Spanish and German UEL regulars "
+            "often yield one-player unicorns from Asia, North America, or Eastern Europe. Always verify "
+            "a player's primary Transfermarkt FIFA flag before committing on Tier 4."
+        ),
+        "anyone_but": (
+            "UEFA Europa League exclusion boards ban one headline continental star per puzzle across "
+            "three Transfermarkt prompts mixing club pairs and market-value thresholds. Multi-league "
+            "veterans who represented Sevilla, Roma, Lazio, Marseille, Villarreal, and Porto unlock "
+            "clean answers without tripping the excluded trap. Look past the biggest striker to the "
+            "dependable midfielders, centre-backs, and full-backs from 2012–2026 knockout runs."
+        ),
+        "more_or_less": (
+            "UEFA Europa League More or Less compares verified Transfermarkt career totals across "
+            "continental workhorses and prolific forwards. Watch carefully when the active metric "
+            "switches between appearances, goals, assists, and cards so a veteran defender or creator "
+            "does not break your 10-round chain."
+        ),
+    },
     "world-cup": {
         "transfer_destination": (
             "World Cup Transfer Destination traces the paid club moves of international tournament "
@@ -645,6 +686,54 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
             "Más o Menos de la Champions compara récords verificados de Transfermarkt entre "
             "leyendas de más de 600 partidos y estrellas modernas. Revisa siempre si la métrica "
             "activa mide goles, asistencias, tarjetas o apariciones antes de responder."
+        ),
+    },
+    "europa-league": {
+        "transfer_destination": (
+            "Destino de Fichaje de la UEFA Europa League conecta a grandes clubes vendedores y "
+            "compradores europeos —Sevilla, Villarreal, Eintracht Frankfurt, Roma, Benfica, Oporto, "
+            "Ajax y Sporting CP— con las cinco grandes ligas. Cada año e importe en euros delimita "
+            "de inmediato al futbolista. Fíjate en los trampolines de julio y agosto tras las finales "
+            "de Gdansk, Sevilla, Budapest, Dublín y Bilbao, cuando atacantes y carrileros de torneos "
+            "de jueves dan el salto a proyectos de Champions por cifras entre 20 y 60 millones."
+        ),
+        "played_with": (
+            "Jugó Con de la UEFA Europa League une compañeros de liga doméstica con sociedades de "
+            "eliminatorias europeas entre España, Italia, Alemania, Inglaterra, Francia, Portugal y "
+            "Países Bajos. Si dos pistas no coinciden en liga local, busca el vestuario compartido en "
+            "Europa. Los ciclos ganadores de Unai Emery, José Luis Mendilibar, Oliver Glasner y Gian "
+            "Piero Gasperini mezclan veteranos sudamericanos con canteranos ibéricos y centrales "
+            "balcánicos que raramente se cruzan en otra competición."
+        ),
+        "teammates": (
+            "Compañeros de la UEFA Europa League reúne diez socios verificados de figuras que "
+            "brillaron en torneos continentales. Resuelve primero a los titulares más reconocibles de "
+            "Sevilla, Roma, Villarreal o Leverkusen y apóyate en banderas y valor pico para el resto. "
+            "Recordar las rotaciones de jueves —porteros de copa, extremos revulsivos y laterales "
+            "llegadores en eliminatorias a doble partido— te permite completar la décima casilla sin "
+            "agotar pistas."
+        ),
+        "passport_fc": (
+            "Pasaporte FC de la UEFA Europa League recorre plantillas muy internacionales como Sevilla, "
+            "Roma, Eintracht Frankfurt, Ajax, Benfica, Oporto y Sporting CP. Superar el salto hacia "
+            "El Unicornio exige recordar internacionales poco habituales de África, los Balcanes, "
+            "Sudamérica o el norte de Europa desde 1990. Verifica siempre la bandera FIFA principal "
+            "en Transfermarkt antes de arriesgar vidas en el Nivel 4."
+        ),
+        "anyone_but": (
+            "Cualquiera Menos de la UEFA Europa League veta a una estrella continental por tablero "
+            "mientras exige cruces de clubes y umbrales de valor en Transfermarkt. Los veteranos que "
+            "pasaron por Sevilla, Roma, Lazio, Marsella, Villarreal u Oporto ofrecen respuestas seguras "
+            "sin caer en la trampa del jugador excluido. Mira más allá del goleador principal hacia "
+            "mediocentros y defensas clave de las eliminatorias 2012–2026."
+        ),
+        "more_or_less": (
+            "Más o Menos de la UEFA Europa League compara totales verificados de carrera en "
+            "Transfermarkt entre veteranos europeos y delanteros en racha. Presta atención al cambio "
+            "entre partidos, goles, asistencias y tarjetas para completar las 10 rondas. Los "
+            "especialistas del segundo torneo UEFA acumulan trayectorias largas en Portugal, Bélgica, "
+            "Países Bajos y España que a menudo superan en encuentros oficiales a estrellas más "
+            "mediáticas con menos temporadas en la élite."
         ),
     },
     "world-cup": {
@@ -1153,6 +1242,11 @@ _LEAGUE_FLAVOR_EN = {
         "continental giants across top-five leagues",
         "cross-border European knockout transfers and appearances",
     ),
+    "europa-league": (
+        "Europe's UEFA Europa League",
+        "continental contenders like Sevilla, Villarreal, Roma, Frankfurt, Benfica, and Ajax",
+        "Thursday-night European knockout transfers and appearances",
+    ),
     "world-cup": (
         "FIFA World Cup history",
         "national-team stars across every confederation",
@@ -1190,6 +1284,11 @@ _LEAGUE_FLAVOR_ES = {
         "la UEFA Champions League",
         "gigantes continentales de las cinco grandes ligas",
         "cruces europeos entre fases de grupos y eliminatorias",
+    ),
+    "europa-league": (
+        "el torneo continental de los jueves",
+        "clubes históricos del segundo torneo UEFA como Sevilla, Villarreal, Roma, Eintracht, Benfica y Ajax",
+        "noches eliminatorias, fichajes puentes y campañas europeas",
     ),
     "world-cup": (
         "la historia de la Copa del Mundo",
@@ -1235,6 +1334,13 @@ _LEAGUE_VOICE_EN = {
         "var_note": "real-time Check VAR review backs every continental knockout record",
         "data_note": "official UEFA Champions League and European club datasets through 2026",
         "window_tip": "Anchor on cross-border UCL knockout runs from 2010 onward",
+    },
+    "europa-league": {
+        "free_tag": "instantly in your browser with zero account required",
+        "streak_note": "isolated in its own Europa League storage bucket apart from global daily stats",
+        "var_note": "live Check VAR review verifies every UEFA Europa League club and scorer record",
+        "data_note": "verified UEFA Europa League and European club Transfermarkt datasets through 2026",
+        "window_tip": "Anchor on Sevilla, Villarreal, Roma, and Frankfurt knockout cycles from 2012 onward",
     },
     "world-cup": {
         "free_tag": "instantly on phone or laptop with no sign-up barrier",
@@ -1287,6 +1393,13 @@ _LEAGUE_VOICE_ES = {
         "var_note": "Revisar VAR respalda cada eliminatoria continental en directo",
         "data_note": "bases europeas de la UEFA Champions League en Transfermarkt 2026",
         "window_tip": "Ubica las grandes eliminatorias europeas desde 2010 en adelante",
+    },
+    "europa-league": {
+        "free_tag": "al instante desde el navegador, totalmente abierto y sin registro",
+        "streak_note": "almacenado por separado en el casillero europeo sin tocar tu racha global",
+        "var_note": "el botón de VAR audita en vivo plantillas, cruces y artilleros de cada edición",
+        "data_note": "registros contrastados del certamen continental UEFA hasta 2026",
+        "window_tip": "Sitúa las campañas triunfales de Sevilla, Villarreal, Roma y Eintracht desde 2012",
     },
     "world-cup": {
         "free_tag": "sin barreras de registro en cualquier pantalla",

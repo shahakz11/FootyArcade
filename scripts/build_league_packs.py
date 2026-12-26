@@ -485,6 +485,7 @@ _LEAGUE_SLUG_TO_MEMBERSHIP_COMP: dict[str, str] = {
     "serie-a": "IT1",
     "ligue-1": "FR1",
     "champions-league": "CL",
+    "europa-league": "EL",
 }
 
 
@@ -596,7 +597,11 @@ def _build_league_club_matchers(
     return matchers
 
 
-def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[str, list[dict]]:
+def _load_top_scorers_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str] | None = None,
+) -> dict[str, list[dict]]:
     """Build deduplicated Top Scorers puzzles per domestic, continental, and international league."""
     csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
@@ -638,11 +643,21 @@ def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[s
                         player_id = raw_pid
                 else:
                     player_id = None
+                raw_club = (r.get("club_name") or "").strip()
+                club_name = (
+                    (
+                        alias_map.get(raw_club.lower())
+                        or alias_map.get(_norm_text(raw_club))
+                        or raw_club
+                    )
+                    if alias_map and raw_club
+                    else raw_club
+                )
                 scorers.append(
                     {
                         "player_id": player_id,
                         "player_name": (r.get("player_name") or "").strip(),
-                        "club_name": (r.get("club_name") or "").strip(),
+                        "club_name": club_name,
                         "goals": int(float(r.get("goals") or 0)),
                         "appearances": int(float(r.get("appearances") or 0)),
                         "nationality": (r.get("nationality") or "").strip(),
@@ -2413,7 +2428,7 @@ def build_all_league_pack_files(
     alias_map = _build_expanded_alias_map(root_dir)
     league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
 
-    scorers_packs = _load_top_scorers_packs(root_dir, league_configs)
+    scorers_packs = _load_top_scorers_packs(root_dir, league_configs, alias_map=alias_map)
     transfers_packs = _load_top_transfers_packs(
         root_dir, league_configs, alias_map, league_matchers
     )
@@ -2491,6 +2506,8 @@ def build_all_league_pack_files(
             }
 
         for game_id, raw_puzzles in mode_map.items():
+            if game_id == "linem_up" and not raw_puzzles:
+                continue
             for entry in raw_puzzles:
                 if isinstance(entry, dict):
                     pdata = entry.get("data")

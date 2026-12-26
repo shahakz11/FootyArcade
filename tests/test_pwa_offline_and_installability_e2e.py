@@ -215,6 +215,63 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             timeout=timeout_ms,
         )
 
+    def _assert_gameplay_deferred_css_active(self, page, context_label: str) -> None:
+        """Wait for footy-gameplay-deferred.min.css <link> to exist and switch to media === 'all'."""
+        page.wait_for_function(
+            """() => {
+                const link = document.querySelector('link[rel="stylesheet"][href*="footy-gameplay-deferred.min.css"]');
+                return Boolean(link && link.media === 'all');
+            }""",
+            timeout=10000,
+        )
+        link_state = page.evaluate(
+            """() => {
+                const link = document.querySelector('link[rel="stylesheet"][href*="footy-gameplay-deferred.min.css"]');
+                return link
+                    ? { href: link.getAttribute('href') || '', media: link.media || '' }
+                    : null;
+            }"""
+        )
+        self.assertIsNotNone(
+            link_state,
+            f"[{context_label}] Missing <link> for footy-gameplay-deferred.min.css",
+        )
+        self.assertEqual(
+            link_state["media"],
+            "all",
+            f"[{context_label}] Expected footy-gameplay-deferred.min.css media === 'all', got {link_state!r}",
+        )
+
+    def _submit_offline_autocomplete_guess(self, page, query: str) -> str:
+        """Focus #guess-input, type *query*, select the first #autocomplete-list candidate, and submit."""
+        from playwright.sync_api import expect
+
+        guess_input = page.locator("#guess-input")
+        expect(guess_input).to_be_visible(timeout=5000)
+        guess_input.click()
+        guess_input.fill("")
+        guess_input.fill(query)
+
+        dropdown_items = page.locator("#autocomplete-list > *")
+        expect(dropdown_items.first).to_be_visible(timeout=5000)
+        candidate_text = (dropdown_items.first.inner_text() or "").strip()
+        self.assertTrue(
+            candidate_text,
+            f"Expected non-empty autocomplete candidate in #autocomplete-list for query={query!r}",
+        )
+        dropdown_items.first.click()
+
+        submit_btn = page.locator("#submit-btn")
+        if (
+            submit_btn.count() > 0
+            and submit_btn.is_visible()
+            and submit_btn.is_enabled()
+            and guess_input.input_value().strip() != ""
+            and not page.locator("#result-modal").is_visible()
+        ):
+            submit_btn.click()
+        return candidate_text
+
     def test_sw_registers_activates_and_takes_control(self) -> None:
         """Loading /index.html activates /sw.js, claims control, and populates PRECACHE_ASSETS."""
         context = self._new_context()
@@ -509,6 +566,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     const urls = (await cache.keys()).map((req) => req.url);
                     return (
                         urls.some((u) => u.includes('footy-ui-deferred.min.css')) &&
+                        urls.some((u) => u.includes('footy-gameplay-deferred.min.css')) &&
                         urls.some((u) => u.includes('footy-pass-and-play.min.js')) &&
                         urls.some((u) => u.includes('/games/chunks/modal-')) &&
                         urls.some((u) => u.includes('/games/chunks/onboarding-')) &&
@@ -544,6 +602,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "() => Boolean(window.__footyTop10Instance && window.FootyUI)",
                 timeout=10000,
             )
+            self._assert_gameplay_deferred_css_active(page, "offline result modal and local menus")
 
             # 1. Open local onboarding (How To Play) modal offline
             page.locator("#how-to-play-btn").click()
@@ -806,7 +865,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     )
                     self.assertIn(expected_ready_label, pill_text)
 
-                    # Verify an unvisited daily game page, its engine, shared scripts, locale i18n, and catalog seeds are cached
+                    # Verify an unvisited daily game page, its engine, deferred CSS, shared scripts, locale i18n, and catalog seeds are cached
                     cache_check = page.evaluate(
                         """async ({ cacheName, origin, gamePath, locale }) => {
                             const cache = await caches.open(cacheName);
@@ -815,6 +874,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                             return {
                                 hasClubConnectHtml: keySet.has(`${origin}${gamePath}`),
                                 hasClubConnectEngine: keys.some((u) => u.includes('/games/engines/club_connect.min.js?v=')),
+                                hasGameplayDeferredCss: keys.some((u) => u.includes('/games/footy-gameplay-deferred.min.css?v=')),
                                 hasEngineKit: keys.some((u) => u.includes('/games/footy-engine-kit.min.js?v=')),
                                 hasLocaleI18n: keys.some((u) => u.includes(`/games/footy-i18n.${locale}.min.js?v=`)),
                                 hasPlayerSeed: keys.some((u) => u.includes('/games/catalog/players/_seed.json?v=')),
@@ -837,6 +897,10 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         f"Expected club_connect engine to be cached for locale={locale}",
                     )
                     self.assertTrue(
+                        cache_check["hasGameplayDeferredCss"],
+                        f"Expected footy-gameplay-deferred.min.css to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
                         cache_check["hasEngineKit"],
                         f"Expected footy-engine-kit to be cached for locale={locale}",
                     )
@@ -857,23 +921,78 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     page.evaluate(
                         "() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')"
                     )
+                    status_503_urls: list[str] = []
+                    page.on(
+                        "response",
+                        lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+                    )
                     context.set_offline(True)
                     page.wait_for_function("() => navigator.onLine === false", timeout=5000)
-                    page.goto(f"{self.base_url}{game_path}", wait_until="domcontentloaded")
+                    page.goto(f"{self.base_url}{game_path}", wait_until="load")
                     page.wait_for_function(
-                        "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                        "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading') && Boolean(document.getElementById('guess-input'))",
                         timeout=10000,
+                    )
+                    self._assert_gameplay_deferred_css_active(
+                        page, f"manual offline pack club_connect ({locale})"
                     )
                     state = page.evaluate(
                         """() => ({
                             pathname: window.location.pathname,
                             hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
                             h1Text: document.querySelector('h1')?.textContent.trim() || '',
+                            livesBefore: parseInt(document.getElementById('lives-counter')?.textContent || '0', 10),
+                            wrongCountBefore: document.querySelectorAll('#wrong-guesses-container > *').length,
                         })"""
                     )
                     self.assertEqual(state["pathname"], game_path)
                     self.assertFalse(state["hasOfflineHeading"])
                     self.assertIn(expected_h1, state["h1Text"].upper())
+                    self.assertGreater(state["livesBefore"], 0)
+
+                    # Submit a real offline guess via #guess-input using cached clubs/_seed.json autocomplete
+                    guessed_candidate = self._submit_offline_autocomplete_guess(page, "R")
+                    page.wait_for_function(
+                        """({ livesBefore, wrongCountBefore }) => {
+                            const modal = document.getElementById('result-modal');
+                            const modalVisible = Boolean(modal && !modal.classList.contains('hidden'));
+                            const livesAfter = parseInt(document.getElementById('lives-counter')?.textContent || '0', 10);
+                            const wrongAfter = document.querySelectorAll('#wrong-guesses-container > *').length;
+                            return modalVisible || livesAfter < livesBefore || wrongAfter > wrongCountBefore;
+                        }""",
+                        arg={
+                            "livesBefore": state["livesBefore"],
+                            "wrongCountBefore": state["wrongCountBefore"],
+                        },
+                        timeout=10000,
+                    )
+                    after_guess = page.evaluate(
+                        """() => {
+                            const modal = document.getElementById('result-modal');
+                            return {
+                                modalVisible: Boolean(modal && !modal.classList.contains('hidden')),
+                                livesAfter: parseInt(document.getElementById('lives-counter')?.textContent || '0', 10),
+                                wrongCountAfter: document.querySelectorAll('#wrong-guesses-container > *').length,
+                                inputValue: document.getElementById('guess-input')?.value || '',
+                            };
+                        }"""
+                    )
+                    self.assertEqual(
+                        after_guess["inputValue"],
+                        "",
+                        f"Expected #guess-input to clear after submitting offline guess {guessed_candidate!r} ({locale})",
+                    )
+                    self.assertTrue(
+                        after_guess["modalVisible"]
+                        or after_guess["livesAfter"] < state["livesBefore"]
+                        or after_guess["wrongCountAfter"] > state["wrongCountBefore"],
+                        f"Expected game state update after offline guess {guessed_candidate!r} ({locale}): {after_guess!r}",
+                    )
+                    self.assertEqual(
+                        status_503_urls,
+                        [],
+                        f"Expected zero HTTP 503 responses during offline daily-pack gameplay ({locale}), got: {status_503_urls}",
+                    )
                     guard.assert_no_errors(
                         f"lobby manual offline pack unvisited daily game offline ({locale})"
                     )
@@ -883,144 +1002,238 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
     def test_lobby_daily_pack_renders_unvisited_game_local_menus_and_result_modal_offline_without_503(
         self,
     ) -> None:
-        """Clicking #fa-hub-offline-pill caches core offline lazy chunks so an unvisited game opens local menus, renders #result-modal, and builds share text offline with zero HTTP 503 responses."""
-        context = self._new_context()
-        try:
-            page, guard = self._open_page(context)
-            self._wait_for_sw_controller(page, path="/index.html")
+        """Clicking #fa-hub-offline-pill on EN/ES lobbies caches core offline lazy chunks and deferred CSS so unvisited Top Transfers hydrates localized UI, opens menus, renders #result-modal, and builds localized share text offline with zero HTTP 503 responses."""
+        locale_cases = [
+            (
+                "en",
+                "/index.html",
+                "/games/top_transfers.html",
+                "GUESS",
+                "GIVE UP",
+                "Settings",
+                "Statistics",
+                "GAME OVER",
+                "Top Transfers",
+            ),
+            (
+                "es",
+                "/es/index.html",
+                "/es/games/top_transfers.html",
+                "ADIVINAR",
+                "RENDIRSE",
+                "Ajustes",
+                "Estadísticas",
+                "FIN DE LA PARTIDA",
+                "Top Fichajes",
+            ),
+        ]
 
-            # Click #fa-hub-offline-pill and wait for the daily pack to finish caching
-            page.locator("#fa-hub-offline-pill").click()
-            page.wait_for_function(
-                """() => {
-                    const pill = document.getElementById('fa-hub-offline-pill');
-                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
-                }""",
-                timeout=20000,
-            )
+        for (
+            locale,
+            lobby_path,
+            game_path,
+            expected_submit_label,
+            expected_give_up_label,
+            expected_settings_title,
+            expected_stats_title,
+            expected_loss_title,
+            expected_share_game_name,
+        ) in locale_cases:
+            with self.subTest(locale=locale):
+                context = self._new_context()
+                try:
+                    page, guard = self._open_page(context)
+                    self._wait_for_sw_controller(page, path=lobby_path)
 
-            # Verify core offline lazy chunks are cached under bare /games/chunks/<file> URLs (no ?v=)
-            chunk_cache_check = page.evaluate(
-                """async (cacheName) => {
-                    const cache = await caches.open(cacheName);
-                    const urls = (await cache.keys()).map((r) => r.url);
-                    const chunkUrls = urls.filter((u) => u.includes('/games/chunks/'));
-                    const requiredPrefixes = [
-                        'modal-',
-                        'onboarding-',
-                        'settings-',
-                        'share-',
-                        'stats-',
-                        'var-',
-                        'header-overflow-',
-                    ];
-                    const missing = requiredPrefixes.filter(
-                        (prefix) => !chunkUrls.some((u) => u.includes(`/games/chunks/${prefix}`))
-                    );
-                    const withVersionQuery = chunkUrls.filter((u) => u.includes('?v='));
-                    return { missing, withVersionQuery };
-                }""",
-                self.cache_name,
-            )
-            self.assertEqual(
-                chunk_cache_check["missing"],
-                [],
-                f"Expected all core offline lazy chunks cached in daily pack, missing: {chunk_cache_check['missing']}",
-            )
-            self.assertEqual(
-                chunk_cache_check["withVersionQuery"],
-                [],
-                f"Cached /games/chunks/ URLs must not include ?v= query string: {chunk_cache_check['withVersionQuery']}",
-            )
+                    # Click #fa-hub-offline-pill and wait for the daily pack to finish caching
+                    page.locator("#fa-hub-offline-pill").click()
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=20000,
+                    )
 
-            # Skip consent & initial HTP overlay on an unvisited daily game
-            page.evaluate(
-                """() => {
-                    localStorage.setItem('playmaker_cookie_consent', 'denied');
-                    localStorage.setItem('footy_consent', 'declined');
-                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
-                }"""
-            )
+                    # Verify core offline lazy chunks, deferred gameplay CSS, and locale i18n are cached
+                    chunk_cache_check = page.evaluate(
+                        """async ({ cacheName, locale }) => {
+                            const cache = await caches.open(cacheName);
+                            const urls = (await cache.keys()).map((r) => r.url);
+                            const chunkUrls = urls.filter((u) => u.includes('/games/chunks/'));
+                            const requiredPrefixes = [
+                                'modal-',
+                                'onboarding-',
+                                'settings-',
+                                'share-',
+                                'stats-',
+                                'var-',
+                                'header-overflow-',
+                            ];
+                            const missing = requiredPrefixes.filter(
+                                (prefix) => !chunkUrls.some((u) => u.includes(`/games/chunks/${prefix}`))
+                            );
+                            const withVersionQuery = chunkUrls.filter((u) => u.includes('?v='));
+                            return {
+                                missing,
+                                withVersionQuery,
+                                hasGameplayDeferredCss: urls.some((u) =>
+                                    u.includes('/games/footy-gameplay-deferred.min.css?v=')
+                                ),
+                                hasLocaleI18n: urls.some((u) =>
+                                    u.includes(`/games/footy-i18n.${locale}.min.js?v=`)
+                                ),
+                            };
+                        }""",
+                        {"cacheName": self.cache_name, "locale": locale},
+                    )
+                    self.assertEqual(
+                        chunk_cache_check["missing"],
+                        [],
+                        f"Expected all core offline lazy chunks cached in daily pack ({locale}), missing: {chunk_cache_check['missing']}",
+                    )
+                    self.assertEqual(
+                        chunk_cache_check["withVersionQuery"],
+                        [],
+                        f"Cached /games/chunks/ URLs must not include ?v= query string ({locale}): {chunk_cache_check['withVersionQuery']}",
+                    )
+                    self.assertTrue(
+                        chunk_cache_check["hasGameplayDeferredCss"],
+                        f"Expected footy-gameplay-deferred.min.css cached in daily pack ({locale})",
+                    )
+                    self.assertTrue(
+                        chunk_cache_check["hasLocaleI18n"],
+                        f"Expected footy-i18n.{locale}.min.js cached in daily pack ({locale})",
+                    )
 
-            status_503_urls: list[str] = []
-            page.on(
-                "response",
-                lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
-            )
+                    # Skip consent & initial HTP overlay on an unvisited daily game
+                    page.evaluate(
+                        """() => {
+                            localStorage.setItem('playmaker_cookie_consent', 'denied');
+                            localStorage.setItem('footy_consent', 'declined');
+                            localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                        }"""
+                    )
 
-            # Go offline and open an unvisited daily game directly from the daily pack
-            context.set_offline(True)
-            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
-            page.goto(f"{self.base_url}/games/top_transfers.html", wait_until="load")
-            page.wait_for_function(
-                "() => Boolean(window.__footyTop10Instance && window.FootyUI)",
-                timeout=10000,
-            )
+                    status_503_urls: list[str] = []
+                    page.on(
+                        "response",
+                        lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+                    )
 
-            # 1. Open How To Play (onboarding chunk) offline
-            page.locator("#how-to-play-btn").click()
-            page.wait_for_function(
-                "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
-                timeout=5000,
-            )
-            page.locator("#close-how-to-play-btn").click()
+                    # Go offline and open an unvisited daily game directly from the daily pack
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                    page.goto(f"{self.base_url}{game_path}", wait_until="load")
+                    page.wait_for_function(
+                        "() => Boolean(window.__footyTop10Instance && window.FootyUI && window.FootyI18n)",
+                        timeout=10000,
+                    )
+                    self._assert_gameplay_deferred_css_active(
+                        page, f"daily pack unvisited top_transfers ({locale})"
+                    )
 
-            # 2. Open Settings (settings chunk) offline
-            page.locator("#fa-settings-btn").click()
-            page.wait_for_function(
-                "() => { const m = document.getElementById('fa-settings-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
-                timeout=5000,
-            )
-            page.locator("#fa-settings-close-btn").click()
+                    # Verify localized runtime hydration on controls
+                    runtime_controls = page.evaluate(
+                        """() => ({
+                            lang: window.FootyI18n?.getLang?.() || '',
+                            submitText: document.getElementById('submit-btn')?.textContent?.trim().toUpperCase() || '',
+                            giveUpText: document.getElementById('give-up-btn')?.textContent?.trim().toUpperCase() || '',
+                        })"""
+                    )
+                    self.assertEqual(runtime_controls["lang"], locale)
+                    self.assertIn(expected_submit_label, runtime_controls["submitText"])
+                    self.assertIn(expected_give_up_label, runtime_controls["giveUpText"])
 
-            # 3. Open Stats (stats chunk) offline
-            page.locator("#stats-btn").click()
-            page.wait_for_function(
-                "() => { const m = document.getElementById('stats-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
-                timeout=5000,
-            )
-            page.keyboard.press("Escape")
+                    # 1. Open How To Play (onboarding chunk) offline
+                    page.locator("#how-to-play-btn").click()
+                    page.wait_for_function(
+                        "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                        timeout=5000,
+                    )
+                    page.locator("#close-how-to-play-btn").click()
 
-            # 4. Finish the game offline and verify #result-modal renders
-            page.evaluate("() => window.__footyTop10Instance.endGame(false)")
-            page.wait_for_function(
-                """() => {
-                    const modal = document.getElementById('result-modal');
-                    return Boolean(modal && !modal.classList.contains('hidden') && modal.getBoundingClientRect().height > 100);
-                }""",
-                timeout=5000,
-            )
-            modal_title = page.evaluate(
-                "() => document.getElementById('modal-title')?.textContent?.trim() || ''"
-            )
-            self.assertTrue(modal_title, "#result-modal must render a non-empty title offline")
+                    # 2. Open Settings (settings chunk) offline and verify localized modal title
+                    page.locator("#fa-settings-btn").click()
+                    page.wait_for_function(
+                        "() => { const m = document.getElementById('fa-settings-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                        timeout=5000,
+                    )
+                    settings_text = (page.locator("#fa-settings-modal").inner_text() or "").upper()
+                    self.assertIn(
+                        expected_settings_title.upper(),
+                        settings_text,
+                        f"Expected localized settings modal title {expected_settings_title!r} offline ({locale})",
+                    )
+                    page.locator("#fa-settings-close-btn").click()
 
-            # 5. Build local share text (share chunk + transitive static deps) offline
-            share_text = page.evaluate(
-                """async () => {
-                    if (typeof window.FootyUI?.buildShareText !== 'function') return '';
-                    return String(
-                        (await window.FootyUI.buildShareText({
-                            gameId: 'top_transfers',
-                            score: 0,
-                            maxScore: 10,
-                            puzzleNum: 1,
-                        })) || ''
-                    );
-                }"""
-            )
-            self.assertTrue(
-                bool(share_text.strip()),
-                "FootyUI.buildShareText must load share chunk and return share text offline",
-            )
-            self.assertEqual(
-                status_503_urls,
-                [],
-                f"Expected zero HTTP 503 responses offline on unvisited daily-pack game, got: {status_503_urls}",
-            )
-            guard.assert_no_errors("lobby daily pack unvisited game offline end-to-end")
-        finally:
-            context.close()
+                    # 3. Open Stats (stats chunk) offline and verify localized modal title
+                    page.locator("#stats-btn").click()
+                    page.wait_for_function(
+                        "() => { const m = document.getElementById('stats-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                        timeout=5000,
+                    )
+                    stats_text = (page.locator("#stats-modal").inner_text() or "").upper()
+                    self.assertIn(
+                        expected_stats_title.upper(),
+                        stats_text,
+                        f"Expected localized stats modal title {expected_stats_title!r} offline ({locale})",
+                    )
+                    page.keyboard.press("Escape")
+
+                    # 4. Finish the game offline and verify localized #result-modal renders
+                    page.evaluate("() => window.__footyTop10Instance.endGame(false)")
+                    page.wait_for_function(
+                        """() => {
+                            const modal = document.getElementById('result-modal');
+                            return Boolean(modal && !modal.classList.contains('hidden') && modal.getBoundingClientRect().height > 100);
+                        }""",
+                        timeout=5000,
+                    )
+                    modal_title = page.evaluate(
+                        "() => document.getElementById('modal-title')?.textContent?.trim() || ''"
+                    )
+                    self.assertIn(
+                        expected_loss_title,
+                        modal_title.upper(),
+                        f"Expected localized #result-modal title {expected_loss_title!r} offline ({locale}), got {modal_title!r}",
+                    )
+
+                    # 5. Build local share text (share chunk + transitive static deps) offline and verify localization
+                    share_text = page.evaluate(
+                        """async () => {
+                            if (typeof window.FootyUI?.buildShareText !== 'function') return '';
+                            return String(
+                                (await window.FootyUI.buildShareText({
+                                    gameId: 'top_transfers',
+                                    score: 0,
+                                    maxScore: 10,
+                                    puzzleNum: 1,
+                                })) || ''
+                            );
+                        }"""
+                    )
+                    self.assertIn(
+                        expected_share_game_name,
+                        share_text,
+                        f"Expected FootyUI.buildShareText to contain {expected_share_game_name!r} offline ({locale}), got: {share_text!r}",
+                    )
+                    if locale == "es":
+                        self.assertIn(
+                            "¿Puedes superar mi puntuación?",
+                            share_text,
+                            f"Expected Spanish share challenge text hydrated by footy-i18n.es.min.js, got: {share_text!r}",
+                        )
+                    self.assertEqual(
+                        status_503_urls,
+                        [],
+                        f"Expected zero HTTP 503 responses offline on unvisited daily-pack game ({locale}), got: {status_503_urls}",
+                    )
+                    guard.assert_no_errors(
+                        f"lobby daily pack unvisited game offline end-to-end ({locale})"
+                    )
+                finally:
+                    context.close()
 
     def test_lobby_skips_auto_prefetch_on_all_profiles_until_pill_clicked(self) -> None:
         """On EN/ES lobbies across 4g, saveData=true, and 2g profiles, zero CACHE_DAILY_PACK messages are sent until #fa-hub-offline-pill is clicked."""
@@ -1743,6 +1956,83 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     guard.assert_no_errors(
                         f"daily pack localized lobby offline start_url, Back to Playmaker, and fallback button ({locale})"
                     )
+                finally:
+                    context.close()
+
+    def test_static_pages_replay_shell_i18n_bundles_offline_without_503(self) -> None:
+        """Visiting /about.html and /es/about.html online caches each page and its footy-i18n-shell.{en,es}.min.js bundle for clean offline replay with zero HTTP 503 responses."""
+        static_cases = (
+            ("en", "/about.html", "footy-i18n-shell.en.min.js"),
+            ("es", "/es/about.html", "footy-i18n-shell.es.min.js"),
+        )
+        for locale, page_path, shell_i18n_bundle in static_cases:
+            with self.subTest(locale=locale, page_path=page_path):
+                context = self._new_context()
+                try:
+                    page, guard = self._open_page(context)
+                    self._wait_for_sw_controller(page)
+
+                    static_url = f"{self.base_url}{page_path}"
+                    page.goto(static_url, wait_until="networkidle")
+                    self._wait_for_cached_url(page, static_url)
+
+                    # Confirm the page's locale shell i18n bundle was cached on visit
+                    page.wait_for_function(
+                        """async ({ cacheName, bundle }) => {
+                            const cache = await caches.open(cacheName);
+                            const urls = (await cache.keys()).map((r) => r.url);
+                            return urls.some((u) => u.includes(bundle));
+                        }""",
+                        arg={"cacheName": self.cache_name, "bundle": shell_i18n_bundle},
+                        timeout=10000,
+                    )
+
+                    status_503_urls: list[str] = []
+                    replayed_shell_i18n_statuses: list[int] = []
+
+                    def _on_response(res, _bundle=shell_i18n_bundle):
+                        if res.status == 503:
+                            status_503_urls.append(res.url)
+                        if _bundle in res.url:
+                            replayed_shell_i18n_statuses.append(res.status)
+
+                    page.on("response", _on_response)
+
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                    page.reload(wait_until="load")
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyI18n && document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                        timeout=10000,
+                    )
+
+                    state = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            docLang: document.documentElement.lang,
+                            i18nLang: window.FootyI18n?.getLang?.() || '',
+                            hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                            h1Text: document.querySelector('h1')?.textContent?.trim() || '',
+                        })"""
+                    )
+                    self.assertEqual(state["pathname"], page_path)
+                    self.assertEqual(state["docLang"], locale)
+                    self.assertEqual(state["i18nLang"], locale)
+                    self.assertFalse(
+                        state["hasOfflineHeading"],
+                        f"Cached {page_path} must replay offline instead of offline.html",
+                    )
+                    self.assertTrue(state["h1Text"])
+                    self.assertTrue(
+                        any(status == 200 for status in replayed_shell_i18n_statuses),
+                        f"Expected {shell_i18n_bundle} to replay with HTTP 200 offline on {page_path}, got statuses: {replayed_shell_i18n_statuses}",
+                    )
+                    self.assertEqual(
+                        status_503_urls,
+                        [],
+                        f"Expected zero HTTP 503 responses reloading {page_path} offline, got: {status_503_urls}",
+                    )
+                    guard.assert_no_errors(f"static page offline replay {page_path}")
                 finally:
                     context.close()
 

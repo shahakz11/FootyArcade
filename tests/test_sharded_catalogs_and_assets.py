@@ -476,6 +476,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # Daily pack lazy chunk parity: games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS must stay
         # synced with the core offline lazy chunks and transitive non-precached static deps.
         expected_core_prefixes = (
+            "daily-scorecard-share",
             "modal",
             "onboarding",
             "settings",
@@ -961,9 +962,26 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     shell_i18n_text,
                     f"games/{shell_i18n_name} must omit glossary map {forbidden_glossary}",
                 )
-        for lobby_selector in (
+        for critical_strip_selector in (
             ".fa-daily-strip{",
-            ".fa-daily-strip-seg{",
+            ".fa-daily-strip-main{",
+        ):
+            self.assertIn(
+                critical_strip_selector,
+                min_css,
+                f"Above-the-fold strip selector {critical_strip_selector} missing from critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                critical_strip_selector,
+                deferred_min_css,
+                f"Strip selector {critical_strip_selector} must not duplicate into games/footy-ui-deferred.min.css",
+            )
+            self.assertNotIn(
+                critical_strip_selector,
+                lobby_deferred_min_css,
+                f"Strip selector {critical_strip_selector} must not duplicate into games/footy-lobby-deferred.min.css",
+            )
+        for lobby_selector in (
             ".fa-lobby-game-card{",
             ".fa-bit-status--won{",
         ):
@@ -1426,8 +1444,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            166,
-            f"Expected 166 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            188,
+            f"Expected 188 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
