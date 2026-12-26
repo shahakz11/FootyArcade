@@ -40,6 +40,7 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.i18n_es import translate_nationality_es
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+from scripts.llm_verify_utils import max_answers_for_category
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
     load_canonical_player_indexes,
@@ -72,17 +73,6 @@ CLUB_NATION_MAX_ANSWERS = 10
 CLUB_CLUB_MAX_ANSWERS = 11
 STAR_MV = 30_000_000  # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
-
-
-def max_answers_for_category(category=""):
-    """Return the maximum allowed answer pool size for a This & That category."""
-    if category == "trophy_club":
-        return TROPHY_CLUB_MAX_ANSWERS
-    if category == "club_nation":
-        return CLUB_NATION_MAX_ANSWERS
-    if category == "club_club":
-        return CLUB_CLUB_MAX_ANSWERS
-    return MAX_ANSWERS
 
 
 # Career DB key aliases for canonical all_clubs.json names whose .player_career_db.pkl
