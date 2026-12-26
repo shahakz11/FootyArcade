@@ -2,6 +2,7 @@
 import { todayStr } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
+import { trackEvent } from './analytics.js';
 
 const _ARCADE_KEY = 'footy_v2_arcade_streak';
 export const MAX_STREAK_FREEZES = 2;
@@ -12,6 +13,11 @@ const _st = () => runtimeState._st || {};
 const _UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
 const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
 const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+const _trackStreakEvent = (name, params) => {
+  try {
+    trackEvent(name, params);
+  } catch (_) {}
+};
 const _isUtc = (v) => typeof v === 'string' && _UTC_RE.test(v);
 const _refDate = (d) => (_isUtc(d) ? d : todayStr());
 const _int = (v) => Math.max(0, Math.floor(Number(v) || 0));
@@ -288,6 +294,22 @@ export function recordArcadeDailyPlay(referenceDate) {
   state.lastPlayedDate = today;
   state.best = Math.max(state.best, state.current);
   const saved = saveArcadeStreakState(state);
+  if (freezeUsed) {
+    _trackStreakEvent('streak_freeze_used', {
+      arcade_streak: saved.current,
+      streak_freezes_remaining: saved.freezes,
+      date_key: yesterday,
+      trigger_source: 'daily_play',
+    });
+  }
+  if (freezeEarned) {
+    _trackStreakEvent('streak_freeze_earned', {
+      arcade_streak: saved.current,
+      streak_freezes_remaining: saved.freezes,
+      date_key: today,
+      trigger_source: 'daily_play',
+    });
+  }
   return _emit(saved, {
     freezeUsed,
     freezeEarned,
@@ -377,6 +399,22 @@ export function recordYesterdayRepair(referenceDate) {
   }
 
   const saved = saveArcadeStreakState(state);
+  if (!alreadyRepaired) {
+    _trackStreakEvent('streak_repaired', {
+      arcade_streak: saved.current,
+      streak_freezes_remaining: saved.freezes,
+      date_key: yesterday,
+      trigger_source: 'yesterday_archive',
+    });
+  }
+  if (freezeEarned) {
+    _trackStreakEvent('streak_freeze_earned', {
+      arcade_streak: saved.current,
+      streak_freezes_remaining: saved.freezes,
+      date_key: today,
+      trigger_source: 'yesterday_archive',
+    });
+  }
   return _emit(saved, {
     alreadyCounted: alreadyRepaired,
     freezeEarned,

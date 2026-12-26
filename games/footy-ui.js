@@ -995,19 +995,44 @@
     }
   }
 
-  function computeArcadeStreakFromRecords(records, referenceDate) {
+  function computeArcadeStreakFromRecords(records, referenceDate, opts) {
     const dates = new Set();
     for (const data of records) collectPlayedDatesFromRecord(data, dates);
+    const repaired = opts?.repairedDates;
+    if (Array.isArray(repaired) || repaired instanceof Set) {
+      for (const d of repaired) {
+        if (typeof d === 'string' && UTC_DATE_RE.test(d)) dates.add(d);
+      }
+    }
+    const frozen = new Set();
+    const rawFrozen = opts?.frozenDates;
+    if (Array.isArray(rawFrozen) || rawFrozen instanceof Set) {
+      for (const d of rawFrozen) {
+        if (typeof d === 'string' && UTC_DATE_RE.test(d) && !dates.has(d)) frozen.add(d);
+      }
+    }
     const today =
       typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
         ? referenceDate
         : todayStr();
     const yesterday = shiftLazyUtcDateStr(today, -1);
-    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+    let cursor = dates.has(today)
+      ? today
+      : dates.has(yesterday)
+        ? yesterday
+        : frozen.has(yesterday)
+          ? yesterday
+          : null;
     let streak = 0;
-    while (cursor && dates.has(cursor)) {
-      streak++;
-      cursor = shiftLazyUtcDateStr(cursor, -1);
+    while (cursor) {
+      if (dates.has(cursor)) {
+        streak++;
+        cursor = shiftLazyUtcDateStr(cursor, -1);
+      } else if (frozen.has(cursor)) {
+        cursor = shiftLazyUtcDateStr(cursor, -1);
+      } else {
+        break;
+      }
     }
     return streak;
   }
@@ -5784,6 +5809,11 @@
   const _UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
   const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
   const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const _trackStreakEvent = (name, params) => {
+    try {
+      trackEvent(name, params);
+    } catch (_) {}
+  };
   const _isUtc = (v) => typeof v === 'string' && _UTC_RE.test(v);
   const _refDate = (d) => (_isUtc(d) ? d : todayStr());
   const _int = (v) => Math.max(0, Math.floor(Number(v) || 0));
@@ -6060,6 +6090,22 @@
     state.lastPlayedDate = today;
     state.best = Math.max(state.best, state.current);
     const saved = saveArcadeStreakState(state);
+    if (freezeUsed) {
+      _trackStreakEvent('streak_freeze_used', {
+        arcade_streak: saved.current,
+        streak_freezes_remaining: saved.freezes,
+        date_key: yesterday,
+        trigger_source: 'daily_play',
+      });
+    }
+    if (freezeEarned) {
+      _trackStreakEvent('streak_freeze_earned', {
+        arcade_streak: saved.current,
+        streak_freezes_remaining: saved.freezes,
+        date_key: today,
+        trigger_source: 'daily_play',
+      });
+    }
     return _emit(saved, {
       freezeUsed,
       freezeEarned,
@@ -6149,6 +6195,22 @@
     }
 
     const saved = saveArcadeStreakState(state);
+    if (!alreadyRepaired) {
+      _trackStreakEvent('streak_repaired', {
+        arcade_streak: saved.current,
+        streak_freezes_remaining: saved.freezes,
+        date_key: yesterday,
+        trigger_source: 'yesterday_archive',
+      });
+    }
+    if (freezeEarned) {
+      _trackStreakEvent('streak_freeze_earned', {
+        arcade_streak: saved.current,
+        streak_freezes_remaining: saved.freezes,
+        date_key: today,
+        trigger_source: 'yesterday_archive',
+      });
+    }
     return _emit(saved, {
       alreadyCounted: alreadyRepaired,
       freezeEarned,
@@ -8563,7 +8625,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -15144,9 +15206,28 @@
 
     const showBanner =
       (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
+    const bannerStreak = isComebackActive ? lobbyData.displayArcadeStreak : lobbyData.arcadeStreak;
+    const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
     const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
     let riskBannerHtml = '';
     if (showBanner) {
+      const todayKey = todayStr();
+      const bannerViewKey = 'fa_streak_risk_banner_viewed_stats_modal';
+      let alreadyViewedToday = false;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          alreadyViewedToday = sessionStorage.getItem(bannerViewKey) === todayKey;
+          if (!alreadyViewedToday) sessionStorage.setItem(bannerViewKey, todayKey);
+        }
+      } catch (_) {}
+      if (!alreadyViewedToday) {
+        trackEvent('streak_risk_banner_view', {
+          surface: 'stats_modal',
+          arcade_streak: bannerStreak,
+          streak_freezes_remaining: bannerFreezes,
+          date_key: todayKey,
+        });
+      }
       const dismissAria = statsT(
         'streak_risk_dismiss_aria',
         isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
@@ -15404,6 +15485,12 @@
     modal.querySelector('#stats-lobby-back-btn')?.addEventListener('click', returnToOverview);
     modal.querySelector('#stats-streak-risk-dismiss-btn')?.addEventListener('click', () => {
       dismissStreakRiskBanner();
+      trackEvent('streak_risk_banner_dismiss', {
+        surface: 'stats_modal',
+        arcade_streak: bannerStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayStr(),
+      });
       modal.querySelector('#stats-streak-risk-banner')?.remove?.();
       $id('fa-streak-risk-banner')?.remove?.();
     });
@@ -16744,6 +16831,7 @@
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',
         'stats-lobby-backup-btn': 'stats_modal_backup_btn',
+        'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
       }[triggerId] ||
       triggerId ||
       'programmatic';
@@ -16839,6 +16927,11 @@
             (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
           'error'
         );
+        trackEvent('backup_export_error', {
+          method: 'code',
+          reason: 'export_failed',
+          entry_source,
+        });
       }
     });
 
@@ -16859,10 +16952,15 @@
           err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
           'error'
         );
+        trackEvent('backup_export_error', {
+          method: 'json',
+          reason: 'export_failed',
+          entry_source,
+        });
       }
     });
 
-    const runRestoreFromText = (rawText) => {
+    const runRestoreFromText = (rawText, backupSource = 'code') => {
       const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
       if (!String(rawText || '').trim()) {
         showBackupStatus(
@@ -16874,6 +16972,12 @@
           ),
           'error'
         );
+        trackEvent('backup_restore_error', {
+          method: mode,
+          backup_source: backupSource,
+          reason: 'empty_input',
+          entry_source,
+        });
         return;
       }
       if (mode === 'replace' && !replaceConfirmed) {
@@ -16896,6 +17000,12 @@
           res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
           'error'
         );
+        trackEvent('backup_restore_error', {
+          method: mode,
+          backup_source: backupSource,
+          reason: 'invalid_payload',
+          entry_source,
+        });
         return;
       }
       if (backupInput) backupInput.value = '';
@@ -16914,11 +17024,16 @@
         ),
         'success'
       );
-      trackEvent('backup_restore', { method: mode, value: res.keyCount, entry_source });
+      trackEvent('backup_restore', {
+        method: mode,
+        backup_source: backupSource,
+        value: res.keyCount,
+        entry_source,
+      });
     };
 
     backupRestoreBtn?.addEventListener('click', () => {
-      runRestoreFromText(backupInput?.value || '');
+      runRestoreFromText(backupInput?.value || '', 'code');
     });
 
     backupImportFileBtn?.addEventListener('click', () => {
@@ -16933,13 +17048,20 @@
         reader.onload = () => {
           const text = String(reader.result || '');
           if (backupInput) backupInput.value = text;
-          runRestoreFromText(text);
+          runRestoreFromText(text, 'file');
         };
         reader.onerror = () => {
+          const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
           showBackupStatus(
             isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
             'error'
           );
+          trackEvent('backup_restore_error', {
+            method: mode,
+            backup_source: 'file',
+            reason: 'file_read_error',
+            entry_source,
+          });
         };
         reader.readAsText(file);
       }
@@ -25594,7 +25716,12 @@
         }
         const isReturningPlayer = totalPlayed > 1;
         const today = todayStr();
-        const arcadeStreak = computeArcadeStreakFromRecords(dailyRecords, today);
+        const lastStreakUpdate = getLastArcadeStreakUpdate();
+        const arcadeStreakMetrics = computeArcadeStreakMetrics(dailyRecords, today);
+        const arcadeStreak = Math.max(
+          arcadeStreakMetrics.currentArcadeStreak,
+          lastStreakUpdate?.current || 0
+        );
         const playedDates = new Set();
         for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
         let earliestPriorDate = null;
