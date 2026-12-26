@@ -851,6 +851,7 @@ async function runTests() {
       '/games/footy-engine-kit.min.js?v=41',
       '/games/catalog/players/_seed.json?v=41',
       '/games/chunks/modal-IKRWIHBK.js',
+      '/assets/playmaker_header_logo.png',
       'https://evil.example/steal.js',
     ];
     const res = await harness.dispatchMessage({
@@ -862,8 +863,8 @@ async function runTests() {
     assert.strictEqual(res.replies.length, 1, 'CACHE_DAILY_PACK must reply with DAILY_PACK_STATUS');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(res.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 7,
-      totalCount: 7,
+      cachedCount: 8,
+      totalCount: 8,
       ready: true,
       dateKey: '2026-12-24',
     });
@@ -890,25 +891,35 @@ async function runTests() {
       cacheMap.has('https://playmaker.best/games/chunks/modal-IKRWIHBK.js'),
       'Immutable lazy chunk must be stored under bare URL key without ?v='
     );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/assets/playmaker_header_logo.png'),
+      'Header logo must be stored under exact URL in active CACHE_NAME'
+    );
 
-    // Repeat CACHE_DAILY_PACK for already-cached immutable /games/chunks/*.js must skip network fetch
+    // Repeat CACHE_DAILY_PACK for already-cached HTML, header logo, versioned JS, and immutable chunks must skip network fetches within the active CACHE_NAME
     const fetchedBeforeRepeat = fetchedUrls.length;
     const repeatRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
-      urls: ['/games/chunks/modal-IKRWIHBK.js', '/games/engines/top_transfers.min.js?v=41'],
+      urls: [
+        '/games/top_transfers.html',
+        '/games/club_connect.html',
+        '/assets/playmaker_header_logo.png',
+        '/games/chunks/modal-IKRWIHBK.js',
+        '/games/engines/top_transfers.min.js?v=41',
+      ],
       dateKey: '2026-12-25',
     });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(repeatRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 2,
-      totalCount: 2,
+      cachedCount: 5,
+      totalCount: 5,
       ready: true,
       dateKey: '2026-12-25',
     });
     assert.strictEqual(
       fetchedUrls.length,
       fetchedBeforeRepeat,
-      'Already-cached immutable /games/chunks/*.js and ?v= assets must not trigger redundant network fetches'
+      'Already-cached HTML pages, header logo, immutable /games/chunks/*.js, and ?v= assets inside active CACHE_NAME must not trigger redundant network fetches'
     );
 
     // Partial failure must not block caching remaining assets and reports ready: false

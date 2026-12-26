@@ -720,15 +720,16 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             context.close()
 
-    def test_lobby_idle_prefetch_caches_unvisited_daily_games_and_shows_offline_ready_pill(
+    def test_lobby_manual_offline_pack_caches_unvisited_daily_games_and_shows_offline_ready_pill(
         self,
     ) -> None:
-        """Opening EN/ES lobbies online prefetches today's daily pack on idle, shows localized Offline Ready, and lets unvisited daily games load offline."""
+        """Opening EN/ES lobbies sends zero automatic CACHE_DAILY_PACK traffic; clicking #fa-hub-offline-pill caches all daily pack assets and lets unvisited daily games load offline."""
         locale_cases = [
             (
                 "en",
                 "/index.html",
                 "/games/club_connect.html",
+                "SAVE OFFLINE",
                 "OFFLINE READY",
                 "CLUB CONNECT",
             ),
@@ -736,19 +737,41 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "es",
                 "/es/index.html",
                 "/es/games/club_connect.html",
+                "GUARDAR OFFLINE",
                 "LISTO SIN CONEXIÓN",
                 "CONEXIÓN DE CLUBES",
             ),
         ]
 
-        for locale, lobby_path, game_path, expected_ready_label, expected_h1 in locale_cases:
+        for (
+            locale,
+            lobby_path,
+            game_path,
+            expected_save_label,
+            expected_ready_label,
+            expected_h1,
+        ) in locale_cases:
             with self.subTest(locale=locale):
                 context = self._new_context()
                 try:
                     page, guard = self._open_page(context)
                     self._wait_for_sw_controller(page, path=lobby_path)
 
-                    # Wait for idle prefetch to complete and transition the lobby pill to ready
+                    # Verify pill starts in 'save' and does not auto-prefetch on boot
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'save');
+                        }""",
+                        timeout=10000,
+                    )
+                    initial_text = (
+                        (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
+                    )
+                    self.assertIn(expected_save_label, initial_text)
+
+                    # Click #fa-hub-offline-pill to opt in and wait for 'ready'
+                    page.locator("#fa-hub-offline-pill").click()
                     page.wait_for_function(
                         """() => {
                             const pill = document.getElementById('fa-hub-offline-pill');
@@ -830,7 +853,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     self.assertFalse(state["hasOfflineHeading"])
                     self.assertIn(expected_h1, state["h1Text"].upper())
                     guard.assert_no_errors(
-                        f"lobby idle prefetch unvisited daily game offline ({locale})"
+                        f"lobby manual offline pack unvisited daily game offline ({locale})"
                     )
                 finally:
                     context.close()
@@ -838,13 +861,14 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
     def test_lobby_daily_pack_renders_unvisited_game_local_menus_and_result_modal_offline_without_503(
         self,
     ) -> None:
-        """Saving the daily pack from the lobby caches core offline lazy chunks so an unvisited game opens local menus, renders #result-modal, and builds share text offline with zero HTTP 503 responses."""
+        """Clicking #fa-hub-offline-pill caches core offline lazy chunks so an unvisited game opens local menus, renders #result-modal, and builds share text offline with zero HTTP 503 responses."""
         context = self._new_context()
         try:
             page, guard = self._open_page(context)
             self._wait_for_sw_controller(page, path="/index.html")
 
-            # Wait for the lobby daily pack to finish caching
+            # Click #fa-hub-offline-pill and wait for the daily pack to finish caching
+            page.locator("#fa-hub-offline-pill").click()
             page.wait_for_function(
                 """() => {
                     const pill = document.getElementById('fa-hub-offline-pill');
@@ -976,8 +1000,8 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             context.close()
 
-    def test_save_data_skips_auto_prefetch_until_pill_clicked(self) -> None:
-        """Under saveData=true or effectiveType=2g on EN/ES lobbies, auto-prefetch is suppressed until the pill is clicked."""
+    def test_lobby_skips_auto_prefetch_on_all_profiles_until_pill_clicked(self) -> None:
+        """On EN/ES lobbies across 4g, saveData=true, and 2g profiles, zero CACHE_DAILY_PACK messages are sent until #fa-hub-offline-pill is clicked."""
         from tests._playwright_e2e_helpers import create_service_worker_context
 
         locale_cases = [
@@ -997,6 +1021,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             ),
         ]
         connection_profiles = [
+            ("4g", False, "4g"),
             ("saveData", True, "4g"),
             ("2g", False, "2g"),
         ]
@@ -1041,7 +1066,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         page, guard = self._open_page(context)
                         self._wait_for_sw_controller(page, path=lobby_path)
 
-                        # Deterministically wait for SW ready + an idle turn with the pill remaining in 'save'
+                        # Deterministically wait past idle/1.5s window with the pill remaining in 'save'
                         page.wait_for_function(
                             """async () => {
                                 const pill = document.getElementById('fa-hub-offline-pill');
@@ -1088,7 +1113,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         self.assertIn(expected_save_label, pill_state["text"])
                         self.assertFalse(
                             pill_state["clubConnectCached"],
-                            f"Auto-prefetch must not cache {game_path} under {profile} ({locale})",
+                            f"Lobby boot must not cache {game_path} under {profile} ({locale})",
                         )
 
                         # Tapping Save Offline / Guardar Offline manually triggers caching and transitions pill to ready
@@ -1133,7 +1158,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         context.close()
 
     def test_es_partial_prefetch_failure_reverts_to_save_and_retries_on_click(self) -> None:
-        """A transient 503 during /es/index.html prefetch reverts #fa-hub-offline-pill to save without persisting localStorage, and clicking retries to ready."""
+        """A transient 503 during manual /es/index.html save reverts #fa-hub-offline-pill to save without persisting localStorage, and clicking retries to ready."""
         from tests._playwright_e2e_helpers import create_service_worker_context
 
         fail_path = "/es/games/club_connect.html"
@@ -1162,7 +1187,8 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             page, guard = self._open_page(context)
             self._wait_for_sw_controller(page, path="/es/index.html")
 
-            # Wait for the first prefetch attempt to finish with partial failure and revert pill to 'save'
+            # Click #fa-hub-offline-pill to trigger caching; transient 503 causes partial failure and reverts pill to 'save'
+            page.locator("#fa-hub-offline-pill").click()
             page.wait_for_function(
                 """() => {
                     const pill = document.getElementById('fa-hub-offline-pill');
@@ -1242,7 +1268,10 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             self.assertEqual(retry_state["state"], "ready")
             self.assertIn("LISTO SIN CONEXIÓN", retry_state["text"])
             self.assertIsNotNone(retry_state["packStamp"])
-            self.assertIn("|es|", retry_state["packStamp"])
+            self.assertTrue(
+                (retry_state["packStamp"] or "").startswith("es|"),
+                f"Expected release-keyed es|<v> pack stamp, got {retry_state['packStamp']!r}",
+            )
             self.assertTrue(
                 retry_state["failedAssetCached"],
                 f"Retry click must cache {fail_path} once the transient 503 clears",
@@ -1259,8 +1288,8 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             _QuietStaticHandler.clear_fail_once_paths()
             context.close()
 
-    def test_offline_pill_utc_midnight_rollover_and_duplicate_click_guard(self) -> None:
-        """EN and ES lobbies guard duplicate clicks while ready, reset #fa-hub-offline-pill at 00:00:00Z, and re-stamp footy_offline_pack_v1."""
+    def test_offline_pill_release_keyed_rollover_and_duplicate_click_guard(self) -> None:
+        """EN and ES lobbies stay manual-only on boot, guard duplicate clicks while ready, stay ready across 00:00:00Z within the same release, and reset on asset version bump."""
         from tests._playwright_e2e_helpers import create_service_worker_context
 
         locale_cases = (
@@ -1278,14 +1307,6 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                                 essential: true, analytics: false, timestamp: Date.now()
                             }));
                             localStorage.setItem('playmaker_cookie_consent', 'denied');
-                            window.__testSaveData = false;
-                            Object.defineProperty(Navigator.prototype, 'connection', {
-                                configurable: true,
-                                get: () => ({
-                                    saveData: Boolean(window.__testSaveData),
-                                    effectiveType: '4g',
-                                }),
-                            });
                             window.__cacheDailyPackCalls = [];
                             if (typeof ServiceWorker !== 'undefined' && ServiceWorker.prototype?.postMessage) {
                                 const origPostMessage = ServiceWorker.prototype.postMessage;
@@ -1308,6 +1329,22 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     page.clock.set_fixed_time("2026-12-23T23:59:58Z")
 
                     self._wait_for_sw_controller(page, path=lobby_path)
+                    # Verify zero automatic CACHE_DAILY_PACK calls before manual click
+                    before_click = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            calls: (window.__cacheDailyPackCalls || []).slice(),
+                        })"""
+                    )
+                    self.assertEqual(before_click["state"], "save")
+                    self.assertEqual(
+                        len(before_click["calls"]),
+                        0,
+                        f"Lobby boot must send zero automatic CACHE_DAILY_PACK messages ({locale})",
+                    )
+
+                    # Click #fa-hub-offline-pill to save manually
+                    page.locator("#fa-hub-offline-pill").click()
                     page.wait_for_function(
                         """() => {
                             const pill = document.getElementById('fa-hub-offline-pill');
@@ -1325,12 +1362,12 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     self.assertEqual(
                         len(before_dup_click["calls"]),
                         1,
-                        f"Initial auto-prefetch must send exactly 1 CACHE_DAILY_PACK ({locale})",
+                        f"Manual click must send exactly 1 CACHE_DAILY_PACK ({locale})",
                     )
                     self.assertEqual(before_dup_click["calls"][0]["dateKey"], "2026-12-23")
                     self.assertTrue(
-                        (before_dup_click["packStamp"] or "").startswith(f"2026-12-23|{locale}|"),
-                        f"Expected 2026-12-23|{locale}| pack stamp, got {before_dup_click['packStamp']!r}",
+                        (before_dup_click["packStamp"] or "").startswith(f"{locale}|"),
+                        f"Expected release-keyed {locale}|<v> pack stamp, got {before_dup_click['packStamp']!r}",
                     )
 
                     # Clicking while 'ready' must NOT post another CACHE_DAILY_PACK message
@@ -1351,9 +1388,38 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         f"Clicking #fa-hub-offline-pill while ready must not post extra CACHE_DAILY_PACK ({locale})",
                     )
 
-                    # Suppress post-rollover auto-prefetch so the pill stays deterministically in 'save' until clicked
-                    page.evaluate("() => { window.__testSaveData = true; }")
+                    # Crossing UTC midnight within the same release keeps pill 'ready' with zero re-downloads
                     page.clock.set_fixed_time("2026-12-24T00:00:02Z")
+                    page.clock.fast_forward(1500)
+
+                    rolled_state = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
+                            callCount: (window.__cacheDailyPackCalls || []).length,
+                            packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        })"""
+                    )
+                    self.assertEqual(rolled_state["state"], "ready")
+                    self.assertIn(expected_ready_label, rolled_state["text"])
+                    self.assertEqual(
+                        rolled_state["callCount"],
+                        1,
+                        f"UTC rollover within same release must not post CACHE_DAILY_PACK ({locale})",
+                    )
+
+                    # Simulating an asset version bump invalidates footy_offline_pack_v1 and resets pill to 'save'
+                    page.evaluate(
+                        """() => {
+                            document
+                                .querySelectorAll('script[src*="footy-lobby"], script[src*="footy-shell"], script[src*="footy-ui"]')
+                                .forEach((s) => {
+                                    const src = s.getAttribute('src') || '';
+                                    s.setAttribute('src', src.replace(/([?&]v=)[^&]+/, '$19999'));
+                                });
+                        }"""
+                    )
+                    page.clock.set_fixed_time("2026-12-25T00:00:02Z")
                     page.clock.fast_forward(1500)
 
                     page.wait_for_function(
@@ -1363,18 +1429,18 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         }""",
                         timeout=10000,
                     )
-                    rolled_state = page.evaluate(
+                    bumped_state = page.evaluate(
                         """() => ({
                             state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
                             text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
                             callCount: (window.__cacheDailyPackCalls || []).length,
                         })"""
                     )
-                    self.assertEqual(rolled_state["state"], "save")
-                    self.assertIn(expected_save_label, rolled_state["text"])
-                    self.assertEqual(rolled_state["callCount"], 1)
+                    self.assertEqual(bumped_state["state"], "save")
+                    self.assertIn(expected_save_label, bumped_state["text"])
+                    self.assertEqual(bumped_state["callCount"], 1)
 
-                    # Clicking after rollover caches the new UTC date and updates footy_offline_pack_v1
+                    # Clicking after version bump caches and updates footy_offline_pack_v1 to the new version
                     page.locator("#fa-hub-offline-pill").click()
                     page.wait_for_function(
                         """() => {
@@ -1383,7 +1449,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         }""",
                         timeout=15000,
                     )
-                    after_rollover_save = page.evaluate(
+                    after_bump_save = page.evaluate(
                         """() => ({
                             state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
                             text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
@@ -1391,22 +1457,16 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                             packStamp: localStorage.getItem('footy_offline_pack_v1'),
                         })"""
                     )
-                    self.assertEqual(after_rollover_save["state"], "ready")
-                    self.assertIn(expected_ready_label, after_rollover_save["text"])
+                    self.assertEqual(after_bump_save["state"], "ready")
+                    self.assertIn(expected_ready_label, after_bump_save["text"])
                     self.assertEqual(
-                        len(after_rollover_save["calls"]),
+                        len(after_bump_save["calls"]),
                         2,
-                        f"Post-rollover manual click must post 1 new CACHE_DAILY_PACK ({locale})",
+                        f"Post-release-bump manual click must post 1 new CACHE_DAILY_PACK ({locale})",
                     )
-                    self.assertEqual(after_rollover_save["calls"][1]["dateKey"], "2026-12-24")
-                    self.assertTrue(
-                        (after_rollover_save["packStamp"] or "").startswith(
-                            f"2026-12-24|{locale}|"
-                        ),
-                        f"Expected 2026-12-24|{locale}| pack stamp, got {after_rollover_save['packStamp']!r}",
-                    )
+                    self.assertEqual(after_bump_save["packStamp"], f"{locale}|9999")
                     guard.assert_no_errors(
-                        f"offline pill UTC rollover and duplicate-click guard ({locale})"
+                        f"offline pill release-keyed rollover and duplicate-click guard ({locale})"
                     )
                 finally:
                     context.close()
