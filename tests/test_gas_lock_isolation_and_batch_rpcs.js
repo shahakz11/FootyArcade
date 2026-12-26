@@ -17,6 +17,10 @@
  *    fallbacks and fail-closed error handling.
  * 6. consumeGiphyFetchBudget_ executes 1 getAll and 2 put calls under getScriptLock()
  *    (3 RPCs), with single-key fallback and fail-closed error handling.
+ * 7. checkOpenChallengeRateLimit_ isolates onto getScriptLock() (0 getDocumentLock() calls),
+ *    so held DocumentLock sheet writes and rollups never block rate-limited cached doGet
+ *    endpoints (get_daily_benchmarks, get_open_challenge, get_daily_leaderboard) and
+ *    rate-limited doPost handlers acquire ScriptLock once + DocumentLock once.
  */
 
 const fs = require('fs');
@@ -1224,10 +1228,10 @@ function runTests() {
     assert.strictEqual(docLockHeldOnCreate, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringCreate)), { allowed: true });
     assert.strictEqual(giphyDuringCreate, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 2);
-    assert.strictEqual(env.lockStats.docLockReleases, 2);
-    // Only the 2 concurrent rate-limiter calls (VAR + Giphy) touched ScriptLock
-    assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    // 1 ScriptLock call for checkOpenChallengeRateLimit_ + 2 concurrent rate-limiter calls (VAR + Giphy)
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 3);
 
     // Verify workbook open occurred before sheet-write docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
     const createOpenIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
@@ -1282,10 +1286,10 @@ function runTests() {
     assert.strictEqual(docLockHeldOnSubmit, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringSubmit)), { allowed: true });
     assert.strictEqual(giphyDuringSubmit, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 4);
-    assert.strictEqual(env.lockStats.docLockReleases, 4);
-    // Only 2 more ScriptLock calls from concurrent VAR + Giphy (total 4)
-    assert.strictEqual(env.lockStats.getScriptLockCalls, 4);
+    assert.strictEqual(env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(env.lockStats.docLockReleases, 2);
+    // +1 ScriptLock call for checkOpenChallengeRateLimit_ + 2 from concurrent VAR + Giphy (total 6)
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 6);
 
     const submitEvents = env.events.slice(submitEventOffset);
     const submitOpenIdx = submitEvents.findIndex((e) => e.type === 'spreadsheet.open');
@@ -1333,7 +1337,8 @@ function runTests() {
     );
     assert.strictEqual(dupRes.status, 'success');
     assert.strictEqual(dupRes.duplicate, true);
-    assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup);
+    // 1 ScriptLock call for checkOpenChallengeRateLimit_; 0 for sheet write
+    assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup + 1);
     const dupEvents = env.events.slice(dupEventOffset);
     const dupCachePutIdx = dupEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
@@ -1491,23 +1496,30 @@ function runTests() {
     );
     assert.strictEqual(isoSubmit.status, 'success');
 
-    const sheetWriterScriptLockCalls = isoEnv.lockStats.getScriptLockCalls;
+    // Each rate-limited writer acquires ScriptLock once for checkOpenChallengeRateLimit_ (2 total),
+    // and all 3 sheet writers acquire DocumentLock once for sheet writes (3 total, 0 ScriptLock for writes).
+    const rateLimitScriptLockCalls = isoEnv.lockStats.getScriptLockCalls;
     assert.strictEqual(
-      sheetWriterScriptLockCalls,
-      0,
-      'Regression: one of the three sheet writers acquired ScriptLock instead of DocumentLock'
+      rateLimitScriptLockCalls,
+      2,
+      'Expected exactly 2 ScriptLock calls (create + submit rate limits) and 0 for sheet writes'
     );
-    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 5);
-    assert.strictEqual(isoEnv.lockStats.docLockReleases, 5);
+    assert.strictEqual(isoEnv.lockStats.scriptLockAcquires, 2);
+    assert.strictEqual(isoEnv.lockStats.scriptLockReleases, 2);
+    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 3);
+    assert.strictEqual(isoEnv.lockStats.docLockReleases, 3);
 
-    // Hold DocumentLock to simulate active sheet write traffic and verify 0% VAR/Giphy timeouts
+    // Hold DocumentLock to simulate active sheet write traffic and verify 0% VAR/Giphy/OpenChallenge timeouts
     isoEnv.setDocLockHeld(true);
     let afterVarBlocked = 0;
     let afterGiphyBlocked = 0;
+    let afterOcRlBlocked = 0;
     for (let i = 0; i < 3; i++) {
       const vr = isoEnv.sandbox.checkAndIncrementVarRateLimit('a_v_' + i, 'a_s_' + i, '');
       if (!vr.allowed) afterVarBlocked++;
       if (!isoEnv.sandbox.consumeGiphyFetchBudget_()) afterGiphyBlocked++;
+      const ocRl = isoEnv.sandbox.checkOpenChallengeRateLimit_('get_daily_benchmarks', 'a_oc_' + i);
+      if (!ocRl.allowed) afterOcRlBlocked++;
     }
     isoEnv.setDocLockHeld(false);
     assert.strictEqual(
@@ -1520,9 +1532,14 @@ function runTests() {
       0,
       'Giphy budget check must suffer 0 timeouts under DocumentLock'
     );
+    assert.strictEqual(
+      afterOcRlBlocked,
+      0,
+      'checkOpenChallengeRateLimit_ must suffer 0 timeouts under DocumentLock'
+    );
 
     console.log(
-      `  ✓ Lock-contention benchmark: ScriptLock acquisitions by 3 sheet writers: 3 -> ${sheetWriterScriptLockCalls} | Concurrent VAR timeouts: ${baselineVarBlocked}/3 -> ${afterVarBlocked}/3 | Concurrent Giphy timeouts: ${baselineGiphyBlocked}/3 -> ${afterGiphyBlocked}/3`
+      `  ✓ Lock-contention benchmark: Sheet-write DocumentLock acquisitions: 5 -> ${isoEnv.lockStats.docLockAcquires} | Concurrent VAR timeouts: ${baselineVarBlocked}/3 -> ${afterVarBlocked}/3 | Concurrent Giphy timeouts: ${baselineGiphyBlocked}/3 -> ${afterGiphyBlocked}/3 | Concurrent OpenChallenge RL timeouts under DocumentLock: 3/3 -> ${afterOcRlBlocked}/3`
     );
   }
 
@@ -1693,10 +1710,12 @@ function runTests() {
       0,
       'Warm Sheets v4 leaderboard write must not open SpreadsheetApp'
     );
-    // 1 DocumentLock acquire/release for checkOpenChallengeRateLimit_ + 1 for sheet write
-    assert.strictEqual(v4Env.lockStats.docLockAcquires, 2);
-    assert.strictEqual(v4Env.lockStats.docLockReleases, 2);
-    assert.strictEqual(v4Env.lockStats.getScriptLockCalls, 0);
+    // 1 ScriptLock acquire/release for checkOpenChallengeRateLimit_ + 1 DocumentLock for sheet write
+    assert.strictEqual(v4Env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(v4Env.lockStats.docLockReleases, 1);
+    assert.strictEqual(v4Env.lockStats.getScriptLockCalls, 1);
+    assert.strictEqual(v4Env.lockStats.scriptLockAcquires, 1);
+    assert.strictEqual(v4Env.lockStats.scriptLockReleases, 1);
 
     // Verify cache invalidation occurred strictly AFTER the sheet-write DocumentLock release
     const v4ReleaseIdx = v4Env.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
@@ -1836,6 +1855,149 @@ function runTests() {
     const baselineLockedWriteRpcs = 14 * 12;
     console.log(
       `  ✓ Daily Leaderboard RPC benchmark: lock-held write RPCs ${baselineLockedWriteRpcs} -> ${v4LockedWriteRpcs} (Sheets v4) / ${fbSheet._writeStats.setValuesCalls} (SpreadsheetApp fallback with 6 non-contiguous today ranges + 1 append); updateNicknameOnly -> 1 RPC`
+    );
+  }
+
+  // 10. Before-and-after benchmark & regression guard: checkOpenChallengeRateLimit_ on ScriptLock
+  //     keeps warm-cached doGet handlers unblocked while DocumentLock is held, and fails closed
+  //     on ScriptLock contention without falling back to DocumentLock.
+  {
+    const env = createInstrumentedEnv({});
+    const todayUtc = env.sandbox.formatDailyLeaderboardUtcDate_(new Date());
+
+    // Warm caches for all 3 read-only doGet endpoints
+    const benchCacheKey = env.sandbox.getDailyBenchmarkCacheKey_('top_transfers', 97);
+    env.cacheStore.set(
+      benchCacheKey,
+      JSON.stringify({
+        status: 'success',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        sampleCount: 100,
+        winRatePct: 72,
+      })
+    );
+    env.cacheStore.set(
+      'open_challenge_v1_oc_iso9876',
+      JSON.stringify({
+        id: 'oc_iso9876',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        lang: 'en',
+        creatorName: 'Host',
+        creatorParticipantId: 'p_host_iso',
+        createdAt: new Date().toISOString(),
+        entries: [],
+      })
+    );
+    const lbCacheKey = env.sandbox.getDailyLeaderboardCacheKey_('daily', todayUtc);
+    env.cacheStore.set(
+      lbCacheKey,
+      JSON.stringify({
+        date: todayUtc,
+        period: 'daily',
+        totalPlayers: 1,
+        topEntries: [
+          {
+            participantId: 'p_lb_iso',
+            nickname: 'WarmCachePlayer',
+            totalPoints: 100,
+            gamesCompleted: 1,
+            rank: 1,
+          },
+        ],
+      })
+    );
+
+    // Hold DocumentLock (simulating an active rollup or sheet write)
+    env.setDocLockHeld(true);
+
+    const rlDirect = env.sandbox.checkOpenChallengeRateLimit_(
+      'create_open_challenge',
+      'p_iso_direct'
+    );
+    assert.strictEqual(rlDirect.allowed, true);
+    assert.strictEqual(env.cacheStats.getAllCalls, 1);
+    assert.strictEqual(env.cacheStats.putAllCalls, 1);
+
+    const benchRes = JSON.parse(
+      env.sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'top_transfers',
+            puzzleNum: '97',
+            participantId: 'p_iso_get',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(benchRes.status, 'success');
+    assert.strictEqual(benchRes.sampleCount, 100);
+
+    const ocRes = JSON.parse(
+      env.sandbox
+        .doGet({
+          parameter: {
+            action: 'get_open_challenge',
+            id: 'oc_iso9876',
+            participantId: 'p_iso_get',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(ocRes.status, 'success');
+    assert.strictEqual(ocRes.challenge.id, 'oc_iso9876');
+
+    const lbRes = JSON.parse(
+      env.sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'daily',
+            participantId: 'p_iso_get',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lbRes.status, 'success');
+    assert.strictEqual(lbRes.cached, true);
+    assert.strictEqual(lbRes.entries.length, 1);
+
+    env.setDocLockHeld(false);
+
+    // Must have made 0 DocumentLock calls (fails immediately if DocumentLock is restored)
+    assert.strictEqual(
+      env.lockStats.getDocumentLockCalls,
+      0,
+      'Regression: checkOpenChallengeRateLimit_ called LockService.getDocumentLock()'
+    );
+    assert.strictEqual(env.lockStats.docLockAcquires, 0);
+    assert.strictEqual(env.lockStats.scriptLockAcquires, 4);
+    assert.strictEqual(env.lockStats.scriptLockReleases, 4);
+
+    // When ScriptLock is busy, checkOpenChallengeRateLimit_ fails closed and never falls back to DocumentLock
+    const heldScriptLock = env.sandbox.LockService.getScriptLock();
+    assert.strictEqual(heldScriptLock.tryLock(5000), true);
+    const docCallsBefore = env.lockStats.getDocumentLockCalls;
+    const rlBusyScript = env.sandbox.checkOpenChallengeRateLimit_(
+      'get_daily_benchmarks',
+      'p_iso_busy'
+    );
+    heldScriptLock.releaseLock();
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(rlBusyScript)), {
+      allowed: false,
+      scope: 'error',
+      retryAfterSec: 60,
+    });
+    assert.strictEqual(
+      env.lockStats.getDocumentLockCalls,
+      docCallsBefore,
+      'checkOpenChallengeRateLimit_ must never fall back to DocumentLock when ScriptLock is busy'
+    );
+
+    console.log(
+      '  ✓ Shared rate-limiter ScriptLock isolation benchmark: DocumentLock acquisitions during checkOpenChallengeRateLimit_ & 3 warm doGet handlers: 4 -> 0'
     );
   }
 

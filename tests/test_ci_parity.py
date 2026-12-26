@@ -87,7 +87,6 @@ EXPECTED_CI_JOBS = (
     "video-engine-build",
     "python-pipeline-tests",
     "playwright-e2e-shard",
-    "playwright-e2e-tests",
     "ci-gate",
 )
 
@@ -2838,15 +2837,15 @@ jobs:
         self.assertIn("ldd", playwright_action_text)
         self.assertIn("python3 -m playwright install-deps chromium", playwright_action_text)
 
-        # Split matrix include entries by "- shard:" and verify 5 shards with zero target overlap
+        # Split matrix include entries by "- shard:" and verify 4 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
         # re.split with one capture group yields [prefix, id1, body1, id2, body2, ...]
         shard_ids = shard_sections[1::2]
         shard_bodies = shard_sections[2::2]
         self.assertEqual(
             shard_ids,
-            ["1", "2", "3", "4", "5"],
-            f"Expected 5 Playwright E2E shards (1, 2, 3, 4, 5), got {shard_ids}",
+            ["1", "2", "3", "4"],
+            f"Expected 4 Playwright E2E shards (1, 2, 3, 4), got {shard_ids}",
         )
 
         # Trim the last shard body before steps: so we only inspect matrix target declarations
@@ -2858,19 +2857,18 @@ jobs:
             "contrast-a11y-2": "true",
             "gameplay-e2e": "false",
             "focus-layout-e2e": "true",
-            "visual-rubric-e2e": "false",
         }
         expected_upload_visual = {
             "contrast-a11y-1": "false",
             "contrast-a11y-2": "false",
-            "gameplay-e2e": "false",
+            "gameplay-e2e": "true",
             "focus-layout-e2e": "false",
-            "visual-rubric-e2e": "true",
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
         ci_shard_targets: dict[tuple[str, str], list[tuple[Path, str | None]]] = {}
         overlaps: list[str] = []
+        gameplay_targets: list[tuple[Path, str | None]] = []
         for shard_id, body in zip(shard_ids, shard_bodies):
             name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
             self.assertIsNotNone(
@@ -2907,6 +2905,8 @@ jobs:
                 0,
                 f"Playwright shard {shard_id} must declare at least one test target",
             )
+            if shard_name == "gameplay-e2e":
+                gameplay_targets = targets
             ci_shard_targets[(shard_id, shard_name)] = targets
             for target in targets:
                 if target in seen_targets:
@@ -2925,9 +2925,13 @@ jobs:
                 "contrast-a11y-2",
                 "gameplay-e2e",
                 "focus-layout-e2e",
-                "visual-rubric-e2e",
             ],
             f"Unexpected Playwright E2E shard names: {seen_names}",
+        )
+        self.assertIn(
+            (REPO_ROOT / "tests/test_visual_rubric_and_density.py", None),
+            gameplay_targets,
+            "tests/test_visual_rubric_and_density.py must run inside shard 3 (gameplay-e2e)",
         )
         self.assertEqual(
             overlaps,
@@ -3043,14 +3047,15 @@ jobs:
             "Visual rubric artifact upload must set if-no-files-found: ignore",
         )
 
-        # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name
-        # and uses !cancelled() so superseded PR runs report as cancelled rather than failed.
-        aggregator_block = ci_blocks["playwright-e2e-tests"]
-        self.assertIn("name: Playwright E2E Tests", aggregator_block)
-        self.assertIn("playwright-e2e-shard", aggregator_block)
-        self.assertIn("if: ${{ !cancelled() }}", aggregator_block)
-        self.assertNotIn("if: always()", aggregator_block)
-        self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
+        # Verify separate playwright-e2e-tests aggregator is removed and ci-gate depends
+        # directly on playwright-e2e-shard using !cancelled().
+        self.assertNotIn("playwright-e2e-tests", ci_blocks)
+        ci_gate_block = ci_blocks["ci-gate"]
+        self.assertIn("name: CI Gate (All Tests & Builds)", ci_gate_block)
+        self.assertIn("playwright-e2e-shard", ci_gate_block)
+        self.assertIn("if: ${{ !cancelled() }}", ci_gate_block)
+        self.assertNotIn("if: always()", ci_gate_block)
+        self.assertIn("needs.playwright-e2e-shard.result", ci_gate_block)
 
     def test_setup_playwright_chromium_cache_recovery_branches(self):
         action_path = ACTIONS_DIR / "setup-playwright-chromium" / "action.yml"
@@ -3433,6 +3438,31 @@ jobs:
             "if (status === 401)",
             workflow_text,
             "auto-update-prs.yml must still fail fast on HTTP 401 invalid/expired tokens",
+        )
+        self.assertIn(
+            "permissions: {}",
+            workflow_text,
+            "auto-update-prs.yml must preserve least-privilege permissions: {}",
+        )
+        self.assertIn(
+            "MAX_UPDATES_PER_RUN",
+            workflow_text,
+            "auto-update-prs.yml must define a configurable MAX_UPDATES_PER_RUN batch cap",
+        )
+        self.assertIn(
+            "listWorkflowRunsForRepo",
+            workflow_text,
+            "auto-update-prs.yml must check active workflow runs via actions.listWorkflowRunsForRepo on push",
+        )
+        self.assertIn(
+            "auto_merge_enabled",
+            workflow_text,
+            "auto-update-prs.yml must preserve single-PR pull_request auto_merge_enabled trigger",
+        )
+        self.assertIn(
+            "labeled",
+            workflow_text,
+            "auto-update-prs.yml must preserve single-PR pull_request labeled trigger",
         )
 
     def test_deploy_workflow_enforces_full_history_checkout_and_scoped_actions_read(self):
@@ -5075,7 +5105,6 @@ updates:
                 ci_text,
                 "ci-gate",
                 "CI Gate (All Tests & Builds)",
-                excluded_jobs={"playwright-e2e-shard"},
             )
         )
         violations.extend(
@@ -5228,7 +5257,6 @@ updates:
             CI_WORKFLOW_PATH.read_text(encoding="utf-8") + new_job_snippet,
             "ci-gate",
             "CI Gate (All Tests & Builds)",
-            excluded_jobs={"playwright-e2e-shard"},
         )
         self.assertTrue(
             any("unwired-new-check" in v for v in ci_violations),
