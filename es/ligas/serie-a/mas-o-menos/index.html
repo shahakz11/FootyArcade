@@ -72,6 +72,14 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
             --fa-text-glow-color: rgba(251, 113, 133, 0.4);
         }
 
+        :root[data-theme="dark"]:not([data-contrast="high"]) #challenger-role-badge {
+            color: #fda4af;
+        }
+
+        :root[data-theme="dark"][data-contrast="high"] #challenger-role-badge {
+            color: var(--fa-positive-text, #ffcfb3);
+        }
+
         .mol-portrait-frame {
             background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-container-rgb, 241, 245, 249), 0.95) 75%);
         }
