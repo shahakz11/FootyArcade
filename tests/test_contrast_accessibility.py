@@ -514,7 +514,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
 
-        self.assertIn("--fa-input-border-resting: #8a8a8a;", css)
+        self.assertIn("--fa-input-border-resting: #94a3b8;", css)
         self.assertRegex(
             css,
             r"input#guess-input\s*\{\s*border-color:\s*var\(--fa-input-border-resting,\s*#8a8a8a\);\s*\}",
@@ -549,7 +549,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
             deferred_css = f.read()
 
@@ -808,10 +809,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             css = f.read()
 
         for token in (
-            "--fa-text-muted: #a3a3a3;",
-            "--fa-text-placeholder: #a3a3a3;",
-            "--fa-text-locked: #a3a3a3;",
-            "--fa-text-geo-meta: #a3a3a3;",
+            "--fa-text-muted: #94a3b8;",
+            "--fa-text-placeholder: #94a3b8;",
+            "--fa-text-locked: #94a3b8;",
+            "--fa-text-geo-meta: #94a3b8;",
         ):
             self.assertIn(token, css, f"Missing AA contrast token {token} in games/footy-ui.css")
 
@@ -1224,20 +1225,26 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
 
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
-            deferred_dev_css = f.read()
+            feedback_dev_css = f.read()
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
-        ) as f:
-            deferred_min_css = f.read()
+        feedback_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "feedback-*.js"))
+        )
+        self.assertTrue(
+            feedback_chunk_paths,
+            "Expected compiled lazy feedback chunk under games/chunks/feedback-*.js",
+        )
+        with open(feedback_chunk_paths[0], encoding="utf-8") as f:
+            feedback_chunk_js = f.read()
 
         self.assertRegex(
-            deferred_dev_css,
+            feedback_dev_css,
             r"\.fa-feedback-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
-            "games/footy-ui-deferred.css missing .fa-feedback-input::placeholder AA contrast rule",
+            "src/footy-ui/css/feedback-modal.css missing .fa-feedback-input::placeholder AA contrast rule",
         )
         self.assertRegex(
             min_css,
@@ -1246,13 +1253,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertRegex(
             min_css,
-            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#a3a3a3\b",
-            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#a3a3a3 token",
+            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#94a3b8\b",
+            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#94a3b8 token",
         )
         self.assertRegex(
-            deferred_min_css,
+            feedback_chunk_js,
             r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder(?:,\s*#a3a3a3)?\)[^}]*opacity:1",
-            "games/footy-ui-deferred.min.css missing compiled .fa-feedback-input::placeholder rule",
+            "games/chunks/feedback-*.js missing compiled .fa-feedback-input::placeholder rule",
         )
 
         for rel_path in ("contact.html", os.path.join("es", "contact.html")):
@@ -1788,25 +1795,41 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
         """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
-        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui-deferred.css"):
-            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
-                css = fh.read()
-            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
-            self.assertIsNotNone(
-                match,
-                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
-            )
-            body = match.group(1)
-            self.assertIn(
-                "color: var(--fa-text-strong)",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
-            )
-            self.assertIn(
-                "background: transparent",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
-            )
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "onboarding.css"),
+            encoding="utf-8",
+        ) as fh:
+            css = fh.read()
+        match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(
+            match,
+            "src/footy-ui/css/onboarding.css: missing .htp-v.htp-c-a compound selector rule",
+        )
+        body = match.group(1)
+        self.assertIn(
+            "color: var(--fa-text-strong)",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
+        )
+        self.assertIn(
+            "background: transparent",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
+        )
+        onboarding_chunks = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "onboarding-*.js"))
+        )
+        self.assertTrue(
+            onboarding_chunks,
+            "Expected compiled lazy onboarding chunk under games/chunks/onboarding-*.js",
+        )
+        with open(onboarding_chunks[0], encoding="utf-8") as fh:
+            onboarding_chunk_js = fh.read()
+        self.assertIn(
+            ".htp-v.htp-c-a{",
+            onboarding_chunk_js,
+            "games/chunks/onboarding-*.js missing compiled .htp-v.htp-c-a rule",
+        )
 
         # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
         dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
@@ -3620,6 +3643,20 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                             f"{mode_name} {item['sel']} must include .fa-sr-only accessible text",
                         )
 
+                # 2b. Verify #modal-rarity-breakdown starts collapsed in <details> and expands cleanly
+                details_closed = page.evaluate(
+                    "() => { const d = document.getElementById('modal-rarity-breakdown'); return Boolean(d && d.tagName === 'DETAILS' && !d.open); }"
+                )
+                self.assertTrue(
+                    details_closed,
+                    f"{mode_name} #modal-rarity-breakdown must start collapsed inside <details>",
+                )
+                page.locator("#modal-rarity-breakdown > summary").click()
+                page.wait_for_function(
+                    "() => Boolean(document.getElementById('modal-rarity-breakdown')?.open)",
+                    timeout=2000,
+                )
+
                 # 3. Verify semantic table, inline benchmark names, keyboard focus ring & arrow-key scroll
                 a11y_info = page.evaluate(
                     """() => {
@@ -3712,6 +3749,861 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     f"{mode_name} horizontal overflow at 320px: {overflow}",
                 )
                 guard.assert_no_errors(f"/games/anyone_but.html ({mode_name})")
+            finally:
+                ctx.close()
+
+    def test_shared_cta_tokens_archive_badges_and_league_quiz_static_rules(self):
+        """WCAG 2.2 SC 1.4.3: verify Editorial Light CTA tokens (resting & hover), Daily Sweep button, Back-in-Time status tokens, and 14 EN/ES league hub quiz surfaces."""
+        white = hex_to_rgb("#ffffff")
+        cta_start = hex_to_rgb("#047857")
+        cta_end = hex_to_rgb("#065f46")
+        self.assertGreaterEqual(contrast_ratio(white, cta_start), 4.5)
+        self.assertGreaterEqual(contrast_ratio(white, cta_end), 4.5)
+
+        # Hover filter: brightness(1.06) and brightness(1.1) on #047857 must stay >= 4.5:1
+        for factor in (1.06, 1.1):
+            brightened = tuple(min(255, round(c * factor)) for c in cta_start)
+            self.assertGreaterEqual(
+                contrast_ratio(white, brightened),
+                4.5,
+                f"#047857 at brightness({factor}) fell below 4.5:1",
+            )
+
+        # Dark-mode CTA tokens (#06120c on #00ff87..#00e676)
+        dark_cta_text = hex_to_rgb("#06120c")
+        self.assertGreaterEqual(contrast_ratio(dark_cta_text, hex_to_rgb("#00ff87")), 4.5)
+        self.assertGreaterEqual(contrast_ratio(dark_cta_text, hex_to_rgb("#00e676")), 4.5)
+
+        # High-contrast light & dark CTA tokens
+        self.assertGreaterEqual(contrast_ratio(white, hex_to_rgb("#8c2d0b")), 4.5)
+        self.assertGreaterEqual(contrast_ratio(hex_to_rgb("#0b0d0e"), hex_to_rgb("#f5793a")), 4.5)
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
+            min_css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby-deferred.min.css"), encoding="utf-8"
+        ) as f:
+            lobby_deferred_min_css = f.read()
+
+        self.assertRegex(
+            min_css,
+            r":root\{[^}]*--fa-cta-start:#047857;[^}]*--fa-cta-end:#065f46;[^}]*--fa-cta-rgb:4,120,87;[^}]*--fa-cta-text:#fff(?:fff)?\b",
+            "games/footy-ui.min.css missing updated Editorial Light CTA tokens",
+        )
+        self.assertIn(
+            r".bg-black\/25",
+            min_css,
+            "games/footy-ui.min.css missing .bg-black\\/25 light-mode bridge selector",
+        )
+        modal_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "modal-*.js"))
+        )
+        self.assertTrue(
+            modal_chunk_paths,
+            "Expected compiled lazy modal chunk under games/chunks/modal-*.js",
+        )
+        with open(modal_chunk_paths[0], encoding="utf-8") as f:
+            modal_chunk_js = f.read()
+        self.assertRegex(
+            modal_chunk_js,
+            r"#modal-share-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
+            "games/chunks/modal-*.js must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
+        )
+        for cls_name, token_name in (
+            ("won", "--fa-positive-text"),
+            ("partial", "--fa-partial-text"),
+            ("loss", "--fa-error-text"),
+            ("in_progress", "--fa-in-progress-text"),
+        ):
+            self.assertRegex(
+                lobby_deferred_min_css,
+                rf"\.fa-bit-status--{cls_name}\{{[^}}]*color:var\({token_name}(?:,|\))",
+                f"games/footy-lobby-deferred.min.css .fa-bit-status--{cls_name} must use {token_name}",
+            )
+
+        with open(
+            os.path.join(PROJECT_ROOT, "scripts", "build_league_quizzes.py"), encoding="utf-8"
+        ) as f:
+            quiz_builder_src = f.read()
+        self.assertIn(
+            '<details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container p-4">',
+            quiz_builder_src,
+        )
+
+        league_hub_paths = [
+            "leagues/premier-league/index.html",
+            "leagues/la-liga/index.html",
+            "leagues/serie-a/index.html",
+            "leagues/bundesliga/index.html",
+            "leagues/ligue-1/index.html",
+            "leagues/champions-league/index.html",
+            "leagues/world-cup/index.html",
+            "es/ligas/premier-league/index.html",
+            "es/ligas/la-liga/index.html",
+            "es/ligas/serie-a/index.html",
+            "es/ligas/bundesliga/index.html",
+            "es/ligas/ligue-1/index.html",
+            "es/ligas/champions-league/index.html",
+            "es/ligas/mundial/index.html",
+        ]
+        for rel_path in league_hub_paths:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
+                html = f.read()
+            m = re.search(r'<details\b[^>]*data-quiz-crawlable="true"[^>]*>', html)
+            self.assertIsNotNone(m, f"{rel_path} missing crawlable quiz <details>")
+            self.assertIn(
+                "bg-surface-container", m.group(0), f"{rel_path} must use bg-surface-container"
+            )
+            self.assertNotIn("bg-black/25", m.group(0), f"{rel_path} must not use bg-black/25")
+
+    def test_shared_cta_archive_badges_daily_sweep_and_league_quiz_playwright(self):
+        """WCAG 2.2 SC 1.4.3: Playwright + axe-core verification on Editorial Light lobby CTAs/skip link, archive badges, dark Daily Sweep button, and EN/ES league hub quizzes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, encoding="utf-8") as f:
+            axe_src = f.read()
+
+        def open_ctx(theme="light", contrast="normal"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            ctx.add_init_script(
+                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                "localStorage.setItem('footy_consent', 'accepted');"
+                "localStorage.setItem('footy_cookie_consent_v1', 'accepted');"
+                "localStorage.setItem('footy_onboarding_done', '1');"
+                "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                "localStorage.setItem('footy_rules_seen_top_transfers', '1');"
+                f"localStorage.setItem('footy_theme', '{theme}');"
+                f"localStorage.setItem('footy_contrast', '{contrast}');"
+            )
+            return ctx
+
+        # 1. Editorial Light lobby: focused skip link + daily strip CTA
+        ctx = open_ctx("light")
+        try:
+            page, guard = self._open_guarded_page(ctx)
+            page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
+            page.wait_for_load_state("networkidle")
+            page.keyboard.press("Tab")
+            page.wait_for_timeout(120)
+
+            cta_styles = page.evaluate(
+                """() => {
+                    const skip = document.querySelector('.fa-skip-link');
+                    const cta = document.querySelector('.fa-daily-strip-cta');
+                    return {
+                        skipFocused: document.activeElement === skip,
+                        skipColor: skip ? getComputedStyle(skip).color : null,
+                        skipBg: skip ? getComputedStyle(skip).backgroundColor : null,
+                        ctaColor: cta ? getComputedStyle(cta).color : null,
+                        ctaBg: cta ? getComputedStyle(cta).backgroundColor : null,
+                    };
+                }"""
+            )
+            self.assertTrue(cta_styles["skipFocused"], "Tab must focus .fa-skip-link")
+            skip_ratio = contrast_ratio(
+                _parse_css_rgba(cta_styles["skipColor"])[:3],
+                _parse_css_rgba(cta_styles["skipBg"])[:3],
+            )
+            self.assertGreaterEqual(skip_ratio, 4.5, f"Skip link contrast {skip_ratio:.2f}:1 < 4.5")
+            cta_ratio = contrast_ratio(
+                _parse_css_rgba(cta_styles["ctaColor"])[:3],
+                _parse_css_rgba(cta_styles["ctaBg"])[:3],
+            )
+            self.assertGreaterEqual(
+                cta_ratio, 4.5, f"Daily strip CTA contrast {cta_ratio:.2f}:1 < 4.5"
+            )
+
+            page.add_script_tag(content=axe_src)
+            violations = page.evaluate(
+                """async () => {
+                    const res = await axe.run({ include: [['.fa-skip-link'], ['.fa-daily-strip-cta']] }, {
+                        rules: { 'color-contrast': { enabled: true } }
+                    });
+                    return res.violations;
+                }"""
+            )
+            self.assertEqual(violations, [], f"Lobby CTA/skip-link axe violations: {violations}")
+            guard.assert_no_errors("/")
+        finally:
+            ctx.close()
+
+        # 2. Archive status badges (Editorial Light & Dark) + Daily Sweep share button (Dark & Light)
+        for theme in ("light", "dark"):
+            ctx = open_ctx(theme)
+            try:
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    btn = page.locator(conf_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        break
+                page.locator("#modal-share-btn").wait_for(state="visible", timeout=10000)
+
+                page.evaluate(
+                    """() => {
+                        const shareBtn = document.getElementById('modal-share-btn');
+                        if (shareBtn) shareBtn.classList.add('is-daily-sweep-primary');
+                        const bit = document.getElementById('back-in-time-container');
+                        if (bit) {
+                            bit.classList.remove('hidden');
+                            if (bit.parentElement) bit.parentElement.classList.remove('hidden');
+                            bit.innerHTML = `
+                                <a class="fa-bit-link fa-bit-link--won" href="#"><span>D1</span><span class="fa-bit-status fa-bit-status--won">Solved</span></a>
+                                <a class="fa-bit-link fa-bit-link--partial" href="#"><span>D2</span><span class="fa-bit-status fa-bit-status--partial">Partial</span></a>
+                                <a class="fa-bit-link fa-bit-link--in_progress" href="#"><span>D3</span><span class="fa-bit-status fa-bit-status--in_progress">In progress</span></a>
+                                <a class="fa-bit-link fa-bit-link--loss" href="#"><span>D4</span><span class="fa-bit-status fa-bit-status--loss">Missed</span></a>
+                            `;
+                        }
+                    }"""
+                )
+                page.wait_for_timeout(150)
+
+                # Verify composited contrast on all 4 Back-in-Time status badges
+                badge_info = page.evaluate(
+                    """() => {
+                        const statuses = ['won', 'partial', 'in_progress', 'loss'];
+                        return statuses.map((s) => {
+                            const el = document.querySelector(`.fa-bit-status--${s}`);
+                            const cs = getComputedStyle(el);
+                            const ancestors = [];
+                            let p = el.parentElement;
+                            while (p) {
+                                ancestors.push(getComputedStyle(p).backgroundColor);
+                                p = p.parentElement;
+                            }
+                            return { status: s, color: cs.color, bg: cs.backgroundColor, ancestors };
+                        });
+                    }"""
+                )
+                base_rgb = (248, 250, 252) if theme == "light" else (14, 14, 14)
+                for item in badge_info:
+                    bg_rgb = base_rgb
+                    for anc_bg in reversed(item["ancestors"]):
+                        rgba = _parse_css_rgba(anc_bg)
+                        if rgba[3] > 0:
+                            bg_rgb = _composite_rgba_over_rgb(rgba, bg_rgb)
+                    pill_bg = _composite_rgba_over_rgb(_parse_css_rgba(item["bg"]), bg_rgb)
+                    fg_rgb = _parse_css_rgba(item["color"])[:3]
+                    ratio = contrast_ratio(fg_rgb, pill_bg)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"[{theme}] .fa-bit-status--{item['status']} contrast {ratio:.2f}:1 < 4.5",
+                    )
+
+                # Verify Daily Sweep share button color matches theme CTA token
+                sweep_info = page.evaluate(
+                    """() => {
+                        const btn = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(btn);
+                        return { color: cs.color, bgImage: cs.backgroundImage };
+                    }"""
+                )
+                if theme == "dark":
+                    self.assertEqual(sweep_info["color"], "rgb(2, 6, 23)")
+                    self.assertIn("rgb(16, 185, 129)", sweep_info["bgImage"])
+                else:
+                    self.assertEqual(sweep_info["color"], "rgb(255, 255, 255)")
+                    self.assertIn("rgb(4, 120, 87)", sweep_info["bgImage"])
+
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run({ include: [['#back-in-time-container']] }, {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations,
+                    [],
+                    f"[{theme}] #back-in-time-container axe violations: {violations}",
+                )
+                guard.assert_no_errors(f"/games/top_transfers.html ({theme})")
+            finally:
+                ctx.close()
+
+        # 3. EN & ES league hub crawlable quiz summary
+        for route in ("/leagues/premier-league/", "/es/ligas/premier-league/"):
+            ctx = open_ctx("light")
+            try:
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
+                page.wait_for_load_state("networkidle")
+
+                quiz_info = page.evaluate(
+                    """() => {
+                        const details = document.querySelector('details[data-quiz-crawlable="true"]');
+                        const summary = details ? details.querySelector('summary') : null;
+                        if (!details || !summary) return null;
+                        const ds = getComputedStyle(details);
+                        const ss = getComputedStyle(summary);
+                        return { bg: ds.backgroundColor, color: ss.color };
+                    }"""
+                )
+                self.assertIsNotNone(quiz_info, f"{route}: crawlable quiz details missing")
+                quiz_bg = _composite_rgba_over_rgb(
+                    _parse_css_rgba(quiz_info["bg"]), (255, 255, 255)
+                )
+                quiz_fg = _parse_css_rgba(quiz_info["color"])[:3]
+                quiz_ratio = contrast_ratio(quiz_fg, quiz_bg)
+                self.assertGreaterEqual(
+                    quiz_ratio,
+                    4.5,
+                    f"{route} crawlable quiz summary contrast {quiz_ratio:.2f}:1 < 4.5",
+                )
+
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('details[data-quiz-crawlable="true"]', {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations, [], f"{route} crawlable quiz axe violations: {violations}"
+                )
+                guard.assert_no_errors(route)
+            finally:
+                ctx.close()
+
+    def test_modal_input_resting_border_and_focus_visible_css_rules(self):
+        """WCAG 2.2 SC 1.4.11 (G209) & SC 2.4.7 (G195): modal inputs use --fa-input-border-resting and visible :focus-visible outlines."""
+        lb_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "leaderboard.css")
+        modal_lb_card_path = os.path.join(
+            PROJECT_ROOT, "src", "footy-ui", "css", "modal-leaderboard-card.css"
+        )
+        modals_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modals.css")
+        ch_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "challenge.css")
+
+        with open(lb_path, encoding="utf-8") as f:
+            lb_css = f.read()
+        with open(modal_lb_card_path, encoding="utf-8") as f:
+            modal_lb_card_css = f.read()
+        with open(modals_path, encoding="utf-8") as f:
+            modals_css = f.read()
+        with open(ch_path, encoding="utf-8") as f:
+            ch_css = f.read()
+
+        # Read compiled co-located CSS from lazy ESM chunks
+        def read_chunk_bundle(pattern, label):
+            paths = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", pattern)))
+            self.assertTrue(
+                paths, f"Expected compiled chunk(s) matching games/chunks/{pattern} ({label})"
+            )
+            parts = []
+            for p in paths:
+                with open(p, encoding="utf-8") as fh:
+                    parts.append(fh.read())
+            return "\n".join(parts)
+
+        lb_chunk_js = read_chunk_bundle("leaderboard-*.js", "leaderboard")
+        ch_chunk_js = read_chunk_bundle("challenge-*.js", "challenge")
+        shared_chunks_js = read_chunk_bundle("chunk-*.js", "shared modal css")
+
+        # Verify resting border declarations in source CSS
+        expected_source_blocks = [
+            (
+                "leaderboard.css (.fa-lb-search-input)",
+                lb_css,
+                r"\.fa-lb-search-input\s*\{([^}]*)\}",
+            ),
+            (
+                "modal-leaderboard-card.css (.fa-lb-nick-input)",
+                modal_lb_card_css,
+                r"\.fa-lb-nick-input\s*\{([^}]*)\}",
+            ),
+            (
+                "modals.css (#fa-challenge-name-input)",
+                modals_css,
+                r"#fa-challenge-name-input\s*\{([^}]*)\}",
+            ),
+            (
+                "challenge.css (.fa-oc-input)",
+                ch_css,
+                r"\.fa-oc-input\s*\{([^}]*)\}",
+            ),
+            (
+                "challenge.css (.fa-oc-url-input)",
+                ch_css,
+                r"\.fa-oc-url-input\s*\{([^}]*)\}",
+            ),
+        ]
+        for label, css_text, pattern in expected_source_blocks:
+            match = re.search(pattern, css_text)
+            self.assertIsNotNone(match, f"{label}: rule block not found")
+            body = match.group(1)
+            self.assertIn(
+                "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
+                body,
+                f"{label}: must use var(--fa-input-border-resting, #8a8a8a)",
+            )
+            self.assertNotIn(
+                "--fa-border-default",
+                body,
+                f"{label}: must not regress to --fa-border-default",
+            )
+            self.assertNotIn(
+                "--fa-border-subtle",
+                body,
+                f"{label}: must not regress to --fa-border-subtle",
+            )
+            self.assertNotIn(
+                "!important",
+                body,
+                f"{label}: resting border must not use !important",
+            )
+
+        # Verify compiled minified rules in co-located lazy ESM chunks
+        expected_chunk_blocks = [
+            (
+                "leaderboard chunk (.fa-lb-search-input)",
+                lb_chunk_js,
+                r"\.fa-lb-search-input\{([^}]*)\}",
+            ),
+            (
+                "shared modal leaderboard card chunk (.fa-lb-nick-input)",
+                shared_chunks_js,
+                r"\.fa-lb-nick-input\{([^}]*)\}",
+            ),
+            (
+                "shared modal chunk (#fa-challenge-name-input)",
+                shared_chunks_js,
+                r"#fa-challenge-name-input\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-input)",
+                ch_chunk_js,
+                r"\.fa-oc-input\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-url-input)",
+                ch_chunk_js,
+                r"\.fa-oc-url-input\{([^}]*)\}",
+            ),
+        ]
+        for label, chunk_text, pattern in expected_chunk_blocks:
+            match = re.search(pattern, chunk_text)
+            self.assertIsNotNone(match, f"{label}: compiled rule block not found")
+            body = match.group(1)
+            self.assertRegex(
+                body,
+                r"border:1px solid var\(--fa-input-border-resting(?:,\s*#8a8a8a)?\)",
+                f"{label}: must compile with var(--fa-input-border-resting)",
+            )
+            self.assertNotIn("--fa-border-default", body)
+            self.assertNotIn("--fa-border-subtle", body)
+            self.assertNotIn("!important", body)
+
+        # Verify visible :focus-visible outlines (G195 / no F78) in compiled chunks
+        focus_checks = [
+            (
+                "leaderboard chunk (.fa-lb-search-input)",
+                lb_chunk_js,
+                r"\.fa-lb-search-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "shared modal leaderboard card chunk (.fa-lb-nick-input)",
+                shared_chunks_js,
+                r"\.fa-lb-nick-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "shared modal chunk (#fa-challenge-name-input)",
+                shared_chunks_js,
+                r"#fa-challenge-name-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-input)",
+                ch_chunk_js,
+                r"\.fa-oc-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-url-input)",
+                ch_chunk_js,
+                r"\.fa-oc-url-input:focus-visible\{([^}]*)\}",
+            ),
+        ]
+        for label, chunk_text, pattern in focus_checks:
+            match = re.search(pattern, chunk_text)
+            self.assertIsNotNone(match, f"{label}: missing :focus-visible rule matching {pattern}")
+            body = match.group(1)
+            self.assertIn("outline:2px solid", body)
+            self.assertIn("outline-offset:2px", body)
+
+        # Preserve invalid border override on .fa-oc-input in compiled challenge chunk
+        self.assertRegex(
+            ch_chunk_js,
+            r"\.fa-oc-input\[aria-invalid=['\"]?true['\"]?\]\{border-color:var\(--fa-error-hex\)\}",
+        )
+
+    def test_modal_inputs_non_text_contrast_and_focus_states_playwright(self):
+        """WCAG 2.2 SC 1.4.11: verify computed resting border contrast >= 3.0:1 and :focus-visible outlines on modal inputs in Light and Dark themes."""
+        browser, port = self._require_browser()
+
+        def assert_modal_input(page, selector, theme, label):
+            resting = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    if (!el) return null;
+                    el.blur();
+                    const cs = getComputedStyle(el);
+                    const ancestors = [];
+                    let p = el.parentElement;
+                    while (p) {
+                        ancestors.push(getComputedStyle(p).backgroundColor);
+                        p = p.parentElement;
+                    }
+                    return {
+                        borderColor: cs.borderTopColor,
+                        borderWidth: cs.borderTopWidth,
+                        bg: cs.backgroundColor,
+                        ancestors,
+                    };
+                }""",
+                selector,
+            )
+            self.assertIsNotNone(resting, f"[{theme}] {label} ({selector}) not found")
+            self.assertNotEqual(
+                resting["borderWidth"], "0px", f"[{theme}] {label} has 0px resting border"
+            )
+
+            base_rgb = (248, 250, 252) if theme == "light" else (14, 14, 14)
+            parent_rgb = base_rgb
+            for anc_bg in reversed(resting["ancestors"]):
+                rgba = _parse_css_rgba(anc_bg)
+                if rgba[3] > 0:
+                    parent_rgb = _composite_rgba_over_rgb(rgba, parent_rgb)
+            fill_rgb = _composite_rgba_over_rgb(_parse_css_rgba(resting["bg"]), parent_rgb)
+            border_rgb = _composite_rgba_over_rgb(
+                _parse_css_rgba(resting["borderColor"]), parent_rgb
+            )
+
+            ratio_fill = contrast_ratio(border_rgb, fill_rgb)
+            ratio_parent = contrast_ratio(border_rgb, parent_rgb)
+            self.assertGreaterEqual(
+                ratio_fill,
+                3.0,
+                f"[{theme}] {label} resting border {border_rgb} vs fill {fill_rgb} "
+                f"contrast {ratio_fill:.2f}:1 < 3.0:1",
+            )
+            self.assertGreaterEqual(
+                ratio_parent,
+                3.0,
+                f"[{theme}] {label} resting border {border_rgb} vs parent {parent_rgb} "
+                f"contrast {ratio_parent:.2f}:1 < 3.0:1",
+            )
+
+            # Verify keyboard :focus-visible outline (G195 / no F78)
+            focused = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    el.focus({ focusVisible: true });
+                    const cs = getComputedStyle(el);
+                    return {
+                        outlineWidth: cs.outlineWidth,
+                        outlineStyle: cs.outlineStyle,
+                        matchesFocusVisible: el.matches(':focus-visible'),
+                    };
+                }""",
+                selector,
+            )
+            if focused["matchesFocusVisible"]:
+                outline_px = float(focused["outlineWidth"].replace("px", "") or "0")
+                self.assertGreaterEqual(
+                    outline_px,
+                    2.0,
+                    f"[{theme}] {label} expected >= 2px :focus-visible outline, got {focused['outlineWidth']}",
+                )
+                self.assertEqual(
+                    focused["outlineStyle"],
+                    "solid",
+                    f"[{theme}] {label} expected solid :focus-visible outline",
+                )
+            page.evaluate(
+                "(sel) => { const el = document.querySelector(sel); if (el) el.blur(); }", selector
+            )
+
+        for theme in ("light", "dark"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    "localStorage.setItem('footy_consent', 'accepted');"
+                    "localStorage.setItem('footy_cookie_consent_v1', 'accepted');"
+                    "localStorage.setItem('footy_onboarding_done', '1');"
+                    "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                    "localStorage.setItem('footy_rules_seen_top_transfers', '1');"
+                    f"localStorage.setItem('footy_theme', '{theme}');"
+                )
+                page, guard = self._open_guarded_page(ctx)
+
+                # 1. Leaderboard modal inputs (#fa-lb-search-input, #fa-lb-nickname-input)
+                page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"document.documentElement.setAttribute('data-theme', '{theme}');"
+                    "window.FootyUI.openDailyLeaderboardModal();"
+                )
+                page.locator("#fa-lb-search-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(page, "#fa-lb-search-input", theme, "Leaderboard search")
+                assert_modal_input(page, "#fa-lb-nickname-input", theme, "Leaderboard nickname")
+                guard.assert_no_errors(f"/ leaderboard modal ({theme})")
+                guard.clear()
+
+                # 2. Post-Game modal inputs (#fa-challenge-name-input, .fa-modal-lb-card .fa-lb-nick-input)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    btn = page.locator(conf_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        break
+                page.locator("#fa-challenge-name-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page, "#fa-challenge-name-input", theme, "Post-game challenge name"
+                )
+                assert_modal_input(
+                    page,
+                    ".fa-modal-lb-card .fa-lb-nick-input",
+                    theme,
+                    "Post-game leaderboard nickname",
+                )
+
+                # 3. Open Challenge modal create mode (#fa-oc-name-input / .fa-oc-input)
+                page.evaluate(
+                    "window.FootyUI.openOpenChallengeModal({ mode: 'create', gameId: 'top_transfers', puzzleNum: 1 });"
+                )
+                page.locator("#fa-oc-name-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page, "#fa-oc-name-input", theme, "Open Challenge name (.fa-oc-input)"
+                )
+
+                # Verify aria-invalid='true' overrides resting border with --fa-error-hex
+                invalid_border = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('fa-oc-name-input');
+                        el.blur();
+                        el.setAttribute('aria-invalid', 'true');
+                        return getComputedStyle(el).borderTopColor;
+                    }"""
+                )
+                expected_err_rgb = (185, 28, 28) if theme == "light" else (255, 77, 77)
+                actual_err_rgb = tuple(round(c) for c in _parse_css_rgba(invalid_border)[:3])
+                self.assertEqual(
+                    actual_err_rgb,
+                    expected_err_rgb,
+                    f"[{theme}] .fa-oc-input[aria-invalid='true'] border {actual_err_rgb} != {expected_err_rgb}",
+                )
+
+                # 4. Open Challenge modal share mode (#fa-oc-share-url-input / .fa-oc-url-input)
+                page.evaluate(
+                    """() => {
+                        window.FootyUI.openOpenChallengeModal({
+                            mode: 'dashboard',
+                            challenge: {
+                                code: 'TEST01',
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                hostName: 'Alex',
+                                entries: [{ name: 'Alex', score: 8, maxScore: 10, won: true, livesLeft: 2, solveMs: 42000, isHost: true }]
+                            }
+                        });
+                    }"""
+                )
+                page.locator(".fa-oc-share-toggle").wait_for(state="visible", timeout=10000)
+                page.evaluate(
+                    """() => {
+                        const toggle = document.querySelector('.fa-oc-share-toggle');
+                        if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+                            toggle.click();
+                        }
+                        const drawer = document.querySelector('.fa-oc-share-drawer');
+                        if (drawer) { drawer.hidden = false; drawer.classList.remove('hidden'); }
+                    }"""
+                )
+                page.locator("#fa-oc-share-url-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page,
+                    "#fa-oc-share-url-input",
+                    theme,
+                    "Open Challenge share URL (.fa-oc-url-input)",
+                )
+                guard.assert_no_errors(f"/games/top_transfers.html modals ({theme})")
+            finally:
+                ctx.close()
+
+    def test_inline_body_links_have_persistent_underlines_static(self):
+        """WCAG 2.2 SC 1.4.1: verify inline body links use underline underline-offset-2 and Tailwind emits the utility."""
+        expected_links = {
+            "marketing.html": [
+                'href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2"',
+            ],
+            os.path.join("es", "marketing.html"): [
+                'href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2"',
+            ],
+            "contact.html": [
+                'href="report-bug.html" class="text-accent underline underline-offset-2 font-medium"',
+                'href="report-bug.html" class="text-accent underline underline-offset-2"',
+            ],
+            os.path.join("es", "contact.html"): [
+                'href="report-bug.html" class="text-accent underline underline-offset-2 font-medium"',
+                'href="report-bug.html" class="text-accent underline underline-offset-2"',
+            ],
+        }
+        for rel_path, snippets in expected_links.items():
+            full_path = os.path.join(PROJECT_ROOT, rel_path)
+            with open(full_path, encoding="utf-8") as f:
+                html = f.read()
+            for snippet in snippets:
+                self.assertIn(
+                    snippet,
+                    html,
+                    f"{rel_path} missing persistent underline snippet: {snippet}",
+                )
+
+        with open(os.path.join(PROJECT_ROOT, "tailwind.config.js"), encoding="utf-8") as f:
+            tw_config = f.read()
+        self.assertIn(
+            "'./es/marketing.html'",
+            tw_config,
+            "tailwind.config.js must include './es/marketing.html' in content",
+        )
+
+        with open(os.path.join(PROJECT_ROOT, "games", "tailwind.min.css"), encoding="utf-8") as f:
+            tw_css = f.read()
+        self.assertIn(
+            ".underline{text-decoration-line:underline}",
+            tw_css,
+            "games/tailwind.min.css missing .underline utility",
+        )
+        self.assertIn(
+            ".underline-offset-2{text-underline-offset:2px}",
+            tw_css,
+            "games/tailwind.min.css missing .underline-offset-2 utility",
+        )
+
+    def test_inline_body_links_axe_zero_link_in_text_block_violations(self):
+        """WCAG 2.2 SC 1.4.1: assert zero axe-core link-in-text-block violations on EN/ES marketing and contact pages in Light and Dark themes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        route_selectors = {
+            "/marketing.html": ['#press-contact p a[href="mailto:press@playmaker.best"]'],
+            "/es/marketing.html": ['#press-contact p a[href="mailto:press@playmaker.best"]'],
+            "/contact.html": ['main p a[href="report-bug.html"]'],
+            "/es/contact.html": ['main p a[href="report-bug.html"]'],
+        }
+
+        for theme in ("light", "dark"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: 'default'}}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                for route, selectors in route_selectors.items():
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    for sel in selectors:
+                        styles = page.evaluate(
+                            """(selector) => {
+                                const els = Array.from(document.querySelectorAll(selector));
+                                return els.map((el) => {
+                                    const cs = getComputedStyle(el);
+                                    return {
+                                        text: el.textContent.trim(),
+                                        decoration: cs.textDecorationLine,
+                                        offset: cs.textUnderlineOffset,
+                                    };
+                                });
+                            }""",
+                            sel,
+                        )
+                        self.assertGreater(
+                            len(styles),
+                            0,
+                            f"{route} ({theme}): expected inline link(s) matching {sel}",
+                        )
+                        for item in styles:
+                            self.assertIn(
+                                "underline",
+                                item["decoration"],
+                                f"{route} ({theme}) link '{item['text']}' missing persistent underline",
+                            )
+                            self.assertEqual(
+                                item["offset"],
+                                "2px",
+                                f"{route} ({theme}) link '{item['text']}' expected text-underline-offset 2px, got {item['offset']}",
+                            )
+
+                    page.add_script_tag(path=axe_path)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['link-in-text-block'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"{route} ({theme}) axe-core link-in-text-block violations: {json.dumps(violations, indent=2)}",
+                    )
+                    guard.assert_no_errors(f"{route} ({theme})")
+                    guard.clear()
             finally:
                 ctx.close()
 

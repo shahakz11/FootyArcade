@@ -5,7 +5,7 @@ import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { getGamePuzzleNum } from './registry.js';
+import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 const isFn = (v) => typeof v === 'function';
 const isBool = (v) => !!(isFn(v) ? v() : v);
@@ -551,19 +551,27 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
   const isEs = isSpanishLocale();
   const win = getWin();
-  const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
-  const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+  const pathname = win?.location?.pathname || '';
+  const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
   const curNum =
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
+  const isArchive = m?.[1]
+    ? true
+    : m
+      ? typeof win?.IS_BACK_IN_TIME === 'boolean'
+        ? win.IS_BACK_IN_TIME
+        : resolveIsBackInTime(pathname, gameId, curNum)
+      : !!win?.IS_BACK_IN_TIME;
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {
     try {
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const r = storage?.getPuzzleResult?.(n, arch);
+        const gp = (a) => storage?.getPuzzleResult?.(n, a);
+        const r = gp(arch) || (arch && gp(false));
         if (r) {
           return r.won || r.outcome === 'win'
             ? 'won'
@@ -649,16 +657,17 @@ export function formatFee(val, transferType) {
 
 export function renderOutcomeBadge(status, opts = {}) {
   const key = typeof status === 'string' ? trimLowOverride(status) : '';
-  const cfg = {
-    solved: ['check_circle', 'Solved', 'Resuelto'],
-    missed: ['cancel', 'Missed', 'Fallado'],
-    revealed: ['visibility', 'Revealed', 'Revelado'],
-  }[key];
-  if (!cfg) return '';
+  const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
+  if (!outcomeIcon) return '';
   const p = 'fa-outcome-badge';
-  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const label =
+    key === 'solved'
+      ? _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved')
+      : key === 'missed'
+        ? _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')
+        : _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed');
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
+  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
 }
 
 const COMPETITION_LABELS = {

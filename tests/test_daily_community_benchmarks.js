@@ -939,6 +939,187 @@ async function runTests() {
     '✓ 1. GAS rollup, 15-min trigger, CacheService, low-sample, validation, and zero-PII passed'
   );
 
+  // ── Test 1b: GAS puzzleNum upper bound, rate limiting, and fail-closed hardening ──
+  {
+    const { sandbox, sheets, cacheStore } = createGasHarness([
+      [
+        'Timestamp',
+        'Event',
+        'Game ID',
+        'Puzzle Number',
+        'Score',
+        'Max Score',
+        'Won',
+        'Outcome',
+        'Solve Time Sec',
+        'Back In Time',
+        'Is Replay',
+        'League ID',
+        'Visitor ID',
+      ],
+      [
+        '2026-12-24T10:00:00Z',
+        'game_end',
+        'teammates',
+        42,
+        8,
+        10,
+        true,
+        'win',
+        55,
+        false,
+        false,
+        '',
+        'vis-1',
+      ],
+    ]);
+    sandbox.runDailyBenchmarkRollup();
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+    assert.ok(benchSheet);
+
+    // 1. Out-of-range puzzleNum (> 100000) and malformed strings rejected with 0 sheet reads & 0 cache writes
+    cacheStore.clear();
+    const readsBeforeBad = benchSheet.getReadCount();
+    const invalidNums = ['100001', '999900', '-5', '101abc', '1.5', ''];
+    for (const badNum of invalidNums) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: badNum,
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error', `Expected error for puzzleNum=${badNum}`);
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    for (let i = 0; i < 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(999900 + i),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error');
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeBad,
+      'Out-of-range puzzleNum requests must perform zero sheet reads'
+    );
+    assert.strictEqual(
+      cacheStore.size,
+      0,
+      'Out-of-range puzzleNum requests must perform zero cache writes'
+    );
+
+    // 2. Boundary puzzleNum === 100000 is accepted
+    const resBoundary = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '100000',
+            participantId: 'p_boundary',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resBoundary.status, 'success');
+    assert.strictEqual(resBoundary.puzzleNum, 100000);
+
+    // 3. Burst of valid cache-miss requests exceeding per-minute cap (60/min) is rate-limited
+    const readsBeforeBurst = benchSheet.getReadCount();
+    let rateLimitedCount = 0;
+    for (let i = 1; i <= 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(1000 + i),
+              participantId: 'p_burst_bench',
+            },
+          })
+          .getContent()
+      );
+      if (i <= 60) {
+        assert.strictEqual(res.status, 'success', `Request ${i} should succeed within cap`);
+      } else {
+        assert.strictEqual(res.status, 'rate_limited', `Request ${i} should be rate_limited`);
+        assert.strictEqual(res.scope, 'participant');
+        assert.ok(res.retryAfterSec >= 1);
+        rateLimitedCount += 1;
+      }
+    }
+    assert.strictEqual(rateLimitedCount, 10);
+    assert.strictEqual(
+      benchSheet.getReadCount() - readsBeforeBurst,
+      60,
+      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap'
+    );
+
+    // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
+    const readsBeforeGlobal = benchSheet.getReadCount();
+    const minuteBucket = Math.floor(Date.now() / 60000);
+    cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
+    const resGlobal = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '500',
+            participantId: 'p_fresh_global',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resGlobal.status, 'rate_limited');
+    assert.strictEqual(resGlobal.scope, 'global');
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeGlobal,
+      'Global rate limit must block before reading Daily_Puzzle_Benchmarks sheet'
+    );
+
+    // 5. CacheService outage fails closed on get_daily_benchmarks with zero sheet reads
+    const readsBeforeErr = benchSheet.getReadCount();
+    sandbox.CacheService.getScriptCache = () => {
+      throw new Error('CacheService outage');
+    };
+    const resCacheErr = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '42',
+            participantId: 'p_cache_err',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resCacheErr.status, 'rate_limited');
+    assert.strictEqual(resCacheErr.scope, 'error');
+    assert.strictEqual(resCacheErr.retryAfterSec, 60);
+    assert.strictEqual(benchSheet.getReadCount(), readsBeforeErr);
+  }
+  console.log(
+    '✓ 1b. GAS puzzleNum upper bound, get_daily_benchmarks rate limiting, and fail-closed guards passed'
+  );
+
   // ── Test 2: Client percentile math (standard + club_connect + edge cases) ──
   {
     const { pathToFileURL } = require('url');
@@ -2186,6 +2367,7 @@ async function runTests() {
     );
 
     // Verify safeCachePutAllJson_ enforces CACHE_MAX_BYTES, chunking, and cache.put fallback
+    const putAllBeforeSafePut = h.cachePutAllCalls.length;
     const oversizedVal = { blob: 'x'.repeat(100 * 1024) };
     const writtenCount = h.sandbox.safeCachePutAllJson_(
       {
@@ -2201,9 +2383,9 @@ async function runTests() {
     assert.ok(!h.cacheStore.has('test_too_big'), 'Oversized entry (>95KB) must be skipped');
     assert.ok(h.cacheStore.has('test_ok_1') && h.cacheStore.has('test_ok_3'));
     assert.strictEqual(
-      h.cachePutAllCalls.length,
-      3,
-      'With maxEntriesPerBatch=2, 3 valid entries should split into 2 putAll calls (+1 prior)'
+      h.cachePutAllCalls.length - putAllBeforeSafePut,
+      2,
+      'With maxEntriesPerBatch=2, 3 valid entries should split into 2 putAll calls'
     );
 
     // Fallback when cache.putAll is unavailable
@@ -2338,6 +2520,213 @@ async function runTests() {
       `✓ 8. Before/after benchmark: cells ${baselineCellsRead} -> ${optimizedCellsRead} (-${cellReductionPct.toFixed(1)}%), cache RPCs ${baselineCacheRpcs} -> ${optimizedCacheRpcs} (-${rpcReductionPct.toFixed(1)}%)`
     );
   }
+
+  // ── Test 9: Same-day _p{today}.html permalinks (EN & ES) resolve as live in FootyModal ──
+  {
+    const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+    const probeH = createBrowserHarness({ pathname: '/games/passport_fc.html', lang: 'en' });
+    const liveTodayNum = probeH.sandbox.FootyUI.getGamePuzzleNum('passport_fc');
+    assert.ok(liveTodayNum > 10, `Expected liveTodayNum > 10, got ${liveTodayNum}`);
+
+    const makeLiveBench = (puzzleNum) => ({
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum,
+      sampleCount: 184,
+      winRate: 68,
+      avgScore: 4.6,
+      maxScore: 6,
+      scoreHistogram: { 6: 90, 5: 50, 4: 24, 0: 20 },
+      slotPicks: {
+        0: {
+          total: 184,
+          top: { name: 'Andy Robertson', pct: 68 },
+          rates: { 'Andy Robertson': 68, 'Kieran Tierney': 4 },
+        },
+      },
+    });
+
+    // 9a. EN and ES same-day permalinks with window.IS_BACK_IN_TIME = false
+    for (const { pathname, lang, expectedHeader } of [
+      {
+        pathname: `/games/passport_fc_p${liveTodayNum}.html`,
+        lang: 'en',
+        expectedHeader: "Today's Community",
+      },
+      {
+        pathname: `/es/games/passport_fc_p${liveTodayNum}.html`,
+        lang: 'es',
+        expectedHeader: 'Comunidad de Hoy',
+      },
+    ]) {
+      let benchmarkFetchCount = 0;
+      const postedPayloads = [];
+      const snapshotCalls = [];
+      const h = createBrowserHarness({
+        pathname,
+        lang,
+        includeKit: true,
+        fetchImpl: (url, opts) => {
+          if (String(url).includes('action=get_daily_benchmarks')) {
+            benchmarkFetchCount += 1;
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(makeLiveBench(liveTodayNum)),
+            });
+          }
+          if (opts && opts.method === 'POST' && opts.body) {
+            try {
+              const parsed = JSON.parse(opts.body);
+              if (Array.isArray(parsed.events)) postedPayloads.push(...parsed.events);
+              else postedPayloads.push(parsed);
+            } catch (_) {}
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      h.sandbox.IS_BACK_IN_TIME = false;
+      h.sandbox.DAY_OFFSET = 0;
+      h.sandbox.PUZZLE_NUMBER = liveTodayNum;
+      h.localStore.set('playmaker_cookie_consent', 'granted');
+
+      const origGetSnapshot = h.sandbox.FootyUI.FootyDailyProgress.getSnapshot;
+      h.sandbox.FootyUI.FootyDailyProgress.getSnapshot = (opts) => {
+        snapshotCalls.push(opts);
+        return origGetSnapshot(opts);
+      };
+
+      const staticSummary = h.sandbox.FootyEngineKit.computeRaritySummary(
+        [
+          {
+            slotKey: '0',
+            name: 'Kieran Tierney',
+            weight: 35,
+            label: 'Scotland',
+            candidates: ['Andy Robertson', 'Kieran Tierney'],
+            weightStr: '84',
+          },
+        ],
+        1,
+        { buckets }
+      );
+
+      const modal = new h.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      modal.show({
+        gameId: 'passport_fc',
+        puzzleNum: liveTodayNum,
+        won: true,
+        score: 1,
+        maxScore: 1,
+        streak: 2,
+        slotPicks: { 0: 'Kieran Tierney' },
+        ...staticSummary,
+      });
+
+      h.sandbox.FootyUI.flushAnalyticsBatch();
+      await new Promise((r) => setTimeout(r, 25));
+
+      assert.strictEqual(
+        benchmarkFetchCount,
+        1,
+        `${pathname}: same-day permalink must call fetchDailyBenchmark`
+      );
+      const benchEl = h.elementsById.get('modal-community-benchmark');
+      assert.ok(
+        benchEl && !benchEl.classList.contains('hidden'),
+        `${pathname}: #modal-community-benchmark must be visible`
+      );
+      assert.ok(
+        benchEl.innerHTML.includes(expectedHeader),
+        `${pathname}: expected localized header "${expectedHeader}"`
+      );
+
+      const gameEndPayload = postedPayloads.find((p) => p.eventName === 'game_end');
+      assert.ok(gameEndPayload, `${pathname}: expected game_end analytics payload`);
+      assert.strictEqual(
+        gameEndPayload.slot_picks,
+        JSON.stringify({ 0: 'Kieran Tierney' }),
+        `${pathname}: same-day permalink must enable includeSlotPicks`
+      );
+
+      assert.ok(
+        snapshotCalls.some((c) => c && c.excludeGameId === 'passport_fc'),
+        `${pathname}: same-day permalink must pass excludeGameId to daily suggestions`
+      );
+      assert.strictEqual(h.consoleErrors.length, 0);
+    }
+
+    // 9b. Past permalink without window.IS_BACK_IN_TIME still falls back to meta.isBackInTime=true (archive)
+    const oldNum = liveTodayNum - 3;
+    let oldBenchFetches = 0;
+    const oldPosted = [];
+    const oldSnapshots = [];
+    const oldH = createBrowserHarness({
+      pathname: `/games/passport_fc_p${oldNum}.html`,
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          oldBenchFetches += 1;
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(makeLiveBench(oldNum)) });
+        }
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) oldPosted.push(...parsed.events);
+            else oldPosted.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    delete oldH.sandbox.IS_BACK_IN_TIME;
+    oldH.sandbox.PUZZLE_NUMBER = oldNum;
+    oldH.localStore.set('playmaker_cookie_consent', 'granted');
+    const origOldSnapshot = oldH.sandbox.FootyUI.FootyDailyProgress.getSnapshot;
+    oldH.sandbox.FootyUI.FootyDailyProgress.getSnapshot = (opts) => {
+      oldSnapshots.push(opts);
+      return origOldSnapshot(opts);
+    };
+    const oldModal = new oldH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    oldModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: oldNum,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      slotPicks: { 0: 'Kieran Tierney' },
+    });
+    oldH.sandbox.FootyUI.flushAnalyticsBatch();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(oldBenchFetches, 0, 'Past permalink must suppress fetchDailyBenchmark');
+    const oldGameEnd = oldPosted.find((p) => p.eventName === 'game_end');
+    assert.ok(oldGameEnd);
+    assert.ok(!oldGameEnd.slot_picks, 'Past permalink must omit slot_picks');
+    assert.strictEqual(
+      oldSnapshots.some((c) => c && c.excludeGameId),
+      false,
+      'Past permalink must not exclude active game from daily suggestions'
+    );
+  }
+  console.log(
+    '✓ 9. Same-day _p{today}.html permalinks (EN & ES) enable benchmarks, slotPicks, and excludeGameId while past permalinks stay gated'
+  );
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 

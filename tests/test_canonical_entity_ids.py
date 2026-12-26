@@ -1572,6 +1572,95 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
         )
         self.assertFalse(any("sebastian-kehl" in m for m in msgs), msgs)
 
+    def test_club_affix_stripping_guards_preserve_distinct_clubs_across_python_and_js(self):
+        """Distinct clubs with ambiguous short-affix stems must not collapse into major clubs."""
+        isolated_pairs = [
+            ("Atlético CP", "Atletico Madrid", "atletico cp", "atletico madrid"),
+            ("Atletico CP", "Atletico Madrid", "atletico cp", "atletico madrid"),
+            ("FC Inter", "Inter Milan", "fc inter", "inter milan"),
+            ("Sporting FC", "Sporting CP", "sporting fc", "sporting cp"),
+            ("Athletic FC", "Athletic Bilbao", "athletic fc", "athletic bilbao"),
+        ]
+        for distinct_name, major_name, expected_distinct, expected_major in isolated_pairs:
+            py_distinct = canonicalize_club_key(distinct_name)
+            py_major = canonicalize_club_key(major_name)
+            self.assertEqual(py_distinct, expected_distinct)
+            self.assertEqual(py_major, expected_major)
+            self.assertNotEqual(py_distinct, py_major)
+
+        # Preserve valid club aliases and Brazilian state suffixes
+        self.assertEqual(canonicalize_club_key("Arsenal FC"), "arsenal")
+        self.assertEqual(canonicalize_club_key("Real Madrid CF"), "real madrid")
+        self.assertEqual(canonicalize_club_key("FC Porto"), "fc porto")
+        self.assertEqual(canonicalize_club_key("Sporting CP"), "sporting cp")
+        self.assertEqual(canonicalize_club_key("Atletico de Madrid"), "atletico madrid")
+        self.assertEqual(canonicalize_club_key("Porto-SC"), "porto sc")
+        self.assertEqual(canonicalize_club_key("Atletico-AC"), "atletico ac")
+        self.assertEqual(canonicalize_club_key("Inter-SP"), "inter sp")
+
+        # Verify 1:1 parity with bundled FootyUI.canonicalClub and FootyUI.isClubMatch in Node
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const root = process.argv[1];
+const code = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/passport_fc.html', search: '', href: 'https://playmaker.best/games/passport_fc.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox);
+const FootyUI = sandbox.FootyUI;
+const pairs = [
+    ['Atlético CP', 'Atletico Madrid', 'atletico cp', 'atletico madrid'],
+    ['FC Inter', 'Inter Milan', 'fc inter', 'inter milan'],
+    ['Sporting FC', 'Sporting CP', 'sporting fc', 'sporting cp'],
+    ['Athletic FC', 'Athletic Bilbao', 'athletic fc', 'athletic bilbao'],
+];
+for (const [distinctClub, majorClub, expDistinct, expMajor] of pairs) {
+    assert.strictEqual(FootyUI.canonicalClub(distinctClub), expDistinct);
+    assert.strictEqual(FootyUI.canonicalClub(majorClub), expMajor);
+    assert.strictEqual(FootyUI.isClubMatch(distinctClub, majorClub), false);
+}
+assert.strictEqual(FootyUI.canonicalClub('Arsenal FC'), 'arsenal');
+assert.strictEqual(FootyUI.canonicalClub('Real Madrid CF'), 'real madrid');
+assert.strictEqual(FootyUI.canonicalClub('FC Porto'), 'fc porto');
+assert.strictEqual(FootyUI.canonicalClub('Sporting CP'), 'sporting cp');
+assert.strictEqual(FootyUI.canonicalClub('Atletico de Madrid'), 'atletico madrid');
+assert.strictEqual(FootyUI.isNationalityMatch('Niger', 'Nigeria'), false);
+assert.strictEqual(FootyUI.isNationalityMatch('Mali', 'Somalia'), false);
+assert.strictEqual(FootyUI.isNationalityMatch('Cabo Verde', 'Cape Verde'), true);
+assert.strictEqual(FootyUI.isNationalityMatch('Bosnian', 'Bosnia and Herzegovina'), true);
+assert.strictEqual(FootyUI.isNationalityMatch('Brazil U21', 'Brazil'), true);
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, ROOT_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"Node parity check failed:\n{proc.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

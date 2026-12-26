@@ -198,6 +198,7 @@ function loadAnalyticsSandbox(opts = {}) {
   const v4AppendCalls = [];
   const v4BatchGetCalls = [];
   const v4GetCalls = [];
+  let tzReadCalls = 0;
 
   const ss = {
     getId: () => opts.spreadsheetId || 'analytics-sheet-id',
@@ -208,6 +209,12 @@ function loadAnalyticsSandbox(opts = {}) {
       return s;
     },
   };
+  if (opts.spreadsheetTimeZone !== undefined) {
+    ss.getSpreadsheetTimeZone = () => {
+      tzReadCalls += 1;
+      return opts.spreadsheetTimeZone;
+    };
+  }
 
   const sandbox = {
     console,
@@ -304,7 +311,15 @@ function loadAnalyticsSandbox(opts = {}) {
 
   vm.createContext(sandbox);
   vm.runInContext(ANALYTICS_CODE, sandbox);
-  return { sandbox, sheets, cacheStore, v4AppendCalls, v4BatchGetCalls, v4GetCalls };
+  return {
+    sandbox,
+    sheets,
+    cacheStore,
+    v4AppendCalls,
+    v4BatchGetCalls,
+    v4GetCalls,
+    getTzReadCalls: () => tzReadCalls,
+  };
 }
 
 console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
@@ -737,6 +752,111 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   assert.strictEqual(rollup.totals.last_referral_at, '2026-12-23T18:30:00.000Z');
   console.log(
     '  ✓ readProjectedEventsColumns_ requests UNFORMATTED_VALUE + SERIAL_NUMBER and toIsoTimestampCellString_ converts serial dates accurately'
+  );
+}
+
+// 6. Requirement 6: toIsoTimestampCellString_ and computeOutreachAttributionRollup convert serial dates using spreadsheet timezone
+{
+  // 6a: Explicit non-UTC timezone conversions (positive, negative, fractional, DST, invalid fallback)
+  const env = loadAnalyticsSandbox();
+  // Wall-clock 2026-12-23 13:30:00 in America/New_York (EST = UTC-5) -> 2026-12-23T18:30:00.000Z
+  const nyWinterSerial = Date.UTC(2026, 11, 23, 13, 30, 0) / 86400000 + 25569;
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(nyWinterSerial, 'America/New_York'),
+    '2026-12-23T18:30:00.000Z',
+    'America/New_York winter serial must shift by +5h to UTC'
+  );
+
+  // Wall-clock 2026-12-23 20:30:00 in Asia/Jerusalem (IST = UTC+2) -> 2026-12-23T18:30:00.000Z
+  const jerusalemWinterSerial = Date.UTC(2026, 11, 23, 20, 30, 0) / 86400000 + 25569;
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(jerusalemWinterSerial, 'Asia/Jerusalem'),
+    '2026-12-23T18:30:00.000Z',
+    'Asia/Jerusalem winter serial must shift by -2h to UTC'
+  );
+
+  // Wall-clock 2026-12-23 18:30:00 in Asia/Kolkata (UTC+5:30) -> 2026-12-23T13:00:00.000Z
+  const kolkataSerial = Date.UTC(2026, 11, 23, 18, 30, 0) / 86400000 + 25569;
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(kolkataSerial, 'Asia/Kolkata'),
+    '2026-12-23T13:00:00.000Z',
+    'Asia/Kolkata serial must shift by -5h30m to UTC'
+  );
+
+  // DST spring-forward boundary: 2026-03-08 03:30:00 in America/New_York (EDT = UTC-4) -> 2026-03-08T07:30:00.000Z
+  const nyDstSerial = Date.UTC(2026, 2, 8, 3, 30, 0) / 86400000 + 25569;
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(nyDstSerial, 'America/New_York'),
+    '2026-03-08T07:30:00.000Z',
+    'America/New_York DST transition serial must use EDT (UTC-4)'
+  );
+
+  // Invalid timezone must fall back safely to UTC
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(nyWinterSerial, 'Invalid/Timezone'),
+    '2026-12-23T13:30:00.000Z',
+    'Invalid timezone must safely fall back to UTC'
+  );
+
+  // 6b: Implicit fallback to getSpreadsheetTimeZoneSafe_() when timeZone arg is omitted
+  const jerusalemEnv = loadAnalyticsSandbox({ spreadsheetTimeZone: 'Asia/Jerusalem' });
+  assert.strictEqual(
+    jerusalemEnv.sandbox.toIsoTimestampCellString_(jerusalemWinterSerial),
+    '2026-12-23T18:30:00.000Z',
+    'Omitted timeZone must resolve spreadsheet timezone via getSpreadsheetTimeZoneSafe_()'
+  );
+  assert.strictEqual(jerusalemEnv.getTzReadCalls(), 1);
+
+  // 6c: End-to-end computeOutreachAttributionRollup on a non-UTC spreadsheet resolves timezone once
+  const eventsHeaders = [
+    'Timestamp',
+    'Event Name',
+    'URL Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+  ];
+  const nyEarlySerial = Date.UTC(2026, 11, 20, 4, 0, 0) / 86400000 + 25569; // 09:00 UTC
+  const nyLateSerial = Date.UTC(2026, 11, 23, 13, 30, 0) / 86400000 + 25569; // 18:30 UTC
+  const eventsSheet = createMockSheet('Events', [
+    eventsHeaders,
+    [nyEarlySerial, 'page_view', 'the_athletic', 'outreach_email', 'camp_en', 'cta_a'],
+    [nyLateSerial, 'game_start', 'the_athletic', 'outreach_email', 'camp_en', 'cta_a'],
+  ]);
+  const nyRollupEnv = loadAnalyticsSandbox({
+    sheets: { Events: eventsSheet },
+    spreadsheetTimeZone: 'America/New_York',
+    enableSheetsV4: true,
+    initialCache: {
+      sheet_headers_v12_events: JSON.stringify(eventsHeaders),
+    },
+    onV4BatchGet: () => ({
+      valueRanges: [
+        { values: [[nyEarlySerial, nyLateSerial]] },
+        { values: [['page_view', 'game_start']] },
+        { values: [['the_athletic', 'the_athletic']] },
+        { values: [['outreach_email', 'outreach_email']] },
+        { values: [['camp_en', 'camp_en']] },
+        { values: [['cta_a', 'cta_a']] },
+      ],
+    }),
+  });
+
+  const nyRollup = nyRollupEnv.sandbox.computeOutreachAttributionRollup();
+  assert.strictEqual(
+    nyRollup.byPartner.the_athletic.last_referral_at,
+    '2026-12-23T18:30:00.000Z',
+    'computeOutreachAttributionRollup must convert non-UTC serial dates to UTC ISO-8601'
+  );
+  assert.strictEqual(nyRollup.totals.last_referral_at, '2026-12-23T18:30:00.000Z');
+  assert.strictEqual(
+    nyRollupEnv.getTzReadCalls(),
+    1,
+    'computeOutreachAttributionRollup must resolve spreadsheet timezone once per rollup, not per row'
+  );
+
+  console.log(
+    '  ✓ toIsoTimestampCellString_ and computeOutreachAttributionRollup convert non-UTC serial dates accurately without per-row timezone lookups'
   );
 }
 

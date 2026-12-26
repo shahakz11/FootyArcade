@@ -314,16 +314,29 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
     return False, ""
 
 
-def mark_as_posted(game_id, date_str, permalink, ig_media_id, lang="en"):
+def mark_as_posted(
+    game_id,
+    date_str,
+    permalink,
+    ig_media_id,
+    lang="en",
+    account_handle=None,
+    account_id=None,
+):
+    extra_fields = {
+        "permalink": permalink,
+        "ig_media_id": ig_media_id,
+    }
+    if account_handle:
+        extra_fields["account_handle"] = str(account_handle)
+    if account_id:
+        extra_fields["account_id"] = str(account_id)
     record_posted_ledger_entry(
         _load_ledger,
         _save_ledger,
         game_id,
         date_str,
-        {
-            "permalink": permalink,
-            "ig_media_id": ig_media_id,
-        },
+        extra_fields,
         lang=lang,
     )
 

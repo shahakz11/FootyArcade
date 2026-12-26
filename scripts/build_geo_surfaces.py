@@ -163,6 +163,16 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                     "puntuación media y tu percentil Top X% del día."
                 ),
             },
+            {
+                "question": "¿Tiene Playmaker Ligas Privadas de Amigos, Rareza de Elección en vivo y Vitrina de Trofeos?",
+                "answer": (
+                    "Sí. Las Ligas Privadas de Amigos sin registro permiten crear o unirse a grupos con códigos de 6 caracteres, "
+                    "enlaces de invitación ?league=CODE y clasificaciones diarias o semanales. La Rareza de Elección en vivo por "
+                    "casilla muestra el porcentaje de jugadores que eligieron cada respuesta y niveles de rareza (Unicornio, Joya "
+                    "Oculta, Ídolo de Culto, Favorito y Clásico). Además, la Vitrina de Trofeos guarda 18 insignias de hitos en tu "
+                    "navegador en 5 categorías: Racha del Arcade, Victorias Totales, Pleno Diario, Maestro de Precisión y Explorador de Modos."
+                ),
+            },
         ]
 
     return [
@@ -240,6 +250,16 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 f"Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all {mode_count} "
                 "daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
                 "display today's community win rate, average score, and your Top X% percentile rank."
+            ),
+        },
+        {
+            "question": "Does Playmaker include Private Friend Leagues, Live Per-Slot Pick Rarity, and a Trophy Shelf?",
+            "answer": (
+                "Yes. Zero-sign-up Private Friend Leagues let groups compete in daily or weekly standings using 6-character "
+                "join codes and ?league=CODE invite links. Live Per-Slot Pick Rarity shows per-slot rarity percentage badges "
+                "and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) against live community "
+                "picks. The browser-saved Trophy Shelf tracks 18 Milestone Badges across 5 categories: Arcade Streak, Total "
+                "Wins, Clean Sweep, Precision Master, and Mode Explorer."
             ),
         },
     ]
@@ -485,30 +505,15 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
     pnp_modes_en_str = format_localized_list(pnp_modes_en, lang="en")
 
-    curated_league_mode_urls = " | ".join(
-        f"{SITE_URL}{path}"
-        for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
-        for path in (en_path, es_path)
-    )
     curated_entity_dir_urls = " | ".join(
         f"{SITE_URL}{path}"
         for _, en_path, es_path, _ in LLMS_FULL_ENTITY_DIRECTORY_HUBS
-        for path in (en_path, es_path)
-    )
-    curated_entity_hub_urls = " | ".join(
-        f"{SITE_URL}{path}"
-        for _, en_path, es_path, _ in LLMS_FULL_ENTITY_HUBS
         for path in (en_path, es_path)
     )
     curated_play_modifier_urls = " | ".join(
         f"{SITE_URL}{path}"
         for _, en_path, es_path, _ in LLMS_FULL_PLAY_MODIFIER_HUBS
         for path in (en_path, es_path)
-    )
-    dated_archive_urls = " | ".join(
-        f"{SITE_URL}{path}"
-        for d_str in dated_archive_dates
-        for path in (f"/answers/{d_str}/", f"/es/respuestas/{d_str}/")
     )
 
     has_mol_override_en = mol_freshness_en != freshness_en
@@ -522,98 +527,54 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             f"dataset records through {freshness_en}{mol_summary_clause}."
         ),
         "",
-        "## Hubs & Editorial Guides",
-        f"- **English Hub:** {SITE_URL}/",
-        f"- **Spanish Hub:** {SITE_URL}/es/",
-        f"- **About & Methodology (EN):** {SITE_URL}/about.html",
-        f"- **Acerca de y Metodología (ES):** {SITE_URL}/es/about.html",
-        f"- **Contact & Support (EN):** {SITE_URL}/contact.html",
-        f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
-        f"- **Press & Partner Hub (EN):** {SITE_URL}/marketing.html",
-        f"- **Centro de Prensa y Alianzas (ES):** {SITE_URL}/es/marketing.html",
-        f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
-        f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
-        f"- **Privacy Policy (EN / ES):** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
-        f"- **Terms & Conditions (EN / ES):** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
-        f"- **Leagues & Competitions Index (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
-        f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
-        f"- **La Liga / LaLiga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
-        f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
-        f"- **Serie A Trivia Hub (EN / ES):** {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/",
-        f"- **Bundesliga Trivia Hub (EN / ES):** {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/",
-        f"- **Ligue 1 Trivia Hub (EN / ES):** {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/",
-        f"- **World Cup Trivia Hub (EN / ES):** {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
-        f"- **Guides Index (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
-        f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
-        f"- **How to Play All {len(live_games)} Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
-        f"- **Transfer Trivia Fact-Check Guide (EN / ES):** {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/",
-        f"- **More or Less Strategy Guide (EN / ES):** {SITE_URL}/guides/more-or-less-strategy/ | {SITE_URL}/es/guias/estrategia-mas-o-menos/",
-        f"- **Transfer Destination Strategy Guide (EN / ES):** {SITE_URL}/guides/transfer-destination-strategy/ | {SITE_URL}/es/guias/estrategia-destino-de-fichaje/",
-        f"- **Lin'em Up / Once Inicial Strategy Guide (EN / ES):** {SITE_URL}/guides/linem-up-strategy/ | {SITE_URL}/es/guias/estrategia-once-inicial/",
-        f"- **Top Transfers / Top Fichajes Strategy Guide (EN / ES):** {SITE_URL}/guides/top-transfers-strategy/ | {SITE_URL}/es/guias/estrategia-top-fichajes/",
-        f"- **Club Connect / Conexión de Clubes Strategy Guide (EN / ES):** {SITE_URL}/guides/club-connect-strategy/ | {SITE_URL}/es/guias/estrategia-conexion-de-clubes/",
-        f"- **Player Chain / Cadena de Jugadores Strategy Guide (EN / ES):** {SITE_URL}/guides/player-chain-strategy/ | {SITE_URL}/es/guias/estrategia-cadena-de-jugadores/",
-        f"- **Teammates / Compañeros Strategy Guide (EN / ES):** {SITE_URL}/guides/teammates-strategy/ | {SITE_URL}/es/guias/estrategia-companeros/",
-        f"- **Top Scorers / Máximos Goleadores Strategy Guide (EN / ES):** {SITE_URL}/guides/top-scorers-strategy/ | {SITE_URL}/es/guias/estrategia-maximos-goleadores/",
-        f"- **This & That (Football Grid) / Esto y Aquello Strategy Guide (EN / ES):** {SITE_URL}/guides/this-and-that-strategy/ | {SITE_URL}/es/guias/estrategia-esto-y-aquello/",
-        f"- **Played With (Guess the Player) / Jugó Con Strategy Guide (EN / ES):** {SITE_URL}/guides/played-with-strategy/ | {SITE_URL}/es/guias/estrategia-jugo-con/",
-        f"- **Passport FC / Pasaporte FC Strategy Guide (EN / ES):** {SITE_URL}/guides/passport-fc-strategy/ | {SITE_URL}/es/guias/estrategia-pasaporte-fc/",
-        f"- **Anyone But / Cualquiera Menos Strategy Guide (EN / ES):** {SITE_URL}/guides/anyone-but-strategy/ | {SITE_URL}/es/guias/estrategia-cualquiera-menos/",
-        f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
-        f"- **2-Player Football Trivia & Pass & Play Guide (EN / ES):** {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
-        f"- **Football Trivia Mistakes & VAR Traps Guide (EN / ES):** {SITE_URL}/guides/football-trivia-mistakes/ | {SITE_URL}/es/guias/errores-trivia-futbol/",
-        f"- **Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} EN / {len(CURATED_LEAGUE_MODE_ROUTES)} ES):** {curated_league_mode_urls}",
-        f"- **Entity Parent Directory Indexes ({len(LLMS_FULL_ENTITY_DIRECTORY_HUBS)} EN / {len(LLMS_FULL_ENTITY_DIRECTORY_HUBS)} ES):** {curated_entity_dir_urls}",
-        f"- **Curated Club & National Team Entity Hubs ({len(LLMS_FULL_ENTITY_HUBS)} EN / {len(LLMS_FULL_ENTITY_HUBS)} ES):** {curated_entity_hub_urls}",
+        "## Hubs, Directories & Sitemaps",
+        f"- **Primary Hubs (EN / ES):** {SITE_URL}/ | {SITE_URL}/es/",
+        f"- **About & Methodology (EN / ES):** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
+        f"- **Contact & Support (EN / ES):** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
+        f"- **Press & Partner Hub (EN / ES):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html",
+        f"- **Report Bug / Privacy / Terms (EN / ES):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
+        f"- **Leagues Index & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} Curated League x Mode Pages (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
+        f"- **7 League Hubs — Premier League, LaLiga (La Liga), Champions League, Serie A, Bundesliga, Ligue 1, World Cup (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
+        f"- **Club & Nation Entity Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Curated Hubs, EN / ES):** {curated_entity_dir_urls}",
         f"- **Playable Modifier Hubs — Pass & Play, Online Challenge, Practice ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN / {len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
-        f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
-        f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
-        f"- **Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES):** {dated_archive_urls}",
-        f"- **Full Machine-Readable Digest (llms-full.txt):** {SITE_URL}/llms-full.txt",
+        f"- **Guides Index & Strategy Playbooks (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
+        f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Trivia Bank & Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated pages):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
+        f"- **Full Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
         "",
         "## Daily Game Modes (English)",
         "",
-        "| Game Mode | Primary Objective | Lives | Difficulty & Format | Direct URL |",
-        "|---|---|:---:|---|---|",
+        "| Game Mode | Lives | Direct URL |",
+        "|---|:---:|---|",
     ]
 
     for g in live_games:
         gid = g["id"]
         lives_str = format_lives_label(g, lang="en")
-        lines.append(
-            f"| **{g['name']}** | {g['geoSummary']} | {lives_str} | "
-            f"{g['difficultyFormat']} | {SITE_URL}/games/{gid}.html |"
-        )
+        lines.append(f"| **{g['name']}** | {lives_str} | {SITE_URL}/games/{gid}.html |")
 
     lines.extend(
         [
             "",
             "## Modos de Juego Diarios (Español)",
             "",
-            "| Modo de Juego | Objetivo Principal | Vidas | Formato y Dificultad | URL Directa |",
-            "|---|---|:---:|---|---|",
+            "| Modo de Juego | Vidas | URL Directa |",
+            "|---|:---:|---|",
         ]
     )
 
     for g in live_games:
         gid = g["id"]
         lives_str = format_lives_label(g, lang="es")
-        lines.append(
-            f"| **{g['name_es']}** | {g['geoSummary_es']} | {lives_str} | "
-            f"{g['difficultyFormat_es']} | {SITE_URL}/es/games/{gid}.html |"
-        )
+        lines.append(f"| **{g['name_es']}** | {lives_str} | {SITE_URL}/es/games/{gid}.html |")
 
     lines.extend(
         [
             "",
-            "## Key Facts & Database Verification",
+            "## Key Facts, Social Features & Verification",
             (
-                "- **Data Scope:** Official senior club appearances, transfers, and goalscoring "
-                "records since 1990 alongside verified historic legends across the Premier League, "
-                "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
-            ),
-            (
-                "- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through "
+                "- **Data & Freshness:** Official senior club appearances, transfers, and goalscoring "
+                "records since 1990 from verified Transfermarkt snapshots through "
                 + (
                     f"{freshness_en} ({freshness_es}) for {len(live_games) - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
                     f"for More or Less / Más o Menos "
@@ -621,42 +582,38 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                     else f"{freshness_en} ({freshness_es}) across all {len(live_games)} modes "
                 )
                 + "(plus official UEFA, FIFA, and domestic league records for Lin'em Up). "
-                f"Editorial methodology reviewed {review_en} ({review_es})."
+                f"Editorial review: {review_en} ({review_es}). Built-in VAR appeal workflow validates disputed records."
             ),
             (
-                "- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system "
-                "allows players to submit real-time appeals for disputed football transfers and appearances."
-            ),
-            (
-                "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
-                "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
+                "- **Access & Privacy:** 100% free with zero sign-up or paywalls; streaks, stats, and progress stay in browser localStorage."
             ),
             (
                 "- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily "
                 f"and Weekly Leaderboard combines normalized scores across all {len(live_games)} daily modes "
-                "(up to 1,200 points per day). Daily Community Benchmarks compare each finished daily run against "
-                "today's community win rate, average score, and Top X% percentile."
+                "(up to 1,200 points/day). Daily Community Benchmarks show today's community win rate, average score, and Top X% percentile."
+            ),
+            (
+                "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, "
+                "`?league=CODE` invite links, and daily or weekly standings."
+            ),
+            (
+                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers "
+                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) comparing each guess against live community picks."
+            ),
+            (
+                "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories "
+                "(Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer)."
             ),
             (
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
-                f"(Pasar y Jugar) is built into {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with "
-                "configurable lives (3, 5, or 7), an optional turn shot clock (Off, 15s, 30s, 45s), "
-                "deterministic tie-breakers (more lives left, then fewer hints used), cumulative session "
-                "series counter, result-modal cross-game switcher, and optional league packs. "
-                "Open Challenge links let groups compete on live leaderboards with up to 200 entries."
+                f"(Pasar y Jugar) across {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with configurable lives (3/5/7), "
+                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, "
+                "and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries."
             ),
             (
-                "- **Daily Reminders & PNG Scorecards:** Players can export recurring RFC 5545 .ics calendar "
-                "reminders or Google Calendar links for daily 00:00 UTC resets, and share Canvas 2D PNG "
-                "scorecards alongside emoji grids."
-            ),
-            (
-                "- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC "
-                "every day with a playable 7-day back-in-time archive."
-            ),
-            (
-                f"- **Language Support:** Full English ({SITE_URL}/) and Spanish ({SITE_URL}/es/) "
-                f"localization across all {len(live_games)} daily game modes."
+                "- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, "
+                "Canvas 2D PNG scorecards, synchronized 00:00 UTC daily resets, a playable 7-day game archive, "
+                f"and {len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated answer archives in {SITE_URL}/sitemap-archive.xml."
             ),
             "",
         ]
@@ -1082,7 +1039,7 @@ LLMS_FULL_GUIDES = [
         "Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol",
         "/guides/football-trivia-mistakes/",
         "/es/guias/errores-trivia-futbol/",
-        "VAR-backed guide covering the 5 most frequent football trivia near-misses (loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, and competition-era cutoffs) with Transfermarkt-verified benchmarks.",
+        "Comprehensive 16-chapter VAR-backed reference guide (4,500+ words in EN & ES) covering loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, competition-era cutoffs, buy-back & swap valuations, free Bosman transfers, UCL vs. Europa League rules, Ballon d'Or eligibility eras, LatAm-to-Europe bridges, winter window cutoffs, shared appearances vs. squad membership, club name aliases, caps vs. club appearances, market value vs. transfer fees, and Anyone But inverse trivia.",
     ),
     (
         "Football Trivia Bank / Banco de Preguntas de Trivia",
@@ -1091,20 +1048,20 @@ LLMS_FULL_GUIDES = [
         "Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.",
     ),
     (
-        "Yesterday's Answers & 7-Day Archive / Respuestas de Ayer",
+        "Yesterday's Answers & Dated Answer Archives / Respuestas de Ayer y Archivo por Fecha",
         "/answers/",
         "/es/respuestas/",
-        "Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.",
+        "Daily updated recap of yesterday's verified Playmaker puzzle answers, links to dated answer archives, and direct access to the playable 7-day game archive.",
     ),
 ]
 
 
 LLMS_FULL_ENTITY_DIRECTORY_HUBS = [
     (
-        "Global Club Hubs Directory / Directorio de 16 Clubes",
+        "Global Club Hubs Directory / Directorio de 40 Clubes",
         "/clubs/",
         "/es/clubes/",
-        "Bilingual parent directory of all 16 curated club hubs with Transfermarkt record signings, Passport FC stamps, and Lin'em Up classics.",
+        "Bilingual parent directory of all 40 verified club hubs across Europe and Latin America with Transfermarkt record signings, Passport FC stamps, Lin'em Up classics, and club legends.",
     ),
     (
         "World Cup Nations Directory / Directorio de 16 Selecciones",
@@ -1233,6 +1190,150 @@ LLMS_FULL_ENTITY_HUBS = [
         "Verified four-time European champions Ajax Transfermarkt signings, Passport FC stamps, Champions League lineups, and Amsterdam legends.",
     ),
     (
+        "AS Roma Club Hub",
+        "/clubs/roma/",
+        "/es/clubes/roma/",
+        "Verified AS Roma Transfermarkt record signings, Passport FC nationality stamps, Serie A & European lineups, and Giallorossi legends.",
+    ),
+    (
+        "Napoli Club Hub",
+        "/clubs/napoli/",
+        "/es/clubes/napoli/",
+        "Verified SSC Napoli Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Stadio Maradona legends.",
+    ),
+    (
+        "Benfica Club Hub",
+        "/clubs/benfica/",
+        "/es/clubes/benfica/",
+        "Verified SL Benfica Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Lisbon legends.",
+    ),
+    (
+        "FC Porto Club Hub",
+        "/clubs/porto/",
+        "/es/clubes/porto/",
+        "Verified FC Porto Transfermarkt record signings, Passport FC nationality stamps, Champions League lineups, and Dragão legends.",
+    ),
+    (
+        "Sporting CP Club Hub",
+        "/clubs/sporting-cp/",
+        "/es/clubes/sporting-cp/",
+        "Verified Sporting CP Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Alvalade legends.",
+    ),
+    (
+        "AS Monaco Club Hub",
+        "/clubs/as-monaco/",
+        "/es/clubes/as-monaco/",
+        "Verified AS Monaco Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 & Champions League lineups, and Principality legends.",
+    ),
+    (
+        "Aston Villa Club Hub",
+        "/clubs/aston-villa/",
+        "/es/clubes/aston-villa/",
+        "Verified Aston Villa Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and Villa Park legends.",
+    ),
+    (
+        "Bayer Leverkusen Club Hub",
+        "/clubs/bayer-leverkusen/",
+        "/es/clubes/bayer-leverkusen/",
+        "Verified Bayer 04 Leverkusen Transfermarkt record signings, Passport FC nationality stamps, Bundesliga lineups, and BayArena legends.",
+    ),
+    (
+        "Galatasaray Club Hub",
+        "/clubs/galatasaray/",
+        "/es/clubes/galatasaray/",
+        "Verified Galatasaray Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Istanbul legends.",
+    ),
+    (
+        "Olympique Lyonnais Club Hub",
+        "/clubs/lyon/",
+        "/es/clubes/lyon/",
+        "Verified Olympique Lyonnais Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 & UCL lineups, and Lyon legends.",
+    ),
+    (
+        "Newcastle United Club Hub",
+        "/clubs/newcastle-united/",
+        "/es/clubes/newcastle-united/",
+        "Verified Newcastle United Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and St James' Park legends.",
+    ),
+    (
+        "Sevilla FC Club Hub",
+        "/clubs/sevilla/",
+        "/es/clubes/sevilla/",
+        "Verified Sevilla FC Transfermarkt record signings, Passport FC nationality stamps, La Liga & Europa League lineups, and Nervión legends.",
+    ),
+    (
+        "Celtic FC Club Hub",
+        "/clubs/celtic/",
+        "/es/clubes/celtic/",
+        "Verified Celtic FC Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Celtic Park legends.",
+    ),
+    (
+        "West Ham United Club Hub",
+        "/clubs/west-ham-united/",
+        "/es/clubes/west-ham-united/",
+        "Verified West Ham United Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and East London legends.",
+    ),
+    (
+        "Valencia CF Club Hub",
+        "/clubs/valencia/",
+        "/es/clubes/valencia/",
+        "Verified Valencia CF Transfermarkt record signings, Passport FC nationality stamps, La Liga & UCL lineups, and Mestalla legends.",
+    ),
+    (
+        "PSV Eindhoven Club Hub",
+        "/clubs/psv-eindhoven/",
+        "/es/clubes/psv-eindhoven/",
+        "Verified PSV Eindhoven Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Eindhoven legends.",
+    ),
+    (
+        "Olympique de Marseille Club Hub",
+        "/clubs/marseille/",
+        "/es/clubes/marseille/",
+        "Verified Olympique de Marseille Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 lineups, and Vélodrome legends.",
+    ),
+    (
+        "Villarreal CF Club Hub",
+        "/clubs/villarreal/",
+        "/es/clubes/villarreal/",
+        "Verified Villarreal CF Transfermarkt record signings, Passport FC nationality stamps, La Liga & European lineups, and Yellow Submarine legends.",
+    ),
+    (
+        "SS Lazio Club Hub",
+        "/clubs/lazio/",
+        "/es/clubes/lazio/",
+        "Verified SS Lazio Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Biancocelesti legends.",
+    ),
+    (
+        "ACF Fiorentina Club Hub",
+        "/clubs/fiorentina/",
+        "/es/clubes/fiorentina/",
+        "Verified ACF Fiorentina Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Viola legends.",
+    ),
+    (
+        "Everton FC Club Hub",
+        "/clubs/everton/",
+        "/es/clubes/everton/",
+        "Verified Everton FC Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and Goodison legends.",
+    ),
+    (
+        "SE Palmeiras Club Hub",
+        "/clubs/palmeiras/",
+        "/es/clubes/palmeiras/",
+        "Verified SE Palmeiras Transfermarkt record transfers, verified club legends, and cross-mode Brazilian trivia links.",
+    ),
+    (
+        "River Plate Club Hub",
+        "/clubs/river-plate/",
+        "/es/clubes/river-plate/",
+        "Verified Club Atlético River Plate Transfermarkt record transfers, verified Argentine legends, and cross-mode trivia links.",
+    ),
+    (
+        "CR Flamengo Club Hub",
+        "/clubs/flamengo/",
+        "/es/clubes/flamengo/",
+        "Verified CR Flamengo Transfermarkt record transfers, verified Brazilian legends, and cross-mode trivia links.",
+    ),
+    (
         "Brazil World Cup Hub / Selección de Brasil",
         "/nations/brazil/",
         "/es/selecciones/brasil/",
@@ -1328,6 +1429,18 @@ LLMS_FULL_ENTITY_HUBS = [
         "/es/selecciones/marruecos/",
         "2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.",
     ),
+    (
+        "UEFA Europa League Trivia Hub / Hub de UEFA Europa League",
+        "/leagues/europa-league/",
+        "/es/ligas/europa-league/",
+        "14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.",
+    ),
+    (
+        "Ballon d'Or Winners Hub / Ganadores del Balón de Oro",
+        "/awards/ballon-dor/",
+        "/es/premios/balon-de-oro/",
+        "Verified 1956–2025 Ballon d'Or winners hub backed by 34 resolved legends in Playmaker's honours registry with nationality and career timelines.",
+    ),
 ]
 
 
@@ -1377,10 +1490,13 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
-        f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml; {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml — {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
         "- **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.",
+        "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.",
+        "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.",
+        "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (`localStorage`) across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer) displayed in the Trophy Shelf.",
         f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
         "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
         "- **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.",
@@ -1454,7 +1570,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
                 for title, en_path, es_path, summary in LLMS_FULL_PLAY_MODIFIER_HUBS
             ],
             "",
-            f"## Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} Bilingual Pairs)",
+            f"## Dated Answer Archives ({len(dated_archive_dates)} Bilingual Pairs)",
             "",
             *[
                 f"- **{d_str} UTC:** {SITE_URL}/answers/{d_str}/ | {SITE_URL}/es/respuestas/{d_str}/"
@@ -2069,10 +2185,10 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
 
     if is_es:
         hub_url = f"{SITE_URL}/es/"
-        website_name = "Playmaker Español"
+        website_name = "Playmaker"
         website_desc = (
-            "Juegos diarios de trivia de fútbol — adivina fichajes, trayectorias, "
-            "cadenas de compañeros, alineaciones y máximos goleadores."
+            f"Juega gratis a {mode_count} juegos diarios de fútbol sin registro: fichajes, "
+            "trayectorias, goleadores y alineaciones. Solo, Pasar y Jugar o Desafío Abierto."
         )
         list_name = "Modos de Juego Diarios de Playmaker"
     else:
@@ -2092,6 +2208,9 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
             "Archivo jugable de los últimos 7 días",
             "Modo Pasar y Jugar para 2 jugadores en un mismo dispositivo",
             "Reto Abierto con tabla compartible en directo",
+            "Ligas Privadas de Amigos sin registro con códigos de 6 caracteres y enlaces ?league=CODE",
+            "Rareza de Elección en vivo por casilla con porcentajes y niveles de rareza",
+            "Vitrina de Trofeos con 18 insignias de hitos en 5 categorías guardadas en el navegador",
             "Revisar VAR instantáneo contra registros verificados de Transfermarkt",
         ]
         screenshots = [
@@ -2105,6 +2224,9 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
             "7-day playable back-in-time archive",
             "2-Player Pass & Play local duel mode",
             "Open Challenge shareable live leaderboards",
+            "Zero-sign-up Private Friend Leagues with 6-character join codes and ?league=CODE invite links",
+            "Live Per-Slot Pick Rarity badges and rarity score tiers against live community picks",
+            "Browser-saved Trophy Shelf with 18 Milestone Badges across 5 categories",
             "Check VAR instant fact-check appeals backed by Transfermarkt records",
         ]
         screenshots = [
@@ -2540,8 +2662,10 @@ def get_footer_guide_links(lang="en"):
 FOOTER_HUB_LINKS = {
     "en": [
         ("/leagues/", "All Leagues"),
-        ("/clubs/", "All 16 Clubs"),
+        ("/clubs/", "All 40 Clubs"),
         ("/nations/", "All 16 Nations"),
+        ("/leagues/europa-league/", "Europa League Trivia"),
+        ("/awards/ballon-dor/", "Ballon d'Or Winners"),
         ("/play/pass-and-play/", "Pass & Play (2P)"),
         ("/play/online-challenge/", "Online Challenge"),
         ("/play/practice/", "Practice Packs"),
@@ -2592,8 +2716,10 @@ FOOTER_HUB_LINKS = {
     ],
     "es": [
         ("/es/ligas/", "Todas las Ligas"),
-        ("/es/clubes/", "Los 16 Clubes"),
+        ("/es/clubes/", "Los 40 Clubes"),
         ("/es/selecciones/", "Las 16 Selecciones"),
+        ("/es/ligas/europa-league/", "Europa League"),
+        ("/es/premios/balon-de-oro/", "Balón de Oro"),
         ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
         ("/es/jugar/reto-online/", "Reto Online"),
         ("/es/jugar/practica/", "Práctica (83 Packs)"),

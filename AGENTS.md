@@ -106,7 +106,7 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `npm run check:hygiene` | Runs `actionlint`, `bash -n` on tracked `*.command`/`*.sh`, `pre-commit run shellcheck --all-files`, and `pre-commit run lint-composite-actions --all-files` (chained in `npm run check:all`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
+| `npm run check:hygiene` | Runs `actionlint`, `bash -n` on tracked `*.command`/`*.sh`, and all 8 `repo-hygiene` `pre-commit` hooks (`check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer`, `lint-composite-actions`, and `shellcheck`) with `--all-files` (chained in `npm run check:all`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `actionlint` | GitHub Actions workflow syntax & expression check across `.github/workflows/*.{yml,yaml}` (`repo-hygiene` CI job) | `.github/workflows/*.{yml,yaml}` |
 | `bash -n` & `pre-commit run shellcheck --all-files` | Strict shell syntax and pinned `shellcheck-py` static analysis on tracked `*.command` / `*.sh` (`repo-hygiene` CI job; run `for f in $(git ls-files '*.command' '*.sh'); do bash -n "$f"; done && pre-commit run shellcheck --all-files`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `pre-commit run lint-composite-actions --all-files` (or `python3 scripts/lint_composite_actions.py`) | Local composite action structure, `uses:` SHA pinning, `${{ ... }}` interpolation, `sh`/`bash`/`dash -n`, and pinned `shellcheck-py==0.10.0.1` check (`repo-hygiene` CI job & `lint-composite-actions` pre-commit hook) | `.github/actions/**/action.y{ml,aml}`, `.pre-commit-config.yaml` |
@@ -216,6 +216,7 @@ Notes:
    python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_all_arcade_modes_e2e.py \
      tests/test_challenge_links_e2e.py \
+     tests/test_daily_leaderboard_e2e.py \
      tests/test_open_challenge_e2e.py \
      tests/test_interactive_ui_flows_e2e.py \
      tests/test_played_with_e2e.py \
@@ -306,7 +307,7 @@ Required GitHub repository settings (personal account, no organization transfer 
 
    ```bash
    python3 scripts/sync_branch_protection.py --validate
-   python3 scripts/run_unittest.py --fail-on-skip tests/test_ci_parity.py
+   python3 scripts/run_unittest.py --fail-on-skip tests/test_sync_branch_protection.py tests/test_ci_parity.py
    ```
 
    Compare against or apply to the live GitHub repository ruleset via `gh api` (repository admin; apply only after any PR introducing new aggregator checks has merged to `main`):
@@ -314,14 +315,19 @@ Required GitHub repository settings (personal account, no organization transfer 
    ```bash
    python3 scripts/sync_branch_protection.py --diff
    python3 scripts/sync_branch_protection.py --apply
+   # Opt-in: apply ruleset, verify live diff, and retire legacy classic branch protection on main:
+   python3 scripts/sync_branch_protection.py --apply --retire-classic
+   # Or retire legacy classic protection standalone (refuses deletion unless active ruleset is verified in sync):
+   python3 scripts/sync_branch_protection.py --retire-classic
    # Equivalent direct gh api inspection command:
    gh api -H "Accept: application/vnd.github+json" repos/shahakz11/FootyArcade/rulesets
    ```
 
-   Automated drift audits and opt-in CI application are handled by `.github/workflows/sync_branch_protection.yml`:
-   - **Automated read-only drift audits (`push` on `main` for ruleset/script/aggregator workflow paths & daily `schedule` at `06:30 UTC`)**: Runs `python3 scripts/sync_branch_protection.py --diff` (never auto-applies) and fails with the unified diff and remediation instructions in `$GITHUB_STEP_SUMMARY` whenever live rulesets are missing or drifted.
-   - **Opt-in apply via `workflow_dispatch`**: Open **Actions → Sync & Audit Branch Protection Ruleset → Run workflow**, choose `action: diff` (read-only audit, default) or `action: apply` (validates `.github/rulesets/main-branch-protection.json`, applies the ruleset using `ADMIN_RULESET_TOKEN`, and runs a mandatory post-apply `--diff` verification pass).
-   - **Required secret for `action: apply`**: Store `ADMIN_RULESET_TOKEN` in **Settings → Secrets and variables → Actions** — a fine-grained Personal Access Token scoped to this repository with **Administration: Read and write** permission.
-   - **Retiring legacy classic branch protection on `main`**: `scripts/sync_branch_protection.py --diff` inspects `repos/shahakz11/FootyArcade/branches/main` and emits a warning whenever legacy classic branch protection rules remain enabled alongside the active ruleset. Once `Main Branch Protection` is active and `--diff` passes, remove the legacy classic rule in **Settings → Branches → Branch protection rules → `main` → Delete** (or via `gh api -X DELETE repos/shahakz11/FootyArcade/branches/main/protection`), then confirm `gh api repos/shahakz11/FootyArcade/branches/main --jq '.protection'` reports `enabled: false`.
+   Automated drift audits, opt-in CI application, and drift alerting are handled by `.github/workflows/sync_branch_protection.yml`:
+   - **Automated read-only drift audits (`push` on `main` for ruleset/script/aggregator workflow paths & daily `schedule` at `06:30 UTC`)**: Runs `python3 scripts/sync_branch_protection.py --diff` (never auto-applies or retires classic protection) and fails with the unified diff and remediation instructions in `$GITHUB_STEP_SUMMARY` whenever live rulesets are missing or drifted.
+   - **Automated drift & token-expiry GitHub issue alerting (`drift-alert` job)**: Runs with job-scoped `issues: write` permission (while top-level workflow permissions remain `contents: read`) using `GITHUB_TOKEN`. Whenever a run detects missing rulesets, live drift, missing tokens, or HTTP 401/403 token errors, it opens or updates a single deduplicated tracking issue (labeled `branch-protection-drift`) with the unified diff and remediation steps. Once a clean `--diff` (or verified `--apply`) run succeeds, the job automatically posts a resolution comment and closes any open tracking issue.
+   - **Opt-in apply & classic retirement via `workflow_dispatch`**: Open **Actions → Sync & Audit Branch Protection Ruleset → Run workflow**, choose `action: diff` (read-only audit, default) or `action: apply` (validates `.github/rulesets/main-branch-protection.json`, applies the ruleset using `ADMIN_RULESET_TOKEN`, and runs a mandatory post-apply `--diff` verification pass). Optionally set `retire_classic: true` (honored only in `workflow_dispatch` with `action: apply`) to run `python3 scripts/sync_branch_protection.py --retire-classic` after post-apply `--diff` verification succeeds.
+   - **Required secret & token rotation for `action: apply`**: Store `ADMIN_RULESET_TOKEN` in **Settings → Secrets and variables → Actions** — a fine-grained Personal Access Token scoped to this repository with **Administration: Read and write** permission. Rotate the token before expiration by generating a replacement repository-scoped fine-grained PAT with **Administration: Read and write**, updating the `ADMIN_RULESET_TOKEN` secret, revoking the superseded PAT, and verifying via **Actions → Sync & Audit Branch Protection Ruleset → Run workflow** (`action: diff`).
+   - **Retiring legacy classic branch protection on `main`**: `scripts/sync_branch_protection.py --diff` inspects `repos/shahakz11/FootyArcade/branches/main` and emits a warning whenever legacy classic branch protection rules remain enabled alongside the active ruleset. Once `Main Branch Protection` is active and `--diff` passes, retire the legacy classic rule via `workflow_dispatch` (`action: apply`, `retire_classic: true`), via CLI (`python3 scripts/sync_branch_protection.py --retire-classic`, which refuses deletion if the active ruleset is missing or drifted), or manually in **Settings → Branches → Branch protection rules → `main` → Delete** (`gh api -X DELETE repos/shahakz11/FootyArcade/branches/main/protection`), then confirm `gh api repos/shahakz11/FootyArcade/branches/main --jq '.protection'` reports `enabled: false`.
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`). Also add `ADMIN_RULESET_TOKEN` (**Administration: Read and write**) to enable opt-in `action: apply` runs in `.github/workflows/sync_branch_protection.yml`.

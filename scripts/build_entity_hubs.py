@@ -25,10 +25,16 @@ verified Transfermarkt & Wikidata datasets:
 from __future__ import annotations
 
 import csv
+import glob
 import html as html_lib
 import json
 import os
+import sys
 from collections import defaultdict
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
 
 from scripts.build_geo_surfaces import accent_hue_from_hex
 from scripts.i18n_es import (
@@ -38,6 +44,7 @@ from scripts.i18n_es import (
 )
 from scripts.jsonld_graph import (
     SITE_URL,
+    build_article_node,
     build_breadcrumb_node,
     build_collection_page_node,
     build_dataset_node,
@@ -742,6 +749,1041 @@ CLUB_HUB_CONFIGS = [
             "Tottenham en Cadena de Jugadores, Compañeros y Esto y Aquello."
         ),
     },
+    {
+        "entity_type": "club",
+        "slug": "roma",
+        "wikidata_url": "https://www.wikidata.org/entity/Q2739",
+        "en_path": "/clubs/roma/",
+        "es_path": "/es/clubes/roma/",
+        "name_en": "Roma",
+        "name_es": "Roma",
+        "transfer_club": "Roma",
+        "passport_club": "Roma",
+        "linem_club": "Roma",
+        "legends_club": "Roma",
+        "all_clubs_name": "Roma",
+        "league_slug": "serie-a",
+        "league_en": "Serie A",
+        "league_es": "Serie A",
+        "league_en_path": "/leagues/serie-a/",
+        "league_es_path": "/es/ligas/serie-a/",
+        "country_en": "Italy",
+        "country_es": "Italia",
+        "accent": "#f59e0b",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore AS Roma's verified Transfermarkt record signings, Passport FC nationality "
+            "stamps, historic Serie A & European starting XIs, and 42 archived Giallorossi legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes récord verificados de la Roma en Transfermarkt, sellos de "
+            "Pasaporte FC, onces históricos de Serie A y Europa, y 42 leyendas giallorossi."
+        ),
+        "tactics_en": (
+            "Roma's Transfermarkt ledger is led by Patrik Schick (€42.0M), Artem Dovbyk (€41.1M), "
+            "and Tammy Abraham (€41.0M), while its 42 archived legends include icons like Francesco "
+            "Totti, Cafu, Gabriel Batistuta, Mohamed Salah, and Alisson Becker—making Roma a "
+            "high-value connector club across Serie A, Premier League, and Champions League boards."
+        ),
+        "tactics_es": (
+            "El historial de la Roma en Transfermarkt lo encabezan Patrik Schick (€42.0M), Artem "
+            "Dovbyk (€41.1M) y Tammy Abraham (€41.0M), mientras sus 42 leyendas archivadas reúnen "
+            "a Francesco Totti, Cafu, Gabriel Batistuta, Mohamed Salah y Alisson Becker, ideales "
+            "para conectar Serie A y Premier League en Playmaker."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "napoli",
+        "wikidata_url": "https://www.wikidata.org/entity/Q2641",
+        "en_path": "/clubs/napoli/",
+        "es_path": "/es/clubes/napoli/",
+        "name_en": "Napoli",
+        "name_es": "Nápoles",
+        "transfer_club": "Napoli",
+        "passport_club": "Napoli",
+        "linem_club": "Napoli",
+        "legends_club": "Napoli",
+        "all_clubs_name": "Napoli",
+        "league_slug": "serie-a",
+        "league_en": "Serie A",
+        "league_es": "Serie A",
+        "league_en_path": "/leagues/serie-a/",
+        "league_es_path": "/es/ligas/serie-a/",
+        "country_en": "Italy",
+        "country_es": "Italia",
+        "accent": "#00f0ff",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Napoli's verified Transfermarkt signings, Passport FC stamps, 14 Lin'em Up "
+            "classics, and Scudetto-winning icons from Diego Maradona to Victor Osimhen."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Nápoles en Transfermarkt, sellos de Pasaporte "
+            "FC, clásicos de Once Inicial e iconos del Scudetto desde Diego Maradona hasta Osimhen."
+        ),
+        "tactics_en": (
+            "Victor Osimhen (€78.9M), Hirving Lozano (€50.0M), and Gonzalo Higuaín (€39.0M) top "
+            "Napoli's verified Euro transfer chart. Remember Napoli's strong Argentine, Nigerian, "
+            "South Korean, and Georgian links (Maradona, Cavani, Kim Min-jae, Kvaratskhelia) when "
+            "hunting Hard and Unicorn stamps in Passport FC."
+        ),
+        "tactics_es": (
+            "Victor Osimhen (€78.9M), Hirving Lozano (€50.0M) y Gonzalo Higuaín (€39.0M) lideran "
+            "el registro en euros del Nápoles. Recuerda sus puentes con Argentina, Nigeria, Corea "
+            "del Sur y Georgia (Maradona, Cavani, Kim Min-jae, Kvaratskhelia) para superar los "
+            "niveles Difícil y El Unicornio en Pasaporte FC."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "benfica",
+        "wikidata_url": "https://www.wikidata.org/entity/Q131499",
+        "en_path": "/clubs/benfica/",
+        "es_path": "/es/clubes/benfica/",
+        "name_en": "Benfica",
+        "name_es": "Benfica",
+        "transfer_club": "Benfica",
+        "passport_club": "Benfica",
+        "linem_club": "Benfica",
+        "legends_club": "Benfica",
+        "all_clubs_name": "Benfica",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Portugal",
+        "country_es": "Portugal",
+        "accent": "#fb7185",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore two-time European champions Benfica: verified Transfermarkt signings, "
+            "Passport FC stamps, classic Champions League lineups, and Lisbon legends."
+        ),
+        "blurb_es": (
+            "Explora al bicampeón europeo Benfica: fichajes verificados en Transfermarkt, sellos "
+            "de Pasaporte FC, alineaciones clásicas de Champions y leyendas de Lisboa."
+        ),
+        "tactics_en": (
+            "Benfica is one of Europe's premier talent bridges between South America and the Big 5 "
+            "leagues. Enzo Fernández (€44.2M), Darwin Núñez (€34.0M), and Orkun Kökçü (€29.7M) "
+            "headline incoming fees, while legends like Eusébio, Ángel Di María, Rúben Dias, and "
+            "Bernardo Silva link Portugal, Argentina, and Premier League boards."
+        ),
+        "tactics_es": (
+            "El Benfica es uno de los mayores puentes de talento entre Sudamérica y las cinco "
+            "grandes ligas. Enzo Fernández (€44.2M), Darwin Núñez (€34.0M) y Orkun Kökçü (€29.7M) "
+            "lideran las llegadas, mientras Eusébio, Ángel Di María, Rúben Dias y Bernardo Silva "
+            "conectan tableros de Champions y Premier League."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "porto",
+        "wikidata_url": "https://www.wikidata.org/entity/Q128446",
+        "en_path": "/clubs/porto/",
+        "es_path": "/es/clubes/porto/",
+        "name_en": "Porto",
+        "name_es": "Oporto",
+        "transfer_club": "Porto",
+        "passport_club": "Porto",
+        "linem_club": "Porto",
+        "legends_club": "Porto",
+        "all_clubs_name": "Porto",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Portugal",
+        "country_es": "Portugal",
+        "accent": "#00f0ff",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore two-time European champions FC Porto: verified Transfermarkt signings, "
+            "Passport FC stamps, and 24 archived Dragões legends across Champions League history."
+        ),
+        "blurb_es": (
+            "Explora al bicampeón europeo Oporto: fichajes verificados en Transfermarkt, sellos "
+            "de Pasaporte FC y 24 leyendas archivadas en la historia de la Champions League."
+        ),
+        "tactics_en": (
+            "Samu Aghehowa (€32.0M), Nico González (€21.2M), and David Carmo (€20.3M) lead Porto's "
+            "Transfermarkt incoming table. In Player Chain and This & That, Porto's Colombian, "
+            "Brazilian, and Spanish pipeline—Radamel Falcao, James Rodríguez, Luis Díaz, Deco, "
+            "Pepe, and Iker Casillas—bridges South America and Europe's biggest clubs."
+        ),
+        "tactics_es": (
+            "Samu Aghehowa (€32.0M), Nico González (€21.2M) y David Carmo (€20.3M) encabezan "
+            "las llegadas del Oporto en Transfermarkt. En Cadena de Jugadores y Esto y Aquello, "
+            "sus estrellas colombianas, brasileñas y españolas (Falcao, James, Luis Díaz, Deco, "
+            "Pepe, Casillas) enlazan Sudamérica con la élite europea."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "sporting-cp",
+        "wikidata_url": "https://www.wikidata.org/entity/Q75729",
+        "en_path": "/clubs/sporting-cp/",
+        "es_path": "/es/clubes/sporting-cp/",
+        "name_en": "Sporting CP",
+        "name_es": "Sporting CP",
+        "transfer_club": "Sporting CP",
+        "passport_club": "Sporting CP",
+        "linem_club": "Sporting CP",
+        "legends_club": "Sporting CP",
+        "all_clubs_name": "Sporting CP",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Portugal",
+        "country_es": "Portugal",
+        "accent": "#39ff14",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Sporting CP's verified Transfermarkt signings, Passport FC nationality "
+            "stamps, and iconic academy graduates including Cristiano Ronaldo and Luís Figo."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Sporting CP en Transfermarkt, sellos de "
+            "Pasaporte FC y canteranos legendarios como Cristiano Ronaldo y Luís Figo."
+        ),
+        "tactics_en": (
+            "Manuel Ugarte (€24.5M), Viktor Gyökeres (€24.0M), and Luis Suárez (€22.9M) lead "
+            "Sporting CP's incoming Euro ledger. Sporting's academy alumni—Cristiano Ronaldo, "
+            "Luís Figo, Bruno Fernandes, Rafael Leão, and Nuno Mendes—provide effortless bridges "
+            "into Manchester United, Real Madrid, AC Milan, and Paris Saint-Germain."
+        ),
+        "tactics_es": (
+            "Manuel Ugarte (€24.5M), Viktor Gyökeres (€24.0M) y Luis Suárez (€22.9M) lideran "
+            "los fichajes del Sporting CP en euros. Su cantera—Cristiano Ronaldo, Luís Figo, "
+            "Bruno Fernandes, Rafael Leão y Nuno Mendes—ofrece conexiones directas con "
+            "Manchester United, Real Madrid, AC Milan y PSG."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "as-monaco",
+        "wikidata_url": "https://www.wikidata.org/entity/Q180305",
+        "en_path": "/clubs/as-monaco/",
+        "es_path": "/es/clubes/as-monaco/",
+        "name_en": "AS Monaco",
+        "name_es": "AS Mónaco",
+        "transfer_club": "AS Monaco",
+        "passport_club": "AS Monaco",
+        "linem_club": "AS Monaco",
+        "legends_club": "Monaco",
+        "all_clubs_name": "AS Monaco",
+        "league_slug": "ligue-1",
+        "league_en": "Ligue 1",
+        "league_es": "Ligue 1",
+        "league_en_path": "/leagues/ligue-1/",
+        "league_es_path": "/es/ligas/ligue-1/",
+        "country_en": "France",
+        "country_es": "Francia",
+        "accent": "#fb7185",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore AS Monaco's verified Transfermarkt signings, Passport FC stamps, classic "
+            "Ligue 1 & Champions League lineups, and 38 archived Principality legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del AS Mónaco en Transfermarkt, sellos de Pasaporte "
+            "FC, onces clásicos de Ligue 1 y Champions, y 38 leyendas del Principado."
+        ),
+        "tactics_en": (
+            "James Rodríguez (€45.0M), Radamel Falcao (€43.0M), and Wissam Ben Yedder (€40.0M) "
+            "headline AS Monaco's Transfermarkt table. With 38 archived legends including Kylian "
+            "Mbappé, Thierry Henry, Lilian Thuram, George Weah, and Bernardo Silva, Monaco is "
+            "one of the strongest hub clubs in Player Chain and Teammates."
+        ),
+        "tactics_es": (
+            "James Rodríguez (€45.0M), Radamel Falcao (€43.0M) y Wissam Ben Yedder (€40.0M) "
+            "encabezan la tabla de Transfermarkt del AS Mónaco. Con 38 leyendas archivadas como "
+            "Kylian Mbappé, Thierry Henry, Lilian Thuram, George Weah y Bernardo Silva, es un "
+            "club clave en Cadena de Jugadores y Compañeros."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "aston-villa",
+        "wikidata_url": "https://www.wikidata.org/entity/Q18711",
+        "en_path": "/clubs/aston-villa/",
+        "es_path": "/es/clubes/aston-villa/",
+        "name_en": "Aston Villa",
+        "name_es": "Aston Villa",
+        "transfer_club": "Aston Villa",
+        "passport_club": "Aston Villa",
+        "linem_club": "Aston Villa",
+        "legends_club": "Aston Villa",
+        "all_clubs_name": "Aston Villa",
+        "league_slug": "premier-league",
+        "league_en": "Premier League",
+        "league_es": "Premier League",
+        "league_en_path": "/leagues/premier-league/",
+        "league_es_path": "/es/ligas/premier-league/",
+        "country_en": "England",
+        "country_es": "Inglaterra",
+        "accent": "#a855f7",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Aston Villa's verified Transfermarkt record signings, Passport FC stamps, "
+            "classic Premier League Lin'em Up matches, and European Cup-winning heritage."
+        ),
+        "blurb_es": (
+            "Explora los fichajes récord verificados del Aston Villa en Transfermarkt, sellos de "
+            "Pasaporte FC, clásicos de Premier League en Once Inicial y leyendas de Villa Park."
+        ),
+        "tactics_en": (
+            "Amadou Onana (€59.4M), Moussa Diaby (€55.0M), and Ian Maatsen (€44.5M) top Aston "
+            "Villa's Euro-normalized Transfermarkt table. Remember Villa's modern international "
+            "stars—Emiliano Martínez, Ollie Watkins, Jack Grealish, and John McGinn—alongside "
+            "historic connectors like Dwight Yorke and David Ginola."
+        ),
+        "tactics_es": (
+            "Amadou Onana (€59.4M), Moussa Diaby (€55.0M) e Ian Maatsen (€44.5M) lideran el "
+            "registro en euros del Aston Villa en Transfermarkt. Recuerda sus figuras modernas "
+            "(Emiliano Martínez, Ollie Watkins, Jack Grealish, John McGinn) junto a históricos "
+            "como Dwight Yorke y David Ginola."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "bayer-leverkusen",
+        "wikidata_url": "https://www.wikidata.org/entity/Q104761",
+        "en_path": "/clubs/bayer-leverkusen/",
+        "es_path": "/es/clubes/bayer-leverkusen/",
+        "name_en": "Bayer Leverkusen",
+        "name_es": "Bayer Leverkusen",
+        "transfer_club": "Bayer Leverkusen",
+        "passport_club": "Bayer Leverkusen",
+        "linem_club": "Bayer Leverkusen",
+        "legends_club": "Bayer Leverkusen",
+        "all_clubs_name": "Bayer Leverkusen",
+        "league_slug": "bundesliga",
+        "league_en": "Bundesliga",
+        "league_es": "Bundesliga",
+        "league_en_path": "/leagues/bundesliga/",
+        "league_es_path": "/es/ligas/bundesliga/",
+        "country_en": "Germany",
+        "country_es": "Alemania",
+        "accent": "#fb7185",
+        "icon": "bolt",
+        "blurb_en": (
+            "Explore Bayer Leverkusen's verified Transfermarkt signings, Passport FC stamps, "
+            "Bundesliga & Champions League lineups, and 20 archived Werkself legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Bayer Leverkusen en Transfermarkt, sellos de "
+            "Pasaporte FC, onces de Bundesliga y Champions, y 20 leyendas del Werkself."
+        ),
+        "tactics_en": (
+            "Malik Tillman (€35.0M), Jarell Quansah (€35.0M), and Kerem Demirbay (€32.0M) lead "
+            "Bayer Leverkusen's incoming Transfermarkt ledger. Leverkusen's 20 archived legends "
+            "span Michael Ballack, Lúcio, Arturo Vidal, Toni Kroos, Kai Havertz, and Florian "
+            "Wirtz, making it a prime bridge between the Bundesliga and Premier League."
+        ),
+        "tactics_es": (
+            "Malik Tillman (€35.0M), Jarell Quansah (€35.0M) y Kerem Demirbay (€32.0M) encabezan "
+            "las llegadas del Bayer Leverkusen en Transfermarkt. Sus 20 leyendas archivadas "
+            "incluyen a Michael Ballack, Lúcio, Arturo Vidal, Toni Kroos, Kai Havertz y Florian "
+            "Wirtz, puente ideal entre Bundesliga y Premier League."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "galatasaray",
+        "wikidata_url": "https://www.wikidata.org/entity/Q495299",
+        "en_path": "/clubs/galatasaray/",
+        "es_path": "/es/clubes/galatasaray/",
+        "name_en": "Galatasaray",
+        "name_es": "Galatasaray",
+        "transfer_club": "Galatasaray",
+        "passport_club": "Galatasaray",
+        "linem_club": "Galatasaray",
+        "legends_club": "Galatasaray",
+        "all_clubs_name": "Galatasaray",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Turkey",
+        "country_es": "Turquía",
+        "accent": "#f59e0b",
+        "icon": "military_tech",
+        "blurb_en": (
+            "Explore Galatasaray's verified Transfermarkt signings, Passport FC nationality "
+            "stamps, European classics, and 17 archived Istanbul legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Galatasaray en Transfermarkt, sellos de "
+            "Pasaporte FC, clásicos europeos y 17 leyendas archivadas de Estambul."
+        ),
+        "tactics_en": (
+            "Victor Osimhen (€75.0M), Wilfried Singo (€30.8M), and Uğurcan Çakır (€27.5M) top "
+            "Galatasaray's verified Transfermarkt fee table. Galatasaray is a goldmine in Player "
+            "Chain and Passport FC thanks to global icons like Gheorghe Hagi, Didier Drogba, "
+            "Wesley Sneijder, Franck Ribéry, and Mauro Icardi."
+        ),
+        "tactics_es": (
+            "Victor Osimhen (€75.0M), Wilfried Singo (€30.8M) y Uğurcan Çakır (€27.5M) lideran "
+            "los fichajes del Galatasaray en Transfermarkt. El club es una mina de oro en Cadena "
+            "de Jugadores y Pasaporte FC gracias a Gheorghe Hagi, Didier Drogba, Wesley Sneijder, "
+            "Franck Ribéry y Mauro Icardi."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "lyon",
+        "wikidata_url": "https://www.wikidata.org/entity/Q704",
+        "en_path": "/clubs/lyon/",
+        "es_path": "/es/clubes/lyon/",
+        "name_en": "Lyon",
+        "name_es": "Olympique de Lyon",
+        "transfer_club": "Lyon",
+        "passport_club": "Lyon",
+        "linem_club": "Lyon",
+        "legends_club": "Lyon",
+        "all_clubs_name": "Lyon",
+        "league_slug": "ligue-1",
+        "league_en": "Ligue 1",
+        "league_es": "Ligue 1",
+        "league_en_path": "/leagues/ligue-1/",
+        "league_es_path": "/es/ligas/ligue-1/",
+        "country_en": "France",
+        "country_es": "Francia",
+        "accent": "#00f0ff",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Olympique Lyonnais's verified Transfermarkt signings, Passport FC stamps, "
+            "classic Ligue 1 & Champions League lineups, and 22 archived OL legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Olympique de Lyon en Transfermarkt, sellos de "
+            "Pasaporte FC, onces clásicos de Ligue 1 y Champions, y 22 leyendas del OL."
+        ),
+        "tactics_en": (
+            "Moussa Niakhaté (€31.9M), Ernest Nuamah (€28.5M), and Jeff Reine-Adélaïde (€25.0M) "
+            "lead Lyon's Transfermarkt record signings. OL's legendary academy and 2000s dynasty—"
+            "Karim Benzema, Juninho Pernambucano, Michael Essien, Hugo Lloris, and Alexandre "
+            "Lacazette—unlock high-scoring links across Real Madrid, Chelsea, and Arsenal."
+        ),
+        "tactics_es": (
+            "Moussa Niakhaté (€31.9M), Ernest Nuamah (€28.5M) y Jeff Reine-Adélaïde (€25.0M) "
+            "lideran las llegadas del Lyon en Transfermarkt. Su cantera y su dinastía de los "
+            "2000—Karim Benzema, Juninho, Michael Essien, Hugo Lloris y Lacazette—conectan "
+            "tableros con Real Madrid, Chelsea y Arsenal."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "newcastle-united",
+        "wikidata_url": "https://www.wikidata.org/entity/Q18716",
+        "en_path": "/clubs/newcastle-united/",
+        "es_path": "/es/clubes/newcastle-united/",
+        "name_en": "Newcastle United",
+        "name_es": "Newcastle United",
+        "transfer_club": "Newcastle United",
+        "passport_club": "Newcastle United",
+        "linem_club": "Newcastle United",
+        "legends_club": "Newcastle United",
+        "all_clubs_name": "Newcastle United",
+        "league_slug": "premier-league",
+        "league_en": "Premier League",
+        "league_es": "Premier League",
+        "league_en_path": "/leagues/premier-league/",
+        "league_es_path": "/es/ligas/premier-league/",
+        "country_en": "England",
+        "country_es": "Inglaterra",
+        "accent": "#39ff14",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Newcastle United's verified Transfermarkt signings, Passport FC stamps, "
+            "11 Lin'em Up Premier League classics, and St James' Park legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Newcastle United en Transfermarkt, sellos de "
+            "Pasaporte FC, 11 clásicos de Premier League en Once Inicial y leyendas de St James' Park."
+        ),
+        "tactics_en": (
+            "Alexander Isak (€77.5M), Nick Woltemade (€75.0M), and Anthony Elanga (€61.4M) top "
+            "Newcastle United's Transfermarkt Euro table. In Passport FC and This & That, pair "
+            "modern arrivals like Bruno Guimarães and Sandro Tonali with Tyneside icons Alan "
+            "Shearer, Faustino Asprilla, and Michael Owen."
+        ),
+        "tactics_es": (
+            "Alexander Isak (€77.5M), Nick Woltemade (€75.0M) y Anthony Elanga (€61.4M) lideran "
+            "los fichajes del Newcastle United en euros. En Pasaporte FC y Esto y Aquello, "
+            "combina figuras actuales (Bruno Guimarães, Sandro Tonali) con leyendas como Alan "
+            "Shearer, Faustino Asprilla y Michael Owen."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "sevilla",
+        "wikidata_url": "https://www.wikidata.org/entity/Q10329",
+        "en_path": "/clubs/sevilla/",
+        "es_path": "/es/clubes/sevilla/",
+        "name_en": "Sevilla",
+        "name_es": "Sevilla",
+        "transfer_club": "Sevilla",
+        "passport_club": "Sevilla",
+        "linem_club": "Sevilla",
+        "legends_club": "Sevilla",
+        "all_clubs_name": "Sevilla",
+        "league_slug": "la-liga",
+        "league_en": "La Liga",
+        "league_es": "LaLiga",
+        "league_en_path": "/leagues/la-liga/",
+        "league_es_path": "/es/ligas/la-liga/",
+        "country_en": "Spain",
+        "country_es": "España",
+        "accent": "#fb7185",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore seven-time Europa League champions Sevilla FC: Transfermarkt signings, "
+            "Passport FC nationality stamps, and 17 archived Nervión legends."
+        ),
+        "blurb_es": (
+            "Explora al heptacampeón de la Europa League Sevilla FC: fichajes en Transfermarkt, "
+            "sellos de Pasaporte FC y 17 leyendas archivadas de Nervión."
+        ),
+        "tactics_en": (
+            "Jules Koundé (€35.0M), Rony Lopes (€25.0M), and Luis Muriel (€24.5M) headline "
+            "Sevilla's verified Transfermarkt arrivals. Sevilla's rich alumni list—Sergio Ramos, "
+            "Dani Alves, Ivan Rakitić, Diego Maradona, Davor Šuker, and Jesús Navas—makes it a "
+            "versatile connector across La Liga, Serie A, and Europa League trivia."
+        ),
+        "tactics_es": (
+            "Jules Koundé (€35.0M), Rony Lopes (€25.0M) y Luis Muriel (€24.5M) encabezan los "
+            "fichajes del Sevilla en Transfermarkt. Su nómina de históricos—Sergio Ramos, Dani "
+            "Alves, Ivan Rakitić, Diego Maradona, Davor Šuker y Jesús Navas—conecta LaLiga, "
+            "Serie A y Europa League."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "celtic",
+        "wikidata_url": "https://www.wikidata.org/entity/Q19593",
+        "en_path": "/clubs/celtic/",
+        "es_path": "/es/clubes/celtic/",
+        "name_en": "Celtic",
+        "name_es": "Celtic",
+        "transfer_club": "Celtic",
+        "passport_club": "Celtic",
+        "linem_club": "Celtic",
+        "legends_club": "Celtic",
+        "all_clubs_name": "Celtic",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Scotland",
+        "country_es": "Escocia",
+        "accent": "#39ff14",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore 1967 European Cup winners Celtic FC: verified Transfermarkt signings, "
+            "Passport FC stamps, and iconic Glasgow legends from Henrik Larsson to Virgil van Dijk."
+        ),
+        "blurb_es": (
+            "Explora al campeón europeo de 1967 Celtic FC: fichajes verificados en Transfermarkt, "
+            "sellos de Pasaporte FC y leyendas de Glasgow como Henrik Larsson y Virgil van Dijk."
+        ),
+        "tactics_en": (
+            "Jota (€16.2M), Arne Engels (€13.0M), and Odsonne Édouard (€10.3M) lead Celtic's "
+            "Transfermarkt record arrivals. Celtic is a sleeper weapon in Passport FC and Player "
+            "Chain thanks to Japanese, Swedish, Dutch, and Irish internationals plus alumni like "
+            "Virgil van Dijk, Henrik Larsson, Kenny Dalglish, and Kieran Tierney."
+        ),
+        "tactics_es": (
+            "Jota (€16.2M), Arne Engels (€13.0M) y Odsonne Édouard (€10.3M) encabezan los "
+            "fichajes del Celtic en Transfermarkt. El club destaca en Pasaporte FC y Cadena de "
+            "Jugadores por sus internacionales japoneses, suecos y neerlandeses, además de "
+            "Virgil van Dijk, Henrik Larsson y Kenny Dalglish."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "west-ham-united",
+        "wikidata_url": "https://www.wikidata.org/entity/Q18747",
+        "en_path": "/clubs/west-ham-united/",
+        "es_path": "/es/clubes/west-ham-united/",
+        "name_en": "West Ham United",
+        "name_es": "West Ham United",
+        "transfer_club": "West Ham United",
+        "passport_club": "West Ham United",
+        "linem_club": "West Ham United",
+        "legends_club": "West Ham United",
+        "all_clubs_name": "West Ham United",
+        "league_slug": "premier-league",
+        "league_en": "Premier League",
+        "league_es": "Premier League",
+        "league_en_path": "/leagues/premier-league/",
+        "league_es_path": "/es/ligas/premier-league/",
+        "country_en": "England",
+        "country_es": "Inglaterra",
+        "accent": "#a855f7",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore West Ham United's verified Transfermarkt record signings, Passport FC "
+            "stamps, and 23 archived Hammers legends from Bobby Moore to Declan Rice."
+        ),
+        "blurb_es": (
+            "Explora los fichajes récord verificados del West Ham United en Transfermarkt, "
+            "sellos de Pasaporte FC y 23 leyendas de los Hammers desde Bobby Moore hasta Declan Rice."
+        ),
+        "tactics_en": (
+            "Sébastien Haller (€50.0M), Maximilian Kilman (€47.5M), and Mateus Fernandes (€44.0M) "
+            "head West Ham United's verified Euro transfer chart. With 23 archived legends—"
+            "including Bobby Moore, Frank Lampard, Rio Ferdinand, Carlos Tevez, Javier Mascherano, "
+            "and Declan Rice—West Ham connects Premier League and World Cup boards effortlessly."
+        ),
+        "tactics_es": (
+            "Sébastien Haller (€50.0M), Maximilian Kilman (€47.5M) y Mateus Fernandes (€44.0M) "
+            "lideran la tabla en euros del West Ham United. Sus 23 leyendas archivadas (Bobby "
+            "Moore, Frank Lampard, Rio Ferdinand, Carlos Tevez, Javier Mascherano, Declan Rice) "
+            "enlazan Premier League y Mundial."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "valencia",
+        "wikidata_url": "https://www.wikidata.org/entity/Q10333",
+        "en_path": "/clubs/valencia/",
+        "es_path": "/es/clubes/valencia/",
+        "name_en": "Valencia",
+        "name_es": "Valencia",
+        "transfer_club": "Valencia",
+        "passport_club": "Valencia",
+        "linem_club": "Valencia",
+        "legends_club": "Valencia",
+        "all_clubs_name": "Valencia",
+        "league_slug": "la-liga",
+        "league_en": "La Liga",
+        "league_es": "LaLiga",
+        "league_en_path": "/leagues/la-liga/",
+        "league_es_path": "/es/ligas/la-liga/",
+        "country_en": "Spain",
+        "country_es": "España",
+        "accent": "#f59e0b",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Valencia CF's verified Transfermarkt signings, Passport FC stamps, classic "
+            "La Liga & Champions League lineups, and 15 archived Mestalla legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados del Valencia CF en Transfermarkt, sellos de "
+            "Pasaporte FC, onces clásicos de LaLiga y Champions, y 15 leyendas de Mestalla."
+        ),
+        "tactics_en": (
+            "Gonçalo Guedes (€40.0M), Jasper Cillessen (€35.0M), and Rodrigo (€30.0M) top "
+            "Valencia's verified Euro transfer table. Mestalla's iconic alumni—David Villa, "
+            "David Silva, Mario Kempes, Pablo Aimar, Juan Mata, and Jordi Alba—are elite answers "
+            "across La Liga, Premier League, and Spain/Argentina World Cup boards."
+        ),
+        "tactics_es": (
+            "Gonçalo Guedes (€40.0M), Jasper Cillessen (€35.0M) y Rodrigo (€30.0M) encabezan los "
+            "fichajes del Valencia en euros. Sus referentes históricos (David Villa, David Silva, "
+            "Mario Kempes, Pablo Aimar, Juan Mata, Jordi Alba) brillan en LaLiga, Premier League "
+            "y los tableros de España y Argentina."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "psv-eindhoven",
+        "wikidata_url": "https://www.wikidata.org/entity/Q11938",
+        "en_path": "/clubs/psv-eindhoven/",
+        "es_path": "/es/clubes/psv-eindhoven/",
+        "name_en": "PSV Eindhoven",
+        "name_es": "PSV Eindhoven",
+        "transfer_club": "PSV Eindhoven",
+        "passport_club": "PSV Eindhoven",
+        "linem_club": "PSV Eindhoven",
+        "legends_club": "PSV Eindhoven",
+        "all_clubs_name": "PSV Eindhoven",
+        "league_slug": "champions-league",
+        "league_en": "Champions League",
+        "league_es": "Champions League",
+        "league_en_path": "/leagues/champions-league/",
+        "league_es_path": "/es/ligas/champions-league/",
+        "country_en": "Netherlands",
+        "country_es": "Países Bajos",
+        "accent": "#fb7185",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore 1988 European Cup winners PSV Eindhoven: verified Transfermarkt signings, "
+            "Passport FC stamps, and 18 archived legends from Ronaldo Nazário to Ruud van Nistelrooy."
+        ),
+        "blurb_es": (
+            "Explora al campeón europeo de 1988 PSV Eindhoven: fichajes verificados en "
+            "Transfermarkt, sellos de Pasaporte FC y 18 leyendas desde Ronaldo hasta Van Nistelrooy."
+        ),
+        "tactics_en": (
+            "Ruben van Bommel (€15.8M), Paul Wanner (€15.0M), and Hirving Lozano (€15.0M) lead "
+            "PSV Eindhoven's Transfermarkt incoming ledger. PSV's striker and midfield lineage—"
+            "Ronaldo Nazário, Romário, Ruud van Nistelrooy, Arjen Robben, Ruud Gullit, and "
+            "Park Ji-sung—unlocks some of the rarest connections in Player Chain and Passport FC."
+        ),
+        "tactics_es": (
+            "Ruben van Bommel (€15.8M), Paul Wanner (€15.0M) e Hirving Lozano (€15.0M) lideran "
+            "las llegadas del PSV Eindhoven en Transfermarkt. Su linaje legendario—Ronaldo "
+            "Nazário, Romário, Van Nistelrooy, Arjen Robben, Ruud Gullit y Park Ji-sung—resuelve "
+            "eslabones únicos en Cadena de Jugadores y Pasaporte FC."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "marseille",
+        "wikidata_url": "https://www.wikidata.org/entity/Q132885",
+        "en_path": "/clubs/marseille/",
+        "es_path": "/es/clubes/marseille/",
+        "name_en": "Marseille",
+        "name_es": "Olympique de Marsella",
+        "transfer_club": "Marseille",
+        "passport_club": "Marseille",
+        "linem_club": "Marseille",
+        "legends_club": "Marseille",
+        "all_clubs_name": "Marseille",
+        "league_slug": "ligue-1",
+        "league_en": "Ligue 1",
+        "league_es": "Ligue 1",
+        "league_en_path": "/leagues/ligue-1/",
+        "league_es_path": "/es/ligas/ligue-1/",
+        "country_en": "France",
+        "country_es": "Francia",
+        "accent": "#00f0ff",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore 1993 Champions League winners Olympique de Marseille: Transfermarkt signings, "
+            "Passport FC stamps, classic Ligue 1 lineups, and 28 archived Vélodrome legends."
+        ),
+        "blurb_es": (
+            "Explora al campeón de Champions de 1993 Olympique de Marsella: fichajes en "
+            "Transfermarkt, sellos de Pasaporte FC, onces clásicos y 28 leyendas del Vélodrome."
+        ),
+        "tactics_en": (
+            "Vitinha (€32.0M), Igor Paixão (€30.0M), and Dimitri Payet (€29.3M) top Marseille's "
+            "Transfermarkt incoming table. With 28 archived legends—Didier Drogba, Jean-Pierre "
+            "Papin, Marcel Desailly, Franck Ribéry, Eric Cantona, and Alexis Sánchez—OM is a "
+            "powerhouse bridge across Ligue 1, Premier League, and Champions League modes."
+        ),
+        "tactics_es": (
+            "Vitinha (€32.0M), Igor Paixão (€30.0M) y Dimitri Payet (€29.3M) encabezan los "
+            "fichajes del Marsella en Transfermarkt. Con 28 leyendas archivadas (Didier Drogba, "
+            "Jean-Pierre Papin, Marcel Desailly, Franck Ribéry, Eric Cantona, Alexis Sánchez), "
+            "el OM conecta Ligue 1, Premier League y Champions."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "villarreal",
+        "wikidata_url": "https://www.wikidata.org/entity/Q12297",
+        "en_path": "/clubs/villarreal/",
+        "es_path": "/es/clubes/villarreal/",
+        "name_en": "Villarreal",
+        "name_es": "Villarreal",
+        "transfer_club": "Villarreal",
+        "passport_club": "Villarreal",
+        "linem_club": "Villarreal",
+        "legends_club": "Villarreal",
+        "all_clubs_name": "Villarreal",
+        "league_slug": "la-liga",
+        "league_en": "La Liga",
+        "league_es": "LaLiga",
+        "league_en_path": "/leagues/la-liga/",
+        "league_es_path": "/es/ligas/la-liga/",
+        "country_en": "Spain",
+        "country_es": "España",
+        "accent": "#f59e0b",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore 2021 Europa League winners Villarreal CF: verified Transfermarkt signings, "
+            "Passport FC stamps, classic European lineups, and Yellow Submarine legends."
+        ),
+        "blurb_es": (
+            "Explora al campeón de la Europa League 2021 Villarreal CF: fichajes en Transfermarkt, "
+            "sellos de Pasaporte FC, onces clásicos y leyendas del Submarino Amarillo."
+        ),
+        "tactics_en": (
+            "Georges Mikautadze (€31.0M), Paco Alcácer (€25.0M), and Renato Veiga (€24.5M) head "
+            "Villarreal's verified Transfermarkt ledger. Remember Villarreal's Argentine, Uruguayan, "
+            "and Spanish icons—Juan Román Riquelme, Diego Forlán, Marcos Senna, Santi Cazorla, "
+            "and Rodri—when solving La Liga and Europa League boards."
+        ),
+        "tactics_es": (
+            "Georges Mikautadze (€31.0M), Paco Alcácer (€25.0M) y Renato Veiga (€24.5M) lideran "
+            "los fichajes del Villarreal en Transfermarkt. Recuerda sus iconos argentinos, "
+            "uruguayos y españoles (Riquelme, Diego Forlán, Marcos Senna, Santi Cazorla, Rodri) "
+            "para dominar los tableros de LaLiga y Europa League."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "lazio",
+        "wikidata_url": "https://www.wikidata.org/entity/Q2609",
+        "en_path": "/clubs/lazio/",
+        "es_path": "/es/clubes/lazio/",
+        "name_en": "Lazio",
+        "name_es": "Lazio",
+        "transfer_club": "Lazio",
+        "passport_club": "Lazio",
+        "linem_club": "Lazio",
+        "legends_club": "Lazio",
+        "all_clubs_name": "Lazio",
+        "league_slug": "serie-a",
+        "league_en": "Serie A",
+        "league_es": "Serie A",
+        "league_en_path": "/leagues/serie-a/",
+        "league_es_path": "/es/ligas/serie-a/",
+        "country_en": "Italy",
+        "country_es": "Italia",
+        "accent": "#00f0ff",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore SS Lazio's verified Transfermarkt signings, Passport FC nationality stamps, "
+            "classic Serie A lineups, and 32 archived Biancocelesti legends."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados de la Lazio en Transfermarkt, sellos de Pasaporte "
+            "FC, onces clásicos de Serie A y 32 leyendas biancocelesti."
+        ),
+        "tactics_en": (
+            "Lazio's Transfermarkt record table is uniquely anchored by its turn-of-the-century "
+            "Scudetto era: Hernán Crespo (€56.8M, 2000), Juan Sebastián Verón (€30.0M, 1999), and "
+            "Christian Vieri (€28.4M, 1998). Its 32 archived legends also include Pavel Nedvěd, "
+            "Alessandro Nesta, Miroslav Klose, and Ciro Immobile."
+        ),
+        "tactics_es": (
+            "La tabla de fichajes de la Lazio en Transfermarkt conserva el sello histórico de su "
+            "era del Scudetto: Hernán Crespo (€56.8M, 2000), Juan Sebastián Verón (€30.0M, 1999) "
+            "y Christian Vieri (€28.4M, 1998). Sus 32 leyendas archivadas incluyen además a Pavel "
+            "Nedvěd, Alessandro Nesta, Miroslav Klose y Ciro Immobile."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "fiorentina",
+        "wikidata_url": "https://www.wikidata.org/entity/Q2052",
+        "en_path": "/clubs/fiorentina/",
+        "es_path": "/es/clubes/fiorentina/",
+        "name_en": "Fiorentina",
+        "name_es": "Fiorentina",
+        "transfer_club": "Fiorentina",
+        "passport_club": "Fiorentina",
+        "linem_club": "Fiorentina",
+        "legends_club": "Fiorentina",
+        "all_clubs_name": "Fiorentina",
+        "league_slug": "serie-a",
+        "league_en": "Serie A",
+        "league_es": "Serie A",
+        "league_en_path": "/leagues/serie-a/",
+        "league_es_path": "/es/ligas/serie-a/",
+        "country_en": "Italy",
+        "country_es": "Italia",
+        "accent": "#a855f7",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore ACF Fiorentina's verified Transfermarkt signings, Passport FC stamps, "
+            "and 28 archived Viola legends from Gabriel Batistuta to Roberto Baggio."
+        ),
+        "blurb_es": (
+            "Explora los fichajes verificados de la Fiorentina en Transfermarkt, sellos de "
+            "Pasaporte FC y 28 leyendas viola desde Gabriel Batistuta hasta Roberto Baggio."
+        ),
+        "tactics_en": (
+            "Nico González (€27.4M), Roberto Piccoli (€25.0M), and Juan Cuadrado (€20.0M) top "
+            "Fiorentina's verified Euro signings. With 28 archived legends—Gabriel Batistuta, "
+            "Roberto Baggio, Rui Costa, Mohamed Salah, Franck Ribéry, and Dušan Vlahović—"
+            "Fiorentina unlocks high-value links across Serie A and Premier League grids."
+        ),
+        "tactics_es": (
+            "Nico González (€27.4M), Roberto Piccoli (€25.0M) y Juan Cuadrado (€20.0M) encabezan "
+            "las llegadas de la Fiorentina en euros. Con 28 leyendas archivadas (Batistuta, "
+            "Roberto Baggio, Rui Costa, Mohamed Salah, Franck Ribéry, Dušan Vlahović), conecta "
+            "tableros de Serie A y Premier League."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "everton",
+        "wikidata_url": "https://www.wikidata.org/entity/Q5794",
+        "en_path": "/clubs/everton/",
+        "es_path": "/es/clubes/everton/",
+        "name_en": "Everton",
+        "name_es": "Everton",
+        "transfer_club": "Everton",
+        "passport_club": "Everton",
+        "linem_club": "Everton",
+        "legends_club": "Everton",
+        "all_clubs_name": "Everton",
+        "league_slug": "premier-league",
+        "league_en": "Premier League",
+        "league_es": "Premier League",
+        "league_en_path": "/leagues/premier-league/",
+        "league_es_path": "/es/ligas/premier-league/",
+        "country_en": "England",
+        "country_es": "Inglaterra",
+        "accent": "#00f0ff",
+        "icon": "shield",
+        "blurb_en": (
+            "Explore Everton FC's verified Transfermarkt record signings, Passport FC stamps, "
+            "and 16 archived Merseyside legends from Wayne Rooney to Romelu Lukaku."
+        ),
+        "blurb_es": (
+            "Explora los fichajes récord verificados del Everton FC en Transfermarkt, sellos de "
+            "Pasaporte FC y 16 leyendas de Merseyside desde Wayne Rooney hasta Romelu Lukaku."
+        ),
+        "tactics_en": (
+            "Gylfi Sigurdsson (€49.4M), Tyler Dibling (€40.5M), and Amadou Onana (€39.9M) lead "
+            "Everton's Transfermarkt Euro table. Everton's 16 archived legends—Wayne Rooney, "
+            "Romelu Lukaku, Gary Lineker, Samuel Eto'o, James Rodríguez, and Richarlison—give "
+            "you unexpected bridges into Real Madrid, Barcelona, Manchester United, and Inter."
+        ),
+        "tactics_es": (
+            "Gylfi Sigurdsson (€49.4M), Tyler Dibling (€40.5M) y Amadou Onana (€39.9M) lideran "
+            "los fichajes del Everton en euros. Sus 16 leyendas archivadas (Wayne Rooney, Romelu "
+            "Lukaku, Gary Lineker, Samuel Eto'o, James Rodríguez, Richarlison) ofrecen puentes "
+            "inesperados con Real Madrid, Barcelona, Manchester United e Inter."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "palmeiras",
+        "wikidata_url": "https://www.wikidata.org/entity/Q80964",
+        "en_path": "/clubs/palmeiras/",
+        "es_path": "/es/clubes/palmeiras/",
+        "name_en": "Palmeiras",
+        "name_es": "Palmeiras",
+        "transfer_club": "Palmeiras",
+        "passport_club": "Palmeiras",
+        "linem_club": "Palmeiras",
+        "legends_club": "Palmeiras",
+        "all_clubs_name": "Palmeiras",
+        "league_slug": "world-cup",
+        "league_es_slug": "mundial",
+        "league_en": "Brasileirão & World Cup",
+        "league_es": "Brasileirão y Mundial",
+        "league_en_path": "/leagues/world-cup/",
+        "league_es_path": "/es/ligas/mundial/",
+        "country_en": "Brazil",
+        "country_es": "Brasil",
+        "accent": "#39ff14",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore three-time Copa Libertadores champions Palmeiras: verified Transfermarkt "
+            "record signings in Euros and archived Verdão legends linking Brazil to Europe."
+        ),
+        "blurb_es": (
+            "Explora al tricampeón de la Copa Libertadores Palmeiras: fichajes récord verificados "
+            "en Transfermarkt y leyendas del Verdão que conectan Brasil con Europa."
+        ),
+        "tactics_en": (
+            "Vitor Roque (€25.5M), Jhon Arias (€25.0M), and Paulinho (€18.0M) headline Palmeiras's "
+            "verified Transfermarkt arrivals. As one of South America's elite talent pipelines—"
+            "producing or featuring Roberto Carlos, Rivaldo, Cafu, Gabriel Jesus, Endrick, and "
+            "Estêvão—Palmeiras is a vital connector between Brazilian football and Europe's Big 5."
+        ),
+        "tactics_es": (
+            "Vitor Roque (€25.5M), Jhon Arias (€25.0M) y Paulinho (€18.0M) lideran los fichajes "
+            "verificados del Palmeiras en Transfermarkt. Como gran cantera sudamericana (Roberto "
+            "Carlos, Rivaldo, Cafu, Gabriel Jesus, Endrick, Estêvão), el Verdão conecta el fútbol "
+            "brasileño con las cinco grandes ligas europeas."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "river-plate",
+        "wikidata_url": "https://www.wikidata.org/entity/Q15799",
+        "en_path": "/clubs/river-plate/",
+        "es_path": "/es/clubes/river-plate/",
+        "name_en": "River Plate",
+        "name_es": "River Plate",
+        "transfer_club": "River Plate",
+        "passport_club": "River Plate",
+        "linem_club": "River Plate",
+        "legends_club": "River Plate",
+        "all_clubs_name": "River Plate",
+        "league_slug": "world-cup",
+        "league_es_slug": "mundial",
+        "league_en": "Argentina & World Cup",
+        "league_es": "Liga Argentina y Mundial",
+        "league_en_path": "/leagues/world-cup/",
+        "league_es_path": "/es/ligas/mundial/",
+        "country_en": "Argentina",
+        "country_es": "Argentina",
+        "accent": "#fb7185",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore four-time Copa Libertadores champions River Plate: verified Transfermarkt "
+            "signings and 15 archived Millonario legends from Alfredo Di Stéfano to Julián Álvarez."
+        ),
+        "blurb_es": (
+            "Explora al tetracampeón de la Copa Libertadores River Plate: fichajes verificados "
+            "en Transfermarkt y 15 leyendas millonarias desde Alfredo Di Stéfano hasta Julián Álvarez."
+        ),
+        "tactics_en": (
+            "Kevin Castaño (€12.6M), Nicolás de la Cruz (€12.5M), and Lucas Pratto (€11.5M) top "
+            "River Plate's verified incoming Transfermarkt ledger. River's 15 archived legends—"
+            "Alfredo Di Stéfano, Mario Kempes, Enzo Francescoli, Hernán Crespo, Javier Mascherano, "
+            "Enzo Fernández, and Julián Álvarez—unlock World Cup and European career chains."
+        ),
+        "tactics_es": (
+            "Kevin Castaño (€12.6M), Nicolás de la Cruz (€12.5M) y Lucas Pratto (€11.5M) lideran "
+            "las llegadas de River Plate en Transfermarkt. Sus 15 leyendas archivadas (Alfredo Di "
+            "Stéfano, Mario Kempes, Hernán Crespo, Javier Mascherano, Enzo Fernández, Julián "
+            "Álvarez) desbloquean cadenas entre Mundial y Europa."
+        ),
+    },
+    {
+        "entity_type": "club",
+        "slug": "flamengo",
+        "wikidata_url": "https://www.wikidata.org/entity/Q17479",
+        "en_path": "/clubs/flamengo/",
+        "es_path": "/es/clubes/flamengo/",
+        "name_en": "Flamengo",
+        "name_es": "Flamengo",
+        "transfer_club": "Flamengo",
+        "passport_club": "Flamengo",
+        "linem_club": "Flamengo",
+        "legends_club": "Flamengo",
+        "all_clubs_name": "Flamengo",
+        "league_slug": "world-cup",
+        "league_es_slug": "mundial",
+        "league_en": "Brasileirão & World Cup",
+        "league_es": "Brasileirão y Mundial",
+        "league_en_path": "/leagues/world-cup/",
+        "league_es_path": "/es/ligas/mundial/",
+        "country_en": "Brazil",
+        "country_es": "Brasil",
+        "accent": "#fb7185",
+        "icon": "emoji_events",
+        "blurb_en": (
+            "Explore Copa Libertadores champions Flamengo: verified Transfermarkt signings in "
+            "Euros and 13 archived Rubro-Negro legends from Zico and Romário to Vinícius Júnior."
+        ),
+        "blurb_es": (
+            "Explora al campeón de la Copa Libertadores Flamengo: fichajes verificados en "
+            "Transfermarkt en euros y 13 leyendas rubro-negras desde Zico y Romário hasta Vinícius Jr."
+        ),
+        "tactics_en": (
+            "Lucas Paquetá (€42.0M), Samuel Lino (€22.0M), and Carlos Alcaraz (€18.0M) headline "
+            "Flamengo's verified Transfermarkt incoming table. With 13 archived legends—Zico, "
+            "Romário, Ronaldinho, Adriano, Bebeto, and Vinícius Júnior—Flamengo bridges "
+            "South American football directly into Real Madrid, AC Milan, Inter, and Barcelona."
+        ),
+        "tactics_es": (
+            "Lucas Paquetá (€42.0M), Samuel Lino (€22.0M) y Carlos Alcaraz (€18.0M) encabezan "
+            "los fichajes del Flamengo en Transfermarkt. Con 13 leyendas archivadas (Zico, "
+            "Romário, Ronaldinho, Adriano, Bebeto, Vinícius Júnior), el club enlaza Sudamérica "
+            "con Real Madrid, AC Milan, Inter y Barcelona."
+        ),
+    },
 ]
 
 
@@ -1337,13 +2379,75 @@ NATION_HUB_CONFIGS = [
     },
 ]
 
-ALL_ENTITY_HUB_CONFIGS = CLUB_HUB_CONFIGS + NATION_HUB_CONFIGS
+SPECIAL_ENTITY_HUB_CONFIGS = [
+    {
+        "entity_type": "competition",
+        "slug": "europa-league",
+        "en_path": "/leagues/europa-league/",
+        "es_path": "/es/ligas/europa-league/",
+        "name_en": "UEFA Europa League",
+        "name_es": "UEFA Europa League",
+        "wikidata_url": "https://www.wikidata.org/entity/Q18760",
+        "accent": "#f59e0b",
+        "icon": "emoji_events",
+        "og_image_slug": "league-europa-league",
+        "blurb_en": (
+            "Explore 140 verified UEFA Europa League top-scorer entries across 14 Transfermarkt "
+            "seasons (2012/13–2025/26) and jump straight into free daily football trivia."
+        ),
+        "blurb_es": (
+            "Explora 140 registros verificados de máximos goleadores de la UEFA Europa League "
+            "en 14 temporadas de Transfermarkt (2012/13–2025/26) y juega trivia diaria gratis."
+        ),
+    },
+    {
+        "entity_type": "award",
+        "slug": "ballon-dor",
+        "en_path": "/awards/ballon-dor/",
+        "es_path": "/es/premios/balon-de-oro/",
+        "name_en": "Ballon d'Or",
+        "name_es": "Balón de Oro",
+        "wikidata_url": "https://www.wikidata.org/entity/Q166177",
+        "accent": "#f59e0b",
+        "icon": "military_tech",
+        "og_image_slug": "award-ballon-dor",
+        "blurb_en": (
+            "Explore 34 Wikidata-verified Ballon d'Or legends (1956–2025) from Playmaker's "
+            "honours registry, complete with career clubs, nationalities, and instant trivia modes."
+        ),
+        "blurb_es": (
+            "Explora 34 leyendas del Balón de Oro verificadas en Wikidata (1956–2025) en el "
+            "registro de honores de Playmaker, con clubes, nacionalidades y modos diarios."
+        ),
+    },
+]
+
+# Deterministic verified-data quality gate thresholds
+CLUB_HUB_MIN_TRANSFERS = 10
+CLUB_HUB_MIN_LEGENDS = 7
+CLUB_HUB_MIN_PASSPORT_ROWS = 24
+CLUB_HUB_MIN_CROSS_MODE_RECORDS = 50
+CLUB_HUB_MIN_POPULATED_TABLES = 2
+EUROPA_LEAGUE_MIN_SCORER_ROWS = 100
+BALLON_DOR_MIN_LEGENDS = 30
+
+ALL_ENTITY_HUB_CONFIGS = CLUB_HUB_CONFIGS + NATION_HUB_CONFIGS + SPECIAL_ENTITY_HUB_CONFIGS
 ENTITY_DIRECTORY_ROUTES = [
     ("/clubs/", "/es/clubes/"),
     ("/nations/", "/es/selecciones/"),
 ]
 ENTITY_HUB_ROUTES = [(c["en_path"], c["es_path"]) for c in ALL_ENTITY_HUB_CONFIGS]
 ALL_ENTITY_ROUTES = ENTITY_DIRECTORY_ROUTES + ENTITY_HUB_ROUTES
+
+
+def get_entity_routes(club_configs=None, nation_configs=None, special_configs=None):
+    """Returns (en_path, es_path) pairs for directories and qualified entity hubs."""
+    clubs = CLUB_HUB_CONFIGS if club_configs is None else club_configs
+    nations = NATION_HUB_CONFIGS if nation_configs is None else nation_configs
+    specials = SPECIAL_ENTITY_HUB_CONFIGS if special_configs is None else special_configs
+    return ENTITY_DIRECTORY_ROUTES + [
+        (c["en_path"], c["es_path"]) for c in (*clubs, *nations, *specials)
+    ]
 
 
 def _format_eur(amount):
@@ -1435,6 +2539,25 @@ def load_entity_datasets(root_dir):
         if away and away != home:
             wc_linem_by_nat[away].append(m)
 
+    europa_league_scorers = []
+    scorers_path = os.path.join(root_dir, "daily_scorers_games.csv")
+    if os.path.isfile(scorers_path):
+        with open(scorers_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                target = (row.get("selected_target") or "").strip()
+                if "europa league" in target.lower():
+                    europa_league_scorers.append(row)
+
+    ballon_dor_honour = next(
+        (h for h in honours_raw.get("honours", []) if h.get("id") == "ballon_dor"),
+        {"id": "ballon_dor", "entries": [], "players": [], "total_resolved": 0},
+    )
+
+    daily_csv_lines = []
+    for csv_path in sorted(glob.glob(os.path.join(root_dir, "daily_*.csv"))):
+        with open(csv_path, encoding="utf-8") as f:
+            daily_csv_lines.extend(f.readlines()[1:])
+
     return {
         "clubs_by_name": clubs_by_name,
         "players_by_nat": players_by_nat,
@@ -1446,6 +2569,9 @@ def load_entity_datasets(root_dir):
         "passport_by_club": passport_by_club,
         "linem_by_club": linem_by_club,
         "wc_linem_by_nat": wc_linem_by_nat,
+        "europa_league_scorers": europa_league_scorers,
+        "ballon_dor_honour": ballon_dor_honour,
+        "daily_csv_lines": daily_csv_lines,
     }
 
 
@@ -1548,13 +2674,18 @@ def _dedupe_linem_matches(rows, limit=6):
     return cleaned[:limit]
 
 
+def _count_cross_mode_records(club_name, datasets):
+    if not club_name:
+        return 0
+    return sum(1 for line in datasets.get("daily_csv_lines", ()) if club_name in line)
+
+
 def compute_club_records(cfg, datasets):
     t_rows = _dedupe_top_transfers(
         datasets["transfers_by_club"].get(cfg["transfer_club"], []), limit=10
     )
-    p_rows = _dedupe_passport_stamps(
-        datasets["passport_by_club"].get(cfg["passport_club"], []), limit=8
-    )
+    raw_passport_rows = datasets["passport_by_club"].get(cfg["passport_club"], [])
+    p_rows = _dedupe_passport_stamps(raw_passport_rows, limit=8)
     l_rows = _dedupe_linem_matches(datasets["linem_by_club"].get(cfg["linem_club"], []), limit=6)
     all_linem_count = len(
         {
@@ -1592,16 +2723,76 @@ def compute_club_records(cfg, datasets):
     )
 
     club_meta = datasets["clubs_by_name"].get(cfg["all_clubs_name"], {})
+    populated_tables = sum(1 for rows in (t_rows, p_rows, l_rows, legends[:8]) if rows)
+    cross_mode_records = _count_cross_mode_records(cfg["transfer_club"], datasets)
     return {
         "top_transfers": t_rows,
         "passport_stamps": p_rows,
+        "passport_rows_count": len(raw_passport_rows),
         "linem_matches": l_rows,
         "linem_count": all_linem_count,
         "legends": legends[:8],
         "legends_total": len(legends),
         "ucl_legends_count": sum(1 for x in legends if x["ucl"]),
         "market_value": club_meta.get("market_value") or 0,
+        "cross_mode_records": cross_mode_records,
+        "populated_tables": populated_tables,
     }
+
+
+def evaluate_club_hub_gate(cfg, rec, datasets=None):
+    """Deterministic quality gate blocking thin or under-threshold club hubs from publishing."""
+    transfers_count = len(rec.get("top_transfers", []))
+    legends_count = int(rec.get("legends_total", 0))
+    passport_rows = int(rec.get("passport_rows_count", 0))
+    if passport_rows == 0 and datasets is not None:
+        passport_rows = len(datasets.get("passport_by_club", {}).get(cfg["passport_club"], []))
+    cross_mode_records = int(rec.get("cross_mode_records", 0))
+    populated_tables = int(rec.get("populated_tables", 0))
+
+    meets_transfers = transfers_count >= CLUB_HUB_MIN_TRANSFERS
+    meets_legends = legends_count >= CLUB_HUB_MIN_LEGENDS
+    meets_breadth = (passport_rows >= CLUB_HUB_MIN_PASSPORT_ROWS) or (
+        cross_mode_records >= CLUB_HUB_MIN_CROSS_MODE_RECORDS
+        and populated_tables >= CLUB_HUB_MIN_POPULATED_TABLES
+    )
+    passed = meets_transfers and meets_legends and meets_breadth
+    reasons = []
+    if not meets_transfers:
+        reasons.append(f"transfers={transfers_count} < {CLUB_HUB_MIN_TRANSFERS}")
+    if not meets_legends:
+        reasons.append(f"legends={legends_count} < {CLUB_HUB_MIN_LEGENDS}")
+    if not meets_breadth:
+        reasons.append(
+            f"passport_rows={passport_rows} < {CLUB_HUB_MIN_PASSPORT_ROWS} and "
+            f"(cross_mode_records={cross_mode_records} < {CLUB_HUB_MIN_CROSS_MODE_RECORDS} "
+            f"or populated_tables={populated_tables} < {CLUB_HUB_MIN_POPULATED_TABLES})"
+        )
+    return passed, {
+        "slug": cfg["slug"],
+        "transfers": transfers_count,
+        "legends": legends_count,
+        "passport_rows": passport_rows,
+        "cross_mode_records": cross_mode_records,
+        "populated_tables": populated_tables,
+        "reasons": reasons,
+    }
+
+
+def filter_qualified_club_configs(configs, datasets):
+    """Returns (qualified_configs, rejected_reports, records_by_slug) using the deterministic club gate."""
+    qualified = []
+    rejected = []
+    records = {}
+    for cfg in configs:
+        rec = compute_club_records(cfg, datasets)
+        passed, report = evaluate_club_hub_gate(cfg, rec, datasets)
+        if passed:
+            qualified.append(cfg)
+            records[cfg["slug"]] = rec
+        else:
+            rejected.append(report)
+    return qualified, rejected, records
 
 
 def compute_nation_records(cfg, datasets):
@@ -1801,10 +2992,11 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     )
 
     if is_es:
+        lslug_es = cfg.get("league_es_slug", cfg["league_slug"])
         title = f"Trivia del {name}: Fichajes Récord | Playmaker"
         description = (
             f"Juega trivia del {name} con datos de Transfermarkt: fichaje récord {top0['player_name']} "
-            f"({top0['fee_str']}), sellos de Pasaporte FC y {rec['linem_count']} clásicos en Once Inicial."
+            f"({top0['fee_str']}), {rec['legends_total']} leyendas verificadas y modos diarios."
         )
         h1_html = f'TRIVIA DEL <span class="text-primary-container neon-text-glow">{_esc(name.upper())}</span>'
         subtitle = cfg["blurb_es"]
@@ -1812,7 +3004,11 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         tactics_body = cfg["tactics_es"]
         kpis = [
             ("FICHAJE RÉCORD (€)", f"{top0['player_name']} · {top0['fee_str']}"),
-            ("CLÁSICOS ONCE INICIAL", str(rec["linem_count"])),
+            (
+                ("CLÁSICOS ONCE INICIAL", str(rec["linem_count"]))
+                if rec["linem_count"] > 0
+                else ("REGISTROS CRUZADOS", str(rec["cross_mode_records"]))
+            ),
             ("LEYENDAS VERIFICADAS", f"{rec['legends_total']} ({rec['ucl_legends_count']} UCL)"),
             ("COMPETICIÓN", league_name),
         ]
@@ -1823,19 +3019,20 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         passport_h2 = f"SELLOS VERIFICADOS DE PASAPORTE FC — {name.upper()}"
         passport_pill = "4 NIVELES · DESDE 1990"
         linem_h2 = f"PARTIDOS CLÁSICOS DEL {name.upper()} EN ONCE INICIAL"
+        legends_h2 = f"LEYENDAS VERIFICADAS DEL {name.upper()} (TRANSFERMARKT + WIKIDATA)"
+        legends_pill = f"{rec['legends_total']} LEYENDAS · {rec['ucl_legends_count']} UCL"
         play_h2 = f"MODOS JUGABLES RECOMENDADOS PARA EL {name.upper()}"
         explore_h2 = "EXPLORA MÁS CLUBES, SELECCIONES Y GUÍAS"
         var_href, var_lbl = "/es/guias/errores-trivia-futbol/", "Guía de Errores y Trampas VAR"
-        lslug = cfg["league_slug"]
         featured_links = [
-            (f"/es/ligas/{lslug}/top-fichajes/", f"Top Fichajes · {league_name}", "#39ff14"),
-            (f"/es/ligas/{lslug}/esto-y-aquello/", f"Esto y Aquello · {league_name}", "#00f0ff"),
+            (f"/es/ligas/{lslug_es}/top-fichajes/", f"Top Fichajes · {league_name}", "#39ff14"),
+            (f"/es/ligas/{lslug_es}/esto-y-aquello/", f"Esto y Aquello · {league_name}", "#00f0ff"),
             (
-                f"/es/ligas/{lslug}/cadena-de-jugadores/",
+                f"/es/ligas/{lslug_es}/cadena-de-jugadores/",
                 f"Cadena de Jugadores · {league_name}",
                 "#a855f7",
             ),
-            (f"/es/ligas/{lslug}/once-inicial/", f"Once Inicial · {league_name}", "#f59e0b"),
+            (f"/es/ligas/{lslug_es}/once-inicial/", f"Once Inicial · {league_name}", "#f59e0b"),
             (f"{game_prefix}passport_fc.html", "Pasaporte FC Diario", "#fb7185"),
             (f"{game_prefix}club_connect.html", "Conexión de Clubes Diario", "#06b6d4"),
         ]
@@ -1845,7 +3042,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             title = f"{name} Trivia, Transfers & Lineups | Playmaker"
         description = (
             f"Play free {name} football trivia backed by Transfermarkt: record signing "
-            f"{top0['player_name']} ({top0['fee_str']}), Passport FC stamps, and {rec['linem_count']} Lin'em Up classics."
+            f"{top0['player_name']} ({top0['fee_str']}), {rec['legends_total']} legends, and daily modes."
         )
         h1_html = f'{_esc(name.upper())} <span class="text-primary-container neon-text-glow">TRIVIA HUB</span>'
         subtitle = cfg["blurb_en"]
@@ -1853,9 +3050,13 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         tactics_body = cfg["tactics_en"]
         kpis = [
             ("RECORD SIGNING (€)", f"{top0['player_name']} · {top0['fee_str']}"),
-            ("LIN'EM UP CLASSICS", str(rec["linem_count"])),
+            (
+                ("LIN'EM UP CLASSICS", str(rec["linem_count"]))
+                if rec["linem_count"] > 0
+                else ("CROSS-MODE RECORDS", str(rec["cross_mode_records"]))
+            ),
             ("ARCHIVED LEGENDS", f"{rec['legends_total']} ({rec['ucl_legends_count']} UCL)"),
-            ("DOMESTIC LEAGUE", league_name),
+            ("COMPETITION", league_name),
         ]
         transfers_h2 = (
             f"{name.upper()} TOP {len(rec['top_transfers'])} RECORD SIGNINGS (TRANSFERMARKT)"
@@ -1864,6 +3065,8 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         passport_h2 = f"{name.upper()} PASSPORT FC NATIONALITY STAMPS"
         passport_pill = "4 TIERS · SINCE 1990"
         linem_h2 = f"ICONIC {name.upper()} MATCHES IN LIN'EM UP"
+        legends_h2 = f"VERIFIED {name.upper()} LEGENDS (TRANSFERMARKT + WIKIDATA)"
+        legends_pill = f"{rec['legends_total']} LEGENDS · {rec['ucl_legends_count']} UCL"
         play_h2 = f"PLAYABLE MODES FOR {name.upper()} FANS"
         explore_h2 = "EXPLORE MORE CLUBS, NATIONS & GUIDES"
         var_href, var_lbl = (
@@ -1969,16 +3172,18 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    pf_rows_html = "\n".join(
-        f"""                        <tr class="hover:bg-white/5 transition-colors">
+    passport_section = ""
+    if rec["passport_stamps"]:
+        pf_rows_html = "\n".join(
+            f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(translate_passport_tier_es(r["difficulty"]) if is_es else r["difficulty"])}</td>
                             <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(r["nationality"]) if is_es else r["nationality"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{r["pool_size"]}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{_esc(r["sample_players"])}</td>
                         </tr>"""
-        for r in rec["passport_stamps"]
-    )
-    passport_table = f"""                <table class="w-full text-left border-collapse">
+            for r in rec["passport_stamps"]
+        )
+        passport_table = f"""                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{"Nivel" if is_es else "Tier"}</th>
@@ -1991,6 +3196,58 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 {pf_rows_html}
                     </tbody>
                 </table>"""
+        passport_section = f"""
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="club-passport-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(passport_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(passport_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(passport_table, "club-passport-heading")}
+        </section>"""
+
+    legends_section = ""
+    if rec["legends"]:
+
+        def _club_honour_badges(leg):
+            tags = []
+            if leg["bdo"]:
+                tags.append("Balón de Oro" if is_es else "Ballon d'Or")
+            if leg["wc"]:
+                tags.append("Mundial" if is_es else "World Cup")
+            if leg["ucl"]:
+                tags.append("UCL")
+            return " · ".join(tags) if tags else ("Leyenda" if is_es else "Legend")
+
+        leg_rows_html = "\n".join(
+            f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{_esc(leg["name"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_es(leg["nationality"]) if is_es else leg["nationality"])}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(translate_position_es(leg["position"]) if is_es else leg["position"])}</td>
+                            <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_club_honour_badges(leg))}</td>
+                        </tr>"""
+            for leg in rec["legends"]
+        )
+        legends_table = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{"Futbolista" if is_es else "Player"}</th>
+                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
+                            <th scope="col" class="py-3 px-4">{"Posición" if is_es else "Position"}</th>
+                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{leg_rows_html}
+                    </tbody>
+                </table>"""
+        legends_section = f"""
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="club-legends-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(legends_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(legends_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(legends_table, "club-legends-heading")}
+        </section>"""
 
     linem_section = ""
     if rec["linem_matches"]:
@@ -2041,12 +3298,22 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         for q, a in faqs
     )
 
+    same_league_peers = [
+        c
+        for c in CLUB_HUB_CONFIGS
+        if c["slug"] != cfg["slug"] and c["league_slug"] == cfg["league_slug"]
+    ]
+    other_peers = [
+        c
+        for c in CLUB_HUB_CONFIGS
+        if c["slug"] != cfg["slug"] and c["league_slug"] != cfg["league_slug"]
+    ]
+    selected_peers = (same_league_peers + other_peers)[:8]
     peer_clubs_html = "".join(
         f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
         f'<span class="font-headline text-lg italic uppercase text-on-background">{_esc(c["name_es"] if is_es else c["name_en"])}</span>'
         f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for c in CLUB_HUB_CONFIGS
-        if c["slug"] != cfg["slug"]
+        for c in selected_peers
     )
     sample_nations_html = "".join(
         f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
@@ -2116,15 +3383,9 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             </div>
 {hubs_mod.render_scrollable_table_wrapper(transfers_table, "club-transfers-heading")}
         </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="club-passport-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(passport_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(passport_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(passport_table, "club-passport-heading")}
-        </section>
+{passport_section}
 {linem_section}
+{legends_section}
 
         <section class="space-y-6">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
@@ -2137,12 +3398,20 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <a href="{clubs_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">{"Todos los 16 Clubes" if is_es else "All 16 Club Hubs"}</span>
+                    <span class="font-headline text-lg italic uppercase text-accent">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
                     <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="{nations_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(nations_dir_label)}</span>
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 {peer_clubs_html}
                 {sample_nations_html}
@@ -2452,6 +3721,16 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
 
+    legends_section_html = ""
+    if rec["legends"]:
+        legends_section_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="nation-legends-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(legends_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(legends_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(legends_table, "nation-legends-heading")}
+        </section>"""
+
     return f"""{head_html}
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
@@ -2498,13 +3777,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 {hubs_mod.render_scrollable_table_wrapper(transfers_table, "nation-transfers-heading")}
         </section>
 
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="nation-legends-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(legends_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(legends_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(legends_table, "nation-legends-heading")}
-        </section>
+{legends_section_html}
 
         <section class="space-y-6">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
@@ -2683,27 +3956,825 @@ def _render_entity_directory_index(
 """
 
 
+def render_europa_league_hub(hubs_mod, datasets, games, lang, date_modified=None):
+    """Renders bilingual UEFA Europa League hubs (/leagues/europa-league/ & /es/ligas/europa-league/)."""
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = "/leagues/europa-league/"
+    es_path = "/es/ligas/europa-league/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    leagues_dir_href = "/es/ligas/" if is_es else "/leagues/"
+    leagues_dir_label = "Ligas" if is_es else "Leagues"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    uel_rows = datasets.get("europa_league_scorers", [])
+    by_season = defaultdict(list)
+    for r in uel_rows:
+        target = (r.get("selected_target") or "").strip()
+        season = target.replace("UEFA Europa League", "").strip() or target
+        by_season[season].append(
+            {
+                "season": season,
+                "player_name": (r.get("player_name") or "").strip(),
+                "club_name": (r.get("club_name") or "").strip(),
+                "goals": int(r.get("goals") or 0),
+                "appearances": int(r.get("appearances") or 0),
+                "nationality": (r.get("nationality") or "").strip(),
+            }
+        )
+
+    season_leaders = []
+    for season in sorted(by_season.keys(), reverse=True):
+        entries = sorted(
+            by_season[season], key=lambda x: (-x["goals"], x["appearances"], x["player_name"])
+        )
+        top_g = entries[0]["goals"]
+        leaders = [e for e in entries if e["goals"] == top_g]
+        season_leaders.append(
+            {
+                "season": season,
+                "players": ", ".join(e["player_name"] for e in leaders[:2]),
+                "clubs": ", ".join(dict.fromkeys(e["club_name"] for e in leaders[:2])),
+                "goals": top_g,
+                "appearances": leaders[0]["appearances"],
+            }
+        )
+
+    all_time_entries = sorted(
+        [e for entries in by_season.values() for e in entries],
+        key=lambda x: (-x["goals"], x["appearances"], x["player_name"]),
+    )[:15]
+    peak = (
+        all_time_entries[0]
+        if all_time_entries
+        else {"player_name": "—", "goals": 0, "season": "—", "club_name": "—"}
+    )
+    latest = (
+        season_leaders[0]
+        if season_leaders
+        else {"players": "—", "goals": 0, "season": "—", "clubs": "—"}
+    )
+
+    if is_es:
+        title = "UEFA Europa League: Trivia y Goleadores | Playmaker"
+        description = (
+            f"Juega trivia diaria de la UEFA Europa League con {len(uel_rows)} registros verificados "
+            f"de Transfermarkt (2012/13–2025/26): goleadores por temporada y acceso gratis."
+        )
+        h1_html = 'UEFA <span class="text-primary-container neon-text-glow">EUROPA LEAGUE</span>'
+        subtitle = (
+            f"Explora {len(uel_rows)} registros verificados de máximos goleadores de la UEFA Europa "
+            f"League en {len(by_season)} temporadas de Transfermarkt (2012/13–2025/26) y salta a jugar."
+        )
+        badge_text = f"COMPETICIÓN UEFA VERIFICADA · {len(uel_rows)} REGISTROS"
+        kpis = [
+            ("FILAS VERIFICADAS", str(len(uel_rows))),
+            ("TEMPORADAS CUBIERTAS", f"{len(by_season)} (2012/13–2025/26)"),
+            (
+                "RÉCORD EN 1 TEMPORADA",
+                f"{peak['player_name']} · {peak['goals']} ({peak['season']})",
+            ),
+            ("ÚLTIMO LÍDER", f"{latest['players']} · {latest['goals']}"),
+        ]
+        play_h2 = "JUEGA MODOS DIARIOS CON DATOS DE EUROPA LEAGUE"
+        seasons_h2 = f"MÁXIMOS GOLEADORES POR TEMPORADA ({len(by_season)} CAMPAÑAS VERIFICADAS)"
+        seasons_pill = "FASE DE GRUPOS/LIGA A FINAL · TRANSFERMARKT"
+        records_h2 = "TOP 15 REGISTROS INDIVIDUALES EN UNA TEMPORADA DE EUROPA LEAGUE"
+        records_pill = "140 FILAS VERIFICADAS · 2012/13–2025/26"
+        tactics_title = "CLAVES VAR PARA TABLEROS DE LA UEFA EUROPA LEAGUE"
+        tactics_body = (
+            "En Playmaker, los tableros de Máximos Goleadores de la UEFA Europa League abarcan exactamente "
+            "14 campañas consecutivas desde 2012/13 hasta 2025/26 (140 filas verificadas en Transfermarkt). "
+            "Al igual que en la Champions League, solo computan goles desde la fase de grupos o fase de liga "
+            "hasta la final, excluyendo rondas clasificatorias previas. Recuerda que los fichajes de invierno "
+            "pueden mostrar al jugador con su club de origen en Europa League (como Bruno Fernandes con el "
+            "Sporting CP en 2019/20) y que clubes especialistas como Sevilla, Villarreal, Roma, Eintracht "
+            "Frankfurt, Marseille y Athletic Club dominan el top 10."
+        )
+        featured_links = [
+            (f"{game_prefix}top_scorers.html", "Máximos Goleadores Diario", "#39ff14"),
+            (f"{game_prefix}top_transfers.html", "Top Fichajes Diario", "#00f0ff"),
+            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#a855f7"),
+            (f"{game_prefix}player_chain.html", "Cadena de Jugadores Diario", "#f59e0b"),
+            ("/es/clubes/sevilla/", "Hub del Sevilla FC", "#fb7185"),
+            ("/es/clubes/roma/", "Hub de la Roma", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "¿Cuántos registros verificados de la UEFA Europa League incluye Playmaker?",
+                f"La base de datos de Playmaker incluye exactamente {len(uel_rows)} filas verificadas de Transfermarkt repartidas en {len(by_season)} temporadas completas de la UEFA Europa League (2012/13 a 2025/26).",
+            ),
+            (
+                "¿Qué futbolistas lideran el récord goleador en una temporada de Europa League en Playmaker?",
+                f"{peak['player_name']} ({peak['club_name']}, {peak['season']}) lidera con {peak['goals']} goles en {peak['appearances']} partidos, empatado en la cima histórica del archivo 2012/13–2025/26.",
+            ),
+            (
+                "¿Cuentan los goles de rondas previas clasificatorias de la Europa League?",
+                "No. Playmaker cuenta únicamente goles desde la fase de grupos o fase de liga hasta la final de la UEFA Europa League según los registros oficiales de Transfermarkt.",
+            ),
+            (
+                "¿Dónde puedo jugar trivia de clubes especialistas en Europa League?",
+                "Puedes jugar al instante en Máximos Goleadores Diario y explorar los hubs verificados de Sevilla, Villarreal, Roma, Bayer Leverkusen, Marseille y Sporting CP sin registro.",
+            ),
+        ]
+    else:
+        title = "UEFA Europa League Trivia & Top Scorers | Playmaker"
+        description = (
+            f"Play free UEFA Europa League football trivia backed by {len(uel_rows)} verified "
+            f"Transfermarkt scorer records (2012/13–2025/26) and season-by-season leaders."
+        )
+        h1_html = (
+            'UEFA <span class="text-primary-container neon-text-glow">EUROPA LEAGUE HUB</span>'
+        )
+        subtitle = (
+            f"Explore {len(uel_rows)} Transfermarkt-verified UEFA Europa League top-scorer entries "
+            f"across {len(by_season)} seasons (2012/13–2025/26) and launch daily trivia instantly."
+        )
+        badge_text = f"VERIFIED UEFA COMPETITION HUB · {len(uel_rows)} ROWS"
+        kpis = [
+            ("VERIFIED ROWS", str(len(uel_rows))),
+            ("SEASONS COVERED", f"{len(by_season)} (2012/13–2025/26)"),
+            ("SINGLE-SEASON PEAK", f"{peak['player_name']} · {peak['goals']} ({peak['season']})"),
+            ("LATEST LEADER", f"{latest['players']} · {latest['goals']}"),
+        ]
+        play_h2 = "PLAY DAILY TRIVIA MODES FEATURING EUROPA LEAGUE DATA"
+        seasons_h2 = f"SEASON-BY-SEASON TOP SCORERS ({len(by_season)} VERIFIED CAMPAIGNS)"
+        seasons_pill = "GROUP/LEAGUE PHASE TO FINAL · TRANSFERMARKT"
+        records_h2 = "TOP 15 SINGLE-SEASON UEFA EUROPA LEAGUE SCORING RUNS"
+        records_pill = "140 VERIFIED ENTRIES · 2012/13–2025/26"
+        tactics_title = "VAR RULES FOR UEFA EUROPA LEAGUE TRIVIA BOARDS"
+        tactics_body = (
+            "Playmaker's UEFA Europa League Top Scorers dataset covers 14 consecutive campaigns from "
+            "2012/13 through 2025/26 (140 verified Transfermarkt rows). Just like the Champions League, "
+            "only goals scored from the group or league phase through the final count—qualifying round "
+            "goals are strictly excluded. Watch for mid-season winter transfers where a top scorer's "
+            "primary club reflects their Europa League tally (such as Bruno Fernandes for Sporting CP "
+            "in 2019/20), and keep perennial Europa League contenders like Sevilla, Villarreal, Roma, "
+            "Marseille, and Bayer Leverkusen top of mind."
+        )
+        featured_links = [
+            (f"{game_prefix}top_scorers.html", "Daily Top Scorers", "#39ff14"),
+            (f"{game_prefix}top_transfers.html", "Daily Top Transfers", "#00f0ff"),
+            (f"{game_prefix}this_and_that.html", "Daily This & That", "#a855f7"),
+            (f"{game_prefix}player_chain.html", "Daily Player Chain", "#f59e0b"),
+            ("/clubs/sevilla/", "Sevilla FC Club Hub", "#fb7185"),
+            ("/clubs/roma/", "AS Roma Club Hub", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "How many verified UEFA Europa League records does Playmaker include?",
+                f"Playmaker's verified Transfermarkt dataset contains exactly {len(uel_rows)} UEFA Europa League top-scorer rows spanning {len(by_season)} complete seasons from 2012/13 through 2025/26.",
+            ),
+            (
+                "Who holds the highest single-season Europa League goal total in Playmaker's dataset?",
+                f"{peak['player_name']} ({peak['club_name']}, {peak['season']}) tops the 2012/13–2025/26 archive with {peak['goals']} goals in {peak['appearances']} appearances.",
+            ),
+            (
+                "Do UEFA Europa League qualifying round goals count in Top Scorers?",
+                "No. Playmaker tracks goals strictly from the group or league phase through the final using verified Transfermarkt records, excluding preliminary qualifying rounds.",
+            ),
+            (
+                "Which Playmaker club hubs pair best with Europa League trivia?",
+                "Jump into Daily Top Scorers or explore verified club hubs for Sevilla, Villarreal, Roma, Bayer Leverkusen, Marseille, and Sporting CP with zero sign-up.",
+            ),
+        ]
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_article_node(
+                canonical_url=canonical_url,
+                headline=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+            ),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    (leagues_dir_label, f"{SITE_URL}{leagues_dir_href}"),
+                    ("UEFA Europa League", canonical_url),
+                ],
+                node_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name="Modos de Trivia de UEFA Europa League"
+                if is_es
+                else "UEFA Europa League Trivia Modes",
+                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
+                node_id=itemlist_id,
+            ),
+            build_faq_node(faqs),
+        ],
+    }
+
+    kpi_html = "\n".join(
+        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
+                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
+                </div>"""
+        for lbl, val in kpis
+    )
+    featured_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for href, lbl, col in featured_links
+    )
+    season_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(s["season"])}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(s["players"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{_esc(s["clubs"])}</td>
+                            <td class="py-3 px-4 font-mono font-bold fa-accent-amber">{s["goals"]}</td>
+                            <td class="py-3 pl-4 font-mono text-xs text-on-surface-variant">{s["appearances"]}</td>
+                        </tr>"""
+        for s in season_leaders
+    )
+    seasons_table = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{"Temporada" if is_es else "Season"}</th>
+                            <th scope="col" class="py-3 px-4">{"Máximo Goleador" if is_es else "Top Scorer"}</th>
+                            <th scope="col" class="py-3 px-4">{"Club" if is_es else "Club"}</th>
+                            <th scope="col" class="py-3 px-4">{"Goles" if is_es else "Goals"}</th>
+                            <th scope="col" class="py-3 pl-4">{"PJ" if is_es else "Apps"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{season_rows_html}
+                    </tbody>
+                </table>"""
+
+    rec_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["player_name"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{_esc(r["club_name"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_es(r["nationality"]) if is_es else r["nationality"])}</td>
+                            <td class="py-3 px-4 font-mono font-bold fa-accent-cyan">{r["goals"]}</td>
+                            <td class="py-3 pl-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(r["season"])}</td>
+                        </tr>"""
+        for idx, r in enumerate(all_time_entries, start=1)
+    )
+    records_table = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">#</th>
+                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
+                            <th scope="col" class="py-3 px-4">{"Club" if is_es else "Club"}</th>
+                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
+                            <th scope="col" class="py-3 px-4">{"Goles" if is_es else "Goals"}</th>
+                            <th scope="col" class="py-3 pl-4">{"Temporada" if is_es else "Season"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{rec_rows_html}
+                    </tbody>
+                </table>"""
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    og_image_url = f"{SITE_URL}/assets/og/league-europa-league-{lang}.png"
+    head_html = hubs_mod.render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{leagues_dir_href}" class="hover:text-on-background transition-colors">{_esc(leagues_dir_label)}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">UEFA Europa League</span>
+            </nav>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">emoji_events</span>
+                <span>{_esc(badge_text)}</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+{kpi_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{featured_html}
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="uel-seasons-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(seasons_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(seasons_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(seasons_table, "uel-seasons-heading")}
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="uel-records-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(records_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(records_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(records_table, "uel-records-heading")}
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS"}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{leagues_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">{"Todas las Ligas" if is_es else "All Leagues"}</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{"Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"}</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
+    """Renders bilingual Ballon d'Or award hubs (/awards/ballon-dor/ & /es/premios/balon-de-oro/)."""
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = "/awards/ballon-dor/"
+    es_path = "/es/premios/balon-de-oro/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    bdo = datasets.get("ballon_dor_honour", {})
+    entries = bdo.get("entries", [])
+    hc = datasets.get("historical_careers", {})
+    honours_by_pid = datasets.get("honours_by_pid", {})
+    honours_by_name = datasets.get("honours_by_name", {})
+
+    enriched = []
+    nat_counts = defaultdict(int)
+    for e in entries:
+        cname = (e.get("canonical_name") or "").strip()
+        nat = (e.get("nationality") or "").strip()
+        nat_counts[nat] += 1
+        info = hc.get(cname, {})
+        pid = str(e.get("player_id") or info.get("player_id") or "")
+        hset = honours_by_pid.get(pid, set()) | honours_by_name.get(cname.lower(), set())
+        enriched.append(
+            {
+                "name": cname,
+                "nationality": nat,
+                "birth_year": e.get("birth_year") or "—",
+                "position": info.get("position") or "Forward",
+                "clubs": info.get("clubs", [])[:4],
+                "ucl": "ucl_winner" in hset,
+                "wc": "world_cup_winner" in hset,
+            }
+        )
+    enriched.sort(key=lambda x: (-(int(x["wc"]) * 2 + int(x["ucl"])), x["name"]))
+    top_nations = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    triple_crown_count = sum(1 for x in enriched if x["wc"] and x["ucl"])
+
+    if is_es:
+        title = "Balón de Oro (1956–2025): Ganadores y Trivia | Playmaker"
+        description = (
+            f"Explora las {len(enriched)} leyendas del Balón de Oro verificadas en Wikidata y "
+            "Transfermarkt (1956–2025): clubes, nacionalidades y trivia diaria gratis."
+        )
+        h1_html = (
+            'GANADORES DEL <span class="text-primary-container neon-text-glow">BALÓN DE ORO</span>'
+        )
+        subtitle = (
+            f"Registro verificado de {len(enriched)} leyendas del Balón de Oro (1956–2025) en "
+            "Wikidata y Transfermarkt: trayectorias, títulos de Champions/Mundial y modos diarios."
+        )
+        badge_text = f"REGISTRO DE HONORES · {len(enriched)} LEYENDAS (1956–2025)"
+        kpis = [
+            ("LEYENDAS RESUELTAS", str(len(enriched))),
+            ("COBERTURA HISTÓRICA", "1956–2025"),
+            ("TRIPLE CORONA (BDO+UCL+WC)", str(triple_crown_count)),
+            ("PAÍSES REPRESENTADOS", str(len(nat_counts))),
+        ]
+        play_h2 = "JUEGA MODOS DIARIOS CON LEYENDAS DEL BALÓN DE ORO"
+        winners_h2 = f"LAS {len(enriched)} LEYENDAS VERIFICADAS DEL BALÓN DE ORO (1956–2025)"
+        winners_pill = "WIKIDATA + TRANSFERMARKT · HONOURS REGISTRY"
+        nations_h2 = "PAÍSES CON MÁS LEYENDAS DEL BALÓN DE ORO EN EL REGISTRO"
+        nations_pill = "NACIONALIDAD FIFA PRINCIPAL"
+        tactics_title = "CLAVES DE TRIVIA SOBRE LAS ERAS DEL BALÓN DE ORO"
+        tactics_body = (
+            "El Balón de Oro es una de las categorías más exigentes en Esto y Aquello y Cualquiera Menos. "
+            "Recuerda sus cuatro eras históricas: de 1956 a 1994 solo podían ganarlo futbolistas europeos "
+            "(motivo por el cual Pelé y Diego Maradona no figuran en los ganadores originales), en 1995 se "
+            "abrió a cualquier jugador de clubes europeos (ganado por George Weah), entre 2010 y 2015 se "
+            "fusionó temporalmente con el premio FIFA, y en 2020 no se entregó por la pandemia. Conocer "
+            "qué ganadores completaron la Triple Corona (Balón de Oro, Champions League y Mundial) como "
+            "Lionel Messi, Zinédine Zidane, Ronaldo, Rivaldo, Ronaldinho, Kaká, Franz Beckenbauer, "
+            "Bobby Charlton y Gerd Müller resuelve las casillas más difíciles."
+        )
+        featured_links = [
+            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#39ff14"),
+            (f"{game_prefix}anyone_but.html", "Cualquiera Menos Diario", "#00f0ff"),
+            (f"{game_prefix}player_chain.html", "Cadena de Jugadores Diario", "#a855f7"),
+            (f"{game_prefix}played_with.html", "Jugó Con Diario", "#f59e0b"),
+            ("/es/clubes/real-madrid/", "Hub del Real Madrid", "#fb7185"),
+            ("/es/clubes/barcelona/", "Hub del Barcelona", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "¿Cuántos ganadores del Balón de Oro están verificados en el registro de Playmaker?",
+                f"El archivo honours_registry.json de Playmaker verifica {len(enriched)} leyendas del Balón de Oro entre 1956 y 2025 vinculadas con sus identificadores de Wikidata y trayectorias en Transfermarkt.",
+            ),
+            (
+                "¿Por qué Pelé y Diego Maradona no aparecen como ganadores del Balón de Oro en trivia?",
+                "Entre 1956 y 1994 el Balón de Oro estaba restringido exclusivamente a futbolistas con nacionalidad europea; la elegibilidad global comenzó en 1995 con George Weah.",
+            ),
+            (
+                "¿En qué modos de Playmaker aparece el criterio Ganador del Balón de Oro?",
+                "El criterio de honores verificados de Balón de Oro aparece en Esto y Aquello, Cualquiera Menos y como puente clave en Cadena de Jugadores y Jugó Con.",
+            ),
+            (
+                "¿Cuántas leyendas del registro han ganado Balón de Oro, Champions League y Mundial?",
+                f"Dentro de las {len(enriched)} leyendas verificadas del Balón de Oro en Playmaker, {triple_crown_count} también cuentan con títulos verificados de Champions League y Copa del Mundo.",
+            ),
+        ]
+    else:
+        title = "Ballon d'Or Winners (1956–2025) & Trivia Hub | Playmaker"
+        description = (
+            f"Explore {len(enriched)} Wikidata & Transfermarkt verified Ballon d'Or legends "
+            "(1956–2025): career clubs, nationalities, Triple Crown winners, and free trivia."
+        )
+        h1_html = (
+            'BALLON D\'OR <span class="text-primary-container neon-text-glow">WINNERS HUB</span>'
+        )
+        subtitle = (
+            f"Verified registry of {len(enriched)} Ballon d'Or legends (1956–2025) grounded in "
+            "Wikidata and Transfermarkt: career clubs, UCL/World Cup honours, and daily trivia."
+        )
+        badge_text = f"VERIFIED HONOURS REGISTRY · {len(enriched)} LEGENDS (1956–2025)"
+        kpis = [
+            ("RESOLVED LEGENDS", str(len(enriched))),
+            ("HISTORICAL SPAN", "1956–2025"),
+            ("TRIPLE CROWN (BDO+UCL+WC)", str(triple_crown_count)),
+            ("NATIONS REPRESENTED", str(len(nat_counts))),
+        ]
+        play_h2 = "PLAY DAILY TRIVIA MODES FEATURING BALLON D'OR LEGENDS"
+        winners_h2 = f"ALL {len(enriched)} VERIFIED BALLON D'OR LEGENDS (1956–2025)"
+        winners_pill = "WIKIDATA + TRANSFERMARKT · HONOURS REGISTRY"
+        nations_h2 = "TOP NATIONS BY RESOLVED BALLON D'OR LEGENDS"
+        nations_pill = "PRIMARY FIFA NATIONALITY"
+        tactics_title = "ESSENTIAL BALLON D'OR ELIGIBILITY RULES FOR FOOTBALL TRIVIA"
+        tactics_body = (
+            "Ballon d'Or criteria create some of the trickiest intersections in This & That and Anyone But. "
+            "Keep the award's four historical eras in mind: from 1956 to 1994 only European players were "
+            "eligible (which is why Pelé and Diego Maradona never won the original award); in 1995 eligibility "
+            "expanded to all players at European clubs (won by Liberia's George Weah); from 2010 to 2015 it "
+            "merged as the FIFA Ballon d'Or; and the 2020 edition was cancelled. Memorizing Triple Crown "
+            "legends who won the Ballon d'Or, UEFA Champions League, and FIFA World Cup—Lionel Messi, "
+            "Zinédine Zidane, Ronaldo, Rivaldo, Ronaldinho, Kaká, Franz Beckenbauer, Bobby Charlton, and "
+            "Gerd Müller—unlocks elite answers on every board."
+        )
+        featured_links = [
+            (f"{game_prefix}this_and_that.html", "Daily This & That", "#39ff14"),
+            (f"{game_prefix}anyone_but.html", "Daily Anyone But", "#00f0ff"),
+            (f"{game_prefix}player_chain.html", "Daily Player Chain", "#a855f7"),
+            (f"{game_prefix}played_with.html", "Daily Played With", "#f59e0b"),
+            ("/clubs/real-madrid/", "Real Madrid Club Hub", "#fb7185"),
+            ("/clubs/barcelona/", "Barcelona Club Hub", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "How many Ballon d'Or winners are verified in Playmaker's honours registry?",
+                f"Playmaker's honours_registry.json resolves {len(enriched)} Ballon d'Or legends from 1956 through 2025, each linked to Wikidata QIDs and verified Transfermarkt career histories.",
+            ),
+            (
+                "Why are Pelé and Diego Maradona excluded from Ballon d'Or trivia boards?",
+                "From 1956 to 1994, France Football restricted the Ballon d'Or exclusively to European nationalities; non-European players became eligible in 1995 when George Weah won.",
+            ),
+            (
+                "Which Playmaker daily modes test Ballon d'Or winners?",
+                "Ballon d'Or honours power category intersections in This & That and Anyone But, and serve as high-value multi-club connectors in Player Chain and Played With.",
+            ),
+            (
+                "How many verified Ballon d'Or legends also won the Champions League and World Cup?",
+                f"Among Playmaker's {len(enriched)} resolved Ballon d'Or legends, {triple_crown_count} also hold verified UEFA Champions League and FIFA World Cup titles.",
+            ),
+        ]
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_article_node(
+                canonical_url=canonical_url,
+                headline=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+            ),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Balón de Oro" if is_es else "Ballon d'Or", canonical_url),
+                ],
+                node_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name="Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes",
+                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
+                node_id=itemlist_id,
+            ),
+            build_faq_node(faqs),
+        ],
+    }
+
+    kpi_html = "\n".join(
+        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
+                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
+                </div>"""
+        for lbl, val in kpis
+    )
+    featured_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for href, lbl, col in featured_links
+    )
+
+    def _bdo_honours(item):
+        tags = ["Balón de Oro" if is_es else "Ballon d'Or"]
+        if item["wc"]:
+            tags.append("Mundial" if is_es else "World Cup")
+        if item["ucl"]:
+            tags.append("UCL")
+        return " · ".join(tags)
+
+    winners_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(w["name"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_es(w["nationality"]) if is_es else w["nationality"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{_esc(", ".join(w["clubs"]) or "—")}</td>
+                            <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_bdo_honours(w))}</td>
+                        </tr>"""
+        for idx, w in enumerate(enriched, start=1)
+    )
+    winners_table = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">#</th>
+                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
+                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
+                            <th scope="col" class="py-3 px-4">{"Clubes Destacados" if is_es else "Notable Clubs"}</th>
+                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{winners_rows_html}
+                    </tbody>
+                </table>"""
+
+    nat_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(nat) if is_es else nat)}</td>
+                            <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{cnt}</td>
+                        </tr>"""
+        for idx, (nat, cnt) in enumerate(top_nations, start=1)
+    )
+    nations_table = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">#</th>
+                            <th scope="col" class="py-3 px-4">{"País" if is_es else "Nation"}</th>
+                            <th scope="col" class="py-3 pl-4">{"Leyendas Verificadas" if is_es else "Verified Legends"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{nat_rows_html}
+                    </tbody>
+                </table>"""
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    og_image_url = f"{SITE_URL}/assets/og/award-ballon-dor-{lang}.png"
+    head_html = hubs_mod.render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{"Balón de Oro" if is_es else "Ballon d'Or"}</span>
+            </nav>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">military_tech</span>
+                <span>{_esc(badge_text)}</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+{kpi_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{featured_html}
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="bdo-winners-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(winners_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(winners_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(winners_table, "bdo-winners-heading")}
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="bdo-nations-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(nations_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(nations_pill)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(nations_table, "bdo-nations-heading")}
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS"}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/selecciones/" if is_es else "/nations/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{"16 Selecciones" if is_es else "16 National Teams"}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{"Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"}</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
     """Renders /clubs/ (EN) and /es/clubes/ (ES) curated club trivia directory index."""
     is_es = lang == "es"
     mode_count = len(games)
+    club_count = len(CLUB_HUB_CONFIGS)
     copy = (
         {
             "title": "Clubes de Fútbol: Trivia y Fichajes Récord | Playmaker",
             "description": (
-                "Explora los 16 hubs verificados de clubes en Playmaker: fichajes récord de "
-                "Transfermarkt, sellos de Pasaporte FC y onces históricos gratis."
+                f"Explora los {club_count} hubs verificados de clubes en Playmaker: fichajes récord de "
+                "Transfermarkt, sellos de Pasaporte FC y leyendas gratis."
             ),
-            "h1_html": 'DIRECTORIO DE <span class="text-primary-container neon-text-glow">16 CLUBES</span>',
+            "h1_html": f'DIRECTORIO DE <span class="text-primary-container neon-text-glow">{club_count} CLUBES</span>',
             "subtitle": (
-                f"Directorio curado de 16 clubes globales con fichajes récord en euros de Transfermarkt, "
-                f"sellos de Pasaporte FC, onces históricos y acceso directo a los {mode_count} modos diarios."
+                f"Directorio curado de {club_count} clubes europeos y sudamericanos con fichajes récord en euros "
+                f"de Transfermarkt, sellos de Pasaporte FC, leyendas y acceso a los {mode_count} modos diarios."
             ),
             "crumb_label": "Clubes",
             "itemlist_name": "Directorio de Hubs de Clubes de Playmaker",
             "cta_label": "Explorar Club",
-            "hero_badge_text": "16 CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA",
-            "explore_h2": "EXPLORA SELECCIONES, LIGAS Y MODOS DE JUEGO",
+            "hero_badge_text": f"{club_count} CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORA SELECCIONES, PREMIOS, LIGAS Y MODOS DE JUEGO",
             "cross_cards": [
                 (
                     "/es/selecciones/",
@@ -2711,7 +4782,19 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                     "8 campeonas y 8 contendientes 2026",
                     "cyan",
                 ),
-                ("/es/ligas/", "7 Competiciones y 83 Packs", "Ligas y modos jugables", "amber"),
+                (
+                    "/es/premios/balon-de-oro/",
+                    "Balón de Oro (1956–2025)",
+                    "34 leyendas verificadas en Wikidata",
+                    "amber",
+                ),
+                (
+                    "/es/ligas/europa-league/",
+                    "UEFA Europa League",
+                    "140 goleadores en 14 temporadas",
+                    "amber",
+                ),
+                ("/es/ligas/", "7 Competiciones y 83 Packs", "Ligas y modos jugables", "purple"),
                 (
                     "/es/jugar/pasa-y-juega/",
                     "Pasa y Juega (2P)",
@@ -2725,19 +4808,19 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
         else {
             "title": "Football Club Trivia Hubs & Record Transfers | Playmaker",
             "description": (
-                "Browse all 16 verified Playmaker club trivia hubs: Transfermarkt record signings, "
-                "Passport FC nationality stamps, and classic starting XIs."
+                f"Browse all {club_count} verified Playmaker club trivia hubs: Transfermarkt record signings, "
+                "Passport FC nationality stamps, and club legends."
             ),
-            "h1_html": 'FOOTBALL CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>',
+            "h1_html": f'{club_count} CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>',
             "subtitle": (
-                f"Curated directory of 16 global football clubs with verified Transfermarkt Euro transfer "
-                f"ledgers, Passport FC stamps, historic lineups, and direct links to all {mode_count} daily modes."
+                f"Curated directory of {club_count} European and South American football clubs with verified "
+                f"Transfermarkt Euro transfer ledgers, Passport FC stamps, legends, and all {mode_count} daily modes."
             ),
             "crumb_label": "Clubs",
             "itemlist_name": "Playmaker Curated Football Club Hubs",
             "cta_label": "Explore Club",
-            "hero_badge_text": "16 VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA",
-            "explore_h2": "EXPLORE NATIONS, LEAGUES & PLAY MODES",
+            "hero_badge_text": f"{club_count} VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE NATIONS, AWARDS, LEAGUES & PLAY MODES",
             "cross_cards": [
                 (
                     "/nations/",
@@ -2745,7 +4828,19 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                     "8 champions + 8 World Cup 2026 contenders",
                     "cyan",
                 ),
-                ("/leagues/", "7 Competitions & 83 Packs", "League × Mode trivia packs", "amber"),
+                (
+                    "/awards/ballon-dor/",
+                    "Ballon d'Or Winners (1956–2025)",
+                    "34 Wikidata-verified legends",
+                    "amber",
+                ),
+                (
+                    "/leagues/europa-league/",
+                    "UEFA Europa League Hub",
+                    "140 verified scorers across 14 seasons",
+                    "amber",
+                ),
+                ("/leagues/", "7 Competitions & 83 Packs", "League × Mode trivia packs", "purple"),
                 (
                     "/play/pass-and-play/",
                     "Pass & Play (2-Player)",
@@ -2772,12 +4867,17 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
             if is_es
             else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
         )
+        badge_suffix = (
+            f"{rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}"
+            if rec["linem_count"] > 0
+            else f"{rec['legends_total']} {'LEYENDAS' if is_es else 'LEGENDS'}"
+        )
         club_items.append(
             {
                 "href": href,
                 "url": f"{SITE_URL}{href}",
                 "name": cfg["name_es"] if is_es else cfg["name_en"],
-                "badge": f"{league_name.upper()} · {rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}",
+                "badge": f"{league_name.upper()} · {badge_suffix}",
                 "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
                 "stat_line": stat_line,
                 "accent": cfg["accent"],
@@ -2824,8 +4924,8 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
             "cross_cards": [
                 (
                     "/es/clubes/",
-                    "16 Hubs de Clubes",
-                    "Clubes globales con fichajes récord",
+                    f"{len(CLUB_HUB_CONFIGS)} Hubs de Clubes",
+                    "Clubes europeos y sudamericanos",
                     "amber",
                 ),
                 (
@@ -2861,7 +4961,12 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
             "hero_badge_text": "16 NATIONAL TEAMS · WORLD CUP 2026 · TRANSFERMARKT + WIKIDATA",
             "explore_h2": "EXPLORE CLUBS, LEAGUES & PLAY MODES",
             "cross_cards": [
-                ("/clubs/", "16 Football Club Hubs", "Curated global club trivia hubs", "amber"),
+                (
+                    "/clubs/",
+                    f"{len(CLUB_HUB_CONFIGS)} Football Club Hubs",
+                    "Verified European & LatAm club hubs",
+                    "amber",
+                ),
                 (
                     "/leagues/world-cup/",
                     "World Cup 2026 Hub",
@@ -2931,12 +5036,29 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
 
 
 def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
-    """Generates 4 bilingual parent directory indexes plus all 64 club & nation entity hub pages (68 total)."""
+    """Generates bilingual parent directory indexes plus all threshold-gated club, nation, competition, and award hubs."""
     datasets = load_entity_datasets(root_dir)
     written = []
     resolved_date = resolve_date_modified(date_modified)
 
-    club_records = {cfg["slug"]: compute_club_records(cfg, datasets) for cfg in CLUB_HUB_CONFIGS}
+    qualified_clubs, rejected_clubs, club_records = filter_qualified_club_configs(
+        CLUB_HUB_CONFIGS, datasets
+    )
+    if rejected_clubs:
+        details = "; ".join(f"{r['slug']} ({', '.join(r['reasons'])})" for r in rejected_clubs)
+        raise ValueError(f"Club hub quality gate failed for: {details}")
+
+    uel_count = len(datasets.get("europa_league_scorers", []))
+    if uel_count < EUROPA_LEAGUE_MIN_SCORER_ROWS:
+        raise ValueError(
+            f"UEFA Europa League hub quality gate failed: {uel_count} < {EUROPA_LEAGUE_MIN_SCORER_ROWS}"
+        )
+    bdo_count = len(datasets.get("ballon_dor_honour", {}).get("entries", []))
+    if bdo_count < BALLON_DOR_MIN_LEGENDS:
+        raise ValueError(
+            f"Ballon d'Or hub quality gate failed: {bdo_count} < {BALLON_DOR_MIN_LEGENDS}"
+        )
+
     nation_records = {
         cfg["slug"]: compute_nation_records(cfg, datasets) for cfg in NATION_HUB_CONFIGS
     }
@@ -2978,7 +5100,7 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
         )
     )
 
-    for cfg in CLUB_HUB_CONFIGS:
+    for cfg in qualified_clubs:
         rec = club_records[cfg["slug"]]
         written.append(
             hubs_mod.write_manifest_page(
@@ -3024,4 +5146,51 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
             )
         )
 
+    # Bilingual UEFA Europa League & Ballon d'Or hubs
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/leagues/europa-league/",
+            lambda dm: render_europa_league_hub(hubs_mod, datasets, games, "en", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/es/ligas/europa-league/",
+            lambda dm: render_europa_league_hub(hubs_mod, datasets, games, "es", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/awards/ballon-dor/",
+            lambda dm: render_ballon_dor_hub(hubs_mod, datasets, games, "en", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/es/premios/balon-de-oro/",
+            lambda dm: render_ballon_dor_hub(hubs_mod, datasets, games, "es", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+
     return written
+
+
+def main():
+    from scripts import build_content_hubs
+
+    with open(os.path.join(_ROOT_DIR, "games.json"), encoding="utf-8") as f:
+        games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
+    written = generate_all_entity_hubs(build_content_hubs, _ROOT_DIR, games)
+    print(f"✓ Generated {len(written)} bilingual entity, competition & award hub pages")
+
+
+if __name__ == "__main__":
+    main()

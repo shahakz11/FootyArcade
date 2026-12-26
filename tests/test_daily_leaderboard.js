@@ -330,6 +330,13 @@ function createMiniDom(lang = 'en') {
       this.children.push(child);
       return child;
     }
+    insertBefore(child, ref) {
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
     remove() {
       if (this.parentNode && Array.isArray(this.parentNode.children)) {
         this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
@@ -1766,6 +1773,422 @@ async function run() {
     assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsAfterFirst);
   });
 
+  await test('GAS: submit_daily_leaderboard_score returns refreshed snapshot when includeSnapshotPeriod is set and warms 60s cache', () => {
+    const { ctx, post, get, sheetReadCounts } = createGasSandbox();
+    const subDaily = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'top_transfers',
+      score: 9,
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(subDaily.status, 'success');
+    assert.ok(subDaily.snapshot, 'Expected snapshot in submit response');
+    assert.strictEqual(subDaily.snapshot.status, 'success');
+    assert.strictEqual(subDaily.snapshot.period, 'daily');
+    assert.strictEqual(subDaily.snapshot.cached, false);
+    assert.strictEqual(subDaily.snapshot.entries.length, 1);
+    assert.strictEqual(subDaily.snapshot.entries[0].nickname, 'OneRttPro');
+    assert.strictEqual(subDaily.snapshot.entries[0].isMe, true);
+    assert.strictEqual(subDaily.snapshot.entries[0].participantId, undefined);
+    assert.deepStrictEqual(subDaily.snapshot.me, {
+      rank: 1,
+      nickname: 'OneRttPro',
+      totalPoints: 90,
+      gamesCompleted: 1,
+    });
+
+    // Cache should now be warm so subsequent GET hits cache with 0 sheet reads
+    sheetReadCounts.clear();
+    const cachedGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_onertt_001',
+    });
+    assert.strictEqual(cachedGet.status, 'success');
+    assert.strictEqual(cachedGet.cached, true);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, 0);
+
+    // Weekly snapshot period also works
+    const subWeekly = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'top_scorers',
+      score: 10,
+      includeSnapshotPeriod: 'weekly',
+    });
+    assert.strictEqual(subWeekly.status, 'success');
+    assert.strictEqual(subWeekly.snapshot.period, 'weekly');
+    assert.strictEqual(subWeekly.snapshot.me.totalPoints, 190);
+
+    // If snapshot construction throws after sheet write, submit still succeeds without snapshot
+    ctx.buildDailyLeaderboardSnapshot_ = () => {
+      throw new Error('Simulated snapshot failure');
+    };
+    const subFallback = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'played_with',
+      score: 5,
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(subFallback.status, 'success');
+    assert.strictEqual(subFallback.upserted, 1);
+    assert.strictEqual(subFallback.snapshot, undefined);
+  });
+
+  await test('Client: footy-lobby.js defers leaderboard hydration behind IntersectionObserver, hash, ?league=, intent, and idle fallback', () => {
+    const lobbyCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+
+    function runLobbyBoot({
+      hash = '',
+      search = '',
+      hasIO = true,
+      hasIdle = true,
+      hasSection = true,
+    } = {}) {
+      let initCalls = 0;
+      let ioCallback = null;
+      let ioOptions = null;
+      let ioObserved = null;
+      let ioDisconnected = false;
+      let idleCallback = null;
+      let timeoutCallback = null;
+      const sectionListeners = new Map();
+      const windowListeners = new Map();
+
+      const sectionEl = {
+        id: 'fa-daily-leaderboard-section',
+        addEventListener: (type, fn) => {
+          if (!sectionListeners.has(type)) sectionListeners.set(type, []);
+          sectionListeners.get(type).push(fn);
+        },
+        removeEventListener: (type, fn) => {
+          const arr = sectionListeners.get(type) || [];
+          sectionListeners.set(
+            type,
+            arr.filter((f) => f !== fn)
+          );
+        },
+      };
+
+      const doc = {
+        readyState: 'complete',
+        documentElement: { lang: 'en', setAttribute: () => {} },
+        body: { classList: { add: () => {}, remove: () => {} } },
+        getElementById: (id) =>
+          id === 'fa-daily-leaderboard-section' && hasSection ? sectionEl : null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+
+      const ctx = {
+        document: doc,
+        location: { href: 'https://playmaker.best/' + search + hash, pathname: '/', search, hash },
+        navigator: { language: 'en-US' },
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        FootyUI: {
+          initAccentColor: () => {},
+          initLobbyLeaderboard: () => {
+            initCalls += 1;
+          },
+        },
+        addEventListener: (type, fn) => {
+          if (!windowListeners.has(type)) windowListeners.set(type, []);
+          windowListeners.get(type).push(fn);
+        },
+        removeEventListener: (type, fn) => {
+          const arr = windowListeners.get(type) || [];
+          windowListeners.set(
+            type,
+            arr.filter((f) => f !== fn)
+          );
+        },
+        setTimeout: (fn) => {
+          timeoutCallback = fn;
+          return 1;
+        },
+        clearTimeout: () => {},
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Date,
+        Math,
+        JSON,
+        Map,
+        Set,
+        Array,
+        Object,
+        String,
+        Number,
+        Boolean,
+        RegExp,
+        Error,
+        Promise,
+      };
+      if (hasIO) {
+        ctx.IntersectionObserver = function (cb, opts) {
+          ioCallback = cb;
+          ioOptions = opts;
+          return {
+            observe: (el) => {
+              ioObserved = el;
+            },
+            disconnect: () => {
+              ioDisconnected = true;
+            },
+          };
+        };
+      }
+      if (hasIdle) {
+        ctx.requestIdleCallback = (cb) => {
+          idleCallback = cb;
+          return 1;
+        };
+      }
+      ctx.window = ctx;
+      ctx.globalThis = ctx;
+      vm.createContext(ctx);
+      vm.runInContext(lobbyCode, ctx, { filename: 'footy-lobby.js' });
+      ctx.FootyLobby.init({ lang: 'en' });
+
+      return {
+        getInitCalls: () => initCalls,
+        getIoCallback: () => ioCallback,
+        getIoOptions: () => ioOptions,
+        getIoObserved: () => ioObserved,
+        isIoDisconnected: () => ioDisconnected,
+        getIdleCallback: () => idleCallback,
+        getTimeoutCallback: () => timeoutCallback,
+        sectionListeners,
+        sectionEl,
+      };
+    }
+
+    // 1. Default boot above the fold: 0 calls until intersection, then 1 call + disconnect
+    const s1 = runLobbyBoot();
+    assert.strictEqual(s1.getInitCalls(), 0);
+    assert.strictEqual(s1.getIoObserved(), s1.sectionEl);
+    assert.strictEqual(s1.getIoOptions().rootMargin, '250px 0px');
+    s1.getIoCallback()([{ isIntersecting: false }]);
+    assert.strictEqual(s1.getInitCalls(), 0);
+    s1.getIoCallback()([{ isIntersecting: true }]);
+    assert.strictEqual(s1.getInitCalls(), 1);
+    assert.strictEqual(s1.isIoDisconnected(), true);
+
+    // 2. Direct hash boot hydrates immediately without observer
+    const s2 = runLobbyBoot({ hash: '#fa-daily-leaderboard-section' });
+    assert.strictEqual(s2.getInitCalls(), 1);
+    assert.strictEqual(s2.getIoObserved(), null);
+
+    // 2b. Private league deep link (?league=K7P9M2) hydrates immediately without observer
+    const s2b = runLobbyBoot({ search: '?league=K7P9M2' });
+    assert.strictEqual(s2b.getInitCalls(), 1);
+    assert.strictEqual(s2b.getIoObserved(), null);
+
+    // 3. Focusin intent hydrates once and cleans up
+    const s3 = runLobbyBoot();
+    assert.strictEqual(s3.getInitCalls(), 0);
+    (s3.sectionListeners.get('focusin') || []).forEach((fn) => fn());
+    assert.strictEqual(s3.getInitCalls(), 1);
+    assert.strictEqual(s3.isIoDisconnected(), true);
+
+    // 4. Fallback without IntersectionObserver uses requestIdleCallback, else setTimeout
+    const s4 = runLobbyBoot({ hasIO: false, hasIdle: true });
+    assert.strictEqual(s4.getInitCalls(), 0);
+    assert.strictEqual(typeof s4.getIdleCallback(), 'function');
+    s4.getIdleCallback()();
+    assert.strictEqual(s4.getInitCalls(), 1);
+
+    const s5 = runLobbyBoot({ hasIO: false, hasIdle: false });
+    assert.strictEqual(s5.getInitCalls(), 0);
+    assert.strictEqual(typeof s5.getTimeoutCallback(), 'function');
+    s5.getTimeoutCallback()();
+    assert.strictEqual(s5.getInitCalls(), 1);
+  });
+
+  await test('Client: deduplicates concurrent in-flight requests, reuses 60s TTL cache, and bypasses TTL on Retry', async () => {
+    const { ctx, lbSection } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    let nowMs = 1_700_000_000_000;
+    const origDateNow = ctx.Date.now;
+    ctx.Date.now = () => nowMs;
+
+    try {
+      let fetchCount = 0;
+      let resolvePending = null;
+      const deferredFetch = () => {
+        fetchCount += 1;
+        return new Promise((resolve) => {
+          resolvePending = () =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                period: 'daily',
+                maxGames: 12,
+                totalPlayers: 5,
+                entries: [
+                  {
+                    rank: 1,
+                    nickname: `Hero${fetchCount}`,
+                    gamesCompleted: 12,
+                    totalPoints: 1100,
+                    isMe: false,
+                  },
+                ],
+                me: null,
+              }),
+            });
+        });
+      };
+
+      // Two concurrent callers share exactly 1 in-flight fetch
+      const p1 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      const p2 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+      resolvePending();
+      const [r1, r2] = await Promise.all([p1, p2]);
+      assert.strictEqual(r1, r2);
+      assert.strictEqual(r1.entries[0].nickname, 'Hero1');
+
+      // Within 60s TTL, re-calling initLobbyLeaderboard or opening modal makes 0 extra GETs
+      nowMs += 30_000;
+      const r3 = await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+      assert.strictEqual(r3.entries[0].nickname, 'Hero1');
+
+      ui.openDailyLeaderboardModal({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+
+      // Clicking Retry passes force: true and bypasses the 60s TTL cache
+      const retryBtn = ctx.document.createElement('button');
+      retryBtn.setAttribute('data-lb-action', 'retry');
+      lbSection.appendChild(retryBtn);
+      lbSection.dispatchEvent({ type: 'click', target: retryBtn });
+      assert.strictEqual(fetchCount, 2);
+      resolvePending();
+      await new Promise((r) => setTimeout(r, 0));
+
+      // After 60s TTL expires, next load issues a fresh GET
+      nowMs += 61_000;
+      const p4 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 3);
+      resolvePending();
+      const r4 = await p4;
+      assert.strictEqual(r4.entries[0].nickname, 'Hero3');
+    } finally {
+      ctx.Date.now = origDateNow;
+    }
+  });
+
+  await test('Client: modal nickname submit updates in 1 RTT with snapshot and falls back to GET if omitted', async () => {
+    const { ctx, document, elMap } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    // Pre-mount modal form elements in MiniDOM so _ensureFullModalEl binds submit listener
+    const form = document.createElement('form');
+    form.id = 'fa-lb-nickname-form';
+    const input = document.createElement('input');
+    input.id = 'fa-lb-nickname-input';
+    const submitBtn = document.createElement('button');
+    submitBtn.id = 'fa-lb-nickname-submit';
+    const fb = document.createElement('p');
+    fb.id = 'fa-lb-nickname-feedback';
+    document.body.appendChild(form);
+    document.body.appendChild(input);
+    document.body.appendChild(submitBtn);
+    document.body.appendChild(fb);
+
+    let getCount = 0;
+    let postBodies = [];
+    let includeSnapshotInResponse = true;
+
+    ctx.fetch = async (url, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (method === 'GET') {
+        getCount += 1;
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            maxGames: 12,
+            totalPlayers: 2,
+            entries: [
+              {
+                rank: 1,
+                nickname: 'FallbackHero',
+                gamesCompleted: 10,
+                totalPoints: 950,
+                isMe: true,
+              },
+            ],
+            me: { rank: 1, nickname: 'FallbackHero', gamesCompleted: 10, totalPoints: 950 },
+          }),
+        };
+      }
+      const body = JSON.parse(init.body);
+      postBodies.push(body);
+      const resBody = { status: 'success', nickname: body.nickname };
+      if (includeSnapshotInResponse) {
+        resBody.snapshot = {
+          status: 'success',
+          period: body.includeSnapshotPeriod || 'daily',
+          maxGames: 12,
+          totalPlayers: 2,
+          entries: [
+            {
+              rank: 1,
+              nickname: body.nickname,
+              gamesCompleted: 10,
+              totalPoints: 990,
+              isMe: true,
+            },
+          ],
+          me: { rank: 1, nickname: body.nickname, gamesCompleted: 10, totalPoints: 990 },
+        };
+      }
+      return { ok: true, json: async () => resBody };
+    };
+
+    // Hydrate initial state (1 GET), then open modal (0 extra GETs via TTL cache)
+    await ui.initLobbyLeaderboard({ lang: 'en' });
+    assert.strictEqual(getCount, 1);
+    ui.openDailyLeaderboardModal({ lang: 'en' });
+    assert.strictEqual(getCount, 1);
+
+    // 1-RTT submit: 1 POST with includeSnapshotPeriod='daily', 0 follow-up GETs
+    input.value = 'OneRttHero';
+    const submitListeners = form.listeners.get('submit') || [];
+    assert.strictEqual(submitListeners.length, 1);
+    await submitListeners[0]({ preventDefault: () => {} });
+
+    assert.strictEqual(postBodies.length, 1);
+    assert.strictEqual(postBodies[0].includeSnapshotPeriod, 'daily');
+    assert.strictEqual(getCount, 1);
+    assert.ok(elMap['fa-lb-preview-table-wrap'].innerHTML.includes('OneRttHero'));
+    assert.ok(elMap['fa-lb-personal-bar'].innerHTML.includes('OneRttHero'));
+
+    // Backwards-compatible fallback when backend omits snapshot: 1 POST + 1 fallback GET
+    includeSnapshotInResponse = false;
+    input.value = 'FallbackHero';
+    await submitListeners[0]({ preventDefault: () => {} });
+    assert.strictEqual(postBodies.length, 2);
+    assert.strictEqual(getCount, 2);
+    assert.ok(elMap['fa-lb-preview-table-wrap'].innerHTML.includes('FallbackHero'));
+  });
+
   await test('Accessibility: lobby & modal ARIA contracts, keyboard tablist switching, light contrast, and setFieldInvalid', async () => {
     // 1. Lobby HTML contracts (EN & ES structural parity)
     for (const [label, html] of [
@@ -2290,6 +2713,379 @@ async function run() {
     assert.strictEqual(sheets.get('Private_League_Members')._rows.length, 2); // header + p_new_1
   });
 
+  await test('GAS Private Leagues: score submission refreshes Last Active At (bounded to 1 write/day) and Day 91 prune preserves active & pre-deploy stale leagues', () => {
+    const { ctx, post, sheets, sheetWriteCounts } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+
+    const day89Ms = Date.now();
+    const day0Iso = new Date(day89Ms - 89 * 86400 * 1000).toISOString();
+    const day89Date = ctx.formatDailyLeaderboardUtcDate_(new Date(day89Ms));
+    const day89Iso = new Date(day89Ms).toISOString();
+    const day91Ms = day89Ms + 2 * 86400 * 1000;
+
+    // 1. ACTV01: Created on Day 0, active member submits a score on Day 89 via handleSubmitDailyLeaderboardScore_
+    lSheet.appendRow(['ACTV01', 'Daily Grinders', 'p_active_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['ACTV01', 'p_active_1', 'Grinder', day0Iso, 'active']);
+
+    // 2. STAL02: Pre-deploy stale league (Last Active At stuck at Day 0) with a Day 89 row already in Daily_Leaderboard_Entries
+    lSheet.appendRow(['STAL02', 'Legacy Crew', 'p_legacy_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['STAL02', 'p_legacy_1', 'Legacy', day0Iso, 'active']);
+    lbSheet.appendRow([
+      "'" + day89Date,
+      'p_legacy_1',
+      'Legacy',
+      'top_transfers',
+      8,
+      10,
+      80,
+      day89Iso,
+    ]);
+
+    // 3. DEAD03: Created on Day 0, no member activity in 90 days
+    lSheet.appendRow(['DEAD03', 'Ghost Town', 'p_ghost_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['DEAD03', 'p_ghost_1', 'Ghost', day0Iso, 'active']);
+
+    // 4. LEFT04: Created on Day 0, only member with a Day 89 score has status='left'
+    lSheet.appendRow(['LEFT04', 'Former Squad', 'p_legacy_1', day0Iso, day0Iso]);
+    mSheet.appendRow(['LEFT04', 'p_legacy_1', 'Legacy', day0Iso, 'left']);
+
+    // Submit score on Day 89 for p_active_1 -> must touch ACTV01 Last Active At once
+    sheetWriteCounts.clear();
+    const sub1 = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_1',
+      nickname: 'Grinder',
+      utcDate: day89Date,
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(sub1.status, 'success');
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_Leagues') || 0,
+      1,
+      'First score submission of UTC day should update Private_Leagues Last Active At once'
+    );
+    assert.strictEqual(
+      String(lSheet._rows[1][4]).slice(0, 10),
+      day89Date,
+      'ACTV01 Last Active At must refresh to Day 89'
+    );
+
+    // Second score submission on the same UTC day -> skips redundant Private_Leagues write
+    sheetWriteCounts.clear();
+    const sub2 = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_1',
+      nickname: 'Grinder',
+      utcDate: day89Date,
+      entries: [{ gameId: 'top_scorers', score: 10, maxScore: 10 }],
+    });
+    assert.strictEqual(sub2.status, 'success');
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_Leagues') || 0,
+      0,
+      'Same-day score submission must skip redundant Private_Leagues Last Active At writes'
+    );
+
+    // Run prune on Day 91: ACTV01 and STAL02 must survive; DEAD03 and LEFT04 must be pruned
+    const pruneRes = ctx.pruneExpiredDailyLeaderboardEntries(day91Ms);
+    assert.strictEqual(pruneRes.prunedLeagues, 2);
+    assert.strictEqual(pruneRes.prunedLeagueMembers, 2);
+
+    const remainingCodes = sheets
+      .get('Private_Leagues')
+      ._rows.slice(1)
+      .map((r) => r[0]);
+    assert.deepStrictEqual(remainingCodes, ['ACTV01', 'STAL02']);
+
+    // STAL02's Last Active At must have been backfilled to Day 89 by the pre-prune backstop
+    const stal02Row = sheets.get('Private_Leagues')._rows.find((r) => r[0] === 'STAL02');
+    assert.ok(stal02Row, 'Expected STAL02 to survive pruning');
+    assert.strictEqual(
+      String(stal02Row[4]).slice(0, 10),
+      day89Date,
+      'Pre-prune backstop must update Last Active At on rescued league'
+    );
+  });
+
+  await test('GAS Private Leagues: Joined At takes nickname precedence over older daily entries, and newer scores override later', () => {
+    const { ctx, post, get, sheets } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    const nowMs = Date.now();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const t0Iso = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+    const t1Iso = new Date(nowMs - 1 * 3600 * 1000).toISOString();
+    const t2Iso = new Date(nowMs + 1 * 3600 * 1000).toISOString();
+
+    // Seed earlier T0 score under OldNick for both creator and joiner
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_create',
+      'OldNick',
+      'top_transfers',
+      8,
+      10,
+      80,
+      t0Iso,
+    ]);
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_rejoin',
+      'OldNick',
+      'top_scorers',
+      7,
+      10,
+      70,
+      t0Iso,
+    ]);
+
+    // 1. Creator creates league at T0 + 1h (now) as NewNick -> NewNick must win over T0 OldNick
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_nick_create',
+      nickname: 'NewNick',
+      leagueName: 'Nick Precedence FC',
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    const snapCreate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_create',
+    });
+    assert.strictEqual(snapCreate.status, 'success');
+    assert.strictEqual(snapCreate.entries[0].nickname, 'NewNick');
+    assert.strictEqual(snapCreate.entries[0].totalPoints, 80);
+    assert.strictEqual(snapCreate.me.nickname, 'NewNick');
+
+    // 2. Active member joins as OldNick earlier, then rejoins as NewNick -> Joined At updates & NewNick wins
+    const mSheet = sheets.get('Private_League_Members');
+    mSheet.appendRow([code, 'p_nick_rejoin', 'OldNick', t1Iso, 'active']);
+    const rejoinRes = post({
+      type: 'join_private_league',
+      participantId: 'p_nick_rejoin',
+      nickname: 'NewNick',
+      leagueCode: code,
+    });
+    assert.strictEqual(rejoinRes.status, 'success');
+    assert.strictEqual(rejoinRes.alreadyMember, true);
+
+    const rejoinMemberRow = mSheet._rows.find((r) => r[1] === 'p_nick_rejoin');
+    assert.strictEqual(rejoinMemberRow[2], 'NewNick');
+    assert.ok(
+      Date.parse(String(rejoinMemberRow[3])) > Date.parse(t1Iso),
+      'Rejoining with a new nickname must update Joined At (column 4)'
+    );
+
+    const snapRejoin = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_rejoin',
+    });
+    assert.strictEqual(snapRejoin.status, 'success');
+    const rejoinEntry = snapRejoin.entries.find((e) => e.isMe);
+    assert.ok(rejoinEntry, 'Expected rejoining member entry');
+    assert.strictEqual(rejoinEntry.nickname, 'NewNick');
+    assert.strictEqual(rejoinEntry.totalPoints, 70);
+    assert.strictEqual(snapRejoin.me.nickname, 'NewNick');
+
+    // 3. Submitting a newer score at T0 + 2h as LaterNick overrides NewNick
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_create',
+      'LaterNick',
+      'top_scorers',
+      9,
+      10,
+      90,
+      t2Iso,
+    ]);
+    ctx.invalidatePrivateLeagueCache_(code, todayUtc);
+
+    const snapLater = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_create',
+    });
+    assert.strictEqual(snapLater.status, 'success');
+    assert.strictEqual(snapLater.entries[0].nickname, 'LaterNick');
+    assert.strictEqual(snapLater.entries[0].totalPoints, 170);
+    assert.strictEqual(snapLater.me.nickname, 'LaterNick');
+  });
+
+  await test('Client Private Leagues: create & join await syncOptedInDailyScores before loading standings and tolerate sync failures', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    async function runOnboardingFlow(mode, { failSync = false } = {}) {
+      const { ctx, document, localStorage } = createMiniDom('en');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      localStorage.setItem(
+        'footy_v2_top_transfers',
+        JSON.stringify({
+          played: 1,
+          won: 1,
+          streak: 1,
+          maxStreak: 1,
+          lastPlayedDate: today,
+          lastPuzzleNum: 100,
+          history: { 100: { date: today, won: true, outcome: 'win', score: 9, maxScore: 10 } },
+        })
+      );
+
+      let syncedPoints = 0;
+      const callOrder = [];
+      let resolveStandingsFetch = null;
+      const standingsFetched = new Promise((resolve) => {
+        resolveStandingsFetch = resolve;
+      });
+
+      const fetchImpl = async (url, init) => {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body);
+          if (body.type === 'create_private_league') {
+            callOrder.push('create_private_league');
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                nickname: body.nickname,
+                league: { code: 'SYNC01', name: body.leagueName, memberCount: 1 },
+              }),
+            };
+          }
+          if (body.type === 'join_private_league') {
+            callOrder.push('join_private_league');
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                alreadyMember: false,
+                nickname: body.nickname,
+                league: { code: 'SYNC02', name: 'Joined Crew', memberCount: 2 },
+              }),
+            };
+          }
+          if (body.type === 'submit_daily_leaderboard_score') {
+            callOrder.push('submit_start');
+            await new Promise((r) => setTimeout(r, 25));
+            if (failSync) {
+              callOrder.push('submit_error');
+              throw new Error('Simulated offline failure');
+            }
+            syncedPoints = 90;
+            callOrder.push('submit_done');
+            return {
+              ok: true,
+              json: async () => ({ status: 'success', nickname: body.nickname, upserted: 1 }),
+            };
+          }
+        }
+        if (String(url).includes('leagueCode=SYNC0')) {
+          callOrder.push(`get_standings:pts=${syncedPoints}`);
+          const resp = {
+            status: 'success',
+            period: 'daily',
+            maxGames: 12,
+            totalPlayers: 1,
+            league: {
+              code: mode === 'create' ? 'SYNC01' : 'SYNC02',
+              name: mode === 'create' ? 'Sunday 5-a-Side' : 'Joined Crew',
+              memberCount: 1,
+            },
+            entries: [
+              {
+                rank: 1,
+                nickname: 'Alex',
+                gamesCompleted: syncedPoints > 0 ? 1 : 0,
+                totalPoints: syncedPoints,
+                isMe: true,
+              },
+            ],
+            me: {
+              rank: 1,
+              nickname: 'Alex',
+              gamesCompleted: syncedPoints > 0 ? 1 : 0,
+              totalPoints: syncedPoints,
+            },
+          };
+          resolveStandingsFetch(resp);
+          return { ok: true, json: async () => resp };
+        }
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', period: 'daily', entries: [], totalPlayers: 0 }),
+        };
+      };
+
+      const modal = ui.openDailyLeaderboardModal({ lang: 'en', fetchImpl });
+      const form = document.createElement('form');
+      form.id = mode === 'create' ? 'fa-lb-create-league-form' : 'fa-lb-join-league-form';
+      if (mode === 'create') {
+        const nameInput = document.createElement('input');
+        nameInput.id = 'fa-lb-create-name';
+        nameInput.value = 'Sunday 5-a-Side';
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-create-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(nameInput);
+        form.appendChild(nickInput);
+      } else {
+        const codeInput = document.createElement('input');
+        codeInput.id = 'fa-lb-join-code';
+        codeInput.value = 'SYNC02';
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-join-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(codeInput);
+        form.appendChild(nickInput);
+      }
+      modal.appendChild(form);
+      modal.dispatchEvent({ type: 'submit', target: form, preventDefault: () => {} });
+
+      const firstStandings = await standingsFetched;
+      return { callOrder, firstStandings };
+    }
+
+    // 1. Create League awaits sync before fetching standings -> first render gets 90 pts
+    const createOk = await runOnboardingFlow('create');
+    assert.deepStrictEqual(createOk.callOrder, [
+      'create_private_league',
+      'submit_start',
+      'submit_done',
+      'get_standings:pts=90',
+    ]);
+    assert.strictEqual(createOk.firstStandings.me.totalPoints, 90);
+
+    // 2. Join League awaits sync before fetching standings -> first render gets 90 pts
+    const joinOk = await runOnboardingFlow('join');
+    assert.deepStrictEqual(joinOk.callOrder, [
+      'join_private_league',
+      'submit_start',
+      'submit_done',
+      'get_standings:pts=90',
+    ]);
+    assert.strictEqual(joinOk.firstStandings.me.totalPoints, 90);
+
+    // 3. Offline sync failure must not block transitioning to standings
+    const createOffline = await runOnboardingFlow('create', { failSync: true });
+    assert.deepStrictEqual(createOffline.callOrder, [
+      'create_private_league',
+      'submit_start',
+      'submit_error',
+      'get_standings:pts=0',
+    ]);
+    assert.strictEqual(createOffline.firstStandings.status, 'success');
+  });
+
   await test('Client Private Leagues: create, join, leave, scope persistence, ?league=CODE deep link, and EN/ES markup', async () => {
     assert.ok(INDEX_HTML.includes('id="fa-lb-scope-bar"'));
     assert.ok(INDEX_HTML.includes('+ League'));
@@ -2790,6 +3586,115 @@ async function run() {
       0,
       'Active FootyPassAndPlay.isActive() must suppress post-game leaderboard card even when opts.isPassAndPlay is unset'
     );
+  });
+
+  await test('Client: showResultModal renders post-game leaderboard card inline without calling renderPostGameLeaderboardCard on open or sync on restore', () => {
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const { ctx, document, localStorage, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.pathname = '/games/passport_fc.html';
+    ctx.location.href = 'https://playmaker.best/games/passport_fc.html';
+    ctx.PUZZLE_NUMBER = 100;
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({}) });
+    const modalEl = document.createElement('div');
+    modalEl.id = 'result-modal';
+    modalEl.classList.add('hidden');
+    elMap['result-modal'] = modalEl;
+    const panel = document.createElement('div');
+    panel.className = 'fa-modal-card';
+    ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach((id) => {
+      const child = document.createElement('div');
+      child.id = id;
+      elMap[id] = child;
+      panel.appendChild(child);
+    });
+    modalEl.appendChild(panel);
+    document.body.appendChild(modalEl);
+
+    vm.runInContext(FOOTY_UI_CODE, ctx, { filename: 'games/footy-ui.js' });
+
+    let renderCalls = 0;
+    let syncCalls = 0;
+    ctx.FootyUI.renderPostGameLeaderboardCard = () => {
+      renderCalls += 1;
+      return Promise.resolve({ status: 'success' });
+    };
+    ctx.FootyUI.syncOptedInDailyScores = () => {
+      syncCalls += 1;
+      return Promise.resolve({ status: 'success' });
+    };
+
+    const modal = new ctx.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    // 1. Non-opted-in open renders inline form synchronously without calling renderPostGameLeaderboardCard
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: false,
+    });
+    const lbEl = modalEl.querySelector('#fa-modal-daily-lb');
+    assert.ok(lbEl, 'Expected #fa-modal-daily-lb to be rendered synchronously');
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card');
+    assert.ok(lbEl.innerHTML.includes('JOIN DAILY LEADERBOARD'));
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Non-opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(syncCalls, 0, 'Non-opted-in open must not invoke syncOptedInDailyScores');
+
+    // 2. Opted-in restore renders .is-synced banner synchronously with zero leaderboard proxy calls
+    localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: true,
+    });
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
+    assert.ok(lbEl.innerHTML.includes('Synced to Daily Leaderboard as PitchGeneral'));
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Restored opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(
+      syncCalls,
+      0,
+      'Restored opted-in open must not invoke syncOptedInDailyScores'
+    );
+
+    // 3. Opted-in fresh completion renders .is-synced banner synchronously and triggers syncOptedInDailyScores
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: false,
+    });
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Fresh opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(syncCalls, 1, 'Fresh opted-in open must invoke syncOptedInDailyScores once');
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

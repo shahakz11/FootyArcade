@@ -1231,7 +1231,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.ok(
       injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
         injectedStyle.textContent.includes('var(--fa-strip-shadow)') &&
-        injectedStyle.textContent.includes('var(--fa-stats-bar-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-stats-bar-bg') &&
         injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
         injectedStyle.textContent.includes('var(--fa-text-strong)') &&
         injectedStyle.textContent.includes('var(--fa-text-muted)') &&

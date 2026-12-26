@@ -260,43 +260,40 @@ class TestThisAndThatSinglePassRender(unittest.TestCase):
 
 
 class TestUploadDailyShortsPassesLangToThisAndThat(unittest.IsolatedAsyncioTestCase):
-    async def test_upload_daily_shorts_forwards_lang_en_and_es(self):
-        for target_lang in ("en", "es"):
-            with self.subTest(lang=target_lang):
-                captured = {}
+    async def test_upload_daily_shorts_renders_english_only(self):
+        captured = {}
 
-                async def _fake_render_video(game_day, output_mp4, lang="en"):
-                    captured["game_day"] = game_day
-                    captured["output_mp4"] = output_mp4
-                    captured["lang"] = lang
-                    os.makedirs(os.path.dirname(output_mp4), exist_ok=True)
-                    with open(output_mp4, "wb") as f:
-                        f.write(b"mock")
-                    return output_mp4
+        async def _fake_render_video(game_day, output_mp4, lang="en"):
+            captured["game_day"] = game_day
+            captured["output_mp4"] = output_mp4
+            captured["lang"] = lang
+            os.makedirs(os.path.dirname(output_mp4), exist_ok=True)
+            with open(output_mp4, "wb") as f:
+                f.write(b"mock")
+            return output_mp4
 
-                with (
-                    patch(
-                        "render_this_and_that_final_video.render_video",
-                        new=AsyncMock(side_effect=_fake_render_video),
-                    ),
-                    patch.object(uds, "ensure_server_running", return_value=None),
-                    patch.object(uds, "is_youtube_already_uploaded", return_value=False),
-                    patch.object(uds, "is_ig_already_posted", return_value=False),
-                ):
-                    await uds.process_all_games(
-                        mode="this_and_that",
-                        selected_game="this_and_that",
-                        date="2026-12-20",
-                        lang=target_lang,
-                        dry_run=True,
-                        no_youtube=True,
-                        no_instagram=True,
-                        no_tiktok=True,
-                    )
+        with (
+            patch(
+                "render_this_and_that_final_video.render_video",
+                new=AsyncMock(side_effect=_fake_render_video),
+            ),
+            patch.object(uds, "ensure_server_running", return_value=None),
+            patch.object(uds, "is_youtube_already_uploaded", return_value=False),
+            patch.object(uds, "is_ig_already_posted", return_value=False),
+        ):
+            await uds.process_all_games(
+                mode="this_and_that",
+                selected_game="this_and_that",
+                date="2026-12-20",
+                dry_run=True,
+                no_youtube=True,
+                no_instagram=True,
+                no_tiktok=True,
+            )
 
-                self.assertEqual(captured.get("lang"), target_lang)
-                if captured.get("output_mp4") and os.path.exists(captured["output_mp4"]):
-                    os.remove(captured["output_mp4"])
+        self.assertEqual(captured.get("lang"), "en")
+        if captured.get("output_mp4") and os.path.exists(captured["output_mp4"]):
+            os.remove(captured["output_mp4"])
 
 
 if __name__ == "__main__":

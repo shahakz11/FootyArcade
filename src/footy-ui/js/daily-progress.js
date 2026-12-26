@@ -171,7 +171,7 @@ export const FootyDailyProgress = (() => {
         id: game.id,
         title: getLocalizedGameTitle(game, lang),
         icon: game.icon || 'sports_soccer',
-        color: game.color || game.accentHex || '#39ff14',
+        color: game.color || game.accentHex || '#059669',
         file: extractGameFile(game),
         url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
         status,

@@ -657,6 +657,7 @@
       rarity_badge_rarest_live_sr: 'Rarest pick, {weight}% of players',
       rarity_badge_missed_sr: 'Missed slot penalty {weight}',
       rarity_breakdown_region: 'Per-pick rarity breakdown',
+      rarity_breakdown_toggle: 'View pick breakdown',
       rarity_breakdown_caption:
         'Per-pick rarity comparison against most popular and rarest possible answers',
       rarity_col_pick: 'Your Pick',
@@ -1321,6 +1322,7 @@
       rarity_badge_rarest_live_sr: 'Elección más rara, {weight}% de los jugadores',
       rarity_badge_missed_sr: 'Penalización por casilla fallada {weight}',
       rarity_breakdown_region: 'Desglose de rareza por elección',
+      rarity_breakdown_toggle: 'Ver desglose de elecciones',
       rarity_breakdown_caption:
         'Comparación de rareza por elección frente a las respuestas más populares y más raras posibles',
       rarity_col_pick: 'Tu Elección',

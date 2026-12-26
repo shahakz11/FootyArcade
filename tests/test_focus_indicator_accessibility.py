@@ -81,6 +81,11 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         for path in (FOOTY_UI_CSS, FOOTY_UI_DEFERRED_CSS):
             with open(path, encoding="utf-8") as f:
                 css_parts.append(f.read())
+        css_dir = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css")
+        for fn in sorted(os.listdir(css_dir)):
+            if fn.endswith(".css"):
+                with open(os.path.join(css_dir, fn), encoding="utf-8") as f:
+                    css_parts.append(f.read())
         cls.css = "\n".join(css_parts)
 
     def test_root_declares_dark_color_scheme(self):
@@ -471,10 +476,10 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         thread.start()
 
         modes = (
-            ("dark", "default", (8, 11, 18), (255, 255, 255)),
-            ("dark", "high", (8, 11, 18), (255, 255, 255)),
-            ("light", "default", (246, 247, 249), (15, 23, 42)),
-            ("light", "high", (246, 247, 249), (15, 23, 42)),
+            ("dark", "default", (15, 23, 42), (248, 250, 252)),
+            ("dark", "high", (15, 23, 42), (248, 250, 252)),
+            ("light", "default", (248, 250, 252), (15, 23, 42)),
+            ("light", "high", (248, 250, 252), (15, 23, 42)),
         )
 
         try:

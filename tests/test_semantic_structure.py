@@ -21,6 +21,7 @@ Validates that:
 """
 
 from html.parser import HTMLParser
+import json
 import os
 import re
 import unittest
@@ -89,6 +90,8 @@ class SemanticHTMLInspector(HTMLParser):
         self.ids = {}
         self.headings = []
         self.tables = []
+        self.articles_in_main = 0
+        self.articles_outside_main = 0
         self._current_heading = None
         self._current_table = None
         self._active_id_stack = []
@@ -117,6 +120,11 @@ class SemanticHTMLInspector(HTMLParser):
 
         if tag_l in ("header", "main", "footer", "nav"):
             self.landmarks.add(tag_l)
+        if tag_l == "article":
+            if any(t == "main" for t, _ in self._stack):
+                self.articles_in_main += 1
+            else:
+                self.articles_outside_main += 1
         role = attrs.get("role", "").lower()
         if role:
             self.landmarks.add(f"role={role}")
@@ -266,6 +274,32 @@ class TestSemanticStructure(unittest.TestCase):
                         prev["level"] + 1,
                         f"{rel_path} skips heading level: {prev['tag']} ({prev['text']}) -> {curr['tag']} ({curr['text']})",
                     )
+
+    def test_core_game_pages_wrap_geo_article_inside_main(self):
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
+            live_game_ids = [g["id"] for g in json.load(f)]
+        targets = []
+        for gid in live_game_ids:
+            targets.extend(
+                [
+                    f"templates/{gid}_template.html",
+                    f"games/{gid}.html",
+                    f"es/games/{gid}.html",
+                ]
+            )
+        for rel_path in targets:
+            with self.subTest(page=rel_path):
+                info = inspect_file(rel_path)
+                self.assertGreaterEqual(
+                    info.articles_in_main,
+                    1,
+                    f"{rel_path} must wrap its static GEO <article> inside <main>",
+                )
+                self.assertEqual(
+                    info.articles_outside_main,
+                    0,
+                    f"{rel_path} must not place <article> outside <main>",
+                )
 
     def test_this_and_that_all_headings_no_skips(self):
         targets = [

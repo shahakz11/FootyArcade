@@ -5,6 +5,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, UTC
@@ -371,7 +372,7 @@ def collect_social_media_performance() -> dict:
 
 
 def _extract_low_ctr_pages(
-    page_rows: list[dict], min_impressions: int = 100, max_ctr: float = 0.03
+    page_rows: list[dict], min_impressions: int = 20, max_ctr: float = 0.05
 ) -> list[dict]:
     """Identify high-impression, low-CTR pages as direct SEO/UX optimization candidates."""
     candidates = [
@@ -393,15 +394,16 @@ def _normalize_ga4_property_id(raw_property_id: str | None) -> str:
     return f"properties/{cleaned}" if cleaned.isdigit() else ""
 
 
+GA4_SHARE_EVENTS: frozenset[str] = frozenset(
+    {"share", "daily_scorecard_share", "open_challenge_shared"}
+)
+
+
 def _compute_ga4_funnel_rates(event_counts: dict[str, int], sessions: int) -> dict:
     """Compute Playmaker gameplay funnel ratios from GA4 event totals."""
     game_starts = int(event_counts.get("game_start", 0) or 0)
     game_ends = int(event_counts.get("game_end", 0) or 0)
-    shares = sum(
-        int(count or 0)
-        for name, count in event_counts.items()
-        if name == "share" or "share" in name
-    )
+    shares = sum(int(event_counts.get(name, 0) or 0) for name in GA4_SHARE_EVENTS)
     starts_per_session = round(game_starts / sessions, 4) if sessions > 0 else 0.0
     return {
         "game_starts": game_starts,
@@ -433,6 +435,29 @@ def _compute_ga4_returning_metrics(rows: list[dict]) -> dict:
         "new_users": new_users,
         "returning_users": returning_users,
         "returning_user_rate": returning_rate,
+    }
+
+
+def _extract_first_metric_int(report_resp: dict) -> int:
+    """Extract the first integer metric value from a GA4 runReport response."""
+    rows = report_resp.get("rows", []) if isinstance(report_resp, dict) else []
+    if not rows:
+        return 0
+    metric_values = rows[0].get("metricValues", [])
+    return int(float(metric_values[0]["value"])) if metric_values else 0
+
+
+def _compute_organic_funnel(
+    organic_landing_sessions: int, organic_sessions_with_guess: int
+) -> dict:
+    """Compute Organic Search landing-to-first-guess conversion metrics."""
+    landing = max(0, int(organic_landing_sessions or 0))
+    with_guess = max(0, int(organic_sessions_with_guess or 0))
+    rate = round(with_guess / landing, 4) if landing > 0 else 0.0
+    return {
+        "organic_landing_sessions": landing,
+        "organic_sessions_with_guess": with_guess,
+        "organic_landing_to_first_guess_rate": rate,
     }
 
 
@@ -478,7 +503,7 @@ def _collect_ga4_window(
             "dimensions": [{"name": "eventName"}],
             "metrics": [{"name": "eventCount"}, {"name": "activeUsers"}],
             "orderBys": [{"metric": {"metricName": "eventCount"}, "desc": True}],
-            "limit": 25,
+            "limit": 100,
         },
     ).execute()
     top_events = []
@@ -487,7 +512,8 @@ def _collect_ga4_window(
         name = row["dimensionValues"][0]["value"]
         count = int(float(row["metricValues"][0]["value"]))
         users = int(float(row["metricValues"][1]["value"]))
-        top_events.append({"event": name, "count": count, "users": users})
+        if len(top_events) < 25:
+            top_events.append({"event": name, "count": count, "users": users})
         event_counts[name] = count
 
     top_pages = []
@@ -530,6 +556,50 @@ def _collect_ga4_window(
         ).execute()
         retention = _compute_ga4_returning_metrics(retention_resp.get("rows", []))
 
+    organic_channel_filter = {
+        "filter": {
+            "fieldName": "sessionDefaultChannelGroup",
+            "stringFilter": {
+                "matchType": "EXACT",
+                "value": "Organic Search",
+            },
+        }
+    }
+    organic_sessions_resp = properties_api.runReport(
+        property=property_resource,
+        body={
+            "dateRanges": date_ranges,
+            "metrics": [{"name": "sessions"}],
+            "dimensionFilter": organic_channel_filter,
+        },
+    ).execute()
+    organic_guess_resp = properties_api.runReport(
+        property=property_resource,
+        body={
+            "dateRanges": date_ranges,
+            "metrics": [{"name": "sessions"}],
+            "dimensionFilter": {
+                "andGroup": {
+                    "expressions": [
+                        organic_channel_filter,
+                        {
+                            "filter": {
+                                "fieldName": "eventName",
+                                "inListFilter": {
+                                    "values": ["game_start", "guess"],
+                                },
+                            }
+                        },
+                    ]
+                }
+            },
+        },
+    ).execute()
+    organic_funnel = _compute_organic_funnel(
+        _extract_first_metric_int(organic_sessions_resp),
+        _extract_first_metric_int(organic_guess_resp),
+    )
+
     funnel = _compute_ga4_funnel_rates(event_counts, sessions)
     return {
         "period": f"{start_date_iso} to {end_date_iso}",
@@ -542,6 +612,7 @@ def _collect_ga4_window(
             "total_events": total_events,
         },
         "funnel": funnel,
+        "organic_funnel": organic_funnel,
         "retention": retention,
         "top_events": top_events,
         "top_pages": top_pages,
@@ -549,10 +620,44 @@ def _collect_ga4_window(
 
 
 def _format_ga4_error(exc: Exception) -> str:
-    """Format GA4 API errors with actionable IAM guidance on HTTP 403 permission failures."""
+    """Format GA4 API errors with actionable enablement or IAM guidance on HTTP 403 failures."""
     status = getattr(getattr(exc, "resp", None), "status", None)
     msg = str(exc)
-    if status == 403 or "403" in msg or "PERMISSION_DENIED" in msg.upper():
+    msg_upper = msg.upper()
+    is_service_disabled = "SERVICE_DISABLED" in msg_upper or (
+        ("ANALYTICSDATA.GOOGLEAPIS.COM" in msg_upper or "GOOGLE ANALYTICS DATA API" in msg_upper)
+        and ("DISABLED" in msg_upper or "HAS NOT BEEN USED IN PROJECT" in msg_upper)
+    )
+    if is_service_disabled:
+        url_match = re.search(
+            r"https://console\.(?:developers|cloud)\.google\.com/apis/(?:api|library)/"
+            r"analyticsdata\.googleapis\.com[^\s'\"\)\]},>]*",
+            msg,
+        )
+        if url_match:
+            enable_url = url_match.group(0).rstrip(".,;")
+        else:
+            proj_match = re.search(
+                r"(?:projects/|project[\s=]+|containerInfo['\"]?\s*:\s*['\"]?)(\d+)",
+                msg,
+                flags=re.IGNORECASE,
+            )
+            if proj_match:
+                enable_url = (
+                    "https://console.developers.google.com/apis/api/"
+                    f"analyticsdata.googleapis.com/overview?project={proj_match.group(1)}"
+                )
+            else:
+                enable_url = (
+                    "https://console.developers.google.com/apis/api/"
+                    "analyticsdata.googleapis.com/overview"
+                )
+        return (
+            "GA4 Data API is disabled (HTTP 403 SERVICE_DISABLED): enable "
+            f"analyticsdata.googleapis.com in Google Cloud Console at {enable_url} "
+            f"and retry. Details: {msg}"
+        )
+    if status == 403 or "403" in msg or "PERMISSION_DENIED" in msg_upper:
         return (
             "GA4 Data API permission denied (HTTP 403): grant Viewer access on the GA4 property "
             f"to the service account. Details: {msg}"
@@ -568,12 +673,16 @@ def _collect_ga4_report(
     analytics_service=None,
     *,
     start_date_7d_iso: str | None = None,
+    configured_via_env: bool | None = None,
 ) -> dict:
     """Fetch GA4 overview, top events, funnel ratios, retention, and top pages via GA4 Data API v1beta."""
     property_resource = _normalize_ga4_property_id(raw_property_id)
+    is_configured_via_env = (
+        bool(configured_via_env) if configured_via_env is not None else bool(property_resource)
+    )
     summary = {
         "available": False,
-        "configured_via_env": bool(property_resource),
+        "configured_via_env": is_configured_via_env,
         "property_id": property_resource.split("/", 1)[1] if property_resource else "unset",
     }
     if not property_resource:
@@ -619,6 +728,7 @@ def _collect_ga4_report(
                 "period": w28["period"],
                 "overview": w28["overview"],
                 "funnel": w28["funnel"],
+                "organic_funnel": w28["organic_funnel"],
                 "top_events": w28["top_events"],
                 "top_pages": w28["top_pages"],
             }
@@ -640,6 +750,11 @@ def _collect_ga4_report(
                     "returning_users": 0,
                     "returning_user_rate": 0.0,
                 }
+                org = w["organic_funnel"] or {
+                    "organic_landing_sessions": 0,
+                    "organic_sessions_with_guess": 0,
+                    "organic_landing_to_first_guess_rate": 0.0,
+                }
                 return {
                     "period": w["period"],
                     "sessions": w["overview"]["sessions"],
@@ -650,6 +765,12 @@ def _collect_ga4_report(
                     "new_users": ret["new_users"],
                     "returning_users": ret["returning_users"],
                     "returning_user_rate": ret["returning_user_rate"],
+                    "organic_landing_sessions": org["organic_landing_sessions"],
+                    "organic_sessions_with_guess": org["organic_sessions_with_guess"],
+                    "organic_landing_to_first_guess_rate": org[
+                        "organic_landing_to_first_guess_rate"
+                    ],
+                    "organic_funnel": org,
                 }
 
             summary["retention"] = w28["retention"]
@@ -718,12 +839,12 @@ def collect_gsc_and_ga4_performance() -> dict:
                         "startDate": start_date.isoformat(),
                         "endDate": end_date.isoformat(),
                         "dimensions": ["page"],
-                        "rowLimit": 25,
+                        "rowLimit": 250,
                     },
                 )
                 .execute()
             )
-            top_pages = [
+            all_pages = [
                 {
                     "page": r["keys"][0],
                     "clicks": r.get("clicks", 0),
@@ -733,11 +854,105 @@ def collect_gsc_and_ga4_performance() -> dict:
                 }
                 for r in page_resp.get("rows", [])
             ]
+            top_pages = all_pages[:25]
+
+            totals_resp = (
+                service.searchanalytics()
+                .query(
+                    siteUrl=site_url,
+                    body={
+                        "startDate": start_date.isoformat(),
+                        "endDate": end_date.isoformat(),
+                        "dimensions": [],
+                    },
+                )
+                .execute()
+            )
+            totals_rows = totals_resp.get("rows", [])
+            totals_row = totals_rows[0] if totals_rows else {}
+            sitewide_totals = {
+                "clicks": totals_row.get("clicks", 0),
+                "impressions": totals_row.get("impressions", 0),
+                "ctr": round(totals_row.get("ctr", 0), 4),
+                "position": round(totals_row.get("position", 0), 2),
+            }
+
+            page_query_resp = (
+                service.searchanalytics()
+                .query(
+                    siteUrl=site_url,
+                    body={
+                        "startDate": start_date.isoformat(),
+                        "endDate": end_date.isoformat(),
+                        "dimensions": ["page", "query"],
+                        "rowLimit": 100,
+                    },
+                )
+                .execute()
+            )
+            page_query_pairs = [
+                {
+                    "page": r["keys"][0],
+                    "query": r["keys"][1],
+                    "clicks": r.get("clicks", 0),
+                    "impressions": r.get("impressions", 0),
+                    "ctr": round(r.get("ctr", 0), 4),
+                    "position": round(r.get("position", 0), 2),
+                }
+                for r in page_query_resp.get("rows", [])
+                if len(r.get("keys", [])) >= 2
+            ]
+            paired_pages = {pair["page"] for pair in page_query_pairs}
+            for top_page in top_pages:
+                page_url = top_page.get("page", "")
+                if (
+                    page_url.rstrip("/").endswith("/es")
+                    and top_page.get("impressions", 0) > 0
+                    and page_url not in paired_pages
+                ):
+                    es_pair_resp = (
+                        service.searchanalytics()
+                        .query(
+                            siteUrl=site_url,
+                            body={
+                                "startDate": start_date.isoformat(),
+                                "endDate": end_date.isoformat(),
+                                "dimensions": ["page", "query"],
+                                "dimensionFilterGroups": [
+                                    {
+                                        "filters": [
+                                            {
+                                                "dimension": "page",
+                                                "operator": "equals",
+                                                "expression": page_url,
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "rowLimit": 25,
+                            },
+                        )
+                        .execute()
+                    )
+                    for r in es_pair_resp.get("rows", []):
+                        if len(r.get("keys", [])) >= 2:
+                            page_query_pairs.append(
+                                {
+                                    "page": r["keys"][0],
+                                    "query": r["keys"][1],
+                                    "clicks": r.get("clicks", 0),
+                                    "impressions": r.get("impressions", 0),
+                                    "ctr": round(r.get("ctr", 0), 4),
+                                    "position": round(r.get("position", 0), 2),
+                                }
+                            )
+                    paired_pages.add(page_url)
 
             gsc_summary = {
                 "available": True,
                 "site_url": site_url,
                 "period": f"{start_date.isoformat()} to {end_date.isoformat()}",
+                "sitewide_totals": sitewide_totals,
                 "top_queries_clicks": total_clicks,
                 "top_queries_impressions": total_impressions,
                 "top_queries": [
@@ -751,25 +966,28 @@ def collect_gsc_and_ga4_performance() -> dict:
                     for r in rows
                 ],
                 "top_pages": top_pages,
-                "high_impression_low_ctr_pages": _extract_low_ctr_pages(top_pages),
+                "page_query_pairs": page_query_pairs,
+                "high_impression_low_ctr_pages": _extract_low_ctr_pages(all_pages),
             }
         except Exception as e:
             gsc_summary["error"] = str(e)
 
+    env_property_id = (os.getenv("GA4_PROPERTY_ID") or "").strip()
     ga4_summary = _collect_ga4_report(
         sa_path=sa_path,
-        raw_property_id=os.getenv("GA4_PROPERTY_ID", DEFAULT_GA4_PROPERTY_ID),
+        raw_property_id=env_property_id or DEFAULT_GA4_PROPERTY_ID,
         start_date_iso=start_date.isoformat(),
         end_date_iso=end_date.isoformat(),
         start_date_7d_iso=start_date_7d.isoformat(),
+        configured_via_env=bool(env_property_id),
     )
 
     return {
         "dataSource": "football-gsc-ga4-performance",
         "description": (
-            "Google Search Console 28-day search analytics (top queries, top pages, "
-            "high-impression low-CTR opportunities) and GA4 7-day and 28-day traffic, "
-            "session depth, retention, funnel, and event metrics."
+            "Google Search Console 28-day search analytics (sitewide totals, top queries, "
+            "top pages, page-query pairs, high-impression low-CTR opportunities) and GA4 "
+            "7-day and 28-day traffic, session depth, retention, organic funnel, and event metrics."
         ),
         "annotations": {"project": "football", "stream": "gsc_ga4_performance"},
         "data": {

@@ -1,4 +1,8 @@
 // VAR (Video Assistant Referee) Review System & Wrong Guess Badge Renderer
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/notifications-modal.css';
+import '../css/var.css';
 import { $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, faIconSvg } from './core.js';
 import { fetchGiphyGif, ICON_ROTATE_RIGHT } from './lazy-utils.js';
 
@@ -447,6 +451,9 @@ export function startVarReview(opts) {
   }
 
   const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+  if (payload.step_number !== undefined) {
+    baseTrack.step = payload.step_number;
+  }
   let hasTrackedVarDecision = false;
   trackEvent('var_appeal', {
     ...baseTrack,

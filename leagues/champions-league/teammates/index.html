@@ -53,16 +53,16 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=76" />
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=76" />
-<link rel="modulepreload" href="../../../games/chunks/chunk-OUSTPNOI.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-VF5EYI7S.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=76"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=78" />
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=78" />
+<link rel="modulepreload" href="../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=78"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=76"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=76",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=57e1e8412086",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=57e1e8412086",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -232,7 +232,7 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
           "name": "Why does Champions League Teammates give Unlimited (10 rounds)?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Ten partners per board are ranked by verified shared outings across continental giants across top-five leagues, so you can hunt deep cuts like Mateo Kovacic without sudden elimination."
+            "text": "Ten partners per board are ranked by verified shared outings across continental giants across top-five leagues, so you can hunt deep cuts like Arthur Melo without sudden elimination."
           }
         },
         {
@@ -395,7 +395,7 @@ class="w-full h-full object-cover object-top" />
 <div id="teammate-img-fallback"
 class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
 <span class="material-symbols-outlined text-2xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
-<span class="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Portrait Unavailable</span>
+<span class="sr-only sm:not-sr-only text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Portrait Unavailable</span>
 </div>
 </div>
 <p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">
@@ -552,16 +552,16 @@ SUMMARY
                                 <td class="py-2 pr-3 text-on-surface-variant">Eden Hazard (16), Ángel Di María (38), Sergio Ramos (29)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mateo Kovacic</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€45.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (72), Marco Asensio (56), Omar Marmoush (22)</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Arthur Melo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (60), Roberto Firmino (1), Thiago Alcántara (1)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mateo Kovacic</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€45.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (72), Marco Asensio (56), Omar Marmoush (22)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Pierre-Emerick Aubameyang</td>
@@ -582,10 +582,28 @@ SUMMARY
                                 <td class="py-2 pr-3 text-on-surface-variant">Lamine Yamal (41), Enzo Fernández (29), João Cancelo (38)</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Miralem Pjanić</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia and Herzegovina · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (24), Marquinhos (20), Alessio Romagnoli (13)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kepa Arrizabalaga</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Goalkeeper</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (13), Kai Havertz (62), Pierre-Emerick Aubameyang (19)</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">İlkay Gündoğan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Germany · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€50.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (86), Mauro Icardi (29), Pierre-Emerick Aubameyang (71)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Denis Zakaria</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Switzerland · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€45.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling (8), Arthur Melo (10), Adrien Rabiot (14)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mohamed Salah</td>
@@ -612,12 +630,6 @@ SUMMARY
                                 <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (239), Isco (89), José María Giménez (1)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Miralem Pjanić</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia and Herzegovina · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (24), Marquinhos (20), Alessio Romagnoli (13)</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Dean Huijsen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
@@ -634,18 +646,6 @@ SUMMARY
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi (27), Ryan Gravenberch (1), Andrés Iniesta (27)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kepa Arrizabalaga</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (13), Kai Havertz (62), Pierre-Emerick Aubameyang (19)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Brahim Díaz</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Morocco · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€45.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Vinicius Junior (132), Bernardo Silva (10), Gabriel Jesus (6)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -746,7 +746,7 @@ SUMMARY
                             <span>Why does Champions League Teammates give Unlimited (10 rounds)?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Ten partners per board are ranked by verified shared outings across continental giants across top-five leagues, so you can hunt deep cuts like Mateo Kovacic without sudden elimination.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Ten partners per board are ranked by verified shared outings across continental giants across top-five leagues, so you can hunt deep cuts like Arthur Melo without sudden elimination.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1187,10 +1187,10 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=76"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=76"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=76"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=76"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=78"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Player portraits and co-appearances sourced from Transfermarkt records.";
@@ -1209,7 +1209,7 @@ CLOSE
         
     </script>
 
-<script defer src="../../../games/footy-engine-kit.min.js?v=76"></script>
-<script defer src="../../../games/engines/teammates.min.js?v=76"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../games/engines/teammates.min.js?v=78"></script>
 </body>
 </html>

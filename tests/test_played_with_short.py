@@ -338,14 +338,27 @@ class TestPlayedWithSocialCopy(unittest.TestCase):
         self.assertIn("#20", copy["youtube_title"])
 
     def test_youtube_title_all_365_days_have_day_and_under_95_chars(self):
-        """Verifies YouTube titles for all 365 days contain #{day} and are strictly < 95 chars."""
+        """Verifies EN & ES YouTube titles for all 365 days contain #{day}, preserve compound surnames, and are < 95 chars."""
         if rps is None or not hasattr(rps, "load_played_with_puzzle"):
             self.skipTest("render_played_with_short not available")
         for day in range(1, 366):
             p = rps.load_played_with_puzzle(day=day)
-            title = rps.generate_youtube_title(p)
-            self.assertIn(f"#{day}", title, f"Day {day} title missing #{day}: {title}")
-            self.assertLess(len(title), 95, f"Day {day} title >= 95 chars ({len(title)}): {title}")
+            for lang in ("en", "es"):
+                title = rps.generate_youtube_title(p, lang=lang)
+                self.assertIn(f"#{day}", title, f"Day {day} ({lang}) title missing #{day}: {title}")
+                self.assertLess(
+                    len(title),
+                    95,
+                    f"Day {day} ({lang}) title >= 95 chars ({len(title)}): {title}",
+                )
+
+        # Spot-check compound-surname days (EN & ES)
+        day54 = rps.load_played_with_puzzle(day=54)
+        self.assertIn("de Gea", rps.generate_youtube_title(day54, lang="en"))
+        self.assertIn("de Gea", rps.generate_youtube_title(day54, lang="es"))
+        day304 = rps.load_played_with_puzzle(day=304)
+        self.assertIn("van de Beek", rps.generate_youtube_title(day304, lang="en"))
+        self.assertIn("van de Beek", rps.generate_youtube_title(day304, lang="es"))
 
 
 class TestPlayedWithAdaptiveTypography(unittest.TestCase):

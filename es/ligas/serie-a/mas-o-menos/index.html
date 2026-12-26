@@ -53,16 +53,16 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=76" />
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=76" />
-<link rel="modulepreload" href="../../../../games/chunks/chunk-OUSTPNOI.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-VF5EYI7S.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=76"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78" />
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78" />
+<link rel="modulepreload" href="../../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=76",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e808efe624f4",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e808efe624f4",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -73,6 +73,22 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 
         .mol-portrait-frame {
             background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-container-rgb, 241, 245, 249), 0.95) 75%);
+        }
+
+        :root:not([data-theme="dark"]) .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-low-rgb, 248, 250, 252), 0.96) 75%);
+        }
+
+        :root:not([data-theme="dark"]) #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-default, rgba(15, 23, 42, 0.16));
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 140, 45, 11), 0.16), rgba(var(--fa-surface-rgb, 255, 255, 255), 0.98) 75%);
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
         }
 
         .mol-card-slide {
@@ -184,7 +200,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
       },
       "image": "https://playmaker.best/assets/og/game-more_or_less-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -250,7 +266,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Qué métricas mide Más o Menos de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Las 30 cadenas de 10 rondas de el Calcio italiano comparan partidos, goles, asistencias y tarjetas de tablas del Calcio, Coppa Italia y torneos UEFA en Transfermarkt 2026, arrancando con Cesc Fàbregas (International Caps: 110) y Scott McTominay (Asistencias de Club: 17)."
+            "text": "Las 30 cadenas de 10 rondas de el Calcio italiano comparan partidos, goles, asistencias y tarjetas de tablas del Calcio, Coppa Italia y torneos UEFA en Transfermarkt 2026, arrancando con Giorgio Scalvini (Partidos Internacionales: 8) y Gianluigi Donnarumma (Asistencias de Club: 1)."
           }
         },
         {
@@ -258,7 +274,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Marcos Alonso ante Maicon (Overall Total Appearances: 630)— suma más o menos dentro de tus 5 Vidas."
+            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Emre Can ante Mirko Vucinic (Goles Totales: 172)— suma más o menos dentro de tus 5 Vidas."
           }
         },
         {
@@ -266,7 +282,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Por qué hay sorpresas en Más o Menos de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sigue los cruces directos entre Turín, Milán, Roma y Nápoles: las carreras completas en Juventus, Inter, AC Milan, Napoli y Roma (operaciones internas con obligación de compra en Italia) hacen que veteranos como Martin Baturina (Partidos de Club: 200) superen a fichajes recientes."
+            "text": "Sigue los cruces directos entre Turín, Milán, Roma y Nápoles: las carreras completas en Juventus, Inter, AC Milan, Napoli y Roma (operaciones internas con obligación de compra en Italia) hacen que veteranos como Christian Eriksen (Partidos Totales: 820) superen a fichajes recientes."
           }
         },
         {
@@ -546,124 +562,124 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Cesc Fàbregas</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 110</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Federico Dimarco (Goles de Club: 32)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Giorgio Scalvini</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 8</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hakan Çalhanoğlu (Goles Internacionales: 21)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Scott McTominay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Scotland · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 17</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Giovanni Di Lorenzo (International Caps: 50)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marcos Alonso</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 483</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Maicon (Overall Total Appearances: 630)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Martin Baturina</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 200</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Petar Sučić (Overall Total Appearances: 175)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manuel Locatelli</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 424</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Renato Sanches (Partidos de Club: 271)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ismaël Bennacer</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Algeria · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 12</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Justin Kluivert (Asistencias de Club: 39)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thierry Henry</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 123</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Teun Koopmeiners (Overall Total Goals: 82)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefano Sensi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Angeliño (Overall Total Goals: 22)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Luka Jović</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Serbia · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 110</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Rodrigo Bentancur (International Caps: 72)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Odilon Kossounou</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 25</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alberto Gilardino (International Goals: 19)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Artem Dovbyk</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ukraine · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 38</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Adrien Rabiot (Overall Total Goals: 69)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wesley</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Tijjani Reijnders (International Caps: 25)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gianluigi Donnarumma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Portero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 1</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Tammy Abraham (Goles Internacionales: 3)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Emre Can</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 28</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Fabián Ruiz (International Caps: 39)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 478</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Mirko Vucinic (Goles Totales: 172)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mattia Caldara</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 229</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Francesco Totti (Overall Total Goals: 316)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Christian Eriksen</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Dinamarca · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 820</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alisson (Partidos de Club: 496)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jakub Kiwior</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Polonia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 8</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Arthur Melo (Goles Totales: 14)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jorginho</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 55</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Assane Diao (Partidos Totales: 85)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ruslan Malinovskyi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 71</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Cesc Fàbregas (Goles de Club: 125)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nahuel Molina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 22</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Pierre Kalulu (Asistencias de Club: 11)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Boulaye Dia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Senegal · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 30</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Remo Freuler (Goles Internacionales: 11)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mario Balotelli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Internacionales: 14</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Manuel Locatelli (Partidos Internacionales: 32)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sokratis Papastathopoulos</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Grecia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 90</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Simone Verdi (Goles Totales: 59)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kalidou Koulibaly</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Senegal · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 25</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Daniele De Rossi (Goles Internacionales: 21)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Christopher Nkunku</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 68</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Beto (Goles de Club: 60)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Samuel Eto&#x27;o</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Cameroon · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 121</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jonathan David (Overall Total Goals: 194)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Camerún · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 754</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Mikkel Damsgaard (Partidos Totales: 305)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wojciech Szczesny</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Poland · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 667</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Leander Dendoncker (Partidos de Club: 427)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ivan Perišić</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Croacia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 149</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nemanja Vidic (Partidos Totales: 419)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">João Cancelo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 438</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dani Alves (Asistencias de Club: 188)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Joshua Zirkzee</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Internacionales: 1</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Taty Castellanos (Partidos Internacionales: 2)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Armando Izzo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 392</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alessandro Florenzi (Partidos de Club: 443)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Aaron Ramsey</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Gales · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 545</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alberto Gilardino (Goles Totales: 251)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mario Gómez</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 284</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Kenan Yıldız (Overall Total Appearances: 157)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marcus Thuram</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 415</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Khvicha Kvaratskhelia (Partidos de Club: 297)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ashley Young</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 93</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Seydou Doumbia (Partidos de Club: 141)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bryan Cristante</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 38</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Anastasios Douvikas (Asistencias de Club: 22)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nemanja Vidic</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Serbia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 30</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Georginio Wijnaldum (Goles Internacionales: 28)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -674,8 +690,8 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete de la Serie A (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en Serie A: Overall Total Goals, Overall Total Appearances, International Caps a lo largo de 30 cadenas de 10 rondas.</li>
-                        <li class="leading-relaxed">Marca más alta en Serie A: Diego registra 886 en Overall Total Appearances.</li>
+                        <li class="leading-relaxed">Métricas líderes en Serie A: Goles Totales, Goles de Club, Asistencias de Club a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Marca más alta en Serie A: Cristiano Ronaldo registra 1060 en Partidos de Club.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -757,21 +773,21 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Qué métricas mide Más o Menos de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de el Calcio italiano comparan partidos, goles, asistencias y tarjetas de tablas del Calcio, Coppa Italia y torneos UEFA en Transfermarkt 2026, arrancando con Cesc Fàbregas (International Caps: 110) y Scott McTominay (Asistencias de Club: 17).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de el Calcio italiano comparan partidos, goles, asistencias y tarjetas de tablas del Calcio, Coppa Italia y torneos UEFA en Transfermarkt 2026, arrancando con Giorgio Scalvini (Partidos Internacionales: 8) y Gianluigi Donnarumma (Asistencias de Club: 1).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Marcos Alonso ante Maicon (Overall Total Appearances: 630)— suma más o menos dentro de tus 5 Vidas.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Emre Can ante Mirko Vucinic (Goles Totales: 172)— suma más o menos dentro de tus 5 Vidas.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Por qué hay sorpresas en Más o Menos de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sigue los cruces directos entre Turín, Milán, Roma y Nápoles: las carreras completas en Juventus, Inter, AC Milan, Napoli y Roma (operaciones internas con obligación de compra en Italia) hacen que veteranos como Martin Baturina (Partidos de Club: 200) superen a fichajes recientes.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sigue los cruces directos entre Turín, Milán, Roma y Nápoles: las carreras completas en Juventus, Inter, AC Milan, Napoli y Roma (operaciones internas con obligación de compra en Italia) hacen que veteranos como Christian Eriksen (Partidos Totales: 820) superen a fichajes recientes.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1198,10 +1214,10 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=76"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=76"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=76"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=76"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Estadísticas oficiales de clubes, selección y carrera basadas en registros de Transfermarkt y Wikidata CC0 (actualizado a junio de 2026).";
@@ -1221,7 +1237,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=76"></script>
-<script defer src="../../../../games/engines/more_or_less.min.js?v=76"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/more_or_less.min.js?v=78"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 
 import fetch_daily
@@ -200,7 +201,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -237,6 +238,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             }
             if path in homepages:
                 expected_assets.add("footy-lobby.min.js")
+                expected_assets.add("footy-lobby-deferred.min.css")
             base_name = os.path.basename(path)
             if path not in homepages:
                 expected_assets.add("footy-engine-kit.min.js")
@@ -253,6 +255,64 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     f"?v={expected_v}",
                     f"Mismatched version for {asset} in {rel}: got {qs!r}, expected '?v={expected_v}'",
                 )
+
+    def test_inject_asset_version_bumps_lobby_deferred_css_on_homepages(self):
+        next_v = str(int(fetch_daily.ASSET_VERSION) + 1)
+        asset_re = re.compile(
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+        )
+        homepages = [
+            os.path.join(ROOT_DIR, "index.html"),
+            os.path.join(ROOT_DIR, "es", "index.html"),
+        ]
+        for path in homepages:
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            rel = os.path.relpath(path, ROOT_DIR)
+            updated = fetch_daily.inject_asset_version(html, version=next_v)
+            matches = asset_re.findall(updated)
+            self.assertTrue(matches, f"No versioned assets found in {rel}")
+            lobby_css_matches = [
+                qs for asset, qs in matches if asset == "footy-lobby-deferred.min.css"
+            ]
+            self.assertEqual(
+                len(lobby_css_matches),
+                2,
+                f"Expected async and <noscript> footy-lobby-deferred.min.css links in {rel}",
+            )
+            for asset, qs in matches:
+                self.assertEqual(
+                    qs,
+                    f"?v={next_v}",
+                    f"Asset {asset} in {rel} was not bumped to ?v={next_v}: got {qs!r}",
+                )
+
+        # Edge cases: unversioned and stale query strings across relative and parent-relative paths
+        sample_html = (
+            '<link rel="stylesheet" href="games/footy-lobby-deferred.min.css" media="print" onload="this.media=\'all\'"/>'
+            '<link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=1"/>'
+        )
+        bumped_sample = fetch_daily.inject_asset_version(sample_html, version=next_v)
+        self.assertIn(f'href="games/footy-lobby-deferred.min.css?v={next_v}"', bumped_sample)
+        self.assertIn(f'href="../games/footy-lobby-deferred.min.css?v={next_v}"', bumped_sample)
+
+        # Service worker sync allowlist also keeps footy-lobby-deferred.min.css aligned
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sw_path = os.path.join(tmpdir, "sw.js")
+            with open(sw_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "const CACHE_NAME = 'playmaker-v1';\n"
+                    "const PRECACHE_ASSETS = [\n"
+                    "  './games/footy-lobby-deferred.min.css?v=1',\n"
+                    "  '/games/footy-lobby-deferred.min.css',\n"
+                    "];\n"
+                )
+            fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version=next_v)
+            with open(sw_path, encoding="utf-8") as f:
+                sw_updated = f.read()
+            self.assertIn(f"const CACHE_NAME = 'playmaker-v{next_v}';", sw_updated)
+            self.assertIn(f"'./games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
+            self.assertIn(f"'/games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
 
     def test_service_worker_and_firebase_caching(self):
         expected_v = fetch_daily.ASSET_VERSION
@@ -344,6 +404,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "./games.json",
             "./assets/favicon.png",
             f"./games/footy-ui-deferred.min.css?v={expected_v}",
+            f"./games/footy-lobby-deferred.min.css?v={expected_v}",
             f"./games/footy-pass-and-play.min.js?v={expected_v}",
             f"./games/footy-i18n.min.js?v={expected_v}",
             f"./games/footy-i18n.en.min.js?v={expected_v}",
@@ -626,6 +687,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 ("footy-lobby.js", "footy-lobby.min.js"),
                 ("footy-ui.css", "footy-ui.min.css"),
                 ("footy-ui-deferred.css", "footy-ui-deferred.min.css"),
+                ("footy-lobby-deferred.css", "footy-lobby-deferred.min.css"),
             ]
             total_src_raw = 0
             total_src_gz = 0
@@ -740,6 +802,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.join(ROOT_DIR, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
         ) as f:
             deferred_min_css = f.read()
+        with open(
+            os.path.join(ROOT_DIR, "games", "footy-lobby-deferred.min.css"), encoding="utf-8"
+        ) as f:
+            lobby_deferred_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
             self.assertIn(
                 prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
@@ -761,21 +827,41 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
+        deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
+        deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
+        self.assertLessEqual(
+            deferred_raw_bytes,
+            22000,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 22,000 B budget: {deferred_raw_bytes} B",
+        )
+        self.assertLessEqual(
+            deferred_gz_bytes,
+            4600,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 4,600 B budget: {deferred_gz_bytes} B",
+        )
+        lobby_deferred_raw_bytes = len(lobby_deferred_min_css.encode("utf-8"))
+        lobby_deferred_gz_bytes = len(
+            gzip.compress(lobby_deferred_min_css.encode("utf-8"), compresslevel=9)
+        )
+        self.assertLessEqual(
+            lobby_deferred_raw_bytes,
+            18000,
+            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,000 B budget: {lobby_deferred_raw_bytes} B",
+        )
+        self.assertLessEqual(
+            lobby_deferred_gz_bytes,
+            4000,
+            f"Lobby deferred games/footy-lobby-deferred.min.css gzip9 size exceeded 4,000 B budget: {lobby_deferred_gz_bytes} B",
+        )
         for deferred_selector in (
-            ".fa-modal-card{",
-            ".fa-feedback-modal-backdrop{",
-            ".fa-var-btn{",
-            ".fa-pwa-banner-wrap{",
             ".fa-suggestions-wrapper{",
-            "#stats-modal{",
-            "#fa-settings-modal{",
-            "#fa-challenge-banner{",
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             "#fa-toast-container{",
             ".fa-consent-banner{",
             ".fa-wrong-badge{",
-            ".fa-daily-strip{",
+            "#fa-post-game-bar{",
+            "#fa-reopen-modal-btn{",
             ".fa-footer-links{",
             ".fa-faq-item[open]{",
         ):
@@ -789,15 +875,102 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_min_css,
                 f"Deferred selector {deferred_selector} missing from games/footy-ui-deferred.min.css",
             )
+            self.assertNotIn(
+                deferred_selector,
+                lobby_deferred_min_css,
+                f"Shared deferred selector {deferred_selector} must not duplicate into games/footy-lobby-deferred.min.css",
+            )
+        for lobby_selector in (
+            ".fa-daily-strip{",
+            ".fa-daily-strip-seg{",
+            ".fa-lobby-game-card{",
+            ".fa-bit-status--won{",
+        ):
+            self.assertNotIn(
+                lobby_selector,
+                min_css,
+                f"Lobby selector {lobby_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lobby_selector,
+                deferred_min_css,
+                f"Lobby selector {lobby_selector} must not leak into shared games/footy-ui-deferred.min.css",
+            )
+            self.assertIn(
+                lobby_selector,
+                lobby_deferred_min_css,
+                f"Lobby selector {lobby_selector} missing from games/footy-lobby-deferred.min.css",
+            )
 
-        # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>
+        # On-demand modal & feature CSS must be co-located inside lazy chunks under games/chunks/
+        # and absent from both critical games/footy-ui.min.css and games/footy-ui-deferred.min.css.
+        chunk_contents = {}
+        for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                chunk_contents[os.path.basename(chunk_path)] = cf.read()
+        all_chunks_text = "\n".join(chunk_contents.values())
+        for lazy_modal_selector in (
+            ".fa-modal-card{",
+            ".fa-confirm-backdrop{",
+            ".fa-feedback-modal-backdrop{",
+            ".fa-var-btn{",
+            ".fa-pwa-banner-wrap{",
+            "#stats-modal{",
+            ".fa-modal-daily-progress{",
+            ".htp-cd{",
+            "#fa-settings-modal{",
+            "#fa-challenge-banner{",
+            ".fa-lb-card{",
+        ):
+            self.assertNotIn(
+                lazy_modal_selector,
+                min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lazy_modal_selector,
+                deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not re-enter games/footy-ui-deferred.min.css",
+            )
+            self.assertIn(
+                lazy_modal_selector,
+                all_chunks_text,
+                f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
+            )
+
+        # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
+        for shared_modal_token in (
+            ".fa-modal-card{",
+            "@keyframes fa-modal-card-in{",
+            "--fa-card-shadow:",
+            "--fa-stats-bar-bg:",
+        ):
+            matching_chunks = [
+                name for name, text in chunk_contents.items() if shared_modal_token in text
+            ]
+            self.assertEqual(
+                len(matching_chunks),
+                1,
+                f"Expected shared lazy CSS token {shared_modal_token} in exactly 1 lazy chunk, found in {matching_chunks}",
+            )
+
+        # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>;
+        # only lobby hub routes (index.html, es/index.html) may load footy-lobby-deferred.min.css.
         async_deferred_re = re.compile(
             rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
         )
         noscript_deferred_re = re.compile(
-            rf'<noscript>\s*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>\s*</noscript>',
+            rf'<noscript>[^<]*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>',
             re.DOTALL,
         )
+        async_lobby_deferred_re = re.compile(
+            rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-lobby-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
+        )
+        noscript_lobby_deferred_re = re.compile(
+            rf'<noscript>.*?<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-lobby-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>.*?</noscript>',
+            re.DOTALL,
+        )
+        lobby_hub_rels = {"index.html", "es/index.html"}
         for dirpath, dirnames, filenames in os.walk(ROOT_DIR):
             dirnames[:] = [
                 d for d in dirnames if d not in (".git", "node_modules", "dist", "video_engine")
@@ -810,7 +983,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     page_html = fh.read()
                 if "footy-ui.min.css" not in page_html:
                     continue
-                rel = os.path.relpath(full, ROOT_DIR)
+                rel = os.path.relpath(full, ROOT_DIR).replace(os.sep, "/")
                 self.assertRegex(
                     page_html,
                     async_deferred_re,
@@ -821,6 +994,23 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     noscript_deferred_re,
                     f"{rel} missing <noscript> fallback for footy-ui-deferred.min.css?v={expected_v}",
                 )
+                if rel in lobby_hub_rels:
+                    self.assertRegex(
+                        page_html,
+                        async_lobby_deferred_re,
+                        f"{rel} missing async media='print' onload footy-lobby-deferred.min.css?v={expected_v}",
+                    )
+                    self.assertRegex(
+                        page_html,
+                        noscript_lobby_deferred_re,
+                        f"{rel} missing <noscript> fallback for footy-lobby-deferred.min.css?v={expected_v}",
+                    )
+                else:
+                    self.assertNotIn(
+                        "footy-lobby-deferred.min.css",
+                        page_html,
+                        f"Non-lobby route {rel} must not load footy-lobby-deferred.min.css",
+                    )
 
         # Verify Node execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
         # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION> (both via script tag and import.meta.url)
@@ -1084,11 +1274,15 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "awards", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "premios", "**", "*.html"), recursive=True)
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            319,
-            f"Expected 319 non-game HTML pages, found {len(non_game_pages)}",
+            371,
+            f"Expected 371 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1660,11 +1854,15 @@ vm.createContext(sandbox);
                     os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "awards", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "premios", "**", "*.html"), recursive=True)
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            321,
-            f"Expected 321 non-game HTML pages, found {len(non_game_pages)}",
+            373,
+            f"Expected 373 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='
@@ -1827,28 +2025,26 @@ vm.createContext(sandbox);
         )
         self.assertGreaterEqual(
             1.0 - (initial_gz / baseline_gz),
-            0.25,
-            f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
+            0.22,
+            f"Initial ESM graph gz6 size {initial_gz} B must drop >=22% vs {baseline_gz} B",
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 7,000 B raw and 1,000 B gz6 below the pre-#518 split baseline
-        # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
-        # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
-        # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
-        # facade added to index.js in PR #539, the Transfermarkt club alias groups plus
-        # evidenceMentionsClub parity added to normalization.js in PR #562, the centralized
-        # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
-        # in PR #570, the Lokomotiv Moscow / Red Bull Salzburg club alias groups added to
-        # normalization.js in PR #594, the focus-only skip link / header nav landmarks added to
-        # accessibility.js in PR #650, the catalog memoization / exact-match Map indexes
-        # added to catalog.js and dropdown.js in PR #651, the 28px suggestions target classes
-        # added to daily-progress.js in PR #713, the 20 split-club alias groups added to
-        # normalization.js in PR #711, the Global Daily/Weekly Leaderboard facade added to
-        # index.js in PR #716, the expanded adaptive player catalog manifest
-        # (split2 33->86, split3 4->26) embedded in PR #725, composite VAR check keys
-        # (player_id + step_number) added to state.js and lives.js in PR #726, the 6
-        # legal-club alias groups added to normalization.js in PR #729, the centralized
+        # accounts for the client-side analytics batch queue added to analytics.js in PR #525,
+        # the inline clear button / two-step Escape reset added to dropdown.js in PR #532,
+        # the Open Challenge header trigger / lazy-loader facade added to index.js in PR #539,
+        # the Transfermarkt club alias groups plus evidenceMentionsClub parity added to
+        # normalization.js in PR #562, the centralized Pass & Play analytics mode gate / custom
+        # parameters added to analytics.js and index.js in PR #570, the Lokomotiv Moscow /
+        # Red Bull Salzburg club alias groups added to normalization.js in PR #594, the
+        # focus-only skip link / header nav landmarks added to accessibility.js in PR #650,
+        # the catalog memoization / exact-match Map indexes added to catalog.js and dropdown.js
+        # in PR #651, the 28px suggestions target classes added to daily-progress.js in PR #713,
+        # the 20 split-club alias groups added to normalization.js in PR #711, the Global
+        # Daily/Weekly Leaderboard facade added to index.js in PR #716, the expanded adaptive
+        # player catalog manifest (split2 33->86, split3 4->26) embedded in PR #725, composite
+        # VAR check keys (player_id + step_number) added to state.js and lives.js in PR #726,
+        # the 6 legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
         # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
         # mobile game header / lazy header-overflow facade added in PR #748, the club
@@ -1857,20 +2053,23 @@ vm.createContext(sandbox);
         # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
         # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
-        # yesterday repair hooks added to storage.js and index.js in PR #801, and the 22 live
-        # club alias groups added to normalization.js in PR #830. Measuring the full initial graph
-        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
-        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
-        # shared core chunks.
+        # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
+        # club alias groups added to normalization.js in PR #830, the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843, and replacing
+        # the 38-nation NATIONALITY_GROUPS with the generated 230-nation NATIONALITY_MAP
+        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js.
+        # Measuring the full initial graph (rather than entry alone) keeps the guard
+        # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
+        # helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 7000,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 7000} B with lazy FootyModal",
+            133827 - 3000,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 3000} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 200,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 200} B with lazy FootyModal",
+            52294 + 1700,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1700} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

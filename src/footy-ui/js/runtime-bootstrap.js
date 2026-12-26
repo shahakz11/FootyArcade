@@ -3,6 +3,7 @@
 // Keep this module free of gameplay-only imports so games/footy-shell.min.js
 // and games/footy-ui.min.js share the exact same static core chunks.
 
+import { runtimeState } from './state.js';
 import {
   $id,
   enforceCanonicalDomain,
@@ -19,6 +20,7 @@ import {
   applyDisplayPrefs,
   remapEmojiGrid,
 } from './core.js';
+import { setBootIsBackInTime } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum, getGamePuzzleDate } from './registry.js';
 import { FootyAnnouncer, FootyDialog, initBypassAndLandmarks } from './accessibility.js';
 import { toast, notifyLoadError, _bindLazy } from './notifications.js';
@@ -32,7 +34,6 @@ import {
   replayOfflineTelemetryQueue,
   flushAnalyticsBatch,
   trackEvent,
-  initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -86,6 +87,7 @@ export function bootstrapFootyRuntime(
       toast,
       notifyLoadError,
       getActiveGameMetadata,
+      setBootIsBackInTime,
       flushAnalyticsBatch,
       trackEvent,
       getVisitorId,
@@ -135,7 +137,7 @@ export function bootstrapFootyRuntime(
     }
     onPwaInstall?.();
     initLanguageSwitcher();
-    initDelegatedAnalyticsTracking();
+    runtimeState._initDelegatedAnalytics?.();
     onAfterBoot?.(daily);
   };
   const rs = document.readyState;

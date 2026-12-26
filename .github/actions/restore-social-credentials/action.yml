@@ -6,14 +6,6 @@ inputs:
     description: Platform to validate and restore credentials for (all, youtube, instagram, or tiktok).
     required: false
     default: 'all'
-  lang:
-    description: Content language for credential routing (en or es).
-    required: false
-    default: 'en'
-  allow-es-fallback:
-    description: Whether lang=es may fall back to primary credentials when *_ES secrets are unset.
-    required: false
-    default: 'true'
   enable-tiktok:
     description: Whether to restore optional TikTok credentials, enforce SECRETS_WRITE_TOKEN, and record the TikTok hash.
     required: false
@@ -26,28 +18,12 @@ inputs:
     description: Contents of the YOUTUBE_TOKEN_BASE64 secret.
     required: false
     default: ''
-  youtube-token-json-es:
-    description: Contents of the optional YOUTUBE_TOKEN_JSON_ES secret for Spanish publishing.
-    required: false
-    default: ''
-  youtube-token-base64-es:
-    description: Contents of the optional YOUTUBE_TOKEN_BASE64_ES secret for Spanish publishing.
-    required: false
-    default: ''
   instagram-config:
     description: Contents of the INSTAGRAM_CONFIG secret.
     required: false
     default: ''
-  instagram-config-es:
-    description: Contents of the optional INSTAGRAM_CONFIG_ES secret for Spanish publishing.
-    required: false
-    default: ''
   tiktok-config:
     description: Contents of the TIKTOK_CONFIG secret.
-    required: false
-    default: ''
-  tiktok-config-es:
-    description: Contents of the optional TIKTOK_CONFIG_ES secret for Spanish publishing.
     required: false
     default: ''
   tiktok-business-config:
@@ -65,7 +41,7 @@ inputs:
 
 outputs:
   tiktok-secret-name:
-    description: Active TikTok repository secret name restored for this run (TIKTOK_CONFIG or TIKTOK_CONFIG_ES).
+    description: Active TikTok repository secret name restored for this run (TIKTOK_CONFIG).
     value: ${{ steps.restore.outputs.tiktok-secret-name }}
 
 runs:
@@ -76,17 +52,11 @@ runs:
       shell: bash
       env:
         INPUT_PLATFORM: ${{ inputs.platform }}
-        INPUT_LANG: ${{ inputs.lang }}
-        ALLOW_ES_FALLBACK: ${{ inputs.allow-es-fallback }}
         ENABLE_TIKTOK: ${{ inputs.enable-tiktok }}
         YOUTUBE_TOKEN_JSON: ${{ inputs.youtube-token-json }}
         YOUTUBE_TOKEN_BASE64: ${{ inputs.youtube-token-base64 }}
-        YOUTUBE_TOKEN_JSON_ES: ${{ inputs.youtube-token-json-es }}
-        YOUTUBE_TOKEN_BASE64_ES: ${{ inputs.youtube-token-base64-es }}
         INSTAGRAM_CONFIG: ${{ inputs.instagram-config }}
-        INSTAGRAM_CONFIG_ES: ${{ inputs.instagram-config-es }}
         TIKTOK_CONFIG: ${{ inputs.tiktok-config }}
-        TIKTOK_CONFIG_ES: ${{ inputs.tiktok-config-es }}
         TIKTOK_BUSINESS_CONFIG: ${{ inputs.tiktok-business-config }}
         REQUIRE_TIKTOK_BUSINESS: ${{ inputs.require-tiktok-business }}
         SECRETS_WRITE_TOKEN: ${{ inputs.secrets-write-token }}
@@ -97,62 +67,9 @@ runs:
           echo "❌ Error: Invalid platform '$INPUT_PLATFORM' (expected all, youtube, instagram, or tiktok)." >&2
           exit 1
         fi
-        if [[ ! "$INPUT_LANG" =~ ^(en|es)$ ]]; then
-          echo "❌ Error: Invalid lang '$INPUT_LANG' (expected en or es)." >&2
-          exit 1
-        fi
-
-        ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG"
-        if [ "$INPUT_LANG" = "es" ]; then
-          if [ -n "$YOUTUBE_TOKEN_JSON_ES" ]; then
-            YOUTUBE_TOKEN_JSON="$YOUTUBE_TOKEN_JSON_ES"
-            YOUTUBE_TOKEN_BASE64=""
-            echo "🇪🇸 Routing YouTube credentials to YOUTUBE_TOKEN_JSON_ES."
-          elif [ -n "$YOUTUBE_TOKEN_BASE64_ES" ]; then
-            YOUTUBE_TOKEN_JSON=""
-            YOUTUBE_TOKEN_BASE64="$YOUTUBE_TOKEN_BASE64_ES"
-            echo "🇪🇸 Routing YouTube credentials to YOUTUBE_TOKEN_BASE64_ES."
-          elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
-            YOUTUBE_TOKEN_JSON=""
-            YOUTUBE_TOKEN_BASE64=""
-            if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "youtube" ]; then
-              echo "❌ Error: Neither YOUTUBE_TOKEN_JSON_ES nor YOUTUBE_TOKEN_BASE64_ES is configured for lang='es' and ALLOW_ES_CREDENTIAL_FALLBACK is disabled!" >&2
-              exit 1
-            fi
-          else
-            echo "ℹ️ YOUTUBE_TOKEN_JSON_ES not set; falling back to primary YouTube credentials for lang='es'."
-          fi
-
-          if [ -n "$INSTAGRAM_CONFIG_ES" ]; then
-            INSTAGRAM_CONFIG="$INSTAGRAM_CONFIG_ES"
-            echo "🇪🇸 Routing Instagram credentials to INSTAGRAM_CONFIG_ES."
-          elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
-            INSTAGRAM_CONFIG=""
-            if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
-              echo "❌ Error: INSTAGRAM_CONFIG_ES is missing for lang='es' and ALLOW_ES_CREDENTIAL_FALLBACK is disabled!" >&2
-              exit 1
-            fi
-          else
-            echo "ℹ️ INSTAGRAM_CONFIG_ES not set; falling back to primary Instagram credentials for lang='es'."
-          fi
-
-          if [ "$ENABLE_TIKTOK" = "true" ]; then
-            if [ -n "$TIKTOK_CONFIG_ES" ]; then
-              TIKTOK_CONFIG="$TIKTOK_CONFIG_ES"
-              ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG_ES"
-              echo "🇪🇸 Routing TikTok credentials to TIKTOK_CONFIG_ES."
-            elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
-              TIKTOK_CONFIG=""
-              ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG_ES"
-              echo "ℹ️ TIKTOK_CONFIG_ES not set and ALLOW_ES_CREDENTIAL_FALLBACK is disabled; skipping primary TIKTOK_CONFIG fallback."
-            elif [ -n "$TIKTOK_CONFIG" ]; then
-              echo "ℹ️ TIKTOK_CONFIG_ES not set; falling back to primary TIKTOK_CONFIG for lang='es'."
-            fi
-          fi
-        fi
 
         if [ -n "${GITHUB_OUTPUT:-}" ]; then
-          echo "tiktok-secret-name=${ACTIVE_TIKTOK_SECRET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tiktok-secret-name=TIKTOK_CONFIG" >> "$GITHUB_OUTPUT"
         fi
 
         if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
