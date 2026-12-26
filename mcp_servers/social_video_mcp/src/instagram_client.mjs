@@ -100,9 +100,7 @@ export async function listMyInstagramReels(
 
   let items = res.data || [];
   if (reelsOnly) {
-    items = items.filter(
-      (m) => m.media_product_type === 'REELS' || m.media_type === 'VIDEO'
-    );
+    items = items.filter((m) => m.media_product_type === 'REELS' || m.media_type === 'VIDEO');
   }
   items = items.slice(0, capped);
 
@@ -147,10 +145,7 @@ export async function getInstagramMediaById(mediaId, fetchImpl = fetch) {
   return graphFetch(mediaId, { fields }, fetchImpl);
 }
 
-export async function getInstagramMediaComments(
-  { mediaId, limit = 25 },
-  fetchImpl = fetch
-) {
+export async function getInstagramMediaComments({ mediaId, limit = 25 }, fetchImpl = fetch) {
   const capped = Math.min(Math.max(Number(limit) || 25, 1), 50);
   const data = await graphFetch(
     `${mediaId}/comments`,
@@ -205,9 +200,7 @@ export async function inspectCompetitorInstagram(
   const bd = data.business_discovery || {};
   let media = bd.media?.data || [];
   if (reelsOnly) {
-    media = media.filter(
-      (m) => m.media_product_type === 'REELS' || m.media_type === 'VIDEO'
-    );
+    media = media.filter((m) => m.media_product_type === 'REELS' || m.media_type === 'VIDEO');
   }
 
   const posts = media.slice(0, capped).map((m) => {
@@ -249,11 +242,14 @@ export async function listTrackedInstagramCompetitors(
   { usernames = [], limitPerAccount = 6, reelsOnly = true },
   fetchImpl = fetch
 ) {
-  const handles = (Array.isArray(usernames) && usernames.length > 0
-    ? usernames
-    : getDefaultCompetitorHandles()
+  const handles = (
+    Array.isArray(usernames) && usernames.length > 0 ? usernames : getDefaultCompetitorHandles()
   )
-    .map((h) => String(h || '').trim().replace(/^@/, ''))
+    .map((h) =>
+      String(h || '')
+        .trim()
+        .replace(/^@/, '')
+    )
     .filter(Boolean)
     .slice(0, 10);
 
@@ -283,8 +279,7 @@ export async function listTrackedInstagramCompetitors(
   }
 
   allReels.sort(
-    (a, b) =>
-      b.engagement_per_1k_followers - a.engagement_per_1k_followers || b.likes - a.likes
+    (a, b) => b.engagement_per_1k_followers - a.engagement_per_1k_followers || b.likes - a.likes
   );
 
   return {
