@@ -3097,6 +3097,7 @@ class PuzzleVerifier:
         # 2. Audit all_clubs.json
         seen_club_ids = {}
         seen_club_norms = {}
+        seen_club_canon_names = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
         custom_clubs = []
@@ -3219,6 +3220,16 @@ class PuzzleVerifier:
                     cname,
                 )
 
+            if isinstance(cname, str) and is_youth_or_reserve_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): youth, reserve, academy, or school club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             if isinstance(cid, str) and cid.startswith("custom:club:") and cname:
                 expected_custom_cid = make_custom_club_id(cname)
                 if cid != expected_custom_cid:
@@ -3234,6 +3245,22 @@ class PuzzleVerifier:
 
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            canon_display_c = canonical_club_name(cname) if isinstance(cname, str) else ""
+            if canon_display_c:
+                if canon_display_c in seen_club_canon_names:
+                    first_idx, first_cid, first_name = seen_club_canon_names[canon_display_c]
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): duplicate canonical "
+                        f"club '{canon_display_c}' (collides with [{first_idx}] '{first_name}', "
+                        f"club_id={first_cid!r})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_canon_names[canon_display_c] = (idx, cid, cname)
             if norm_c:
                 if norm_c in seen_club_norms:
                     first_idx, first_cid, first_name = seen_club_norms[norm_c]
@@ -3296,6 +3323,51 @@ class PuzzleVerifier:
                     f"numeric Transfermarkt club_id(s) {num_ids}",
                     "club",
                     cname,
+                )
+
+        # 2a. Verify .player_career_db.pkl contains zero youth, reserve, academy, or school clubs
+        explicit_career_db_path = getattr(self, "_career_db_path", None)
+        career_db_audit_path = (
+            explicit_career_db_path
+            if explicit_career_db_path is not None
+            else os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
+        )
+        if os.path.exists(career_db_audit_path) and (
+            explicit_career_db_path is not None or len(self.all_clubs) >= 100
+        ):
+            try:
+                career_db_tuple = load_career_db_cached(career_db_audit_path)
+                if isinstance(career_db_tuple, tuple) and len(career_db_tuple) >= 3:
+                    cdb_club_to_entities = career_db_tuple[2]
+                    youth_cdb_clubs = sorted(
+                        (club_name, len(eids))
+                        for club_name, eids in cdb_club_to_entities.items()
+                        if isinstance(club_name, str)
+                        and eids
+                        and is_youth_or_reserve_club_name(club_name)
+                    )
+                    if youth_cdb_clubs:
+                        sample_desc = ", ".join(
+                            f"{name!r} ({cnt})" for name, cnt in youth_cdb_clubs[:10]
+                        )
+                        total_edges = sum(cnt for _, cnt in youth_cdb_clubs)
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f".player_career_db.pkl contains {len(youth_cdb_clubs)} youth, reserve, "
+                            f"academy, or school club(s) ({total_edges} edges); sample: {sample_desc}",
+                            "club",
+                            ".player_career_db.pkl",
+                        )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit .player_career_db.pkl for non-senior clubs: {exc}",
+                    "club",
+                    ".player_career_db.pkl",
                 )
 
         # 2b. Verify games/catalog/clubs/*.json shard parity with all_clubs.json
@@ -12043,6 +12115,16 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
                     errors.append(
                         f".player_career_db.pkl (club_to_entities): Non-canonical country key '{bad_label}'"
                     )
+            youth_pkl_clubs = sorted(
+                club_key
+                for club_key, eids in club_to_entities.items()
+                if isinstance(club_key, str) and eids and is_youth_or_reserve_club_name(club_key)
+            )
+            if youth_pkl_clubs:
+                errors.append(
+                    f".player_career_db.pkl (club_to_entities): Found {len(youth_pkl_clubs)} "
+                    f"youth/reserve/school club(s) (sample: {youth_pkl_clubs[:5]})"
+                )
 
     # 3. Simple daily CSVs
     csv_checks = [
