@@ -206,3 +206,36 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
     padding: 9px 12px;
   }
 }
+
+/* ── In-game & Breakdown Pick Rarity Badges ──────────────── */
+.fa-pick-rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fa-font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 700;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+}
+.fa-pick-rarity-badge--compact {
+  font-size: 10px;
+}
+.fa-pick-rarity-badge--pick {
+  background-color: var(--fa-rarity-pick-bg);
+  border-color: var(--fa-rarity-pick-border);
+  color: var(--fa-rarity-pick-text);
+}
+.fa-pick-rarity-badge--popular {
+  background-color: var(--fa-rarity-popular-bg);
+  border-color: var(--fa-rarity-popular-border);
+  color: var(--fa-rarity-popular-text);
+}
+.fa-pick-rarity-badge--rarest {
+  background-color: var(--fa-rarity-rarest-bg);
+  border-color: var(--fa-rarity-rarest-border);
+  color: var(--fa-rarity-rarest-text);
+}

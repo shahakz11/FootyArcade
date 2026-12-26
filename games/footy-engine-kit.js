@@ -838,10 +838,13 @@
           : loc('rarity_status_live_generic', 'Live community picks');
       mk('span', '', liveText, statusLine);
     } else {
+      const liveEligible = opts.liveBenchmarkEligible !== false;
       mk(
         'span',
         '',
-        loc('rarity_status_estimated', 'Estimated · Live picks unlock at 20 plays'),
+        liveEligible
+          ? loc('rarity_status_estimated', 'Estimated · Live picks unlock at 20 plays')
+          : loc('rarity_est', 'Estimated rarity'),
         statusLine
       );
     }

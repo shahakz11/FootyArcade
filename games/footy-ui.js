@@ -25629,6 +25629,15 @@
         if (el) el.textContent = opts.extraText;
       }
 
+      const isLiveBenchmarkEligible = Boolean(
+        !activeLeague &&
+        !isArchivePath &&
+        !opts.isPassAndPlay &&
+        !window.FootyPassAndPlay?.isActive?.() &&
+        activeGameId &&
+        resolvedPuzzleNum > 0
+      );
+
       // Rarity Score Row (open-answer modes only)
       let rarityRow = $id('modal-rarity-row');
       if (Number.isFinite(opts.rarityScore) && modalCard) {
@@ -25645,7 +25654,10 @@
         rarityRow.classList.remove('hidden');
         const kit = typeof window !== 'undefined' && window.FootyEngineKit;
         if (kit?.renderModalRarityRow) {
-          kit.renderModalRarityRow(rarityRow, opts);
+          kit.renderModalRarityRow(rarityRow, {
+            ...opts,
+            liveBenchmarkEligible: isLiveBenchmarkEligible,
+          });
         } else {
           rarityRow.title = _tKey(
             'rarity_tooltip',
@@ -25682,14 +25694,7 @@
           );
           benchBox.classList?.add('hidden');
           benchBox.innerHTML = '';
-          if (
-            !activeLeague &&
-            !isArchivePath &&
-            !opts.isPassAndPlay &&
-            !window.FootyPassAndPlay?.isActive?.() &&
-            activeGameId &&
-            resolvedPuzzleNum > 0
-          ) {
+          if (isLiveBenchmarkEligible) {
             fetchDailyBenchmark(activeGameId, resolvedPuzzleNum, {
               surface: 'post_game_modal',
             }).then((bench) => {

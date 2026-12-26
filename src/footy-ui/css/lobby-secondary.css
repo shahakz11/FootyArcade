@@ -153,20 +153,22 @@
   border-color: rgba(180, 83, 9, 0.5);
   color: #92400e;
 }
-:root[data-theme='dark'] .fa-daily-strip-streak--frost {
+[data-theme='dark'] .fa-daily-strip-streak--frost {
   background: rgba(56, 189, 248, 0.18);
   border-color: rgba(56, 189, 248, 0.62);
   color: #bae6fd;
 }
-:root[data-theme='dark'] .fa-daily-strip-streak--repair {
+[data-theme='dark'] .fa-daily-strip-streak--repair {
   background: rgba(245, 158, 11, 0.2);
   border-color: rgba(245, 158, 11, 0.62);
   color: #fde68a;
 }
+.fa-streak-risk-banner--comeback .fa-streak-risk-cta {
+  border-color: var(--sr-cb);
+}
 .fa-streak-risk-banner--repair {
   border-left: 4px solid #f59e0b;
   --sr-cb: #b45309;
-  --sr-cbr: #b45309;
   --sr-cf: #fff;
 }
 .fa-streak-risk-banner--frost {
@@ -175,29 +177,25 @@
   background: rgba(56, 189, 248, 0.11);
   --sr-t: #0369a1;
   --sr-cb: #0369a1;
-  --sr-cbr: #0369a1;
   --sr-cf: #fff;
 }
-:root[data-theme='dark'] .fa-streak-risk-banner {
+[data-theme='dark'] .fa-streak-risk-banner {
   --sr-t: #ffc174;
   --sr-cb: rgba(245, 158, 11, 0.2);
   --sr-cbr: rgba(245, 158, 11, 0.65);
   --sr-cf: #fde68a;
 }
-:root[data-theme='dark'] .fa-streak-risk-banner--repair {
+[data-theme='dark'] .fa-streak-risk-banner--repair {
   --sr-cb: #f59e0b;
-  --sr-cbr: #f59e0b;
   --sr-cf: #2a1700;
 }
-:root[data-theme='dark'] .fa-streak-risk-banner--frost {
+[data-theme='dark'] .fa-streak-risk-banner--frost {
   --sr-t: #7dd3fc;
   --sr-cb: #38bdf8;
-  --sr-cbr: #38bdf8;
   --sr-cf: #082f49;
 }
 .fa-streak-risk-copy {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 0.2rem;
   min-width: 0;
 }
@@ -211,9 +209,16 @@
   line-height: 1.38;
   color: var(--fa-text-primary);
 }
+.fa-streak-risk-actions,
 .fa-streak-risk-dismiss {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+}
+.fa-streak-risk-actions {
+  gap: 0.45rem;
+}
+.fa-streak-risk-dismiss {
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
@@ -222,14 +227,12 @@
   background: transparent;
   color: var(--fa-text-muted);
   cursor: pointer;
-  flex-shrink: 0;
 }
 .fa-streak-risk-dismiss:hover {
   color: var(--fa-text-strong);
   background: var(--fa-surface-subtle-hover-bg);
 }
-.fa-streak-risk-cta:focus-visible,
-.fa-streak-risk-dismiss:focus-visible {
+.fa-streak-risk-actions :focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
 }
@@ -243,7 +246,7 @@
     width: 100%;
     justify-content: space-between;
   }
-  .fa-streak-risk-actions .fa-streak-risk-cta {
+  .fa-streak-risk-cta {
     flex: 1 1 auto;
     white-space: normal;
     text-align: center;
