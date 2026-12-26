@@ -458,9 +458,12 @@ async function runTests() {
     '✓ Test 4 passed: All 10 game templates expose <label for="guess-input">, preserve focus outlines, and check hasFetchError()'
   );
 
-  // ── Test 5: footy-ui.css, footy-ui-deferred.css & feedback-modal.css focus-visible styles ──
+  // ── Test 5: footy-ui.css, footy-gameplay-deferred.css & feedback-modal.css focus-visible styles ──
   const css = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui.css'), 'utf8');
-  const deferredCss = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui-deferred.css'), 'utf8');
+  const gameplayDeferredCss = fs.readFileSync(
+    path.join(rootDir, 'games', 'footy-gameplay-deferred.css'),
+    'utf8'
+  );
   const feedbackModalCss = fs.readFileSync(
     path.join(rootDir, 'src', 'footy-ui', 'css', 'feedback-modal.css'),
     'utf8'
@@ -474,8 +477,8 @@ async function runTests() {
     'footy-ui.css must style .fa-feedback-input:focus-visible'
   );
   assert(
-    deferredCss.includes('.fa-dropdown-retry-btn:focus-visible'),
-    'footy-ui-deferred.css must style .fa-dropdown-retry-btn:focus-visible'
+    gameplayDeferredCss.includes('.fa-dropdown-retry-btn:focus-visible'),
+    'footy-gameplay-deferred.css must style .fa-dropdown-retry-btn:focus-visible'
   );
   const feedbackBaseBlock = feedbackModalCss.match(/\.fa-feedback-input\s*\{[^}]*\}/);
   assert(
@@ -516,7 +519,7 @@ async function runTests() {
       `footy-ui.css must include ${tag}.fa-feedback-input:focus-visible to outrank @tailwindcss/forms [type="email"]:focus`
     );
   }
-  const activeRowBlock = deferredCss.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
+  const activeRowBlock = gameplayDeferredCss.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
   assert(
     activeRowBlock && activeRowBlock[0].includes('border-left'),
     '.fa-dropdown-row.fa-active must define a left accent border'

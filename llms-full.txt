@@ -224,6 +224,8 @@
 
 ## Dated Answer Archives (90 Bilingual Pairs)
 
+- **2026-12-25 UTC:** https://playmaker.best/answers/2026-12-25/ | https://playmaker.best/es/respuestas/2026-12-25/
+- **2026-12-24 UTC:** https://playmaker.best/answers/2026-12-24/ | https://playmaker.best/es/respuestas/2026-12-24/
 - **2026-12-23 UTC:** https://playmaker.best/answers/2026-12-23/ | https://playmaker.best/es/respuestas/2026-12-23/
 - **2026-12-22 UTC:** https://playmaker.best/answers/2026-12-22/ | https://playmaker.best/es/respuestas/2026-12-22/
 - **2026-12-21 UTC:** https://playmaker.best/answers/2026-12-21/ | https://playmaker.best/es/respuestas/2026-12-21/
@@ -312,8 +314,6 @@
 - **2026-09-29 UTC:** https://playmaker.best/answers/2026-09-29/ | https://playmaker.best/es/respuestas/2026-09-29/
 - **2026-09-28 UTC:** https://playmaker.best/answers/2026-09-28/ | https://playmaker.best/es/respuestas/2026-09-28/
 - **2026-09-27 UTC:** https://playmaker.best/answers/2026-09-27/ | https://playmaker.best/es/respuestas/2026-09-27/
-- **2026-09-26 UTC:** https://playmaker.best/answers/2026-09-26/ | https://playmaker.best/es/respuestas/2026-09-26/
-- **2026-09-25 UTC:** https://playmaker.best/answers/2026-09-25/ | https://playmaker.best/es/respuestas/2026-09-25/
 
 ## Complete English Game Catalog (12 Live Modes)
 

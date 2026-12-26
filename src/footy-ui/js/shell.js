@@ -121,6 +121,12 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
+    const startDelegatedAnalytics = () =>
+      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
+    } else {
+      setTimeout(startDelegatedAnalytics, 1);
+    }
   }
 );
