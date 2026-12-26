@@ -1599,9 +1599,10 @@ def reconcile_cached_career_db(cache_path=None):
             hist_data = json.load(f_h)
 
     resolver = get_canonical_player_resolver(root_dir=base_dir)
-    # Preserve explicit disambiguated display names for well-known homonym IDs
-    # (e.g. Rafinha b. 1993 = 129473 vs Rafinha b. 1985 = 33947).
+    # Preserve explicit disambiguated/canonical accented display names for well-known IDs
+    # (e.g. Rafinha b. 1993 = 129473 vs Rafinha b. 1985 = 33947; Luís Figo = 3446).
     HOMONYM_DISPLAY_NAMES = {
+        3446: "Luís Figo",
         129473: "Rafael Alcântara",
     }
     for eid, disp in old_entity_name.items():

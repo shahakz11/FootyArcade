@@ -367,9 +367,10 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         self.assertEqual(data["club"], "Galatasaray")
         step1 = data["steps"][0]
         self.assertEqual(step1["nationality"], "Turkey")
-        # Unverified Galatasaray appearance Berat Luş (1076981) was pruned in #670.
-        self.assertEqual(step1["pool_size"], 163)
-        self.assertEqual(len(step1["valid_players"]), 163)
+        # Unverified Galatasaray appearance Berat Luş (1076981) was pruned in #670,
+        # and Jem Karacan (61447) was pruned when #958 rebuilt datasets with the club-ID collision guard.
+        self.assertEqual(step1["pool_size"], 162)
+        self.assertEqual(len(step1["valid_players"]), 162)
         self.assertIn("Hamit Altintop", step1["valid_players"])
         self.assertNotIn("Hamit Altıntop", step1["valid_players"])
 
