@@ -8,6 +8,7 @@ export default [
       'node_modules/**',
       'dist/**',
       'video_engine/node_modules/**',
+      'mcp_servers/*/node_modules/**',
       'video_engine/out/**',
       'video_engine/build/**',
       'games/*.min.js',
@@ -264,13 +265,16 @@ export default [
   },
   {
     name: 'esm-configs',
-    files: ['eslint.config.mjs'],
+    files: ['eslint.config.mjs', 'mcp_servers/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
       globals: {
         ...globals.node,
       },
+    },
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
     },
   },
   ...tseslint.configs.recommended.map((config) => ({
