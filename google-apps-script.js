@@ -1025,6 +1025,13 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.p2_score !== undefined && payload.p2_score !== null ? payload.p2_score : '';
     }
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
+    if (h === 'is live rarity' || h === 'is_live_rarity') {
+      return payload.is_live_rarity !== undefined && payload.is_live_rarity !== null
+        ? payload.is_live_rarity
+        : payload.isLiveRarity !== undefined && payload.isLiveRarity !== null
+          ? payload.isLiveRarity
+          : '';
+    }
     if (h === 'lives per player' || h === 'lives_per_player') {
       return payload.lives_per_player !== undefined && payload.lives_per_player !== null
         ? payload.lives_per_player
@@ -1079,6 +1086,21 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.correct
           : '';
     if (h.includes('guess')) return payload.guess !== undefined ? payload.guess : '';
+    if (h === 'slot picks' || h === 'slot_picks') {
+      const sp =
+        payload.slot_picks !== undefined && payload.slot_picks !== null
+          ? payload.slot_picks
+          : payload.slotPicks !== undefined && payload.slotPicks !== null
+            ? payload.slotPicks
+            : '';
+      if (!sp) return '';
+      if (typeof sp === 'string') return sp;
+      try {
+        return JSON.stringify(sp);
+      } catch (_) {
+        return '';
+      }
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1184,21 +1206,6 @@ function buildEventsRow(headers, payload, timestamp) {
         : payload.rarestPick !== undefined && payload.rarestPick !== null
           ? payload.rarestPick
           : '';
-    }
-    if (h === 'slot picks' || h === 'slot_picks') {
-      const sp =
-        payload.slot_picks !== undefined && payload.slot_picks !== null
-          ? payload.slot_picks
-          : payload.slotPicks !== undefined && payload.slotPicks !== null
-            ? payload.slotPicks
-            : '';
-      if (!sp) return '';
-      if (typeof sp === 'string') return sp;
-      try {
-        return JSON.stringify(sp);
-      } catch (_) {
-        return '';
-      }
     }
     if (h === 'display mode' || h === 'display_mode') {
       return payload.display_mode !== undefined && payload.display_mode !== null
@@ -1620,6 +1627,7 @@ function ensureEventsHeaders(sheet) {
       'Slot Picks',
       'Streak Freezes Remaining',
       'Backup Source',
+      'Is Live Rarity',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1641,7 +1649,7 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'] },
+      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
       {
         name: 'Target',
         includes: ['target'],
@@ -1740,6 +1748,7 @@ function ensureEventsHeaders(sheet) {
         exact: ['streak freezes remaining', 'streak_freezes_remaining'],
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
+      { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -6314,10 +6323,10 @@ const VAR_CLUB_ALIASES_ = (() => {
     'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
     'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-    'athletico pr|athletico paranaense;atl nacional|atletico nacional;' +
-    'atletico madrid b|atl madrileno|atletico madrileno;' +
+    'athletico pr|athletico paranaense|atletico paranaense|clube atletico paranaense;' +
+    'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-    'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
+    'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -6334,8 +6343,8 @@ const VAR_CLUB_ALIASES_ = (() => {
     'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-    'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
-    'dynamo moscow|dinamo moskva;ec vitoria|vitoria;' +
+    'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
+    'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
     'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
     'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
     'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
@@ -6504,6 +6513,7 @@ const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
   inter: true,
   sporting: true,
   athletic: true,
+  vitoria: true,
 };
 
 /**

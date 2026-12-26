@@ -980,6 +980,7 @@ async function runShareAttributionTests() {
     'Slot Picks',
     'Streak Freezes Remaining',
     'Backup Source',
+    'Is Live Rarity',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
