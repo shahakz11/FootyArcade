@@ -968,11 +968,24 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
     """Verifies --date and --day overrides propagate to operational date and puzzle loaders."""
 
     def test_select_games_for_mode_uses_date_override(self):
-        # Two consecutive dates must alternate between player_chain and passport_fc
-        g1 = select_games_for_mode(mode="daily", date_override="2026-10-10")[0]["id"]
-        g2 = select_games_for_mode(mode="daily", date_override="2026-10-11")[0]["id"]
-        self.assertNotEqual(g1, g2)
-        self.assertEqual({g1, g2}, {"player_chain", "passport_fc"})
+        # 5:2 weekday cadence across a full Mon-Sun week (2026-10-12 Mon through 2026-10-18 Sun):
+        # Mon-Tue -> player_chain, Wed-Sun -> passport_fc
+        expected_week = [
+            ("2026-10-12", "player_chain"),  # Mon (ISO 1)
+            ("2026-10-13", "player_chain"),  # Tue (ISO 2)
+            ("2026-10-14", "passport_fc"),  # Wed (ISO 3)
+            ("2026-10-15", "passport_fc"),  # Thu (ISO 4)
+            ("2026-10-16", "passport_fc"),  # Fri (ISO 5)
+            ("2026-10-17", "passport_fc"),  # Sat (ISO 6)
+            ("2026-10-18", "passport_fc"),  # Sun (ISO 7)
+        ]
+        for mode in ("short", "video", "daily"):
+            for date_str, expected_id in expected_week:
+                got = select_games_for_mode(mode=mode, date_override=date_str)[0]["id"]
+                self.assertEqual(got, expected_id, f"mode={mode} on {date_str}")
+        for date_str, expected_id in expected_week:
+            got = select_games_for_mode(mode="auto", curr_hour=17, date_override=date_str)[0]["id"]
+            self.assertEqual(got, expected_id, f"mode=auto(17:00) on {date_str}")
 
     def test_get_target_name_forwards_date_and_day_for_career_flight_and_ugc(self):
         import datetime

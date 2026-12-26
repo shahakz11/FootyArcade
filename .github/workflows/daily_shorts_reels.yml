@@ -3,9 +3,9 @@ name: Daily Social Auto-Publisher (Carousels & Shorts)
 on:
   schedule:
     # 5 daily publishing slots (1-to-1 parity with JOB_SPECS in scripts/setup_cronjob_org.py)
-    - cron: '30 0 * * *'   # 00:30 UTC — This & That
-    - cron: '0 3 * * *'    # 03:00 UTC — Lin'em Up
     - cron: '0 7 * * *'    # 07:00 UTC — Career Flight
+    - cron: '0 9 * * *'    # 09:00 UTC — This & That
+    - cron: '0 11 * * *'   # 11:00 UTC — Lin'em Up
     - cron: '0 14 * * *'   # 14:00 UTC — Played With
     - cron: '0 17 * * *'   # 17:00 UTC — UGC Short
   workflow_dispatch:
