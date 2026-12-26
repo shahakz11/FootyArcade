@@ -385,9 +385,11 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   );
 
   // Complete all remaining games for today
+  const todayIso = new Date().toISOString().slice(0, 10);
   FootyUI.GAMES_REGISTRY.forEach((g) => {
-    const pNum = FootyUI.getGamePuzzleNum(g) || 1;
-    new FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win');
+    new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: todayIso,
+    });
   });
   const snapAll = dp.getSnapshot({ context: 'hub', lang: 'en' });
   assert.strictEqual(snapAll.completed, totalLive);
@@ -483,9 +485,11 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   assert.strictEqual(activeIntervals.size, 0, 'Modal hide() must clear the countdown interval');
 
   // Complete all games and reopen modal -> next-game CTA must be hidden and replaced by all-done hub link
+  const todayIso = new Date().toISOString().slice(0, 10);
   FootyUI.GAMES_REGISTRY.forEach((g) => {
-    const pNum = FootyUI.getGamePuzzleNum(g) || 1;
-    new FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win');
+    new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: todayIso,
+    });
   });
   modal.show({
     won: true,
@@ -710,9 +714,11 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
   // All 12 completed in Spanish -> completion badge + primary share button + ES scorecard text
   const esEnv = createEnv({ url: 'https://playmaker.best/es/', includeLobby: true });
+  const todayIso = new Date().toISOString().slice(0, 10);
   esEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
-    const pNum = esEnv.FootyUI.getGamePuzzleNum(g) || 1;
-    new esEnv.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win');
+    new esEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: todayIso,
+    });
   });
   const allDoneSnap = esEnv.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 4 });
   assert.strictEqual(allDoneSnap.allCompleted, true);

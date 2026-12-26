@@ -536,9 +536,11 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
     url: 'https://playmaker.best/games/top_transfers.html',
     includeLobby: true,
   });
+  const todayIso = new Date().toISOString().slice(0, 10);
   enEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
-    const pNum = enEnv.FootyUI.getGamePuzzleNum(g) || 1;
-    new enEnv.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 10, 10, false, 'win');
+    new enEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win', {
+      puzzleDate: todayIso,
+    });
   });
 
   const modal1 = new enEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
