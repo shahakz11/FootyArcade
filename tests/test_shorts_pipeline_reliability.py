@@ -274,8 +274,6 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
                         "upload_daily_shorts.py",
                         "--mode",
                         "career_flight",
-                        "--lang",
-                        "en",
                         "--outcome-json",
                         outcome_path,
                     ],

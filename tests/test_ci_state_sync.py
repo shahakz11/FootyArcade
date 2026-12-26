@@ -779,18 +779,12 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("uses: ./.github/actions/restore-social-credentials", restore_step)
         self.assertIn("enable-tiktok: 'true'", restore_step)
         self.assertIn("secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}", restore_step)
-        self.assertIn("lang: ${{ steps.resolve-slot.outputs.lang }}", restore_step)
-        self.assertIn(
-            "allow-es-fallback: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK == 'true' && 'true' || 'false' }}",
-            restore_step,
-        )
-        self.assertIn(
-            "!(steps.resolve-slot.outputs.lang == 'es' && steps.resolve-slot.outputs.dry_run == 'true')",
-            restore_step,
-        )
-        self.assertIn("youtube-token-json-es: ${{ secrets.YOUTUBE_TOKEN_JSON_ES }}", restore_step)
-        self.assertIn("instagram-config-es: ${{ secrets.INSTAGRAM_CONFIG_ES }}", restore_step)
-        self.assertIn("tiktok-config-es: ${{ secrets.TIKTOK_CONFIG_ES }}", restore_step)
+        self.assertNotIn("allow-es-fallback", content)
+        self.assertNotIn("YOUTUBE_TOKEN_JSON_ES", content)
+        self.assertNotIn("INSTAGRAM_CONFIG_ES", content)
+        self.assertNotIn("TIKTOK_CONFIG_ES", content)
+        self.assertNotIn("es-readiness", content)
+        self.assertNotIn("INPUT_LANG", content)
         self.assertIn(
             "TIKTOK_SECRET_NAME: ${{ steps.restore-credentials.outputs.tiktok-secret-name || 'TIKTOK_CONFIG' }}",
             content,
@@ -825,25 +819,7 @@ class TestWorkflowWiring(unittest.TestCase):
         save_step = content[content.index("- name: Save Automation State") :]
         self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
 
-        # Early Spanish readiness gate after Resolve Publishing Slot and before dependency setup
-        resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
-        es_readiness_idx = content.index("- name: Check Spanish Publishing Readiness")
-        install_py_idx = content.index("- name: Install Python dependencies")
-        setup_pw_idx = content.index("- name: Set up Playwright Chromium")
-        setup_node_idx = content.index("- name: Set up Node.js for Remotion Video Engine")
-        install_ve_idx = content.index("- name: Install Video Engine Dependencies")
-        self.assertLess(resolve_slot_idx, es_readiness_idx)
-        self.assertLess(es_readiness_idx, install_py_idx)
-        self.assertLess(install_py_idx, setup_pw_idx)
-        self.assertLess(setup_pw_idx, setup_node_idx)
-        self.assertLess(setup_node_idx, install_ve_idx)
-        self.assertIn("steps.es-readiness.outputs.skip != 'true'", content)
-        self.assertIn(
-            "!(steps.resolve-slot.outputs.lang == 'es' && steps.resolve-slot.outputs.dry_run == 'true')",
-            verify_step,
-        )
-
-        # Slot deduplication guard after Restore Automation State and slot recording after publisher
+        # Step ordering: Resolve Publishing Slot -> Restore Automation State -> Check Publishing Slot Ledger -> heavy setup
         checkout_idx = content.index("- name: Check out repository")
         python_idx = content.index("- name: Set up Python")
         resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
@@ -865,8 +841,7 @@ class TestWorkflowWiring(unittest.TestCase):
         save_state_idx = content.index("- name: Save Automation State")
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
-        self.assertLess(resolve_slot_idx, es_readiness_idx)
-        self.assertLess(es_readiness_idx, restore_state_idx)
+        self.assertLess(resolve_slot_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
         for heavy_idx in (
             ffmpeg_idx,
@@ -879,13 +854,14 @@ class TestWorkflowWiring(unittest.TestCase):
             restore_creds_idx,
         ):
             self.assertLess(slot_guard_idx, heavy_idx)
+        self.assertLess(install_py_idx, playwright_idx)
+        self.assertLess(playwright_idx, node_idx)
+        self.assertLess(node_idx, video_engine_idx)
         self.assertLess(publisher_idx, record_slot_idx)
         self.assertLess(record_slot_idx, save_state_idx)
         self.assertIn("scripts/ci_state_sync.py check-slot", content)
         self.assertIn("scripts/ci_state_sync.py record-slot", content)
         self.assertIn("steps.slot-guard.outputs.skip != 'true'", content)
-        record_slot_step = content[record_slot_idx:save_state_idx]
-        self.assertIn("steps.es-readiness.outputs.skip != 'true'", record_slot_step)
 
         # Heavy setup steps must be gated on slot-guard skip != 'true'
         for step_name in (
@@ -982,7 +958,7 @@ class TestWorkflowWiring(unittest.TestCase):
 
 
 class TestRestoreSocialCredentialsRouting(unittest.TestCase):
-    """Executes restore-social-credentials composite action script for EN/ES credential routing."""
+    """Executes restore-social-credentials composite action script."""
 
     @staticmethod
     def _extract_action_script() -> str:
@@ -1033,17 +1009,11 @@ class TestRestoreSocialCredentialsRouting(unittest.TestCase):
                 "GITHUB_OUTPUT": gh_out,
                 "GITHUB_STEP_SUMMARY": gh_summary,
                 "INPUT_PLATFORM": "all",
-                "INPUT_LANG": "en",
-                "ALLOW_ES_FALLBACK": "false",
                 "ENABLE_TIKTOK": "true",
                 "YOUTUBE_TOKEN_JSON": '{"account":"en_yt"}',
                 "YOUTUBE_TOKEN_BASE64": "",
-                "YOUTUBE_TOKEN_JSON_ES": "",
-                "YOUTUBE_TOKEN_BASE64_ES": "",
                 "INSTAGRAM_CONFIG": '{"account":"en_ig"}',
-                "INSTAGRAM_CONFIG_ES": "",
                 "TIKTOK_CONFIG": '{"access_token":"en_tt","refresh_token":"en_ref"}',
-                "TIKTOK_CONFIG_ES": "",
                 "TIKTOK_BUSINESS_CONFIG": "",
                 "REQUIRE_TIKTOK_BUSINESS": "false",
                 "SECRETS_WRITE_TOKEN": "ghp_test_write_token",
@@ -1077,19 +1047,8 @@ class TestRestoreSocialCredentialsRouting(unittest.TestCase):
                             files[name] = f.read()
             return proc, outputs, files, summary
 
-    def test_action_allow_es_fallback_defaults_to_false(self):
-        action_path = os.path.join(
-            BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
-        )
-        with open(action_path, encoding="utf-8") as f:
-            content = f.read()
-        fallback_block = content[
-            content.index("allow-es-fallback:") : content.index("enable-tiktok:")
-        ]
-        self.assertIn("default: 'false'", fallback_block)
-
-    def test_en_uses_primary_secrets_and_tiktok_config_secret_name(self):
-        proc, outputs, files, summary = self._run_restore({"INPUT_LANG": "en"})
+    def test_uses_primary_secrets_and_tiktok_config_secret_name(self):
+        proc, outputs, files, _summary = self._run_restore({})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(files["youtube_token.json"], '{"account":"en_yt"}')
         self.assertEqual(files["instagram_config.json"], '{"account":"en_ig"}')
@@ -1097,221 +1056,6 @@ class TestRestoreSocialCredentialsRouting(unittest.TestCase):
             files["tiktok_config.json"], '{"access_token":"en_tt","refresh_token":"en_ref"}'
         )
         self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG")
-        self.assertNotIn("Spanish Credential Fallback", summary)
-
-    def test_es_uses_es_secrets_when_configured_and_scopes_tiktok_secret_name(self):
-        proc, outputs, files, summary = self._run_restore(
-            {
-                "INPUT_LANG": "es",
-                "YOUTUBE_TOKEN_JSON_ES": '{"account":"es_yt"}',
-                "INSTAGRAM_CONFIG_ES": '{"account":"es_ig"}',
-                "TIKTOK_CONFIG_ES": '{"access_token":"es_tt","refresh_token":"es_ref"}',
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(files["youtube_token.json"], '{"account":"es_yt"}')
-        self.assertEqual(files["instagram_config.json"], '{"account":"es_ig"}')
-        self.assertEqual(
-            files["tiktok_config.json"], '{"access_token":"es_tt","refresh_token":"es_ref"}'
-        )
-        self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG_ES")
-        self.assertNotIn("Spanish Credential Fallback", summary)
-        self.assertNotIn("Spanish YouTube Credential Fallback", proc.stdout)
-
-    def test_es_falls_back_to_primary_secrets_when_allowed_and_emits_warnings(self):
-        proc, outputs, files, summary = self._run_restore(
-            {
-                "INPUT_LANG": "es",
-                "ALLOW_ES_FALLBACK": "true",
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(files["youtube_token.json"], '{"account":"en_yt"}')
-        self.assertEqual(files["instagram_config.json"], '{"account":"en_ig"}')
-        self.assertEqual(
-            files["tiktok_config.json"], '{"access_token":"en_tt","refresh_token":"en_ref"}'
-        )
-        self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG")
-        self.assertIn("::warning title=Spanish YouTube Credential Fallback::", proc.stdout)
-        self.assertIn("::warning title=Spanish Instagram Credential Fallback::", proc.stdout)
-        self.assertIn("::warning title=Spanish TikTok Credential Fallback::", proc.stdout)
-        self.assertIn("Spanish Credential Fallback Active", summary)
-        self.assertIn("YOUTUBE_TOKEN_JSON_ES", summary)
-        self.assertIn("INSTAGRAM_CONFIG_ES", summary)
-        self.assertIn("TIKTOK_CONFIG_ES", summary)
-
-    def test_es_fails_closed_by_default_when_es_secrets_missing(self):
-        proc, _outputs, _files, _summary = self._run_restore(
-            {
-                "INPUT_LANG": "es",
-            }
-        )
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("YOUTUBE_TOKEN_JSON_ES", proc.stderr)
-
-    def test_es_fails_closed_naming_instagram_secret_when_only_youtube_es_present(self):
-        proc, _outputs, _files, _summary = self._run_restore(
-            {
-                "INPUT_LANG": "es",
-                "YOUTUBE_TOKEN_JSON_ES": '{"account":"es_yt"}',
-            }
-        )
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("INSTAGRAM_CONFIG_ES", proc.stderr)
-
-
-class TestSpanishPublishingReadinessGate(unittest.TestCase):
-    """Executes the early Spanish readiness check step in daily_shorts_reels.yml directly."""
-
-    @staticmethod
-    def _extract_readiness_script() -> str:
-        wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
-        with open(wf_path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-        step_idx = None
-        for idx, line in enumerate(lines):
-            if line.strip() == "- name: Check Spanish Publishing Readiness":
-                step_idx = idx
-                break
-        if step_idx is None:
-            raise AssertionError("Could not locate Check Spanish Publishing Readiness step")
-
-        start_idx = None
-        run_indent = None
-        for idx in range(step_idx + 1, len(lines)):
-            line = lines[idx]
-            stripped = line.lstrip(" ")
-            if stripped == "run: |":
-                start_idx = idx + 1
-                run_indent = len(line) - len(stripped)
-                break
-        if start_idx is None or run_indent is None:
-            raise AssertionError("Could not locate `run: |` block in readiness step")
-
-        script_lines: list[str] = []
-        block_indent: int | None = None
-        for line in lines[start_idx:]:
-            if not line.strip():
-                script_lines.append("")
-                continue
-            indent = len(line) - len(line.lstrip(" "))
-            if indent <= run_indent:
-                break
-            if block_indent is None:
-                block_indent = indent
-            script_lines.append(line[block_indent:])
-        return "\n".join(script_lines) + "\n"
-
-    def _run_readiness(
-        self, extra_env: dict[str, str]
-    ) -> tuple[subprocess.CompletedProcess[str], dict[str, str], str]:
-        script = self._extract_readiness_script()
-        with tempfile.TemporaryDirectory() as tmpdir:
-            gh_out = os.path.join(tmpdir, "github_output.txt")
-            gh_summary = os.path.join(tmpdir, "github_step_summary.md")
-            env = {
-                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                "GITHUB_OUTPUT": gh_out,
-                "GITHUB_STEP_SUMMARY": gh_summary,
-                "EVENT_NAME": "schedule",
-                "INPUT_MODE": "short",
-                "INPUT_LANG": "es",
-                "INPUT_DRY_RUN": "false",
-                "ALLOW_ES_FALLBACK": "false",
-                "YOUTUBE_TOKEN_JSON_ES": "",
-                "YOUTUBE_TOKEN_BASE64_ES": "",
-                "INSTAGRAM_CONFIG_ES": "",
-                "TIKTOK_CONFIG_ES": "",
-                **extra_env,
-            }
-            proc = subprocess.run(
-                ["bash", "-c", script],
-                cwd=tmpdir,
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            outputs: dict[str, str] = {}
-            if os.path.isfile(gh_out):
-                with open(gh_out, encoding="utf-8") as f:
-                    for line in f.read().splitlines():
-                        if "=" in line:
-                            k, v = line.split("=", 1)
-                            outputs[k] = v
-            summary = ""
-            if os.path.isfile(gh_summary):
-                with open(gh_summary, encoding="utf-8") as f:
-                    summary = f.read()
-            return proc, outputs, summary
-
-    def test_schedule_es_missing_secrets_skips_cleanly_with_warning_and_checklist(self):
-        proc, outputs, summary = self._run_readiness({})
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(outputs.get("skip"), "true")
-        self.assertIn("::warning title=Spanish Publishing Skipped::", proc.stdout)
-        self.assertIn("YOUTUBE_TOKEN_JSON_ES/YOUTUBE_TOKEN_BASE64_ES", proc.stdout)
-        self.assertIn("INSTAGRAM_CONFIG_ES", proc.stdout)
-        self.assertIn("Secret Provisioning Checklist", summary)
-        self.assertIn("- [ ] `YOUTUBE_TOKEN_JSON_ES`", summary)
-        self.assertIn("- [ ] `INSTAGRAM_CONFIG_ES`", summary)
-        self.assertIn("- [ ] `TIKTOK_CONFIG_ES`", summary)
-
-    def test_workflow_dispatch_es_live_missing_secrets_fails_fast_with_error(self):
-        proc, outputs, summary = self._run_readiness(
-            {
-                "EVENT_NAME": "workflow_dispatch",
-                "INPUT_DRY_RUN": "false",
-            }
-        )
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertNotIn("skip", outputs)
-        self.assertIn("::error title=Missing Spanish Publishing Secrets::", proc.stdout)
-        self.assertIn("YOUTUBE_TOKEN_JSON_ES/YOUTUBE_TOKEN_BASE64_ES", proc.stdout)
-        self.assertIn("INSTAGRAM_CONFIG_ES", proc.stdout)
-        self.assertIn("Spanish Publishing Readiness Check (Failed)", summary)
-
-    def test_workflow_dispatch_es_dry_run_bypasses_secret_check(self):
-        proc, outputs, _summary = self._run_readiness(
-            {
-                "EVENT_NAME": "workflow_dispatch",
-                "INPUT_DRY_RUN": "true",
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(outputs.get("skip"), "false")
-
-    def test_schedule_es_explicit_fallback_proceeds_without_skip(self):
-        proc, outputs, _summary = self._run_readiness(
-            {
-                "ALLOW_ES_FALLBACK": "true",
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(outputs.get("skip"), "false")
-
-    def test_schedule_es_with_required_secrets_passes_without_leaking_values(self):
-        yt_secret = "SUPER_SECRET_YT_ES_TOKEN_VALUE"
-        ig_secret = "SUPER_SECRET_IG_ES_CONFIG_VALUE"
-        proc, outputs, summary = self._run_readiness(
-            {
-                "YOUTUBE_TOKEN_BASE64_ES": yt_secret,
-                "INSTAGRAM_CONFIG_ES": ig_secret,
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(outputs.get("skip"), "false")
-        combined = proc.stdout + proc.stderr + summary
-        self.assertNotIn(yt_secret, combined)
-        self.assertNotIn(ig_secret, combined)
-
-    def test_schedule_en_never_skips_when_es_secrets_unset(self):
-        proc, outputs, _summary = self._run_readiness(
-            {
-                "INPUT_LANG": "en",
-            }
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(outputs.get("skip"), "false")
 
 
 class TestShortsSlotLedgerDeduplication(unittest.TestCase):

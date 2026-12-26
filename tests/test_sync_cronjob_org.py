@@ -473,10 +473,10 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
 
 
 class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
-    """Verifies all 12 JOB_SPECS entries (including all 5 Spanish slots) and sync idempotency."""
+    """Verifies all 7 JOB_SPECS entries (5 English shorts + deploy + auto-reply) and sync idempotency."""
 
-    def test_all_twelve_job_specs_and_five_spanish_slots(self) -> None:
-        self.assertEqual(len(cron.JOB_SPECS), 12)
+    def test_all_seven_job_specs_and_five_english_slots(self) -> None:
+        self.assertEqual(len(cron.JOB_SPECS), 7)
 
         es_slots: dict[str, tuple[int, int]] = {}
         en_slots: dict[str, tuple[int, int]] = {}
@@ -492,23 +492,13 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
                 self.assertEqual(spec["schedule"]["timezone"], "UTC")
                 if lang == "es":
                     es_slots[mode] = slot
-                    self.assertIn("[ES]", spec["title"])
                 else:
                     en_slots[mode] = slot
                     self.assertNotIn("[ES]", spec["title"])
             else:
                 other_workflows.add(wf)
 
-        self.assertEqual(
-            es_slots,
-            {
-                "short": (1, 30),
-                "linem_up": (12, 30),
-                "this_and_that": (15, 30),
-                "played_with": (18, 30),
-                "career_flight": (20, 30),
-            },
-        )
+        self.assertEqual(es_slots, {})
         self.assertEqual(
             en_slots,
             {
@@ -565,7 +555,7 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             mock.patch("time.sleep", return_value=None) as mock_sleep,
         ):
             self.assertTrue(cron.deploy_via_cronjob_api("KEY_1", "PAT_1"))
-            self.assertEqual(len(stored_jobs), 12)
+            self.assertEqual(len(stored_jobs), 7)
             self.assertTrue(rate_limited_once[0])
             self.assertTrue(mock_sleep.called)
 
@@ -573,9 +563,9 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             call_methods.clear()
             self.assertTrue(cron.deploy_via_cronjob_api("KEY_1", "PAT_1"))
             self.assertEqual(call_methods, ["GET"])
-            self.assertEqual(len(stored_jobs), 12)
+            self.assertEqual(len(stored_jobs), 7)
 
-            # Check passes with all 12 jobs in sync (both with and without token)
+            # Check passes with all 7 jobs in sync (both with and without token)
             self.assertTrue(cron.check_cronjob_api("KEY_1"))
             self.assertTrue(cron.check_cronjob_api("KEY_1", github_token="PAT_1"))
 
@@ -612,7 +602,7 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
         self.assertNotIn("OLD_SECRET_PAT_ABC", joined)
         self.assertNotIn("NEW_SECRET_PAT_XYZ", joined)
 
-    def test_token_rotation_and_force_sync_patch_all_twelve_jobs_without_leaking_secrets(
+    def test_token_rotation_and_force_sync_patch_all_seven_jobs_without_leaking_secrets(
         self,
     ) -> None:
         api_key = "SUPER_SECRET_API_KEY_999"
@@ -657,22 +647,22 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
             mock.patch("time.sleep", return_value=None),
         ):
-            # 1. Check with new token detects drift on all 12 jobs and redacts tokens
+            # 1. Check with new token detects drift on all 7 jobs and redacts tokens
             buf = io.StringIO()
             with redirect_stdout(buf), redirect_stderr(buf):
                 self.assertFalse(cron.check_cronjob_api(api_key, github_token=new_token))
             check_out = buf.getvalue()
-            self.assertEqual(check_out.count("headers.Authorization mismatch (redacted)"), 12)
+            self.assertEqual(check_out.count("headers.Authorization mismatch (redacted)"), 7)
             for secret in (api_key, old_token, new_token):
                 self.assertNotIn(secret, check_out)
 
-            # 2. Sync with new token PATCHes all 12 jobs without leaking secrets
+            # 2. Sync with new token PATCHes all 7 jobs without leaking secrets
             call_methods.clear()
             buf = io.StringIO()
             with redirect_stdout(buf), redirect_stderr(buf):
                 self.assertTrue(cron.deploy_via_cronjob_api(api_key, new_token))
             sync_out = buf.getvalue()
-            self.assertEqual(call_methods.count("PATCH"), 12)
+            self.assertEqual(call_methods.count("PATCH"), 7)
             for secret in (api_key, old_token, new_token):
                 self.assertNotIn(secret, sync_out)
             for job in stored_jobs:
@@ -684,13 +674,13 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             # 3. Check with new token now passes
             self.assertTrue(cron.check_cronjob_api(api_key, github_token=new_token))
 
-            # 4. Sync with force=True PATCHes all 12 jobs even when already in sync
+            # 4. Sync with force=True PATCHes all 7 jobs even when already in sync
             call_methods.clear()
             buf = io.StringIO()
             with redirect_stdout(buf), redirect_stderr(buf):
                 self.assertTrue(cron.deploy_via_cronjob_api(api_key, new_token, force=True))
             force_out = buf.getvalue()
-            self.assertEqual(call_methods.count("PATCH"), 12)
+            self.assertEqual(call_methods.count("PATCH"), 7)
             for secret in (api_key, old_token, new_token):
                 self.assertNotIn(secret, force_out)
 
@@ -753,6 +743,30 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
                 "body": json.dumps({"ref": "main", "inputs": {"mode": "teammates"}}),
             },
         }
+        # Add a legacy Spanish [ES] daily_shorts_reels.yml job that should also be deleted as orphaned
+        orphan_es = {
+            "jobId": 902,
+            "title": "⚽ Playmaker 11 [ES]: Short [ES] (01:30 UTC)",
+            "url": cron._build_dispatch_url("daily_shorts_reels.yml"),
+            "enabled": True,
+            "saveResponses": False,
+            "requestMethod": 1,
+            "schedule": {
+                "timezone": "UTC",
+                "hours": [1],
+                "minutes": [30],
+                "mdays": [-1],
+                "months": [-1],
+                "wdays": [-1],
+            },
+            "extendedData": {
+                "headers": {
+                    "Authorization": f"Bearer {gh_token}",
+                    **cron.EXPECTED_NON_SECRET_HEADERS,
+                },
+                "body": json.dumps({"ref": "main", "inputs": {"mode": "short", "lang": "es"}}),
+            },
+        }
         # Add an unrelated non-Playmaker job that must NEVER be deleted
         unrelated_job = {
             "jobId": 999,
@@ -771,7 +785,7 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             },
             "extendedData": {"headers": {}, "body": ""},
         }
-        stored_jobs.extend([orphan_2300, unrelated_job])
+        stored_jobs.extend([orphan_2300, orphan_es, unrelated_job])
 
         deleted_ids: list[int] = []
 
@@ -797,24 +811,26 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
             mock.patch("time.sleep", return_value=None),
         ):
-            # 1. --check must fail and report the orphaned 23:00 UTC job as DRIFT
+            # 1. --check must fail and report both orphaned daily_shorts_reels.yml jobs as DRIFT
             buf = io.StringIO()
             with redirect_stdout(buf), redirect_stderr(buf):
                 self.assertFalse(cron.check_cronjob_api(api_key, github_token=gh_token))
             check_out = buf.getvalue()
             self.assertIn("DRIFT: Unexpected orphaned daily_shorts_reels.yml job", check_out)
             self.assertIn("901", check_out)
+            self.assertIn("902", check_out)
             self.assertNotIn("999", check_out)
 
-            # 2. --sync must DELETE only the orphaned daily_shorts_reels.yml job (901)
+            # 2. --sync must DELETE only the orphaned daily_shorts_reels.yml jobs (901, 902)
             self.assertTrue(cron.deploy_via_cronjob_api(api_key, gh_token))
-            self.assertEqual(deleted_ids, [901])
+            self.assertEqual(sorted(deleted_ids), [901, 902])
             remaining_ids = {j["jobId"] for j in stored_jobs}
             self.assertNotIn(901, remaining_ids)
+            self.assertNotIn(902, remaining_ids)
             self.assertIn(999, remaining_ids)
             self.assertEqual(len(remaining_ids), len(cron.JOB_SPECS) + 1)
 
-            # 3. --check now passes cleanly with all 12 specs and 0 orphans
+            # 3. --check now passes cleanly with all 7 specs and 0 orphans
             self.assertTrue(cron.check_cronjob_api(api_key, github_token=gh_token))
 
 
