@@ -451,7 +451,7 @@
     'modal-VLAYKMYS.js',
     'onboarding-W642C5X5.js',
     'settings-BBPRSCYQ.js',
-    'share-H7MRHINE.js',
+    'share-UTTMTEJJ.js',
     'stats-4L4WQRNN.js',
     'var-TKWN27KV.js',
   ];

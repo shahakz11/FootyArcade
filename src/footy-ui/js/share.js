@@ -196,16 +196,10 @@ function _buildChallengePayloadFromOpts(opts) {
         : 0;
   if (resolvedGameId) payload.gameId = resolvedGameId;
   if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
-  if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
-    payload.rarityScore = Math.round(Number(opts.rarityScore));
-  }
-  if (
-    opts.solveTimeSec != null &&
-    Number.isFinite(Number(opts.solveTimeSec)) &&
-    Number(opts.solveTimeSec) > 0
-  ) {
-    payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
-  }
+  const rarity = opts.rarityScore != null ? Number(opts.rarityScore) : NaN;
+  if (Number.isFinite(rarity)) payload.rarityScore = Math.round(rarity);
+  const solveSec = opts.solveTimeSec != null ? Number(opts.solveTimeSec) : 0;
+  if (Number.isFinite(solveSec) && solveSec > 0) payload.solveTimeSec = Math.round(solveSec);
   return payload;
 }
 
@@ -921,14 +915,17 @@ function _resolveRenderer(opts) {
   return typeof opts.loadRenderer === 'function' ? opts.loadRenderer() : _loadScorecardImage();
 }
 
-function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang) {
+function _initScorecardShare(rawOpts) {
+  const opts = rawOpts || runtimeState.lastEndGameOpts || {};
+  const meta = getActiveGameMetadata();
+  const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
+  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+  const lang = isSpanishLocale() ? 'es' : 'en';
   const shareSource = opts.source || opts.shareSource || 'image';
   const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-  const score = opts.score ?? 0;
-  const maxScore = opts.maxScore ?? 10;
   const won = !!opts.won;
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-  return {
+  const ctx = {
     opts,
     meta,
     resolvedGameId,
@@ -943,42 +940,26 @@ function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, l
     defaultPlayerName: getChallengeName(),
     emojiGrid: opts.customEmojiGrid
       ? remapEmojiGrid(opts.customEmojiGrid)
-      : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
+      : buildEmojiGrid(opts.score ?? 0, opts.maxScore ?? 10, won, outcome === 'partial'),
     rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
   };
+  const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
+  return { opts, lang, ctx, track };
 }
-
-const PREVIEW_ACTION_SHARE_SURFACE = {
-  save_png: 'png_preview_save_btn',
-  share_image: 'png_preview_share_btn',
-};
 
 /**
  * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
  * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
  */
-export async function renderScorecardPreview(opts) {
-  opts = opts || runtimeState.lastEndGameOpts || {};
-  const meta = getActiveGameMetadata();
-  const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const lang = isSpanishLocale() ? 'es' : 'en';
+export async function renderScorecardPreview(rawOpts) {
+  const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
   const renderer = await _resolveRenderer(opts);
-  const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-  const trackForAction = (action) => (m, extra) => {
-    const actionSurface = PREVIEW_ACTION_SHARE_SURFACE[action];
-    return _trackShareEvent(
-      m,
-      'image',
-      ctx.shareUrl,
-      resolvedGameId,
-      opts,
-      actionSurface ? { ...extra, share_surface: actionSurface } : extra
-    );
-  };
+  const surfaces = { save_png: 'png_preview_save_btn', share_image: 'png_preview_share_btn' };
+  const trackFor = (action) => (m, extra) =>
+    track(m, surfaces[action] ? { ...extra, share_surface: surfaces[action] } : extra);
   return renderer.createScorecardPreview(ctx, {
-    onExport: (res, action) => _finalizeImageExport(res, lang, trackForAction(action)),
-    onError: (err, action) => _handleImageExportError(err, lang, trackForAction(action)),
+    onExport: (res, action) => _finalizeImageExport(res, lang, trackFor(action)),
+    onError: (err, action) => _handleImageExportError(err, lang, trackFor(action)),
   });
 }
 
@@ -986,20 +967,15 @@ export async function renderScorecardPreview(opts) {
  * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
  * and shares it via navigator.share({ files }) or falls back to a PNG download.
  */
-export async function shareImage(opts) {
-  opts = opts || runtimeState.lastEndGameOpts || {};
-  const meta = getActiveGameMetadata();
-  const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const lang = isSpanishLocale() ? 'es' : 'en';
-  const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-  const track = (m, extra) =>
-    _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
-
+export async function shareImage(rawOpts) {
+  const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
   try {
     const renderer = await _resolveRenderer(opts);
-    const result = await renderer.buildScorecardRenderSpec(ctx).renderAndShare();
-    return _finalizeImageExport(result, lang, track);
+    return _finalizeImageExport(
+      await renderer.buildScorecardRenderSpec(ctx).renderAndShare(),
+      lang,
+      track
+    );
   } catch (err) {
     return _handleImageExportError(err, lang, track);
   }

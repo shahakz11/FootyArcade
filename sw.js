@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v78';
+const CACHE_NAME = 'playmaker-v79';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -18,16 +18,16 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=78',
-  './games/footy-ui.min.css?v=78',
-  './games/fonts/material-symbols-outlined.woff2?v=78',
-  './games/footy-shell.min.js?v=78',
-  './games/footy-ui.min.js?v=78',
+  './games/tailwind.min.css?v=79',
+  './games/footy-ui.min.css?v=79',
+  './games/fonts/material-symbols-outlined.woff2?v=79',
+  './games/footy-shell.min.js?v=79',
+  './games/footy-ui.min.js?v=79',
   './games/chunks/chunk-HQBW6P3Z.js',
   './games/chunks/chunk-UXX5J75Y.js',
   './games/chunks/chunk-WYSSTD3K.js',
-  './games/footy-lobby.min.js?v=78',
-  './games/footy-sfx.min.js?v=78',
+  './games/footy-lobby.min.js?v=79',
+  './games/footy-sfx.min.js?v=79',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
 

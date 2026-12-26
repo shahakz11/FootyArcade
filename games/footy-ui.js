@@ -1761,6 +1761,112 @@
     );
   }
 
+  async function resolveBoardAwarePlayer({
+    rawGuess,
+    selected,
+    targets,
+    secondaryTargets,
+    pools,
+    fallback,
+  } = {}) {
+    if (selected) return selected;
+    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
+    const normRaw = raw ? normalizeStr(raw) : '';
+    if (!raw || !normRaw) {
+      return typeof fallback === 'function' ? await fallback() : null;
+    }
+
+    const poolList = [];
+    if (Array.isArray(pools)) {
+      for (let i = 0; i < pools.length; i++) {
+        if (pools[i]) poolList.push(pools[i]);
+      }
+    } else if (pools) {
+      poolList.push(pools);
+    }
+    const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+    if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
+      poolList.push(catalogLoaded);
+    }
+
+    const hydrateById = (pidStr) => {
+      if (pidStr === null) return null;
+      for (let i = 0; i < poolList.length; i++) {
+        const pool = poolList[i];
+        if (pool instanceof Map) {
+          const hit = pool.get(pidStr);
+          if (hit) return hit;
+        } else if (Array.isArray(pool)) {
+          for (let j = 0; j < pool.length; j++) {
+            const p = pool[j];
+            if (p && _extractId(p, 'player_id') === pidStr) return p;
+          }
+        }
+      }
+      return null;
+    };
+
+    const toResolvedTarget = (target, pidStr) => {
+      const hydrated = hydrateById(pidStr);
+      if (hydrated) {
+        return hydrated.Name
+          ? hydrated
+          : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
+      }
+      const name = _strOf(target, 1);
+      if (typeof target === 'object' && target) {
+        const out = { ...target, Name: name };
+        if (pidStr !== null && out.player_id == null) {
+          out.player_id = target.id ?? pidStr;
+        }
+        return out;
+      }
+      return name ? { Name: name } : null;
+    };
+
+    const matchList = (list) => {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const targetPids = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const target = list[i];
+        if (!target) continue;
+        const pidStr = _extractId(target, 'player_id');
+        if (pidStr !== null) targetPids.add(pidStr);
+        const tName = _strOf(target, 1);
+        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
+          return toResolvedTarget(target, pidStr);
+        }
+      }
+      if (targetPids.size > 0) {
+        for (let i = 0; i < poolList.length; i++) {
+          const pool = poolList[i];
+          if (pool instanceof Map) {
+            for (const pidStr of targetPids) {
+              const rec = pool.get(pidStr);
+              if (rec && isPlayerMatch(raw, rec)) {
+                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+              }
+            }
+          } else if (Array.isArray(pool)) {
+            for (let j = 0; j < pool.length; j++) {
+              const rec = pool[j];
+              if (!rec) continue;
+              const pidStr = _extractId(rec, 'player_id');
+              if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
+                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    };
+
+    const boardMatch = matchList(targets) || matchList(secondaryTargets);
+    if (boardMatch) return boardMatch;
+    return typeof fallback === 'function' ? await fallback() : null;
+  }
+
   function dedupePlayers(rawPlayers) {
     if (!Array.isArray(rawPlayers)) return [];
     const map = new Map();
@@ -23470,16 +23576,10 @@
           : 0;
     if (resolvedGameId) payload.gameId = resolvedGameId;
     if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
-    if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
-      payload.rarityScore = Math.round(Number(opts.rarityScore));
-    }
-    if (
-      opts.solveTimeSec != null &&
-      Number.isFinite(Number(opts.solveTimeSec)) &&
-      Number(opts.solveTimeSec) > 0
-    ) {
-      payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
-    }
+    const rarity = opts.rarityScore != null ? Number(opts.rarityScore) : NaN;
+    if (Number.isFinite(rarity)) payload.rarityScore = Math.round(rarity);
+    const solveSec = opts.solveTimeSec != null ? Number(opts.solveTimeSec) : 0;
+    if (Number.isFinite(solveSec) && solveSec > 0) payload.solveTimeSec = Math.round(solveSec);
     return payload;
   }
 
@@ -24223,14 +24323,17 @@
     return typeof opts.loadRenderer === 'function' ? opts.loadRenderer() : _loadScorecardImage();
   }
 
-  function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang) {
+  function _initScorecardShare(rawOpts) {
+    const opts = rawOpts || runtimeState.lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
+    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+    const lang = isSpanishLocale() ? 'es' : 'en';
     const shareSource = opts.source || opts.shareSource || 'image';
     const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-    const score = opts.score ?? 0;
-    const maxScore = opts.maxScore ?? 10;
     const won = !!opts.won;
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-    return {
+    const ctx = {
       opts,
       meta,
       resolvedGameId,
@@ -24245,42 +24348,26 @@
       defaultPlayerName: getChallengeName(),
       emojiGrid: opts.customEmojiGrid
         ? remapEmojiGrid(opts.customEmojiGrid)
-        : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
+        : buildEmojiGrid(opts.score ?? 0, opts.maxScore ?? 10, won, outcome === 'partial'),
       rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
     };
+    const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
+    return { opts, lang, ctx, track };
   }
-
-  const PREVIEW_ACTION_SHARE_SURFACE = {
-    save_png: 'png_preview_save_btn',
-    share_image: 'png_preview_share_btn',
-  };
 
   /**
    * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
    * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
    */
-  async function renderScorecardPreview(opts) {
-    opts = opts || runtimeState.lastEndGameOpts || {};
-    const meta = getActiveGameMetadata();
-    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-    const lang = isSpanishLocale() ? 'es' : 'en';
+  async function renderScorecardPreview(rawOpts) {
+    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
     const renderer = await _resolveRenderer(opts);
-    const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-    const trackForAction = (action) => (m, extra) => {
-      const actionSurface = PREVIEW_ACTION_SHARE_SURFACE[action];
-      return _trackShareEvent(
-        m,
-        'image',
-        ctx.shareUrl,
-        resolvedGameId,
-        opts,
-        actionSurface ? { ...extra, share_surface: actionSurface } : extra
-      );
-    };
+    const surfaces = { save_png: 'png_preview_save_btn', share_image: 'png_preview_share_btn' };
+    const trackFor = (action) => (m, extra) =>
+      track(m, surfaces[action] ? { ...extra, share_surface: surfaces[action] } : extra);
     return renderer.createScorecardPreview(ctx, {
-      onExport: (res, action) => _finalizeImageExport(res, lang, trackForAction(action)),
-      onError: (err, action) => _handleImageExportError(err, lang, trackForAction(action)),
+      onExport: (res, action) => _finalizeImageExport(res, lang, trackFor(action)),
+      onError: (err, action) => _handleImageExportError(err, lang, trackFor(action)),
     });
   }
 
@@ -24288,20 +24375,15 @@
    * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
    * and shares it via navigator.share({ files }) or falls back to a PNG download.
    */
-  async function shareImage(opts) {
-    opts = opts || runtimeState.lastEndGameOpts || {};
-    const meta = getActiveGameMetadata();
-    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-    const lang = isSpanishLocale() ? 'es' : 'en';
-    const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-    const track = (m, extra) =>
-      _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
-
+  async function shareImage(rawOpts) {
+    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
     try {
       const renderer = await _resolveRenderer(opts);
-      const result = await renderer.buildScorecardRenderSpec(ctx).renderAndShare();
-      return _finalizeImageExport(result, lang, track);
+      return _finalizeImageExport(
+        await renderer.buildScorecardRenderSpec(ctx).renderAndShare(),
+        lang,
+        track
+      );
     } catch (err) {
       return _handleImageExportError(err, lang, track);
     }
@@ -28817,6 +28899,7 @@
         isClubMatch,
         isNationalityMatch,
         isPlayerMatch,
+        resolveBoardAwarePlayer,
         dedupePlayers,
         initPWAInstall,
         showIOSInstallSheet,
