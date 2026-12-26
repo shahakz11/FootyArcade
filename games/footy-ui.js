@@ -5502,12 +5502,19 @@
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
     const isEs = isSpanishLocale();
     const win = getWin();
-    const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
-    const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+    const pathname = win?.location?.pathname || '';
+    const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
     const curNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const isArchive = m?.[1]
+      ? true
+      : m
+        ? typeof win?.IS_BACK_IN_TIME === 'boolean'
+          ? win.IS_BACK_IN_TIME
+          : resolveIsBackInTime(pathname, gameId, curNum)
+        : !!win?.IS_BACK_IN_TIME;
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) => {
       try {
@@ -12939,10 +12946,6 @@
 
     if (res?.status === 'success' && res.league?.code) {
       trackEvent('private_league_create', { locale: curLang });
-      // Sync today's completed games in the background if any exist
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = _t(
@@ -12952,8 +12955,14 @@
         { code: res.league.code },
         curLang
       );
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);
@@ -13031,9 +13040,6 @@
         entry_source: isDeepLink ? 'deep_link' : 'modal',
         locale: curLang,
       });
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       _state.pendingInviteCode = '';
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
@@ -13042,8 +13048,14 @@
       _state.inviteFeedback = '';
       delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
       delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);
@@ -24741,9 +24753,16 @@
       }
       const meta = getActiveGameMetadata();
       const activeGameId = opts.gameId || meta.gameId || '';
-      const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-        (typeof window !== 'undefined' && window.location?.pathname) || ''
-      );
+      const isArchivePath =
+        typeof opts.isBackInTime === 'boolean'
+          ? opts.isBackInTime
+          : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+            ? window.IS_BACK_IN_TIME
+            : typeof meta.isBackInTime === 'boolean'
+              ? meta.isBackInTime
+              : /_(?:p|d)\d+\.html$/i.test(
+                  (typeof window !== 'undefined' && window.location?.pathname) || ''
+                );
       const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
       const activeLeague =
         !isArchivePath &&
@@ -25357,8 +25376,6 @@
       const isLiveBenchmarkEligible = Boolean(
         !activeLeague &&
         !isArchivePath &&
-        !opts.isBackInTime &&
-        !meta.isBackInTime &&
         !opts.isPassAndPlay &&
         !window.FootyPassAndPlay?.isActive?.() &&
         activeGameId &&
