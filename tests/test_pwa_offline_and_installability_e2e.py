@@ -1411,6 +1411,180 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 finally:
                     context.close()
 
+    def test_daily_pack_caches_localized_lobby_for_offline_start_url_back_nav_and_fallback_button(
+        self,
+    ) -> None:
+        """After Save Offline completes on EN and ES lobbies, offline manifest start_url and Back to Playmaker navigations render the lobby with zero HTTP 503s, and offline fallback keeps #lobby-btn visible."""
+        locale_cases = [
+            (
+                "en",
+                "/index.html",
+                "/",
+                "/?utm_source=pwa&utm_medium=homescreen",
+                "/es/",
+                "/games/club_connect.html",
+                "/games/club_connect_d20250101.html",
+            ),
+            (
+                "es",
+                "/es/index.html",
+                "/es/",
+                "/es/?utm_source=pwa&utm_medium=homescreen",
+                "/",
+                "/es/games/club_connect.html",
+                "/es/games/club_connect_d20250101.html",
+            ),
+        ]
+
+        for (
+            locale,
+            entry_lobby_path,
+            canonical_lobby_path,
+            start_url,
+            other_locale_lobby_path,
+            game_path,
+            uncached_archive_path,
+        ) in locale_cases:
+            with self.subTest(locale=locale):
+                context = self._new_context()
+                try:
+                    page, guard = self._open_page(context)
+                    self._wait_for_sw_controller(page, path=entry_lobby_path)
+
+                    # Wait for the daily pack Save Offline prefetch to complete
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=20000,
+                    )
+
+                    # Verify only the active localized lobby route is cached under its canonical key
+                    lobby_cache = page.evaluate(
+                        """async ({ cacheName, origin, activePath, otherPath }) => {
+                            const cache = await caches.open(cacheName);
+                            const keys = new Set((await cache.keys()).map((r) => r.url));
+                            return {
+                                hasActiveLobby: keys.has(`${origin}${activePath}`),
+                                hasOtherLobby: keys.has(`${origin}${otherPath}`),
+                            };
+                        }""",
+                        {
+                            "cacheName": self.cache_name,
+                            "origin": self.base_url,
+                            "activePath": canonical_lobby_path,
+                            "otherPath": other_locale_lobby_path,
+                        },
+                    )
+                    self.assertTrue(
+                        lobby_cache["hasActiveLobby"],
+                        f"Expected {canonical_lobby_path} to be cached in daily pack for locale={locale}",
+                    )
+                    self.assertFalse(
+                        lobby_cache["hasOtherLobby"],
+                        f"Expected inactive locale lobby {other_locale_lobby_path} NOT to be cached for locale={locale}",
+                    )
+
+                    page.evaluate(
+                        "() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')"
+                    )
+                    status_503_urls: list[str] = []
+                    page.on(
+                        "response",
+                        lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+                    )
+
+                    # Go offline and launch via manifest start_url
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+
+                    page.goto(f"{self.base_url}{start_url}", wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        """() => Boolean(
+                            document.querySelector('#games-grid a[data-game-id]') &&
+                            !document.getElementById('offline-heading')
+                        )""",
+                        timeout=10000,
+                    )
+                    start_state = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            search: window.location.search,
+                            hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                            cardCount: document.querySelectorAll('#games-grid a[data-game-id]').length,
+                        })"""
+                    )
+                    self.assertEqual(start_state["pathname"], canonical_lobby_path)
+                    self.assertEqual(start_state["search"], "?utm_source=pwa&utm_medium=homescreen")
+                    self.assertFalse(start_state["hasOfflineHeading"])
+                    self.assertGreater(start_state["cardCount"], 0)
+
+                    # Open a cached daily game offline and click Back to Playmaker ('../')
+                    page.goto(f"{self.base_url}{game_path}", wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                        timeout=10000,
+                    )
+                    page.locator('a.fa-game-header-brand[href="../"]').click()
+                    page.wait_for_function(
+                        """() => Boolean(
+                            document.querySelector('#games-grid a[data-game-id]') &&
+                            !document.getElementById('offline-heading')
+                        )""",
+                        timeout=10000,
+                    )
+                    back_state = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                            cardCount: document.querySelectorAll('#games-grid a[data-game-id]').length,
+                        })"""
+                    )
+                    self.assertEqual(back_state["pathname"], canonical_lobby_path)
+                    self.assertFalse(back_state["hasOfflineHeading"])
+                    self.assertGreater(back_state["cardCount"], 0)
+                    self.assertEqual(
+                        status_503_urls,
+                        [],
+                        f"Expected zero HTTP 503 responses during offline lobby & Back to Playmaker navigation ({locale}), got: {status_503_urls}",
+                    )
+
+                    # Navigate to an uncached archive route offline and verify offline fallback keeps #lobby-btn visible
+                    page.goto(
+                        f"{self.base_url}{uncached_archive_path}",
+                        wait_until="domcontentloaded",
+                    )
+                    page.wait_for_function(
+                        """() => {
+                            const heading = document.getElementById('offline-heading');
+                            const cached = document.getElementById('cached-games');
+                            return Boolean(heading && cached && !cached.hidden);
+                        }""",
+                        timeout=10000,
+                    )
+                    fallback_state = page.evaluate(
+                        """() => {
+                            const btn = document.getElementById('lobby-btn');
+                            return {
+                                hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                                hasLobbyBtn: Boolean(btn),
+                                lobbyBtnHidden: btn ? Boolean(btn.hidden) : true,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(fallback_state["hasOfflineHeading"])
+                    self.assertTrue(fallback_state["hasLobbyBtn"])
+                    self.assertFalse(
+                        fallback_state["lobbyBtnHidden"],
+                        f"Expected #lobby-btn to remain visible on offline fallback after Save Offline ({locale})",
+                    )
+                    guard.assert_no_errors(
+                        f"daily pack localized lobby offline start_url, Back to Playmaker, and fallback button ({locale})"
+                    )
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
