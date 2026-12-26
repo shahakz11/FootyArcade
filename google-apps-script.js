@@ -9753,12 +9753,17 @@ function handleSubmitOpenChallengeEntry_(payload) {
       Array.isArray(challenge.entries) && challenge.entries.length > 0
         ? Number(challenge.entries[0].maxScore)
         : NaN;
+    const candidateEntryMaxScore = Number(entry.maxScore);
     const pinnedMaxScore =
       Number.isInteger(initialMaxScore) &&
       initialMaxScore >= 1 &&
       initialMaxScore <= gameRules.maxScore
         ? initialMaxScore
-        : gameRules.maxScore;
+        : Number.isInteger(candidateEntryMaxScore) &&
+            candidateEntryMaxScore >= 1 &&
+            candidateEntryMaxScore <= gameRules.maxScore
+          ? candidateEntryMaxScore
+          : gameRules.maxScore;
     if (entry.score > pinnedMaxScore) {
       return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
