@@ -571,58 +571,18 @@ FootyUI.bootGamePermalink(
           (!result.won && result.score > 0 && result.score < activeGameData.total_steps);
         const outcome = result.outcome || (result.won ? 'win' : isPartial ? 'partial' : 'loss');
 
-        const emojis = stepRecords
-          .map((r) => {
-            if (r.status === 'instant_win') return '⭐️';
-            if (r.status === 'correct') return '🟩';
-            if (r.status === 'skipped') return '⏭️';
-            return '⬛';
+        modal.show(
+          buildResultModalPayload({
+            isRestore,
+            won: result.won,
+            score: result.score,
+            outcome,
+            isPartial,
+            didInstantWin,
+            stats,
+            bitLinks,
           })
-          .join('');
-
-        modal.show({
-          isRestore,
-          gameId: GAME_ID,
-          won: result.won,
-          outcome,
-          isPartial,
-          title: didInstantWin
-            ? FootyI18n.t('pc_instant_win_title', 'INSTANT WIN!')
-            : result.won
-              ? FootyI18n.t('pc_chain_completed_title', 'CHAIN COMPLETED!')
-              : isPartial
-                ? FootyI18n.t('pc_chain_survived_title', 'CHAIN SURVIVED!')
-                : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
-          message: result.won
-            ? didInstantWin
-              ? FootyI18n.t('pc_instant_win_modal_msg', { player: activeGameData.target_player })
-              : FootyI18n.t('pc_win_modal_msg', { player: activeGameData.target_player })
-            : isPartial
-              ? FootyI18n.t('pc_partial_modal_msg', {
-                  player: activeGameData.target_player,
-                  score: result.score,
-                  total: activeGameData.total_steps,
-                })
-              : FootyI18n.t(
-                  FootyEngineKit.isActiveLeagueMode(GAME_ID)
-                    ? 'pc_loss_modal_msg_league'
-                    : 'pc_loss_modal_msg',
-                  { player: activeGameData.target_player }
-                ),
-          score: result.score,
-          maxScore: activeGameData.total_steps,
-          lives: livesCtrl.get(),
-          initialLives: INITIAL_LIVES,
-          customEmojiGrid: emojis,
-          didInstantWin: didInstantWin,
-          streak: stats.streak,
-          playerName: activeGameData.target_player,
-          targetName: activeGameData.target_player,
-          targetType: 'player',
-          extraText: activeGameData.target_player,
-          backInTimeLinks: bitLinks,
-          ...computePlayerChainRarity(didInstantWin),
-        });
+        );
 
         if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
       },
@@ -977,15 +937,41 @@ FootyUI.bootGamePermalink(
       });
 
       // Reopen Modal from summary
-      document.getElementById('reopen-modal-btn').addEventListener('click', () => {
-        const modalEl = document.getElementById('result-modal');
-        modalEl.classList.remove('hidden');
-        if (typeof FootyUI !== 'undefined' && FootyUI.FootyDialog) {
-          FootyUI.FootyDialog.open(modalEl, {
-            labelledBy: 'modal-title',
-            onRequestClose: () => modal.hide(),
-          });
-        }
+      document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
+        if (!activeGameData) return;
+        const stored = storage.getPuzzleResult(puzzleNum, isBackInTime);
+        const totalSteps = activeGameData.total_steps;
+        const score =
+          stored && typeof stored.score === 'number'
+            ? stored.score
+            : didInstantWin
+              ? totalSteps
+              : getCompletedScore();
+        const won = stored ? Boolean(stored.won) : didInstantWin || score === totalSteps;
+        const isPartial =
+          !won &&
+          ((stored && stored.outcome === 'partial') ||
+            (score > 0 && score < totalSteps && score >= totalSteps / 2));
+        const outcome =
+          (stored && stored.outcome) || (won ? 'win' : isPartial ? 'partial' : 'loss');
+        const stats = storage.getStats();
+        const bestEl = document.getElementById('modal-best');
+        if (bestEl) bestEl.textContent = stats.bestStreak || 0;
+        const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+
+        modal.show(
+          buildResultModalPayload({
+            isRestore: true,
+            won,
+            score,
+            outcome,
+            isPartial,
+            didInstantWin,
+            stats,
+            bitLinks,
+          })
+        );
+        if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
       });
     }
 
@@ -1904,10 +1890,37 @@ FootyUI.bootGamePermalink(
       const bestEl = document.getElementById('modal-best');
       if (bestEl) bestEl.textContent = stats.bestStreak || 0;
 
+      modal.show(
+        buildResultModalPayload({
+          isRestore: false,
+          won: isFullWin,
+          score: finalScore,
+          outcome,
+          isPartial,
+          didInstantWin,
+          stats,
+          bitLinks,
+        })
+      );
+
+      if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
+    }
+
+    function buildResultModalPayload({
+      isRestore = false,
+      won,
+      score,
+      outcome,
+      isPartial,
+      didInstantWin: instantWin,
+      stats,
+      bitLinks,
+    }) {
+      const totalSteps = activeGameData.total_steps;
       let modalTitle = FootyI18n.t('pc_chain_completed_title', 'CHAIN COMPLETED!');
       let modalMsg = FootyI18n.t('pc_win_modal_msg', { player: activeGameData.target_player });
 
-      if (didInstantWin) {
+      if (instantWin) {
         modalTitle = FootyI18n.t('pc_instant_win_title', 'INSTANT WIN!');
         modalMsg = FootyI18n.t('pc_instant_win_modal_msg', {
           player: activeGameData.target_player,
@@ -1916,10 +1929,10 @@ FootyUI.bootGamePermalink(
         modalTitle = FootyI18n.t('pc_chain_survived_title', 'CHAIN SURVIVED!');
         modalMsg = FootyI18n.t('pc_partial_modal_msg', {
           player: activeGameData.target_player,
-          score: finalScore,
+          score,
           total: totalSteps,
         });
-      } else if (!isFullWin) {
+      } else if (!won) {
         modalTitle = FootyI18n.t('top10_game_over_title', 'GAME OVER');
         modalMsg = FootyI18n.t(
           FootyEngineKit.isActiveLeagueMode(GAME_ID)
@@ -1938,30 +1951,29 @@ FootyUI.bootGamePermalink(
         })
         .join('');
 
-      modal.show({
+      return {
+        isRestore,
         gameId: GAME_ID,
         puzzleNum: puzzleNum,
-        won: isFullWin,
-        outcome: outcome,
-        isPartial: isPartial,
+        won,
+        outcome,
+        isPartial,
         title: modalTitle,
         message: modalMsg,
-        score: finalScore,
+        score,
         maxScore: totalSteps,
         lives: livesCtrl.get(),
         initialLives: INITIAL_LIVES,
         customEmojiGrid: emojis,
-        didInstantWin: didInstantWin,
+        didInstantWin: instantWin,
         streak: stats.streak,
         playerName: activeGameData.target_player,
         targetName: activeGameData.target_player,
         targetType: 'player',
         extraText: activeGameData.target_player,
         backInTimeLinks: bitLinks,
-        ...computePlayerChainRarity(didInstantWin),
-      });
-
-      if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
+        ...computePlayerChainRarity(instantWin),
+      };
     }
 
     function showEndGameSummary(_won) {

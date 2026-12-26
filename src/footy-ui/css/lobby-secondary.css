@@ -443,6 +443,37 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   color: var(--fa-in-progress-text, #9a3412);
 }
 
+/* ── Header Archive Navigation Status Dots ───────────────── */
+.fa-nav-status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+.fa-nav-status-dot--won {
+  background: #10b981;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+}
+.fa-nav-status-dot--partial {
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+.fa-nav-status-dot--loss {
+  background: #ef4444;
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+}
+.fa-nav-status-dot--in_progress {
+  background: #ffb95f;
+  box-shadow: 0 0 0 1px rgba(238, 152, 0, 0.45);
+}
+.fa-nav-status-dot--unplayed {
+  background: transparent;
+  border: 1.5px solid currentColor;
+  opacity: 0.55;
+}
+
 /* ── Lobby Card Primary + Archive Sibling Layout ─────────── */
 .fa-lobby-game-card {
   padding: 0;

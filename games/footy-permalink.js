@@ -494,7 +494,94 @@
     return bootGamePermalinkCore(opts, startFn);
   }
 
-  function _setNavButtonState(btn, href) {
+  const NAV_STATUS_LABELS = {
+    en: {
+      won: 'Solved',
+      partial: 'Partial',
+      loss: 'Missed',
+      in_progress: 'In progress',
+      unplayed: 'Unplayed',
+    },
+    es: {
+      won: 'Resuelto',
+      partial: 'Parcial',
+      loss: 'Fallado',
+      in_progress: 'En curso',
+      unplayed: 'Sin jugar',
+    },
+  };
+
+  function _isSpanishNavLocale(pathname) {
+    if (typeof document !== 'undefined' && /^es\b/i.test(document.documentElement?.lang || '')) {
+      return true;
+    }
+    const p =
+      typeof pathname === 'string' && pathname
+        ? pathname
+        : (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+    return /^\/es(?:\/|$)/i.test(p);
+  }
+
+  function _readNavTargetStatus(gameId, target, storageOpt) {
+    if (!gameId || !target) return null;
+    try {
+      let storage = storageOpt || null;
+      if (!storage) {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          // Probe storage access so private-browsing SecurityError degrades cleanly to null
+          window.localStorage.getItem('__fa_nav_probe__');
+        }
+        const StorageCtor =
+          typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyStorage;
+        if (typeof StorageCtor !== 'function') return null;
+        storage = new StorageCtor(gameId);
+      }
+      if (target.isToday) {
+        const s = storage.getTodayStatus?.()?.status;
+        if (s) return s;
+      }
+      if (target.puzzleNum > 0) {
+        const gp = (a) => storage.getPuzzleResult?.(target.puzzleNum, a);
+        const r = gp(Boolean(target.isArchive)) || (target.isArchive && gp(false));
+        if (r) {
+          return r.won || r.outcome === 'win'
+            ? 'won'
+            : r.outcome === 'partial'
+              ? 'partial'
+              : 'loss';
+        }
+        if (storage.getInProgress?.(target.puzzleNum, Boolean(target.isArchive))) {
+          return 'in_progress';
+        }
+      }
+      return 'unplayed';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function _findNavStatusDot(btn) {
+    if (!btn) return null;
+    const queried = btn.querySelector?.('.fa-nav-status-dot');
+    if (queried) return queried;
+    if (Array.isArray(btn.children)) {
+      return btn.children.find((c) => c?.classList?.contains?.('fa-nav-status-dot')) || null;
+    }
+    return null;
+  }
+
+  function _removeNavStatusDot(btn) {
+    const dot = _findNavStatusDot(btn);
+    if (!dot) return;
+    if (typeof dot.remove === 'function') {
+      dot.remove();
+    } else if (Array.isArray(btn.children)) {
+      const idx = btn.children.indexOf(dot);
+      if (idx >= 0) btn.children.splice(idx, 1);
+    }
+  }
+
+  function _setNavButtonState(btn, href, statusInfo) {
     if (!btn) return;
     const isBtn = typeof btn.tagName === 'string' && btn.tagName.toUpperCase() === 'BUTTON';
     const setAttr = (k, v) => btn.setAttribute && btn.setAttribute(k, v);
@@ -514,6 +601,49 @@
       if (btn.classList) btn.classList.remove('hidden', 'opacity-30', 'pointer-events-none');
       rmAttr('aria-disabled');
       rmAttr('tabindex');
+
+      const status = statusInfo?.status || null;
+      const validStatus = status && Object.hasOwn(NAV_STATUS_LABELS.en, status) ? status : null;
+      if (validStatus) {
+        setAttr('data-nav-status', validStatus);
+        let dot = _findNavStatusDot(btn);
+        if (
+          !dot &&
+          typeof document !== 'undefined' &&
+          typeof document.createElement === 'function'
+        ) {
+          dot = document.createElement('span');
+          dot.setAttribute?.('aria-hidden', 'true');
+          btn.appendChild?.(dot);
+        }
+        if (dot) {
+          dot.className = `fa-nav-status-dot fa-nav-status-dot--${validStatus}`;
+          dot.classList?.add?.('fa-nav-status-dot', `fa-nav-status-dot--${validStatus}`);
+          dot.setAttribute?.('aria-hidden', 'true');
+        }
+        const isEs = Boolean(statusInfo?.isEs);
+        const dirLabel =
+          statusInfo?.direction === 'front'
+            ? statusInfo?.isToday
+              ? isEs
+                ? 'Puzzle de hoy'
+                : "Today's puzzle"
+              : isEs
+                ? 'Siguiente puzzle'
+                : 'Next puzzle'
+            : isEs
+              ? 'Puzzle anterior'
+              : 'Previous puzzle';
+        const numSuffix =
+          statusInfo?.puzzleNum > 0 && !statusInfo?.isToday ? ` #${statusInfo.puzzleNum}` : '';
+        const statusText = NAV_STATUS_LABELS[isEs ? 'es' : 'en'][validStatus];
+        const fullLabel = `${dirLabel}${numSuffix} — ${statusText}`;
+        setAttr('aria-label', fullLabel);
+        setAttr('title', fullLabel);
+      } else {
+        rmAttr('data-nav-status');
+        _removeNavStatusDot(btn);
+      }
     } else {
       if (isBtn) {
         btn.disabled = true;
@@ -526,6 +656,8 @@
       }
       setAttr('aria-disabled', 'true');
       if (!isBtn) setAttr('tabindex', '-1');
+      rmAttr('data-nav-status');
+      _removeNavStatusDot(btn);
       if (btn.classList) {
         btn.classList.remove('hidden');
         btn.classList.add('opacity-30', 'pointer-events-none');
@@ -554,26 +686,36 @@
 
     const pMatch = pathname.match(/_p(\d+)(?:\.html)?$/i);
     const dMatch = pathname.match(/_d(\d+)(?:\.html)?$/i);
+    const getPuzzleNum =
+      typeof window !== 'undefined' &&
+      window.FootyUI &&
+      typeof window.FootyUI.getGamePuzzleNum === 'function'
+        ? window.FootyUI.getGamePuzzleNum
+        : null;
     let backHref = null;
     let frontHref = null;
+    let backTarget = null;
+    let frontTarget = null;
     let mode;
 
     if (pMatch) {
       mode = 'permalink';
       const cur = opts.puzzleNum > 0 ? opts.puzzleNum : parseInt(pMatch[1], 10);
-      const getPuzzleNum =
-        typeof window !== 'undefined' &&
-        window.FootyUI &&
-        typeof window.FootyUI.getGamePuzzleNum === 'function'
-          ? window.FootyUI.getGamePuzzleNum
-          : null;
       const today =
         opts.todayPuzzleNum > 0
           ? opts.todayPuzzleNum
           : (getPuzzleNum ? getPuzzleNum(gameId) : 0) || cur;
-      if (cur > 1) backHref = `${gameId}_p${cur - 1}.html`;
-      if (today > 0 && cur < today - 1) frontHref = `${gameId}_p${cur + 1}.html`;
-      else if (today > 0 && cur === today - 1) frontHref = `${gameId}.html`;
+      if (cur > 1) {
+        backHref = `${gameId}_p${cur - 1}.html`;
+        backTarget = { puzzleNum: cur - 1, isArchive: true, isToday: false };
+      }
+      if (today > 0 && cur < today - 1) {
+        frontHref = `${gameId}_p${cur + 1}.html`;
+        frontTarget = { puzzleNum: cur + 1, isArchive: true, isToday: false };
+      } else if (today > 0 && cur === today - 1) {
+        frontHref = `${gameId}.html`;
+        frontTarget = { puzzleNum: today, isArchive: false, isToday: true };
+      }
     } else {
       const off =
         Number.isFinite(opts.dayOffset) && opts.dayOffset >= 0
@@ -585,15 +727,51 @@
               : 0;
       mode = off > 0 ? 'offset' : 'daily';
       const pNum = opts.puzzleNum > 0 ? opts.puzzleNum : 0;
-      if (off + 1 <= maxBackDays && (pNum === 0 || pNum > 1))
+      const today =
+        opts.todayPuzzleNum > 0
+          ? opts.todayPuzzleNum
+          : pNum > 0
+            ? pNum + off
+            : getPuzzleNum
+              ? getPuzzleNum(gameId)
+              : 0;
+      const curNum = pNum > 0 ? pNum : today > off ? today - off : 0;
+      if (off + 1 <= maxBackDays && (pNum === 0 || pNum > 1)) {
         backHref = `${gameId}_d${off + 1}.html`;
-      if (off > 1) frontHref = `${gameId}_d${off - 1}.html`;
-      else if (off === 1) frontHref = `${gameId}.html`;
+        if (curNum > 1) {
+          backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
+        }
+      }
+      if (off > 1) {
+        frontHref = `${gameId}_d${off - 1}.html`;
+        if (curNum > 0) {
+          frontTarget = { puzzleNum: curNum + 1, isArchive: true, isToday: false };
+        }
+      } else if (off === 1) {
+        frontHref = `${gameId}.html`;
+        frontTarget = { puzzleNum: today > 0 ? today : 0, isArchive: false, isToday: true };
+      }
     }
 
-    _setNavButtonState(backBtn, backHref);
-    _setNavButtonState(frontBtn, frontHref);
-    return { backHref, frontHref, mode };
+    const isEs = _isSpanishNavLocale(pathname);
+    const backStatus = backHref ? _readNavTargetStatus(gameId, backTarget, opts.storage) : null;
+    const frontStatus = frontHref ? _readNavTargetStatus(gameId, frontTarget, opts.storage) : null;
+
+    _setNavButtonState(backBtn, backHref, {
+      direction: 'back',
+      status: backStatus,
+      puzzleNum: backTarget?.puzzleNum || 0,
+      isToday: false,
+      isEs,
+    });
+    _setNavButtonState(frontBtn, frontHref, {
+      direction: 'front',
+      status: frontStatus,
+      puzzleNum: frontTarget?.puzzleNum || 0,
+      isToday: Boolean(frontTarget?.isToday),
+      isEs,
+    });
+    return { backHref, frontHref, mode, backStatus, frontStatus };
   }
 
   if (typeof window !== 'undefined') {

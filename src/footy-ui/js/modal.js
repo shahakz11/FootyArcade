@@ -2992,17 +2992,24 @@ export function FootyModal(cfg, facade) {
 
             if (!snapshot.allCompleted && snapshot.nextGame) {
               const nextGame = snapshot.nextGame;
-              const playNextText = uiT(
-                'play_next_game',
-                { game: nextGame.title },
-                `PLAY NEXT: ${nextGame.title}`
-              );
+              const isResume = nextGame.status === 'in_progress';
+              const playNextText = isResume
+                ? uiT(
+                    'resume_next_game',
+                    { game: nextGame.title },
+                    isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`
+                  )
+                : uiT(
+                    'play_next_game',
+                    { game: nextGame.title },
+                    isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`
+                  );
               const leftText = formatLeft(snapshot.remaining);
 
               ctaWrap.innerHTML = renderCta(
                 'fa-modal-next-game-cta',
                 nextGame.url,
-                `data-game-id="${nextGame.id}"`,
+                `data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}`,
                 playNextText,
                 leftText
               );

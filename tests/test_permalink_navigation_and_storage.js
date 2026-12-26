@@ -943,6 +943,120 @@ async function run() {
     }
   });
 
+  await test('initDayNavigation renders storage-backed status dots, localized labels, and degrades gracefully on storage errors', () => {
+    // 1. EN permalink with in_progress back target and won front target
+    {
+      const backA = makeElement('A');
+      const frontA = makeElement('A');
+      const { sandbox } = createSandbox({
+        pathname: '/games/player_chain_p42.html',
+        elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
+      });
+      const st = new sandbox.FootyUI.FootyStorage('player_chain');
+      st.saveInProgress(41, { step: 2 }, true);
+      st.recordResult(43, true, 4, 4, true, 'win');
+
+      const res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 42,
+        todayPuzzleNum: 50,
+        pathname: '/games/player_chain_p42.html',
+      });
+      assert.strictEqual(res.backStatus, 'in_progress');
+      assert.strictEqual(res.frontStatus, 'won');
+      assert.strictEqual(backA.getAttribute('data-nav-status'), 'in_progress');
+      assert.strictEqual(frontA.getAttribute('data-nav-status'), 'won');
+      assert.strictEqual(backA.getAttribute('aria-label'), 'Previous puzzle #41 — In progress');
+      assert.strictEqual(backA.getAttribute('title'), 'Previous puzzle #41 — In progress');
+      assert.strictEqual(frontA.getAttribute('aria-label'), 'Next puzzle #43 — Solved');
+
+      const backDots = backA.children.filter((c) => c.classList.contains('fa-nav-status-dot'));
+      assert.strictEqual(backDots.length, 1, 'Back button must have exactly 1 status dot');
+      assert.strictEqual(backDots[0].getAttribute('aria-hidden'), 'true');
+      assert.strictEqual(backDots[0].classList.contains('fa-nav-status-dot--in_progress'), true);
+
+      // Re-running initDayNavigation must be idempotent (no duplicate dots)
+      sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 42,
+        todayPuzzleNum: 50,
+        pathname: '/games/player_chain_p42.html',
+      });
+      assert.strictEqual(
+        backA.children.filter((c) => c.classList.contains('fa-nav-status-dot')).length,
+        1,
+        'Repeated initDayNavigation calls must not duplicate status dots'
+      );
+
+      // Disabled button (at today) must remove data-nav-status and dot
+      sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 50,
+        todayPuzzleNum: 50,
+        pathname: '/games/player_chain_p50.html',
+      });
+      assert.strictEqual(frontA.getAttribute('data-nav-status'), null);
+      assert.strictEqual(
+        frontA.children.filter((c) => c.classList.contains('fa-nav-status-dot')).length,
+        0,
+        'Disabled front button must not keep a status dot'
+      );
+    }
+
+    // 2. ES offset route (_d1.html) resolves partial back status and today's loss front status
+    {
+      const backA = makeElement('A');
+      const frontA = makeElement('A');
+      const { sandbox } = createSandbox({
+        pathname: '/es/games/player_chain_d1.html',
+        elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
+      });
+      const st = new sandbox.FootyUI.FootyStorage('player_chain');
+      st.recordResult(98, false, 2, 4, true, 'partial');
+      st.recordResult(100, false, 0, 4, false, 'loss');
+
+      const res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 99,
+        dayOffset: 1,
+        pathname: '/es/games/player_chain_d1.html',
+      });
+      assert.strictEqual(res.mode, 'offset');
+      assert.strictEqual(res.backStatus, 'partial');
+      assert.strictEqual(res.frontStatus, 'loss');
+      assert.strictEqual(backA.getAttribute('aria-label'), 'Puzzle anterior #98 — Parcial');
+      assert.strictEqual(frontA.getAttribute('aria-label'), 'Puzzle de hoy — Fallado');
+    }
+
+    // 3. Private browsing / throwing localStorage degrades gracefully without status dots
+    {
+      const backA = makeElement('A');
+      const frontA = makeElement('A');
+      const { sandbox } = createSandbox({
+        pathname: '/games/player_chain.html',
+        elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
+      });
+      sandbox.localStorage = {
+        getItem() {
+          throw new Error('SecurityError: storage disabled');
+        },
+      };
+      const res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 50,
+        pathname: '/games/player_chain.html',
+      });
+      assert.strictEqual(res.backHref, 'player_chain_d1.html');
+      assert.strictEqual(res.backStatus, null);
+      assert.strictEqual(backA.getAttribute('href'), 'player_chain_d1.html');
+      assert.strictEqual(backA.getAttribute('data-nav-status'), null);
+      assert.strictEqual(
+        backA.children.filter((c) => c.classList.contains('fa-nav-status-dot')).length,
+        0
+      );
+    }
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

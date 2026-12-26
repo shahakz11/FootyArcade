@@ -10699,8 +10699,8 @@
   const FootyDailyProgress = (() => {
     const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
     const NEXT_PRIORITY = {
-      unplayed: 1,
-      in_progress: 2,
+      in_progress: 1,
+      unplayed: 2,
     };
 
     function getMsUntilUtcMidnight(nowInput) {
@@ -10862,8 +10862,8 @@
       const remaining = Math.max(0, total - completed);
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
-        .sort((a, b) => (a.isNew === b.isNew && a.rank - b.rank) || cmpNewOrder(a, b));
+        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 2 }))
+        .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
 
       return {
         completed,
@@ -28013,17 +28013,24 @@
 
               if (!snapshot.allCompleted && snapshot.nextGame) {
                 const nextGame = snapshot.nextGame;
-                const playNextText = uiT(
-                  'play_next_game',
-                  { game: nextGame.title },
-                  `PLAY NEXT: ${nextGame.title}`
-                );
+                const isResume = nextGame.status === 'in_progress';
+                const playNextText = isResume
+                  ? uiT(
+                      'resume_next_game',
+                      { game: nextGame.title },
+                      isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`
+                    )
+                  : uiT(
+                      'play_next_game',
+                      { game: nextGame.title },
+                      isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`
+                    );
                 const leftText = formatLeft(snapshot.remaining);
 
                 ctaWrap.innerHTML = renderCta(
                   'fa-modal-next-game-cta',
                   nextGame.url,
-                  `data-game-id="${nextGame.id}"`,
+                  `data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}`,
                   playNextText,
                   leftText
                 );
