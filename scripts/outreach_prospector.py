@@ -571,11 +571,129 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
     return contacts
 
 
+_HTML_OPEN_TAG_RE = re.compile(r"<html\b([^>]*)>", re.IGNORECASE | re.DOTALL)
+_META_TAG_RE = re.compile(r"<meta\b([^>]*)>", re.IGNORECASE | re.DOTALL)
+_HTML_ATTR_RE = re.compile(
+    r"""(?<![a-zA-Z0-9_-])([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))"""
+)
+_LANG_PRIMARY_RE = re.compile(r"^[a-z]{2,3}$")
+_HTML_TAG_STRIP_RE = re.compile(r"<[^>]+>")
+
+VALID_PROSPECT_CATEGORY_KEYS = frozenset({"creator", "fantasy", "enterprise_scores", "editorial"})
+_CREATOR_CATEGORY_RE = re.compile(
+    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador|canal|show)\b",
+    re.IGNORECASE,
+)
+_FANTASY_CATEGORY_RE = re.compile(
+    r"\b(fantasy|fpl|biwenger|comunio|alineaciones|draft|mister)\b",
+    re.IGNORECASE,
+)
+_SCORES_CATEGORY_RE = re.compile(
+    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estadisticas|stats)\b",
+    re.IGNORECASE,
+)
+
+
+def _normalize_primary_lang_code(raw: str) -> str:
+    """Extracts a normalized primary ISO language code (e.g. 'en-GB' -> 'en') or ''."""
+    first = str(raw or "").split(",", 1)[0].strip().lower()
+    if not first:
+        return ""
+    primary = re.split(r"[-_]", first, maxsplit=1)[0].strip()
+    return primary if _LANG_PRIMARY_RE.match(primary) else ""
+
+
+def _parse_tag_attrs(attr_text: str) -> dict[str, str]:
+    attrs: dict[str, str] = {}
+    for match in _HTML_ATTR_RE.finditer(attr_text or ""):
+        key = match.group(1).strip().lower()
+        val = (
+            match.group(2)
+            if match.group(2) is not None
+            else (match.group(3) if match.group(3) is not None else (match.group(4) or ""))
+        )
+        if key not in attrs:
+            attrs[key] = html_module.unescape(val).strip()
+    return attrs
+
+
+def extract_html_language(html: str) -> str:
+    """Parses primary language code from <html lang>, og:locale, or Content-Language meta tags."""
+    if not html:
+        return ""
+    head_slice = str(html)[:32768]
+
+    html_match = _HTML_OPEN_TAG_RE.search(head_slice)
+    if html_match:
+        attrs = _parse_tag_attrs(html_match.group(1))
+        for key in ("lang", "xml:lang"):
+            code = _normalize_primary_lang_code(attrs.get(key, ""))
+            if code:
+                return code
+
+    og_locale = ""
+    content_language = ""
+    for meta_match in _META_TAG_RE.finditer(head_slice):
+        attrs = _parse_tag_attrs(meta_match.group(1))
+        content = attrs.get("content", "")
+        if not content:
+            continue
+        prop_or_name = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+        if prop_or_name == "og:locale" and not og_locale:
+            og_locale = _normalize_primary_lang_code(content)
+        http_equiv = attrs.get("http-equiv", "").strip().lower()
+        if http_equiv == "content-language" and not content_language:
+            content_language = _normalize_primary_lang_code(content)
+
+    return og_locale or content_language
+
+
+def is_html_language_compatible(detected_language: str, target_language: str) -> bool:
+    """Returns True when declared page language is missing (neutral) or matches target_language."""
+    detected = _normalize_primary_lang_code(detected_language)
+    target = _normalize_primary_lang_code(target_language)
+    if not detected or not target:
+        return True
+    return detected == target
+
+
+def derive_prospect_category_key(
+    *,
+    source: str = "",
+    category_bucket: str = "",
+    domain: str = "",
+    company: str = "",
+    html: str = "",
+) -> str:
+    """Derives canonical Apps Script categoryKey from source, bucket, and scraped metadata."""
+    source_lower = str(source or "").strip().lower()
+    bucket_lower = str(category_bucket or "").strip().lower()
+    if "itunes_podcasts" in source_lower or "podcast" in source_lower or "podcast" in bucket_lower:
+        return "creator"
+
+    visible_text = ""
+    if html:
+        cleaned = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", str(html))
+        visible_text = " ".join(html_module.unescape(_HTML_TAG_STRIP_RE.sub(" ", cleaned)).split())[
+            :8000
+        ]
+
+    haystack = f"{domain or ''} {company or ''} {visible_text}"
+    if _CREATOR_CATEGORY_RE.search(haystack):
+        return "creator"
+    if _FANTASY_CATEGORY_RE.search(haystack):
+        return "fantasy"
+    if _SCORES_CATEGORY_RE.search(haystack):
+        return "enterprise_scores"
+    return "editorial"
+
+
 def scan_prospect_domain(
     domain: str,
     *,
     language: str = "es",
     source: str = "manual",
+    category_bucket: str = "",
     deadline: float | None = None,
 ) -> dict[str, any]:
     """Scrapes root and potential contact pages of a candidate domain and applies hygiene checks."""
@@ -601,10 +719,14 @@ def scan_prospect_domain(
     all_socials = {}
     title = clean_domain
     parked = clean_domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS
+    detected_language = ""
+    language_mismatch = False
 
     if reachable:
         if is_parked_html(root_html):
             parked = True
+        detected_language = extract_html_language(root_html)
+        language_mismatch = not is_html_language_compatible(detected_language, language)
         title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
         if title_match:
             unescaped_title = html_module.unescape(title_match.group(1))
@@ -634,7 +756,12 @@ def scan_prospect_domain(
         return False
 
     # Try discovered same-site form links first, then common contact subpaths if no MX-verified email found
-    if reachable and not _has_verified_viable_email(all_emails) and not parked:
+    if (
+        reachable
+        and not _has_verified_viable_email(all_emails)
+        and not parked
+        and not language_mismatch
+    ):
         candidate_urls: list[str] = []
         seen_urls: set[str] = set()
 
@@ -708,6 +835,13 @@ def scan_prospect_domain(
     relevance = score_football_relevance(
         clean_domain, title or clean_domain, root_html or "", language
     )
+    category_key = derive_prospect_category_key(
+        source=source,
+        category_bucket=category_bucket,
+        domain=clean_domain,
+        company=title or clean_domain,
+        html=root_html or "",
+    )
 
     same_site_forms = _rank_contact_form_urls(
         {
@@ -724,13 +858,17 @@ def scan_prospect_domain(
         "unverified_emails": unverified_emails,
         "rejected_emails": rejected_emails,
         "primary_email": primary_email,
-        "mx_verified": bool(reachable and primary_email and not parked),
+        "mx_verified": bool(reachable and primary_email and not parked and not language_mismatch),
         "reachable": reachable,
         "parked": parked,
+        "detected_language": detected_language,
+        "language_mismatch": language_mismatch,
         "relevance_score": relevance["score"],
-        "is_relevant": bool(reachable and relevance["is_relevant"]),
+        "is_relevant": bool(reachable and relevance["is_relevant"] and not language_mismatch),
         "language": language,
         "source": source,
+        "category_bucket": category_bucket,
+        "category_key": category_key,
         "contact_forms": same_site_forms,
         "socials": all_socials,
     }
@@ -825,10 +963,32 @@ def fetch_existing_sheet_domains(
         return set(), set()
 
 
-def build_verified_prospect_payload(result: dict[str, any]) -> dict[str, any]:
+def build_verified_prospect_payload(
+    result: dict[str, any], *, category_bucket: str = ""
+) -> dict[str, any]:
     """Converts a scan_prospect_domain() result into an ingest_verified_prospects item."""
     socials = result.get("socials") or {}
     contact_forms = result.get("contact_forms") or []
+    source = str(result.get("source") or "discovery")
+    effective_bucket = str(category_bucket or result.get("category_bucket") or "")
+    explicit_key = (
+        str(result.get("category_key") or result.get("categoryKey") or "").strip().lower()
+    )
+    if (
+        "itunes_podcasts" in source.lower()
+        or "podcast" in source.lower()
+        or "podcast" in effective_bucket.lower()
+    ):
+        category_key = "creator"
+    elif explicit_key in VALID_PROSPECT_CATEGORY_KEYS:
+        category_key = explicit_key
+    else:
+        category_key = derive_prospect_category_key(
+            source=source,
+            category_bucket=effective_bucket,
+            domain=str(result.get("domain") or ""),
+            company=str(result.get("company") or ""),
+        )
     return {
         "domain": result.get("domain", ""),
         "company": result.get("company", ""),
@@ -839,7 +999,8 @@ def build_verified_prospect_payload(result: dict[str, any]) -> dict[str, any]:
         "isSpanish": result.get("language", "es") == "es",
         "contactForm": contact_forms[0] if contact_forms else "",
         "socials": socials,
-        "source": result.get("source", "discovery"),
+        "source": source,
+        "categoryKey": category_key,
     }
 
 
@@ -1216,6 +1377,7 @@ def run_discovery_pipeline(
     skipped_duplicates = 0
     rejected_unreachable = 0
     rejected_parked = 0
+    rejected_wrong_language = 0
     rejected_low_relevance = 0
     scanned_count = 0
     push_response = None
@@ -1295,6 +1457,7 @@ def run_discovery_pipeline(
             "skipped_duplicates": skipped_duplicates,
             "rejected_unreachable": rejected_unreachable,
             "rejected_parked": rejected_parked,
+            "rejected_wrong_language": rejected_wrong_language,
             "rejected_low_relevance": rejected_low_relevance,
             "time_budget_exceeded": budget_exceeded,
             "quota_allocations": quota_allocations,
@@ -1438,6 +1601,13 @@ def run_discovery_pipeline(
                     print(f"  ✗ Rejected parked domain: {domain}")
                     continue
 
+                if result.get("language_mismatch"):
+                    rejected_wrong_language += 1
+                    print(
+                        f"  ✗ Rejected wrong language ({result.get('detected_language') or 'unknown'} != {lang}): {domain}"
+                    )
+                    continue
+
                 if not result["is_relevant"]:
                     rejected_low_relevance += 1
                     print(
@@ -1452,7 +1622,7 @@ def run_discovery_pipeline(
                 if primary_email:
                     existing_emails.add(primary_email.lower())
 
-                payload_item = build_verified_prospect_payload(result)
+                payload_item = build_verified_prospect_payload(result, category_bucket=cand_bucket)
                 accepted_payloads.append(payload_item)
                 pending_push_payloads.append(payload_item)
                 lang_accepted += 1
@@ -1536,6 +1706,7 @@ def main(argv: list[str] | None = None) -> int:
             f"accepted={summary['accepted']}, skipped_duplicates={summary['skipped_duplicates']}, "
             f"rejected_unreachable={summary['rejected_unreachable']}, "
             f"rejected_parked={summary['rejected_parked']}, "
+            f"rejected_wrong_language={summary['rejected_wrong_language']}, "
             f"rejected_low_relevance={summary['rejected_low_relevance']}."
         )
         if push_verified_active and not parsed.dry_run and not summary.get("ok", True):

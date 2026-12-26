@@ -486,6 +486,21 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
   },
   {
+    "date": "2026-09-16",
+    "clash_name": "Milan vs Benfica",
+    "competition": "Europa League",
+    "home_club": "Milan",
+    "away_club": "Benfica",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Milan",
+      "#Benfica"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2026-09-19",
     "clash_name": "VfB Stuttgart vs Borussia Dortmund",
     "competition": "Bundesliga",
@@ -994,6 +1009,21 @@
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-10-22",
+    "clash_name": "Ajax vs Atalanta BC",
+    "competition": "Conference League",
+    "home_club": "Ajax",
+    "away_club": "Atalanta BC",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Ajax",
+      "#AtalantaBC"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
     "date": "2026-10-24",
     "clash_name": "Valencian Community Derby",
     "competition": "La Liga",
@@ -1361,6 +1391,36 @@
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Bayer Leverkusen vs Marseille",
+    "competition": "Europa League",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Marseille",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#BayerLeverkusen",
+      "#Marseille"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Real Sociedad vs Lyon",
+    "competition": "Europa League",
+    "home_club": "Real Sociedad",
+    "away_club": "Lyon",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#RealSociedad",
+      "#Lyon"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
   },
   {
     "date": "2026-11-07",
@@ -2723,6 +2783,36 @@
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-01-28",
+    "clash_name": "Juventus vs Real Sociedad",
+    "competition": "Europa League",
+    "home_club": "Juventus",
+    "away_club": "Real Sociedad",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Juventus",
+      "#RealSociedad"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-28",
+    "clash_name": "Lyon vs Bayer Leverkusen",
+    "competition": "Europa League",
+    "home_club": "Lyon",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Lyon",
+      "#BayerLeverkusen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
   },
   {
     "date": "2027-01-30",
@@ -4253,5 +4343,110 @@
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+  },
+  {
+    "date": "2027-06-11",
+    "clash_name": "Scotland vs Switzerland",
+    "competition": "International",
+    "home_club": "Scotland",
+    "away_club": "Switzerland",
+    "hashtags": [
+      "#EURO2028",
+      "#Scotland",
+      "#Switzerland",
+      "#SCOSUI"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-06-14",
+    "clash_name": "Denmark vs Scotland",
+    "competition": "International",
+    "home_club": "Denmark",
+    "away_club": "Scotland",
+    "hashtags": [
+      "#EURO2028",
+      "#Denmark",
+      "#Scotland",
+      "#DENSCO"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-09-23",
+    "clash_name": "Switzerland vs Denmark",
+    "competition": "International",
+    "home_club": "Switzerland",
+    "away_club": "Denmark",
+    "hashtags": [
+      "#EURO2028",
+      "#Switzerland",
+      "#Denmark",
+      "#SUIDEN"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-09-27",
+    "clash_name": "Croatia vs Austria",
+    "competition": "International",
+    "home_club": "Croatia",
+    "away_club": "Austria",
+    "hashtags": [
+      "#EURO2028",
+      "#Croatia",
+      "#Austria",
+      "#CROAUT"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-10-04",
+    "clash_name": "Austria vs Croatia",
+    "competition": "International",
+    "home_club": "Austria",
+    "away_club": "Croatia",
+    "hashtags": [
+      "#EURO2028",
+      "#Austria",
+      "#Croatia",
+      "#AUTCRO"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-11-15",
+    "clash_name": "Denmark vs Switzerland",
+    "competition": "International",
+    "home_club": "Denmark",
+    "away_club": "Switzerland",
+    "hashtags": [
+      "#EURO2028",
+      "#Denmark",
+      "#Switzerland",
+      "#DENSUI"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+  },
+  {
+    "date": "2027-11-16",
+    "clash_name": "Czech Republic vs Poland",
+    "competition": "International",
+    "home_club": "Czech Republic",
+    "away_club": "Poland",
+    "hashtags": [
+      "#EURO2028",
+      "#CzechRepublic",
+      "#Poland",
+      "#CZEPOL"
+    ],
+    "hook": "🌍 EURO 2028 QUALIFIER!",
+    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
   }
 ]

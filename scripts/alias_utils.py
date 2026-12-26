@@ -1697,6 +1697,7 @@ def validate_aliases_config(config, all_clubs=None, club_to_entities=None):
             )
 
         # 5. Track normalized player aliases across groups
+        scoped_pids = frozenset(_extract_group_player_ids(group))
         raw_aliases = [
             str(a).strip()
             for a in (group.get("aliases") or [])
@@ -1707,25 +1708,36 @@ def validate_aliases_config(config, all_clubs=None, club_to_entities=None):
             norm = normalize_search_text(candidate)
             if norm and norm not in seen_in_group:
                 seen_in_group.add(norm)
-                player_norm_owners.setdefault(norm, []).append((idx, display, candidate))
+                player_norm_owners.setdefault(norm, []).append(
+                    (idx, display, candidate, scoped_pids)
+                )
 
     for norm, owners in sorted(player_norm_owners.items()):
         if len(owners) > 1:
-            group_names = sorted({o[1] for o in owners})
-            sample_alias = owners[0][2]
-            violations.append(
-                {
-                    "entity_type": "player",
-                    "code": "player_alias_conflict",
-                    "group": group_names[0],
-                    "groups": group_names,
-                    "alias": sample_alias,
-                    "normalized_alias": norm,
-                    "message": (
-                        f"Normalized player alias conflict for '{norm}' across groups {group_names}"
-                    ),
-                }
-            )
+            has_unscoped = any(not o[3] for o in owners)
+            seen_scoped_pids = set()
+            has_overlapping_pid = False
+            for o in owners:
+                if o[3] & seen_scoped_pids:
+                    has_overlapping_pid = True
+                    break
+                seen_scoped_pids.update(o[3])
+            if has_unscoped or has_overlapping_pid:
+                group_names = sorted({o[1] for o in owners})
+                sample_alias = owners[0][2]
+                violations.append(
+                    {
+                        "entity_type": "player",
+                        "code": "player_alias_conflict",
+                        "group": group_names[0],
+                        "groups": group_names,
+                        "alias": sample_alias,
+                        "normalized_alias": norm,
+                        "message": (
+                            f"Normalized player alias conflict for '{norm}' across groups {group_names}"
+                        ),
+                    }
+                )
 
     return violations
 
@@ -2618,6 +2630,7 @@ class CanonicalPlayerResolver:
         self.id_to_norm_aliases = {}
         self.config_alias_map = {}
         self.config_group_norms = {}
+        self.config_id_group_norms = {}
 
         # Index configured player alias groups
         for group in (aliases_config or {}).get("players", {}).get("groups", []):
@@ -2630,9 +2643,15 @@ class CanonicalPlayerResolver:
                 if str(a or "").strip()
             ]
             norm_members = {normalize_search_text(m) for m in members if normalize_search_text(m)}
-            for nm in norm_members:
-                self.config_alias_map[nm] = dn
-                self.config_group_norms.setdefault(nm, set()).update(norm_members)
+            scoped_ids = _extract_group_player_ids(group)
+            if scoped_ids:
+                for spid in scoped_ids:
+                    self.config_id_group_norms.setdefault(spid, set()).update(norm_members)
+                    self.id_to_norm_aliases.setdefault(spid, set()).update(norm_members)
+            else:
+                for nm in norm_members:
+                    self.config_alias_map[nm] = dn
+                    self.config_group_norms.setdefault(nm, set()).update(norm_members)
 
         # Index all_players.json
         for rec in all_players or []:
@@ -2653,17 +2672,28 @@ class CanonicalPlayerResolver:
                 self.norm_name_to_records.setdefault(norm_name, []).append(rec)
 
             norm_tokens = {norm_name} if norm_name else set()
+            seen_alias_norms = set()
             for alias in rec.get("Aliases") or []:
                 a_clean = INVISIBLE_CHARS_RE.sub("", str(alias or "")).strip()
                 a_norm = normalize_search_text(a_clean)
                 if a_norm:
                     norm_tokens.add(a_norm)
-                    self.alias_to_records.setdefault(a_norm, []).append(rec)
+                    if a_norm not in seen_alias_norms:
+                        seen_alias_norms.add(a_norm)
+                        self.alias_to_records.setdefault(a_norm, []).append(rec)
 
             if norm_name and norm_name in self.config_group_norms:
                 for cfg_norm in self.config_group_norms[norm_name]:
                     norm_tokens.add(cfg_norm)
-                    if cfg_norm != norm_name:
+                    if cfg_norm != norm_name and cfg_norm not in seen_alias_norms:
+                        seen_alias_norms.add(cfg_norm)
+                        self.alias_to_records.setdefault(cfg_norm, []).append(rec)
+
+            if pid_key is not None and pid_key in self.config_id_group_norms:
+                for cfg_norm in self.config_id_group_norms[pid_key]:
+                    norm_tokens.add(cfg_norm)
+                    if cfg_norm != norm_name and cfg_norm not in seen_alias_norms:
+                        seen_alias_norms.add(cfg_norm)
                         self.alias_to_records.setdefault(cfg_norm, []).append(rec)
 
             if pid_key is not None:
@@ -2820,11 +2850,17 @@ class CanonicalPlayerResolver:
                 if n in self.config_group_norms:
                     norms.update(self.config_group_norms[n])
                 if pid is None:
-                    rec = self._pick_best_record(clean)
-                    if rec is not None:
-                        rpid = normalize_entity_id(rec.get("player_id"))
-                        if rpid is not None and str(rpid) in self.id_to_norm_aliases:
-                            norms.update(self.id_to_norm_aliases[str(rpid)])
+                    matching_pids = {
+                        str(normalize_entity_id(r.get("player_id")))
+                        for r in self.norm_name_to_records.get(n, [])
+                        if normalize_entity_id(r.get("player_id")) is not None
+                    }
+                    if len(matching_pids) <= 1:
+                        rec = self._pick_best_record(clean)
+                        if rec is not None:
+                            rpid = normalize_entity_id(rec.get("player_id"))
+                            if rpid is not None and str(rpid) in self.id_to_norm_aliases:
+                                norms.update(self.id_to_norm_aliases[str(rpid)])
         return norms
 
     def canonical_identity_key(self, player_id=None, name=None, nationality=None):
@@ -2847,6 +2883,8 @@ class CanonicalPlayerResolver:
         if na_pid is not None and nb_pid is not None:
             if str(na_pid) == str(nb_pid):
                 return True
+            if is_numeric_entity_id(na_pid) and is_numeric_entity_id(nb_pid):
+                return False
         norms_a = self.get_alias_group_norms(player_id=na_pid, name=name_a)
         norms_b = self.get_alias_group_norms(player_id=nb_pid, name=name_b)
         if norms_a and norms_b and (norms_a & norms_b):
