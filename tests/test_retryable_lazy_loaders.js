@@ -382,7 +382,33 @@ function testIndexAndShellContracts() {
       /loadFeedback\(\)\s*\.then\(\(m\)\s*=>\s*m\.initSupportForms\(\)\)\s*\.catch\(/,
       `${rel} must attach silent .catch() to initSupportForms boot call`
     );
+    assert.match(
+      src,
+      /bootLazyModules\s*\(/,
+      `${rel} must wire boot chunks through shared bootLazyModules()`
+    );
+    assert.match(
+      src,
+      /const\s+loadDelegatedAnalytics\s*=\s*_once\(\(\)\s*=>\s*import\('\.\/delegated-analytics\.js'\)\)/,
+      `${rel} must wrap delegated-analytics.js import with retryable _once()`
+    );
+    assert.strictEqual(
+      /if\s*\(\s*_isOnline\(\)\s*\)\s*\{[\s\S]*?delegated-analytics\.js/.test(src),
+      false,
+      `${rel} must not gate delegated-analytics.js behind a one-shot _isOnline() check`
+    );
   }
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'src/footy-ui/js/index.js'), 'utf8');
+  assert.match(
+    indexSrc,
+    /const\s+loadHeaderOverflow\s*=\s*_once\(\(\)\s*=>\s*import\('\.\/header-overflow\.js'\)\)/,
+    'src/footy-ui/js/index.js must wrap header-overflow.js import with retryable _once()'
+  );
+  assert.strictEqual(
+    /if\s*\(\s*_isOnline\(\)\s*\)\s*\{[\s\S]*?header-overflow\.js/.test(indexSrc),
+    false,
+    'src/footy-ui/js/index.js must not gate header-overflow.js behind a one-shot _isOnline() check'
+  );
   const pwaBootSrc = fs.readFileSync(
     path.join(ROOT, 'src/footy-ui/js/pwa-prompt-buffer.js'),
     'utf8'
@@ -393,7 +419,149 @@ function testIndexAndShellContracts() {
     'src/footy-ui/js/pwa-prompt-buffer.js must attach a silent rejection handler to lazy loadPwa() calls'
   );
   console.log(
-    '  ✓ index.js and shell.js deduplicate _once/_bindLazy and guard click & boot loaders'
+    '  ✓ index.js and shell.js deduplicate _once/_bindLazy and wire online-retryable boot chunks'
+  );
+}
+
+async function testBootLazyModulesOnlineRetry() {
+  const coreMod = await import(pathToFileURL(path.join(ROOT, 'src/footy-ui/js/core.js')).href);
+  const flushMicrotasks = async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+  };
+
+  const createMockWindow = () => {
+    const listeners = new Map();
+    let addCalls = 0;
+    let removeCalls = 0;
+    return {
+      addEventListener(type, fn) {
+        addCalls += 1;
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        removeCalls += 1;
+        listeners.get(type)?.delete(fn);
+      },
+      dispatch(type) {
+        for (const fn of Array.from(listeners.get(type) || [])) {
+          fn();
+        }
+      },
+      count(type) {
+        return listeners.get(type)?.size || 0;
+      },
+      get addCalls() {
+        return addCalls;
+      },
+      get removeCalls() {
+        return removeCalls;
+      },
+    };
+  };
+
+  // Scenario 1: Offline failure -> partial recovery -> concurrent online events -> single init + listener removal
+  const win1 = createMockWindow();
+  let headerAttempts = 0;
+  let analyticsAttempts = 0;
+  let headerOnline = false;
+  let analyticsDeferred = null;
+  let headerInits = 0;
+  let analyticsInits = 0;
+
+  const loadHeader = coreMod._once(() => {
+    headerAttempts += 1;
+    if (!headerOnline) return Promise.reject(new Error('HTTP 503 Offline'));
+    return Promise.resolve({ _mo: () => (headerInits += 1) });
+  });
+  const loadAnalytics = coreMod._once(() => {
+    analyticsAttempts += 1;
+    if (!analyticsDeferred) return Promise.reject(new Error('HTTP 503 Offline'));
+    return analyticsDeferred.promise;
+  });
+
+  coreMod.bootLazyModules(
+    [
+      [loadHeader, (m) => m._mo()],
+      [loadAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
+    ],
+    win1
+  );
+  await flushMicrotasks();
+
+  assert.strictEqual(headerAttempts, 1, 'boot must attempt header-overflow import immediately');
+  assert.strictEqual(analyticsAttempts, 1, 'boot must attempt delegated-analytics immediately');
+  assert.strictEqual(headerInits, 0, 'failed boot import must not initialize header-overflow');
+  assert.strictEqual(analyticsInits, 0, 'failed boot import must not initialize analytics');
+  assert.strictEqual(win1.count('online'), 1, 'exactly one online listener must be bound');
+  assert.strictEqual(win1.addCalls, 1, 'online listener must only be added once across failures');
+
+  // First online event: header succeeds, analytics still fails
+  headerOnline = true;
+  win1.dispatch('online');
+  await flushMicrotasks();
+
+  assert.strictEqual(headerAttempts, 2, 'header-overflow must retry on online event');
+  assert.strictEqual(analyticsAttempts, 2, 'delegated-analytics must retry on online event');
+  assert.strictEqual(headerInits, 1, 'header-overflow must initialize once on recovery');
+  assert.strictEqual(analyticsInits, 0, 'delegated-analytics must remain uninitialized on failure');
+  assert.strictEqual(
+    win1.count('online'),
+    1,
+    'online listener must remain attached while any boot chunk is still pending'
+  );
+
+  // Second online event (fired twice concurrently while analytics import is in flight)
+  let resolveAnalytics;
+  analyticsDeferred = {
+    promise: new Promise((resolve) => {
+      resolveAnalytics = resolve;
+    }),
+  };
+  win1.dispatch('online');
+  win1.dispatch('online');
+  await flushMicrotasks();
+
+  assert.strictEqual(headerAttempts, 2, 'succeeded header-overflow must not re-run on online');
+  assert.strictEqual(
+    analyticsAttempts,
+    3,
+    'concurrent online events must not trigger duplicate in-flight imports'
+  );
+
+  resolveAnalytics({ initDelegatedAnalyticsTracking: () => (analyticsInits += 1) });
+  await flushMicrotasks();
+
+  assert.strictEqual(headerInits, 1, 'header-overflow must still be initialized exactly once');
+  assert.strictEqual(analyticsInits, 1, 'delegated-analytics must initialize exactly once');
+  assert.strictEqual(
+    win1.count('online'),
+    0,
+    'online listener must be removed once all boot chunks succeed'
+  );
+  assert.strictEqual(win1.removeCalls, 1, 'removeEventListener must be called once on completion');
+
+  // Subsequent online events must be complete no-ops
+  win1.dispatch('online');
+  await flushMicrotasks();
+  assert.strictEqual(headerInits, 1);
+  assert.strictEqual(analyticsInits, 1);
+
+  // Scenario 2: Immediate success (online or SW cache hit) never attaches an online listener
+  const win2 = createMockWindow();
+  let cachedInits = 0;
+  coreMod.bootLazyModules(
+    [[coreMod._once(() => Promise.resolve({ ok: true })), () => (cachedInits += 1)]],
+    win2
+  );
+  await flushMicrotasks();
+  assert.strictEqual(cachedInits, 1, 'cached boot chunk must initialize immediately');
+  assert.strictEqual(win2.addCalls, 0, 'successful boot must not attach an online listener');
+
+  console.log(
+    '  ✓ bootLazyModules retries failed boot imports on online, initializes once, and removes listener'
   );
 }
 
@@ -403,6 +571,7 @@ function testIndexAndShellContracts() {
   await testScorecardLoaderResetContracts();
   await testAllNinePassAndPlayLoaders();
   testIndexAndShellContracts();
+  await testBootLazyModulesOnlineRetry();
   console.log('🎉 ALL RETRYABLE LAZY LOADER TESTS PASSED!');
 })().catch((err) => {
   console.error('❌ Test failed:', err);
