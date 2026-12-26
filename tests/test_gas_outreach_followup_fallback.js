@@ -193,8 +193,10 @@ function loadSandbox({
   const uiAlerts = [];
   const menuItems = [];
   const lockEvents = [];
+  const flushCalls = [];
   const triggers = initialTriggers.map((t) => ({ ...t }));
   let quotaCounter = remainingQuota;
+  let quotaCalls = 0;
 
   const propsMap = Object.assign(
     {
@@ -286,7 +288,10 @@ function loadSandbox({
       }),
     },
     MailApp: {
-      getRemainingDailyQuota: () => quotaCounter,
+      getRemainingDailyQuota: () => {
+        quotaCalls++;
+        return quotaCounter;
+      },
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -303,7 +308,9 @@ function loadSandbox({
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
-      flush: () => {},
+      flush: () => {
+        flushCalls.push({ sentSoFar: sentEmails.length });
+      },
       newDataValidation: () => ({
         requireValueInList() {
           return this;
@@ -427,6 +434,8 @@ function loadSandbox({
     gmailBatchFetchCalls,
     threadLookupIds,
     sleepCalls,
+    flushCalls,
+    getQuotaCalls: () => quotaCalls,
     uiAlerts,
     menuItems,
     lockEvents,
@@ -1768,15 +1777,29 @@ function runTests() {
     const ncRes = ncSb.sendDueFollowUps();
     assert.strictEqual(ncRes.sent, 1);
     const ncRowWrites = enSheetNonContig._writeLog.filter((w) => w.row === 2);
-    const stageIdx = ncRowWrites.findIndex((w) => w.col === 12 && w.val === 2);
-    const nextActionIdx = ncRowWrites.findIndex((w) => w.col === 14 && w.val === '');
+    assert.strictEqual(
+      ncRowWrites.filter((w) => w.op === 'setValue').length,
+      0,
+      'Non-contiguous post-send writes must use writeRowCellsBatched_ with 0 setValue() calls'
+    );
+    const stageIdx = ncRowWrites.findIndex(
+      (w) => w.op === 'setValues' && w.col === 12 && w.numCols === 1 && w.values[0][0] === 2
+    );
+    const nextActionIdx = ncRowWrites.findIndex(
+      (w) => w.op === 'setValues' && w.col === 14 && w.numCols === 1 && w.values[0][0] === ''
+    );
     assert.ok(
       stageIdx !== -1 && nextActionIdx !== -1,
-      'Both stage and next action must be written'
+      'Both stage and next action must be written via setValues'
     );
     assert.ok(
       stageIdx < nextActionIdx,
       'Non-contiguous fallback must write Follow-Up Stage BEFORE Next Action Date'
+    );
+    assert.strictEqual(
+      enSheetNonContig._rows[1][12],
+      'spacer',
+      'Intervening custom spacer column must remain untouched'
     );
 
     console.log(
@@ -2127,6 +2150,438 @@ function runTests() {
 
     console.log(
       '  ✓ sendDueFollowUps bounds thread prefetching to remaining maxSends windows and degrades cleanly on batch-fetch errors'
+    );
+  }
+
+  // 10. Regression tests: in-memory quota tracking, batched row writes, deferred error flushes, quota-bounded windowLimit, and threadId lookup dedup
+  {
+    const nowMs = Date.parse('2026-12-22T14:00:00.000Z');
+
+    // 10a: Mixed errors & sends (Error -> Sent -> Sent -> Error):
+    //      - Exactly 1 MailApp.getRemainingDailyQuota() call (preflight only)
+    //      - 0 setValue() calls on both sent and failed rows
+    //      - Minimal setValues() calls: [10,1]+[12,2] per sent row, [10,1]+[13,1] per failed row
+    //      - 0 immediate flushes on error rows; flushed on next sent row + 1 loop-exit flush for trailing error
+    //      - runManualDueFollowUps UI alert reports accurate in-memory remainingQuota
+    {
+      const threadsById = {
+        thr_rpc_0: createMockThread('thr_rpc_0', [
+          createMockMessage('ops@playmaker.best', 'Initial 0'),
+        ]),
+        thr_rpc_1: createMockThread('thr_rpc_1', [
+          createMockMessage('ops@playmaker.best', 'Initial 1'),
+        ]),
+        thr_rpc_2: createMockThread('thr_rpc_2', [
+          createMockMessage('ops@playmaker.best', 'Initial 2'),
+        ]),
+        thr_rpc_3: createMockThread('thr_rpc_3', [
+          createMockMessage('ops@playmaker.best', 'Initial 3'),
+        ]),
+      };
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'ErrFirst FC',
+          'Media',
+          'err1@rpc.example',
+          'Web',
+          'https://err1.example',
+          'Pitch 0',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_rpc_0',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'OkOne FC',
+          'Media',
+          'ok1@rpc.example',
+          'Web',
+          'https://ok1.example',
+          'Pitch 1',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_rpc_1',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'OkTwo FC',
+          'Media',
+          'ok2@rpc.example',
+          'Web',
+          'https://ok2.example',
+          'Pitch 2',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_rpc_2',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'ErrLast FC',
+          'Media',
+          'err2@rpc.example',
+          'Web',
+          'https://err2.example',
+          'Pitch 3',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_rpc_3',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      const { sandbox, sentEmails, flushCalls, getQuotaCalls, uiAlerts } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        threadsById,
+        remainingQuota: 50,
+        uiAvailable: true,
+        dateNow: () => nowMs,
+        sendEmailError: (recipient) =>
+          recipient.startsWith('err') ? new Error('Transient SMTP 421') : null,
+      });
+
+      const res = sandbox.runManualDueFollowUps();
+      assert.strictEqual(res.sent, 2);
+      assert.strictEqual(res.sentEn, 2);
+      assert.strictEqual(res.sentEs, 0);
+      assert.strictEqual(res.skipped, 0);
+      assert.strictEqual(res.errors, 2);
+      assert.strictEqual(res.stoppedReason, 'completed');
+      assert.strictEqual(res.remainingQuota, 48);
+      assert.strictEqual(sentEmails.length, 2);
+
+      // Baseline called getRemainingDailyQuota 1 (preflight) + 1 (window) + 4 (candidates) + 1 (summary) = 7 times.
+      // Optimized must call it exactly once in preflight.
+      assert.strictEqual(
+        getQuotaCalls(),
+        1,
+        'sendDueFollowUps must call MailApp.getRemainingDailyQuota() exactly once in preflight'
+      );
+
+      // Zero setValue() calls across both sent and failed follow-up rows
+      const setValueWrites = enSheet._writeLog.filter((w) => w.op === 'setValue');
+      assert.strictEqual(
+        setValueWrites.length,
+        0,
+        'sendDueFollowUps must issue 0 setValue() calls on sent and failed rows'
+      );
+
+      // Each of the 4 rows (2 sent + 2 failed) issues exactly 2 setValues() calls = 8 total
+      const setValuesWrites = enSheet._writeLog.filter((w) => w.op === 'setValues');
+      assert.strictEqual(setValuesWrites.length, 8);
+      // Row 2 (error): [10, 1] + [13, 1] (Thread ID col 11 and Stage col 12 untouched)
+      assert.deepStrictEqual(
+        setValuesWrites.filter((w) => w.row === 2).map((w) => [w.col, w.numCols]),
+        [
+          [10, 1],
+          [13, 1],
+        ]
+      );
+      // Row 3 (sent): [10, 1] + [12, 2] (Thread ID col 11 untouched)
+      assert.deepStrictEqual(
+        setValuesWrites.filter((w) => w.row === 3).map((w) => [w.col, w.numCols]),
+        [
+          [10, 1],
+          [12, 2],
+        ]
+      );
+      assert.strictEqual(enSheet._rows[1][10], 'thr_rpc_0');
+      assert.strictEqual(enSheet._rows[2][10], 'thr_rpc_1');
+
+      // Flushes: 0 on err1, 1 on ok1 (sentSoFar=1), 1 on ok2 (sentSoFar=2), 0 immediate on err2, 1 loop-exit flush (sentSoFar=2) = 3 total
+      assert.deepStrictEqual(
+        flushCalls.map((f) => f.sentSoFar),
+        [1, 2, 2],
+        'Error-backoff rows must defer flush until next send or single loop-exit flush'
+      );
+
+      // Operator alert preserves exact formatting with accurate in-memory remainingQuota
+      assert.strictEqual(uiAlerts.length, 1);
+      assert.strictEqual(uiAlerts[0].title, 'Follow-Up Pass Complete');
+      assert.ok(
+        uiAlerts[0].prompt.includes('Remaining Gmail quota: 48'),
+        'Manual follow-up alert must report in-memory remainingQuota'
+      );
+    }
+
+    // 10b: Error followed by Sent with NO trailing error issues only 1 flush (no redundant loop-exit flush)
+    {
+      const threadsById = {
+        thr_ef_0: createMockThread('thr_ef_0', [
+          createMockMessage('ops@playmaker.best', 'Initial 0'),
+        ]),
+        thr_ef_1: createMockThread('thr_ef_1', [
+          createMockMessage('ops@playmaker.best', 'Initial 1'),
+        ]),
+      };
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'ErrCo',
+          'Media',
+          'err@ef.example',
+          'Web',
+          'https://err.example',
+          'Pitch 0',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_ef_0',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'OkCo',
+          'Media',
+          'ok@ef.example',
+          'Web',
+          'https://ok.example',
+          'Pitch 1',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_ef_1',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+      const { sandbox, flushCalls, getQuotaCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById,
+        remainingQuota: 40,
+        dateNow: () => nowMs,
+        sendEmailError: (recipient) => (recipient === 'err@ef.example' ? new Error('421') : null),
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 1);
+      assert.strictEqual(res.errors, 1);
+      assert.strictEqual(res.remainingQuota, 39);
+      assert.strictEqual(getQuotaCalls(), 1);
+      assert.deepStrictEqual(
+        flushCalls.map((f) => f.sentSoFar),
+        [1],
+        'Successful send after error must clear hasPendingFlush so loop exit does not issue an extra flush'
+      );
+    }
+
+    // 10c: Quota-bounded windowLimit stops thread prefetching at quota headroom near quotaReserve
+    {
+      const enRows = [FULL_HEADERS];
+      const threadsById = {};
+      for (let i = 0; i < 15; i++) {
+        const tid = `thr_qbound_${i}`;
+        enRows.push([
+          'SENT',
+          `QuotaCo ${i}`,
+          'Media',
+          `q${i}@quota.example`,
+          'Web',
+          `https://q${i}.example`,
+          `Pitch ${i}`,
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          tid,
+          1,
+          '2026-12-20',
+        ]);
+        threadsById[tid] = createMockThread(tid, [
+          createMockMessage('ops@playmaker.best', 'Initial'),
+        ]);
+      }
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      // quotaReserve = 10, remainingQuota = 12 => headroom = 2 sends (even though maxSends = 20)
+      const { sandbox, threadLookupIds, gmailBatchFetchCalls, getQuotaCalls } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        scriptProperties: {
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '20',
+          OUTREACH_QUOTA_RESERVE: '10',
+        },
+        threadsById,
+        remainingQuota: 12,
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 2);
+      assert.strictEqual(res.stoppedReason, 'quota_reserve');
+      assert.strictEqual(res.remainingQuota, 10);
+      assert.strictEqual(getQuotaCalls(), 1);
+      assert.strictEqual(
+        threadLookupIds.length,
+        2,
+        'windowLimit must be bounded by remainingQuota - quotaReserve (2) instead of prefetching all 15 threads'
+      );
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [2]
+      );
+    }
+
+    // 10d: Duplicate candidate.threadId rows within the same window deduplicate GmailApp.getThreadById RPCs
+    {
+      const sharedThread = createMockThread('thr_shared_dup', [
+        createMockMessage('ops@playmaker.best', 'Initial shared'),
+      ]);
+      const uniqueThread = createMockThread('thr_unique_1', [
+        createMockMessage('ops@playmaker.best', 'Initial unique'),
+      ]);
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'SharedCo A',
+          'Media',
+          'a@shared.example',
+          'Web',
+          'https://shared.example',
+          'Pitch A',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_shared_dup',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'SharedCo B',
+          'Media',
+          'b@shared.example',
+          'Web',
+          'https://shared.example',
+          'Pitch B',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_shared_dup',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'UniqueCo',
+          'Media',
+          'u@unique.example',
+          'Web',
+          'https://unique.example',
+          'Pitch U',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_unique_1',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      const { sandbox, threadLookupIds, gmailBatchFetchCalls, getQuotaCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '10' },
+        threadsById: { thr_shared_dup: sharedThread, thr_unique_1: uniqueThread },
+        remainingQuota: 50,
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 3);
+      assert.strictEqual(getQuotaCalls(), 1);
+      assert.deepStrictEqual(
+        threadLookupIds,
+        ['thr_shared_dup', 'thr_unique_1'],
+        'Duplicate candidate.threadId in the same window must call GmailApp.getThreadById only once'
+      );
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [2],
+        'Deduplicated thread must also be batch-fetched only once in getMessagesForThreads'
+      );
+    }
+
+    // 10e: Non-contiguous reverse layout (Next Action Date col 12, Custom Spacer col 13, Follow-Up Stage col 14)
+    //      must still write Follow-Up Stage BEFORE Next Action Date with 0 setValue() calls and untouched spacer
+    {
+      const revHeaders = LEGACY_HEADERS.concat([
+        'Thread ID',
+        'Next Action Date',
+        'Custom Spacer',
+        'Follow-Up Stage',
+      ]);
+      const revThread = createMockThread('thr_rev_nc', [
+        createMockMessage('ops@playmaker.best', 'Initial'),
+      ]);
+      const revSheet = createMockSheet('Outreach - English', [
+        revHeaders,
+        [
+          'SENT',
+          'RevNC FC',
+          'Media',
+          'rev@nc.example',
+          'Web',
+          'https://revnc.example',
+          'Pitch',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_rev_nc',
+          '2026-12-20',
+          'keep_me',
+          1,
+        ],
+      ]);
+
+      const { sandbox } = loadSandbox({
+        sheets: { 'Outreach - English': revSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_rev_nc: revThread },
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 1);
+      const revWrites = revSheet._writeLog.filter((w) => w.row === 2);
+      assert.strictEqual(revWrites.filter((w) => w.op === 'setValue').length, 0);
+      const stageIdx = revWrites.findIndex(
+        (w) => w.op === 'setValues' && w.col === 14 && w.numCols === 1 && w.values[0][0] === 2
+      );
+      const nextActionIdx = revWrites.findIndex(
+        (w) => w.op === 'setValues' && w.col === 12 && w.numCols === 1 && w.values[0][0] === ''
+      );
+      assert.ok(stageIdx !== -1 && nextActionIdx !== -1);
+      assert.ok(
+        stageIdx < nextActionIdx,
+        'Reverse non-contiguous layout must still write Follow-Up Stage BEFORE Next Action Date'
+      );
+      assert.strictEqual(revSheet._rows[1][10], 'thr_rev_nc');
+      assert.strictEqual(revSheet._rows[1][12], 'keep_me');
+    }
+
+    console.log(
+      '  ✓ sendDueFollowUps in-memory quota tracking (1 preflight RPC), batched row writes (0 setValue), deferred error flushes, quota-bounded windows, and threadId dedup verified'
     );
   }
 
