@@ -392,6 +392,7 @@ function createHarness(opts = {}) {
         getArcadeStreakState,
         saveArcadeStreakState,
         computeArcadeStreakMetrics,
+        resolveComebackCtaTarget,
         recordArcadeDailyPlay,
         recordYesterdayRepair,
         isStreakRiskDismissedToday,
@@ -1051,6 +1052,372 @@ test('does not resurrect stale streak, refunds spent freeze on _d1 repair, and s
   assert.ok(
     !row || !row.innerHTML.includes('is-repaired'),
     'Yesterday repaired badge must be hidden when yesterday was already played'
+  );
+});
+
+// ────────────────────────────────────────────────────────
+// 8. Unified Comeback Streak Engine (freeze_ready, frozen_grace, repair_available)
+// ────────────────────────────────────────────────────────
+test('computeArcadeStreakMetrics returns freeze_ready, frozen_grace, and repair_available without mutating storage', () => {
+  const today = '2026-11-10';
+  const yesterday = '2026-11-09';
+  const streakDays = ['2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'];
+  const gameRec = {
+    played: 5,
+    won: 5,
+    streak: 5,
+    bestStreak: 5,
+    lastPlayedDate: '2026-11-08',
+    history: Object.fromEntries(
+      streakDays.map((d, i) => [String(i + 1), { date: d, won: true, score: 5, maxScore: 5 }])
+    ),
+  };
+
+  // Case A: 1 freeze banked -> freeze_ready, recoverableStreak: 5, read-only (no freeze consumed)
+  const hFreeze = createHarness({
+    initialStore: {
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 1,
+        lastPlayedDate: '2026-11-08',
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const beforeRaw = hFreeze.localStore.get('footy_v2_arcade_streak');
+  const mFreeze = hFreeze.FootyUI.computeArcadeStreakMetrics([gameRec], today);
+  assert.strictEqual(mFreeze.comebackStatus, 'freeze_ready');
+  assert.strictEqual(mFreeze.recoverableStreak, 5);
+  assert.strictEqual(mFreeze.missedDate, yesterday);
+  assert.strictEqual(mFreeze.isRecoverable, true);
+  assert.strictEqual(mFreeze.freezes, 1);
+  assert.strictEqual(
+    hFreeze.localStore.get('footy_v2_arcade_streak'),
+    beforeRaw,
+    'computeArcadeStreakMetrics must not consume freezes or mutate localStorage'
+  );
+
+  // Case B: yesterday already in frozenDates -> frozen_grace, currentArcadeStreak stays 5
+  const hFrozen = createHarness({
+    initialStore: {
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: '2026-11-08',
+        lastEarnedAtStreak: 5,
+        frozenDates: [yesterday],
+        repairedDates: [],
+      }),
+    },
+  });
+  const mFrozen = hFrozen.FootyUI.computeArcadeStreakMetrics([gameRec], today);
+  assert.strictEqual(mFrozen.comebackStatus, 'frozen_grace');
+  assert.strictEqual(mFrozen.currentArcadeStreak, 5);
+  assert.strictEqual(mFrozen.recoverableStreak, 5);
+  assert.strictEqual(mFrozen.missedDate, yesterday);
+  assert.strictEqual(mFrozen.isRecoverable, true);
+
+  // Case C: 0 freezes banked and yesterday unprotected -> repair_available, recoverableStreak: 5
+  const hRepair = createHarness({
+    initialStore: {
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: '2026-11-08',
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const mRepair = hRepair.FootyUI.computeArcadeStreakMetrics([gameRec], today);
+  assert.strictEqual(mRepair.comebackStatus, 'repair_available');
+  assert.strictEqual(mRepair.recoverableStreak, 5);
+  assert.strictEqual(mRepair.missedDate, yesterday);
+  assert.strictEqual(mRepair.isRecoverable, true);
+  assert.strictEqual(mRepair.currentArcadeStreak, 0);
+
+  // Case D: yesterday in repairedDates -> active protected streak, comebackStatus: none
+  const hRepaired = createHarness({
+    initialStore: {
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 6,
+        best: 6,
+        freezes: 0,
+        lastPlayedDate: yesterday,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [yesterday],
+      }),
+    },
+  });
+  const mRepaired = hRepaired.FootyUI.computeArcadeStreakMetrics([gameRec], today);
+  assert.strictEqual(mRepaired.comebackStatus, 'none');
+  assert.strictEqual(mRepaired.currentArcadeStreak, 6);
+  assert.strictEqual(mRepaired.isRecoverable, false);
+});
+
+test('FootyStorage.getStreak bridges 2-day gap when a freeze is banked or yesterday is protected', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const d2 = shift(today, -2);
+
+  const baseGameRec = JSON.stringify({
+    played: 5,
+    won: 5,
+    streak: 5,
+    bestStreak: 5,
+    lastPlayedDate: d2,
+    lastPuzzleNum: 10,
+    history: {},
+  });
+
+  // Banked freeze bridges 2-day diff without mutating storage
+  const hBanked = createHarness({
+    initialStore: {
+      footy_v2_top_transfers: baseGameRec,
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 1,
+        lastPlayedDate: d2,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  assert.strictEqual(new hBanked.FootyUI.FootyStorage('top_transfers').getStreak(), 5);
+  assert.strictEqual(
+    JSON.parse(hBanked.localStore.get('footy_v2_arcade_streak')).freezes,
+    1,
+    'Reading getStreak must not consume banked freeze'
+  );
+
+  // Frozen yesterday bridges 2-day diff
+  const hFrozen = createHarness({
+    initialStore: {
+      footy_v2_top_transfers: baseGameRec,
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: d2,
+        frozenDates: [d1],
+        repairedDates: [],
+      }),
+    },
+  });
+  assert.strictEqual(new hFrozen.FootyUI.FootyStorage('top_transfers').getStreak(), 5);
+
+  // 0 freezes and unprotected yesterday returns 0
+  const hBroken = createHarness({
+    initialStore: {
+      footy_v2_top_transfers: baseGameRec,
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: d2,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  assert.strictEqual(new hBroken.FootyUI.FootyStorage('top_transfers').getStreak(), 0);
+});
+
+test('renders EN & ES comeback banners, streak pills, dynamic CTA targets, and synced dismissal across lobby and stats modal', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const days = [-6, -5, -4, -3, -2].map((delta) => shift(today, delta));
+  const d2 = days[days.length - 1];
+
+  const makeStore = (freezes, extra = {}) => ({
+    footy_v2_top_transfers: JSON.stringify({
+      played: 5,
+      won: 5,
+      streak: 5,
+      bestStreak: 5,
+      lastPlayedDate: d2,
+      lastPuzzleNum: 104,
+      history: Object.fromEntries(
+        days.map((date, idx) => [String(100 + idx), { won: true, score: 5, maxScore: 5, date }])
+      ),
+    }),
+    footy_v2_arcade_streak: JSON.stringify({
+      version: 1,
+      current: 5,
+      best: 14,
+      freezes,
+      lastPlayedDate: d2,
+      lastEarnedAtStreak: 5,
+      frozenDates: [],
+      repairedDates: [],
+    }),
+    ...extra,
+  });
+
+  // 1) EN freeze_ready in lobby + stats modal
+  const hEnFreeze = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: makeStore(1),
+  });
+  const stripEn = hEnFreeze.document.createElement('div');
+  stripEn.id = 'fa-daily-progress-strip';
+  hEnFreeze.document.body.appendChild(stripEn);
+
+  hEnFreeze.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  assert.ok(
+    stripEn.innerHTML.includes('5-DAY STREAK · FREEZE READY'),
+    'EN lobby streak pill must show 5-DAY STREAK · FREEZE READY'
+  );
+  const lobbyBannerEn = hEnFreeze.document.getElementById('fa-streak-risk-banner');
+  assert.ok(lobbyBannerEn, 'EN lobby comeback banner must render for freeze_ready');
+  assert.ok(
+    lobbyBannerEn.className.includes('fa-streak-risk-banner--frost'),
+    'freeze_ready banner must use frost accent class'
+  );
+  assert.ok(
+    lobbyBannerEn.innerHTML.includes('Play Today to Save'),
+    'freeze_ready banner must include Play Today to Save CTA'
+  );
+  assert.ok(
+    /href="\/games\/[a-z_]+\.html"/.test(lobbyBannerEn.innerHTML),
+    'freeze_ready CTA must link to an unplayed daily game'
+  );
+
+  hEnFreeze.FootyUI.openStatsModal('lobby');
+  const statsModalEn = hEnFreeze.document.getElementById('stats-modal');
+  assert.ok(
+    statsModalEn.innerHTML.includes('id="stats-val-arcadestreak"') &&
+      statsModalEn.innerHTML.includes('>5<'),
+    'Stats modal must show recoverable 5-day streak'
+  );
+  assert.ok(
+    statsModalEn.innerHTML.includes('Freeze Ready'),
+    'Stats modal must show Freeze Ready status tag'
+  );
+  assert.ok(
+    statsModalEn.innerHTML.includes('Play Today to Save'),
+    'Stats modal must show Play Today to Save CTA'
+  );
+
+  // Dismissing in stats modal removes both banners and persists for today
+  statsModalEn.querySelector('#stats-streak-risk-dismiss-btn').click();
+  assert.strictEqual(hEnFreeze.FootyUI.isStreakRiskDismissedToday(), true);
+  assert.strictEqual(
+    hEnFreeze.document.body.children.includes(lobbyBannerEn),
+    false,
+    'Dismissing stats modal comeback banner must also remove lobby banner'
+  );
+  hEnFreeze.FootyUI.closeStatsModal();
+
+  // 2) ES repair_available with yesterday's top_transfers archive already played -> skips to next game _d1.html
+  const yNumTopTransfers = hEnFreeze.FootyUI.getGamePuzzleNum('top_transfers', d1);
+  const hEsRepair = createHarness({
+    pathname: '/es/index.html',
+    includeLobby: true,
+    initialStore: makeStore(0, {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 5,
+        won: 5,
+        streak: 5,
+        bestStreak: 5,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 104,
+        history: {
+          ...Object.fromEntries(
+            days.map((date, idx) => [String(100 + idx), { won: true, score: 5, maxScore: 5, date }])
+          ),
+          [`bit_${yNumTopTransfers}`]: { won: true, score: 5, maxScore: 5, date: today },
+        },
+      }),
+    }),
+  });
+  const stripEs = hEsRepair.document.createElement('div');
+  stripEs.id = 'fa-daily-progress-strip';
+  hEsRepair.document.body.appendChild(stripEs);
+
+  hEsRepair.FootyLobby.renderDailyProgressStrip({ lang: 'es' });
+  assert.ok(
+    stripEs.innerHTML.includes('RACHA DE 5 DÍAS · REPARABLE'),
+    'ES lobby streak pill must show RACHA DE 5 DÍAS · REPARABLE'
+  );
+  const lobbyBannerEs = hEsRepair.document.getElementById('fa-streak-risk-banner');
+  assert.ok(lobbyBannerEs, 'ES lobby comeback banner must render for repair_available');
+  assert.ok(
+    lobbyBannerEs.className.includes('fa-streak-risk-banner--repair'),
+    'repair_available banner must use warm-amber repair class'
+  );
+  assert.ok(
+    lobbyBannerEs.innerHTML.includes('Reparar puzzle de ayer'),
+    'ES repair_available banner must include Reparar puzzle de ayer CTA'
+  );
+  assert.ok(
+    lobbyBannerEs.innerHTML.includes('href="/es/games/transfer_destination_d1.html"'),
+    'ES repair CTA must skip already-played top_transfers _d1 and target /es/games/transfer_destination_d1.html'
+  );
+
+  const esStatsData = hEsRepair.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(esStatsData.comebackStatus, 'repair_available');
+  assert.strictEqual(esStatsData.displayArcadeStreak, 5);
+  assert.strictEqual(esStatsData.comebackCta.href, '/es/games/transfer_destination_d1.html');
+
+  hEsRepair.FootyUI.openStatsModal('lobby');
+  const statsModalEs = hEsRepair.document.getElementById('stats-modal');
+  assert.ok(
+    statsModalEs.innerHTML.includes('Reparable'),
+    'ES stats modal must display Reparable status tag'
+  );
+  assert.ok(
+    statsModalEs.innerHTML.includes('Reparar puzzle de ayer'),
+    'ES stats modal must display Reparar puzzle de ayer CTA'
+  );
+  assert.ok(
+    statsModalEs.innerHTML.includes('href="/es/games/transfer_destination_d1.html"'),
+    'ES stats modal CTA must link to unplayed /es/games/transfer_destination_d1.html'
+  );
+  hEsRepair.FootyUI.closeStatsModal();
+
+  // 3) ES freeze_ready pill check
+  const hEsFreeze = createHarness({
+    pathname: '/es/index.html',
+    includeLobby: true,
+    initialStore: makeStore(1),
+  });
+  const stripEsFreeze = hEsFreeze.document.createElement('div');
+  stripEsFreeze.id = 'fa-daily-progress-strip';
+  hEsFreeze.document.body.appendChild(stripEsFreeze);
+  hEsFreeze.FootyLobby.renderDailyProgressStrip({ lang: 'es' });
+  assert.ok(
+    stripEsFreeze.innerHTML.includes('RACHA DE 5 DÍAS · ESCUDO LISTO'),
+    'ES lobby streak pill must show RACHA DE 5 DÍAS · ESCUDO LISTO'
+  );
+  const bannerEsFreeze = hEsFreeze.document.getElementById('fa-streak-risk-banner');
+  assert.ok(
+    bannerEsFreeze.innerHTML.includes('Jugar hoy para salvar'),
+    'ES freeze_ready banner must include Jugar hoy para salvar CTA'
   );
 });
 

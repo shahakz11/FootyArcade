@@ -5903,6 +5903,22 @@
     return best;
   }
 
+  function _walkStreak(startDate, playedSet, frozenSet, shift) {
+    let cursor = startDate;
+    let count = 0;
+    while (cursor) {
+      if (playedSet.has(cursor)) {
+        count++;
+        cursor = shift(cursor, -1);
+      } else if (frozenSet.has(cursor)) {
+        cursor = shift(cursor, -1);
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
   function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOverride) {
     const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
     const today = _refDate(referenceDate);
@@ -5914,27 +5930,52 @@
     const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));
 
     const yesterday = shift(today, -1);
+    const twoDaysAgo = shift(today, -2);
     const playedToday = playedSet.has(today);
-    let cursor = playedToday ? today : yesterday && playedSet.has(yesterday) ? yesterday : null;
+    const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
+    const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+
     let currentArcadeStreak = 0;
-    while (cursor) {
-      if (playedSet.has(cursor)) {
-        currentArcadeStreak++;
-        cursor = shift(cursor, -1);
-      } else if (frozenSet.has(cursor)) {
-        cursor = shift(cursor, -1);
-      } else {
-        break;
-      }
+    if (playedToday) {
+      currentArcadeStreak = _walkStreak(today, playedSet, frozenSet, shift);
+    } else if (playedYesterday) {
+      currentArcadeStreak = _walkStreak(yesterday, playedSet, frozenSet, shift);
     }
     if (!currentArcadeStreak && state.current > 0 && state.lastPlayedDate) {
       const diff = udiff(state.lastPlayedDate, today);
       if (diff === 0 || diff === 1) currentArcadeStreak = state.current;
     }
 
+    let comebackStatus = 'none';
+    let recoverableStreak = 0;
+    let missedDate = null;
+    let isRecoverable = false;
+
+    if (!playedToday && !playedYesterday && yesterday) {
+      let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
+      if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+        const diff = udiff(state.lastPlayedDate, today);
+        if (diff === 2) gapStreak = state.current;
+      }
+      if (gapStreak > 0) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
+        if (frozenYesterday) {
+          currentArcadeStreak = gapStreak;
+          comebackStatus = 'frozen_grace';
+        } else if (state.freezes > 0) {
+          comebackStatus = 'freeze_ready';
+        } else {
+          comebackStatus = 'repair_available';
+        }
+      }
+    }
+
     const bestArcadeStreak = Math.max(
       state.best,
       currentArcadeStreak,
+      recoverableStreak,
       _longestRun(playedSet, frozenSet)
     );
     const sortedPlayed = Array.from(playedSet).sort();
@@ -5948,6 +5989,10 @@
       lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
       playedToday,
       isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+      comebackStatus,
+      recoverableStreak,
+      missedDate,
+      isRecoverable,
     };
   }
 
@@ -6201,11 +6246,17 @@
     return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
   };
 
+  const hasBankedStreakFreeze = () => {
+    const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+    return !!(s && Number(s.freezes) > 0);
+  };
+
   const getActiveStreak = (d) => {
     const t = todayStr();
     const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
     return k !== null &&
-      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1))))
+      ((k >= 0 && k <= 1) ||
+        (k === 2 && (isDateProtected(shiftUtcDateStr(t, -1)) || hasBankedStreakFreeze())))
       ? d.streak
       : 0;
   };
@@ -6676,6 +6727,79 @@
   const STREAK_RISK_DISMISSED_KEY = 'footy_v2_streak_risk_dismissed';
 
   const _RISK_UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function resolveComebackCtaTarget(comebackStatus, opts) {
+    if (!comebackStatus || comebackStatus === 'none') return null;
+    const cfg = opts || {};
+    const isEs = cfg.lang === 'es';
+    const { readCached: rc, normalizeMain: nm, shiftUtcDateStr: shift } = runtimeState._st || {};
+    const today =
+      typeof cfg.referenceDate === 'string' && _RISK_UTC_RE.test(cfg.referenceDate)
+        ? cfg.referenceDate
+        : todayStr();
+    const yesterday = shift ? shift(today, -1) : null;
+    const games = Array.isArray(cfg.games) && cfg.games.length ? cfg.games : GAMES_REGISTRY;
+    const recordsByGameId = cfg.recordsByGameId || null;
+    const completedStatuses = new Set(['won', 'partial', 'loss']);
+
+    const getRecord = (gameId) => {
+      if (recordsByGameId && Object.hasOwn(recordsByGameId, gameId)) {
+        return recordsByGameId[gameId];
+      }
+      return rc ? rc(`footy_v2_${gameId}`, nm)?.d || null : null;
+    };
+
+    const prefix = isEs ? '/es/games/' : '/games/';
+
+    if (comebackStatus === 'repair_available') {
+      for (const g of games) {
+        const id = g?.id;
+        if (!id) continue;
+        const yNum = yesterday ? getGamePuzzleNum(g, yesterday) : getGamePuzzleNum(g, today) - 1;
+        if (!yNum || yNum < 1) continue;
+        const rec = getRecord(id);
+        const hist = rec?.history || {};
+        if (!hist[`bit_${yNum}`] && !hist[String(yNum)]) {
+          return {
+            gameId: id,
+            href: `${prefix}${id}_d1.html`,
+            kind: 'repair',
+          };
+        }
+      }
+      const fallbackId = games[0]?.id || 'top_transfers';
+      return {
+        gameId: fallbackId,
+        href: `${prefix}${fallbackId}_d1.html`,
+        kind: 'repair',
+      };
+    }
+
+    for (const g of games) {
+      const id = g?.id;
+      if (!id) continue;
+      const status = g?.status || g?.todayStatus?.status;
+      if (status && completedStatuses.has(status)) continue;
+      const rec = getRecord(id);
+      const todayNum = getGamePuzzleNum(g, today);
+      const hist = rec?.history || {};
+      const playedTodayEntry =
+        (todayNum > 0 && hist[String(todayNum)]?.date === today) || rec?.lastPlayedDate === today;
+      if (!playedTodayEntry) {
+        return {
+          gameId: id,
+          href: `${prefix}${id}.html`,
+          kind: 'play_today',
+        };
+      }
+    }
+    const fallbackId = games[0]?.id || 'top_transfers';
+    return {
+      gameId: fallbackId,
+      href: `${prefix}${fallbackId}.html`,
+      kind: 'play_today',
+    };
+  }
 
   function isStreakRiskDismissedToday(referenceDate) {
     const today =
@@ -10876,6 +11000,8 @@
     pendingInviteError: null,
     confirmLeaveCode: '',
     inviteFeedback: '',
+    inviteFeedbackError: false,
+    inviteFeedbackTimer: null,
     lastLang: null,
     lobbyOpts: null,
     searchTimer: null,
@@ -10900,6 +11026,28 @@
     if (_state.searchTimer !== null) {
       if (typeof clearTimeout === 'function') clearTimeout(_state.searchTimer);
       _state.searchTimer = null;
+    }
+  }
+
+  function _clearInviteFeedbackTimer() {
+    if (_state.inviteFeedbackTimer !== null) {
+      if (typeof clearTimeout === 'function') clearTimeout(_state.inviteFeedbackTimer);
+      _state.inviteFeedbackTimer = null;
+    }
+  }
+
+  function _setInviteFeedback(msg, isError, lang) {
+    _clearInviteFeedbackTimer();
+    _state.inviteFeedback = msg;
+    _state.inviteFeedbackError = Boolean(isError);
+    _renderFullModalContent(lang);
+    if (msg && typeof setTimeout === 'function') {
+      _state.inviteFeedbackTimer = setTimeout(() => {
+        _state.inviteFeedbackTimer = null;
+        _state.inviteFeedback = '';
+        _state.inviteFeedbackError = false;
+        _renderFullModalContent(_getLang());
+      }, 2600);
     }
   }
 
@@ -11045,6 +11193,116 @@
       : `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`;
   }
 
+  function buildPrivateLeagueShareText(snapshot, league, opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const isWeekly = period === 'weekly';
+    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const me = opts.me || snapshot?.me;
+    const code = normalizePrivateLeagueCode(league?.code || snapshot?.league?.code || opts.scope);
+    const leagueName =
+      sanitizePrivateLeagueName(league?.name || snapshot?.league?.name) || code || 'Private League';
+    const utmSource = opts.utmSource || 'copy';
+    const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, period);
+
+    if (!me) {
+      return buildPrivateLeagueInviteText({ code, name: leagueName }, { lang, url, utmSource });
+    }
+
+    const pts = _fmtNum(me.totalPoints, lang);
+    const games = `${me.gamesCompleted}/${maxGames}`;
+    const periodLabel = isWeekly ? (isEs ? 'Semanal' : 'Weekly') : isEs ? 'Diaria' : 'Daily';
+    const headline = `🏆 Playmaker · ${leagueName} (${periodLabel})`;
+    const statsLine = isEs
+      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
+      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
+    const ctaLine = code
+      ? isEs
+        ? `Únete con el código ${code} — ¿puedes superarme?`
+        : `Join with code ${code} — can you beat my rank?`
+      : isEs
+        ? '¿Puedes superar mi puesto en la liga?'
+        : 'Can you beat my league rank?';
+    return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
+  }
+
+  function buildPrivateLeagueInviteText(league, opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const code = normalizePrivateLeagueCode(league?.code || opts.scope);
+    const leagueName = sanitizePrivateLeagueName(league?.name) || code || 'Private League';
+    const utmSource = opts.utmSource || 'invite';
+    const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, 'invite');
+    return isEs
+      ? `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`
+      : `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`;
+  }
+
+  function _resolveShareContext(opts = {}) {
+    const period =
+      opts.period === 'weekly' || opts.snapshot?.period === 'weekly'
+        ? 'weekly'
+        : opts.period === 'daily' || opts.snapshot?.period === 'daily'
+          ? 'daily'
+          : _state.period || 'daily';
+
+    let scope;
+    if (opts.scope !== undefined && opts.scope !== null && opts.scope !== '') {
+      scope =
+        opts.scope === 'global' ? 'global' : normalizePrivateLeagueCode(opts.scope) || 'global';
+    } else if (opts.league?.code) {
+      scope = normalizePrivateLeagueCode(opts.league.code) || 'global';
+    } else if (opts.snapshot?.league?.code) {
+      scope = normalizePrivateLeagueCode(opts.snapshot.league.code) || 'global';
+    } else if (opts.snapshot && !opts.snapshot.league) {
+      scope = 'global';
+    } else {
+      scope = _state.scope || 'global';
+    }
+
+    const isPrivate = scope !== 'global';
+    const snapshot = opts.snapshot || _state.snapshots[_scopeKey(scope, period)] || null;
+    let league = null;
+    if (isPrivate) {
+      const activeInfo = _getActiveLeagueInfo(scope);
+      const snapLeague = snapshot?.league;
+      const rawCount =
+        opts.league?.memberCount ??
+        snapLeague?.memberCount ??
+        activeInfo?.memberCount ??
+        snapshot?.totalPlayers;
+      league = {
+        code: scope,
+        name:
+          sanitizePrivateLeagueName(opts.league?.name || snapLeague?.name || activeInfo?.name) ||
+          scope,
+        ...(typeof rawCount === 'number' && Number.isFinite(rawCount)
+          ? { memberCount: rawCount }
+          : {}),
+      };
+    }
+
+    return { period, scope, isPrivate, snapshot, league };
+  }
+
+  function _buildShareAnalyticsMeta(ctx, channel, shareSurface) {
+    const scopeTag = ctx.isPrivate ? 'private' : 'global';
+    const detailsParts = [
+      `period: ${ctx.period}`,
+      `scope: ${scopeTag}`,
+      `share_channel: ${channel}`,
+      `share_surface: ${shareSurface}`,
+    ];
+    if (ctx.isPrivate && ctx.league?.code) {
+      detailsParts.push(`league_code: ${ctx.league.code}`);
+    }
+    return {
+      ...(ctx.isPrivate && ctx.league?.code ? { league_id: ctx.league.code } : {}),
+      extraDetails: detailsParts.join(' | '),
+    };
+  }
+
   function buildGlobalLeaderboardScorecardPayload(snapshot, opts = {}) {
     const lang = _getLang(opts.lang);
     const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
@@ -11053,6 +11311,16 @@
     const entries = Array.isArray(snapshot?.entries) ? snapshot.entries.slice(0, 5) : [];
     const me = opts.me || snapshot?.me || null;
     const utcDate = snapshot?.utcDate || opts.utcDate || todayStr();
+    const rawLeague = opts.league || snapshot?.league || null;
+    const leagueCode = normalizePrivateLeagueCode(rawLeague?.code);
+    const leagueName = sanitizePrivateLeagueName(rawLeague?.name) || leagueCode;
+    const memberCount =
+      typeof rawLeague?.memberCount === 'number'
+        ? rawLeague.memberCount
+        : typeof snapshot?.totalPlayers === 'number'
+          ? snapshot.totalPlayers
+          : entries.length;
+    const league = leagueCode ? { code: leagueCode, name: leagueName, memberCount } : null;
 
     return {
       period,
@@ -11076,6 +11344,7 @@
             isMe: true,
           }
         : null,
+      ...(league ? { league } : {}),
       lang,
       displayPrefs: opts.displayPrefs || getDisplayPrefs(),
     };
@@ -11084,18 +11353,24 @@
   async function shareGlobalLeaderboardRankText(opts = {}) {
     const lang = _getLang(opts.lang);
     const isEs = lang === 'es';
-    const period = opts.period || _state.period;
-    const snapshot = opts.snapshot || _state.snapshots[_scopeKey('global', period)];
+    const ctx = _resolveShareContext(opts);
+    const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
-    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'copy', period);
-    const text = buildGlobalLeaderboardShareText(snapshot, {
-      lang,
-      period,
-      url,
-      utmSource: 'copy',
-    });
-    const title = isEs ? 'Playmaker · Clasificación Global' : 'Playmaker · Global Leaderboard';
+    const url =
+      opts.url ||
+      (isPrivate
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'copy', period)
+        : buildGlobalLeaderboardUrl(lang, 'copy', period));
+    const text = isPrivate
+      ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'copy' })
+      : buildGlobalLeaderboardShareText(snapshot, { lang, period, url, utmSource: 'copy' });
+    const title = isPrivate
+      ? `Playmaker · ${league.name}`
+      : isEs
+        ? 'Playmaker · Clasificación Global'
+        : 'Playmaker · Global Leaderboard';
     const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+    const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'text', shareSurface);
 
     let method;
     if (typeof nav?.share === 'function') {
@@ -11110,9 +11385,9 @@
             share_channel: 'text',
             share_surface: shareSurface,
             method: 'native_share_cancelled',
-            extraDetails: `period: ${period} | share_channel: text | share_surface: ${shareSurface}`,
+            ...analyticsMeta,
           });
-          return { method: 'cancelled', text };
+          return { method: 'cancelled', text, url };
         }
         const copied = await _copyTextFallback(text, nav);
         method = copied ? 'clipboard' : 'failed';
@@ -11153,7 +11428,7 @@
       share_surface: shareSurface,
       method,
       shareUrl: url,
-      extraDetails: `period: ${period} | share_channel: text | share_surface: ${shareSurface}`,
+      ...analyticsMeta,
     });
 
     return { method, text, url };
@@ -11161,17 +11436,24 @@
 
   function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = opts.period || _state.period;
-    const snapshot = opts.snapshot || _state.snapshots[_scopeKey('global', period)];
+    const ctx = _resolveShareContext(opts);
+    const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
-    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'whatsapp', period);
-    const text = buildGlobalLeaderboardShareText(snapshot, {
-      lang,
-      period,
-      url,
-      utmSource: 'whatsapp',
-    });
+    const url =
+      opts.url ||
+      (isPrivate
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'whatsapp', period)
+        : buildGlobalLeaderboardUrl(lang, 'whatsapp', period));
+    const text = isPrivate
+      ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'whatsapp' })
+      : buildGlobalLeaderboardShareText(snapshot, {
+          lang,
+          period,
+          url,
+          utmSource: 'whatsapp',
+        });
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
 
     trackEvent('daily_leaderboard_shared', {
       locale: lang,
@@ -11180,7 +11462,38 @@
       share_surface: shareSurface,
       method: 'whatsapp',
       shareUrl: url,
-      extraDetails: `period: ${period} | share_channel: whatsapp | share_surface: ${shareSurface}`,
+      ...analyticsMeta,
+    });
+
+    const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
+    openFn?.(waUrl, '_blank', 'noopener,noreferrer');
+    return { method: 'whatsapp', text, url, waUrl };
+  }
+
+  function sharePrivateLeagueInviteWhatsApp(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const ctx = _resolveShareContext(opts);
+    const { period, isPrivate, league } = ctx;
+    const shareSurface = opts.shareSurface || 'lb_modal_invite_bar';
+    const url =
+      opts.url ||
+      (isPrivate
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'whatsapp', 'invite')
+        : buildGlobalLeaderboardUrl(lang, 'whatsapp', period));
+    const text = isPrivate
+      ? buildPrivateLeagueInviteText(league, { lang, url, utmSource: 'whatsapp' })
+      : buildGlobalLeaderboardInviteText({ lang, period, url });
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
+
+    trackEvent('daily_leaderboard_invite_clicked', {
+      locale: lang,
+      value: period,
+      share_channel: 'whatsapp',
+      share_surface: shareSurface,
+      method: 'whatsapp',
+      shareUrl: url,
+      ...analyticsMeta,
     });
 
     const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
@@ -11191,26 +11504,38 @@
   async function shareGlobalLeaderboardRankImage(opts = {}) {
     const lang = _getLang(opts.lang);
     const isEs = lang === 'es';
-    const period = opts.period || _state.period;
-    const snapshot = opts.snapshot || _state.snapshots[_scopeKey('global', period)];
+    const ctx = _resolveShareContext(opts);
+    const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
-    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'image', period);
+    const url =
+      opts.url ||
+      (isPrivate
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'image', period)
+        : buildGlobalLeaderboardUrl(lang, 'image', period));
     const payload = buildGlobalLeaderboardScorecardPayload(snapshot, {
       lang,
       period,
+      ...(league ? { league } : {}),
       displayPrefs: opts.displayPrefs,
     });
     const dateTag = payload.utcDate || todayStr();
-    const filename = `playmaker-leaderboard-${period}-${dateTag}.png`;
-    const title = isEs
-      ? `Playmaker · Clasificación ${period === 'weekly' ? 'Semanal' : 'Diaria'}`
-      : `Playmaker · ${period === 'weekly' ? 'Weekly' : 'Daily'} Leaderboard`;
-    const text = buildGlobalLeaderboardShareText(snapshot, {
-      lang,
-      period,
-      url,
-      utmSource: 'image',
-    });
+    const filename = isPrivate
+      ? `playmaker-league-${league.code.toLowerCase()}-${period}-${dateTag}.png`
+      : `playmaker-leaderboard-${period}-${dateTag}.png`;
+    const title = isPrivate
+      ? `Playmaker · ${league.name}`
+      : isEs
+        ? `Playmaker · Clasificación ${period === 'weekly' ? 'Semanal' : 'Diaria'}`
+        : `Playmaker · ${period === 'weekly' ? 'Weekly' : 'Daily'} Leaderboard`;
+    const text = isPrivate
+      ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'image' })
+      : buildGlobalLeaderboardShareText(snapshot, {
+          lang,
+          period,
+          url,
+          utmSource: 'image',
+        });
+    const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'image', shareSurface);
 
     const trackImg = (method, extra = {}) => {
       trackEvent('daily_leaderboard_shared', {
@@ -11220,7 +11545,7 @@
         share_surface: shareSurface,
         method,
         shareUrl: url,
-        extraDetails: `period: ${period} | share_channel: image | share_surface: ${shareSurface}`,
+        ...analyticsMeta,
         ...extra,
       });
     };
@@ -11275,14 +11600,24 @@
   async function inviteFriendsToLeaderboard(opts = {}) {
     const lang = _getLang(opts.lang);
     const isEs = lang === 'es';
-    const period = opts.period || _state.period;
+    const ctx = _resolveShareContext(opts);
+    const { period, isPrivate, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
-    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
-    const text = buildGlobalLeaderboardInviteText({ lang, period, url });
-    const title = isEs
-      ? 'Playmaker · Juegos Diarios de Fútbol'
-      : 'Playmaker · Daily Football Games';
+    const url =
+      opts.url ||
+      (isPrivate
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'invite', 'invite')
+        : buildGlobalLeaderboardUrl(lang, 'invite', period));
+    const text = isPrivate
+      ? buildPrivateLeagueInviteText(league, { lang, url, utmSource: 'invite' })
+      : buildGlobalLeaderboardInviteText({ lang, period, url });
+    const title = isPrivate
+      ? `Playmaker · ${league.name}`
+      : isEs
+        ? 'Playmaker · Juegos Diarios de Fútbol'
+        : 'Playmaker · Daily Football Games';
     const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+    const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'invite', shareSurface);
 
     let method;
     if (typeof nav?.share === 'function') {
@@ -11297,7 +11632,7 @@
             share_channel: 'invite',
             share_surface: shareSurface,
             method: 'native_share_cancelled',
-            extraDetails: `period: ${period} | share_channel: invite | share_surface: ${shareSurface}`,
+            ...analyticsMeta,
           });
           return { method: 'cancelled', text, url };
         }
@@ -11340,13 +11675,14 @@
       share_surface: shareSurface,
       method,
       shareUrl: url,
-      extraDetails: `period: ${period} | share_channel: invite | share_surface: ${shareSurface}`,
+      ...analyticsMeta,
     });
 
     return { method, text, url };
   }
 
-  function _renderShareControlsHtml(snapshot, lang, surface) {
+  function _renderShareControlsHtml(snapshot, lang, surface, opts = {}) {
+    const showInvite = opts.includeInvite !== false;
     const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
     const shareRankAria = _t(
       'lb_share_rank_aria',
@@ -11385,7 +11721,11 @@
         `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(pngAria)}">${escapeStatsHtml(pngLabel)}</button>`
       : '';
 
-    const inviteBtn = `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`;
+    const inviteBtn = showInvite
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`
+      : '';
+
+    if (!rankBtns && !inviteBtn) return '';
 
     return `<div class="fa-lb-share-bar" role="group" aria-label="${escapeStatsHtml(_t('lb_share_group_aria', 'Share and invite actions', 'Acciones de compartir e invitar', null, lang))}">${rankBtns}${inviteBtn}</div>`;
   }
@@ -11584,7 +11924,7 @@
     return resolved;
   }
 
-  function buildPrivateLeagueInviteUrl(code, lang) {
+  function buildPrivateLeagueInviteUrl(code, lang, utmSource = 'invite', period = 'invite') {
     const norm = normalizePrivateLeagueCode(code);
     if (!norm) return '';
     const isEs = _getLang(lang) === 'es';
@@ -11593,7 +11933,16 @@
         ? window.location.origin
         : 'https://playmaker.best';
     const basePath = isEs ? '/es/' : '/';
-    return `${origin}${basePath}?league=${encodeURIComponent(norm)}`;
+    const safeSource =
+      String(utmSource || 'invite')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '') || 'invite';
+    const campaign =
+      period === 'daily' || period === 'weekly'
+        ? `private_league_${period}`
+        : 'private_league_invite';
+    return `${origin}${basePath}?league=${encodeURIComponent(norm)}&utm_source=${encodeURIComponent(safeSource)}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}`;
   }
 
   async function _copyTextToClipboard(text) {
@@ -12070,18 +12419,31 @@
     );
   }
 
-  function _getActiveLeagueInfo() {
-    if (!_state.scope || _state.scope === 'global') return null;
+  function _getActiveLeagueInfo(scopeOverride) {
+    const targetScope = scopeOverride || _state.scope;
+    if (!targetScope || targetScope === 'global') return null;
     const joined = getJoinedPrivateLeagues();
-    const found = joined.find((l) => l.code === _state.scope);
-    if (found) return found;
+    const found = joined.find((l) => l.code === targetScope);
     const snap =
-      _state.snapshots[_scopeKey(_state.scope, _state.period)] ||
-      _state.snapshots[_scopeKey(_state.scope, 'daily')];
-    if (snap?.league) {
-      return { code: snap.league.code, name: snap.league.name };
+      _state.snapshots[_scopeKey(targetScope, _state.period)] ||
+      _state.snapshots[_scopeKey(targetScope, 'daily')] ||
+      _state.snapshots[_scopeKey(targetScope, 'weekly')];
+    const memberCount = snap?.league?.memberCount ?? snap?.totalPlayers;
+    if (found) {
+      return {
+        ...found,
+        name: sanitizePrivateLeagueName(snap?.league?.name) || found.name,
+        ...(typeof memberCount === 'number' ? { memberCount } : {}),
+      };
     }
-    return { code: _state.scope, name: _state.scope };
+    if (snap?.league) {
+      return {
+        code: snap.league.code,
+        name: snap.league.name,
+        ...(typeof memberCount === 'number' ? { memberCount } : {}),
+      };
+    }
+    return { code: targetScope, name: targetScope };
   }
 
   function _renderScopePillsHtml(lang, isModal) {
@@ -12497,9 +12859,11 @@
 
   function _switchScope(nextScope, opts = {}) {
     const resolved = setSelectedLeaderboardScope(nextScope);
+    _clearInviteFeedbackTimer();
     _state.modalView = 'standings';
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
+    _state.inviteFeedbackError = false;
     const lang = _getLang(opts.lang);
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
@@ -12650,37 +13014,92 @@
       }
       if (action === 'copy-code') {
         const code = target.getAttribute?.('data-lb-code') || _state.scope;
-        await _copyTextToClipboard(code);
-        _state.inviteFeedback = _t(
-          'lb_code_copied',
-          'Invite code copied!',
-          '¡Código copiado!',
-          null,
-          curLang
-        );
-        _renderFullModalContent(curLang);
-        setTimeout(() => {
-          _state.inviteFeedback = '';
-          _renderFullModalContent(_getLang());
-        }, 2200);
+        const copied = await _copyTextToClipboard(code);
+        const feedback = copied
+          ? _t('lb_code_copied', 'Invite code copied!', '¡Código copiado!', null, curLang)
+          : _t(
+              'lb_share_error',
+              'Could not copy right now. Please try again.',
+              'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+              null,
+              curLang
+            );
+        _setInviteFeedback(feedback, !copied, curLang);
         return;
       }
       if (action === 'copy-invite-link') {
         const code = target.getAttribute?.('data-lb-code') || _state.scope;
-        const url = buildPrivateLeagueInviteUrl(code, curLang);
-        await _copyTextToClipboard(url);
-        _state.inviteFeedback = _t(
-          'lb_link_copied',
-          'Invite link copied!',
-          '¡Enlace de invitación copiado!',
-          null,
-          curLang
-        );
-        _renderFullModalContent(curLang);
-        setTimeout(() => {
-          _state.inviteFeedback = '';
-          _renderFullModalContent(_getLang());
-        }, 2200);
+        const url = buildPrivateLeagueInviteUrl(code, curLang, 'copy_link', 'invite');
+        const copied = await _copyTextToClipboard(url);
+        const feedback = copied
+          ? _t(
+              'lb_link_copied',
+              'Invite link copied!',
+              '¡Enlace de invitación copiado!',
+              null,
+              curLang
+            )
+          : _t(
+              'lb_share_error',
+              'Could not copy right now. Please try again.',
+              'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+              null,
+              curLang
+            );
+        const ctx = _resolveShareContext({ scope: code });
+        trackEvent('daily_leaderboard_invite_clicked', {
+          locale: curLang,
+          value: ctx.period,
+          share_channel: 'copy_link',
+          share_surface: 'lb_modal_invite_bar',
+          method: copied ? 'clipboard' : 'failed',
+          shareUrl: url,
+          ..._buildShareAnalyticsMeta(ctx, 'copy_link', 'lb_modal_invite_bar'),
+        });
+        _setInviteFeedback(feedback, !copied, curLang);
+        return;
+      }
+      if (action === 'invite-wa') {
+        const code = target.getAttribute?.('data-lb-code') || _state.scope;
+        sharePrivateLeagueInviteWhatsApp({
+          lang: curLang,
+          scope: code,
+          shareSurface: 'lb_modal_invite_bar',
+        });
+        return;
+      }
+      if (action === 'invite-share') {
+        const code = target.getAttribute?.('data-lb-code') || _state.scope;
+        const res = await inviteFriendsToLeaderboard({
+          lang: curLang,
+          scope: code,
+          shareSurface: 'lb_modal_invite_bar',
+        });
+        if (res?.method === 'clipboard') {
+          _setInviteFeedback(
+            _t(
+              'lb_link_copied',
+              'Invite link copied!',
+              '¡Enlace de invitación copiado!',
+              null,
+              curLang
+            ),
+            false,
+            curLang
+          );
+        } else if (res?.method === 'failed') {
+          _setInviteFeedback(
+            _t(
+              'lb_share_error',
+              'Could not copy right now. Please try again.',
+              'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+              null,
+              curLang
+            ),
+            true,
+            curLang
+          );
+        }
         return;
       }
       if (action === 'prompt-leave-league') {
@@ -13179,22 +13598,9 @@
     );
   }
 
-  function _renderDeepLinkJoinHtml(lang) {
+  function _getDeepLinkJoinCopy(lang) {
     const code = _state.pendingInviteCode;
     const meta = _state.pendingInviteMeta;
-    const err = _state.pendingInviteError;
-    const savedNick = escapeStatsHtml(getDailyLeaderboardNickname());
-
-    const cancelLabel = _t('lb_cancel', 'Cancel', 'Cancelar', null, lang);
-    if (err) {
-      return (
-        `<div class="fa-lb-deeplink-card">` +
-        `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
-        `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
-        `</div>`
-      );
-    }
-
     const leagueHeading = meta?.name
       ? _t(
           'lb_deeplink_heading_named',
@@ -13220,6 +13626,25 @@
             { code },
             lang
           );
+    return { leagueHeading, memberInfo };
+  }
+
+  function _renderDeepLinkJoinHtml(lang) {
+    const code = _state.pendingInviteCode;
+    const err = _state.pendingInviteError;
+    const savedNick = escapeStatsHtml(getDailyLeaderboardNickname());
+
+    const cancelLabel = _t('lb_cancel', 'Cancel', 'Cancelar', null, lang);
+    if (err) {
+      return (
+        `<div class="fa-lb-deeplink-card">` +
+        `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+        `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
+        `</div>`
+      );
+    }
+
+    const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
     const nickLabel = _t('lb_your_nickname_label', 'Your nickname', 'Tu apodo', null, lang);
     const nickPh = _t(
       'lb_nickname_placeholder',
@@ -13250,6 +13675,27 @@
   function _renderInviteBarHtml(leagueCode, leagueName, lang) {
     const codeTitle = _t('lb_invite_code_heading', 'INVITE CODE', 'CÓDIGO', null, lang);
     const copyCodeLabel = _t('lb_copy_code_btn', 'Copy Code', 'Copiar Código', null, lang);
+    const waAria = _t(
+      'lb_invite_wa_aria',
+      'Invite friends to {name} on WhatsApp',
+      'Invitar amigos a {name} por WhatsApp',
+      { name: leagueName },
+      lang
+    );
+    const shareInviteLabel = _t(
+      'lb_share_invite_btn',
+      'Share Invite',
+      'Compartir Invitación',
+      null,
+      lang
+    );
+    const shareInviteAria = _t(
+      'lb_share_invite_aria',
+      'Share invite for {name}',
+      'Compartir invitación para {name}',
+      { name: leagueName },
+      lang
+    );
     const copyLinkLabel = _t(
       'lb_copy_invite_link_btn',
       'Copy Invite Link',
@@ -13267,8 +13713,10 @@
       `</div>` +
       `<div class="fa-lb-invite-actions">` +
       `<button type="button" class="fa-lb-secondary-btn" data-lb-action="copy-code" data-lb-code="${escapeStatsHtml(leagueCode)}">${escapeStatsHtml(copyCodeLabel)}</button>` +
-      `<button type="button" class="fa-lb-cta-btn fa-lb-cta-btn--sm" data-lb-action="copy-invite-link" data-lb-code="${escapeStatsHtml(leagueCode)}">${escapeStatsHtml(copyLinkLabel)}</button>` +
-      `<button type="button" class="fa-lb-secondary-btn" data-lb-action="prompt-leave-league" data-lb-code="${escapeStatsHtml(leagueCode)}">${escapeStatsHtml(leaveLabel)}</button>` +
+      `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--wa fa-lb-invite-btn--wa" data-lb-action="invite-wa" data-lb-code="${escapeStatsHtml(leagueCode)}" aria-label="${escapeStatsHtml(waAria)}">WhatsApp</button>` +
+      `<button type="button" class="fa-lb-secondary-btn" data-lb-action="invite-share" data-lb-code="${escapeStatsHtml(leagueCode)}" aria-label="${escapeStatsHtml(shareInviteAria)}">${escapeStatsHtml(shareInviteLabel)}</button>` +
+      `<button type="button" class="fa-lb-secondary-btn" data-lb-action="copy-invite-link" data-lb-code="${escapeStatsHtml(leagueCode)}">${escapeStatsHtml(copyLinkLabel)}</button>` +
+      `<button type="button" class="fa-lb-secondary-btn fa-lb-invite-btn--leave" data-lb-action="prompt-leave-league" data-lb-code="${escapeStatsHtml(leagueCode)}">${escapeStatsHtml(leaveLabel)}</button>` +
       `</div>` +
       `</div>`;
 
@@ -13299,7 +13747,8 @@
     }
 
     if (_state.inviteFeedback) {
-      html += `<p class="fa-lb-invite-feedback" role="status">${escapeStatsHtml(_state.inviteFeedback)}</p>`;
+      const errClass = _state.inviteFeedbackError ? ' fa-lb-invite-feedback--error' : '';
+      html += `<p class="fa-lb-invite-feedback${errClass}" role="status">${escapeStatsHtml(_state.inviteFeedback)}</p>`;
     }
 
     return html;
@@ -13532,9 +13981,28 @@
 
     if (bodyEl) {
       if (_state.modalView === 'manage') {
-        bodyEl.innerHTML = _renderManagePanelHtml(lang);
+        const hasManageForms =
+          Boolean(bodyEl.querySelector?.('#fa-lb-create-league-form')) ||
+          Boolean(bodyEl.querySelector?.('#fa-lb-join-league-form'));
+        if (!hasManageForms) {
+          bodyEl.innerHTML = _renderManagePanelHtml(lang);
+        }
       } else if (_state.modalView === 'deep-link-join') {
-        bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
+        const existingDeepLinkForm = bodyEl.querySelector?.('#fa-lb-deeplink-join-form');
+        const existingCode = existingDeepLinkForm?.querySelector?.('#fa-lb-deeplink-code')?.value;
+        if (
+          existingDeepLinkForm &&
+          !_state.pendingInviteError &&
+          existingCode === _state.pendingInviteCode
+        ) {
+          const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
+          const headingEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-title');
+          const descEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-desc');
+          if (headingEl) headingEl.textContent = leagueHeading;
+          if (descEl) descEl.textContent = memberInfo;
+        } else {
+          bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
+        }
       } else if (isLoading && !snapshot) {
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
       } else if (errObj && !snapshot) {
@@ -13621,7 +14089,7 @@
           );
           footerEl.innerHTML =
             `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>` +
-            (isPrivate ? '' : _renderShareControlsHtml(snapshot, lang, 'lb_modal'));
+            _renderShareControlsHtml(snapshot, lang, 'lb_modal', { includeInvite: !isPrivate });
         } else {
           const inviteHint = _t(
             'lb_modal_invite_hint',
@@ -13665,6 +14133,10 @@
       setFieldInvalid(nickInput, 'fa-lb-nickname-feedback', false);
     }
 
+    if (modal.classList.contains('hidden')) {
+      const bodyEl = $id('fa-lb-modal-body');
+      if (bodyEl) bodyEl.innerHTML = '';
+    }
     modal.classList.remove('hidden');
     _renderFullModalContent(lang);
 
@@ -13881,6 +14353,9 @@
     }
 
     _renderLobbyCard(lang);
+    if (typeof opts.onReady === 'function') {
+      opts.onReady();
+    }
     return _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
   }
 
@@ -14051,6 +14526,7 @@
 
   function _resetDailyLeaderboardStateForTest() {
     _clearSearchTimer();
+    _clearInviteFeedbackTimer();
     _state.period = 'daily';
     _state.scope = 'global';
     _state.snapshots = {};
@@ -14066,6 +14542,7 @@
     _state.pendingInviteError = null;
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
+    _state.inviteFeedbackError = false;
     _state.lastLang = null;
     _state.lobbyOpts = null;
     _state.searchTracked = false;
@@ -14261,7 +14738,25 @@
     const streakMetrics = computeArcadeStreakMetrics(rawRecords, referenceDate);
     const arcadeStreak = streakMetrics.currentArcadeStreak;
     const bestArcadeStreak = streakMetrics.bestArcadeStreak;
+    const comebackStatus = streakMetrics.comebackStatus || 'none';
+    const recoverableStreak = streakMetrics.recoverableStreak || 0;
+    const missedDate = streakMetrics.missedDate || null;
+    const isRecoverable = Boolean(streakMetrics.isRecoverable);
+    const displayArcadeStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
     const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
+    const recordsByGameId = {};
+    games.forEach((g, idx) => {
+      recordsByGameId[g.id] = rawRecords[idx];
+    });
+    const comebackCta =
+      comebackStatus !== 'none' && playedTodayCount === 0
+        ? resolveComebackCtaTarget(comebackStatus, {
+            lang,
+            referenceDate,
+            games,
+            recordsByGameId,
+          })
+        : null;
 
     return {
       totalPlayed,
@@ -14269,10 +14764,16 @@
       winPct,
       arcadeStreak,
       currentArcadeStreak: arcadeStreak,
+      displayArcadeStreak,
       bestArcadeStreak,
       streakFreezes: streakMetrics.freezes,
       maxStreakFreezes: streakMetrics.maxFreezes,
       isStreakAtRisk,
+      comebackStatus,
+      recoverableStreak,
+      missedDate,
+      isRecoverable,
+      comebackCta,
       bestGameStreak,
       playedTodayCount,
       totalGames: games.length,
@@ -14589,67 +15090,168 @@
     const playNowLabel = isEs ? 'Jugar' : 'Play';
     const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
+    const comebackStatus = lobbyData.comebackStatus || 'none';
+    const isComebackActive =
+      comebackStatus !== 'none' &&
+      lobbyData.playedTodayCount === 0 &&
+      lobbyData.displayArcadeStreak > 0;
+    const isRepairComeback = comebackStatus === 'repair_available';
+    const isFrostComeback = comebackStatus === 'freeze_ready' || comebackStatus === 'frozen_grace';
+
+    const comebackTagText = isRepairComeback
+      ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
+      : comebackStatus === 'freeze_ready'
+        ? statsT('streak_tag_freeze_ready', isEs ? 'Escudo Listo' : 'Freeze Ready')
+        : comebackStatus === 'frozen_grace'
+          ? statsT('streak_tag_frozen_grace', isEs ? 'Protegida' : 'Protected')
+          : '';
+    const comebackTagHtml =
+      isComebackActive && comebackTagText
+        ? `<span class="fa-stats-comeback-tag fa-stats-comeback-tag--${isRepairComeback ? 'repair' : 'frost'}" id="stats-val-comeback-tag" data-comeback-status="${escapeStatsHtml(comebackStatus)}">${escapeStatsHtml(comebackTagText)}</span>`
+        : '';
+
     const freezeBadgeHtml =
       lobbyData.streakFreezes > 0
         ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
             isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
           )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
         : '';
+    const streakMetricExtras = comebackTagHtml + freezeBadgeHtml;
+    const streakValCls = isRepairComeback
+      ? ' is-comeback-repair'
+      : isFrostComeback
+        ? ' is-comeback-frost'
+        : '';
 
     const summaryHtml = [
       ['played', lobbyData.totalPlayed, playedLabel, '', ''],
       ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
-      ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, '', freezeBadgeHtml],
+      [
+        'arcadestreak',
+        lobbyData.displayArcadeStreak,
+        arcadeStreakLabel,
+        streakValCls,
+        streakMetricExtras,
+      ],
       ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
       ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
     ]
       .map(
         ([k, v, lbl, x, extra]) =>
-          `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
+          `<div class="fa-stats-metric${x === ' is-accent' ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
       )
       .join('');
 
-    const showRiskBanner = lobbyData.isStreakAtRisk && !isStreakRiskDismissedToday();
-    const resetInfo = showRiskBanner ? formatLocalUtcResetTime({ isEs }) : null;
-    const riskTitle = showRiskBanner
-      ? statsT(
+    const showBanner =
+      (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
+    const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
+    let riskBannerHtml = '';
+    if (showBanner) {
+      const dismissAria = statsT(
+        'streak_risk_dismiss_aria',
+        isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
+      );
+      if (isComebackActive) {
+        const count = lobbyData.displayArcadeStreak;
+        const variantCls = isRepairComeback
+          ? 'fa-streak-risk-banner--repair'
+          : 'fa-streak-risk-banner--frost';
+        const iconText = isRepairComeback ? '🛠️' : '❄️';
+        const bannerTitle = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_title',
+              { count },
+              isEs
+                ? `¡Tu Racha Jugada de ${count} días se puede reparar!`
+                : `Your ${count}-day Played Streak can be repaired!`
+            )
+          : statsT(
+              'streak_comeback_freeze_title',
+              { count },
+              isEs
+                ? `¡Tu Racha Jugada de ${count} días está protegida!`
+                : `Your ${count}-day Played Streak is protected!`
+            );
+        const bannerDesc = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_desc',
+              { resetTime: resetInfo.label },
+              isEs
+                ? `Completa 1 puzzle del archivo de ayer antes de ${resetInfo.label} para restaurar tu racha.`
+                : `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
+            )
+          : comebackStatus === 'frozen_grace'
+            ? statsT(
+                'streak_comeback_frozen_desc',
+                { resetTime: resetInfo.label },
+                isEs
+                  ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetInfo.label} para extender tu racha.`
+                  : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
+              )
+            : statsT(
+                'streak_comeback_freeze_desc',
+                { resetTime: resetInfo.label },
+                isEs
+                  ? `Juega 1 partida hoy antes de ${resetInfo.label} para aplicar tu Escudo de Racha y mantenerla viva.`
+                  : `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
+              );
+        const ctaLabel = isRepairComeback
+          ? statsT(
+              'streak_comeback_repair_cta',
+              isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle"
+            )
+          : statsT(
+              'streak_comeback_play_cta',
+              isEs ? 'Jugar hoy para salvar' : 'Play Today to Save'
+            );
+        const ctaHref =
+          lobbyData.comebackCta?.href ||
+          (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+        const ctaCls = isRepairComeback
+          ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
+          : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
+
+        riskBannerHtml =
+          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--comeback ${variantCls}" data-comeback-status="${escapeStatsHtml(comebackStatus)}" role="status">` +
+          `<div class="fa-streak-risk-header">` +
+          `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title"><span aria-hidden="true">${iconText}</span> ${escapeStatsHtml(bannerTitle)}</strong>` +
+          `<span class="fa-streak-risk-desc">${escapeStatsHtml(bannerDesc)}</span></div>` +
+          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button>` +
+          `</div>` +
+          `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}">${escapeStatsHtml(ctaLabel)}</a></div>` +
+          `</div>`;
+      } else {
+        const riskTitle = statsT(
           'streak_risk_title',
           { count: lobbyData.arcadeStreak },
           isEs
             ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
             : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
-        )
-      : '';
-    const riskDesc = showRiskBanner
-      ? statsT(
+        );
+        const riskDesc = statsT(
           'streak_risk_desc',
           { resetTime: resetInfo.label },
           isEs
             ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
             : `Complete 1 game today before ${resetInfo.label}.`
-        )
-      : '';
-    const riskFreezeNote =
-      showRiskBanner && lobbyData.streakFreezes > 0
-        ? ` · ❄️ ${statsT(
-            'streak_risk_freeze_note',
-            { count: lobbyData.streakFreezes },
-            isEs
-              ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
-              : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
-          )}`
-        : '';
-    const riskBannerHtml = showRiskBanner
-      ? `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
-        `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
-        `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
-        `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(
-          statsT(
-            'streak_risk_dismiss_aria',
-            isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
-          )
-        )}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`
-      : '';
+        );
+        const riskFreezeNote =
+          lobbyData.streakFreezes > 0
+            ? ` · ❄️ ${statsT(
+                'streak_risk_freeze_note',
+                { count: lobbyData.streakFreezes },
+                isEs
+                  ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
+                  : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+              )}`
+            : '';
+        riskBannerHtml =
+          `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+          `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
+          `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
+          `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`;
+      }
+    }
 
     const rowsHtml = lobbyData.games
       .map((game) => {
@@ -21270,17 +21872,41 @@
       ? Math.max(0, Math.round(Number(opts.totalPlayers)))
       : normalized.length;
 
+    const rawLeague = opts.league && typeof opts.league === 'object' ? opts.league : null;
+    const leagueCode = rawLeague?.code
+      ? String(rawLeague.code)
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 6)
+      : '';
+    const leagueName = rawLeague?.name
+      ? cleanName(rawLeague.name, leagueCode || (isEs ? 'Liga Privada' : 'Private League'))
+      : leagueCode;
+    const isPrivateLeague = Boolean(leagueCode || leagueName);
+    const memberCount = Number.isFinite(Number(rawLeague?.memberCount))
+      ? Math.max(0, Math.round(Number(rawLeague.memberCount)))
+      : totalPlayers;
+
     drawPitchBackground(ctx, palette);
     drawBrandHeader(
       ctx,
       palette,
-      isWeekly
-        ? isEs
-          ? 'CLASIFICACIÓN SEMANAL'
-          : 'WEEKLY LEADERBOARD'
-        : isEs
-          ? 'CLASIFICACIÓN DIARIA'
-          : 'DAILY LEADERBOARD'
+      isPrivateLeague
+        ? isWeekly
+          ? isEs
+            ? 'LIGA PRIVADA · SEMANAL'
+            : 'PRIVATE LEAGUE · WEEKLY'
+          : isEs
+            ? 'LIGA PRIVADA · DIARIA'
+            : 'PRIVATE LEAGUE · DAILY'
+        : isWeekly
+          ? isEs
+            ? 'CLASIFICACIÓN SEMANAL'
+            : 'WEEKLY LEADERBOARD'
+          : isEs
+            ? 'CLASIFICACIÓN DIARIA'
+            : 'DAILY LEADERBOARD'
     );
 
     let cursorY = 176;
@@ -21290,21 +21916,27 @@
       subParts.push(isEs ? 'ACUMULADO 7 DÍAS' : 'ROLLING 7-DAY STANDINGS');
     } else if (dateLabel) {
       subParts.push(dateLabel);
+    } else if (isPrivateLeague) {
+      subParts.push(isEs ? 'LIGA PRIVADA' : 'PRIVATE LEAGUE');
     } else {
       subParts.push(isEs ? 'CLASIFICACIÓN GLOBAL' : 'GLOBAL STANDINGS');
     }
-    if (totalPlayers > 0) {
+    if (isPrivateLeague && memberCount > 0) {
+      subParts.push(isEs ? `${fmtPts(memberCount)} MIEMBROS` : `${fmtPts(memberCount)} MEMBERS`);
+    } else if (!isPrivateLeague && totalPlayers > 0) {
       subParts.push(isEs ? `${fmtPts(totalPlayers)} JUGADORES` : `${fmtPts(totalPlayers)} PLAYERS`);
     }
 
     cursorY = drawScorecardHeader(ctx, palette, {
-      gameName: isWeekly
-        ? isEs
-          ? 'TOP SEMANAL GLOBAL'
-          : 'GLOBAL WEEKLY TOP'
-        : isEs
-          ? 'TOP DIARIO GLOBAL'
-          : 'GLOBAL DAILY TOP',
+      gameName: isPrivateLeague
+        ? leagueName.toUpperCase()
+        : isWeekly
+          ? isEs
+            ? 'TOP SEMANAL GLOBAL'
+            : 'GLOBAL WEEKLY TOP'
+          : isEs
+            ? 'TOP DIARIO GLOBAL'
+            : 'GLOBAL DAILY TOP',
       isEs,
       y: cursorY,
       size: 54,
@@ -21332,7 +21964,10 @@
           },
         ]
       : [
-          { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
+          {
+            val: String(isPrivateLeague ? memberCount : totalPlayers),
+            lbl: isPrivateLeague ? (isEs ? 'MIEMBROS' : 'MEMBERS') : isEs ? 'JUGADORES' : 'PLAYERS',
+          },
           {
             val: isWeekly ? (isEs ? '7 DÍAS' : '7 DAYS') : '24H',
             lbl: isEs ? 'PERIODO' : 'PERIOD',
@@ -21493,7 +22128,11 @@
       ctx.fillText(
         fitText(
           ctx,
-          isEs ? 'CLASIFICACIÓN GLOBAL PLAYMAKER' : 'PLAYMAKER GLOBAL STANDINGS',
+          isPrivateLeague
+            ? leagueName.toUpperCase()
+            : isEs
+              ? 'CLASIFICACIÓN GLOBAL PLAYMAKER'
+              : 'PLAYMAKER GLOBAL STANDINGS',
           stripW - 64
         ),
         CARD_SIZE / 2,
@@ -21504,9 +22143,17 @@
       ctx.fillText(
         fitText(
           ctx,
-          isEs
-            ? 'Juega los 12 retos diarios y sube al podio mundial'
-            : 'Play all 12 daily football games to climb the global board',
+          isPrivateLeague
+            ? leagueCode
+              ? isEs
+                ? `Código ${leagueCode} · Invita a tus amigos a competir`
+                : `Code ${leagueCode} · Invite friends to compete`
+              : isEs
+                ? 'Invita a tus amigos y juega los 12 retos diarios'
+                : 'Invite friends and play all 12 daily football games'
+            : isEs
+              ? 'Juega los 12 retos diarios y sube al podio mundial'
+              : 'Play all 12 daily football games to climb the global board',
           stripW - 80
         ),
         CARD_SIZE / 2,
@@ -21534,13 +22181,25 @@
       }
     }
 
-    const footerPrompt = meRow
-      ? isEs
-        ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
-        : `Rank #${meRow.rank} · Can you beat my rank?`
-      : isEs
-        ? 'Clasificación Global · ¿Llegas al Top 5?'
-        : 'Global Leaderboard · Crack the Top 5?';
+    const footerPrompt = isPrivateLeague
+      ? leagueCode
+        ? meRow
+          ? isEs
+            ? `Código ${leagueCode} · ¿Superas el #${meRow.rank}?`
+            : `Code ${leagueCode} · Beat rank #${meRow.rank}?`
+          : isEs
+            ? `Código ${leagueCode} · Únete a la liga`
+            : `Code ${leagueCode} · Join the league`
+        : isEs
+          ? 'Liga Privada · ¿Lideras la tabla?'
+          : 'Private League · Top the board?'
+      : meRow
+        ? isEs
+          ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
+          : `Rank #${meRow.rank} · Can you beat my rank?`
+        : isEs
+          ? 'Clasificación Global · ¿Llegas al Top 5?'
+          : 'Global Leaderboard · Crack the Top 5?';
 
     drawFooter(ctx, palette, footerPrompt);
 

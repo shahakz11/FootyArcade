@@ -713,6 +713,65 @@ function createFootyUISandbox() {
     livesPerPlayer: 3,
   });
 
+  // Null rematch with restoreInitial: false must retain active league-pack data, puzzleNum, and puzzleId
+  boundPnp.resetBoardForMatch(null, {
+    puzzleNum: 1234,
+    puzzleId: 'should_not_overwrite',
+    livesPerPlayer: 2,
+    isRematch: true,
+    restoreInitial: false,
+  });
+  assert.strictEqual(
+    elements['target-name'].textContent,
+    'Barcelona',
+    'Null rematch with restoreInitial: false must retain activeGameData instead of falling back to initialSoloGameData'
+  );
+  assert.strictEqual(
+    boundPnp.getPuzzleNum(),
+    99,
+    'Null rematch with restoreInitial: false must retain active puzzleNum'
+  );
+  // Temporarily verify puzzleId is still pnp_top_transfers_99 via a solo-style feedback check
+  pnpActive = false;
+  elements['guess-input'].value = 'Lionel Messi';
+  elements['submit-btn'].click();
+  assert.strictEqual(
+    feedbackCalls[feedbackCalls.length - 1].puzzleId,
+    'pnp_top_transfers_99',
+    'Null rematch with restoreInitial: false must retain active puzzleId'
+  );
+  feedbackCalls.length = 0;
+  pnpActive = true;
+
+  // Null rematch with restoreInitial: true must restore initialSoloGameData, initialSoloPuzzleNum, and initialSoloPuzzleId
+  boundPnp.resetBoardForMatch(null, {
+    puzzleNum: 99,
+    puzzleId: 'pnp_top_transfers_99',
+    livesPerPlayer: 4,
+    isRematch: true,
+    restoreInitial: true,
+  });
+  assert.strictEqual(
+    elements['target-name'].textContent,
+    'Real Madrid',
+    'Null rematch with restoreInitial: true must restore initialSoloGameData'
+  );
+  assert.strictEqual(
+    boundPnp.getPuzzleNum(),
+    42,
+    'Null rematch with restoreInitial: true must restore initialSoloPuzzleNum'
+  );
+  pnpActive = false;
+  elements['guess-input'].value = 'Lionel Messi';
+  elements['submit-btn'].click();
+  assert.strictEqual(
+    feedbackCalls[feedbackCalls.length - 1].puzzleId,
+    'solo_top_transfers_42',
+    'Null rematch with restoreInitial: true must restore initialSoloPuzzleId'
+  );
+  feedbackCalls.length = 0;
+  pnpActive = true;
+
   // Also test resetBoardForMatch fallback when meta.puzzleId is omitted after mutation
   boundPnp.resetBoardForMatch(soloGameData, { puzzleNum: 42 });
 
