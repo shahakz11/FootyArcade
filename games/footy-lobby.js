@@ -437,21 +437,21 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-CHTSCOZY.js',
+    'chunk-275QDI3U.js',
+    'chunk-3DHV7E3U.js',
     'chunk-D5AEM6ST.js',
-    'chunk-FJ7XRNIY.js',
     'chunk-HHMCCGHL.js',
+    'chunk-LB3UJJKX.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-Q4LI6YMO.js',
-    'chunk-SQBHKGXF.js',
+    'chunk-QNPURRNW.js',
     'chunk-WBZD5W2V.js',
-    'modal-RTDTAAWN.js',
-    'onboarding-2R6O7QLJ.js',
-    'settings-ZX7L6TPB.js',
-    'share-U4JNJREF.js',
-    'stats-AH6US4RD.js',
-    'var-YFCYQDWY.js',
+    'modal-QZLJXNTA.js',
+    'onboarding-5SJ2EKQK.js',
+    'settings-FS6NJYM6.js',
+    'share-EDHGOQG2.js',
+    'stats-T3LGOIE6.js',
+    'var-VEO7WDQT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1651,7 +1651,7 @@
     const badgeChipAria = badgeDefaultText;
     const badgeTrophySvg =
       '<svg class="fa-badges-chip-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/></svg>';
-    const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" aria-label="${badgeChipAria}">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
+    const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" data-entry-source="lobby_badges_chip" aria-label="${badgeChipAria}">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
 
     const hydrateBadgesChip = () => {
       const chip =
@@ -1768,7 +1768,10 @@
     badgesChipEl?.addEventListener?.('click', (e) => {
       e?.preventDefault?.();
       e?.stopPropagation?.();
-      ui()?.openStatsModal?.('lobby', badgesChipEl, { view: 'trophies' });
+      ui()?.openStatsModal?.('lobby', badgesChipEl, {
+        view: 'trophies',
+        entrySource: 'lobby_badges_chip',
+      });
     });
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
