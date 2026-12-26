@@ -1260,6 +1260,7 @@ export function FootyModal(cfg, facade) {
               reason: bench.ready ? 'ready' : 'low_sample',
               method: bench._fromCache ? 'cache_hit' : 'network',
               locale: isEs ? 'es' : 'en',
+              is_live_rarity: Boolean(opts.isLiveRarity),
             });
           });
         }
