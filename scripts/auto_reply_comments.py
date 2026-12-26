@@ -2713,7 +2713,7 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
                         "matched_player": matched_player,
                         "reply_text": reply_msg,
                         "reply_id": reply_id,
-                        "timestamp": datetime.datetime.now().isoformat(),
+                        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
                     }
                     save_ledger(YT_LEDGER_FILE, ledger)
                     total_replied += 1
@@ -3034,7 +3034,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
                             "matched_player": matched_player,
                             "reply_text": reply_msg,
                             "reply_id": reply_id,
-                            "timestamp": datetime.datetime.now().isoformat(),
+                            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
                         }
                         save_ledger(IG_LEDGER_FILE, ledger)
                         total_replied += 1
@@ -3398,7 +3398,7 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
                             "matched_player": matched_player,
                             "reply_text": reply_msg,
                             "reply_id": reply_id,
-                            "timestamp": datetime.datetime.now().isoformat(),
+                            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
                         }
                         save_ledger(TIKTOK_LEDGER_FILE, ledger)
                         total_replied += 1

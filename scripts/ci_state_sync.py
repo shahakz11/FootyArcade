@@ -972,11 +972,21 @@ def _parse_bool_flag(value: str | bool | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _format_slot_key(utc_date: str, mode: str, lang: str) -> str:
+def _format_slot_key(utc_date: str, mode: str, lang: str, game: str | None = None) -> str:
     norm_date = str(utc_date or "").strip()
     norm_mode = str(mode or "auto").strip().lower() or "auto"
     norm_lang = str(lang or "en").strip().lower() or "en"
+    norm_game = str(game or "").strip().lower()
+    if norm_game:
+        return f"{norm_date}|{norm_mode}|{norm_lang}|{norm_game}"
     return f"{norm_date}|{norm_mode}|{norm_lang}"
+
+
+def _format_slot_label(utc_date: str, mode: str, lang: str, game: str | None = None) -> str:
+    norm_game = str(game or "").strip().lower()
+    if norm_game:
+        return f"({utc_date}, {mode}, {lang}, {norm_game})"
+    return f"({utc_date}, {mode}, {lang})"
 
 
 def _load_slot_ledger(private_dir: str) -> dict:
@@ -995,6 +1005,7 @@ def check_slot_ledger(
     mode: str,
     lang: str = "en",
     *,
+    game: str | None = None,
     utc_date: str | None = None,
     force: bool | str = False,
     dry_run: bool | str = False,
@@ -1004,7 +1015,7 @@ def check_slot_ledger(
     step_summary: str | None = None,
 ) -> dict[str, str | bool]:
     """
-    Checks whether `(utc_date, mode, lang)` already succeeded (fully or partially) today
+    Checks whether `(utc_date, mode, lang[, game])` already succeeded (fully or partially) today
     in `shorts_slot_ledger.json`.
     Returns a dict with `skip`, `skip_youtube`, `skip_instagram`, `skip_tiktok`,
     `utc_date`, `slot_key`, and `already_completed`.
@@ -1019,7 +1030,9 @@ def check_slot_ledger(
     )
     norm_mode = str(mode or "auto").strip().lower() or "auto"
     norm_lang = str(lang or "en").strip().lower() or "en"
-    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang)
+    norm_game = str(game or "").strip().lower()
+    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang, norm_game)
+    slot_label = _format_slot_label(resolved_date, norm_mode, norm_lang, norm_game)
     force_flag = _parse_bool_flag(force)
     dry_run_flag = _parse_bool_flag(dry_run)
 
@@ -1053,7 +1066,7 @@ def check_slot_ledger(
             existing.get("completed_at") or existing.get("updated_at") or "earlier today"
         )
         print(
-            f"⏭️ Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed at "
+            f"⏭️ Slot {slot_label} already completed at "
             f"{completed_at}; skipping render and publish (pass force=true to override)."
         )
         if step_summary and str(step_summary).strip():
@@ -1061,25 +1074,25 @@ def check_slot_ledger(
                 f.write(
                     "### Publishing Slot Deduplication\n\n"
                     f"- **Status:** Skipped (already completed today)\n"
-                    f"- **Slot:** `({resolved_date}, {norm_mode}, {norm_lang})`\n"
+                    f"- **Slot:** `{slot_label}`\n"
                     f"- **Previous completion:** `{completed_at}`\n"
                     "- **Override:** Trigger `workflow_dispatch` with `force: true` to re-render and re-publish.\n\n"
                 )
     elif already_completed and force_flag:
         print(
-            f"⚡ Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed today, "
+            f"⚡ Slot {slot_label} already completed today, "
             "but force=true was requested; proceeding with publish."
         )
     elif already_completed and dry_run_flag:
         print(
-            f"🧪 Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed today, "
+            f"🧪 Slot {slot_label} already completed today, "
             "but dry_run=true was requested; proceeding with dry run."
         )
     elif is_partial and not force_flag and not dry_run_flag:
         skipped_names = [p for p in SLOT_PLATFORMS if skip_platforms[p]]
         retry_names = [p for p in SLOT_PLATFORMS if not skip_platforms[p]]
         print(
-            f"🔁 Slot ({resolved_date}, {norm_mode}, {norm_lang}) is partial; "
+            f"🔁 Slot {slot_label} is partial; "
             f"skipping completed platforms {skipped_names or '[]'}, retrying {retry_names}."
         )
         if step_summary and str(step_summary).strip():
@@ -1087,17 +1100,17 @@ def check_slot_ledger(
                 f.write(
                     "### Publishing Slot Partial Retry\n\n"
                     f"- **Status:** Partial retry\n"
-                    f"- **Slot:** `({resolved_date}, {norm_mode}, {norm_lang})`\n"
+                    f"- **Slot:** `{slot_label}`\n"
                     f"- **Skipping completed platforms:** `{', '.join(skipped_names) or 'none'}`\n"
                     f"- **Retrying platforms:** `{', '.join(retry_names) or 'none'}`\n\n"
                 )
     elif is_partial and force_flag:
         print(
-            f"⚡ Slot ({resolved_date}, {norm_mode}, {norm_lang}) is partial, "
+            f"⚡ Slot {slot_label} is partial, "
             "but force=true was requested; clearing per-platform skips and running all platforms."
         )
     else:
-        print(f"✅ Slot ({resolved_date}, {norm_mode}, {norm_lang}) not yet completed; proceeding.")
+        print(f"✅ Slot {slot_label} not yet completed; proceeding.")
 
     if github_output and str(github_output).strip():
         with open(github_output, "a", encoding="utf-8") as f:
@@ -1122,6 +1135,7 @@ def record_slot_completion(
     mode: str,
     lang: str = "en",
     *,
+    game: str | None = None,
     utc_date: str | None = None,
     run_id: str | None = None,
     event_name: str | None = None,
@@ -1131,7 +1145,7 @@ def record_slot_completion(
     repo_dir: str = BASE_DIR,
 ) -> dict:
     """
-    Records a completed or partial `(utc_date, mode, lang)` publishing slot in
+    Records a completed or partial `(utc_date, mode, lang[, game])` publishing slot in
     `private/shorts_slot_ledger.json`. Never stores tokens or secrets.
     """
     if private_dir is None:
@@ -1145,7 +1159,9 @@ def record_slot_completion(
     )
     norm_mode = str(mode or "auto").strip().lower() or "auto"
     norm_lang = str(lang or "en").strip().lower() or "en"
-    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang)
+    norm_game = str(game or "").strip().lower()
+    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang, norm_game)
+    slot_label = _format_slot_label(resolved_date, norm_mode, norm_lang, norm_game)
     now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     force_flag = _parse_bool_flag(force)
 
@@ -1161,6 +1177,8 @@ def record_slot_completion(
             "status": "completed",
             "completed_at": now_iso,
         }
+        if norm_game:
+            entry["game"] = norm_game
         if run_id and str(run_id).strip():
             entry["run_id"] = str(run_id).strip()
         if event_name and str(event_name).strip():
@@ -1172,16 +1190,14 @@ def record_slot_completion(
             json.dump(ledger, f, indent=2, sort_keys=True, ensure_ascii=False)
             f.write("\n")
 
-        print(
-            f"📝 Recorded completed slot ({resolved_date}, {norm_mode}, {norm_lang}) in {SLOT_LEDGER_FILENAME}."
-        )
+        print(f"📝 Recorded completed slot {slot_label} in {SLOT_LEDGER_FILENAME}.")
         return entry
 
     outcome_path = str(outcome_json).strip()
     if not os.path.isfile(outcome_path) or os.path.islink(outcome_path):
         print(
             f"⚠️ Publisher outcome JSON not found at '{outcome_path}'; "
-            f"skipping slot ledger update for ({resolved_date}, {norm_mode}, {norm_lang}).",
+            f"skipping slot ledger update for {slot_label}.",
             file=sys.stderr,
         )
         return dict(existing) if isinstance(existing, dict) else {}
@@ -1253,6 +1269,8 @@ def record_slot_completion(
         "updated_at": now_iso,
         "platforms": final_platforms,
     }
+    if norm_game:
+        entry["game"] = norm_game
     if slot_status == "completed":
         entry["completed_at"] = now_iso
     if run_id and str(run_id).strip():
@@ -1266,10 +1284,7 @@ def record_slot_completion(
         json.dump(ledger, f, indent=2, sort_keys=True, ensure_ascii=False)
         f.write("\n")
 
-    print(
-        f"📝 Recorded {slot_status} slot ({resolved_date}, {norm_mode}, {norm_lang}) "
-        f"in {SLOT_LEDGER_FILENAME}."
-    )
+    print(f"📝 Recorded {slot_status} slot {slot_label} in {SLOT_LEDGER_FILENAME}.")
     return entry
 
 
@@ -1320,10 +1335,11 @@ def main(argv: list[str] | None = None) -> int:
 
     check_slot_p = subparsers.add_parser(
         "check-slot",
-        help="Check whether (utc_date, mode, lang) already succeeded in shorts_slot_ledger.json.",
+        help="Check whether (utc_date, mode, lang[, game]) already succeeded in shorts_slot_ledger.json.",
     )
     check_slot_p.add_argument("--mode", required=True)
     check_slot_p.add_argument("--lang", default="en")
+    check_slot_p.add_argument("--game", default="")
     check_slot_p.add_argument("--utc-date", default=None)
     check_slot_p.add_argument("--force", default="false")
     check_slot_p.add_argument("--dry-run", default="false")
@@ -1334,10 +1350,11 @@ def main(argv: list[str] | None = None) -> int:
 
     record_slot_p = subparsers.add_parser(
         "record-slot",
-        help="Record a completed or partial (utc_date, mode, lang) slot in shorts_slot_ledger.json.",
+        help="Record a completed or partial (utc_date, mode, lang[, game]) slot in shorts_slot_ledger.json.",
     )
     record_slot_p.add_argument("--mode", required=True)
     record_slot_p.add_argument("--lang", default="en")
+    record_slot_p.add_argument("--game", default="")
     record_slot_p.add_argument("--utc-date", default=None)
     record_slot_p.add_argument("--run-id", default=None)
     record_slot_p.add_argument("--event-name", default=None)
@@ -1394,6 +1411,7 @@ def main(argv: list[str] | None = None) -> int:
         check_slot_ledger(
             mode=args.mode,
             lang=args.lang,
+            game=args.game,
             utc_date=args.utc_date,
             force=args.force,
             dry_run=args.dry_run,
@@ -1407,6 +1425,7 @@ def main(argv: list[str] | None = None) -> int:
         record_slot_completion(
             mode=args.mode,
             lang=args.lang,
+            game=args.game,
             utc_date=args.utc_date,
             run_id=args.run_id,
             event_name=args.event_name,
