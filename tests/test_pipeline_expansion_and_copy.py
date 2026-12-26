@@ -91,11 +91,13 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_cache = os.path.join(tmpdir, "football_data_raw.json")
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
-            # Seed cache with existing 5 fresh comps so only FL1 is missing
+            # Seed cache with existing 7 fresh comps so only FL1 is missing
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(
                     {
                         "CL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "EL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "ECL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
@@ -218,7 +220,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         self.assertNotIn("selecciones", pw["note_es"].lower())
 
     def test_sync_fixtures_ttl_refresh_and_offline_safety(self):
-        """Verify per-competition fetched_at TTL refresh, --refresh all-6, and offline/no-key safety."""
+        """Verify per-competition fetched_at TTL refresh, --refresh all-8, and offline/no-key safety."""
 
         class FakeResp:
             def __init__(self, payload):
@@ -238,6 +240,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
             seeded = {
                 "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "EL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "ECL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
@@ -274,13 +278,23 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 after_ttl = json.load(f)
             self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
 
-            # 2. --refresh forces all 6 competitions to refresh and updates fetched_at
+            # 2. --refresh forces all 8 competitions to refresh: 6 via Football-Data.org (with 6.5s delay)
+            #    and 2 (EL, ECL) directly via ESPN without Football-Data.org calls or extra sleeps.
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
                 mock.patch(
                     "urllib.request.urlopen",
                     side_effect=lambda *a, **kw: FakeResp({"matches": [dict(sample_match)]}),
                 ) as mock_open_all,
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_espn_competition_matches",
+                    side_effect=lambda comp, now_utc=None: {
+                        "competition": {"code": comp},
+                        "source": "espn",
+                        "matches": [dict(sample_match)],
+                    },
+                ) as mock_espn_all,
                 mock.patch("time.sleep") as mock_sleep_all,
             ):
                 sync_fixtures_calendar.sync_football_data_api(
@@ -288,9 +302,14 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 )
             self.assertEqual(mock_open_all.call_count, 6)
             self.assertEqual(mock_sleep_all.call_count, 6)
+            self.assertEqual(mock_espn_all.call_count, 2)
+            espn_comps = [c[0][0] for c in mock_espn_all.call_args_list]
+            self.assertEqual(set(espn_comps), {"EL", "ECL"})
             fetched_urls = [c[0][0].full_url for c in mock_open_all.call_args_list]
             for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
                 self.assertTrue(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
+            for comp in ("EL", "ECL"):
+                self.assertFalse(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
 
             # 3. Offline error with no API key exits cleanly without corrupting cache
             with open(raw_cache, encoding="utf-8") as f:
@@ -452,6 +471,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             }
             seeded = {
                 "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "EL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "ECL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PD": {"matches": [existing_pd_match], "fetched_at": "2020-01-01T00:00:00Z"},
                 "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
@@ -511,6 +532,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
             seeded = {
                 "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "EL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "ECL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PD": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
                 "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
@@ -962,6 +985,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "BL1": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
                 "FL1": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
+                "EL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
+                "ECL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
@@ -1207,6 +1232,142 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertIn("CURATED_TOURNAMENT_FIXTURES", output)
             # Competitions covering up to 2027-12-24 should NOT warn
             self.assertNotIn("Competition 'PL'", output)
+
+    def test_europa_and_conference_league_espn_routing_filtering_and_intl_windows(self):
+        """Verify 8-competition registration, direct ESPN routing for EL/ECL, TOP_TEAMS filtering, and 2027 international windows."""
+        self.assertEqual(
+            set(sync_fixtures_calendar.REQUIRED_COMPETITIONS),
+            {"PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL"},
+        )
+        self.assertEqual(sync_fixtures_calendar.ESPN_COMPETITION_SLUGS["EL"], "uefa.europa")
+        self.assertEqual(sync_fixtures_calendar.ESPN_COMPETITION_SLUGS["ECL"], "uefa.europa.conf")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            seeded = {
+                comp: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
+                for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1")
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            el_matches = [
+                {
+                    "utcDate": "2027-01-28T20:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Juventus"},
+                    "awayTeam": {"name": "Real Sociedad"},
+                },
+                {
+                    "utcDate": "2027-01-28T20:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Union St.-Gilloise"},
+                    "awayTeam": {"name": "Hapoel Be'er"},
+                },
+            ]
+            ecl_matches = [
+                {
+                    "utcDate": "2027-02-18T20:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Ajax"},
+                    "awayTeam": {"name": "Atalanta BC"},
+                },
+                {
+                    "utcDate": "2027-02-18T20:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "KuPS Kuopio"},
+                    "awayTeam": {"name": "Egnatia"},
+                },
+            ]
+
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar, "_fetch_competition_matches"
+                ) as mock_primary,
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_espn_competition_matches",
+                    side_effect=lambda comp, now_utc=None: {
+                        "competition": {"code": comp},
+                        "source": "espn",
+                        "matches": el_matches if comp == "EL" else ecl_matches,
+                    },
+                ) as mock_espn,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache, strict_sync=True
+                )
+
+            # EL and ECL bypass Football-Data.org and rate-limit sleep even when api_key is set
+            mock_primary.assert_not_called()
+            mock_sleep.assert_not_called()
+            self.assertEqual([c[0][0] for c in mock_espn.call_args_list], ["EL", "ECL"])
+
+            with open(out_cal, encoding="utf-8") as f:
+                cal = json.load(f)
+            el_ev = [e for e in cal if e["competition"] == "Europa League"]
+            ecl_ev = [e for e in cal if e["competition"] == "Conference League"]
+            self.assertEqual(len(el_ev), 1)
+            self.assertEqual(el_ev[0]["clash_name"], "Juventus vs Real Sociedad")
+            self.assertIn("#UEL", el_ev[0]["hashtags"])
+            self.assertEqual(el_ev[0]["hook_es"], "⭐ ¡NOCHE DE EUROPA LEAGUE!")
+            self.assertEqual(len(ecl_ev), 1)
+            self.assertEqual(ecl_ev[0]["clash_name"], "Ajax vs Atalanta BC")
+            self.assertIn("#UECL", ecl_ev[0]["hashtags"])
+            self.assertEqual(ecl_ev[0]["hook_es"], "⭐ ¡NOCHE DE CONFERENCE LEAGUE!")
+
+            # validate_raw_api_cache enforces EL and ECL presence
+            missing_el_cache = os.path.join(tmpdir, "missing_el.json")
+            with open(raw_cache, encoding="utf-8") as f:
+                full_raw = json.load(f)
+            for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
+                full_raw[comp]["matches"] = [dict(el_matches[0])]
+            full_raw.pop("EL")
+            full_raw["ECL"]["matches"] = []
+            with open(missing_el_cache, "w", encoding="utf-8") as f:
+                json.dump(full_raw, f)
+            ok, errs = sync_fixtures_calendar.validate_raw_api_cache(missing_el_cache)
+            self.assertFalse(ok)
+            self.assertTrue(any("'EL'" in e for e in errs))
+            self.assertTrue(any("'ECL'" in e and "matches" in e for e in errs))
+
+        # Verify committed raw cache and calendar contain EL, ECL, and expanded 2027 international windows
+        with open(sync_fixtures_calendar.DEFAULT_RAW_CACHE_FILE, encoding="utf-8") as f:
+            committed_raw = json.load(f)
+        for comp in ("EL", "ECL"):
+            self.assertIn(comp, committed_raw)
+            self.assertEqual(committed_raw[comp].get("source"), "espn")
+            self.assertGreater(len(committed_raw[comp].get("matches", [])), 0)
+
+        committed_cal = sync_fixtures_calendar.load_fixtures()
+        self.assertTrue(
+            any(
+                e["competition"] == "Europa League" and "#UEL" in e.get("hashtags", [])
+                for e in committed_cal
+            ),
+            "Committed calendar must include Europa League fixtures with #UEL",
+        )
+        self.assertTrue(
+            any(
+                e["competition"] == "Conference League" and "#UECL" in e.get("hashtags", [])
+                for e in committed_cal
+            ),
+            "Committed calendar must include Conference League fixtures with #UECL",
+        )
+        intl_2027_late = [
+            e
+            for e in committed_cal
+            if e["competition"] in sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS
+            and e["date"] >= "2027-06-01"
+        ]
+        self.assertGreaterEqual(
+            len(intl_2027_late),
+            5,
+            "Expected expanded 2027 FIFA international window fixtures beyond March 2027",
+        )
 
 
 if __name__ == "__main__":

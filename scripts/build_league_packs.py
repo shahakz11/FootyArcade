@@ -13,6 +13,7 @@ plus the international World Cup hub) across all 12 active modes (81 packs total
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import json
@@ -2284,10 +2285,114 @@ def _externalize_player_chain_puzzles(
     return transformed, used_pools, puzzle_pools
 
 
+def _load_league_mode_override_ledger_entries(
+    root_dir: str,
+    ledger_path: str | None = None,
+) -> dict[tuple[str, str, str], list[dict]]:
+    """Load League Mode override entries from data/approved_override_ledger.json grouped by (slug, game_id, raw_id)."""
+    path = ledger_path or os.path.join(root_dir, "data", "approved_override_ledger.json")
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return {}
+
+    from scripts.verify_daily_puzzles import (
+        VAR_OVERRIDE_ALLOWED_GAMES,
+        parse_league_mode_puzzle_id,
+    )
+
+    grouped: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        gid = str(entry.get("gameId") or "").strip()
+        if gid not in VAR_OVERRIDE_ALLOWED_GAMES:
+            continue
+        raw_pid = str(entry.get("puzzleId") or "").strip()
+        slug, raw_id = parse_league_mode_puzzle_id(raw_pid)
+        if slug is None or raw_id is None:
+            continue
+        grouped[(slug, gid, raw_id)].append(entry)
+    return grouped
+
+
+def _replay_league_mode_overrides_for_pack(
+    slug: str,
+    game_id: str,
+    raw_puzzles: list[dict],
+    ledger_by_target: dict[tuple[str, str, str], list[dict]],
+    override_ledger_index: set[tuple] | None = None,
+) -> list[dict]:
+    """Replay approved League Mode ledger entries onto canonicalized pack puzzles without mutating shared dicts."""
+    if not ledger_by_target:
+        return raw_puzzles
+
+    from scripts.verify_daily_puzzles import apply_override_to_league_puzzle_data
+
+    replayed: list[dict] = []
+    for entry in raw_puzzles:
+        if not isinstance(entry, dict):
+            replayed.append(entry)
+            continue
+        raw_id = str(entry.get("id") or entry.get("puzzle_num") or "").strip()
+        matching = ledger_by_target.get((slug, game_id, raw_id))
+        if not matching:
+            replayed.append(entry)
+            continue
+
+        cloned = copy.deepcopy(entry)
+        pdata = cloned.get("data")
+        if isinstance(pdata, dict):
+            full_pid = f"league:{slug}:{raw_id}"
+            for l_entry in matching:
+                override_data = (
+                    l_entry.get("override_data")
+                    if isinstance(l_entry.get("override_data"), dict)
+                    else {}
+                )
+                replay_item = {
+                    **override_data,
+                    "gameId": game_id,
+                    "puzzleId": full_pid,
+                    "player_name": l_entry.get("player_name")
+                    or l_entry.get("canonical_name")
+                    or "",
+                    "canonical_name": l_entry.get("canonical_name")
+                    or l_entry.get("player_name")
+                    or "",
+                    "player_id": l_entry.get("player_id"),
+                }
+                canonical_name = str(
+                    l_entry.get("canonical_name") or l_entry.get("player_name") or ""
+                ).strip()
+                resolved_pid = fetch_daily.normalize_entity_id(l_entry.get("player_id"))
+                is_club_override = game_id in ("club_connect", "transfer_destination")
+                apply_override_to_league_puzzle_data(
+                    game_id,
+                    pdata,
+                    replay_item,
+                    canonical_player_name=None if is_club_override else canonical_name,
+                    resolved_override_pid=None if is_club_override else resolved_pid,
+                    canonical_club=canonical_name if is_club_override else None,
+                    override_ledger_index=override_ledger_index,
+                    puzzle_id=full_pid,
+                    target_slot=l_entry.get("target_slot"),
+                )
+        replayed.append(cloned)
+    return replayed
+
+
 def build_all_league_pack_files(
     root_dir: str = _ROOT_DIR,
     *,
     name_pools_out: dict[str, tuple[str, bytes]] | None = None,
+    ledger_path: str | None = None,
 ) -> dict[str, bytes]:
     """Build all 83 deterministic windowed league pack files and shared pools in memory.
 
@@ -2342,6 +2447,15 @@ def build_all_league_pack_files(
     compact_step_cache: dict[
         object, tuple[str, str, bytes, str | None, str | None, bytes | None]
     ] = {}
+    ledger_by_target = _load_league_mode_override_ledger_entries(root_dir, ledger_path=ledger_path)
+    override_ledger_index = None
+    if ledger_by_target:
+        from scripts.verify_daily_puzzles import load_approved_override_index
+
+        effective_lp = ledger_path or os.path.join(
+            root_dir, "data", "approved_override_ledger.json"
+        )
+        override_ledger_index = load_approved_override_index(ledger_path=effective_lp)
 
     for cfg in league_configs:
         slug = cfg["slug"]
@@ -2385,6 +2499,15 @@ def build_all_league_pack_files(
                         if canon_key not in canonicalized_data_ids:
                             _canonicalize_pack_puzzle_data(game_id, pdata, resolver)
                             canonicalized_data_ids.add(canon_key)
+
+            if ledger_by_target:
+                raw_puzzles = _replay_league_mode_overrides_for_pack(
+                    slug,
+                    game_id,
+                    raw_puzzles,
+                    ledger_by_target,
+                    override_ledger_index=override_ledger_index,
+                )
 
             used_pools: dict[str, str] = {}
             puzzle_pools: list[str | None] = []
