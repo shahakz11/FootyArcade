@@ -16,9 +16,11 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const EXPECTED_PNP_IDS = [
   'anyone_but',
+  'club_connect',
   'linem_up',
   'more_or_less',
   'passport_fc',
+  'played_with',
   'player_chain',
   'teammates',
   'this_and_that',
@@ -351,10 +353,10 @@ function runTests() {
     // Click 2-Player filter pill
     filterEl.dispatchClick(twoPlayerBtn);
     const visible2p = cards.filter((c) => !c.hidden);
-    assert.strictEqual(visible2p.length, 10, `${lang}: 2-Player filter must show exactly 10 cards`);
+    assert.strictEqual(visible2p.length, 12, `${lang}: 2-Player filter must show exactly 12 cards`);
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 10 de 12' : 'Showing 10 of 12'
+      lang === 'es' ? 'Mostrando 12 de 12' : 'Showing 12 of 12'
     );
     visible2p.forEach((c) => {
       assert.ok(
@@ -367,17 +369,17 @@ function runTests() {
       );
     });
 
-    // Compose with "Unplayed only" toggle (top_transfers is completed -> 9 visible)
+    // Compose with "Unplayed only" toggle (top_transfers is completed -> 11 visible)
     filterEl.dispatchClick(filterEl._faFilterNodes.toggleBtn);
     const visible2pUnplayed = cards.filter((c) => !c.hidden);
     assert.strictEqual(
       visible2pUnplayed.length,
-      9,
-      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (9 visible)`
+      11,
+      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (11 visible)`
     );
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 9 de 12' : 'Showing 9 of 12'
+      lang === 'es' ? 'Mostrando 11 de 12' : 'Showing 11 of 12'
     );
 
     // Toggle Unplayed off and switch back to All -> solo hrefs and solo CTA restored
