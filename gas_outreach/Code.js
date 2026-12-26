@@ -6457,6 +6457,7 @@ function sendDueFollowUps(options) {
         if (!preflight.ok) return preflight.result;
 
         const { complianceConfig, quotaReserve } = preflight;
+        let { remainingQuota } = preflight;
 
         const selfAddresses = new Set();
         const senderEmail = getOutreachSenderEmail();
@@ -6474,6 +6475,7 @@ function sendDueFollowUps(options) {
         let skippedCount = 0;
         let errorCount = 0;
         let stoppedReason = 'completed';
+        let hasPendingFlush = false;
 
         for (let t = 0; t < tabs.length; t++) {
           if (stoppedReason !== 'completed') break;
@@ -6550,14 +6552,19 @@ function sendDueFollowUps(options) {
               stoppedReason = 'time_limit';
               break;
             }
-            if (MailApp.getRemainingDailyQuota() <= quotaReserve) {
+            if (remainingQuota <= quotaReserve) {
               stoppedReason = 'quota_reserve';
               break;
             }
 
-            const windowLimit = Math.min(remainingSends, GMAIL_SEARCH_PAGE_SIZE);
+            const windowLimit = Math.min(
+              remainingSends,
+              Math.max(0, remainingQuota - quotaReserve),
+              GMAIL_SEARCH_PAGE_SIZE
+            );
             const windowCandidates = [];
-            const resolvedCandidates = [];
+            const windowThreadsById = new Map();
+            const resolvedThreadGroups = [];
             const validThreads = [];
             let eligibleAttempts = 0;
 
@@ -6579,24 +6586,34 @@ function sendDueFollowUps(options) {
               }
 
               eligibleAttempts++;
-              let thread = null;
-              try {
-                if (typeof GmailApp.getThreadById === 'function') {
-                  thread = GmailApp.getThreadById(candidate.threadId);
+              if (windowThreadsById.has(candidate.threadId)) {
+                const cachedEntry = windowThreadsById.get(candidate.threadId);
+                if (cachedEntry.thread) {
+                  candidate.thread = cachedEntry.thread;
+                  cachedEntry.candidates.push(candidate);
                 }
-              } catch (lookupErr) {
-                Logger.log(
-                  'Follow-up skipped: GmailApp.getThreadById failed for ' +
-                    candidate.threadId +
-                    ': ' +
-                    lookupErr
-                );
-                thread = null;
-              }
-              if (thread) {
-                candidate.thread = thread;
-                resolvedCandidates.push(candidate);
-                validThreads.push(thread);
+              } else {
+                let thread = null;
+                try {
+                  if (typeof GmailApp.getThreadById === 'function') {
+                    thread = GmailApp.getThreadById(candidate.threadId);
+                  }
+                } catch (lookupErr) {
+                  Logger.log(
+                    'Follow-up skipped: GmailApp.getThreadById failed for ' +
+                      candidate.threadId +
+                      ': ' +
+                      lookupErr
+                  );
+                  thread = null;
+                }
+                const entry = { thread, candidates: thread ? [candidate] : [] };
+                windowThreadsById.set(candidate.threadId, entry);
+                if (thread) {
+                  candidate.thread = thread;
+                  resolvedThreadGroups.push(entry);
+                  validThreads.push(thread);
+                }
               }
             }
 
@@ -6607,7 +6624,10 @@ function sendDueFollowUps(options) {
                 GMAIL_SEARCH_PAGE_SIZE
               );
               for (let i = 0; i < fetchedMessages.length; i++) {
-                resolvedCandidates[i].messages = fetchedMessages[i];
+                const groupCandidates = resolvedThreadGroups[i].candidates;
+                for (let j = 0; j < groupCandidates.length; j++) {
+                  groupCandidates[j].messages = fetchedMessages[i];
+                }
               }
             }
 
@@ -6638,7 +6658,7 @@ function sendDueFollowUps(options) {
                 break;
               }
 
-              if (MailApp.getRemainingDailyQuota() <= quotaReserve) {
+              if (remainingQuota <= quotaReserve) {
                 stoppedReason = 'quota_reserve';
                 break;
               }
@@ -6694,6 +6714,7 @@ function sendDueFollowUps(options) {
                   replyTo: complianceConfig.replyTo,
                 });
                 emailSent = true;
+                remainingQuota = Math.max(0, remainingQuota - 1);
 
                 const sentAtMs = Date.now();
                 const existingNotes = String(row.notes || '').trim();
@@ -6706,22 +6727,24 @@ function sendDueFollowUps(options) {
                   : followupNote;
                 const sanitizedMergedNotes = sanitizeCellValue(mergedNotes);
 
-                if (followUpCols.nextActionDateCol === followUpCols.followupStageCol + 1) {
-                  sheet
-                    .getRange(rowIndex, followUpCols.followupStageCol, 1, 2)
-                    .setValues([[MAX_FOLLOWUP_STAGE, '']]);
-                } else if (followUpCols.followupStageCol === followUpCols.nextActionDateCol + 1) {
-                  sheet
-                    .getRange(rowIndex, followUpCols.nextActionDateCol, 1, 2)
-                    .setValues([['', MAX_FOLLOWUP_STAGE]]);
+                if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
+                  // Non-contiguous reverse layout: write Follow-Up Stage before Next Action Date.
+                  writeRowCellsBatched_(sheet, rowIndex, [
+                    { col: 10, value: sanitizedMergedNotes },
+                    { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                  ]);
+                  writeRowCellsBatched_(sheet, rowIndex, [
+                    { col: followUpCols.nextActionDateCol, value: '' },
+                  ]);
                 } else {
-                  sheet
-                    .getRange(rowIndex, followUpCols.followupStageCol)
-                    .setValue(MAX_FOLLOWUP_STAGE);
-                  sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
+                  writeRowCellsBatched_(sheet, rowIndex, [
+                    { col: 10, value: sanitizedMergedNotes },
+                    { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                    { col: followUpCols.nextActionDateCol, value: '' },
+                  ]);
                 }
-                sheet.getRange(rowIndex, 10).setValue(sanitizedMergedNotes);
                 safeSpreadsheetFlush();
+                hasPendingFlush = false;
                 applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
                   followupStage: MAX_FOLLOWUP_STAGE,
                   nextActionDate: '',
@@ -6776,9 +6799,11 @@ function sendDueFollowUps(options) {
                       ? existingNotes + ' | ' + errNote
                       : errNote;
                     const sanitizedErrNotes = sanitizeCellValue(mergedErrNotes);
-                    sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue(backoffDate);
-                    sheet.getRange(rowIndex, 10).setValue(sanitizedErrNotes);
-                    safeSpreadsheetFlush();
+                    writeRowCellsBatched_(sheet, rowIndex, [
+                      { col: 10, value: sanitizedErrNotes },
+                      { col: followUpCols.nextActionDateCol, value: backoffDate },
+                    ]);
+                    hasPendingFlush = true;
                     applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
                       nextActionDate: backoffDate,
                       notes: sanitizedErrNotes,
@@ -6798,7 +6823,10 @@ function sendDueFollowUps(options) {
           }
         }
 
-        const remainingQuota = MailApp.getRemainingDailyQuota();
+        if (hasPendingFlush) {
+          safeSpreadsheetFlush();
+        }
+
         if (showAlert) {
           showUiAlertIfAvailable(
             'Follow-Up Pass Complete',
