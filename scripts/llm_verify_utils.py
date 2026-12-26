@@ -17,7 +17,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from contextlib import nullcontext
+from datetime import UTC, datetime
 
 logger = logging.getLogger(__name__)
 
@@ -770,9 +772,10 @@ def update_pool_csv_rows(
                             existing_name_to_id.setdefault(ek, cur_ids[idx])
 
                 existing_norms = expand_player_aliases(cur_names, catalog_lookup)
+                row_max_pool_size = max_pool_size(r) if callable(max_pool_size) else max_pool_size
                 slots = (
-                    max(0, int(max_pool_size) - len(cur_names))
-                    if max_pool_size is not None
+                    max(0, int(row_max_pool_size) - len(cur_names))
+                    if row_max_pool_size is not None
                     else None
                 )
 
@@ -899,6 +902,28 @@ def update_anyone_but_csv_pool(
     )
 
 
+THIS_AND_THAT_MIN_ANSWERS = 4
+THIS_AND_THAT_MAX_ANSWERS = 9
+THIS_AND_THAT_TROPHY_CLUB_MAX_ANSWERS = 10
+THIS_AND_THAT_CLUB_NATION_MAX_ANSWERS = 10
+THIS_AND_THAT_CLUB_CLUB_MAX_ANSWERS = 11
+
+
+def max_answers_for_category(category=""):
+    """Return the maximum allowed answer pool size for a This & That category."""
+    if category == "trophy_club":
+        return THIS_AND_THAT_TROPHY_CLUB_MAX_ANSWERS
+    if category == "club_nation":
+        return THIS_AND_THAT_CLUB_NATION_MAX_ANSWERS
+    if category == "club_club":
+        return THIS_AND_THAT_CLUB_CLUB_MAX_ANSWERS
+    return THIS_AND_THAT_MAX_ANSWERS
+
+
+def _this_and_that_row_max_pool_size(row):
+    return max_answers_for_category((row or {}).get("category", ""))
+
+
 def update_this_and_that_csv_pools(
     updates,
     csv_path="daily_this_and_that_games.csv",
@@ -908,7 +933,8 @@ def update_this_and_that_csv_pools(
 ):
     """
     Applies (puzzle_num, new_players) updates to daily_this_and_that_games.csv,
-    enforcing max_pool_size=9 and synchronizing valid_player_ids and answer_details[].player_id.
+    enforcing category-aware pool caps via max_answers_for_category and synchronizing
+    valid_player_ids and answer_details[].player_id.
     Returns (updated: bool, added_by_day: dict).
     """
     return update_pool_csv_rows(
@@ -919,7 +945,7 @@ def update_this_and_that_csv_pools(
         id_col="valid_player_ids",
         count_col="total_answers",
         details_col="answer_details",
-        max_pool_size=9,
+        max_pool_size=_this_and_that_row_max_pool_size,
         catalog=catalog,
         dry_run=dry_run,
         write_fn=write_fn,
@@ -1108,3 +1134,190 @@ def evaluate_anyone_but_numeric_cutoffs(
             )
 
     return "pass", ""
+
+
+DEFAULT_REVIEW_QUEUE_PATH = os.path.join("reports", "review_queue.jsonl")
+
+
+def emit_review_candidates(
+    records,
+    review_queue_path=DEFAULT_REVIEW_QUEUE_PATH,
+    report_sheet=False,
+    dry_run=False,
+    webhook_fn=None,
+    target_date=None,
+    games_audited=None,
+):
+    """
+    Appends review candidate records to a JSONL review queue (default: reports/review_queue.jsonl)
+    and optionally posts them to Google Sheets via send_webhook_report when report_sheet=True.
+    Dry-run mode never creates or modifies files or sends network requests.
+    """
+    if dry_run or not records:
+        return {"written": 0, "sheet_posted": False}
+
+    now_iso = datetime.now(UTC).isoformat()
+    normalized = []
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        entry = {
+            "timestamp": rec.get("timestamp") or now_iso,
+            "source": str(rec.get("source") or "standalone_verifier"),
+            "game_id": str(rec.get("game_id") or ""),
+            "puzzle_num": int(rec.get("puzzle_num") or 0),
+            "field": str(rec.get("field") or ""),
+            "current": str(rec.get("current") or ""),
+            "correct": str(rec.get("correct") or ""),
+            "reason": str(rec.get("reason") or ""),
+            "category": str(rec.get("category") or "review"),
+        }
+        normalized.append(entry)
+
+    if not normalized:
+        return {"written": 0, "sheet_posted": False}
+
+    written = 0
+    if review_queue_path:
+        parent_dir = os.path.dirname(os.path.abspath(review_queue_path))
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+        with open(review_queue_path, "a", encoding="utf-8") as f:
+            for entry in normalized:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                written += 1
+
+    sheet_posted = False
+    if report_sheet:
+        if webhook_fn is None:
+            from scripts.verify_daily_puzzles import send_webhook_report
+
+            webhook_fn = send_webhook_report
+        flagged_reviews = [
+            {
+                "game_id": e["game_id"],
+                "puzzle_num": e["puzzle_num"],
+                "field": e["field"],
+                "current": e["current"],
+                "correct": e["correct"],
+                "reason": e["reason"],
+            }
+            for e in normalized
+        ]
+        gids = sorted({e["game_id"] for e in normalized if e["game_id"]})
+        sample_pnum = normalized[0]["puzzle_num"]
+        date_str = target_date or datetime.now(UTC).strftime("%Y-%m-%d")
+        sheet_posted = bool(
+            webhook_fn(
+                target_date=date_str,
+                puzzle_num=sample_pnum,
+                status="REVIEW_QUEUED",
+                games_audited=games_audited or ", ".join(gids),
+                issues_count=len(flagged_reviews),
+                fixes_count=0,
+                exec_time=0.0,
+                summary=f"Queued {len(flagged_reviews)} standalone verifier candidate(s) for review.",
+                flagged_reviews=flagged_reviews,
+            )
+        )
+
+    return {"written": written, "sheet_posted": sheet_posted}
+
+
+def _restore_file_bytes(file_path, original_bytes):
+    """Restores exact original bytes to file_path atomically when possible."""
+    dir_name = os.path.dirname(os.path.abspath(file_path)) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".rollback_", suffix=".tmp", dir=dir_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(original_bytes)
+        os.replace(tmp_path, file_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        with open(file_path, "wb") as f:
+            f.write(original_bytes)
+
+
+def _run_tier1_deterministic_errors(game_id, puzzle_num, csv_path):
+    """Runs PuzzleVerifier.run_deterministic_audit for (game_id, puzzle_num) against csv_path."""
+    import fetch_daily
+    import scripts.verify_daily_puzzles as vdp
+
+    cache = getattr(fetch_daily, "_CSV_ROW_INDEX_CACHE", None)
+    if isinstance(cache, dict):
+        cache.clear()
+
+    orig_ab = getattr(vdp, "load_anyone_but", None)
+    orig_tat = getattr(vdp, "load_this_and_that", None)
+    try:
+        if game_id == "anyone_but":
+            vdp.load_anyone_but = lambda pnum, _cp=csv_path: fetch_daily.load_anyone_but(
+                pnum, csv_path=_cp
+            )
+        elif game_id == "this_and_that":
+            vdp.load_this_and_that = lambda pnum, _cp=csv_path: fetch_daily.load_this_and_that(
+                pnum, csv_path=_cp
+            )
+        verifier = vdp.PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.run_deterministic_audit(game_id, int(puzzle_num))
+        return [
+            i.get("message", "")
+            for i in getattr(verifier, "issues", [])
+            if isinstance(i, dict) and i.get("severity") == "ERROR"
+        ]
+    finally:
+        if orig_ab is not None:
+            vdp.load_anyone_but = orig_ab
+        if orig_tat is not None:
+            vdp.load_this_and_that = orig_tat
+
+
+def apply_csv_update_with_tier1_rollback(
+    csv_path,
+    game_id,
+    puzzle_num,
+    apply_fn,
+    dry_run=False,
+    audit_fn=None,
+):
+    """
+    Snapshot-and-rollback guard for standalone --fix CSV writes.
+    Snapshots exact original CSV bytes, runs Tier 1 deterministic audit before and after
+    calling apply_fn(), and restores exact pre-edit bytes if any new Tier 1 ERROR appears.
+    Returns (committed: bool, apply_result, new_errors: list[str]).
+    """
+    if dry_run:
+        return False, apply_fn(), []
+    if not csv_path or not os.path.exists(csv_path):
+        return False, apply_fn(), []
+
+    with open(csv_path, "rb") as f:
+        original_bytes = f.read()
+
+    runner = audit_fn if audit_fn is not None else _run_tier1_deterministic_errors
+    baseline_errors = Counter(runner(game_id, int(puzzle_num), csv_path) or [])
+
+    result = apply_fn()
+
+    with open(csv_path, "rb") as f:
+        after_bytes = f.read()
+    if after_bytes == original_bytes:
+        return False, result, []
+
+    try:
+        post_errors = Counter(runner(game_id, int(puzzle_num), csv_path) or [])
+        diff = post_errors - baseline_errors
+        new_errors = list(diff.elements())
+    except Exception as exc:
+        _restore_file_bytes(csv_path, original_bytes)
+        return False, result, [f"Tier 1 deterministic audit raised an exception: {exc}"]
+
+    if new_errors:
+        _restore_file_bytes(csv_path, original_bytes)
+        return False, result, new_errors
+
+    return True, result, []
