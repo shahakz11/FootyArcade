@@ -10,6 +10,20 @@ function formatOrdinal(n) {
   return `${num}th`;
 }
 
+function formatExactFee(val) {
+  const fee = Math.round(Number(val));
+  if (!Number.isFinite(fee) || fee <= 0) return '€8.0M';
+  if (fee >= 1e6) {
+    const millions = (fee / 1e6).toFixed(6).replace(/\.?0+$/, '');
+    return `€${millions}M`;
+  }
+  if (fee >= 1e3) {
+    const thousands = (fee / 1e3).toFixed(3).replace(/\.?0+$/, '');
+    return `€${thousands}K`;
+  }
+  return `€${fee}`;
+}
+
 FootyUI.bootGamePermalink(
   {
     gameId: 'top_transfers',
@@ -157,11 +171,19 @@ FootyUI.bootGamePermalink(
       buildVarContext(playerName, activeGameData) {
         const lastTransfer = activeGameData.transfers[activeGameData.transfers.length - 1];
         const lowestFee = parseFloat(lastTransfer?.transfer_fee || lastTransfer?.fee_cleaned || 0);
-        const formattedCutoff = lowestFee > 0 ? FootyUI.formatFee(lowestFee) : '€8.0M';
+        const formattedCutoff = lowestFee > 0 ? formatExactFee(lowestFee) : '€8.0M';
         const cutoffRankLabel = formatOrdinal(activeGameData.transfers.length);
         return activeGameData.mode === 'club'
           ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
           : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, to_club, and nationality.`;
+      },
+
+      buildVarPayload(_playerName, activeGameData) {
+        const transfers = Array.isArray(activeGameData?.transfers) ? activeGameData.transfers : [];
+        const lastTransfer = transfers[transfers.length - 1];
+        const rawFee = Number(lastTransfer?.transfer_fee ?? lastTransfer?.fee_cleaned ?? 0);
+        const cutoffFee = Number.isFinite(rawFee) && rawFee > 0 ? Math.round(rawFee) : 0;
+        return cutoffFee > 0 ? { cutoff_fee: cutoffFee } : {};
       },
 
       parseVarApproval(playerName, res, activeGameData, allPlayersPool, matchedPlayer) {
@@ -169,8 +191,12 @@ FootyUI.bootGamePermalink(
 
         // 1. Determine numeric fee
         let feeNum = 0;
-        if (typeof res.fee_amount === 'number' && res.fee_amount > 0) {
-          feeNum = res.fee_amount;
+        if (
+          typeof res.fee_amount === 'number' &&
+          Number.isFinite(res.fee_amount) &&
+          res.fee_amount > 0
+        ) {
+          feeNum = Math.round(res.fee_amount);
         } else {
           const feeRaw =
             typeof res.fee_amount === 'string' && res.fee_amount.trim() !== ''
@@ -184,7 +210,7 @@ FootyUI.bootGamePermalink(
             else if (u.startsWith('m')) v *= 1000000;
             else if (u.startsWith('k')) v *= 1000;
             else if (v < 1000) v *= 1000000;
-            feeNum = v;
+            feeNum = Math.round(v);
           } else {
             const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
             const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
@@ -195,15 +221,15 @@ FootyUI.bootGamePermalink(
               else if (u.startsWith('m')) v *= 1000000;
               else if (u.startsWith('k')) v *= 1000;
               else if (v < 1000) v *= 1000000;
-              feeNum = v;
+              feeNum = Math.round(v);
             }
           }
         }
         const lastTr = activeGameData.transfers[activeGameData.transfers.length - 1];
-        const minCutoff = parseFloat(lastTr?.transfer_fee || 0);
+        const minCutoff = Math.round(parseFloat(lastTr?.transfer_fee || 0));
         if (!(minCutoff > 0) || !(feeNum > 0) || feeNum < minCutoff) {
           console.warn(
-            `[VAR Top Transfers] Fee €${(feeNum / 1e6).toFixed(1)}M is missing or below cutoff €${(minCutoff / 1e6).toFixed(1)}M. Rejecting approval.`
+            `[VAR Top Transfers] Fee ${formatExactFee(feeNum)} is missing or below cutoff ${formatExactFee(minCutoff)}. Rejecting approval.`
           );
           return null;
         }
@@ -303,8 +329,12 @@ FootyUI.bootGamePermalink(
 
         // 1. Parse and validate numeric fee against 10th-place cutoff
         let feeNum = 0;
-        if (typeof ov.fee_amount === 'number' && ov.fee_amount > 0) {
-          feeNum = ov.fee_amount;
+        if (
+          typeof ov.fee_amount === 'number' &&
+          Number.isFinite(ov.fee_amount) &&
+          ov.fee_amount > 0
+        ) {
+          feeNum = Math.round(ov.fee_amount);
         } else {
           const feeRaw =
             typeof ov.fee_amount === 'string' && ov.fee_amount.trim() !== ''
@@ -318,7 +348,7 @@ FootyUI.bootGamePermalink(
             else if (u.startsWith('m')) v *= 1000000;
             else if (u.startsWith('k')) v *= 1000;
             else if (v < 1000) v *= 1000000;
-            feeNum = v;
+            feeNum = Math.round(v);
           } else {
             const raw = ((ov.stat || '') + ' ' + (ov.reason || '')).toLowerCase();
             const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
@@ -329,13 +359,13 @@ FootyUI.bootGamePermalink(
               else if (u.startsWith('m')) v *= 1000000;
               else if (u.startsWith('k')) v *= 1000;
               else if (v < 1000) v *= 1000000;
-              feeNum = v;
+              feeNum = Math.round(v);
             }
           }
         }
         const transfers = Array.isArray(activeGameData?.transfers) ? activeGameData.transfers : [];
         const lastTr = transfers[transfers.length - 1];
-        const minCutoff = parseFloat(lastTr?.transfer_fee || 0);
+        const minCutoff = Math.round(parseFloat(lastTr?.transfer_fee || 0));
         if (!(minCutoff > 0) || !(feeNum > 0) || feeNum < minCutoff) {
           return null;
         }
