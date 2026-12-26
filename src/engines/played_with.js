@@ -638,39 +638,15 @@ FootyUI.bootGamePermalink(
       const pnpActive = FootyEngineKit.isPassAndPlayActive();
 
       if (isCorrect) {
+        const totalClues =
+          Array.isArray(activeGameData?.steps) && activeGameData.steps.length > 0
+            ? activeGameData.steps.length
+            : 5;
+        const revealedCluesCount = Math.max(1, clueStep);
+        const bonusPoints = Math.max(1, totalClues - revealedCluesCount + 1);
         if (pnpActive) {
-          const totalClues =
-            Array.isArray(activeGameData?.steps) && activeGameData.steps.length > 0
-              ? activeGameData.steps.length
-              : 5;
-          const revealedCluesCount = Math.max(1, clueStep);
-          const bonusPoints = Math.max(1, totalClues - revealedCluesCount + 1);
           isWon = true;
           gameOver = true;
-          revealedClues = [0, 1, 2, 3, 4];
-          renderClueCards();
-          FootyUI.trackGuess({
-            guess: playerName,
-            isCorrect: true,
-            step: revealedCluesCount,
-            target: targetMystery,
-            lives: livesCtrl.get(),
-            score: bonusPoints,
-            maxScore: totalClues,
-          });
-          FootyUI.showFeedback({
-            isCorrect: true,
-            title: FootyI18n.t('pw_brilliant_title', 'BRILLIANT!'),
-            message: FootyI18n.t('pw_mystery_player_match', { player: playerName }),
-          });
-          FootyEngineKit.onGuessResult({
-            isCorrect: true,
-            points: bonusPoints,
-            slotId: revealedCluesCount - 1,
-            guess: playerName,
-            boardExhausted: true,
-          });
-          return;
         }
         revealedClues = [0, 1, 2, 3, 4];
         renderClueCards();
@@ -680,14 +656,24 @@ FootyUI.bootGamePermalink(
           step: clueStep,
           target: targetMystery,
           lives: livesCtrl.get(),
-          score: 6 - (wrongGuessesList.length + 1),
-          maxScore: 5,
+          score: pnpActive ? bonusPoints : 6 - (wrongGuessesList.length + 1),
+          maxScore: pnpActive ? totalClues : 5,
         });
         FootyUI.showFeedback({
           isCorrect: true,
           title: FootyI18n.t('pw_brilliant_title', 'BRILLIANT!'),
           message: FootyI18n.t('pw_mystery_player_match', { player: playerName }),
         });
+        if (pnpActive) {
+          FootyEngineKit.onGuessResult({
+            isCorrect: true,
+            points: bonusPoints,
+            slotId: revealedCluesCount - 1,
+            guess: playerName,
+            boardExhausted: true,
+          });
+          return;
+        }
         endGame(true);
       } else {
         wrongGuessesList.push({
@@ -708,16 +694,18 @@ FootyUI.bootGamePermalink(
           renderClueCards();
         }
 
+        const remainingLives = pnpActive ? livesCtrl.get() : Math.max(0, livesCtrl.get() - 1);
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: false,
+          step: clueStep,
+          target: targetMystery,
+          lives: remainingLives,
+          score: 0,
+          maxScore: pnpActive ? totalClues : 5,
+        });
+
         if (pnpActive) {
-          FootyUI.trackGuess({
-            guess: playerName,
-            isCorrect: false,
-            step: clueStep,
-            target: targetMystery,
-            lives: livesCtrl.get(),
-            score: 0,
-            maxScore: totalClues,
-          });
           FootyUI.showFeedback({
             isCorrect: false,
             title: FootyI18n.t('pf_incorrect_guess_title', 'INCORRECT GUESS'),
@@ -732,17 +720,6 @@ FootyUI.bootGamePermalink(
           });
           return;
         }
-
-        const remainingLives = Math.max(0, livesCtrl.get() - 1);
-        FootyUI.trackGuess({
-          guess: playerName,
-          isCorrect: false,
-          step: clueStep,
-          target: targetMystery,
-          lives: remainingLives,
-          score: 0,
-          maxScore: 5,
-        });
 
         livesCtrl.lose(1);
         saveCurrentProgress();
@@ -819,9 +796,12 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
-      if (FootyEngineKit.isPassAndPlayActive()) return;
       if (gameOver) return;
       gameOver = true;
+      if (FootyEngineKit.isPassAndPlayActive()) {
+        gameOver = false;
+        return;
+      }
       isWon = won;
       revealedClues = [0, 1, 2, 3, 4];
       renderClueCards();
