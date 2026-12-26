@@ -179,22 +179,19 @@ function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
 }
 
 export function buildDailyReminderIcs(opts = {}) {
-  const { isEs, url, title, description, timeZone } = _resolveReminderCopy(opts, 'ics');
+  const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
   const { base, start, end } = _resolveReminderDates(
     opts.time ?? getReminderPrefs().time,
     opts.now
   );
-  const dtStartLine = timeZone
-    ? `DTSTART;TZID=${timeZone}:${_fmtDt(start)}`
-    : `DTSTART:${_fmtDt(start)}`;
-  const dtEndLine = timeZone ? `DTEND;TZID=${timeZone}:${_fmtDt(end)}` : `DTEND:${_fmtDt(end)}`;
+  const dtStartLine = `DTSTART:${_fmtDt(start)}`;
+  const dtEndLine = `DTEND:${_fmtDt(end)}`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Playmaker//Daily Football Trivia Reminders//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    ...(timeZone ? [`X-WR-TIMEZONE:${timeZone}`] : []),
     'BEGIN:VEVENT',
     `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
     `DTSTAMP:${_fmtDt(base, 1)}`,

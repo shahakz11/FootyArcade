@@ -437,20 +437,20 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-2SKR3W5D.js',
     'chunk-5MSI2GTN.js',
     'chunk-AC2MRKRQ.js',
+    'chunk-CPK4ZWUT.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-MK6V6MU5.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-WBZD5W2V.js',
-    'modal-HYMITDYA.js',
+    'modal-XYYO2FFB.js',
     'onboarding-YZXUELU6.js',
-    'settings-57G322FD.js',
+    'settings-LRHNIBGX.js',
     'share-JKYCKLCZ.js',
-    'stats-BJELPL6N.js',
+    'stats-H6W2RV5B.js',
     'var-3FK4IKRD.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1048,6 +1048,7 @@
       comebackStatus = 'none',
       recoverableStreak = 0,
       snapshot = null,
+      nextGame: explicitNextGame = null,
       statsByGameId = null,
     } = opts;
     const isEs = lang === 'es';
@@ -1184,13 +1185,34 @@
               lang
             )}`
           : '';
+      const nextGame = explicitNextGame || snapshot?.nextGame || null;
+      const escAttr = (val) =>
+        String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      const playLabel = nextGame?.title
+        ? tr(
+            'streak_risk_play_cta',
+            isEs ? `Jugar ${nextGame.title}` : `Play ${nextGame.title}`,
+            { game: nextGame.title },
+            lang
+          )
+        : tr('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game', null, lang);
+      const playBtnHtml =
+        nextGame && nextGame.url
+          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(nextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
+          : '';
       const ctaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
 
       banner.innerHTML =
         `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${titleText}</strong>` +
         `<span class="fa-streak-risk-desc">${descText}${freezeText}</span></div>` +
         `<div class="fa-streak-risk-actions">` +
-        `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta">${ctaText}</button>` +
+        playBtnHtml +
+        `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${ctaText}</button>` +
         `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
         `</div>`;
     }
@@ -1235,7 +1257,7 @@
         locale: lang || (isEs ? 'es' : 'en'),
         entry_source: 'lobby_streak_risk_banner',
       });
-      ui()?.openSettingsModal?.(remindBtn);
+      ui()?.openSettingsModal?.(remindBtn, { focusSection: 'reminders' });
     });
   }
 
@@ -1555,6 +1577,7 @@
       comebackStatus,
       recoverableStreak,
       snapshot,
+      nextGame: snapshot.nextGame,
       statsByGameId: cfg.statsByGameId,
       lang,
     });
