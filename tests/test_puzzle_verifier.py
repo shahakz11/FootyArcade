@@ -9644,6 +9644,89 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Unprofiled synthetic threshold guard should remain active for 5813, got: {mv_errors}",
         )
 
+    def test_audit_master_entities_rejects_raw_id_disambiguator_and_hc_metadata_mismatch(self):
+        """audit_master_entities must reject ^#\\d+$ Disambiguators and historical_careers position/nationality mismatches."""
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.issues = []
+        verifier.all_players = [
+            {
+                "player_id": 147094,
+                "Name": "José Izquierdo",
+                "Nationality": "Colombia",
+                "Position": "Attack",
+                "MarketValue": 14000000,
+                "Disambiguator": "#147094",
+            },
+            {
+                "player_id": 7725,
+                "Name": "José Izquierdo",
+                "Nationality": "Colombia",
+                "Position": "Attack",
+                "MarketValue": 0,
+                "Disambiguator": "Osasuna",
+            },
+            {
+                "player_id": "custom:player:felix-brazil-defender",
+                "Name": "Felix",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 80000000,
+            },
+            {
+                "player_id": "custom:player:nat-mismatch-test",
+                "Name": "Test Legend",
+                "Nationality": "Argentina",
+                "Position": "Attack",
+                "MarketValue": 80000000,
+            },
+        ] + [
+            {
+                "player_id": 900000 + i,
+                "Name": f"Filler Player {i}",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            }
+            for i in range(1000)
+        ]
+
+        fake_hc = {
+            "Felix": {
+                "nationality": "Brazil",
+                "position": "Goalkeeper",
+                "clubs": ["Fluminense"],
+                "player_id": "custom:player:felix-brazil-defender",
+            },
+            "Test Legend": {
+                "nationality": "Brazil",
+                "position": "Attack",
+                "clubs": ["Santos"],
+                "player_id": "custom:player:nat-mismatch-test",
+            },
+        }
+        with patch.object(verifier, "_get_legend_crosswalk", return_value=fake_hc):
+            verifier.audit_master_entities()
+
+        err_msgs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("raw numeric Disambiguator '#147094'" in m for m in err_msgs),
+            f"Expected raw numeric Disambiguator error, got: {err_msgs}",
+        )
+        self.assertTrue(
+            any(
+                "historical_careers.json ('Felix'): position 'Goalkeeper' disagrees" in m
+                for m in err_msgs
+            ),
+            f"Expected Felix position mismatch error, got: {err_msgs}",
+        )
+        self.assertTrue(
+            any(
+                "historical_careers.json ('Test Legend'): nationality 'Brazil' disagrees" in m
+                for m in err_msgs
+            ),
+            f"Expected Test Legend nationality mismatch error, got: {err_msgs}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
