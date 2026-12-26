@@ -548,6 +548,8 @@ CLUB_CANONICAL_ALIASES = {
     "bilbao": "athletic bilbao",
     "athletico pr": "athletico pr",
     "athletico paranaense": "athletico pr",
+    "atletico paranaense": "athletico pr",
+    "clube atletico paranaense": "athletico pr",
     "atl nacional": "atl nacional",
     "atletico nacional": "atl nacional",
     "atletico madrid b": "atletico madrid b",
@@ -560,6 +562,7 @@ CLUB_CANONICAL_ALIASES = {
     "atletico de madrid": "atletico madrid",
     "atletico mg": "atletico mg",
     "atletico mineiro": "atletico mg",
+    "clube atletico mineiro": "atletico mg",
     "atromitos": "atromitos",
     "aps atromitos athinon": "atromitos",
     "barcelona sc": "barcelona sc",
@@ -646,13 +649,15 @@ CLUB_CANONICAL_ALIASES = {
     "d zagreb": "dinamo zagreb",
     "din zagreb": "dinamo zagreb",
     "gnk dinamo zagreb": "dinamo zagreb",
-    "dnipro dnipropetrovsk 2020": "dnipro dnipropetrovsk 2020",
-    "dnipro dnipropetrovsk": "dnipro dnipropetrovsk 2020",
+    "dnipro": "dnipro",
+    "dnipro dnipropetrovsk": "dnipro",
+    "dnipro dnipropetrovsk 2020": "dnipro",
     "dundee united": "dundee united",
     "dundee utd": "dundee united",
     "dynamo moscow": "dynamo moscow",
     "dinamo moskva": "dynamo moscow",
     "ec vitoria": "ec vitoria",
+    "esporte clube vitoria": "ec vitoria",
     "vitoria": "ec vitoria",
     "eintracht frankfurt": "eintracht frankfurt",
     "e frankfurt": "eintracht frankfurt",
@@ -929,11 +934,28 @@ _LEGAL_CLUB_ALIASES = {
     "bvb 09 borussia dortmund": "borussia dortmund",
     "atalanta bergamasca": "atalanta",
     "deportivo alaves": "alaves",
+    "deportivo toluca": "toluca",
     "football internazionale milano": "inter milan",
     "augsburg 1907": "augsburg",
     "rayo vallecano de madrid": "rayo vallecano",
     "real deportivo mallorca": "mallorca",
     "stuttgart 1893": "vfb stuttgart",
+    "puntigamer sturm graz": "sturm graz",
+    "sportklub puntigamer sturm graz": "sturm graz",
+    "dijon fco": "dijon",
+    "anzhi makhachkala": "anzhi",
+    "wigan athletic": "wigan",
+    "dnipro dnipropetrovsk": "dnipro",
+    "clube atletico mineiro": "atletico mg",
+    "clube atletico paranaense": "athletico pr",
+    "club athletico paranaense": "athletico pr",
+    "atletico paranaense": "athletico pr",
+    "gd estoril praia": "estoril",
+    "estoril praia": "estoril",
+    "grupo desportivo estoril praia": "estoril",
+    "esporte clube vitoria": "ec vitoria",
+    "red star belgrade": "red star",
+    "gremio foot ball porto alegrense": "gremio",
     'футбольный клуб "локомотив" москва': "lokomotiv moscow",
     "футбольный клуб локомотив москва": "lokomotiv moscow",
     'футбольныи клуб "локомотив" москва': "lokomotiv moscow",
@@ -943,15 +965,18 @@ _LEGAL_CLUB_ALIASES = {
 }
 
 
+_CLUB_DEFUNCT_YEAR_RE = re.compile(r"\s*\(\s*-\s*(?:18|19|20)\d{2}\s*\)")
 _CLUB_BRAZIL_STATE_SUFFIX_RE = re.compile(r"(?:-[A-Z]{2}|\([A-Z]{2}\))$")
 _CLUB_LEGAL_SUFFIX_RE = re.compile(
-    r"\s+(?:s\s+a\s+d|s\s+p\s+a|s\s+a\s+de\s+c\s+v|fussball\s+spielbetriebs)$"
+    r"\s+(?:s\s+a\s+d|s\s+p\s+a|s\s+a\s+de\s+c\s+v|s\s+a\s+f|fussball\s+spielbetriebs|"
+    r"esporte\s+clube|jimnastik\s+kulubu|athlitikos\s+omilos)$"
 )
 _CLUB_LEGAL_PREFIX_RE = re.compile(
     r"^(?:fussball\s+club|fussballclub|associazione\s+calcio|societa\s+sportiva\s+calcio|"
     r"societa\s+sportiva|unione\s+sportiva|verein\s+fur\s+leibesubungen|"
     r"verein\s+fur\s+bewegungsspiele|sport\s+club|sportclub|sportverein|"
-    r"turn\s+und\s+sportgemeinschaft)\s+"
+    r"turn\s+und\s+sportgemeinschaft|esporte\s+clube|sociedade\s+esportiva|"
+    r"clube\s+de\s+regatas\s+do|s\s+a\s+f|sportklub)\s+"
 )
 _CLUB_GERMAN_LEGAL_INFIX_RE = re.compile(r"\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b")
 _CLUB_GERMAN_FOUNDING_YEAR_RE = re.compile(r"\s+von\s+(?:18|19)\d{2}$")
@@ -962,12 +987,74 @@ _CLUB_SHORT_PREFIX_RE = re.compile(
     r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv)\s+"
 )
 _CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$")
-_AMBIGUOUS_CLUB_AFFIX_STEMS = frozenset({"atletico", "inter", "sporting", "athletic"})
+_AMBIGUOUS_CLUB_AFFIX_STEMS = frozenset({"atletico", "inter", "sporting", "athletic", "vitoria"})
+
+_KNOWN_CROSS_CLUB_ALIAS_LEAKS = frozenset(
+    {
+        ("atletico madrid", "atletico cp"),
+        ("ec vitoria", "vitoria fc"),
+        ("ec vitoria", "vitoria sc"),
+        ("ec vitoria", "vitoria setubal"),
+        ("ec vitoria", "vitoria guimaraes"),
+        ("ec vitoria", "vitoria de guimaraes"),
+    }
+)
+
+
+def strip_club_legal_stem(name):
+    """
+    Strips defunct-year tags (e.g. '(-2020)') and corporate/legal prefixes/suffixes
+    (e.g. 'Esporte Clube', 'Sociedade Esportiva', 'Clube de Regatas do', 'S. A. F.',
+    'Jimnastik Kulübü', 'Athlitikos Omilos', 'Sportklub', 'S.A.D.', 'S.p.A.') from a
+    club name without collapsing Brazilian state-suffixed clubs or ambiguous affix stems.
+    """
+    if not name:
+        return ""
+    raw = (name if type(name) is str else str(name)).strip()
+    if not raw:
+        return ""
+    raw_no_defunct = _CLUB_DEFUNCT_YEAR_RE.sub("", raw).strip()
+    if _CLUB_BRAZIL_STATE_SUFFIX_RE.search(raw_no_defunct):
+        return _normalize_search_text_cached(raw_no_defunct)
+    stripped = _normalize_search_text_cached(raw_no_defunct)
+    if not stripped:
+        return ""
+    stripped = _CLUB_LEGAL_SUFFIX_RE.sub("", stripped).strip()
+    stripped = _CLUB_LEGAL_PREFIX_RE.sub("", stripped).strip()
+    stripped = _CLUB_GERMAN_LEGAL_INFIX_RE.sub(" ", stripped)
+    stripped = _MULTI_SPACE_RE.sub(" ", stripped).strip()
+    stripped = _CLUB_GERMAN_FOUNDING_YEAR_RE.sub("", stripped).strip()
+    calcio_candidate = _CLUB_TRAILING_LEGAL_PHRASE_RE.sub("", stripped).strip()
+    if calcio_candidate and calcio_candidate not in ("atletico", "spezia"):
+        stripped = calcio_candidate
+    return stripped
+
+
+def is_cross_club_alias_leak(club_name, alias, club_id=None):
+    """
+    Returns True if `alias` is a known or ambiguous-affix cross-club alias leak on `club_name`
+    (for example, 'Atlético CP' leaked onto 'Atletico Madrid' or 'Vitória FC' onto 'EC Vitória').
+    """
+    if not club_name or not alias:
+        return False
+    c_canon = canonicalize_club_key(club_name)
+    a_norm = _normalize_search_text_cached(str(alias).strip())
+    if not c_canon or not a_norm:
+        return False
+    if (c_canon, a_norm) in _KNOWN_CROSS_CLUB_ALIAS_LEAKS:
+        return True
+    a_canon = canonicalize_club_key(alias)
+    if a_canon == c_canon:
+        return False
+    short = _CLUB_SHORT_PREFIX_RE.sub("", a_norm)
+    short = _CLUB_SHORT_SUFFIX_RE.sub("", short).strip()
+    return short != a_norm and short in _AMBIGUOUS_CLUB_AFFIX_STEMS
 
 
 @lru_cache(maxsize=65536)
 def _canonicalize_club_key_cached(raw):
-    norm = _normalize_search_text_cached(raw)
+    raw_clean = _CLUB_DEFUNCT_YEAR_RE.sub("", raw).strip() or raw
+    norm = _normalize_search_text_cached(raw_clean)
     if not norm:
         return ""
     if norm in CLUB_CANONICAL_ALIASES:
@@ -975,10 +1062,10 @@ def _canonicalize_club_key_cached(raw):
     if norm in _LEGAL_CLUB_ALIASES:
         return _LEGAL_CLUB_ALIASES[norm]
     # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
-    if _CLUB_BRAZIL_STATE_SUFFIX_RE.search(raw):
+    if _CLUB_BRAZIL_STATE_SUFFIX_RE.search(raw_clean):
         return norm
     stripped = norm
-    # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., Fußball-Spielbetriebs)
+    # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., S.A.F., etc.)
     stripped = _CLUB_LEGAL_SUFFIX_RE.sub("", stripped).strip()
     # Strip leading full-word legal club prefixes
     stripped = _CLUB_LEGAL_PREFIX_RE.sub("", stripped).strip()
@@ -1802,16 +1889,22 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         if incoming_val > old_val:
             existing["market_value"] = incoming_val
 
-        # Choose best display name: configured display_name > numeric Transfermarkt club > higher market_value > accented > cleaner shorter name
+        # Choose best display name: configured display_name > numeric Transfermarkt club > clean (non-defunct-year) name > higher market_value > accented > cleaner shorter name
         best_name = old_name
         old_is_numeric = is_numeric_entity_id(old_cid)
         incoming_is_numeric = is_numeric_entity_id(incoming_cid)
+        old_has_defunct = bool(_CLUB_DEFUNCT_YEAR_RE.search(old_name))
+        incoming_has_defunct = bool(_CLUB_DEFUNCT_YEAR_RE.search(canonical))
         if canonical in configured_display_names and old_name not in configured_display_names:
             best_name = canonical
         elif old_name not in configured_display_names:
             if incoming_is_numeric and not old_is_numeric:
                 best_name = canonical
             elif old_is_numeric and not incoming_is_numeric:
+                best_name = old_name
+            elif old_has_defunct and not incoming_has_defunct:
+                best_name = canonical
+            elif incoming_has_defunct and not old_has_defunct:
                 best_name = old_name
             elif incoming_val > old_val:
                 best_name = canonical
@@ -1959,7 +2052,10 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
                 cname = (obj.get("name") or "").strip()
                 if cname and not is_youth_or_reserve_club_name(cname) and obj.get("aliases"):
                     obj["aliases"] = [
-                        a for a in obj["aliases"] if not is_youth_or_reserve_club_name(a)
+                        a
+                        for a in obj["aliases"]
+                        if not is_youth_or_reserve_club_name(a)
+                        and not is_cross_club_alias_leak(cname, a, obj.get("club_id"))
                     ]
 
     return result

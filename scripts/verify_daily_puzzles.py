@@ -219,6 +219,7 @@ try:
         get_club_alias_map,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
+        is_cross_club_alias_leak,
         is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
@@ -228,6 +229,7 @@ try:
         normalize_entity_id,
         normalize_search_text,
         normalize_verifier_text as normalize_str,
+        strip_club_legal_stem,
         validate_aliases_config,
     )
 except ImportError:
@@ -242,6 +244,7 @@ except ImportError:
         get_club_alias_map,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
+        is_cross_club_alias_leak,
         is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
@@ -251,6 +254,7 @@ except ImportError:
         normalize_entity_id,
         normalize_search_text,
         normalize_verifier_text as normalize_str,
+        strip_club_legal_stem,
         validate_aliases_config,
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
@@ -3098,6 +3102,7 @@ class PuzzleVerifier:
         seen_club_norms = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
+        numeric_clubs_by_legal_stem = {}
         custom_clubs = []
         unknown_club_id_re = re.compile(r"^custom:club:unknown(?:-\d+)?$")
 
@@ -3233,6 +3238,21 @@ class PuzzleVerifier:
 
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            legal_stem_c = strip_club_legal_stem(cname)
+            if isinstance(aliases, list):
+                for alias in aliases:
+                    if not isinstance(alias, str) or not alias.strip():
+                        continue
+                    if is_cross_club_alias_leak(cname, alias, cid):
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): cross-club "
+                            f"alias leak '{alias}' must not be attached to '{cname}'",
+                            "club",
+                            cname,
+                        )
             if norm_c:
                 if norm_c in seen_club_norms:
                     first_idx, first_cid, first_name = seen_club_norms[norm_c]
@@ -3252,24 +3272,44 @@ class PuzzleVerifier:
                     numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
                 if canon_c:
                     numeric_clubs_by_canon.setdefault(canon_c, []).append((cid, cname))
+                if legal_stem_c:
+                    numeric_clubs_by_legal_stem.setdefault(legal_stem_c, []).append((cid, cname))
                 if isinstance(aliases, list):
                     for alias in aliases:
                         if not isinstance(alias, str) or not alias.strip():
                             continue
                         a_norm = normalize_search_text(alias)
                         a_canon = canonicalize_club_key(alias)
+                        a_legal = strip_club_legal_stem(alias)
                         if a_norm:
                             numeric_clubs_by_norm.setdefault(a_norm, []).append((cid, cname))
                         if a_canon:
                             numeric_clubs_by_canon.setdefault(a_canon, []).append((cid, cname))
+                        if a_legal:
+                            numeric_clubs_by_legal_stem.setdefault(a_legal, []).append((cid, cname))
             elif isinstance(cid, str) and cid.startswith("custom:club:"):
                 custom_clubs.append(
-                    (idx, cid, cname, norm_c, canon_c, aliases if isinstance(aliases, list) else [])
+                    (
+                        idx,
+                        cid,
+                        cname,
+                        norm_c,
+                        canon_c,
+                        legal_stem_c,
+                        aliases if isinstance(aliases, list) else [],
+                    )
                 )
 
-        for idx, cid, cname, norm_c, canon_c, c_aliases in custom_clubs:
+        for idx, cid, cname, norm_c, canon_c, legal_stem_c, c_aliases in custom_clubs:
             matches = list(
-                numeric_clubs_by_norm.get(norm_c) or numeric_clubs_by_canon.get(canon_c) or []
+                numeric_clubs_by_norm.get(norm_c)
+                or numeric_clubs_by_canon.get(canon_c)
+                or (
+                    numeric_clubs_by_legal_stem.get(legal_stem_c)
+                    if legal_stem_c and legal_stem_c != norm_c
+                    else None
+                )
+                or []
             )
             if not matches and c_aliases:
                 for alias in c_aliases:
@@ -3277,9 +3317,15 @@ class PuzzleVerifier:
                         continue
                     a_norm = normalize_search_text(alias)
                     a_canon = canonicalize_club_key(alias)
+                    a_legal = strip_club_legal_stem(alias)
                     alias_matches = (
                         numeric_clubs_by_norm.get(a_norm)
                         or numeric_clubs_by_canon.get(a_canon)
+                        or (
+                            numeric_clubs_by_legal_stem.get(a_legal)
+                            if a_legal and a_legal != a_norm
+                            else None
+                        )
                         or []
                     )
                     if alias_matches:

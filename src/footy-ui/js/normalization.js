@@ -388,10 +388,10 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
     'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-    'athletico pr|athletico paranaense;atl nacional|atletico nacional;' +
-    'atletico madrid b|atl madrileno|atletico madrileno;' +
+    'athletico pr|athletico paranaense|atletico paranaense|clube atletico paranaense;' +
+    'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-    'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
+    'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -408,8 +408,8 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-    'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
-    'dynamo moscow|dinamo moskva;ec vitoria|vitoria;' +
+    'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
+    'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
     'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
     'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
     'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
@@ -466,7 +466,7 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
 // END GENERATED: CLUB_ALIASES
 
 const _brState = /-[A-Z]{2}$/;
-const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic']);
+const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic', 'vitoria']);
 
 const _stripClubAffixBase = (norm) =>
   norm
