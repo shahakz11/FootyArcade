@@ -978,6 +978,8 @@ async function runShareAttributionTests() {
     'Trigger Source',
     'Surface',
     'Slot Picks',
+    'Streak Freezes Remaining',
+    'Backup Source',
     'Is Live Rarity',
   ]);
 

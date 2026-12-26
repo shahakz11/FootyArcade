@@ -1175,17 +1175,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Trigger Source',
     'Surface',
     'Slot Picks',
+    'Streak Freezes Remaining',
+    'Backup Source',
     'Is Live Rarity',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v16_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v16_events'
+    'sheet_headers_v17_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v17_events'
   );
 
-  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v16_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v17_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1215,9 +1217,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v17_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all headers under sheet_headers_v16_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v17_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1518,9 +1520,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers,
-      'Migrated headers must be cached under sheet_headers_v16_events'
+      'Migrated headers must be cached under sheet_headers_v17_events'
     );
   }
 
@@ -1575,9 +1577,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers,
-      'Migrated headers from 39-col sheet must be cached under sheet_headers_v16_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v17_events'
     );
   }
 
@@ -1628,9 +1630,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers,
-      'Migrated headers from 47-col sheet must be cached under sheet_headers_v16_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v17_events'
     );
   }
 
@@ -1676,7 +1678,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers
     );
 
@@ -1730,7 +1732,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers
     );
 
@@ -1840,7 +1842,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v17_events')),
       expectedAll68Headers
     );
 
@@ -2028,9 +2030,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v16_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v17_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v16_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v17_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -6642,7 +6644,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v16_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v17_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7453,7 +7455,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v16_events'),
+      coldGas.cacheStore.has('sheet_headers_v17_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7516,12 +7518,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v16_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v17_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v16_events'),
+      coldGas.cacheTtls.get('sheet_headers_v17_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -8591,7 +8593,7 @@ async function runSupportFormTests() {
         '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
       gasCtx
     );
-    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v16_events');
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v17_events');
 
     const emptySheet = {
       getLastColumn: () => 0,
@@ -8612,6 +8614,8 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Shot Clock Seconds'));
     assert.ok(fullHeaders.includes('Surface'));
     assert.ok(fullHeaders.includes('Slot Picks'));
+    assert.ok(fullHeaders.includes('Streak Freezes Remaining'));
+    assert.ok(fullHeaders.includes('Backup Source'));
     assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Is Live Rarity');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
@@ -8656,6 +8660,8 @@ async function runSupportFormTests() {
         'Trigger Source',
         'Surface',
         'Slot Picks',
+        'Streak Freezes Remaining',
+        'Backup Source',
         'Is Live Rarity',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'

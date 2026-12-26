@@ -2430,7 +2430,7 @@ async function runTests() {
     const mockV4 = makeMockSheetsV4(eventsRows);
     const v4H = createGasHarness(eventsRows, {
       sheetsApi: mockV4.api,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
       spreadsheetId: 'sheet-v4-bench',
     });
     const v4Res = v4H.sandbox.runDailyBenchmarkRollup();
@@ -2461,7 +2461,7 @@ async function runTests() {
 
     // 6b. SpreadsheetApp column-scoped getRange fallback (no Sheets v4)
     const fbH = createGasHarness(eventsRows, {
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     const fbRes = fbH.sandbox.runDailyBenchmarkRollup();
     assert.strictEqual(fbRes.puzzleCount, v4Res.puzzleCount);
@@ -2519,7 +2519,7 @@ async function runTests() {
     const errV4 = makeMockSheetsV4(eventsRows, { failBatchGet: true });
     const errH = createGasHarness(eventsRows, {
       sheetsApi: errV4.api,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     const errRes = errH.sandbox.runDailyBenchmarkRollup();
     assert.strictEqual(errRes.puzzleCount, 1);
@@ -2548,7 +2548,7 @@ async function runTests() {
     });
     const raggedH = createGasHarness(eventsRows, {
       sheetsApi: raggedV4.api,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     const raggedRes = raggedH.sandbox.runDailyBenchmarkRollup();
     assert.strictEqual(raggedRes.puzzleCount, 1);
@@ -2603,7 +2603,7 @@ async function runTests() {
     const mockV4 = makeMockSheetsV4(eventsRows);
     const h = createGasHarness(eventsRows, {
       sheetsApi: mockV4.api,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     mockV4.bindSheets(h.sheets);
     const res = h.sandbox.runDailyBenchmarkRollup();
@@ -2733,7 +2733,7 @@ async function runTests() {
     const noPutAllH = createGasHarness(eventsRows, {
       sheetsApi: makeMockSheetsV4(eventsRows).api,
       enablePutAll: false,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     noPutAllH.sandbox.runDailyBenchmarkRollup();
     const fallbackBenchPuts = noPutAllH.cachePutCalls.filter((c) =>
@@ -2792,7 +2792,7 @@ async function runTests() {
     const mockV4 = makeMockSheetsV4(eventsRows);
     const optH = createGasHarness(eventsRows, {
       sheetsApi: mockV4.api,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     const optRes = optH.sandbox.runDailyBenchmarkRollup();
     const optimizedCellsRead =
@@ -2807,7 +2807,7 @@ async function runTests() {
     // Verify identical Daily_Puzzle_Benchmarks rows and get_daily_benchmarks responses vs fallback
     const refH = createGasHarness(eventsRows, {
       enablePutAll: false,
-      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) },
     });
     refH.sandbox.runDailyBenchmarkRollup();
     const optBenchRows = optH.sheets
