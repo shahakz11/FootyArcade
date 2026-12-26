@@ -1335,7 +1335,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
 
-            # 3. Teammates: manual end keeps solo #inline-summary-card hidden
+            # 3. Teammates: manual end renders #inline-summary-card breakdown and hides solo action buttons
             page.goto(
                 self.url_for("games/teammates.html?mode=pass-and-play"),
                 wait_until="domcontentloaded",
@@ -1345,9 +1345,12 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-end-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
-            expect(page.locator("#inline-summary-card")).to_be_hidden(timeout=5000)
+            expect(page.locator("#inline-summary-card")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-breakdown-list")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-share-btn")).to_be_hidden(timeout=5000)
+            expect(page.locator("#inline-modal-btn")).to_be_hidden(timeout=5000)
 
-            # 4. More or Less: manual end keeps solo #inline-summary-card hidden
+            # 4. More or Less: manual end renders #inline-summary-card breakdown and hides solo action buttons
             page.goto(
                 self.url_for("games/more_or_less.html?mode=pass-and-play"),
                 wait_until="domcontentloaded",
@@ -1357,7 +1360,10 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-end-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
-            expect(page.locator("#inline-summary-card")).to_be_hidden(timeout=5000)
+            expect(page.locator("#inline-summary-card")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-breakdown-list")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-share-btn")).to_be_hidden(timeout=5000)
+            expect(page.locator("#inline-modal-btn")).to_be_hidden(timeout=5000)
 
             # 5. Passport FC: rematch removes .hidden from #give-up-btn and exit-to-solo shows it
             page.goto(

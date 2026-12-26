@@ -4929,20 +4929,20 @@ async function runTests() {
 
     const teammatesSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'teammates.js'), 'utf8');
     assert.ok(
-      /if \(FootyEngineKit\.isPassAndPlayActive\(\)\)\s*\{\s*summaryCard\.classList\.add\('hidden'\);\s*return;\s*\}/.test(
-        teammatesSrc
-      ),
-      'teammates.js renderState must keep #inline-summary-card hidden in Pass & Play mode'
+      teammatesSrc.includes("summaryCard.classList.remove('hidden')") &&
+        teammatesSrc.includes("document.getElementById('inline-share-btn')") &&
+        teammatesSrc.includes("document.getElementById('inline-modal-btn')"),
+      'teammates.js renderState must show #inline-summary-card and toggle solo share/modal buttons in Pass & Play mode'
     );
 
     const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
     assert.ok(
       molSrc.includes('function clearRevealTimer()') &&
         molSrc.includes('boardExhausted: completedAll') &&
-        /if \(FootyEngineKit\.isPassAndPlayActive\(\)\)\s*\{\s*inlineSummary\.classList\.add\('hidden'\);/.test(
-          molSrc
-        ),
-      'more_or_less.js must track/clear reveal timers, pass boardExhausted, and hide #inline-summary-card in 2P'
+        molSrc.includes("inlineSummary.classList.remove('hidden')") &&
+        molSrc.includes("document.getElementById('inline-share-btn')") &&
+        molSrc.includes("document.getElementById('inline-modal-btn')"),
+      'more_or_less.js must track/clear reveal timers, pass boardExhausted, show #inline-summary-card, and suppress solo share/modal buttons in 2P'
     );
 
     const passportSrc = fs.readFileSync(
@@ -5497,6 +5497,631 @@ async function runTests() {
         '../games/league-packs/bundesliga/top_transfers/c0.json',
       ],
       'Must fall back to unversioned c0.json when neither m.chunks nor m.version is present'
+    );
+  }
+
+  // ── Regression: #fa-guess-panel inline display cleared on startMatch, rematch, and exitToSolo ──
+  {
+    const env = createTestEnv({ pathname: '/games/anyone_but.html' });
+    const guessPanel = env.document.getElementById('fa-guess-panel');
+    let soloAlreadyPlayed = false;
+    const adapter = {
+      gameId: 'anyone_but',
+      initialLives: 3,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 5,
+      getMaxBackDays: () => 1,
+      revealAllRemaining() {
+        guessPanel.classList.add('hidden');
+      },
+      resetBoardForMatch() {
+        // Deliberately only toggle class (simulating older adapter) to verify FootyPassAndPlay clears inline style
+        guessPanel.classList.remove('hidden');
+      },
+      exitToSolo() {
+        guessPanel.classList.remove('hidden');
+        if (soloAlreadyPlayed) {
+          guessPanel.classList.add('hidden');
+        }
+      },
+    };
+    env.kit.bindPassAndPlay(() => adapter);
+
+    // Pre-hide with inline style before startMatch
+    guessPanel.style.display = 'none';
+    env.pnp.openSetup(adapter);
+    env.pnp.startMatch({ p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 3 });
+    assert.strictEqual(
+      guessPanel.style.display,
+      '',
+      'startMatch() must clear stale inline display:none on #fa-guess-panel'
+    );
+
+    // End match -> onMatchEnd sets inline display:none
+    env.pnp.onMatchEnd({ reason: 'board_complete' });
+    assert.strictEqual(
+      guessPanel.style.display,
+      'none',
+      'onMatchEnd() hides #fa-guess-panel with inline display:none'
+    );
+
+    // Rematch -> inline display must be cleared
+    await env.pnp.rematch();
+    assert.strictEqual(
+      guessPanel.style.display,
+      '',
+      'rematch() must clear inline display:none on #fa-guess-panel'
+    );
+    assert.strictEqual(
+      guessPanel.classList.contains('hidden'),
+      false,
+      'rematch() must leave #fa-guess-panel unhidden'
+    );
+
+    // End match again -> exitToSolo (in-progress solo) must clear inline display
+    env.pnp.onMatchEnd({ reason: 'board_complete' });
+    assert.strictEqual(guessPanel.style.display, 'none');
+    env.pnp.exitToSolo();
+    assert.strictEqual(
+      guessPanel.style.display,
+      '',
+      'exitToSolo() must clear inline display:none on #fa-guess-panel via restoreSoloControls()'
+    );
+    assert.strictEqual(
+      guessPanel.classList.contains('hidden'),
+      false,
+      'exitToSolo() to an in-progress solo puzzle must keep #fa-guess-panel visible'
+    );
+
+    // End match -> exitToSolo when daily solo puzzle is already completed:
+    // restoreSoloControls() clears inline display, then adapter.exitToSolo() -> checkAlreadyPlayed() re-hides via class
+    soloAlreadyPlayed = true;
+    env.pnp.openSetup(adapter);
+    env.pnp.startMatch({ p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 3 });
+    env.pnp.onMatchEnd({ reason: 'board_complete' });
+    env.pnp.exitToSolo();
+    assert.strictEqual(
+      guessPanel.style.display,
+      '',
+      'restoreSoloControls() must still clear inline display before adapter.exitToSolo()'
+    );
+    assert.strictEqual(
+      guessPanel.classList.contains('hidden'),
+      true,
+      'adapter.exitToSolo() must be able to re-hide #fa-guess-panel for an already-completed daily puzzle'
+    );
+  }
+
+  // ── Regression: anyone_but.js and passport_fc.js resetBoardForMatch clears inline display ──
+  for (const engineFile of ['src/engines/anyone_but.js', 'src/engines/passport_fc.js']) {
+    const src = fs.readFileSync(path.join(ROOT, engineFile), 'utf8');
+    const fnIdx = src.indexOf('function resetBoardForMatch(');
+    assert.ok(fnIdx !== -1, `${engineFile} must define resetBoardForMatch()`);
+    const snippet = src.slice(fnIdx, fnIdx + 1600);
+    assert.ok(
+      snippet.includes("gp.classList.remove('hidden')") &&
+        snippet.includes("gp.style.display = ''"),
+      `${engineFile} resetBoardForMatch() must clear both hidden class and inline style.display on #fa-guess-panel`
+    );
+  }
+
+  // ── Regression: teammates.js & more_or_less.js render #inline-summary-card with P1/P2 badges & suppress solo buttons in PnP ──
+  {
+    // Teammates engine VM check
+    const tmSrc = fs.readFileSync(path.join(ROOT, 'src/engines/teammates.js'), 'utf8');
+    const tmNodes = {};
+    const getTmNode = (id, tag = 'div') => {
+      if (!tmNodes[id]) {
+        tmNodes[id] = createFakeElement(tag);
+        tmNodes[id].id = id;
+      }
+      return tmNodes[id];
+    };
+    [
+      'active-round-card',
+      'inline-summary-card',
+      'inline-score-display',
+      'inline-breakdown-list',
+      'inline-share-btn',
+      'inline-modal-btn',
+      'progress-bar',
+      'current-round-num',
+      'current-score-num',
+      'round-tier-badge',
+      'teammate-peak-badge',
+      'teammate-img',
+      'teammate-img-fallback',
+      'hint-btn',
+      'hint-panel',
+      'hint-nat-btn',
+      'hint-nat-panel',
+      'guess-input',
+      'autocomplete-list',
+      'submit-btn',
+      'skip-btn',
+      'main-player-name',
+      'main-player-meta',
+      'main-player-img',
+      'main-player-img-fallback',
+      'fa-guess-panel',
+      'give-up-btn',
+      'wrong-guesses-row',
+      'wrong-guesses-list',
+      'round-feedback',
+      'skip-btn-label',
+    ].forEach((id) => getTmNode(id));
+    getTmNode('inline-summary-card').classList.add('hidden');
+
+    let tmPnpActive = false;
+    let tmAdapter = null;
+    let tmSavedResult = null;
+    let tmBootFn = null;
+    const tmCtx = {
+      console,
+      Date,
+      Math,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Error,
+      setTimeout: (fn) => {
+        if (typeof fn === 'function') fn();
+        return 1;
+      },
+      clearTimeout: () => {},
+      document: {
+        readyState: 'complete',
+        getElementById: (id) => getTmNode(id),
+        createElement: (tag) => createFakeElement(tag),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+      },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      FootyI18n: { tr: (_k, fb) => fb, t: (_k, fb) => fb },
+      FootyPassAndPlay: {
+        renderOwnerBadgeHtml: (owner) =>
+          `<span class="fa-pnp-owner-badge" data-owner="${owner.index}">${owner.name}</span>`,
+        onGuessResult: () => ({
+          ended: false,
+          owner: { index: 0, name: 'Alex', accent: '#7c3aed' },
+        }),
+      },
+      FootyEngineKit: {
+        onReady: (fn) => fn(),
+        onLeaguePackChange: () => {},
+        createStandardUI: () => ({
+          storage: new tmCtx.FootyUI.FootyStorage(),
+          modal: new tmCtx.FootyUI.FootyModal(),
+          dropdown: new tmCtx.FootyUI.FootyDropdown(),
+        }),
+        onGuessResult: () => ({
+          ended: false,
+          owner: { index: 0, name: 'Alex', accent: '#7c3aed' },
+        }),
+        isPassAndPlayActive: () => tmPnpActive,
+        bindPassAndPlay: (getter) => {
+          tmAdapter = getter;
+        },
+        bindGiveUpButton: () => {},
+        bindGuessEnter: () => {},
+        bindLeaguePackChange: () => {},
+        applySlotOwnerClass: (el, owner) => {
+          if (owner) el.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
+        },
+        getLeagueScope: () => '',
+        readJsonStorage: () => null,
+        writeJsonStorage: () => {},
+        removeStorageKey: () => {},
+        createPersistenceLifecycle: (cfg) => ({
+          save: () => {},
+          restore: () => {},
+          checkPlayed: () => {
+            if (tmSavedResult && typeof cfg.onAlreadyPlayed === 'function') {
+              cfg.onAlreadyPlayed(tmSavedResult, { isRestore: true, completedSnapshot: null });
+              return true;
+            }
+            return false;
+          },
+        }),
+        onMatchEnd: () => {},
+      },
+      FootyUI: new Proxy(
+        {
+          bootGamePermalink: (_opts, fn) => {
+            tmBootFn = fn;
+          },
+          dedupePlayers: (arr) => arr || [],
+          createSolveTimer: () => ({ restore: () => {}, destroy: () => {} }),
+          isSpanishLocale: () => false,
+          normalizeStr: (s) =>
+            String(s || '')
+              .trim()
+              .toLowerCase(),
+          isPlayerMatch: (a, b) => (a?.Name || a?.name || a) === (b?.Name || b?.name || b),
+          buildBackInTimeLinks: () => [],
+          FootyStorage: function () {
+            this.getPuzzleResult = () => tmSavedResult;
+            this.getInProgress = () => null;
+            this.saveInProgress = () => {};
+            this.recordResult = () => ({ streak: 1, bestStreak: 1 });
+            this.getStats = () => ({ streak: 1, bestStreak: 1 });
+          },
+          FootyDropdown: function () {
+            this.setData = () => {};
+            this.getSelected = () => ({ Name: 'Luka Modric', player_id: 19 });
+            this.clearSelection = () => {};
+            this.reset = () => {};
+          },
+          FootyModal: function () {
+            this.show = () => {};
+            this.hide = () => {};
+          },
+        },
+        {
+          get(target, prop) {
+            return prop in target ? target[prop] : () => {};
+          },
+        }
+      ),
+      TEAMMATES_DATA: {
+        puzzle_num: 9,
+        main_player: {
+          name: 'Eduardo Camavinga',
+          nationality: 'France',
+          position: 'Midfield',
+          peak_value_eur: 100000000,
+        },
+        teammates: [
+          {
+            name: 'Luka Modric',
+            player_id: 19,
+            peak_value_eur: 55000000,
+            shared_clubs: ['Real Madrid'],
+          },
+          {
+            name: 'Toni Kroos',
+            player_id: 8,
+            peak_value_eur: 80000000,
+            shared_clubs: ['Real Madrid'],
+          },
+        ],
+      },
+      ALL_PLAYERS: [
+        { Name: 'Luka Modric', player_id: 19 },
+        { Name: 'Toni Kroos', player_id: 8 },
+      ],
+    };
+    tmCtx.window = tmCtx;
+    tmCtx.globalThis = tmCtx;
+    vm.runInNewContext(tmSrc, tmCtx, { filename: 'src/engines/teammates.js' });
+    assert.ok(typeof tmBootFn === 'function', 'teammates.js must register bootGame callback');
+    tmBootFn({
+      puzzleNum: 9,
+      isBackInTime: false,
+      maxBackDays: 1,
+      gameData: tmCtx.TEAMMATES_DATA,
+      allPlayers: tmCtx.ALL_PLAYERS,
+    });
+    if (typeof tmAdapter === 'function') tmAdapter = tmAdapter();
+    assert.ok(tmAdapter, 'teammates.js must bind Pass & Play adapter');
+
+    // Start PnP, score round 1 as P1 (Alex), then end match via revealAllRemaining()
+    tmPnpActive = true;
+    tmAdapter.resetBoardForMatch(null, { isRematch: false });
+    getTmNode('guess-input').value = 'Luka Modric';
+    getTmNode('submit-btn').click();
+    await new Promise((r) => setImmediate(r));
+    tmAdapter.revealAllRemaining();
+
+    assert.strictEqual(
+      getTmNode('inline-summary-card').classList.contains('hidden'),
+      false,
+      'teammates.js must show #inline-summary-card when Pass & Play ends'
+    );
+    assert.strictEqual(
+      getTmNode('inline-share-btn').classList.contains('hidden'),
+      true,
+      'teammates.js must hide #inline-share-btn during Pass & Play end state'
+    );
+    assert.strictEqual(
+      getTmNode('inline-modal-btn').classList.contains('hidden'),
+      true,
+      'teammates.js must hide #inline-modal-btn during Pass & Play end state'
+    );
+    const tmRows = getTmNode('inline-breakdown-list').children;
+    assert.strictEqual(tmRows.length, 2, 'teammates.js must render all breakdown rows');
+    assert.ok(
+      tmRows[0].innerHTML.includes('fa-pnp-owner-badge') && tmRows[0].innerHTML.includes('Alex'),
+      'teammates.js inline breakdown must include P1 owner badge for guessed row'
+    );
+
+    // Rematch must hide #inline-summary-card cleanly
+    tmAdapter.resetBoardForMatch(null, { isRematch: true });
+    assert.strictEqual(
+      getTmNode('inline-summary-card').classList.contains('hidden'),
+      true,
+      'teammates.js rematch must hide #inline-summary-card'
+    );
+
+    // Exit to solo (already completed solo puzzle) must unhide solo share/modal buttons
+    tmPnpActive = false;
+    tmSavedResult = { score: 2, won: true, outcome: 'win' };
+    tmAdapter.exitToSolo();
+    assert.strictEqual(
+      getTmNode('inline-summary-card').classList.contains('hidden'),
+      false,
+      'teammates.js solo completed state must show #inline-summary-card'
+    );
+    assert.strictEqual(
+      getTmNode('inline-share-btn').classList.contains('hidden'),
+      false,
+      'teammates.js solo end state must restore #inline-share-btn visibility'
+    );
+    assert.strictEqual(
+      getTmNode('inline-modal-btn').classList.contains('hidden'),
+      false,
+      'teammates.js solo end state must restore #inline-modal-btn visibility'
+    );
+  }
+
+  {
+    // More or Less engine VM check
+    const molSrc = fs.readFileSync(path.join(ROOT, 'src/engines/more_or_less.js'), 'utf8');
+    const molNodes = {};
+    const getMolNode = (id, tag = 'div') => {
+      if (!molNodes[id]) {
+        molNodes[id] = createFakeElement(tag);
+        molNodes[id].id = id;
+      }
+      return molNodes[id];
+    };
+    [
+      'arena-section',
+      'inline-summary-card',
+      'inline-score-display',
+      'inline-breakdown-list',
+      'inline-share-btn',
+      'inline-modal-btn',
+      'give-up-btn',
+      'round-counter-label',
+      'score-counter-label',
+      'progress-bar',
+      'anchor-card',
+      'challenger-card',
+      'anchor-name',
+      'anchor-meta',
+      'anchor-flag',
+      'anchor-stat-label',
+      'anchor-stat-value',
+      'anchor-img',
+      'anchor-img-fallback',
+      'challenger-name',
+      'challenger-meta',
+      'challenger-flag',
+      'challenger-stat-label',
+      'challenger-stat-value',
+      'challenger-img',
+      'challenger-img-fallback',
+      'btn-more',
+      'btn-less',
+      'btn-more-label',
+      'btn-less-label',
+      'comparison-prompt',
+      'lives-hearts',
+      'lives-counter',
+    ].forEach((id) => getMolNode(id));
+    getMolNode('inline-summary-card').classList.add('hidden');
+
+    let molPnpActive = false;
+    let molAdapter = null;
+    let molSavedResult = null;
+    let molBootFn = null;
+    const molCtx = {
+      console,
+      Date,
+      Math,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Error,
+      matchMedia: () => ({ matches: true }),
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      document: {
+        readyState: 'complete',
+        getElementById: (id) => getMolNode(id),
+        createElement: (tag) => createFakeElement(tag),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+      },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      FootyI18n: { tr: (_k, fb) => fb, t: (_k, fb) => fb },
+      FootyPassAndPlay: {
+        createOwnerBadgeElement: (owner) => {
+          const span = createFakeElement('span');
+          span.classList.add('fa-pnp-owner-badge');
+          span.textContent = owner.name;
+          return span;
+        },
+        onGuessResult: () => ({
+          ended: false,
+          owner: { index: 1, name: 'Sam', accent: '#059669' },
+        }),
+      },
+      FootyEngineKit: {
+        onReady: (fn) => fn(),
+        onLeaguePackChange: () => {},
+        createStandardUI: () => ({
+          storage: new molCtx.FootyUI.FootyStorage(),
+          modal: new molCtx.FootyUI.FootyModal(),
+          livesCtrl: new molCtx.FootyUI.FootyLives({ initial: 5 }),
+        }),
+        onGuessResult: () => ({
+          ended: false,
+          owner: { index: 1, name: 'Sam', accent: '#059669' },
+        }),
+        isPassAndPlayActive: () => molPnpActive,
+        bindPassAndPlay: (getter) => {
+          molAdapter = getter;
+        },
+        bindGiveUpButton: () => {},
+        bindLeaguePackChange: () => {},
+        applySlotOwnerClass: (el, owner) => {
+          if (owner) el.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
+        },
+        getLeagueScope: () => '',
+        readJsonStorage: () => null,
+        writeJsonStorage: () => {},
+        removeStorageKey: () => {},
+        createPersistenceLifecycle: (cfg) => ({
+          save: () => {},
+          restore: () => {},
+          checkPlayed: () => {
+            if (molSavedResult && typeof cfg.onAlreadyPlayed === 'function') {
+              cfg.onAlreadyPlayed(molSavedResult, { isRestore: true, completedSnapshot: null });
+              return true;
+            }
+            return false;
+          },
+        }),
+        onMatchEnd: () => {},
+      },
+      FootyUI: new Proxy(
+        {
+          bootGamePermalink: (_opts, fn) => {
+            molBootFn = fn;
+          },
+          createSolveTimer: () => ({ restore: () => {}, destroy: () => {} }),
+          isSpanishLocale: () => false,
+          escapeHtml: (s) => String(s || ''),
+          buildBackInTimeLinks: () => [],
+          FootyStorage: function () {
+            this.getPuzzleResult = () => molSavedResult;
+            this.getInProgress = () => null;
+            this.saveInProgress = () => {};
+            this.recordResult = () => ({ streak: 1, bestStreak: 1 });
+            this.getStats = () => ({ streak: 1, bestStreak: 1 });
+          },
+          FootyLives: function (opts) {
+            let val = opts.initial;
+            this.get = () => val;
+            this.set = (n) => {
+              val = n;
+            };
+            this.lose = (n = 1) => {
+              val = Math.max(0, val - n);
+            };
+            this.isDead = () => val <= 0;
+          },
+          FootyModal: function () {
+            this.show = () => {};
+            this.hide = () => {};
+          },
+        },
+        {
+          get(target, prop) {
+            return prop in target ? target[prop] : () => {};
+          },
+        }
+      ),
+      MORE_OR_LESS_DATA: {
+        puzzle_num: 6,
+        chain: [
+          { name: 'Player A', stat_key: 'club_goals', stat_value: 100 },
+          { name: 'Player B', stat_key: 'club_goals', stat_value: 150 },
+          { name: 'Player C', stat_key: 'club_goals', stat_value: 80 },
+        ],
+      },
+    };
+    molCtx.window = molCtx;
+    molCtx.globalThis = molCtx;
+    vm.runInNewContext(molSrc, molCtx, { filename: 'src/engines/more_or_less.js' });
+    assert.ok(typeof molBootFn === 'function', 'more_or_less.js must register bootGame callback');
+    molBootFn({
+      puzzleNum: 6,
+      isBackInTime: false,
+      maxBackDays: 1,
+      gameData: molCtx.MORE_OR_LESS_DATA,
+    });
+    if (typeof molAdapter === 'function') molAdapter = molAdapter();
+    assert.ok(molAdapter, 'more_or_less.js must bind Pass & Play adapter');
+
+    // Start PnP, guess round 1 as P2 (Sam), then end match via revealAllRemaining()
+    molPnpActive = true;
+    molAdapter.resetBoardForMatch(null, { isRematch: false });
+    getMolNode('btn-more').click();
+    molAdapter.revealAllRemaining();
+
+    assert.strictEqual(
+      getMolNode('inline-summary-card').classList.contains('hidden'),
+      false,
+      'more_or_less.js must show #inline-summary-card when Pass & Play ends'
+    );
+    assert.strictEqual(
+      getMolNode('inline-share-btn').classList.contains('hidden'),
+      true,
+      'more_or_less.js must hide #inline-share-btn during Pass & Play end state'
+    );
+    assert.strictEqual(
+      getMolNode('inline-modal-btn').classList.contains('hidden'),
+      true,
+      'more_or_less.js must hide #inline-modal-btn during Pass & Play end state'
+    );
+    const molRows = getMolNode('inline-breakdown-list').children;
+    assert.strictEqual(molRows.length, 2, 'more_or_less.js must render all breakdown rows');
+    assert.strictEqual(
+      molRows[0].classList.contains('fa-pnp-slot-p2'),
+      true,
+      'more_or_less.js inline breakdown row must carry P2 owner class'
+    );
+    const molBadges = collectMatchingNodes(molRows[0], (n) =>
+      n.classList?.contains?.('fa-pnp-owner-badge')
+    );
+    assert.strictEqual(molBadges.length, 1, 'more_or_less.js must render P2 owner badge element');
+    assert.strictEqual(molBadges[0].textContent, 'Sam');
+
+    // Rematch must hide #inline-summary-card cleanly
+    molAdapter.resetBoardForMatch(null, { isRematch: true });
+    assert.strictEqual(
+      getMolNode('inline-summary-card').classList.contains('hidden'),
+      true,
+      'more_or_less.js rematch must hide #inline-summary-card'
+    );
+
+    // Exit to solo (already completed solo puzzle) must restore solo share/modal buttons
+    molPnpActive = false;
+    molSavedResult = { score: 2, won: true, outcome: 'win' };
+    molAdapter.exitToSolo();
+    assert.strictEqual(
+      getMolNode('inline-summary-card').classList.contains('hidden'),
+      false,
+      'more_or_less.js solo completed state must show #inline-summary-card'
+    );
+    assert.strictEqual(
+      getMolNode('inline-share-btn').classList.contains('hidden'),
+      false,
+      'more_or_less.js solo end state must restore #inline-share-btn visibility'
+    );
+    assert.strictEqual(
+      getMolNode('inline-modal-btn').classList.contains('hidden'),
+      false,
+      'more_or_less.js solo end state must restore #inline-modal-btn visibility'
     );
   }
 

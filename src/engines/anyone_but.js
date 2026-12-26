@@ -628,7 +628,10 @@ FootyUI.bootGamePermalink(
       }
       if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
       const gp = document.getElementById('fa-guess-panel');
-      if (gp) gp.classList.remove('hidden');
+      if (gp) {
+        gp.classList.remove('hidden');
+        gp.style.display = '';
+      }
       const giveUpBtn = document.getElementById('give-up-btn');
       if (giveUpBtn) giveUpBtn.classList.remove('hidden');
       const input = document.getElementById('guess-input');

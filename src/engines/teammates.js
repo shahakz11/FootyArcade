@@ -444,11 +444,18 @@ FootyUI.bootGamePermalink(
 
       if (gameOver || currentRoundIdx >= total) {
         activeCard.classList.add('hidden');
-        if (FootyEngineKit.isPassAndPlayActive()) {
-          summaryCard.classList.add('hidden');
-          return;
-        }
         summaryCard.classList.remove('hidden');
+        const pnpActive = FootyEngineKit.isPassAndPlayActive();
+        const shareBtn = document.getElementById('inline-share-btn');
+        const modalBtn = document.getElementById('inline-modal-btn');
+        if (shareBtn) {
+          if (pnpActive) shareBtn.classList.add('hidden');
+          else shareBtn.classList.remove('hidden');
+        }
+        if (modalBtn) {
+          if (pnpActive) modalBtn.classList.add('hidden');
+          else modalBtn.classList.remove('hidden');
+        }
         renderInlineSummary();
         return;
       }
