@@ -523,6 +523,7 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
         foundPlayerIds: new Set(),
         wrongGuessesSet: new Set(),
         revealedHints: new Set(),
+        guessHistory: [],
         isSpanish: () => lang === 'es',
         renderPitchBoards: () => {},
         revealAllUnsolved: () => {},

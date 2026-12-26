@@ -779,8 +779,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
         # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, to
-        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, and to
-        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering)
+        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, to
+        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering,
+        # and to 7.5 KB after PR #1001 added shared guessHistory schema normalization/append helpers
+        # while keeping modal timeline rendering inside the lazy modal.js chunk)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -798,7 +800,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            7.0,
+            7.5,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -1556,12 +1558,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS,
         # to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
         # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links,
-        # and to 17.0 KB for PR #777 83-route promoted league links across all 12 modes and 32 entity hubs.
+        # and to 17.0 KB for PR #777 83-route promoted league links across all 12 modes and 32 entity hubs,
+        # and to 17.05 KB (+0.05 KB) for 3-digit ASSET_VERSION (?v=101+) and modulepreload chunk hash
+        # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth).
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.0,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.0 KB budget",
+            17.05,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.05 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):

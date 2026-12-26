@@ -60,7 +60,13 @@ FootyUI.bootGamePermalink(
     let wrongGuessesSet = new Set();
     let revealedHints = new Set();
     let slotOwners = new Map();
+    let guessHistory = [];
     let newlySolvedPlayerId = null;
+    const recordTimelineStep = (entry) => {
+      if (typeof FootyEngineKit?.appendGuessHistory === 'function') {
+        FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      }
+    };
 
     // Normalization helper
     function normStr(s) {
@@ -98,10 +104,16 @@ FootyUI.bootGamePermalink(
             ? wrongGuessesCtrl.getAll()
             : Array.from(wrongGuessesSet),
         hints: Array.from(revealedHints),
+        guessHistory: guessHistory,
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
       }),
       validateInProgress: (saved) => Boolean(saved && typeof saved === 'object'),
       onRestoreInProgress: (saved) => {
+        if (Array.isArray(saved.guessHistory)) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
+            : saved.guessHistory.slice(-40);
+        }
         if (Array.isArray(saved.found)) {
           saved.found.forEach((id) => foundPlayerIds.add(id));
         }
@@ -127,6 +139,11 @@ FootyUI.bootGamePermalink(
       },
       onAlreadyPlayed: (result, { isRestore }) => {
         gameOver = true;
+        guessHistory = Array.isArray(result.guessHistory)
+          ? FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(result.guessHistory)
+            : result.guessHistory.slice(-40)
+          : [];
         (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []).forEach((p) => {
           if (p.is_hidden) foundPlayerIds.add(p.player_id);
         });
@@ -354,6 +371,7 @@ FootyUI.bootGamePermalink(
       wrongGuessesSet = new Set();
       revealedHints = new Set();
       slotOwners = new Map();
+      guessHistory = [];
       newlySolvedPlayerId = null;
       gameOver = false;
       lastGameWasSurrender = false;
@@ -822,6 +840,20 @@ FootyUI.bootGamePermalink(
       const rawHintText = p
         ? [p.nationality || '', p.position || p.zone || ''].filter(Boolean).join(' · ')
         : '';
+      if (!FootyEngineKit.isPassAndPlayActive()) {
+        const isEsHint = FootyUI.isSpanishLocale();
+        recordTimelineStep({
+          action: 'hint',
+          outcome: 'revealed',
+          label: isEsHint
+            ? `Pista de titular #${slotIdx >= 0 ? slotIdx + 1 : 1}`
+            : `Starter #${slotIdx >= 0 ? slotIdx + 1 : 1} hint`,
+          context: rawHintText || (isEsHint ? 'Pista revelada' : 'Hint revealed'),
+          livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+          clueNum: slotIdx >= 0 ? slotIdx + 1 : 1,
+          totalClues: puzzleData.total_missing || 6,
+        });
+      }
       if (typeof FootyUI.trackHint === 'function') {
         FootyUI.trackHint({
           hintType: 'slot_hint',
@@ -1034,6 +1066,23 @@ FootyUI.bootGamePermalink(
             target: matchedMissing.player_name || puzzleData.clash_name || '',
           });
         }
+        if (!pnpActive) {
+          const isHomeSlot = (puzzleData.home_lineup || []).some(
+            (hp) => hp.player_id === matchedMissing.player_id
+          );
+          const clubLabel = isHomeSlot ? puzzleData.home_club_name : puzzleData.away_club_name;
+          recordTimelineStep({
+            action: 'guess',
+            outcome: 'correct',
+            label: matchedMissing.player_name,
+            context: [clubLabel, matchedMissing.zone || matchedMissing.position]
+              .filter(Boolean)
+              .join(' · '),
+            livesLeft: livesCtrl ? livesCtrl.get() : 0,
+            clueNum: foundPlayerIds.size,
+            totalClues: totalMissing,
+          });
+        }
 
         dropdown.clearSelection();
         dropdown.reset();
@@ -1192,6 +1241,15 @@ FootyUI.bootGamePermalink(
           target: puzzleData.clash_name || '',
         });
       }
+      recordTimelineStep({
+        action: 'guess',
+        outcome: 'wrong',
+        label: guessName,
+        context: isEs ? 'No fue titular en este partido.' : 'Not in this match starting XI.',
+        livesLeft: remainingLives,
+        clueNum: foundPlayerIds.size + 1,
+        totalClues: puzzleData.total_missing || 6,
+      });
       livesCtrl.lose();
       dropdown.clearSelection();
       dropdown.reset();
@@ -1367,6 +1425,7 @@ FootyUI.bootGamePermalink(
         targetName: `${puzzleData.clash_name} (${puzzleData.season})`,
         extraText: `${puzzleData.clash_name} (${puzzleData.season})`,
         customEmojiGrid: customEmojiGrid,
+        guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
       });
 
@@ -1427,8 +1486,24 @@ FootyUI.bootGamePermalink(
         return;
       }
 
+      if (!isFullWin && guessHistory.length === 0) {
+        const isEsEnd = FootyUI.isSpanishLocale();
+        recordTimelineStep({
+          action: 'reveal',
+          outcome: 'revealed',
+          label: puzzleData.clash_name || (isEsEnd ? 'Alineaciones reveladas' : 'Lineups revealed'),
+          context: isEsEnd
+            ? `Titulares faltantes revelados (${score}/${maxScore}).`
+            : `Missing starters revealed (${score}/${maxScore}).`,
+          livesLeft: livesCtrl ? livesCtrl.get() : 0,
+          totalClues: maxScore,
+        });
+      }
+
       // Record in storage
-      storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome);
+      storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome, {
+        guessHistory,
+      });
 
       // Clear in-progress state
       storage.clearInProgress(puzzleNum, isBackInTime);

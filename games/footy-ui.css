@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=100) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=102) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1888,6 +1888,18 @@ footer {
 .fa-social-link:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
+}
+.fa-footer-social,
+footer div:has(> .fa-social-link) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  row-gap: 0.5rem;
+}
+@media (max-width: 640px) {
+  .fa-footer-social,
+  footer div:has(> .fa-social-link) {
+    column-gap: 1rem;
+  }
 }
 @media (max-width: 639px) {
   header .fa-social-link,

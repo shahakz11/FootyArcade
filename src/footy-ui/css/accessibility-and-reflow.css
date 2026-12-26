@@ -43,6 +43,21 @@ footer {
   outline-offset: 2px;
 }
 
+/* ── Shared Footer Social Link Reflow Guardrail (WCAG 2.2 SC 1.4.10 / C31) ── */
+.fa-footer-social,
+footer div:has(> .fa-social-link) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  row-gap: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .fa-footer-social,
+  footer div:has(> .fa-social-link) {
+    column-gap: 1rem;
+  }
+}
+
 /* ── Mobile Header Touch Targets & Redundant Social Hiding (< 640px) ── */
 @media (max-width: 639px) {
   header .fa-social-link,
