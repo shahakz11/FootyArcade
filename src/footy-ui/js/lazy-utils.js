@@ -267,19 +267,44 @@ export function collectPlayedDatesFromRecord(data, dateSet) {
   }
 }
 
-export function computeArcadeStreakFromRecords(records, referenceDate) {
+export function computeArcadeStreakFromRecords(records, referenceDate, opts) {
   const dates = new Set();
   for (const data of records) collectPlayedDatesFromRecord(data, dates);
+  const repaired = opts?.repairedDates;
+  if (Array.isArray(repaired) || repaired instanceof Set) {
+    for (const d of repaired) {
+      if (typeof d === 'string' && UTC_DATE_RE.test(d)) dates.add(d);
+    }
+  }
+  const frozen = new Set();
+  const rawFrozen = opts?.frozenDates;
+  if (Array.isArray(rawFrozen) || rawFrozen instanceof Set) {
+    for (const d of rawFrozen) {
+      if (typeof d === 'string' && UTC_DATE_RE.test(d) && !dates.has(d)) frozen.add(d);
+    }
+  }
   const today =
     typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
       ? referenceDate
       : todayStr();
   const yesterday = shiftLazyUtcDateStr(today, -1);
-  let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+  let cursor = dates.has(today)
+    ? today
+    : dates.has(yesterday)
+      ? yesterday
+      : frozen.has(yesterday)
+        ? yesterday
+        : null;
   let streak = 0;
-  while (cursor && dates.has(cursor)) {
-    streak++;
-    cursor = shiftLazyUtcDateStr(cursor, -1);
+  while (cursor) {
+    if (dates.has(cursor)) {
+      streak++;
+      cursor = shiftLazyUtcDateStr(cursor, -1);
+    } else if (frozen.has(cursor)) {
+      cursor = shiftLazyUtcDateStr(cursor, -1);
+    } else {
+      break;
+    }
   }
   return streak;
 }
