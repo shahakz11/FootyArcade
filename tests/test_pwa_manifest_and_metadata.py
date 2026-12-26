@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
-from scripts.stage_hosting_dist import stage_hosting_dist
+from scripts.stage_hosting_dist import _verify_staged_html_pwa_metadata, stage_hosting_dist
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -152,9 +152,7 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                     )
 
     def test_staged_html_pwa_metadata_and_assets(self) -> None:
-        """Staged dist/ contains manifests, icons, sw.js, offline pages, and aligned HTML PWA <head> tags."""
-        root_manifest = json.loads((REPO_ROOT / "manifest.json").read_text(encoding="utf-8"))
-        expected_theme_color = root_manifest["theme_color"].lower()
+        """Staged dist/ contains manifests, icons, sw.js, offline pages, and aligned HTML PWA <head> tags across all staged pages."""
         games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         has_es_manifest = (REPO_ROOT / "es" / "manifest.json").is_file()
 
@@ -191,80 +189,124 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                     w, h = read_png_dimensions(staged_icon)
                     self.assertEqual(f"{w}x{h}", icon["sizes"])
 
-            # Verify core staged HTML pages (EN + ES lobbies and active games)
-            staged_pages: list[tuple[str, str]] = [
-                ("index.html", "/manifest.json"),
-                ("es/index.html", "/es/manifest.json" if has_es_manifest else "/manifest.json"),
-            ]
+            # Core lobby and active game pages must exist in staged dist/
+            core_pages = ["index.html", "es/index.html"]
             for game in games:
-                en_rel = game["link"].lstrip("/")
-                es_rel = game["link_es"].lstrip("/")
-                staged_pages.append((en_rel, "/manifest.json"))
-                staged_pages.append(
-                    (es_rel, "/es/manifest.json" if has_es_manifest else "/manifest.json")
-                )
-
-            theme_color_checked = 0
-            for rel_html, expected_manifest_path in staged_pages:
-                html_path = dist_dir / rel_html
-                self.assertTrue(html_path.is_file(), f"Missing staged HTML page: {rel_html}")
-                html_text = html_path.read_text(encoding="utf-8", errors="ignore")
-                page_url = f"https://playmaker.best/{rel_html}"
-
-                # <link rel="manifest" href="...">
-                manifest_link = re.search(
-                    r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', html_text, re.IGNORECASE
-                )
-                self.assertIsNotNone(
-                    manifest_link, f"Staged page {rel_html} is missing <link rel='manifest'>"
-                )
-                href_match = re.search(
-                    r'href=["\']([^"\']+)["\']', manifest_link.group(0), re.IGNORECASE
-                )
-                self.assertIsNotNone(href_match, f"Manifest link without href in {rel_html}")
-                resolved_manifest = urlparse(urljoin(page_url, href_match.group(1))).path
-                self.assertEqual(
-                    resolved_manifest,
-                    expected_manifest_path,
-                    f"Staged {rel_html} manifest link resolves to {resolved_manifest!r}, expected {expected_manifest_path!r}",
-                )
-
-                # <link rel="apple-touch-icon" href="...">
-                ati_link = re.search(
-                    r'<link\b[^>]*rel=["\']apple-touch-icon["\'][^>]*>', html_text, re.IGNORECASE
-                )
-                self.assertIsNotNone(
-                    ati_link, f"Staged page {rel_html} is missing <link rel='apple-touch-icon'>"
-                )
-                ati_href = re.search(r'href=["\']([^"\']+)["\']', ati_link.group(0), re.IGNORECASE)
-                self.assertIsNotNone(ati_href, f"apple-touch-icon link without href in {rel_html}")
-                resolved_ati = resolve_manifest_asset(dist_dir, page_url, ati_href.group(1))
+                core_pages.append(game["link"].lstrip("/"))
+                core_pages.append(game["link_es"].lstrip("/"))
+            for rel_html in core_pages:
                 self.assertTrue(
-                    resolved_ati.is_file(),
-                    f"Staged {rel_html} apple-touch-icon target missing: {ati_href.group(1)}",
+                    (dist_dir / rel_html).is_file(), f"Missing staged HTML page: {rel_html}"
                 )
 
-                # <meta name="theme-color" content="...">
-                tc_tag = re.search(
-                    r'<meta\b[^>]*name=["\']theme-color["\'][^>]*>', html_text, re.IGNORECASE
-                )
-                self.assertIsNotNone(
-                    tc_tag, f"Staged page {rel_html} is missing <meta name='theme-color'>"
-                )
-                tc_content = re.search(
-                    r'content=["\']([^"\']+)["\']', tc_tag.group(0), re.IGNORECASE
-                )
-                self.assertIsNotNone(
-                    tc_content, f"Staged {rel_html} theme-color tag missing content attribute"
-                )
-                self.assertEqual(
-                    tc_content.group(1).strip().lower(),
-                    expected_theme_color,
-                    f"Staged {rel_html} theme-color {tc_content.group(1)!r} != manifest {expected_theme_color!r}",
-                )
-                theme_color_checked += 1
+            # Verify every staged HTML file via the shared staging verifier
+            total_staged_html = len(list(dist_dir.rglob("*.html")))
+            pwa_errors, html_checked = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertEqual(
+                pwa_errors,
+                [],
+                "Staged HTML PWA metadata verification failed:\n" + "\n".join(pwa_errors[:20]),
+            )
+            self.assertEqual(html_checked, total_staged_html)
+            self.assertGreaterEqual(
+                html_checked,
+                700,
+                f"Expected >=700 staged HTML files to be verified, got {html_checked}",
+            )
 
-            self.assertEqual(theme_color_checked, len(staged_pages))
+    def test_verify_staged_html_pwa_metadata_rejects_regressions(self) -> None:
+        """_verify_staged_html_pwa_metadata rejects cross-locale manifests, broken icons, wrong theme-color, and missing __faPwaBuffer."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            (dist_dir / "assets").mkdir(parents=True)
+            (dist_dir / "es").mkdir(parents=True)
+            (dist_dir / "manifest.json").write_text(
+                json.dumps({"name": "Playmaker", "theme_color": "#f8fafc"}), encoding="utf-8"
+            )
+            (dist_dir / "es" / "manifest.json").write_text(
+                json.dumps({"name": "Playmaker ES", "theme_color": "#f8fafc"}), encoding="utf-8"
+            )
+            (dist_dir / "assets" / "apple-touch-icon.png").write_bytes(b"png")
+
+            def _page(
+                manifest_href: str,
+                icon_href: str = "/assets/apple-touch-icon.png",
+                theme_color: str = "#f8fafc",
+                include_buffer: bool = True,
+            ) -> str:
+                buf = "<script>window.__faPwaBuffer=[];</script>" if include_buffer else ""
+                return (
+                    "<!DOCTYPE html><html><head>"
+                    f'<link rel="manifest" href="{manifest_href}">'
+                    f'<meta name="theme-color" content="{theme_color}">'
+                    f'<link rel="apple-touch-icon" href="{icon_href}">'
+                    f"{buf}</head><body>ok</body></html>"
+                )
+
+            # Clean baseline including offline pages exempt from __faPwaBuffer
+            (dist_dir / "index.html").write_text(_page("/manifest.json"), encoding="utf-8")
+            (dist_dir / "es" / "index.html").write_text(
+                _page("/es/manifest.json"), encoding="utf-8"
+            )
+            (dist_dir / "offline.html").write_text(
+                _page("/manifest.json", include_buffer=False), encoding="utf-8"
+            )
+            (dist_dir / "es" / "offline.html").write_text(
+                _page("/es/manifest.json", include_buffer=False), encoding="utf-8"
+            )
+            errors, checked = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertEqual(errors, [], f"Expected clean baseline, got: {errors}")
+            self.assertEqual(checked, 4)
+
+            # 1. Spanish page pointing to English /manifest.json
+            (dist_dir / "es" / "index.html").write_text(_page("/manifest.json"), encoding="utf-8")
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("es/index.html" in err and "/es/manifest.json" in err for err in errors),
+                f"Expected ES locale manifest error, got: {errors}",
+            )
+            (dist_dir / "es" / "index.html").write_text(
+                _page("/es/manifest.json"), encoding="utf-8"
+            )
+
+            # 2. English page pointing to Spanish /es/manifest.json
+            (dist_dir / "index.html").write_text(_page("/es/manifest.json"), encoding="utf-8")
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("index.html" in err and "/manifest.json" in err for err in errors),
+                f"Expected EN locale manifest error, got: {errors}",
+            )
+            (dist_dir / "index.html").write_text(_page("/manifest.json"), encoding="utf-8")
+
+            # 3. Broken apple-touch-icon target
+            (dist_dir / "index.html").write_text(
+                _page("/manifest.json", icon_href="/assets/missing-icon.png"), encoding="utf-8"
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("apple-touch-icon" in err and "index.html" in err for err in errors),
+                f"Expected broken apple-touch-icon error, got: {errors}",
+            )
+
+            # 4. Wrong theme-color
+            (dist_dir / "index.html").write_text(
+                _page("/manifest.json", theme_color="#0e0e0e"), encoding="utf-8"
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("theme-color" in err and "#f8fafc" in err for err in errors),
+                f"Expected theme-color mismatch error, got: {errors}",
+            )
+
+            # 5. Missing __faPwaBuffer on non-offline page
+            (dist_dir / "index.html").write_text(
+                _page("/manifest.json", include_buffer=False), encoding="utf-8"
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("__faPwaBuffer" in err and "index.html" in err for err in errors),
+                f"Expected missing __faPwaBuffer error, got: {errors}",
+            )
 
     def test_dark_theme_color_token_parity(self) -> None:
         """Dark theme-color values match --fa-bg-rgb from :root[data-theme='dark'] across runtime, offline, and staged HTML."""
