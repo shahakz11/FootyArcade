@@ -152,6 +152,47 @@ FootyUI.bootGamePermalink(
 
     rebuildPuzzleIndex();
 
+    function isSoloInitialPuzzle() {
+      return (
+        Boolean(initialPuzzleData) &&
+        puzzleId === initialPuzzleId &&
+        !FootyEngineKit.isPassAndPlayActive()
+      );
+    }
+
+    function mirrorOverrideAppendToInitial(targetIndex, playerName, storedPid) {
+      if (!isSoloInitialPuzzle()) return;
+      if (!Array.isArray(initialPuzzleData.answer_names)) {
+        initialPuzzleData.answer_names = [];
+      }
+      if (initialPuzzleData.answer_names.length <= targetIndex) {
+        initialPuzzleData.answer_names.push(playerName);
+      }
+      initialPuzzleData.total_answers = initialPuzzleData.answer_names.length;
+      if (storedPid !== null || Array.isArray(initialPuzzleData.valid_player_ids)) {
+        if (!Array.isArray(initialPuzzleData.valid_player_ids)) {
+          initialPuzzleData.valid_player_ids = validPlayerIds.slice(0, targetIndex);
+        }
+        while (initialPuzzleData.valid_player_ids.length < targetIndex) {
+          initialPuzzleData.valid_player_ids.push(null);
+        }
+        initialPuzzleData.valid_player_ids[targetIndex] = storedPid;
+      }
+    }
+
+    function mirrorOverrideBackfillToInitial(existingIdx, pid) {
+      if (!isSoloInitialPuzzle() || existingIdx < 0) return;
+      if (!Array.isArray(initialPuzzleData.valid_player_ids)) {
+        initialPuzzleData.valid_player_ids = validPlayerIds.slice();
+      }
+      while (initialPuzzleData.valid_player_ids.length <= existingIdx) {
+        initialPuzzleData.valid_player_ids.push(null);
+      }
+      if (normalizePid(initialPuzzleData.valid_player_ids[existingIdx]) === null) {
+        initialPuzzleData.valid_player_ids[existingIdx] = pid;
+      }
+    }
+
     const persistence = FootyEngineKit.createPersistenceLifecycle({
       storage: () => storage,
       gameId: GAME_ID,
@@ -503,6 +544,7 @@ FootyUI.bootGamePermalink(
               const storedPid = normPid !== null ? pid : null;
               validAnswerNames.push(playerName);
               validPlayerIds.push(storedPid);
+              mirrorOverrideAppendToInitial(targetIndex, playerName, storedPid);
               const entry = { name: playerName, index: targetIndex, player_id: storedPid };
               if (!existing) validNormMap[nVal] = entry;
               if (normPid !== null) validIdMap[normPid] = entry;
@@ -517,6 +559,7 @@ FootyUI.bootGamePermalink(
               if (normalizePid(validPlayerIds[existingIdx]) === null) {
                 validPlayerIds[existingIdx] = pid;
                 existing.player_id = pid;
+                mirrorOverrideBackfillToInitial(existingIdx, pid);
                 validIdMap[normPid] = {
                   name: validAnswerNames[existingIdx],
                   index: existingIdx,
@@ -970,6 +1013,9 @@ FootyUI.bootGamePermalink(
           if (pid !== null && idList && normPidFn(idList[targetIndex]) === null) {
             idList[targetIndex] = rawPid;
             existingNorm.player_id = rawPid;
+            if (typeof mirrorOverrideBackfillToInitial === 'function') {
+              mirrorOverrideBackfillToInitial(targetIndex, rawPid);
+            }
             if (idMap) {
               idMap[pid] = {
                 name: validAnswerNames[targetIndex],
@@ -982,13 +1028,17 @@ FootyUI.bootGamePermalink(
           // VAR challenge accepted adds a new card slot (does not replace existing answer)
           targetIndex = validAnswerNames.length;
           validAnswerNames.push(playerName);
+          const storedPid = pid !== null ? rawPid : null;
           if (idList) {
-            idList.push(pid !== null ? rawPid : null);
+            idList.push(storedPid);
+          }
+          if (typeof mirrorOverrideAppendToInitial === 'function') {
+            mirrorOverrideAppendToInitial(targetIndex, playerName, storedPid);
           }
           const newEntry = {
             name: playerName,
             index: targetIndex,
-            player_id: pid !== null ? rawPid : null,
+            player_id: storedPid,
           };
           if (!existingNorm) {
             validNormMap[nVal] = newEntry;
