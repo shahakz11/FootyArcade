@@ -52,16 +52,16 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="games/tailwind.min.css?v=99"/>
-    <link rel="stylesheet" href="games/footy-ui.min.css?v=99"/>
+    <link rel="stylesheet" href="games/tailwind.min.css?v=101"/>
+    <link rel="stylesheet" href="games/footy-ui.min.css?v=101"/>
     <link rel="modulepreload" href="games/chunks/chunk-2FRWNAWK.js"/>
     <link rel="modulepreload" href="games/chunks/chunk-2OSHKFRA.js"/>
     <link rel="modulepreload" href="games/chunks/chunk-XNEPRUQ3.js"/>
-    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=99"/>
-        <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=99"/>
+        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=101"/>
+        <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=101"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 52,211,153; --fa-text-glow-color: rgba(52,211,153,0.28); }
@@ -354,14 +354,27 @@
         </section>
 
         <!-- Daily Progress Strip (populated by FootyLobby + FootyDailyProgress) -->
-        <section id="fa-daily-progress-strip" class="fa-daily-strip hidden" aria-label="Today's daily progress"></section>
+        <section id="fa-daily-progress-strip" class="fa-daily-strip" aria-label="Today's daily progress">
+            <div class="fa-daily-strip-main" aria-hidden="true">
+                <div class="fa-daily-strip-meta">
+                    <span class="fa-skeleton inline-block h-4 w-32"></span>
+                    <span class="fa-skeleton inline-block h-4 w-20"></span>
+                </div>
+                <div class="fa-daily-strip-segments">
+                    <span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span>
+                </div>
+            </div>
+            <div class="fa-daily-strip-action" aria-hidden="true">
+                <span class="fa-skeleton inline-block h-11 w-full sm:w-52 rounded-xl"></span>
+            </div>
+        </section>
 
         <!-- Games Grid -->
         <section>
             <div id="fa-lobby-filters" class="fa-lobby-filters" role="region" aria-label="Filter challenges">
                 <h3 id="fa-lobby-heading" class="fa-lobby-heading">SELECT CHALLENGE</h3>
             </div>
-            <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 min-h-[1200px]">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Loading challenges...</div>
                 <!-- GEO:HOME_NOSCRIPT_START -->
                 <noscript>
@@ -994,9 +1007,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script defer src="games/footy-i18n.en.min.js?v=99"></script>
-    <script type="module" src="games/footy-shell.min.js?v=99"></script>
-    <script src="games/footy-lobby.min.js?v=99"></script>
+    <script defer src="games/footy-i18n.en.min.js?v=101"></script>
+    <script type="module" src="games/footy-shell.min.js?v=101"></script>
+    <script src="games/footy-lobby.min.js?v=101"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

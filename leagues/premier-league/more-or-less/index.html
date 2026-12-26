@@ -53,21 +53,21 @@ content="more or less, higher or lower football, football stats quiz, soccer tri
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=99" />
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=99" />
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=101" />
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=101" />
 <link rel="modulepreload" href="../../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2OSHKFRA.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=99"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=101"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=99",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1859b8819cc5",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=101",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1859b8819cc5",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -375,7 +375,7 @@ Compare Verified Career Stats Across 10 Rounds
 </h2>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-2xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-2xl mx-auto">
 <div
 class="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -384,7 +384,7 @@ class="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2.5 bg-white/[0.03] bor
 </div>
 
 <section id="status-hud"
-class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-4 shadow-2xl space-y-2 sm:space-y-2.5">
+class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-4 shadow-2xl space-y-2 sm:space-y-2.5 min-h-[112px] sm:min-h-[116px]">
 <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-mono">
 <div class="flex items-center justify-between gap-2 sm:contents">
 <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider whitespace-nowrap">
@@ -415,14 +415,14 @@ title="Local 2-Player Pass &amp; Play">
 </button>
 </div>
 </div>
-<div id="round-progress-bar" class="grid grid-cols-10 gap-1 sm:gap-1.5" role="progressbar"
+<div id="round-progress-bar" class="grid grid-cols-10 gap-1 sm:gap-1.5 min-h-[8px]" role="progressbar"
 aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round progress">
 </div>
 </section>
 
-<section id="arena-section" class="space-y-2 sm:space-y-3">
+<section id="arena-section" class="space-y-2 sm:space-y-3 min-h-[320px] sm:min-h-[504px]">
 <p id="comparison-prompt" aria-live="polite"
-class="text-center font-title text-xs sm:text-base leading-snug text-on-surface-variant px-1 sm:px-2">
+class="text-center font-title text-xs sm:text-base leading-snug text-on-surface-variant px-1 sm:px-2 min-h-[40px] sm:min-h-[48px]">
 Does the challenger have MORE or LESS?
 </p>
 <div id="error-message" role="alert" aria-atomic="true"
@@ -575,7 +575,7 @@ SUMMARY
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
                         Verified Premier League More or Less Stat Chains (Transfermarkt)
                     </h3>
-                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                    <div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">
                         <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
                             <thead class="border-b border-white/10">
                                 <tr>
@@ -737,7 +737,7 @@ SUMMARY
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Quick Facts · Premier League More or Less
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
                     <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                         <tbody class="divide-y divide-white/5">
                             <tr>
@@ -1252,10 +1252,10 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=99"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=99"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=99"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=99"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=101"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=101"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=101"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=101"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Verified senior club, international, and career count stats sourced from Transfermarkt \u0026 Wikidata CC0 (updated to June 2026).";
@@ -1275,7 +1275,7 @@ CLOSE
         
     </script>
 
-<script defer src="../../../games/footy-engine-kit.min.js?v=99"></script>
-<script defer src="../../../games/engines/more_or_less.min.js?v=99"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=101"></script>
+<script defer src="../../../games/engines/more_or_less.min.js?v=101"></script>
 </body>
 </html>

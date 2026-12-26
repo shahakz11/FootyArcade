@@ -52,18 +52,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=99"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=101"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=101"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2OSHKFRA.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=101"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=101"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -159,7 +159,7 @@ PUZZLE #1
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3 items-center relative">
-<div class="bg-background/80 border border-accent/30 rounded-xl p-2.5 sm:p-5 text-center flex items-center justify-center min-h-[48px] sm:min-h-[72px]">
+<div class="bg-background/80 border border-accent/30 rounded-xl p-2.5 sm:p-5 text-center flex items-center justify-center min-h-[68px] sm:min-h-[84px]">
 <div id="statement-a-display" class="font-headline text-base sm:text-xl text-white uppercase italic tracking-wide">
 ...
 </div>
@@ -169,7 +169,7 @@ PUZZLE #1
 &amp;
 </div>
 
-<div class="bg-background/80 border border-accent/30 rounded-xl p-2.5 sm:p-5 text-center flex items-center justify-center min-h-[48px] sm:min-h-[72px]">
+<div class="bg-background/80 border border-accent/30 rounded-xl p-2.5 sm:p-5 text-center flex items-center justify-center min-h-[68px] sm:min-h-[84px]">
 <div id="statement-b-display" class="font-headline text-base sm:text-xl text-white uppercase italic tracking-wide">
 ...
 </div>
@@ -241,6 +241,7 @@ Por favor selecciona un futbolista de la lista desplegable.
 </div>
 
 <div id="answers-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div class="fa-skeleton h-16"></div>
 </div>
 </section>
 
@@ -853,9 +854,9 @@ Ediciones por Liga · Esto y Aquello
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=99"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=99"></script>
-<script defer src="../../games/footy-permalink.min.js?v=99"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=101"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=101"></script>
+<script defer src="../../games/footy-permalink.min.js?v=101"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Bayern Munich", "statement_b": "Played for RB Leipzig", "statement_a_es": "Jugó en el Bayern Munich", "statement_b_es": "Jugó en el RB Leipzig", "total_answers": 4, "answer_names": ["Joshua Kimmich", "Dayot Upamecano", "Marcel Sabitzer", "Konrad Laimer"], "answer_details": [{"name": "Joshua Kimmich", "nationality": "Germany", "position": "Midfield", "market_value": 90000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 161056}, {"name": "Dayot Upamecano", "nationality": "France", "position": "Defender", "market_value": 70000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 344695}, {"name": "Marcel Sabitzer", "nationality": "Austria", "position": "Midfield", "market_value": 42000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 106987}, {"name": "Konrad Laimer", "nationality": "Austria", "position": "Defender", "market_value": 32000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 223967}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9887", "valid_player_ids": [161056, 344695, 106987, 223967]};
@@ -868,7 +869,7 @@ Ediciones por Liga · Esto y Aquello
         const DAY_OFFSET       = 3;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=99"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=99"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=101"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=101"></script>
 </body>
 </html>

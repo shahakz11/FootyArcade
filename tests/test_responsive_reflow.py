@@ -55,12 +55,12 @@ class TestResponsiveReflow(unittest.TestCase):
         self.assertIn("gap:", lives_match.group(1))
 
         # Requirement 2: .fa-leaderboard-table mobile reflow (WCAG Technique C32)
-        self.assertIn("table.fa-leaderboard-table", deferred_css)
-        self.assertIn("table-layout: fixed", deferred_css)
+        self.assertIn("table.fa-leaderboard-table", all_css)
+        self.assertIn("table-layout: fixed", all_css)
         self.assertIn("overflow-wrap: anywhere", all_css)
-        self.assertIn(".fa-leaderboard-table .redacted-box", deferred_css)
-        self.assertIn("max-width: 7rem", deferred_css)
-        self.assertIn(".fa-leaderboard-table button:focus-visible", deferred_css)
+        self.assertIn(".fa-leaderboard-table .redacted-box", all_css)
+        self.assertIn("max-width: 7rem", all_css)
+        self.assertIn(".fa-leaderboard-table button:focus-visible", all_css)
 
         # Requirement 4: .fa-game-header mobile reflow
         self.assertIn("header.fa-game-header", css)
@@ -310,9 +310,9 @@ class TestResponsiveReflow(unittest.TestCase):
             "es/games/player_chain.html",
         ):
             html = read_file(rel)
-            self.assertIn(
-                'class="fa-game-header-title flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"',
+            self.assertRegex(
                 html,
+                r'class="[^"]*\bfa-game-header-title\b[^"]*\bflex\s+flex-wrap\s+sm:flex-nowrap\s+items-center\s+justify-between\s+gap-2\b[^"]*"',
                 f"{rel} missing responsive .fa-game-header-title wrapper on intro header",
             )
             self.assertIn(

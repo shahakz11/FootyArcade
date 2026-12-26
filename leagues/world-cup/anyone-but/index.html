@@ -52,31 +52,31 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=99"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=101"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=101"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2OSHKFRA.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=99",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=2efedb55d67b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=101",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=2efedb55d67b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
-            --fa-accent-rgb: 255, 102, 153;
-            --fa-accent-glow: rgba(255, 102, 153, 0.25);
+            --fa-accent-rgb: 255, 148, 184;
+            --fa-accent-glow: rgba(255, 148, 184, 0.25);
             --fa-text-glow-blur: 20px;
-            --fa-text-glow-color: rgba(255, 102, 153, 0.45);
+            --fa-text-glow-color: rgba(255, 148, 184, 0.45);
         }
 
         .excluded-card-glow {
-            box-shadow: 0 0 30px rgba(255, 102, 153, 0.2), inset 0 0 15px rgba(255, 102, 153, 0.08);
-            border-color: rgba(255, 102, 153, 0.5) !important;
+            box-shadow: 0 0 30px rgba(255, 148, 184, 0.2), inset 0 0 15px rgba(255, 148, 184, 0.08);
+            border-color: rgba(255, 148, 184, 0.5) !important;
         }
 
         .slot-solved {
@@ -330,7 +330,7 @@ Name players who satisfy the 3 criteria tables below. You can guess <strong clas
 </p>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-xl mx-auto">
 <div class="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
@@ -398,7 +398,8 @@ GUESS
 <div id="wrong-guesses-container" class="flex flex-wrap gap-1.5"></div>
 </section>
 
-<section id="tables-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+<section id="tables-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 min-h-[530px]">
+<div class="fa-skeleton h-80"></div>
 </section>
 
 <section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Game Guide and More Challenges">
@@ -423,7 +424,7 @@ GUESS
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
                         Verified World Cup Anyone But Exclusion Prompts (Transfermarkt)
                     </h3>
-                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                    <div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">
                         <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
                             <thead class="border-b border-white/10">
                                 <tr>
@@ -585,7 +586,7 @@ GUESS
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Quick Facts · World Cup Anyone But
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
                     <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                         <tbody class="divide-y divide-white/5">
                             <tr>
@@ -1097,10 +1098,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=99"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=99"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=99"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=99"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=101"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=101"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=101"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=101"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
@@ -1110,7 +1111,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=99"></script>
-<script defer src="../../../games/engines/anyone_but.min.js?v=99"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=101"></script>
+<script defer src="../../../games/engines/anyone_but.min.js?v=101"></script>
 </body>
 </html>

@@ -3,26 +3,18 @@
 :root {
   --fa-surface-hover-bg: #f8fafc;
   --fa-surface-subtle-hover-bg: rgba(15, 23, 42, 0.09);
-  --fa-strip-bg: #ffffff;
-  --fa-strip-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.1);
   --fa-badge-new-bg: #e0f2fe;
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
-  --fa-cta-pill-bg: rgba(0, 0, 0, 0.22);
-  --fa-cta-shadow: 0 4px 14px rgba(5, 150, 105, 0.18);
   --fa-toast-info-color: #92400e;
   --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
 :root[data-theme=dark] {
   --fa-surface-hover-bg: #334155;
   --fa-surface-subtle-hover-bg: rgba(148, 163, 184, 0.14);
-  --fa-strip-bg: #1e293b;
-  --fa-strip-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
   --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
   --fa-badge-new-border: rgba(56, 189, 248, 0.4);
   --fa-badge-new-text: #38bdf8;
-  --fa-cta-pill-bg: rgba(2, 6, 23, 0.2);
-  --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
   --fa-toast-info-color: #ffd700;
   --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
 }
@@ -286,73 +278,6 @@
     display: none;
   }
 }
-.fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-@media (max-width: 400px) {
-  table.fa-leaderboard-table {
-    table-layout: fixed;
-    width: 100%;
-  }
-  .fa-leaderboard-table thead th {
-    font-size: 0.625rem;
-    letter-spacing: 0.03em;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-  .fa-leaderboard-table th:first-child,
-  .fa-leaderboard-table td:first-child {
-    width: 28px;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-  .fa-leaderboard-table th:nth-child(2),
-  .fa-leaderboard-table td:nth-child(2) {
-    padding-left: 6px;
-    padding-right: 6px;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .fa-leaderboard-table th.text-right,
-  .fa-leaderboard-table td.text-right {
-    width: 60px;
-    padding-left: 4px;
-    padding-right: 4px;
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
-  }
-  .fa-leaderboard-table th:last-child,
-  .fa-leaderboard-table td:last-child {
-    width: 104px;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-  .fa-leaderboard-table .fa-outcome-badge {
-    padding: 2px 5px;
-    gap: 2.5px;
-    font-size: 0.55rem;
-    letter-spacing: 0.03em;
-  }
-  .fa-leaderboard-table .fa-outcome-badge__icon {
-    font-size: 11px !important;
-  }
-  .fa-leaderboard-table .redacted-box {
-    width: 100%;
-    max-width: 7rem;
-  }
-  .fa-leaderboard-table td:last-child > div {
-    gap: 6px;
-  }
-  .fa-leaderboard-table td:last-child button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
 @media (max-width: 380px) {
   .grid.grid-cols-2 > a.inline-flex {
     min-width: 0;
@@ -363,17 +288,6 @@
   .grid.grid-cols-2 > a.inline-flex > span:first-child {
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-}
-@media (max-width: 640px), (pointer: coarse) {
-  #hint-pos-btn,
-  #skip-step-btn,
-  #skip-clue-btn,
-  .reveal-matches-btn {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-    box-sizing: border-box;
   }
 }
 .fa-faq-item[open] {

@@ -1486,7 +1486,7 @@
 }
 
 .fa-trophy-card.is-locked {
-  opacity: 0.82;
+  border-style: dashed;
   border-color: var(--fa-border-subtle);
 }
 
@@ -1525,6 +1525,7 @@
   background: var(--fa-surface-subtle-hover-bg);
   border-color: var(--fa-border-default);
   color: var(--fa-text-muted);
+  opacity: 0.72;
 }
 
 .fa-trophy-copy {
@@ -1540,7 +1541,7 @@
 }
 
 .fa-trophy-card.is-locked .fa-trophy-title {
-  color: var(--fa-text-muted);
+  color: var(--fa-text-secondary);
 }
 
 .fa-trophy-sub {

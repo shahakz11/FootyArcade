@@ -52,20 +52,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=99"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=101"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=101"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2OSHKFRA.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=101"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=101"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=99",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=042c392db954",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/champions-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=101",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=042c392db954",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -305,7 +305,7 @@
 
 <main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-2 sm:space-y-4">
 
-<section class="fa-game-header-title flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+<section class="fa-game-header-title fa-title-stepper-row flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
 <div class="text-left">
 <h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none"><span>CHAMPIONS LEAGUE</span> <span class="fa-h1-mod">· Player Chain</span></h1>
 <p class="sr-only sm:not-sr-only text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Daily Football &amp; Soccer Wordle Career Chain</p>
@@ -394,7 +394,7 @@ Step: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">
 STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:
 </label>
-<div id="current-clubs-tags" class="flex flex-wrap gap-1.5 py-1">
+<div id="current-clubs-tags" class="flex flex-wrap gap-1.5 py-1 min-h-[34px]">
 </div>
 </div>
 <div class="flex gap-2">
@@ -430,10 +430,11 @@ Please pick a footballer from the dropdown.
 <span class="text-[11px] font-mono text-on-surface-variant">No Repeat Guesses</span>
 </div>
 
-<div id="chain-steps-container" class="space-y-2.5 relative timeline-line">
+<div id="chain-steps-container" class="space-y-2.5 relative timeline-line min-h-[260px]">
+<div class="fa-skeleton h-20"></div>
 </div>
 
-<div id="game-note-bar" class="hidden pt-1">
+<div id="game-note-bar" class="fa-note-pending pt-1">
 <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
@@ -519,7 +520,7 @@ Roberto Baggio
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
                         Verified Champions League Player Chain Career Paths (Transfermarkt)
                     </h3>
-                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                    <div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">
                         <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
                             <thead class="border-b border-white/10">
                                 <tr>
@@ -695,7 +696,7 @@ Roberto Baggio
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Quick Facts · Champions League Player Chain
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
                     <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                         <tbody class="divide-y divide-white/5">
                             <tr>
@@ -1218,10 +1219,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=99"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=99"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=99"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=99"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=101"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=101"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=101"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=101"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer and career data updated to June 2026.";
@@ -1240,7 +1241,7 @@ CLOSE
         
         
     </script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=99"></script>
-<script defer src="../../../games/engines/player_chain.min.js?v=99"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=101"></script>
+<script defer src="../../../games/engines/player_chain.min.js?v=101"></script>
 </body>
 </html>

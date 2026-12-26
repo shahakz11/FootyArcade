@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=99"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=101"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=101"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2OSHKFRA.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=101"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=99" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=101" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=99"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=101"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -125,7 +125,7 @@ Completa la tabla de fichajes para el club o nacionalidad indicada. Usa el busca
 </p>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-2xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-2xl mx-auto">
 <div class="flex items-center justify-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
 <span class="material-symbols-outlined text-accent shrink-0" style="font-size:16px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
@@ -181,7 +181,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </section>
 
 <section class="relative z-10">
-<div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
+<div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl min-h-[720px]">
 <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse fa-leaderboard-table">
 <thead>
 <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
@@ -194,6 +194,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </tr>
 </thead>
 <tbody id="table-body" class="divide-y divide-white/5">
+<tr><td colspan="6" class="p-3"><div class="fa-skeleton h-12"></div></td></tr>
 </tbody>
 </table>
 </div>
@@ -777,11 +778,11 @@ Ediciones por Liga · Top Fichajes
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=99"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=99"></script>
-<script defer src="../../games/footy-permalink.min.js?v=99"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=99"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=99"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=101"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=101"></script>
+<script defer src="../../games/footy-permalink.min.js?v=101"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=101"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=101"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Newcastle United", "transfers": [{"player_id": 349066, "player_name": "Alexander Isak", "nationality": "Sweden", "from_club_name": "Real Sociedad", "to_club_name": "Newcastle United", "transfer_fee": "77500000.0", "transfer_date": "2022-08-26"}, {"player_id": 455661, "player_name": "Nick Woltemade", "nationality": "Germany", "from_club_name": "Stuttgart", "to_club_name": "Newcastle United", "transfer_fee": "75000000.0", "transfer_date": "2025-08-30"}, {"player_id": 583189, "player_name": "Anthony Elanga", "nationality": "Sweden", "from_club_name": "Nottingham Forest", "to_club_name": "Newcastle United", "transfer_fee": "61400000.0", "transfer_date": "2025-07-11"}, {"player_id": 397033, "player_name": "Sandro Tonali", "nationality": "Italy", "from_club_name": "AC Milan", "to_club_name": "Newcastle United", "transfer_fee": "60800000.0", "transfer_date": "2023-07-03"}, {"player_id": 388165, "player_name": "Yoane Wissa", "nationality": "DR Congo", "from_club_name": "Brentford", "to_club_name": "Newcastle United", "transfer_fee": "57700000.0", "transfer_date": "2025-09-01"}, {"player_id": 503733, "player_name": "Anthony Gordon", "nationality": "England", "from_club_name": "Everton", "to_club_name": "Newcastle United", "transfer_fee": "45600000.0", "transfer_date": "2023-01-29"}, {"player_id": 503749, "player_name": "Jacob Ramsey", "nationality": "England", "from_club_name": "Aston Villa", "to_club_name": "Newcastle United", "transfer_fee": "45150000.0", "transfer_date": "2025-08-17"}, {"player_id": 398065, "player_name": "Harvey Barnes", "nationality": "England", "from_club_name": "Leicester City", "to_club_name": "Newcastle United", "transfer_fee": "44000000.0", "transfer_date": "2023-07-23"}, {"player_id": 333241, "player_name": "Joelinton", "nationality": "Brazil", "from_club_name": "Hoffenheim", "to_club_name": "Newcastle United", "transfer_fee": "43500000.0", "transfer_date": "2019-07-23"}, {"player_id": 520624, "player_name": "Bruno Guimarães", "nationality": "Brazil", "from_club_name": "Lyon", "to_club_name": "Newcastle United", "transfer_fee": "42100000.0", "transfer_date": "2022-01-30"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -793,6 +794,6 @@ Ediciones por Liga · Top Fichajes
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=99"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=101"></script>
 </body>
 </html>
