@@ -131,16 +131,12 @@ async function handleCacheDailyPack(data, event) {
       const results = await Promise.allSettled(
         batch.map(async (urlObj) => {
           const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
-          const isImmutableChunk =
-            urlObj.pathname.includes('/games/chunks/') && urlObj.pathname.endsWith('.js');
           const cacheKey = isHtml
             ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
             : urlObj.href;
-          if (!isHtml && (urlObj.searchParams.has('v') || isImmutableChunk)) {
-            const existing = await cache.match(cacheKey);
-            if (existing && existing.status === 200) {
-              return true;
-            }
+          const existing = await cache.match(cacheKey);
+          if (existing && existing.status === 200) {
+            return true;
           }
           const response = await fetch(urlObj.href);
           if (!response || response.status !== 200) {
