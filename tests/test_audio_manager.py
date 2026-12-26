@@ -223,5 +223,145 @@ class TestAudioManagerFiltering(unittest.TestCase):
             self.assertTrue(called, f"{rel_path} must call select_audio_track")
 
 
+class TestAudioManagerQuotaAndSourceAlternation(unittest.TestCase):
+    def test_enforces_default_procedural_quota_and_alternates_with_higher_curated_counts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(audio_dir, exist_ok=True)
+            os.makedirs(priv_dir, exist_ok=True)
+
+            curated_names = [f"curated_anthem_{i}.wav" for i in range(4)]
+            procedural_names = [f"procedural_beat_{i}.wav" for i in range(8)]
+            for name in curated_names + procedural_names:
+                _write_wav(os.path.join(audio_dir, name), duration_sec=6.0)
+
+            history_file = os.path.join(priv_dir, "audio_history.json")
+            # Mirror live state: curated tracks have count=4 from a prior day while
+            # newly added procedural tracks start at count=0.
+            history = {
+                name: {"count": 4, "last_used": f"2026-01-01T0{i}:00:00+00:00"}
+                for i, name in enumerate(curated_names)
+            }
+            with open(history_file, "w", encoding="utf-8") as f:
+                json.dump(history, f)
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                patch.object(audio_manager, "HISTORY_FILE", history_file),
+            ):
+                picks = [
+                    os.path.basename(audio_manager.select_audio_track(game_id=f"slot_{i}"))
+                    for i in range(10)
+                ]
+
+            self.assertEqual(len(set(picks)), 10, f"Expected zero same-day repeats, got: {picks}")
+            sources = [audio_manager.classify_audio_source(name) for name in picks]
+            proc_count = sum(1 for src in sources if src == "procedural")
+            curated_count = sum(1 for src in sources if src == "curated")
+
+            self.assertEqual(curated_count, 4, f"All 4 curated tracks should be used: {picks}")
+            self.assertLessEqual(
+                proc_count / len(picks),
+                audio_manager.DEFAULT_PROCEDURAL_AUDIO_QUOTA,
+                f"Procedural share {proc_count}/{len(picks)} exceeded quota: {picks}",
+            )
+            # While both sources remain available (first 8 slots), consecutive picks alternate.
+            for idx in range(1, 8):
+                self.assertNotEqual(
+                    sources[idx],
+                    sources[idx - 1],
+                    f"Expected source alternation at slot {idx}: {sources}",
+                )
+
+    def test_custom_procedural_quota_holds_when_curated_counts_are_higher(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(audio_dir, exist_ok=True)
+            os.makedirs(priv_dir, exist_ok=True)
+
+            curated_names = [f"curated_anthem_{i}.wav" for i in range(6)]
+            procedural_names = [f"procedural_beat_{i}.wav" for i in range(6)]
+            for name in curated_names + procedural_names:
+                _write_wav(os.path.join(audio_dir, name), duration_sec=6.0)
+
+            history_file = os.path.join(priv_dir, "audio_history.json")
+            history = {
+                name: {"count": 5, "last_used": f"2026-01-01T0{i}:00:00+00:00"}
+                for i, name in enumerate(curated_names)
+            }
+            with open(history_file, "w", encoding="utf-8") as f:
+                json.dump(history, f)
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                patch.object(audio_manager, "HISTORY_FILE", history_file),
+            ):
+                picks = [
+                    os.path.basename(
+                        audio_manager.select_audio_track(
+                            game_id=f"slot_{i}", max_procedural_quota=0.35
+                        )
+                    )
+                    for i in range(6)
+                ]
+
+            self.assertEqual(len(set(picks)), 6, f"Expected zero same-day repeats, got: {picks}")
+            proc_count = sum(
+                1 for name in picks if audio_manager.classify_audio_source(name) == "procedural"
+            )
+            self.assertLessEqual(
+                proc_count / len(picks),
+                0.35,
+                f"Procedural share {proc_count}/{len(picks)} exceeded 0.35 quota: {picks}",
+            )
+
+    def test_falls_back_to_unused_procedural_when_curated_excluded(self):
+        import datetime
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(audio_dir, exist_ok=True)
+            os.makedirs(priv_dir, exist_ok=True)
+
+            curated_paths = []
+            for i in range(2):
+                p = os.path.join(audio_dir, f"curated_anthem_{i}.wav")
+                _write_wav(p, duration_sec=6.0)
+                curated_paths.append(p)
+            for i in range(3):
+                _write_wav(os.path.join(audio_dir, f"procedural_beat_{i}.wav"), duration_sec=6.0)
+
+            today_iso = datetime.datetime.now(datetime.UTC).isoformat()
+            history_file = os.path.join(priv_dir, "audio_history.json")
+            with open(history_file, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "procedural_beat_0.wav": {"count": 1, "last_used": today_iso},
+                        "curated_anthem_0.wav": {"count": 4, "last_used": "2026-01-01T00:00:00Z"},
+                        "curated_anthem_1.wav": {"count": 4, "last_used": "2026-01-01T01:00:00Z"},
+                    },
+                    f,
+                )
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                patch.object(audio_manager, "HISTORY_FILE", history_file),
+            ):
+                picked = audio_manager.select_audio_track(
+                    exclude_paths=curated_paths, game_id="slot_fallback"
+                )
+
+            self.assertIn(
+                os.path.basename(picked),
+                {"procedural_beat_1.wav", "procedural_beat_2.wav"},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -24,8 +24,8 @@ const PRECACHE_ASSETS = [
   './games/footy-shell.min.js?v=78',
   './games/footy-ui.min.js?v=78',
   './games/chunks/chunk-6L6E4HE2.js',
-  './games/chunks/chunk-CTCX6IEK.js',
-  './games/chunks/chunk-KPO2KKGQ.js',
+  './games/chunks/chunk-CMHMFDHO.js',
+  './games/chunks/chunk-SUC7FFMU.js',
   './games/footy-lobby.min.js?v=78',
   './games/footy-sfx.min.js?v=78',
 ];
