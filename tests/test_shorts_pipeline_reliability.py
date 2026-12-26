@@ -33,9 +33,12 @@ from audio_sfx import build_audio_track
 from render_this_and_that_final_video import DEFAULT_SOUND_EVENTS, select_puzzle_row
 from scripts.upload_daily_shorts import (
     DEFAULT_PEAK_SLOTS,
+    TIKTOK_INBOX_FULL_STATUS,
     classify_failure_status,
+    classify_warning_status,
     compute_scheduled_slots,
     has_pipeline_failures,
+    has_pipeline_warnings,
     main as upload_main,
     write_step_summary,
 )
@@ -345,6 +348,62 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
             self.assertEqual(payload["platforms"]["instagram"]["status"], "skipped")
             self.assertEqual(payload["platforms"]["tiktok"]["status"], "completed")
 
+    def test_main_exits_0_and_writes_degraded_summary_and_outcome_on_tiktok_inbox_full(self):
+        degraded_results = [
+            {
+                "game": "Career Flight",
+                "yt_status": "Live Now",
+                "yt_url": "https://youtube.com/shorts/abc123",
+                "ig_status": "Live Now",
+                "ig_url": "https://instagram.com/reel/xyz789",
+                "tt_status": TIKTOK_INBOX_FULL_STATUS,
+                "tt_url": "TikTok Creator Inbox is full (spam_risk_too_many_pending_share)",
+            }
+        ]
+        self.assertFalse(has_pipeline_failures(degraded_results))
+        self.assertTrue(has_pipeline_warnings(degraded_results))
+        self.assertEqual(classify_failure_status(TIKTOK_INBOX_FULL_STATUS), "")
+        self.assertEqual(classify_warning_status(TIKTOK_INBOX_FULL_STATUS), "tiktok_inbox_full")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            outcome_path = os.path.join(tmpdir, "publisher_outcome.json")
+            summary_path = os.path.join(tmpdir, "step_summary.md")
+            with (
+                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary_path}, clear=False),
+                patch(
+                    "sys.argv",
+                    [
+                        "upload_daily_shorts.py",
+                        "--mode",
+                        "career_flight",
+                        "--outcome-json",
+                        outcome_path,
+                    ],
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.process_all_games",
+                    new=AsyncMock(return_value=degraded_results),
+                ),
+            ):
+                result = upload_main()
+
+            self.assertEqual(result, degraded_results)
+            with open(outcome_path, encoding="utf-8") as f:
+                payload = json.load(f)
+            self.assertFalse(payload["has_failures"])
+            self.assertTrue(payload["has_warnings"])
+            self.assertEqual(payload["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(payload["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(payload["platforms"]["tiktok"]["status"], "skipped")
+            self.assertEqual(payload["platforms"]["tiktok"]["raw_status"], TIKTOK_INBOX_FULL_STATUS)
+            self.assertEqual(payload["platforms"]["tiktok"]["reason"], "tiktok_inbox_full")
+
+            with open(summary_path, encoding="utf-8") as f:
+                summary_text = f.read()
+            self.assertIn("Daily Publisher Warnings (Degraded Run)", summary_text)
+            self.assertIn("`tiktok_inbox_full`", summary_text)
+            self.assertIn(TIKTOK_INBOX_FULL_STATUS, summary_text)
+
 
 class TestThisAndThatWrappingAndAudio(unittest.TestCase):
     """Verifies day-361 modulo wrapping, invalid day guards, and countdown SFX cues."""
@@ -438,10 +497,9 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
             if next_step_idx != -1
             else self.workflow_text[idx:]
         )
-        self.assertIn(
-            "if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
-            step_block,
-        )
+        self.assertIn("steps.resolve-slot.outputs.dry_run != 'true'", step_block)
+        self.assertIn("steps.slot-guard.outputs.skip != 'true'", step_block)
+        self.assertIn("steps.record-slot.outputs.instagram_succeeded == 'true'", step_block)
         self.assertIn("scripts/auto_reply_comments.py", step_block)
 
     def test_publisher_step_exports_ci_diagnostics_dir_and_timeout_headroom(self):

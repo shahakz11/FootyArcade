@@ -545,6 +545,110 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
             if real_exists(fake_video):
                 os.remove(fake_video)
 
+    @patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None)
+    @patch("scripts.upload_daily_shorts.mark_tt_as_posted")
+    @patch("scripts.upload_daily_shorts.upload_tiktok_now")
+    @patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, ""))
+    @patch(
+        "scripts.upload_daily_shorts.check_tt_connection",
+        return_value={"username": "playmaker.best", "open_id": "oid_1"},
+    )
+    @patch(
+        "render_played_with_short.generate_social_copy",
+        return_value={
+            "youtube_title": "WHO AM I? #1 #Shorts",
+            "caption": "WHO AM I? #1 playmaker.best",
+            "hashtags": ["#football"],
+        },
+    )
+    @patch(
+        "render_played_with_short.load_played_with_puzzle",
+        return_value={"mystery_player": "Test Player", "game_day": 1},
+    )
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_tiktok_inbox_full_records_non_fatal_warning_while_genuine_error_fails(
+        self,
+        mock_render,
+        _mock_load_puzzle,
+        _mock_social_copy,
+        _mock_tt_conn,
+        _mock_tt_dedupe,
+        mock_upload_tt,
+        mock_mark_tt,
+        _mock_broll,
+    ):
+        import io
+        from contextlib import redirect_stdout
+
+        from scripts.tiktok_uploader import TikTokInboxFullError
+        from scripts.upload_daily_shorts import (
+            TIKTOK_INBOX_FULL_STATUS,
+            has_pipeline_failures,
+            has_pipeline_warnings,
+        )
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tt_inbox_full.mp4")
+        mock_render.return_value = fake_video
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video content")
+
+        real_exists = os.path.exists
+        try:
+            # 1. TikTokInboxFullError -> non-fatal warning status + CI ::warning:: annotation
+            mock_upload_tt.side_effect = TikTokInboxFullError(http_status=400, log_id="log_123")
+            buf = io.StringIO()
+            with (
+                patch.dict(os.environ, {"CI": "true", "GITHUB_ACTIONS": "true"}, clear=False),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+                redirect_stdout(buf),
+            ):
+                results = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["tt_status"], TIKTOK_INBOX_FULL_STATUS)
+            self.assertFalse(has_pipeline_failures(results))
+            self.assertTrue(has_pipeline_warnings(results))
+            self.assertIn("::warning title=TikTok Creator Inbox Full::", buf.getvalue())
+            mock_mark_tt.assert_not_called()
+
+            # 2. Genuine TikTok RuntimeError -> fatal Upload Error
+            mock_upload_tt.side_effect = RuntimeError("TikTok inbox init HTTP 500: internal_error")
+            with patch(
+                "os.path.exists",
+                side_effect=lambda p: (
+                    True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                ),
+            ):
+                results_err = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(results_err[0]["tt_status"], "Upload Error")
+            self.assertTrue(has_pipeline_failures(results_err))
+            self.assertFalse(has_pipeline_warnings(results_err))
+            mock_mark_tt.assert_not_called()
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
 
 class TestFailClosedAuthChecks(unittest.IsolatedAsyncioTestCase):
     """Verifies fail-closed credential checks for YouTube, Instagram, and TikTok."""
