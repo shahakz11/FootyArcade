@@ -2058,6 +2058,7 @@ vm.createContext(sandbox);
         preload_re = re.compile(
             r'<link\s+rel="modulepreload"\s+href="([^"]*games/chunks/([^"]+\.js))"\s*/?>'
         )
+        ui_preload_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
         for path in game_pages:
             with open(path, encoding="utf-8") as f:
                 html = f.read()
@@ -2078,7 +2079,9 @@ vm.createContext(sandbox);
             self.assertGreater(head_end, 0, f"{rel} missing </head>")
             head_html = html[:head_end]
             found_preload_hrefs = [m.group(1) for m in preload_re.finditer(head_html)]
-            expected_preload_hrefs = [f"{expected_prefix}games/chunks/{c}" for c in static_chunks]
+            expected_preload_hrefs = [
+                f"{expected_prefix}games/chunks/{c}" for c in ui_preload_chunks
+            ]
             self.assertEqual(
                 found_preload_hrefs,
                 expected_preload_hrefs,
