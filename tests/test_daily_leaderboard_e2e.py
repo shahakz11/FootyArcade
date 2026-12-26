@@ -1446,6 +1446,194 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         self.assertIsNone(pg_input.get_attribute("aria-describedby"))
         self.assert_no_page_errors(guard2, context="post-game nickname aria-invalid")
 
+    def test_private_league_sharing_invites_clipboard_error_and_png_en_and_es(self) -> None:
+        """Private league lobby card, modal invite bar, footer share, clipboard failure, Global revert, and PNG work in EN & ES."""
+        cases = [
+            {
+                "route": "/",
+                "expected_url_prefix": "/?league=K7P9M2",
+                "copy_error": "Could not copy right now",
+                "copied_code": "Invite code copied!",
+                "share_invite_label": "Share Invite",
+                "png_eyebrow": "PRIVATE LEAGUE · DAILY",
+            },
+            {
+                "route": "/es/",
+                "expected_url_prefix": "/es/?league=K7P9M2",
+                "copy_error": "No se pudo copiar ahora mismo",
+                "copied_code": "¡Código copiado!",
+                "share_invite_label": "Compartir Invitación",
+                "png_eyebrow": "LIGA PRIVADA · DIARIA",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(route=case["route"]):
+                backend = _MockLeaderboardBackend()
+                private_entries = [
+                    {
+                        "rank": 1,
+                        "nickname": "Alice",
+                        "gamesCompleted": 4,
+                        "totalPoints": 360,
+                        "isMe": True,
+                    },
+                    {
+                        "rank": 2,
+                        "nickname": "Mateo",
+                        "gamesCompleted": 3,
+                        "totalPoints": 290,
+                        "isMe": False,
+                    },
+                    {
+                        "rank": 3,
+                        "nickname": "Priya",
+                        "gamesCompleted": 3,
+                        "totalPoints": 245,
+                        "isMe": False,
+                    },
+                ]
+                private_me = {
+                    "rank": 1,
+                    "nickname": "Alice",
+                    "gamesCompleted": 4,
+                    "totalPoints": 360,
+                }
+                backend.add_league(
+                    "K7P9M2",
+                    "Sunday 5-a-Side",
+                    member_count=6,
+                    daily_entries=private_entries,
+                    weekly_entries=private_entries,
+                    me_daily=private_me,
+                    me_weekly=private_me,
+                )
+                extra_init = """
+localStorage.setItem('fa_daily_lb_nickname', 'Alice');
+localStorage.setItem(
+  'fa_private_leagues_v1',
+  JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-20T00:00:00Z' }])
+);
+localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+window.__TEST_CLIPBOARD_WRITES = [];
+window.__TEST_CLIPBOARD_FAIL = false;
+window.__TEST_OPENED_URLS = [];
+window.open = (u) => { window.__TEST_OPENED_URLS.push(String(u)); return null; };
+Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+Object.defineProperty(navigator, 'clipboard', {
+  configurable: true,
+  value: {
+    writeText: async (txt) => {
+      if (window.__TEST_CLIPBOARD_FAIL) throw new Error('Clipboard denied');
+      window.__TEST_CLIPBOARD_WRITES.push(String(txt));
+    },
+  },
+});
+"""
+                page, guard = self._open_page_with_backend(
+                    backend,
+                    viewport={"width": 390, "height": 844},
+                    extra_init_script=extra_init,
+                )
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # Lobby card in private scope shares private league rank & UTM URL
+                page.locator('#fa-lb-personal-bar [data-lb-action="share-text"]').click()
+                page.wait_for_function(
+                    "() => window.__TEST_CLIPBOARD_WRITES.length >= 1", timeout=5000
+                )
+                first_share = page.evaluate("() => window.__TEST_CLIPBOARD_WRITES[0]")
+                self.assertIn("Sunday 5-a-Side", first_share)
+                self.assertIn("K7P9M2", first_share)
+                self.assertIn(case["expected_url_prefix"], first_share)
+                self.assertIn("utm_campaign=private_league_daily", first_share)
+
+                # Open full modal -> verify expanded invite bar & footer share buttons
+                page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
+                invite_bar = page.locator("#fa-lb-invite-bar")
+                invite_bar.wait_for(state="visible", timeout=5000)
+                self.assertEqual(invite_bar.locator('[data-lb-action="copy-code"]').count(), 1)
+                self.assertEqual(invite_bar.locator('[data-lb-action="invite-wa"]').count(), 1)
+                self.assertEqual(invite_bar.locator('[data-lb-action="invite-share"]').count(), 1)
+                self.assertEqual(
+                    invite_bar.locator('[data-lb-action="copy-invite-link"]').count(), 1
+                )
+                self.assertEqual(
+                    invite_bar.locator('[data-lb-action="prompt-leave-league"]').count(), 1
+                )
+                self.assertIn(case["share_invite_label"], invite_bar.inner_text())
+
+                footer = page.locator("#fa-lb-modal-footer")
+                footer.wait_for(state="visible", timeout=5000)
+                self.assertEqual(footer.locator('[data-lb-action="share-text"]').count(), 1)
+                self.assertEqual(footer.locator('[data-lb-action="share-wa"]').count(), 1)
+                self.assertEqual(footer.locator('[data-lb-action="share-png"]').count(), 1)
+
+                # WhatsApp invite emits ?league=K7P9M2 with private_league_invite UTM
+                invite_bar.locator('[data-lb-action="invite-wa"]').click()
+                wa_url = page.evaluate("() => window.__TEST_OPENED_URLS[0] || ''")
+                self.assertTrue(wa_url.startswith("https://wa.me/?text="))
+                self.assertIn("K7P9M2", wa_url)
+                self.assertIn("private_league_invite", wa_url)
+
+                # Simulate clipboard failure on copy-code -> localized error feedback
+                page.evaluate(
+                    "() => { window.__TEST_CLIPBOARD_FAIL = true; document.execCommand = () => false; }"
+                )
+                invite_bar.locator('[data-lb-action="copy-code"]').click()
+                fb = invite_bar.locator(".fa-lb-invite-feedback")
+                fb.wait_for(state="visible", timeout=5000)
+                self.assertIn(case["copy_error"], fb.inner_text())
+                self.assertNotIn(case["copied_code"], fb.inner_text())
+
+                # Switch back to Global tab -> share reverts to Global Leaderboard URL
+                page.evaluate(
+                    "() => { window.__TEST_CLIPBOARD_FAIL = false; window.__TEST_CLIPBOARD_WRITES = []; }"
+                )
+                modal.locator('[data-lb-scope="global"]').click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-lb-invite-bar')?.classList.contains('hidden')",
+                    timeout=5000,
+                )
+                footer.locator('[data-lb-action="share-text"]').click()
+                page.wait_for_function(
+                    "() => window.__TEST_CLIPBOARD_WRITES.length >= 1", timeout=5000
+                )
+                global_share = page.evaluate("() => window.__TEST_CLIPBOARD_WRITES[0]")
+                self.assertNotIn("league=K7P9M2", global_share)
+                self.assertIn("utm_campaign=global_leaderboard_daily", global_share)
+
+                # Verify 1080x1080 Private League PNG canvas renders populated standings
+                png_info = page.evaluate(
+                    """async (lang) => {
+                        const mod = await import('/games/footy-scorecard-image.min.js');
+                        const canvas = mod.renderGlobalLeaderboardScorecardCanvas({
+                            period: 'daily',
+                            utcDate: '2026-12-26',
+                            maxGames: 12,
+                            totalPlayers: 6,
+                            lang,
+                            league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+                            entries: [
+                                { rank: 1, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360, isMe: true },
+                                { rank: 2, nickname: 'Mateo', gamesCompleted: 3, totalPoints: 290, isMe: false },
+                            ],
+                            me: { rank: 1, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360 },
+                        });
+                        return { width: canvas.width, height: canvas.height, dataUrlLen: canvas.toDataURL('image/png').length };
+                    }""",
+                    "es" if case["route"] == "/es/" else "en",
+                )
+                self.assertEqual(png_info["width"], 1080)
+                self.assertEqual(png_info["height"], 1080)
+                self.assertGreater(png_info["dataUrlLen"], 5000)
+
+                self.assert_no_page_errors(guard, context=f"private league sharing {case['route']}")
+
     def test_private_league_create_and_invite_code_join_flows(self) -> None:
         """Creating a league and joining another via 6-char invite code persist state and render standings."""
         backend = _MockLeaderboardBackend()
