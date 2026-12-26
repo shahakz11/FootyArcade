@@ -13,6 +13,52 @@ export const _once = (fn) => {
     }));
 };
 
+export function bootLazyModules(tasks, target = typeof window !== 'undefined' ? window : null) {
+  const pending = new Set(tasks.map(([load, init]) => ({ load, init, active: false })));
+  let bound = false;
+
+  const cleanup = () => {
+    if (bound && pending.size === 0) {
+      bound = false;
+      target?.removeEventListener?.('online', run);
+    }
+  };
+
+  const run = () => {
+    for (const task of pending) {
+      if (task.active) continue;
+      task.active = true;
+      Promise.resolve()
+        .then(task.load)
+        .then(
+          (mod) => {
+            task.active = false;
+            if (!pending.has(task)) return;
+            pending.delete(task);
+            cleanup();
+            task.init(mod);
+          },
+          () => {
+            task.active = false;
+            if (!bound && pending.size > 0 && target?.addEventListener) {
+              bound = true;
+              target.addEventListener('online', run);
+            }
+          }
+        );
+    }
+  };
+
+  run();
+  return {
+    retry: run,
+    cancel: () => {
+      pending.clear();
+      cleanup();
+    },
+  };
+}
+
 // ── Global Configuration ──────────────────────────────────
 export const FEEDBACK_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
