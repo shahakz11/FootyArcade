@@ -997,6 +997,86 @@ function runTests() {
     );
   }
 
+  // 7b. ingestVerifiedProspects honors explicit categoryKey and falls back to creator for itunes_podcasts
+  {
+    const headers = [
+      'Status',
+      'Target Company',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [headers]);
+    const esSheet = createMockSheet('Outreach - Spanish', [headers]);
+    const { sandbox: catSandbox } = loadGasOutreach({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+    });
+
+    const catResult = catSandbox.ingestVerifiedProspects([
+      {
+        domain: 'careerwego.com',
+        company: 'Career We Go',
+        email: 'hello@careerwego.com',
+        mxVerified: true,
+        relevanceScore: 6,
+        isSpanish: false,
+        source: 'discovery',
+        categoryKey: 'creator',
+      },
+      {
+        domain: 'careerwego-legacy.com',
+        company: 'Career We Go Legacy',
+        email: 'team@careerwego-legacy.com',
+        mxVerified: true,
+        relevanceScore: 6,
+        isSpanish: false,
+        source: 'itunes_podcasts',
+      },
+      {
+        domain: 'explicit-editorial.com',
+        company: 'Explicit Editorial',
+        email: 'desk@explicit-editorial.com',
+        mxVerified: true,
+        relevanceScore: 6,
+        isSpanish: false,
+        source: 'itunes_podcasts',
+        categoryKey: 'editorial',
+      },
+    ]);
+
+    assert.strictEqual(catResult.insertedReady, 3);
+    assert.strictEqual(enSheet._rows.length, 4);
+
+    // Row 1: explicit categoryKey: 'creator'
+    assert.strictEqual(enSheet._rows[1][2], 'Creator / Podcast / Newsletter');
+    assert.ok(
+      enSheet._rows[1][6].includes('Beat My Score'),
+      'Expected creator pitch subject for explicit categoryKey=creator'
+    );
+
+    // Row 2: omitted categoryKey + source: 'itunes_podcasts' -> defensive fallback to creator
+    assert.strictEqual(enSheet._rows[2][2], 'Creator / Podcast / Newsletter');
+    assert.ok(
+      enSheet._rows[2][6].includes('Beat My Score'),
+      'Expected creator pitch subject when categoryKey is omitted and source is itunes_podcasts'
+    );
+
+    // Row 3: explicit categoryKey: 'editorial' takes precedence over source
+    assert.strictEqual(enSheet._rows[3][2], 'Sports Media / Web');
+
+    console.log(
+      '  ✓ ingestVerifiedProspects honors explicit categoryKey and resolves itunes_podcasts fallback to creator'
+    );
+  }
+
   // 8. Parity check: blocked primary prefixes (17) and parked domains (3) stay in lockstep across GAS, JS tests, and Python verifier
   {
     const gasPrefixes = Array.from(gas.BLOCKED_PRIMARY_EMAIL_PREFIXES).sort();
