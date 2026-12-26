@@ -61,7 +61,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=053a383f84bc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=87c8a79c54b5",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -250,7 +250,7 @@
           "name": "When should I go for an instant-win guess on an English career chain?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Once two distinct English clubs plus a Championship or continental stop narrow the pool—such as Manchester City → Everton → England → Barnsley—fire a direct guess for John Stones before 5 Lives tighten."
+            "text": "Once two distinct English clubs plus a Championship or continental stop narrow the pool—such as France → Rennes → Brighton → Leeds United—fire a direct guess for Georginio Rutter before 5 Lives tighten."
           }
         },
         {
@@ -629,6 +629,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Liverpool → West Ham United → Coventry → Newcastle United</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tyrone Mings</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Aston Villa → England → Bournemouth → Ipswich Town</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chris Sutton</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -652,12 +658,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton → Leeds United</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">John Stones</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Everton → England → Barnsley</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -668,8 +668,8 @@ Roberto Baggio
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Featured Premier League trail: Gylfi Sigurdsson spans 4 verified stops (Tottenham → Swansea City → Reading → Everton).</li>
-                        <li class="leading-relaxed">Most frequent hub clubs in Premier League: England (19), Chelsea (16), Manchester City (9) link the highest share of bridge turns.</li>
-                        <li class="leading-relaxed">Top target nationalities in Premier League: England (21), France (3), Algeria (2).</li>
+                        <li class="leading-relaxed">Most frequent hub clubs in Premier League: England (20), Chelsea (16), Manchester City (9) link the highest share of bridge turns.</li>
+                        <li class="leading-relaxed">Top target nationalities in Premier League: England (22), France (3), Algeria (2).</li>
                         <li class="leading-relaxed">Premier League chain depth: 45 verified mystery players with official Transfermarkt club paths.</li>
                     </ul>
                 </div>
@@ -766,7 +766,7 @@ Roberto Baggio
                             <span>When should I go for an instant-win guess on an English career chain?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Once two distinct English clubs plus a Championship or continental stop narrow the pool—such as Manchester City → Everton → England → Barnsley—fire a direct guess for John Stones before 5 Lives tighten.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Once two distinct English clubs plus a Championship or continental stop narrow the pool—such as France → Rennes → Brighton → Leeds United—fire a direct guess for Georginio Rutter before 5 Lives tighten.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

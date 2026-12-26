@@ -41,11 +41,13 @@ from scripts.name_normalization import (
     prefer_canonical_display_name,
 )
 from scripts.alias_utils import (
+    YOUTH_OR_RESERVE_CLUB_RE,
     build_normalized_club_alias_map,
     canonicalize_country,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
     get_club_alias_map,
+    is_youth_or_reserve_club_name,
     load_aliases_config,
     normalize_entity_id,
     normalize_search_text,
@@ -75,9 +77,7 @@ from scripts.transfermarkt_club_aliases import (
     strip_club_affixes,
 )
 
-YOUTH_PATTERNS = re.compile(
-    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\s*$|\bB\s*$|\bCJ\b"
-)
+YOUTH_PATTERNS = YOUTH_OR_RESERVE_CLUB_RE
 
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
 
@@ -147,7 +147,6 @@ DISAMBIGUATED_CLUBS = {
     "Juventus de São Paulo": "Juventus-SP",
     "Juve Pergamino": "Juve Pergamino",
     "Juve Stabia": "Juve Stabia",
-    "Juve Stabia Y": "Juve Stabia",
     # Valencia homonyms
     "Gran Valencia": "Gran Valencia",
     "FCM Valencia": "FCM Valencia",
@@ -258,7 +257,7 @@ def _resolve_config_club_alias(name, alias_map, norm_alias_map):
 @lru_cache(maxsize=16384)
 def _clean_club_name_cached(val: str) -> str:
     val = val.strip().strip(".").strip('"').strip("'")
-    if not val or val.lower() in NON_CLUBS or YOUTH_PATTERNS.search(val):
+    if not val or val.lower() in NON_CLUBS or is_youth_or_reserve_club_name(val):
         return ""
 
     # Check explicit disambiguation map FIRST before any prefix/suffix stripping or alias lookup
@@ -331,7 +330,7 @@ def _clean_club_name_cached(val: str) -> str:
 
     cleaned = strip_club_affixes(val)
 
-    if not cleaned or cleaned.lower() in NON_CLUBS:
+    if not cleaned or cleaned.lower() in NON_CLUBS or is_youth_or_reserve_club_name(cleaned):
         return ""
 
     if cleaned in DISAMBIGUATED_CLUBS:
@@ -1633,7 +1632,7 @@ def reconcile_cached_career_db(cache_path=None):
                                 strip_clubs.add(cc)
             eid_nat = entity_nationality.get(eid, "")
             for tok in old_entity_clubs.get(eid, set()):
-                if tok in strip_clubs:
+                if tok in strip_clubs or is_youth_or_reserve_club_name(tok):
                     continue
                 # Strip stale country tokens from cached clubs:
                 # - For entities with a known canonical nationality in all_players.json, drop any
@@ -1654,7 +1653,11 @@ def reconcile_cached_career_db(cache_path=None):
                     club_to_entities[tok].add(eid)
                     continue
                 canon_tok = clean_club_name(tok)
-                if not canon_tok or canon_tok in strip_clubs:
+                if (
+                    not canon_tok
+                    or canon_tok in strip_clubs
+                    or is_youth_or_reserve_club_name(canon_tok)
+                ):
                     continue
                 entity_clubs[eid].add(canon_tok)
                 club_to_entities[canon_tok].add(eid)

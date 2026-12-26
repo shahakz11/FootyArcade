@@ -36,6 +36,7 @@ from scripts.alias_utils import (
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 
 OUTPUT_PATH = os.path.join(PROJECT_ROOT, "data", "league_membership_index.json")
+TOP5_CLUB_SEASONS_PATH = os.path.join(PROJECT_ROOT, "data", "top5_club_seasons.json")
 
 TARGET_COMPETITIONS: dict[str, str] = {
     "GB1": "Premier League",
@@ -86,121 +87,6 @@ TRANSFER_DERIVED_COMPETITIONS: set[str] = {"SA1", "MLS1"}
 # First season covered by davidcariboo appearances.csv for European top-5 leagues.
 APPEARANCES_COVERAGE_START_SEASON: int = 2012
 
-# Verified pre-2012 top-flight European clubs eligible for pre-2012 transfer-derived
-# league credit. Excludes clubs that spent the pre-2012 era in lower divisions
-# (e.g., RB Leipzig, Union Berlin, Bournemouth, Brentford, Girona, Sassuolo, Monza,
-# Clermont, Paris FC) to prevent relegated/lower-division false positives.
-VERIFIED_PRE_2012_TOP_FLIGHT_CLUB_IDS: dict[str, set[int]] = {
-    "GB1": {
-        11,  # Arsenal
-        29,  # Everton
-        31,  # Liverpool
-        148,  # Tottenham
-        180,  # Southampton
-        281,  # Manchester City
-        289,  # Sunderland
-        379,  # West Ham United
-        399,  # Leeds United
-        405,  # Aston Villa
-        512,  # Stoke City
-        631,  # Chelsea
-        641,  # Middlesbrough
-        762,  # Newcastle United
-        931,  # Fulham
-        984,  # West Bromwich Albion
-        985,  # Manchester United
-        1071,  # Wigan Athletic
-    },
-    "ES1": {
-        13,  # Atletico Madrid
-        131,  # Barcelona
-        142,  # Real Zaragoza
-        150,  # Real Betis
-        237,  # RCD Mallorca
-        331,  # Osasuna
-        368,  # Sevilla
-        418,  # Real Madrid
-        621,  # Athletic Club
-        681,  # Real Sociedad
-        714,  # Espanyol
-        897,  # Deportivo de La Coruna
-        940,  # Celta Vigo
-        1049,  # Valencia
-        1050,  # Villarreal
-        1084,  # Malaga
-        3709,  # Getafe
-    },
-    "L1": {
-        3,  # 1.FC Koln
-        15,  # Bayer Leverkusen
-        16,  # Borussia Dortmund
-        18,  # Borussia Monchengladbach
-        24,  # Eintracht Frankfurt
-        27,  # Bayern Munich
-        33,  # FC Schalke 04
-        39,  # 1.FSV Mainz 05
-        41,  # Hamburger SV
-        42,  # Hannover 96
-        44,  # Hertha Berlin
-        60,  # SC Freiburg
-        79,  # VfB Stuttgart
-        80,  # VfL Bochum
-        82,  # VfL Wolfsburg
-        86,  # Werder Bremen
-        533,  # TSG Hoffenheim
-    },
-    "IT1": {
-        5,  # AC Milan
-        12,  # AS Roma
-        46,  # Inter Milan
-        130,  # Parma
-        252,  # Genoa
-        398,  # Lazio
-        410,  # Udinese
-        416,  # Torino
-        430,  # Fiorentina
-        458,  # Palermo
-        506,  # Juventus
-        800,  # Atalanta
-        862,  # Chievo Verona
-        1025,  # Bologna
-        1038,  # Sampdoria
-        1390,  # Cagliari
-        6195,  # Napoli
-    },
-    "FR1": {
-        40,  # Girondins de Bordeaux
-        162,  # AS Monaco
-        244,  # Olympique de Marseille
-        273,  # Stade Rennais
-        290,  # AJ Auxerre
-        347,  # FC Metz
-        415,  # Toulouse
-        417,  # OGC Nice
-        583,  # Paris Saint-Germain
-        595,  # SC Bastia
-        618,  # AS Saint-Etienne
-        667,  # RC Strasbourg
-        750,  # FC Sochaux
-        826,  # RC Lens
-        969,  # Montpellier HSC
-        995,  # FC Nantes
-        1041,  # Olympique Lyonnais
-        1082,  # LOSC Lille
-        1158,  # FC Lorient
-        1159,  # AS Nancy
-    },
-}
-
-# Specific pre-2012 seasons in which otherwise top-flight clubs competed in a lower division.
-EXCLUDED_PRE_2012_RELEGATED_SEASONS: dict[int, set[int]] = {
-    13: {2000, 2001},  # Atletico Madrid (Segunda Division)
-    162: {2011},  # AS Monaco (Ligue 2)
-    399: set(range(2004, 2012)),  # Leeds United (Championship / League One)
-    506: {2006},  # Juventus (Serie B)
-    762: {2009},  # Newcastle United (Championship)
-}
-
 # Bare homonym club names that must never be matched by name alone.
 BARE_HOMONYM_CLUB_NORMS: frozenset[str] = frozenset(
     {
@@ -247,27 +133,196 @@ def _parse_transfer_season_year(season_raw: str, date_raw: str = "") -> int | No
     return None
 
 
+def load_top5_club_seasons(
+    root_dir: str = PROJECT_ROOT,
+    top5_club_seasons_path: str | None = None,
+) -> dict[str, dict[int, set[int]]]:
+    """Load the positive pre-2012 Top-5 club-season allowlist from data/top5_club_seasons.json.
+
+    Returns ``{comp_id: {club_id: {season_year, ...}}}``. Operates fail-closed:
+    missing or invalid entries yield an empty mapping.
+    """
+    if top5_club_seasons_path is not None:
+        path = top5_club_seasons_path
+    else:
+        candidate = os.path.join(root_dir, "data", "top5_club_seasons.json")
+        path = candidate if os.path.exists(candidate) else TOP5_CLUB_SEASONS_PATH
+
+    if not os.path.exists(path):
+        return {}
+
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+
+    comps = raw.get("competitions") if isinstance(raw, dict) else None
+    if not isinstance(comps, dict):
+        return {}
+
+    registry: dict[str, dict[int, set[int]]] = {}
+    for comp_id, comp_entry in comps.items():
+        if comp_id not in EUROPEAN_TOP5_COMPETITIONS or not isinstance(comp_entry, dict):
+            continue
+        clubs_raw = comp_entry.get("clubs")
+        if not isinstance(clubs_raw, dict):
+            continue
+        comp_map: dict[int, set[int]] = {}
+        for cid_raw, seasons_raw in clubs_raw.items():
+            if isinstance(cid_raw, int) and not isinstance(cid_raw, bool) and cid_raw > 0:
+                cid = cid_raw
+            elif isinstance(cid_raw, str) and cid_raw.isdigit() and int(cid_raw) > 0:
+                cid = int(cid_raw)
+            else:
+                continue
+            if not isinstance(seasons_raw, list):
+                continue
+            valid_years = {
+                yr
+                for yr in seasons_raw
+                if isinstance(yr, int)
+                and not isinstance(yr, bool)
+                and 1950 <= yr < APPEARANCES_COVERAGE_START_SEASON
+            }
+            if valid_years:
+                comp_map[cid] = valid_years
+        registry[comp_id] = comp_map
+    return registry
+
+
+def _is_second_half_season_date(season_year: int | None, date_raw: str) -> bool:
+    """Return True if date_raw falls in Jan-Jun of (season_year + 1), i.e. mid/end-of-season."""
+    if season_year is None:
+        return False
+    d = (date_raw or "").strip()
+    if len(d) >= 7 and d[:4].isdigit() and d[5:7].isdigit():
+        return int(d[:4]) == season_year + 1 and 1 <= int(d[5:7]) <= 6
+    return False
+
+
 def _is_verified_pre_2012_eu_club_season(
     comp: str,
     club_id: int,
     season_year: int | None,
     *,
     is_from_club: bool,
+    is_mid_season: bool = False,
+    top5_club_seasons: dict[str, dict[int, set[int]]] | None = None,
 ) -> bool:
-    """Return True if a transfer-derived European club stint is verified pre-2012 top-flight."""
+    """Return True iff a transfer-derived European club stint is positively listed
+    as a pre-2012 top-flight club-season in data/top5_club_seasons.json (fail-closed)."""
     if comp not in EUROPEAN_TOP5_COMPETITIONS:
-        return False
-    if club_id not in VERIFIED_PRE_2012_TOP_FLIGHT_CLUB_IDS.get(comp, set()):
         return False
     if season_year is None:
         return False
-    # For 'from_club_id', the player competed at that club in the prior season (season_year - 1).
-    effective_season = (season_year - 1) if is_from_club else season_year
+    # For summer transfers (Jul-Dec), 'from_club_id' reflects the prior season (season_year - 1).
+    # For mid/end-of-season transfers (Jan-Jun of season_year + 1), 'from_club_id' reflects season_year.
+    effective_season = (season_year - 1) if (is_from_club and not is_mid_season) else season_year
     if effective_season >= APPEARANCES_COVERAGE_START_SEASON:
         return False
-    if effective_season in EXCLUDED_PRE_2012_RELEGATED_SEASONS.get(club_id, set()):
+    registry = top5_club_seasons if top5_club_seasons is not None else load_top5_club_seasons()
+    allowed_seasons = registry.get(comp, {}).get(club_id)
+    if not allowed_seasons:
         return False
-    return True
+    return effective_season in allowed_seasons
+
+
+def _load_player_dob_years(dc_dir: str, salimt_dir: str) -> dict[int, int]:
+    """Load numeric Transfermarkt player_id -> birth year from local Kaggle player tables."""
+    dob_years: dict[int, int] = {}
+    players_csv = os.path.join(dc_dir, "players.csv")
+    if os.path.exists(players_csv):
+        with open(players_csv, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                pid_raw = (row.get("player_id") or "").strip()
+                dob = (row.get("date_of_birth") or "").strip()
+                if pid_raw.isdigit() and len(dob) >= 4 and dob[:4].isdigit():
+                    dob_years[int(pid_raw)] = int(dob[:4])
+
+    salimt_profiles_csv = os.path.join(salimt_dir, "player_profiles", "player_profiles.csv")
+    if os.path.exists(salimt_profiles_csv):
+        with open(salimt_profiles_csv, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                pid_raw = (row.get("player_id") or "").strip()
+                dob = (row.get("date_of_birth") or "").strip()
+                if pid_raw.isdigit() and len(dob) >= 4 and dob[:4].isdigit():
+                    dob_years.setdefault(int(pid_raw), int(dob[:4]))
+    return dob_years
+
+
+def _extract_record_stint_years(rec: dict, raw_club: str, cid: int) -> set[int]:
+    """Extract optional per-club stint years from a historical_careers.json record."""
+    years: set[int] = set()
+    club_seasons = rec.get("club_seasons") or rec.get("stint_years")
+    if isinstance(club_seasons, dict):
+        for key in (raw_club, str(cid), cid):
+            vals = club_seasons.get(key)
+            if isinstance(vals, list):
+                for y in vals:
+                    if isinstance(y, int) and not isinstance(y, bool):
+                        years.add(y)
+    elif isinstance(club_seasons, list):
+        for y in club_seasons:
+            if isinstance(y, int) and not isinstance(y, bool):
+                years.add(y)
+    return years
+
+
+def _historical_career_overlaps_top5_seasons(
+    pid: int,
+    comp: str,
+    cid: int,
+    raw_club: str,
+    rec: dict,
+    *,
+    top5_club_seasons: dict[str, dict[int, set[int]]],
+    player_club_seasons: dict[int, dict[int, set[int]]],
+    player_transfer_seasons: dict[int, set[int]],
+    player_dob_years: dict[int, int],
+    post_2012_appearance_pids: set[int],
+) -> bool:
+    """Gate historical_careers.json Top-5 league credit against data/top5_club_seasons.json.
+
+    A player only receives Top-5 league credit when:
+      1. The club has verified pre-2012 top-flight seasons in ``top5_club_seasons[comp][cid]``.
+      2. If verified stint years exist for ``(pid, cid)`` (from transfers or the record),
+         at least one stint year overlaps ``allowed_seasons`` (fail-closed otherwise).
+      3. Else if an active career span is known (from record ``active_years``/``birth_year``,
+         Kaggle DOB, or transfer history span), that span overlaps ``allowed_seasons``.
+      4. Else (pure pre-2012 legends absent from Kaggle tables and post-2012 appearances),
+         the club's presence in ``top5_club_seasons[comp]`` is required; modern players in
+         ``post_2012_appearance_pids`` without pre-2012 span evidence are rejected.
+    """
+    allowed_seasons = top5_club_seasons.get(comp, {}).get(cid)
+    if not allowed_seasons:
+        return False
+
+    stint_years = _extract_record_stint_years(rec, raw_club, cid) | player_club_seasons.get(
+        pid, {}
+    ).get(cid, set())
+    if stint_years:
+        return bool(stint_years & allowed_seasons)
+
+    active_years = rec.get("active_years")
+    if isinstance(active_years, list):
+        parsed_active = [y for y in active_years if isinstance(y, int) and not isinstance(y, bool)]
+        if parsed_active:
+            span_start, span_end = min(parsed_active), max(parsed_active)
+            return any(span_start <= yr <= span_end for yr in allowed_seasons)
+
+    birth_year = rec.get("birth_year")
+    if not (isinstance(birth_year, int) and not isinstance(birth_year, bool)):
+        birth_year = player_dob_years.get(pid)
+    if birth_year is not None:
+        span_start = birth_year + 16
+        span_end = min(birth_year + 42, APPEARANCES_COVERAGE_START_SEASON - 1)
+        return any(span_start <= yr <= span_end for yr in allowed_seasons)
+
+    transfer_years = player_transfer_seasons.get(pid)
+    if transfer_years:
+        span_start, span_end = min(transfer_years), max(transfer_years)
+        return any(span_start <= yr <= span_end for yr in allowed_seasons)
+
+    # Pure pre-2012 historical legends absent from Kaggle tables & post-2012 appearances
+    return pid not in post_2012_appearance_pids
 
 
 def _build_canonical_club_name_maps(
@@ -391,6 +446,7 @@ def build_league_membership_index(
     root_dir: str = PROJECT_ROOT,
     dc_path: str | None = None,
     salimt_path: str | None = None,
+    top5_club_seasons_path: str | None = None,
 ) -> dict:
     """Build the ID-keyed competition -> {club_ids, player_ids} index."""
     dc_dir = dc_path or resolve_kaggle_dataset_dir(
@@ -400,6 +456,9 @@ def build_league_membership_index(
         "xfkzujqjvx97n/football-datasets", default_version="2"
     )
 
+    top5_club_seasons = load_top5_club_seasons(
+        root_dir=root_dir, top5_club_seasons_path=top5_club_seasons_path
+    )
     catalog_pids = _load_catalog_numeric_player_ids(root_dir)
     catalog_cids = _load_catalog_numeric_club_ids(root_dir)
     comp_club_ids: dict[str, set[int]] = {
@@ -420,7 +479,7 @@ def build_league_membership_index(
 
     # Build reverse maps:
     # - SA1 & MLS1: full-history transfer-derived competitions
-    # - Top-5 European leagues: pre-2012 verified top-flight clubs + historical career JSONs
+    # - Top-5 European leagues: positive pre-2012 club-season registry + clubs.csv
     club_to_transfer_comps: dict[int, set[str]] = defaultdict(set)
     for comp in TRANSFER_DERIVED_COMPETITIONS:
         for cid in comp_club_ids[comp]:
@@ -430,18 +489,23 @@ def build_league_membership_index(
     for comp in EUROPEAN_TOP5_COMPETITIONS:
         for cid in comp_club_ids[comp]:
             eu_club_to_comps[cid].add(comp)
+        for cid in top5_club_seasons.get(comp, ()):
+            eu_club_to_comps[cid].add(comp)
 
     # 2. Davidcariboo appearances.csv -> verified appearance player_ids (and CL/EL club_ids)
+    post_2012_appearance_pids: set[int] = set()
     appearances_csv = os.path.join(dc_dir, "appearances.csv")
     if os.path.exists(appearances_csv):
         with open(appearances_csv, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 comp = (row.get("competition_id") or "").strip()
                 pid_raw = (row.get("player_id") or "").strip()
-                if comp in comp_player_ids and pid_raw.isdigit():
+                if pid_raw.isdigit():
                     pid = int(pid_raw)
                     if pid in catalog_pids:
-                        comp_player_ids[comp].add(pid)
+                        post_2012_appearance_pids.add(pid)
+                        if comp in comp_player_ids:
+                            comp_player_ids[comp].add(pid)
                 if comp in ("CL", "EL"):
                     cid_raw = (row.get("player_club_id") or row.get("club_id") or "").strip()
                     if cid_raw.isdigit():
@@ -452,12 +516,16 @@ def build_league_membership_index(
     # Verified upstream Transfermarkt (player_id, club_id) mis-taggings to ignore:
     # - Dario Baccin (15453) played for Al-Ittihad Tripoli (13505), not Al-Ittihad Jeddah (8023).
     misattributed_player_clubs = {(15453, 8023)}
+    player_club_seasons: dict[int, dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
+    player_transfer_seasons: dict[int, set[int]] = defaultdict(set)
 
     def _apply_transfer_row(
         pid: int,
         from_cid_raw: str,
         to_cid_raw: str,
         season_year: int | None,
+        *,
+        is_mid_season: bool = False,
     ) -> None:
         for cid_raw, is_from in ((from_cid_raw, True), (to_cid_raw, False)):
             if not cid_raw.isdigit():
@@ -465,11 +533,22 @@ def build_league_membership_index(
             cid = int(cid_raw)
             if (pid, cid) in misattributed_player_clubs:
                 continue
+            if season_year is not None:
+                effective_season = (
+                    (season_year - 1) if (is_from and not is_mid_season) else season_year
+                )
+                player_club_seasons[pid][cid].add(effective_season)
+                player_transfer_seasons[pid].add(effective_season)
             for comp in club_to_transfer_comps.get(cid, ()):
                 comp_player_ids[comp].add(pid)
             for comp in eu_club_to_comps.get(cid, ()):
                 if _is_verified_pre_2012_eu_club_season(
-                    comp, cid, season_year, is_from_club=is_from
+                    comp,
+                    cid,
+                    season_year,
+                    is_from_club=is_from,
+                    is_mid_season=is_mid_season,
+                    top5_club_seasons=top5_club_seasons,
                 ):
                     comp_player_ids[comp].add(pid)
 
@@ -484,15 +563,17 @@ def build_league_membership_index(
                 pid = int(pid_raw)
                 if pid not in catalog_pids:
                     continue
+                date_raw = row.get("transfer_date") or ""
                 season_year = _parse_transfer_season_year(
                     row.get("transfer_season") or "",
-                    row.get("transfer_date") or "",
+                    date_raw,
                 )
                 _apply_transfer_row(
                     pid,
                     (row.get("from_club_id") or "").strip(),
                     (row.get("to_club_id") or "").strip(),
                     season_year,
+                    is_mid_season=_is_second_half_season_date(season_year, date_raw),
                 )
 
     # 4. Salimt transfer_history.csv -> SA1/MLS1 + pre-2012 verified European top-5 clubs
@@ -506,23 +587,28 @@ def build_league_membership_index(
                 pid = int(pid_raw)
                 if pid not in catalog_pids:
                     continue
+                date_raw = row.get("transfer_date") or ""
                 season_year = _parse_transfer_season_year(
                     row.get("season_name") or "",
-                    row.get("transfer_date") or "",
+                    date_raw,
                 )
                 _apply_transfer_row(
                     pid,
                     (row.get("from_team_id") or "").strip(),
                     (row.get("to_team_id") or "").strip(),
                     season_year,
+                    is_mid_season=_is_second_half_season_date(season_year, date_raw),
                 )
 
-    # 5. historical_careers.json & data/player_career_stats_summary.json ->
-    #    canonical numeric all_clubs.json club_id matching for top-5 European leagues
+    # 5. historical_careers.json -> gated canonical numeric all_clubs.json club_id matching
+    #    for Top-5 European leagues (strictly verified against data/top5_club_seasons.json).
+    #    Undated club lists in data/player_career_stats_summary.json are intentionally NOT
+    #    ingested for Top-5 leagues so they cannot bypass appearance or season verification.
     norm_to_cid, canon_key_to_cid, club_alias_map, club_norm_alias_map = (
         _build_canonical_club_name_maps(root_dir)
     )
     if norm_to_cid or canon_key_to_cid:
+        player_dob_years = _load_player_dob_years(dc_dir, salimt_dir)
         hc_path = os.path.join(root_dir, "historical_careers.json")
         if os.path.exists(hc_path):
             with open(hc_path, encoding="utf-8") as f:
@@ -546,41 +632,19 @@ def build_league_membership_index(
                         )
                         if cid is not None:
                             for comp in eu_club_to_comps.get(cid, ()):
-                                comp_player_ids[comp].add(pid)
-
-        pcs_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
-        if os.path.exists(pcs_path):
-            with open(pcs_path, encoding="utf-8") as f:
-                pcs_data = json.load(f)
-            profiles = pcs_data.get("profiles") if isinstance(pcs_data, dict) else None
-            if isinstance(profiles, dict):
-                for key, prof in profiles.items():
-                    if not isinstance(prof, dict):
-                        continue
-                    pid_raw = prof.get("player_id", key)
-                    if isinstance(pid_raw, int) and not isinstance(pid_raw, bool):
-                        pid = pid_raw
-                    elif isinstance(pid_raw, str) and pid_raw.isdigit():
-                        pid = int(pid_raw)
-                    else:
-                        continue
-                    if pid not in catalog_pids:
-                        continue
-                    club_sec = prof.get("club")
-                    clubs_list = club_sec.get("clubs") if isinstance(club_sec, dict) else None
-                    if not isinstance(clubs_list, list):
-                        continue
-                    for raw_club in clubs_list:
-                        cid = _resolve_historical_club_id(
-                            raw_club,
-                            norm_to_cid,
-                            canon_key_to_cid,
-                            club_alias_map,
-                            club_norm_alias_map,
-                        )
-                        if cid is not None:
-                            for comp in eu_club_to_comps.get(cid, ()):
-                                comp_player_ids[comp].add(pid)
+                                if _historical_career_overlaps_top5_seasons(
+                                    pid,
+                                    comp,
+                                    cid,
+                                    raw_club,
+                                    rec,
+                                    top5_club_seasons=top5_club_seasons,
+                                    player_club_seasons=player_club_seasons,
+                                    player_transfer_seasons=player_transfer_seasons,
+                                    player_dob_years=player_dob_years,
+                                    post_2012_appearance_pids=post_2012_appearance_pids,
+                                ):
+                                    comp_player_ids[comp].add(pid)
 
     competitions_payload = {}
     for comp, league_name in TARGET_COMPETITIONS.items():
@@ -595,8 +659,8 @@ def build_league_membership_index(
         "sources": [
             "davidcariboo/player-scores",
             "xfkzujqjvx97n/football-datasets",
+            "data/top5_club_seasons.json",
             "historical_careers.json",
-            "data/player_career_stats_summary.json",
         ],
         "competitions": competitions_payload,
     }
