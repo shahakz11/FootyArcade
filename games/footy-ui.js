@@ -19261,7 +19261,8 @@
         const entrySource =
           opts.pendingEntry && opts.pendingEntry.score !== undefined
             ? opts.pendingEntry
-            : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+            : challenge?.id &&
+                runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
                 runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
               ? runtimeState.pendingOpenChallengeEntry.entry
               : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
@@ -19888,7 +19889,9 @@
     const pendingEntry =
       opts.pendingEntry && opts.pendingEntry.score !== undefined
         ? opts.pendingEntry
-        : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+        : active?.id &&
+            runtimeState.pendingOpenChallengeEntry?.challengeId === active.id &&
+            runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
           ? runtimeState.pendingOpenChallengeEntry.entry
           : null;
 
