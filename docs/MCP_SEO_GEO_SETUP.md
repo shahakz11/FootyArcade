@@ -1,146 +1,72 @@
-# SEO, GEO & Growth MCP Setup Guide — Playmaker (`playmaker.best`)
+# Stitch Loop SEO, GEO & Growth MCP Setup — Playmaker (`playmaker.best`)
 
-This guide documents the recommended third-party Model Context Protocol (MCP) servers for running recurring **SEO**, **GEO (Generative Engine Optimization)**, and **Growth Analytics** audits on [playmaker.best](https://playmaker.best).
-
-> **Already available in this workspace:**
-> - **Chrome DevTools MCP (`chrome-devtools-plugin`)**: Single-page live `lighthouse_audit`, Core Web Vitals, DOM/CSS inspection, and network traces.
-> - **Google Search Console service account**: Referenced in [`scripts/gsc_audit.py`](../scripts/gsc_audit.py) (`footyarcade-gsc-sa.json`).
+This guide documents the **Stitch Loop** remote MCP servers and integrations configured for Playmaker (`playmaker.best`) in workspace `5c6ca891-cb56-469d-beab-7ca392b1de05` (pinned in [`.stitch.json`](../.stitch.json)).
 
 ---
 
-## 1. Recommended MCP Stack
+## 1. Active SEO, GEO & Growth MCPs in Stitch Loop
 
-### Core SEO & Technical Audits
+| Provider ID | Display Name | Endpoint / Type | State | Role for `playmaker.best` |
+| --- | --- | --- | --- | --- |
+| `seo-aeo-geo-mcp` | SEO AEO GEO Audit MCP | `https://seoaeogeo.app/mcp` (`MCP_REMOTE`) | **ACTIVE** | Audits public pages for SEO, AEO & GEO compliance across ChatGPT, Google AI Overviews, Perplexity, and Claude crawlers with prioritized fix packs. |
+| `google-search-console-mcp` | Google Search Console MCP | `https://searchconsole.googleapis.com/mcp` (`MCP_REMOTE`) | **ACTIVE** | Live Search Console queries (clicks, impressions, CTR, position, including `GENERATIVE_AI` scope) across EN (`/`) and ES (`/es/`). |
+| `google-analytics-data-mcp` | Google Analytics 4 Data MCP | `https://analyticsdata.googleapis.com/mcp/v1` (`MCP_REMOTE`) | **ACTIVE** | GA4 standard & realtime reports, AI-referral traffic (`chatgpt.com`, `perplexity.ai`), landing-page engagement, and funnels. |
+| `google-analytics-admin-mcp` | Google Analytics 4 Admin MCP | `https://analyticsadmin.googleapis.com/mcp` (`MCP_REMOTE`) | **ACTIVE** | GA4 property metadata, data streams, key events, custom dimensions/metrics, and annotations. |
+| `FIRECRAWL` | Firecrawl | Composio | **ACTIVE** | Crawls, maps, and scrapes competitor sites and verifies AI-crawler extraction of Playmaker routes. |
+| `EXA` | Exa | Composio | **ACTIVE** | Semantic web discovery for football trivia competitors, backlink prospects, and off-site mentions. |
+| `web_search` / `vertex-search-mcp` | Web Search & Vertex AI Search | Built-in / `discoveryengine.googleapis.com/mcp` | **ACTIVE** | Live SERP discovery and search grounding. |
+| `youtube-video-intel` / `instagram-video-intel` | Playmaker YouTube & Instagram MCPs | Cloud Run (`europe-west3`) | **ACTIVE** | Video growth & Shorts/Reels performance intelligence. |
 
-| MCP Server | Purpose for `playmaker.best` | Transport | Cost / Auth |
+---
+
+## 2. Registered / Catalog Connections Awaiting 1-Click OAuth
+
+Complete OAuth for any of these in Stitch Loop (via the Stitch Loop Connections UI or `stitch connect <providerId>`):
+
+| Provider ID | Display Name | Endpoint / Type | Why Connect It |
 | --- | --- | --- | --- |
-| [`AminForou/mcp-gsc`](https://github.com/AminForou/mcp-gsc) (`mcp-search-console`) | 21+ GSC tools: search analytics (clicks, impressions, CTR, position), URL inspection, sitemap status, keyword cannibalization, and content gap analysis across all 516 EN/ES canonical URLs. | Local `stdio` (`uvx`) or self-hosted HTTP/SSE | Free — reuses `footyarcade-gsc-sa.json` or Google OAuth |
-| [`googleanalytics/google-analytics-mcp`](https://github.com/googleanalytics/google-analytics-mcp) (`analytics-mcp`, **Official Google**) | 13 GA4 tools: acquisition channels, AI-referral traffic (`chatgpt.com`, `perplexity.ai`), landing-page engagement, realtime users, and funnels. | Local `stdio` (`pipx`/`uvx`) **or** Streamable HTTP (`--transport http`) | Free — Google ADC / OAuth (`analytics.readonly`) |
-| [`squirrelscan`](https://squirrelscan.com/learn/seo-mcp-server) | Multi-page live technical crawls (broken links, canonicals, EN/ES `hreflang` parity, JSON-LD, crawl depth). Complements single-page Lighthouse audits. | Hosted HTTP (`https://mcp.squirrelscan.com/mcp`) **or** local `stdio` (`squirrel mcp`) | Free locally; hosted free tier = 500 credits/mo |
-| [`dataforseo/mcp-server-typescript`](https://github.com/dataforseo/mcp-server-typescript) (**Official DataForSEO**) | Live SERP rankings, EN & ES football trivia keyword volumes, backlink profiles, and competitor gap analysis without a monthly SaaS subscription. | Hosted HTTP (`https://mcp.dataforseo.com/v3/mcp`, OAuth 2.0) **or** local `stdio` (`npx -y dataforseo-mcp-server`) | Pay-as-you-go API credits ($1 free starter credit) |
-
-### GEO & Live AI Search Visibility
-
-Targets the remaining 9/100 GEO headroom identified in [`GEO-ANALYSIS.md`](../GEO-ANALYSIS.md) (live AI citations, off-site entity footprint, and AI crawler extraction):
-
-| MCP Server | Purpose for `playmaker.best` | Transport | Cost / Auth |
-| --- | --- | --- | --- |
-| [`Auriti-Labs/geo-optimizer-skill`](https://github.com/Auriti-Labs/geo-optimizer-skill) (`geo-mcp`) | Automated GEO audit & monitoring (`llms.txt`, AI-bot `robots.txt` access, citability scoring, structured data, diff tracking). *(Alternative: [`OrtaMarco/seo-geo-mcp-server`](https://github.com/OrtaMarco/seo-geo-mcp-server).)* | Local `stdio` (`geo-mcp`) | Free & open-source (optional LLM key for citation probes) |
-| [`perplexityai/modelcontextprotocol`](https://github.com/perplexityai/modelcontextprotocol) (**Official Perplexity**) | Live Perplexity citation checks for EN & ES football trivia queries to track whether `playmaker.best` is cited and which competitors appear. | **Hosted HTTP** (`https://api.perplexity.ai/mcp`) or local `stdio` | Perplexity account or `PERPLEXITY_API_KEY` |
-| [`firecrawl/firecrawl-mcp-server`](https://github.com/firecrawl/firecrawl-mcp-server) (**Official Firecrawl**) | Crawl, map, scrape, and monitor competitor pages and verify how AI extraction pipelines parse `playmaker.best`. | Local `stdio` (`npx -y firecrawl-mcp@latest`) or hosted | Free tier (keyless for basic scrape/search) or `FIRECRAWL_API_KEY` |
-| [`tavily-ai/tavily-mcp`](https://github.com/tavily-ai/tavily-mcp) or [`@brave/brave-search-mcp-server`](https://github.com/brave/brave-search-mcp-server) (**Official**) | Track off-site brand mentions (Reddit, football trivia roundups, Wikidata/Wikipedia) and timely fixture hooks. | Hosted HTTP or local `stdio` (`npx`) | Free tiers (`TAVILY_API_KEY` or `BRAVE_API_KEY`) |
+| `squirrelscan-seo-mcp` | Squirrelscan Technical SEO Crawler MCP | `https://mcp.squirrelscan.com/mcp` (`AUTH_PENDING`) | Multi-page live technical crawls: broken links, canonicals, EN/ES `hreflang` parity, JSON-LD entity graph (`list_entities`, `compare_audits`). Free tier: 500 credits/mo. |
+| `c73bf3e7-3f50-4a29-82b2-fc130f16a85a` | Perplexity | `https://api.perplexity.ai/mcp` (`UNAUTHENTICATED`) | Live Perplexity citation checks for EN & ES football trivia queries (directly tracks GEO share-of-voice). |
+| `308baf8e-b026-459b-b4a6-b93066c14806` | DataForSEO | `https://mcp.dataforseo.com/v3/mcp` (`UNAUTHENTICATED`) | Pay-as-you-go SERP rankings, EN/ES keyword search volume, and backlink profiles. |
+| `BING_WEBMASTER_TOOLS` | Bing Webmaster Tools | Stitch Catalog (`COMPOSIO`) | Indexing & crawl signals for **Bing Copilot** and **ChatGPT Search**. |
+| `REDDIT` | Reddit | Stitch Catalog (`COMPOSIO`) | Tracks off-site football trivia community mentions and authority signals (see [`GEO-ANALYSIS.md`](../GEO-ANALYSIS.md) §3.4). |
+| `MICROSOFT_CLARITY` | Microsoft Clarity | Stitch Catalog (`COMPOSIO`) | Session UX, rage-clicks, and scroll depth for gameplay retention. |
 
 ---
 
-## 2. Ready-to-Paste `mcp_config.json` Templates
+## 3. Managing Connections via Stitch CLI (`@google/stitch`)
 
-### Option A — Hosted Remote HTTP Servers (Zero Local Install)
-
-```json
-{
-  "mcpServers": {
-    "perplexity": {
-      "url": "https://api.perplexity.ai/mcp"
-    },
-    "dataforseo": {
-      "url": "https://mcp.dataforseo.com/v3/mcp"
-    },
-    "squirrelscan": {
-      "url": "https://mcp.squirrelscan.com/mcp"
-    }
-  }
-}
-```
-
-### Option B — Local `stdio` Servers (GSC, GA4, GEO & Firecrawl)
-
-```json
-{
-  "mcpServers": {
-    "gsc": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/AminForou/mcp-gsc", "mcp-gsc"],
-      "env": {
-        "GOOGLE_APPLICATION_CREDENTIALS": "/path/to/footyarcade-gsc-sa.json"
-      }
-    },
-    "google-analytics": {
-      "command": "pipx",
-      "args": ["run", "analytics-mcp"],
-      "env": {
-        "GOOGLE_APPLICATION_CREDENTIALS": "/path/to/footyarcade-gsc-sa.json"
-      }
-    },
-    "geo-optimizer": {
-      "command": "uvx",
-      "args": ["--from", "geo-optimizer-skill[mcp]", "geo-mcp"]
-    },
-    "firecrawl": {
-      "command": "npx",
-      "args": ["-y", "firecrawl-mcp@latest"],
-      "env": {
-        "FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}"
-      }
-    },
-    "dataforseo-local": {
-      "command": "npx",
-      "args": ["-y", "dataforseo-mcp-server"],
-      "env": {
-        "DATAFORSEO_USERNAME": "${DATAFORSEO_USERNAME}",
-        "DATAFORSEO_PASSWORD": "${DATAFORSEO_PASSWORD}"
-      }
-    }
-  }
-}
-```
-
-### Service Account Permissions Checklist (for `gsc` + `google-analytics`)
-
-1. **Google Search Console**: Add your service account `client_email` as a **Full** (or **Restricted** for read-only) user under **Settings → Users and permissions** for `sc-domain:playmaker.best` (or `https://playmaker.best/`).
-2. **Google Analytics 4**: Add the same `client_email` with the **Viewer** role under **Admin → Property → Property Access Management**.
-3. **Never commit** `footyarcade-gsc-sa.json` or any API keys to git (keep credentials in `private/` or `~/.config/gcloud/`).
-
----
-
-## 3. Self-Hosting `analytics-mcp` on Cloud Run (Streamable HTTP)
-
-Google's official `analytics-mcp` supports Streamable HTTP out of the box (`--transport http`), making it easy to run alongside your existing remote MCP setup:
+> Stitch Loop workspace APIs require OAuth (`stitch login` locally, or `STITCH_ACCESS_TOKEN`).
 
 ```bash
-# Local smoke test over Streamable HTTP
-pipx run analytics-mcp --transport http --host 0.0.0.0 --port 8080
-```
+# Enable Stitch Loop commands
+npx -y @google/stitch enable loop
 
-When deploying to Cloud Run:
-- Bind to `0.0.0.0:$PORT` (Cloud Run injects `PORT=8080`).
-- Attach a dedicated Google Cloud service account that has **GA4 Viewer** access (no JSON key file required on Cloud Run thanks to ADC).
-- Protect the endpoint with Cloud Run IAM authentication or a Bearer-token proxy/gateway (matching your `MCP_AUTH_TOKEN` pattern).
+# List all connected and available providers in the workspace
+npx -y @google/stitch connect --list --connected -w 5c6ca891-cb56-469d-beab-7ca392b1de05
+
+# Authorize a built-in catalog integration via browser OAuth
+npx -y @google/stitch connect BING_WEBMASTER_TOOLS -w 5c6ca891-cb56-469d-beab-7ca392b1de05
+npx -y @google/stitch connect REDDIT -w 5c6ca891-cb56-469d-beab-7ca392b1de05
+
+# Register a custom remote MCP server
+npx -y @google/stitch create connection -w 5c6ca891-cb56-469d-beab-7ca392b1de05 --json '{
+  "providerId": "my-remote-mcp",
+  "displayName": "My Remote MCP",
+  "serverUri": "https://example.com/mcp",
+  "type": "MCP_REMOTE",
+  "category": "MARKETING",
+  "authType": "NONE"
+}'
+```
 
 ---
 
-## 4. Weekly SEO & GEO Audit Prompts for `playmaker.best`
+## 4. Recommended Stitch Loop Objectives & Audit Prompts
 
-Once connected, paste any of these prompts directly into your MCP-enabled assistant:
-
-### Weekly GSC + GA4 Opportunity Audit
-> Using `gsc` and `google-analytics`, audit `playmaker.best` over the last 28 days vs the previous 28 days:
-> 1. List the top 15 queries with position 4–15 and >200 impressions (quick-win CTR/ranking opportunities) across `/` (EN) and `/es/` (ES).
-> 2. Identify any cannibalization between `/games/*`, `/leagues/*`, `/clubs/*`, `/guides/*`, and `/answers/*`.
-> 3. Report GA4 sessions and engagement rate from AI referrers (`chatgpt.com`, `perplexity.ai`, `claude.ai`, `copilot.microsoft.com`, `gemini.google.com`).
-> 4. Check `sitemap.xml`, `sitemap-core.xml`, and `sitemap-archive.xml` for indexing errors or excluded canonical URLs.
-
-### Weekly GEO & Live AI Citation Benchmark
-> Using `perplexity`, `geo-optimizer`, and `tavily`/`brave`:
-> 1. Run these 6 test queries in Perplexity and record whether `playmaker.best` is cited and which competitors are cited:
->    - `"best free daily football trivia games"`
->    - `"2 player pass and play football trivia game online"`
->    - `"football player career path guessing game like wordle"`
->    - `"juegos diarios de trivia de fútbol gratis"`
->    - `"juego de adivinar futbolistas por sus clubes"`
->    - `"premier league daily trivia game"`
-> 2. Audit `https://playmaker.best/`, `https://playmaker.best/es/`, and `https://playmaker.best/llms.txt` with `geo-optimizer` and flag any regressions against `GEO-ANALYSIS.md`.
-> 3. Search Reddit and football blogs for recent mentions of `"playmaker.best"` or `"daily football trivia"` where we can build off-site authority.
-
-### Monthly Keyword & Backlink Gap Check (`dataforseo` + `squirrelscan`)
-> 1. Using `dataforseo`, compare `playmaker.best` against top football trivia competitors (`footy-tic-tac-toe`, `tiki-taka-toe`, `missing11`, `football-grid`) for EN and ES keyword gaps with >500 monthly searches and low difficulty.
-> 2. Using `squirrelscan`, crawl `https://playmaker.best/` (limit 100 pages) and report any broken links, missing reciprocal `hreflang` tags, or duplicate meta descriptions.
+### Weekly SEO & GEO Loop Prompt
+> Using `google-search-console-mcp`, `google-analytics-data-mcp`, `seo-aeo-geo-mcp`, and `squirrelscan-seo-mcp`:
+> 1. Pull 28-day vs previous 28-day GSC performance for `playmaker.best` (`/` EN and `/es/` ES), highlighting queries in positions 4–15 with >200 impressions and any `GENERATIVE_AI` click trends.
+> 2. Pull GA4 sessions and engagement rate from AI referrers (`chatgpt.com`, `perplexity.ai`, `claude.ai`, `copilot.microsoft.com`, `gemini.google.com`).
+> 3. Run `seo-aeo-geo-mcp` against `https://playmaker.best/`, `https://playmaker.best/es/`, and `https://playmaker.best/llms.txt` and propose PRs for any crawlability, schema, or citability gaps.
+> 4. When `squirrelscan-seo-mcp` is authorized, run `compare_audits` and `list_entities` to catch any JSON-LD or `hreflang` regressions across the 516 canonical URLs.
