@@ -1890,7 +1890,10 @@ function _renderJoinView(card, challenge, opts = {}) {
           Object.assign({}, entrySource, { playerName: cleaned })
         );
         if (subRes?.status === 'success' || subRes?.status === 'pending_sync' || subRes?.terminal) {
-          if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+          if (
+            challenge?.id &&
+            runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id
+          ) {
             runtimeState.pendingOpenChallengeEntry = null;
           }
         }

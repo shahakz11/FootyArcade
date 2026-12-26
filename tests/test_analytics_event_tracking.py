@@ -3003,6 +3003,147 @@ console.log('BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK');
         )
         self.assertIn("BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK", proc.stdout)
 
+    def test_slot_picks_ingestion_and_live_rarity_attribution(self):
+        """Regression test for Slot Picks & Is Live Rarity buildEventsRow mapping, header guards, and client attribution."""
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.env.REPO_ROOT;
+const gasCode = fs.readFileSync(path.join(root, 'google-apps-script.js'), 'utf8');
+const gasCtx = {
+  console,
+  Date,
+  Math,
+  JSON,
+  Object,
+  Array,
+  String,
+  Number,
+  Boolean,
+  RegExp,
+  Set,
+  Map,
+  Error,
+  TypeError,
+  RangeError,
+  encodeURIComponent,
+  decodeURIComponent,
+  Utilities: {
+    base64Encode: (s) => Buffer.from(String(s)).toString('base64'),
+    formatDate: (d) => new Date(d).toISOString().slice(0, 10),
+  },
+  CacheService: {
+    getScriptCache: () => ({ get: () => null, put: () => {} }),
+  },
+};
+vm.createContext(gasCtx);
+vm.runInContext(gasCode, gasCtx, { filename: 'google-apps-script.js' });
+
+const headerConfig = gasCtx.getEventsSheetHeaderConfig_();
+const headers = headerConfig.defaultHeaders;
+const slotPicksIdx = headers.indexOf('Slot Picks');
+const stepIdx = headers.indexOf('Step');
+const livesIdx = headers.indexOf('Lives Left');
+const isLiveRarityIdx = headers.indexOf('Is Live Rarity');
+
+assert.ok(slotPicksIdx >= 0, 'defaultHeaders must include Slot Picks');
+assert.ok(stepIdx >= 0, 'defaultHeaders must include Step');
+assert.ok(livesIdx >= 0, 'defaultHeaders must include Lives Left');
+assert.ok(isLiveRarityIdx >= 0, 'defaultHeaders must include Is Live Rarity');
+
+const ts = '2026-12-26T12:00:00.000Z';
+const picksObj = { 0: 'Kieran Tierney', 1: 'John McGinn' };
+const rowTrue = gasCtx.buildEventsRow(
+  headers,
+  {
+    eventName: 'game_end',
+    gameId: 'passport_fc',
+    puzzleNum: 101,
+    lives: 3,
+    step: 'slot_2',
+    slot_picks: picksObj,
+    is_live_rarity: true,
+  },
+  ts
+);
+assert.strictEqual(rowTrue[slotPicksIdx], JSON.stringify(picksObj), 'Slot Picks must store serialized JSON');
+assert.strictEqual(rowTrue[stepIdx], 'slot_2', 'Step column must still store step');
+assert.strictEqual(rowTrue[livesIdx], 3, 'Lives Left must still store lives');
+assert.strictEqual(rowTrue[isLiveRarityIdx], true, 'Is Live Rarity must store boolean true');
+
+const rowFalse = gasCtx.buildEventsRow(
+  headers,
+  {
+    eventName: 'share',
+    gameId: 'passport_fc',
+    puzzleNum: 101,
+    lives: 2,
+    is_live_rarity: false,
+  },
+  ts
+);
+assert.strictEqual(rowFalse[slotPicksIdx], '', 'Absent slot_picks must store empty string');
+assert.strictEqual(rowFalse[livesIdx], 2, 'Lives Left must remain 2');
+assert.strictEqual(rowFalse[isLiveRarityIdx], false, 'Is Live Rarity must preserve boolean false');
+
+const circular = {};
+circular.self = circular;
+const rowCircular = gasCtx.buildEventsRow(
+  headers,
+  {
+    eventName: 'game_end',
+    slot_picks: circular,
+    isLiveRarity: false,
+  },
+  ts
+);
+assert.strictEqual(rowCircular[slotPicksIdx], '', 'Unserializable slot_picks must store empty string');
+assert.strictEqual(rowCircular[isLiveRarityIdx], false, 'isLiveRarity camelCase false must be preserved');
+
+// Verify ensureEventsHeaders excludeExact guards on Step and URL Source
+const stepSpec = headerConfig.expectedCols.find((c) => c.name === 'Step');
+const urlSourceSpec = headerConfig.expectedCols.find((c) => c.name === 'URL Source');
+const isLiveRaritySpec = headerConfig.expectedCols.find((c) => c.name === 'Is Live Rarity');
+assert.ok(stepSpec && Array.isArray(stepSpec.excludeExact));
+assert.ok(stepSpec.excludeExact.includes('slot picks') && stepSpec.excludeExact.includes('slot_picks'));
+assert.ok(urlSourceSpec && Array.isArray(urlSourceSpec.excludeExact));
+assert.ok(
+  urlSourceSpec.excludeExact.includes('trigger source') &&
+    urlSourceSpec.excludeExact.includes('trigger_source')
+);
+assert.ok(isLiveRaritySpec && isLiveRaritySpec.exact.includes('is_live_rarity'));
+
+assert.strictEqual(
+  gasCtx.matchesHeaderSpec_('slot picks', stepSpec),
+  false,
+  'Step spec must not match Slot Picks header'
+);
+assert.strictEqual(
+  gasCtx.matchesHeaderSpec_('trigger source', urlSourceSpec),
+  false,
+  'URL Source spec must not match Trigger Source header'
+);
+
+console.log('SLOT_PICKS_AND_LIVE_RARITY_OK');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=dict(os.environ, REPO_ROOT=REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Slot picks & live rarity regression test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("SLOT_PICKS_AND_LIVE_RARITY_OK", proc.stdout)
+
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
 GA4_ONLY_CLIENT_EVENT_KEYS = frozenset()

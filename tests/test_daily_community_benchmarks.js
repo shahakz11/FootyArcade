@@ -352,6 +352,7 @@ function createBrowserHarness({
       children,
       parentNode: null,
       parentElement: null,
+      remove() {},
       _innerHTML: '',
       _textContent: '',
       get id() {
@@ -2880,6 +2881,248 @@ async function runTests() {
   }
   console.log(
     '✓ 9. Same-day _p{today}.html permalinks (EN & ES) enable benchmarks, slotPicks, and excludeGameId while past permalinks stay gated'
+  );
+
+  // ── Test 10: GAS buildEventsRow() Slot Picks & Is Live Rarity + client live rarity attribution ──
+  {
+    const gas = createGasHarness([]);
+    const headerConfig = gas.sandbox.getEventsSheetHeaderConfig_();
+    const defaultHeaders = headerConfig.defaultHeaders;
+    const slotPicksCol = defaultHeaders.indexOf('Slot Picks');
+    const stepCol = defaultHeaders.indexOf('Step');
+    const livesCol = defaultHeaders.indexOf('Lives Left');
+    const isLiveRarityCol = defaultHeaders.indexOf('Is Live Rarity');
+    assert.ok(slotPicksCol >= 0, 'Expected Slot Picks in defaultHeaders');
+    assert.ok(stepCol >= 0, 'Expected Step in defaultHeaders');
+    assert.ok(livesCol >= 0, 'Expected Lives Left in defaultHeaders');
+    assert.ok(isLiveRarityCol >= 0, 'Expected Is Live Rarity in defaultHeaders');
+
+    const slotPicks = { 0: 'Kieran Tierney', 1: 'Andy Robertson' };
+    const row = gas.sandbox.buildEventsRow(
+      defaultHeaders,
+      {
+        eventName: 'game_end',
+        gameId: 'passport_fc',
+        puzzleNum: 101,
+        score: 2,
+        maxScore: 2,
+        lives: 4,
+        step: 'slot_1',
+        slot_picks: slotPicks,
+        is_live_rarity: true,
+      },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(
+      row[slotPicksCol],
+      JSON.stringify(slotPicks),
+      'buildEventsRow must persist serialized slot_picks JSON into Slot Picks column'
+    );
+    assert.strictEqual(row[stepCol], 'slot_1', 'buildEventsRow must persist step into Step column');
+    assert.strictEqual(
+      row[livesCol],
+      4,
+      'buildEventsRow must persist lives into Lives Left column'
+    );
+    assert.strictEqual(
+      row[isLiveRarityCol],
+      true,
+      'buildEventsRow must persist is_live_rarity into Is Live Rarity column'
+    );
+
+    const falseRow = gas.sandbox.buildEventsRow(
+      defaultHeaders,
+      {
+        eventName: 'community_benchmark_render',
+        gameId: 'passport_fc',
+        puzzleNum: 101,
+        lives: 3,
+        is_live_rarity: false,
+      },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(
+      falseRow[slotPicksCol],
+      '',
+      'Absent slot_picks must serialize to empty string'
+    );
+    assert.strictEqual(falseRow[livesCol], 3, 'Lives Left must remain 3');
+    assert.strictEqual(
+      falseRow[isLiveRarityCol],
+      false,
+      'buildEventsRow must preserve false boolean for Is Live Rarity'
+    );
+
+    // Client attribution: community_benchmark_render and share emit is_live_rarity (true on live upgrade, false on fallback)
+    const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+    const liveBenchPayload = {
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum: 109,
+      sampleCount: 184,
+      winRate: 68,
+      avgScore: 4.6,
+      maxScore: 6,
+      scoreHistogram: { 6: 90, 5: 50, 4: 24, 0: 20 },
+      slotPicks: {
+        0: {
+          total: 184,
+          top: { name: 'Andy Robertson', pct: 68 },
+          rates: { 'Andy Robertson': 68, 'Kieran Tierney': 4 },
+        },
+      },
+    };
+    const postedLive = [];
+    const gtagLive = [];
+    const liveH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+        }
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) postedLive.push(...parsed.events);
+            else postedLive.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    liveH.localStore.set('playmaker_cookie_consent', 'granted');
+    liveH.sandbox.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') gtagLive.push({ eventName, params });
+    };
+    liveH.sandbox.navigator.clipboard = { writeText: () => Promise.resolve() };
+
+    const summary = liveH.sandbox.FootyEngineKit.computeRaritySummary(
+      [
+        {
+          slotKey: '0',
+          name: 'Kieran Tierney',
+          weight: 35,
+          label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+          candidates: ['Andy Robertson', 'Kieran Tierney'],
+          weightStr: '84',
+        },
+      ],
+      1,
+      { buckets }
+    );
+    const modalOpts = {
+      gameId: 'passport_fc',
+      puzzleNum: 109,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 3,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...summary,
+    };
+    const liveModal = new liveH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    liveModal.show(modalOpts);
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Trigger share after live upgrade (opts.isLiveRarity === true)
+    await liveH.sandbox.FootyUI.share(modalOpts);
+    await new Promise((r) => setTimeout(r, 10));
+    liveH.sandbox.FootyUI.flushAnalyticsBatch();
+
+    const benchRenderGas = postedLive.find((e) => e.eventName === 'community_benchmark_render');
+    assert.ok(benchRenderGas, 'Expected community_benchmark_render GAS event');
+    assert.strictEqual(
+      benchRenderGas.is_live_rarity,
+      true,
+      'community_benchmark_render must emit is_live_rarity=true after live upgrade'
+    );
+    const benchRenderGa4 = gtagLive.find((e) => e.eventName === 'community_benchmark_render');
+    assert.ok(benchRenderGa4 && benchRenderGa4.params.is_live_rarity === true);
+
+    const liveShareGas = postedLive.find((e) => e.eventName === 'share');
+    assert.ok(liveShareGas, 'Expected live rarity share GAS event');
+    assert.strictEqual(
+      liveShareGas.is_live_rarity,
+      true,
+      'Live rarity share must emit is_live_rarity=true'
+    );
+
+    // Low-sample fallback: community_benchmark_render and share emit is_live_rarity=false
+    const postedLow = [];
+    const lowH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({ status: 'success', ready: false, sampleCount: 5, minSample: 20 }),
+          });
+        }
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) postedLow.push(...parsed.events);
+            else postedLow.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    lowH.localStore.set('playmaker_cookie_consent', 'granted');
+    lowH.sandbox.navigator.clipboard = { writeText: () => Promise.resolve() };
+    const lowModalOpts = {
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 109,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      ...summary,
+    };
+    const lowModal = new lowH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    lowModal.show(lowModalOpts);
+    await new Promise((r) => setTimeout(r, 25));
+    await lowH.sandbox.FootyUI.share(lowModalOpts);
+    await new Promise((r) => setTimeout(r, 10));
+    lowH.sandbox.FootyUI.flushAnalyticsBatch();
+    const lowBenchRender = postedLow.find((e) => e.eventName === 'community_benchmark_render');
+    assert.ok(lowBenchRender, 'Expected low-sample community_benchmark_render GAS event');
+    assert.strictEqual(
+      lowBenchRender.is_live_rarity,
+      false,
+      'Low-sample community_benchmark_render must emit is_live_rarity=false'
+    );
+    const lowShareGas = postedLow.find((e) => e.eventName === 'share');
+    assert.ok(lowShareGas, 'Expected static fallback share GAS event');
+    assert.strictEqual(
+      lowShareGas.is_live_rarity,
+      false,
+      'Static fallback share must emit is_live_rarity=false'
+    );
+  }
+  console.log(
+    '✓ 10. GAS buildEventsRow Slot Picks & Is Live Rarity mapping and client live rarity attribution passed'
   );
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
