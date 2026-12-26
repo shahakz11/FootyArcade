@@ -2680,6 +2680,48 @@ def _count_cross_mode_records(club_name, datasets):
     return sum(1 for line in datasets.get("daily_csv_lines", ()) if club_name in line)
 
 
+def _collect_entity_legends(
+    datasets,
+    predicate,
+    *,
+    weights,
+    include_nationality=False,
+    include_clubs=False,
+):
+    """Collects and ranks historical career legends matching predicate with honours union."""
+    bdo_w, wc_w, ucl_w = weights
+    honours_by_pid = datasets["honours_by_pid"]
+    honours_by_name = datasets["honours_by_name"]
+    legends = []
+    for pname, info in datasets["historical_careers"].items():
+        if not predicate(info):
+            continue
+        pid = str(info.get("player_id") or "")
+        hset = honours_by_pid.get(pid, set()) | honours_by_name.get(pname.strip().lower(), set())
+        clubs = info.get("clubs", [])
+        entry = {
+            "name": pname,
+            "position": info.get("position", ""),
+            "club_count": len(clubs),
+            "ucl": "ucl_winner" in hset,
+            "wc": "world_cup_winner" in hset,
+            "bdo": "ballon_dor" in hset,
+        }
+        if include_nationality:
+            entry["nationality"] = info.get("nationality", "")
+        if include_clubs:
+            entry["clubs"] = clubs[:4]
+        legends.append(entry)
+    legends.sort(
+        key=lambda x: (
+            -(int(x["bdo"]) * bdo_w + int(x["wc"]) * wc_w + int(x["ucl"]) * ucl_w),
+            -x["club_count"],
+            x["name"],
+        )
+    )
+    return legends
+
+
 def compute_club_records(cfg, datasets):
     t_rows = _dedupe_top_transfers(
         datasets["transfers_by_club"].get(cfg["transfer_club"], []), limit=10
@@ -2694,32 +2736,11 @@ def compute_club_records(cfg, datasets):
         }
     )
 
-    legends = []
-    honours_by_pid = datasets["honours_by_pid"]
-    honours_by_name = datasets["honours_by_name"]
-    for pname, info in datasets["historical_careers"].items():
-        if cfg["legends_club"] in info.get("clubs", []):
-            pid = str(info.get("player_id") or "")
-            hset = honours_by_pid.get(pid, set()) | honours_by_name.get(
-                pname.strip().lower(), set()
-            )
-            legends.append(
-                {
-                    "name": pname,
-                    "nationality": info.get("nationality", ""),
-                    "position": info.get("position", ""),
-                    "club_count": len(info.get("clubs", [])),
-                    "ucl": "ucl_winner" in hset,
-                    "wc": "world_cup_winner" in hset,
-                    "bdo": "ballon_dor" in hset,
-                }
-            )
-    legends.sort(
-        key=lambda x: (
-            -(int(x["bdo"]) * 3 + int(x["wc"]) * 2 + int(x["ucl"])),
-            -x["club_count"],
-            x["name"],
-        )
+    legends = _collect_entity_legends(
+        datasets,
+        lambda info: cfg["legends_club"] in info.get("clubs", []),
+        weights=(3, 2, 1),
+        include_nationality=True,
     )
 
     club_meta = datasets["clubs_by_name"].get(cfg["all_clubs_name"], {})
@@ -2801,32 +2822,11 @@ def compute_nation_records(cfg, datasets):
     nat_players = datasets["players_by_nat"].get(nat, [])
     wc_matches = _dedupe_linem_matches(datasets["wc_linem_by_nat"].get(nat, []), limit=4)
 
-    legends = []
-    honours_by_pid = datasets["honours_by_pid"]
-    honours_by_name = datasets["honours_by_name"]
-    for pname, info in datasets["historical_careers"].items():
-        if info.get("nationality") == nat:
-            pid = str(info.get("player_id") or "")
-            hset = honours_by_pid.get(pid, set()) | honours_by_name.get(
-                pname.strip().lower(), set()
-            )
-            legends.append(
-                {
-                    "name": pname,
-                    "position": info.get("position", ""),
-                    "clubs": info.get("clubs", [])[:4],
-                    "club_count": len(info.get("clubs", [])),
-                    "ucl": "ucl_winner" in hset,
-                    "wc": "world_cup_winner" in hset,
-                    "bdo": "ballon_dor" in hset,
-                }
-            )
-    legends.sort(
-        key=lambda x: (
-            -(int(x["wc"]) * 4 + int(x["bdo"]) * 3 + int(x["ucl"]) * 2),
-            -x["club_count"],
-            x["name"],
-        )
+    legends = _collect_entity_legends(
+        datasets,
+        lambda info: info.get("nationality") == nat,
+        weights=(3, 4, 2),
+        include_clubs=True,
     )
 
     return {
@@ -2965,15 +2965,298 @@ def _build_nation_faqs(cfg, rec, is_es):
     ]
 
 
-def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
+def _render_kpi_cards(kpis):
+    return "\n".join(
+        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
+                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
+                </div>"""
+        for lbl, val in kpis
+    )
+
+
+def _render_data_table(headers, rows_html):
+    last_idx = len(headers) - 1
+    head_cells = "\n".join(
+        f'                            <th scope="col" class="py-3 {"pr-4" if i == 0 else ("pl-4" if i == last_idx else "px-4")}">{h}</th>'
+        for i, h in enumerate(headers)
+    )
+    return f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+{head_cells}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{rows_html}
+                    </tbody>
+                </table>"""
+
+
+def _render_transfers_table(rows, is_es, *, route_header, route_formatter):
+    tr_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["player_name"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{route_formatter(r)}</td>
+                            <td class="py-3 px-4 font-mono font-bold fa-accent-cyan whitespace-nowrap">{_esc(r["fee_str"])}</td>
+                            <td class="py-3 pl-4 font-mono text-xs text-on-surface-variant">{_esc(r["year"])}</td>
+                        </tr>"""
+        for idx, r in enumerate(rows, start=1)
+    )
+    return _render_data_table(
+        [
+            "#",
+            "Futbolista" if is_es else "Player",
+            route_header,
+            "Importe (€)" if is_es else "Fee (€)",
+            "Año" if is_es else "Year",
+        ],
+        tr_rows_html,
+    )
+
+
+def _render_table_section(hubs_mod, heading_id, heading_text, pill_text, pill_class, table_html):
+    return f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="{heading_id}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(heading_text)}</h2>
+                <span class="font-mono text-xs {pill_class} uppercase tracking-wider">{_esc(pill_text)}</span>
+            </div>
+{hubs_mod.render_scrollable_table_wrapper(table_html, heading_id)}
+        </section>"""
+
+
+def _render_featured_links(featured_links):
+    return "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for href, lbl, col in featured_links
+    )
+
+
+def _render_faq_items(faqs):
+    return "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+
+def _render_entity_link_cards(items, is_es, *, highlight_accent=False):
+    border_hover = "hover:border-accent/40" if highlight_accent else "hover:border-white/25"
+    text_cls = "text-on-background" if highlight_accent else "fa-accent-cyan"
+    icon_cls = "text-accent" if highlight_accent else "fa-accent-cyan"
+    return "".join(
+        f'<a href="{item["es_path"] if is_es else item["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 {border_hover} transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase {text_cls}">{_esc(item["name_es"] if is_es else item["name_en"])}</span>'
+        f'<span class="material-symbols-outlined {icon_cls} text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for item in items
+    )
+
+
+def _render_explore_cards(entries):
+    parts = []
+    for entry in entries:
+        if isinstance(entry, str):
+            parts.append(f"                {entry}")
+            continue
+        href, label, style = entry
+        accent = style == "accent"
+        border_cls = (
+            "border-accent/30 hover:border-accent/60"
+            if accent
+            else "border-white/10 hover:border-white/25"
+        )
+        color_cls = "text-accent" if accent else f"fa-accent-{style}"
+        parts.append(
+            f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border {border_cls} transition-colors">
+                    <span class="font-headline text-lg italic uppercase {color_cls}">{label}</span>
+                    <span class="material-symbols-outlined {color_cls} text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        )
+    return "\n".join(parts)
+
+
+def _render_entity_detail_hub(
+    hubs_mod,
+    games,
+    lang,
+    date_modified=None,
+    *,
+    en_path,
+    es_path,
+    title,
+    description,
+    h1_html,
+    subtitle,
+    breadcrumb_items,
+    badge_icon,
+    badge_text,
+    badge_class,
+    badge_href=None,
+    kpis,
+    play_h2,
+    featured_links,
+    tactics_title,
+    tactics_body,
+    data_sections_html,
+    faqs,
+    explore_h2,
+    explore_entries,
+    itemlist_name,
+    og_image_slug,
+    extra_graph_nodes=(),
+    about=None,
+    escape_current_crumb=True,
+):
+    """Renders a bilingual entity detail hub page with shared JSON-LD @graph and page shell."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     asset_prefix = "../../../" if is_es else "../../"
-    en_path = cfg["en_path"]
-    es_path = cfg["es_path"]
     canonical_path = es_path if is_es else en_path
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    breadcrumb_jsonld_items = [
+        (lbl, f"{SITE_URL}{href}" if href is not None else canonical_url)
+        for lbl, href in breadcrumb_items
+    ]
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+                about=about,
+            ),
+            *extra_graph_nodes,
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
+            build_breadcrumb_node(breadcrumb_jsonld_items, node_id=breadcrumb_id),
+            build_item_list_node(
+                name=itemlist_name,
+                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
+                node_id=itemlist_id,
+            ),
+            build_faq_node(faqs),
+        ],
+    }
+
+    nav_parts = []
+    for idx, (crumb_lbl, crumb_href) in enumerate(breadcrumb_items):
+        if idx > 0:
+            nav_parts.append(
+                '                <span aria-hidden="true" class="text-white/25">/</span>'
+            )
+        if crumb_href is None:
+            rendered_crumb = _esc(crumb_lbl) if escape_current_crumb else crumb_lbl
+            nav_parts.append(
+                f'                <span class="text-accent font-semibold">{rendered_crumb}</span>'
+            )
+        else:
+            nav_parts.append(
+                f'                <a href="{crumb_href}" class="hover:text-on-background transition-colors">{_esc(crumb_lbl)}</a>'
+            )
+    breadcrumb_nav_html = "\n".join(nav_parts)
+
+    badge_inner = (
+        f'<a href="{badge_href}" class="hover:underline">{_esc(badge_text)}</a>'
+        if badge_href
+        else f"<span>{_esc(badge_text)}</span>"
+    )
+    kpi_html = _render_kpi_cards(kpis)
+    featured_html = _render_featured_links(featured_links)
+    faq_html = _render_faq_items(faqs)
+    explore_html = _render_explore_cards(explore_entries)
+
+    og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
+    head_html = hubs_mod.render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+{breadcrumb_nav_html}
+            </nav>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border {badge_class} font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{badge_icon}</span>
+                {badge_inner}
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+{kpi_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{featured_html}
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
+        </section>
+
+{data_sections_html}
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{explore_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
+    is_es = lang == "es"
+    en_path = cfg["en_path"]
+    es_path = cfg["es_path"]
+    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
     home_href = "/es/" if is_es else "/"
     clubs_dir_href = "/es/clubes/" if is_es else "/clubs/"
     clubs_dir_label = "Clubes" if is_es else "Clubs"
@@ -3083,9 +3366,6 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             (f"{game_prefix}club_connect.html", "Daily Club Connect", "#06b6d4"),
         ]
 
-    faqs = _build_club_faqs(cfg, rec, is_es)
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
     team_id = f"{canonical_url}#team"
     sports_team_node = {
         "@type": "SportsTeam",
@@ -3100,77 +3380,21 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             "url": f"{SITE_URL}{league_href}",
         },
     }
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-                about={"@id": team_id},
-            ),
-            sports_team_node,
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    (clubs_dir_label, f"{SITE_URL}{clubs_dir_href}"),
-                    (league_name, f"{SITE_URL}{league_href}"),
-                    (name, canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=f"Modos de Trivia del {name}" if is_es else f"{name} Trivia Modes",
-                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
-                node_id=itemlist_id,
-            ),
-            build_faq_node(faqs),
-        ],
-    }
 
-    kpi_html = "\n".join(
-        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
-                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
-                </div>"""
-        for lbl, val in kpis
+    transfers_table = _render_transfers_table(
+        rec["top_transfers"],
+        is_es,
+        route_header="Club de Origen" if is_es else "From Club",
+        route_formatter=lambda r: _esc(r["from_club"]),
     )
-
-    tr_rows_html = "\n".join(
-        f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["player_name"])}</td>
-                            <td class="py-3 px-4 text-on-surface-variant">{_esc(r["from_club"])}</td>
-                            <td class="py-3 px-4 font-mono font-bold fa-accent-cyan whitespace-nowrap">{_esc(r["fee_str"])}</td>
-                            <td class="py-3 pl-4 font-mono text-xs text-on-surface-variant">{_esc(r["year"])}</td>
-                        </tr>"""
-        for idx, r in enumerate(rec["top_transfers"], start=1)
+    transfers_section = _render_table_section(
+        hubs_mod,
+        "club-transfers-heading",
+        transfers_h2,
+        transfers_pill,
+        "fa-accent-cyan",
+        transfers_table,
     )
-    transfers_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Club de Origen" if is_es else "From Club"}</th>
-                            <th scope="col" class="py-3 px-4">{"Importe (€)" if is_es else "Fee (€)"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Año" if is_es else "Year"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{tr_rows_html}
-                    </tbody>
-                </table>"""
 
     passport_section = ""
     if rec["passport_stamps"]:
@@ -3183,27 +3407,23 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                         </tr>"""
             for r in rec["passport_stamps"]
         )
-        passport_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Nivel" if is_es else "Tier"}</th>
-                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
-                            <th scope="col" class="py-3 px-4">{"Elegibles" if is_es else "Pool"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Ejemplos Verificados" if is_es else "Verified Examples"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{pf_rows_html}
-                    </tbody>
-                </table>"""
-        passport_section = f"""
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="club-passport-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(passport_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(passport_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(passport_table, "club-passport-heading")}
-        </section>"""
+        passport_table = _render_data_table(
+            [
+                "Nivel" if is_es else "Tier",
+                "Nacionalidad" if is_es else "Nationality",
+                "Elegibles" if is_es else "Pool",
+                "Ejemplos Verificados" if is_es else "Verified Examples",
+            ],
+            pf_rows_html,
+        )
+        passport_section = "\n" + _render_table_section(
+            hubs_mod,
+            "club-passport-heading",
+            passport_h2,
+            passport_pill,
+            "fa-accent-amber",
+            passport_table,
+        )
 
     legends_section = ""
     if rec["legends"]:
@@ -3227,27 +3447,23 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                         </tr>"""
             for leg in rec["legends"]
         )
-        legends_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
-                            <th scope="col" class="py-3 px-4">{"Posición" if is_es else "Position"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{leg_rows_html}
-                    </tbody>
-                </table>"""
-        legends_section = f"""
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="club-legends-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(legends_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(legends_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(legends_table, "club-legends-heading")}
-        </section>"""
+        legends_table = _render_data_table(
+            [
+                "Futbolista" if is_es else "Player",
+                "Nacionalidad" if is_es else "Nationality",
+                "Posición" if is_es else "Position",
+                "Honores Verificados" if is_es else "Verified Honours",
+            ],
+            leg_rows_html,
+        )
+        legends_section = "\n" + _render_table_section(
+            hubs_mod,
+            "club-legends-heading",
+            legends_h2,
+            legends_pill,
+            "fa-accent-amber",
+            legends_table,
+        )
 
     linem_section = ""
     if rec["linem_matches"]:
@@ -3260,43 +3476,23 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                         </tr>"""
             for m in rec["linem_matches"]
         )
-        linem_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Partido" if is_es else "Match"}</th>
-                            <th scope="col" class="py-3 px-4">{"Temporada" if is_es else "Season"}</th>
-                            <th scope="col" class="py-3 px-4">{"Competición" if is_es else "Competition"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Estadio" if is_es else "Stadium"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{lu_rows_html}
-                    </tbody>
-                </table>"""
-        linem_section = f"""
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="club-linem-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(linem_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-purple uppercase tracking-wider">{rec["linem_count"]} {"CLÁSICOS" if is_es else "CLASSICS"}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(linem_table, "club-linem-heading")}
-        </section>"""
-
-    featured_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for href, lbl, col in featured_links
-    )
-
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
+        linem_table = _render_data_table(
+            [
+                "Partido" if is_es else "Match",
+                "Temporada" if is_es else "Season",
+                "Competición" if is_es else "Competition",
+                "Estadio" if is_es else "Stadium",
+            ],
+            lu_rows_html,
+        )
+        linem_section = "\n" + _render_table_section(
+            hubs_mod,
+            "club-linem-heading",
+            linem_h2,
+            f"{rec['linem_count']} {'CLÁSICOS' if is_es else 'CLASSICS'}",
+            "fa-accent-purple",
+            linem_table,
+        )
 
     same_league_peers = [
         c
@@ -3309,132 +3505,76 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         if c["slug"] != cfg["slug"] and c["league_slug"] != cfg["league_slug"]
     ]
     selected_peers = (same_league_peers + other_peers)[:8]
-    peer_clubs_html = "".join(
-        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase text-on-background">{_esc(c["name_es"] if is_es else c["name_en"])}</span>'
-        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for c in selected_peers
-    )
-    sample_nations_html = "".join(
-        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(n["name_es"] if is_es else n["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for n in NATION_HUB_CONFIGS[:4]
-    )
+    peer_clubs_html = _render_entity_link_cards(selected_peers, is_es, highlight_accent=True)
+    sample_nations_html = _render_entity_link_cards(NATION_HUB_CONFIGS[:4], is_es)
+    explore_entries = [
+        (
+            clubs_dir_href,
+            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+            if is_es
+            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "accent",
+        ),
+        (nations_dir_href, _esc(nations_dir_label), "cyan"),
+        (
+            "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
+            "UEFA Europa League" if is_es else "UEFA Europa League Hub",
+            "amber",
+        ),
+        (
+            "/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/",
+            "Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub",
+            "amber",
+        ),
+        peer_clubs_html,
+        sample_nations_html,
+        (var_href, _esc(var_lbl), "amber"),
+    ]
 
-    og_image_url = f"{SITE_URL}/assets/og/club-{cfg['slug']}-{lang}.png"
-    head_html = hubs_mod.render_head(
+    return _render_entity_detail_hub(
+        hubs_mod,
+        games,
         lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
+        date_modified,
+        en_path=en_path,
+        es_path=es_path,
+        title=title,
+        description=description,
+        h1_html=h1_html,
+        subtitle=subtitle,
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_href),
+            (clubs_dir_label, clubs_dir_href),
+            (league_name, league_href),
+            (name, None),
+        ],
+        badge_icon=cfg["icon"],
+        badge_text=f"{'HUB DE CLUB VERIFICADO' if is_es else 'VERIFIED CLUB HUB'} · {league_name.upper()}",
+        badge_class=f"fa-accent-badge-{accent_hue}",
+        badge_href=league_href,
+        kpis=kpis,
+        play_h2=play_h2,
+        featured_links=featured_links,
+        tactics_title=tactics_title,
+        tactics_body=tactics_body,
+        data_sections_html="\n".join(
+            [transfers_section, passport_section, linem_section, legends_section]
+        ),
+        faqs=_build_club_faqs(cfg, rec, is_es),
+        explore_h2=explore_h2,
+        explore_entries=explore_entries,
+        itemlist_name=f"Modos de Trivia del {name}" if is_es else f"{name} Trivia Modes",
+        og_image_slug=f"club-{cfg['slug']}",
+        extra_graph_nodes=(sports_team_node,),
+        about={"@id": team_id},
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{clubs_dir_href}" class="hover:text-on-background transition-colors">{_esc(clubs_dir_label)}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{league_href}" class="hover:text-on-background transition-colors">{_esc(league_name)}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <span class="text-accent font-semibold">{_esc(name)}</span>
-            </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-{accent_hue} font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{cfg["icon"]}</span>
-                <a href="{league_href}" class="hover:underline">{"HUB DE CLUB VERIFICADO" if is_es else "VERIFIED CLUB HUB"} · {_esc(league_name.upper())}</a>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
-        </section>
-
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-{kpi_html}
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-{featured_html}
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
-            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="club-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(transfers_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(transfers_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(transfers_table, "club-transfers-heading")}
-        </section>
-{passport_section}
-{linem_section}
-{legends_section}
-
-        <section class="space-y-6">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-            <div class="space-y-4">
-{faq_html}
-            </div>
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="{clubs_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
-                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{nations_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(nations_dir_label)}</span>
-                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                {peer_clubs_html}
-                {sample_nations_html}
-                <a href="{var_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{_esc(var_lbl)}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </div>
-        </section>
-    </main>
-{footer_html}
-"""
 
 
 def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
-    resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
-    asset_prefix = "../../../" if is_es else "../../"
     en_path = cfg["en_path"]
     es_path = cfg["es_path"]
-    canonical_path = es_path if is_es else en_path
-    canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
     home_href = "/es/" if is_es else "/"
     nations_dir_href = "/es/selecciones/" if is_es else "/nations/"
     nations_dir_label = "Selecciones" if is_es else "Nations"
@@ -3548,9 +3688,6 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             (f"{game_prefix}passport_fc.html", "Daily Passport FC", "#06b6d4"),
         ]
 
-    faqs = _build_nation_faqs(cfg, rec, is_es)
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
     country_id = f"{canonical_url}#country"
     team_id = f"{canonical_url}#team"
     country_node = {
@@ -3569,245 +3706,112 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         "sameAs": [cfg["team_wikidata_url"]],
         "location": {"@id": country_id},
     }
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-                about=[{"@id": country_id}, {"@id": team_id}],
-            ),
-            country_node,
-            sports_team_node,
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    (nations_dir_label, f"{SITE_URL}{nations_dir_href}"),
-                    (wc_name, f"{SITE_URL}{wc_href}"),
-                    (name, canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=f"Modos de Trivia de {name}" if is_es else f"{name} World Cup Trivia Modes",
-                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
-                node_id=itemlist_id,
-            ),
-            build_faq_node(faqs),
-        ],
-    }
 
-    kpi_html = "\n".join(
-        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
-                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
-                </div>"""
-        for lbl, val in kpis
+    transfers_table = _render_transfers_table(
+        rec["top_transfers"],
+        is_es,
+        route_header="Traspaso" if is_es else "Transfer",
+        route_formatter=lambda r: f"{_esc(r['from_club'])} → {_esc(r['to_club'])}",
+    )
+    transfers_section = _render_table_section(
+        hubs_mod,
+        "nation-transfers-heading",
+        transfers_h2,
+        transfers_pill,
+        "fa-accent-cyan",
+        transfers_table,
     )
 
-    tr_rows_html = "\n".join(
-        f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["player_name"])}</td>
-                            <td class="py-3 px-4 text-on-surface-variant">{_esc(r["from_club"])} → {_esc(r["to_club"])}</td>
-                            <td class="py-3 px-4 font-mono font-bold fa-accent-cyan whitespace-nowrap">{_esc(r["fee_str"])}</td>
-                            <td class="py-3 pl-4 font-mono text-xs text-on-surface-variant">{_esc(r["year"])}</td>
-                        </tr>"""
-        for idx, r in enumerate(rec["top_transfers"], start=1)
-    )
-    transfers_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Traspaso" if is_es else "Transfer"}</th>
-                            <th scope="col" class="py-3 px-4">{"Importe (€)" if is_es else "Fee (€)"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Año" if is_es else "Year"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{tr_rows_html}
-                    </tbody>
-                </table>"""
+    legends_section_html = ""
+    if rec["legends"]:
 
-    def _honour_badges(leg):
-        tags = []
-        if leg["wc"]:
-            tags.append("Mundial" if is_es else "World Cup")
-        if leg["ucl"]:
-            tags.append("UCL")
-        if leg["bdo"]:
-            tags.append("Ballon d'Or")
-        return " · ".join(tags) if tags else ("Leyenda" if is_es else "Legend")
+        def _honour_badges(leg):
+            tags = []
+            if leg["wc"]:
+                tags.append("Mundial" if is_es else "World Cup")
+            if leg["ucl"]:
+                tags.append("UCL")
+            if leg["bdo"]:
+                tags.append("Ballon d'Or")
+            return " · ".join(tags) if tags else ("Leyenda" if is_es else "Legend")
 
-    leg_rows_html = "\n".join(
-        f"""                        <tr class="hover:bg-white/5 transition-colors">
+        leg_rows_html = "\n".join(
+            f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{_esc(leg["name"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(translate_position_es(leg["position"]) if is_es else leg["position"])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{_esc(", ".join(leg["clubs"]))}</td>
                             <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_honour_badges(leg))}</td>
                         </tr>"""
-        for leg in rec["legends"]
-    )
-    legends_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Posición" if is_es else "Position"}</th>
-                            <th scope="col" class="py-3 px-4">{"Clubes Destacados" if is_es else "Notable Clubs"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{leg_rows_html}
-                    </tbody>
-                </table>"""
+            for leg in rec["legends"]
+        )
+        legends_table = _render_data_table(
+            [
+                "Futbolista" if is_es else "Player",
+                "Posición" if is_es else "Position",
+                "Clubes Destacados" if is_es else "Notable Clubs",
+                "Honores Verificados" if is_es else "Verified Honours",
+            ],
+            leg_rows_html,
+        )
+        legends_section_html = _render_table_section(
+            hubs_mod,
+            "nation-legends-heading",
+            legends_h2,
+            legends_pill,
+            "fa-accent-amber",
+            legends_table,
+        )
 
-    featured_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for href, lbl, col in featured_links
-    )
+    peer_nations = [n for n in NATION_HUB_CONFIGS if n["slug"] != cfg["slug"]]
+    peer_nations_html = _render_entity_link_cards(peer_nations, is_es, highlight_accent=True)
+    sample_clubs_html = _render_entity_link_cards(CLUB_HUB_CONFIGS[:4], is_es)
+    explore_entries = [
+        (
+            nations_dir_href,
+            "Todas las 16 Selecciones" if is_es else "All 16 National Teams",
+            "accent",
+        ),
+        (clubs_dir_href, _esc(clubs_dir_label), "cyan"),
+        peer_nations_html,
+        sample_clubs_html,
+        (var_href, _esc(var_lbl), "amber"),
+    ]
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
-
-    peer_nations_html = "".join(
-        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase text-on-background">{_esc(n["name_es"] if is_es else n["name_en"])}</span>'
-        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for n in NATION_HUB_CONFIGS
-        if n["slug"] != cfg["slug"]
-    )
-    sample_clubs_html = "".join(
-        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(c["name_es"] if is_es else c["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for c in CLUB_HUB_CONFIGS[:4]
-    )
-
-    og_image_url = f"{SITE_URL}/assets/og/nation-{cfg['slug']}-{lang}.png"
-    head_html = hubs_mod.render_head(
+    return _render_entity_detail_hub(
+        hubs_mod,
+        games,
         lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
+        date_modified,
+        en_path=en_path,
+        es_path=es_path,
+        title=title,
+        description=description,
+        h1_html=h1_html,
+        subtitle=subtitle,
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_href),
+            (nations_dir_label, nations_dir_href),
+            (wc_name, wc_href),
+            (name, None),
+        ],
+        badge_icon=cfg["icon"],
+        badge_text=badge_text,
+        badge_class=f"fa-accent-badge-{accent_hue}",
+        badge_href=wc_href,
+        kpis=kpis,
+        play_h2=play_h2,
+        featured_links=featured_links,
+        tactics_title=tactics_title,
+        tactics_body=tactics_body,
+        data_sections_html=f"{transfers_section}\n\n{legends_section_html}",
+        faqs=_build_nation_faqs(cfg, rec, is_es),
+        explore_h2=explore_h2,
+        explore_entries=explore_entries,
+        itemlist_name=f"Modos de Trivia de {name}" if is_es else f"{name} World Cup Trivia Modes",
+        og_image_slug=f"nation-{cfg['slug']}",
+        extra_graph_nodes=(country_node, sports_team_node),
+        about=[{"@id": country_id}, {"@id": team_id}],
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    legends_section_html = ""
-    if rec["legends"]:
-        legends_section_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="nation-legends-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(legends_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(legends_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(legends_table, "nation-legends-heading")}
-        </section>"""
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{nations_dir_href}" class="hover:text-on-background transition-colors">{_esc(nations_dir_label)}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{wc_href}" class="hover:text-on-background transition-colors">{_esc(wc_name)}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <span class="text-accent font-semibold">{_esc(name)}</span>
-            </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-{accent_hue} font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{cfg["icon"]}</span>
-                <a href="{wc_href}" class="hover:underline">{_esc(badge_text)}</a>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
-        </section>
-
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-{kpi_html}
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-{featured_html}
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
-            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="nation-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(transfers_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(transfers_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(transfers_table, "nation-transfers-heading")}
-        </section>
-
-{legends_section_html}
-
-        <section class="space-y-6">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-            <div class="space-y-4">
-{faq_html}
-            </div>
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="{nations_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">{"Todas las 16 Selecciones" if is_es else "All 16 National Teams"}</span>
-                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{clubs_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(clubs_dir_label)}</span>
-                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                {peer_nations_html}
-                {sample_clubs_html}
-                <a href="{var_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{_esc(var_lbl)}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </div>
-        </section>
-    </main>
-{footer_html}
-"""
 
 
 def _render_entity_directory_index(
@@ -3960,12 +3964,9 @@ def render_europa_league_hub(hubs_mod, datasets, games, lang, date_modified=None
     """Renders bilingual UEFA Europa League hubs (/leagues/europa-league/ & /es/ligas/europa-league/)."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
-    asset_prefix = "../../../" if is_es else "../../"
     en_path = "/leagues/europa-league/"
     es_path = "/es/ligas/europa-league/"
-    canonical_path = es_path if is_es else en_path
-    canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
     home_href = "/es/" if is_es else "/"
     leagues_dir_href = "/es/ligas/" if is_es else "/leagues/"
     leagues_dir_label = "Ligas" if is_es else "Leagues"
@@ -4143,67 +4144,14 @@ def render_europa_league_hub(hubs_mod, datasets, games, lang, date_modified=None
             ),
         ]
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_article_node(
-                canonical_url=canonical_url,
-                headline=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-            ),
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    (leagues_dir_label, f"{SITE_URL}{leagues_dir_href}"),
-                    ("UEFA Europa League", canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name="Modos de Trivia de UEFA Europa League"
-                if is_es
-                else "UEFA Europa League Trivia Modes",
-                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
-                node_id=itemlist_id,
-            ),
-            build_faq_node(faqs),
-        ],
-    }
+    article_node = build_article_node(
+        canonical_url=canonical_url,
+        headline=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+    )
 
-    kpi_html = "\n".join(
-        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
-                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
-                </div>"""
-        for lbl, val in kpis
-    )
-    featured_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for href, lbl, col in featured_links
-    )
     season_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(s["season"])}</td>
@@ -4214,20 +4162,24 @@ def render_europa_league_hub(hubs_mod, datasets, games, lang, date_modified=None
                         </tr>"""
         for s in season_leaders
     )
-    seasons_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Temporada" if is_es else "Season"}</th>
-                            <th scope="col" class="py-3 px-4">{"Máximo Goleador" if is_es else "Top Scorer"}</th>
-                            <th scope="col" class="py-3 px-4">{"Club" if is_es else "Club"}</th>
-                            <th scope="col" class="py-3 px-4">{"Goles" if is_es else "Goals"}</th>
-                            <th scope="col" class="py-3 pl-4">{"PJ" if is_es else "Apps"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{season_rows_html}
-                    </tbody>
-                </table>"""
+    seasons_table = _render_data_table(
+        [
+            "Temporada" if is_es else "Season",
+            "Máximo Goleador" if is_es else "Top Scorer",
+            "Club",
+            "Goles" if is_es else "Goals",
+            "PJ" if is_es else "Apps",
+        ],
+        season_rows_html,
+    )
+    seasons_section = _render_table_section(
+        hubs_mod,
+        "uel-seasons-heading",
+        seasons_h2,
+        seasons_pill,
+        "fa-accent-amber",
+        seasons_table,
+    )
 
     rec_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -4240,141 +4192,90 @@ def render_europa_league_hub(hubs_mod, datasets, games, lang, date_modified=None
                         </tr>"""
         for idx, r in enumerate(all_time_entries, start=1)
     )
-    records_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Club" if is_es else "Club"}</th>
-                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
-                            <th scope="col" class="py-3 px-4">{"Goles" if is_es else "Goals"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Temporada" if is_es else "Season"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{rec_rows_html}
-                    </tbody>
-                </table>"""
-
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
+    records_table = _render_data_table(
+        [
+            "#",
+            "Futbolista" if is_es else "Player",
+            "Club",
+            "Nacionalidad" if is_es else "Nationality",
+            "Goles" if is_es else "Goals",
+            "Temporada" if is_es else "Season",
+        ],
+        rec_rows_html,
+    )
+    records_section = _render_table_section(
+        hubs_mod,
+        "uel-records-heading",
+        records_h2,
+        records_pill,
+        "fa-accent-cyan",
+        records_table,
     )
 
-    og_image_url = f"{SITE_URL}/assets/og/league-europa-league-{lang}.png"
-    head_html = hubs_mod.render_head(
+    explore_entries = [
+        (leagues_dir_href, "Todas las Ligas" if is_es else "All Leagues", "accent"),
+        (
+            "/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/",
+            "Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub",
+            "amber",
+        ),
+        (
+            "/es/clubes/" if is_es else "/clubs/",
+            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+            if is_es
+            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "cyan",
+        ),
+        (
+            "/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/",
+            "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps",
+            "purple",
+        ),
+    ]
+
+    return _render_entity_detail_hub(
+        hubs_mod,
+        games,
         lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
+        date_modified,
+        en_path=en_path,
+        es_path=es_path,
+        title=title,
+        description=description,
+        h1_html=h1_html,
+        subtitle=subtitle,
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_href),
+            (leagues_dir_label, leagues_dir_href),
+            ("UEFA Europa League", None),
+        ],
+        badge_icon="emoji_events",
+        badge_text=badge_text,
+        badge_class="fa-accent-badge-amber",
+        kpis=kpis,
+        play_h2=play_h2,
+        featured_links=featured_links,
+        tactics_title=tactics_title,
+        tactics_body=tactics_body,
+        data_sections_html=f"{seasons_section}\n\n{records_section}",
+        faqs=faqs,
+        explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
+        explore_entries=explore_entries,
+        itemlist_name="Modos de Trivia de UEFA Europa League"
+        if is_es
+        else "UEFA Europa League Trivia Modes",
+        og_image_slug="league-europa-league",
+        extra_graph_nodes=(article_node,),
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{leagues_dir_href}" class="hover:text-on-background transition-colors">{_esc(leagues_dir_label)}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <span class="text-accent font-semibold">UEFA Europa League</span>
-            </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">emoji_events</span>
-                <span>{_esc(badge_text)}</span>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
-        </section>
-
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-{kpi_html}
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-{featured_html}
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
-            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="uel-seasons-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(seasons_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(seasons_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(seasons_table, "uel-seasons-heading")}
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="uel-records-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(records_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(records_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(records_table, "uel-records-heading")}
-        </section>
-
-        <section class="space-y-6">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-            <div class="space-y-4">
-{faq_html}
-            </div>
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS"}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="{leagues_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">{"Todas las Ligas" if is_es else "All Leagues"}</span>
-                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
-                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{"Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"}</span>
-                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </div>
-        </section>
-    </main>
-{footer_html}
-"""
 
 
 def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     """Renders bilingual Ballon d'Or award hubs (/awards/ballon-dor/ & /es/premios/balon-de-oro/)."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
-    asset_prefix = "../../../" if is_es else "../../"
     en_path = "/awards/ballon-dor/"
     es_path = "/es/premios/balon-de-oro/"
-    canonical_path = es_path if is_es else en_path
-    canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
     home_href = "/es/" if is_es else "/"
     game_prefix = "/es/games/" if is_es else "/games/"
 
@@ -4533,63 +4434,12 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             ),
         ]
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_article_node(
-                canonical_url=canonical_url,
-                headline=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-            ),
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Balón de Oro" if is_es else "Ballon d'Or", canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name="Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes",
-                items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
-                node_id=itemlist_id,
-            ),
-            build_faq_node(faqs),
-        ],
-    }
-
-    kpi_html = "\n".join(
-        f"""                <div class="glass-card rounded-xl p-4 border border-white/10">
-                    <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">{_esc(lbl)}</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">{_esc(val)}</div>
-                </div>"""
-        for lbl, val in kpis
-    )
-    featured_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{_esc(lbl)}</span>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for href, lbl, col in featured_links
+    article_node = build_article_node(
+        canonical_url=canonical_url,
+        headline=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
     )
 
     def _bdo_honours(item):
@@ -4610,20 +4460,24 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
                         </tr>"""
         for idx, w in enumerate(enriched, start=1)
     )
-    winners_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
-                            <th scope="col" class="py-3 px-4">{"Clubes Destacados" if is_es else "Notable Clubs"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{winners_rows_html}
-                    </tbody>
-                </table>"""
+    winners_table = _render_data_table(
+        [
+            "#",
+            "Futbolista" if is_es else "Player",
+            "Nacionalidad" if is_es else "Nationality",
+            "Clubes Destacados" if is_es else "Notable Clubs",
+            "Honores Verificados" if is_es else "Verified Honours",
+        ],
+        winners_rows_html,
+    )
+    winners_section = _render_table_section(
+        hubs_mod,
+        "bdo-winners-heading",
+        winners_h2,
+        winners_pill,
+        "fa-accent-amber",
+        winners_table,
+    )
 
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -4633,124 +4487,80 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
                         </tr>"""
         for idx, (nat, cnt) in enumerate(top_nations, start=1)
     )
-    nations_table = f"""                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"País" if is_es else "Nation"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Leyendas Verificadas" if is_es else "Verified Legends"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{nat_rows_html}
-                    </tbody>
-                </table>"""
-
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
+    nations_table = _render_data_table(
+        [
+            "#",
+            "País" if is_es else "Nation",
+            "Leyendas Verificadas" if is_es else "Verified Legends",
+        ],
+        nat_rows_html,
+    )
+    nations_section = _render_table_section(
+        hubs_mod,
+        "bdo-nations-heading",
+        nations_h2,
+        nations_pill,
+        "fa-accent-cyan",
+        nations_table,
     )
 
-    og_image_url = f"{SITE_URL}/assets/og/award-ballon-dor-{lang}.png"
-    head_html = hubs_mod.render_head(
+    explore_entries = [
+        (
+            "/es/clubes/" if is_es else "/clubs/",
+            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+            if is_es
+            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "accent",
+        ),
+        (
+            "/es/selecciones/" if is_es else "/nations/",
+            "16 Selecciones" if is_es else "16 National Teams",
+            "cyan",
+        ),
+        (
+            "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
+            "UEFA Europa League" if is_es else "UEFA Europa League Hub",
+            "amber",
+        ),
+        (
+            "/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/",
+            "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps",
+            "purple",
+        ),
+    ]
+
+    return _render_entity_detail_hub(
+        hubs_mod,
+        games,
         lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
+        date_modified,
+        en_path=en_path,
+        es_path=es_path,
+        title=title,
+        description=description,
+        h1_html=h1_html,
+        subtitle=subtitle,
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_href),
+            ("Balón de Oro" if is_es else "Ballon d'Or", None),
+        ],
+        badge_icon="military_tech",
+        badge_text=badge_text,
+        badge_class="fa-accent-badge-amber",
+        kpis=kpis,
+        play_h2=play_h2,
+        featured_links=featured_links,
+        tactics_title=tactics_title,
+        tactics_body=tactics_body,
+        data_sections_html=f"{winners_section}\n\n{nations_section}",
+        faqs=faqs,
+        explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
+        explore_entries=explore_entries,
+        itemlist_name="Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes",
+        og_image_slug="award-ballon-dor",
+        extra_graph_nodes=(article_node,),
+        escape_current_crumb=False,
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <span class="text-accent font-semibold">{"Balón de Oro" if is_es else "Ballon d'Or"}</span>
-            </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">military_tech</span>
-                <span>{_esc(badge_text)}</span>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
-        </section>
-
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-{kpi_html}
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(play_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-{featured_html}
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
-            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{_esc(tactics_title)}</div>
-            <p class="font-body text-base text-on-background leading-relaxed">{_esc(tactics_body)}</p>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="bdo-winners-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(winners_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{_esc(winners_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(winners_table, "bdo-winners-heading")}
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="bdo-nations-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(nations_h2)}</h2>
-                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{_esc(nations_pill)}</span>
-            </div>
-{hubs_mod.render_scrollable_table_wrapper(nations_table, "bdo-nations-heading")}
-        </section>
-
-        <section class="space-y-6">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-            <div class="space-y-4">
-{faq_html}
-            </div>
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS"}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">{f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes" if is_es else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"}</span>
-                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/selecciones/" if is_es else "/nations/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{"16 Selecciones" if is_es else "16 National Teams"}</span>
-                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="{"/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{"Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"}</span>
-                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </div>
-        </section>
-    </main>
-{footer_html}
-"""
 
 
 def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
