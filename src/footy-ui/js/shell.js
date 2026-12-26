@@ -86,7 +86,17 @@ bootstrapFootyRuntime(
         ) {
           e.preventDefault?.();
           const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
-          _open(loadStats, (m) => m.openStatsModal('lobby', el, view ? { view } : undefined));
+          const entrySource =
+            el.dataset?.entrySource ||
+            el.getAttribute?.('data-entry-source') ||
+            (action === 'open-trophy-shelf'
+              ? 'trophy_shelf_trigger'
+              : el.id === 'lobby-stats-btn'
+                ? 'lobby_stats_btn'
+                : 'lobby_stats_trigger');
+          _open(loadStats, (m) =>
+            m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
+          );
           return;
         }
         if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
