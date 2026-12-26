@@ -385,7 +385,7 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
     'apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-    'arsenal sarandi|arsenal de sarandi;arsenal|arsenal fc;' +
+    'arsenal de sarandi|arsenal sarandi;arsenal|arsenal fc;' +
     'as monaco|association sportive de monaco|monaco;as roma|associazione sportiva roma|roma;' +
     'asteras tripolis|a g s asteras tripolis;aston villa;atalanta|atalanta bc;' +
     'athletic bilbao|athletic|athletic club|bilbao;athletico pr|athletico paranaense;' +
