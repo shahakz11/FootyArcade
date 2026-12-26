@@ -18428,6 +18428,12 @@
     return { status: 'idle', participantId, pendingEntry: null, errorCode: '' };
   }
 
+  function getOpenChallengePlayerName(challengeId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    const joined = id ? _readJoinedOpenChallenge(id) : null;
+    return sanitizeChallengeName(joined?.playerName || getChallengeName() || '');
+  }
+
   function hasSubmittedOpenChallenge(challengeId) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return false;
@@ -18491,7 +18497,13 @@
     const playerName = sanitizeChallengeName(
       rawEntry?.playerName || rawEntry?.name || joined?.playerName || getChallengeName()
     );
-    if (!playerName) return { status: 'error', message: 'Player name is required' };
+    if (!playerName) {
+      return {
+        status: 'error',
+        errorCode: 'missing_player_name',
+        message: 'Player name is required',
+      };
+    }
 
     const entry = _normalizeEntryPayload(rawEntry, playerName, participantId);
     if (!entry) return { status: 'error', message: 'Invalid score payload' };
@@ -18899,7 +18911,7 @@
     return `${base} · ${_ocT('oc_created_by', `Created by ${creatorName}`, `Creado por ${creatorName}`, { name: creatorName })}`;
   }
 
-  function _readValidatedOcName(input, errEl) {
+  function _readValidatedOcName(input, errEl, errorId = 'fa-oc-form-error') {
     const cleaned = sanitizeChallengeName(input?.value || '');
     if (!cleaned) {
       if (errEl) {
@@ -18910,11 +18922,11 @@
         );
         errEl.classList?.remove('hidden');
       }
-      setFieldInvalid(input, 'fa-oc-form-error', true);
+      setFieldInvalid(input, errorId, true);
       input?.focus?.();
       return '';
     }
-    setFieldInvalid(input, 'fa-oc-form-error', false);
+    setFieldInvalid(input, errorId, false);
     if (errEl) {
       errEl.textContent = '';
       errEl.classList?.add('hidden');
@@ -18922,16 +18934,24 @@
     return cleaned;
   }
 
-  function _bindOcNameInputValidation(input, errEl) {
+  function _bindOcNameInputValidation(input, errEl, errorId = 'fa-oc-form-error') {
     input?.addEventListener?.('input', () => {
       if (sanitizeChallengeName(input.value || '')) {
-        setFieldInvalid(input, 'fa-oc-form-error', false);
+        setFieldInvalid(input, errorId, false);
         if (errEl) {
           errEl.textContent = '';
           errEl.classList?.add('hidden');
         }
       }
     });
+  }
+
+  function validateOpenChallengeName(input, errEl, errorId = 'fa-oc-form-error') {
+    return _readValidatedOcName(input, errEl, errorId);
+  }
+
+  function bindOpenChallengeNameInput(input, errEl, errorId = 'fa-oc-form-error') {
+    return _bindOcNameInputValidation(input, errEl, errorId);
   }
 
   function _renderOcNameFields(inputId) {
@@ -19035,7 +19055,7 @@
     }
   }
 
-  function _renderJoinView(card, challenge) {
+  function _renderJoinView(card, challenge, opts = {}) {
     const isEs = isSpanishLocale();
     const title = _ocT('oc_join_heading', 'Join Open Challenge', 'Unirse al Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
@@ -19105,13 +19125,17 @@
         if (!cleaned) return;
         setChallengeName(cleaned);
         const participantId = getOpenChallengeParticipantId();
-        _writeJoinedOpenChallenge(challenge.id, {
-          participantId,
-          playerName: cleaned,
-          isCreator: _isOpenChallengeCreator(challenge, participantId),
-          submitted: false,
-          joinedAt: new Date().toISOString(),
-        });
+        const existingJoined = _readJoinedOpenChallenge(challenge.id);
+        const alreadySubmitted = hasSubmittedOpenChallenge(challenge.id);
+        if (!alreadySubmitted) {
+          _writeJoinedOpenChallenge(challenge.id, {
+            participantId,
+            playerName: cleaned,
+            isCreator: _isOpenChallengeCreator(challenge, participantId),
+            submitted: false,
+            joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
+          });
+        }
         _setScopeOpenChallengeId(
           challenge.gameId,
           challenge.puzzleNum,
@@ -19120,9 +19144,16 @@
         );
         runtimeState.activeOpenChallenge = challenge;
 
-        const hasCompletedGame = Boolean(
-          runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
-        );
+        const entrySource =
+          opts.pendingEntry && opts.pendingEntry.score !== undefined
+            ? opts.pendingEntry
+            : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+                runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
+              ? runtimeState.pendingOpenChallengeEntry.entry
+              : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
+                ? runtimeState.lastEndGameOpts
+                : null;
+        const hasCompletedGame = Boolean(entrySource);
         trackEvent('open_challenge_joined', {
           gameId: challenge.gameId,
           puzzleNum: challenge.puzzleNum,
@@ -19131,22 +19162,54 @@
         });
 
         // If this device already completed the puzzle before joining, submit immediately and show dashboard
-        if (hasCompletedGame) {
+        if (hasCompletedGame && !alreadySubmitted) {
+          const submitBtn = _ocQ(card, 'fa-oc-join-submit-btn');
+          if (submitBtn) submitBtn.disabled = true;
           const subRes = await submitOpenChallengeEntry(
             challenge.id,
-            Object.assign({}, runtimeState.lastEndGameOpts, { playerName: cleaned })
+            Object.assign({}, entrySource, { playerName: cleaned })
           );
-          if (subRes?.synced === false || subRes?.localFallback) {
+          if (
+            subRes?.status === 'success' ||
+            subRes?.status === 'pending_sync' ||
+            subRes?.terminal
+          ) {
+            if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+              runtimeState.pendingOpenChallengeEntry = null;
+            }
+          }
+          if (
+            subRes?.status === 'pending_sync' ||
+            subRes?.synced === false ||
+            subRes?.localFallback
+          ) {
             toast(_ocSubmitUnsyncedMsg(), 'error');
           }
           const updated = subRes?.challenge || challenge;
           renderOpenChallengeBanner(updated);
+          if (window.FootyUI?._challengeApi) {
+            runtimeState.refreshModalChallengeCards?.(window.FootyUI._challengeApi, {
+              skipAutoSubmit: true,
+            });
+          }
           _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
           _focusOpenChallengeView('#fa-oc-copy-btn');
           return;
         }
 
         renderOpenChallengeBanner(challenge);
+        if (window.FootyUI?._challengeApi) {
+          runtimeState.refreshModalChallengeCards?.(window.FootyUI._challengeApi, {
+            skipAutoSubmit: alreadySubmitted,
+          });
+        }
+        if (alreadySubmitted) {
+          _renderDashboardView(card, runtimeState.activeOpenChallenge || challenge, {
+            shareSurface: 'oc_join_submit',
+          });
+          _focusOpenChallengeView('#fa-oc-copy-btn');
+          return;
+        }
         closeOpenChallengeModal();
       };
     }
@@ -19708,8 +19771,15 @@
       mode = active ? 'dashboard' : 'create';
     }
 
+    const pendingEntry =
+      opts.pendingEntry && opts.pendingEntry.score !== undefined
+        ? opts.pendingEntry
+        : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+          ? runtimeState.pendingOpenChallengeEntry.entry
+          : null;
+
     if (mode === 'join' && active) {
-      _renderJoinView(card, active);
+      _renderJoinView(card, active, { pendingEntry });
     } else if (mode === 'dashboard' && active) {
       _renderDashboardView(card, active, {
         returning: Boolean(opts.returning),
@@ -26713,7 +26783,7 @@
       // Open Challenge End-Game Card (#fa-modal-open-challenge):
       // - If playing an active Open Challenge: auto-submit result & show live rank + Leaderboard + Copy Link
       // - Otherwise: show a clean "Create Open Challenge" CTA button so players can invite friends
-      const renderOpenChallengeCard = (challengeApi) => {
+      const renderOpenChallengeCard = (challengeApi, refreshOpts = {}) => {
         try {
           if (!modal || !modalCard || typeof document.createElement !== 'function') return;
           const activeOc = challengeApi?.getActiveOpenChallenge?.(
@@ -26735,7 +26805,7 @@
           }
           ocEl.classList?.remove('hidden');
 
-          const drawActiveCard = (challenge, syncResult = null) => {
+          const drawActiveCard = (challenge, syncResult = null, cardOpts = {}) => {
             const ranked = challengeApi.rankOpenChallengeEntries(
               challenge.entries || [],
               challenge.gameId || activeGameId
@@ -26751,6 +26821,13 @@
             const isTerminalErr =
               Boolean(syncResult?.terminal) || syncState?.status === 'terminal_error';
             const errCode = syncResult?.errorCode || syncState?.errorCode || '';
+            const needsName = Boolean(
+              cardOpts?.needsName &&
+              cardOpts?.pendingEntry &&
+              !myRow &&
+              !isPending &&
+              !isTerminalErr
+            );
 
             const rankLabel = isPending
               ? uiT('oc_pending_badge', isEs ? 'Sincronización pendiente' : 'Pending sync')
@@ -26760,7 +26837,9 @@
                     { rank: myRow.rank, total },
                     isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
                   )
-                : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
+                : needsName
+                  ? uiT('oc_claim_badge', isEs ? 'Publica tu puntuación' : 'Post your score')
+                  : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
             const boardLabel = uiT(
               'oc_view_board',
               isEs ? 'Ver Clasificación' : 'View Leaderboard'
@@ -26802,18 +26881,177 @@
                 `</div>`;
             }
 
-            ocEl.className = `fa-modal-open-challenge is-active${isPending ? ' is-pending-sync' : isTerminalErr ? ' is-sync-error' : ''}`;
+            let claimPromptHtml = '';
+            if (needsName) {
+              const claimPrompt = uiT(
+                'oc_claim_prompt',
+                isEs
+                  ? 'Introduce tu nombre para subir tu puntuación a la clasificación en vivo.'
+                  : 'Enter your name to post your score to the live leaderboard.'
+              );
+              const nameLabel = uiT('oc_name_label', isEs ? 'Tu nombre' : 'Your display name');
+              const namePh = uiT(
+                'oc_name_placeholder',
+                isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)'
+              );
+              const submitCta = uiT('oc_claim_submit', isEs ? 'Subir' : 'Post Score');
+              const openJoinLabel = uiT(
+                'oc_claim_open_join',
+                isEs ? 'O abrir el diálogo para unirte' : 'Or open the Join dialog'
+              );
+              claimPromptHtml =
+                `<div class="fa-modal-oc-claim">` +
+                `<p class="fa-modal-oc-claim-copy">${escapeStatsHtml(claimPrompt)}</p>` +
+                `<form id="fa-modal-oc-claim-form" class="fa-modal-oc-claim-form" novalidate>` +
+                `<label for="fa-modal-oc-name-input" class="fa-oc-label fa-modal-oc-claim-label">${escapeStatsHtml(nameLabel)}</label>` +
+                `<div class="fa-modal-oc-claim-row">` +
+                `<input id="fa-modal-oc-name-input" class="fa-oc-input fa-modal-oc-claim-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePh)}" required />` +
+                `<button id="fa-modal-oc-claim-submit-btn" type="submit" class="fa-modal-oc-btn fa-modal-oc-btn--primary fa-modal-oc-claim-btn">${escapeStatsHtml(submitCta)}</button>` +
+                `</div>` +
+                `<p id="fa-modal-oc-name-error" class="fa-oc-error hidden" role="alert"></p>` +
+                `<button id="fa-modal-oc-open-join-btn" type="button" class="fa-modal-oc-join-link">${escapeStatsHtml(openJoinLabel)}</button>` +
+                `</form>` +
+                `</div>`;
+            }
+
+            const boardBtnClass = needsName
+              ? 'fa-modal-oc-btn fa-modal-oc-btn--full'
+              : 'fa-modal-oc-btn fa-modal-oc-btn--primary';
+
+            ocEl.className = `fa-modal-open-challenge is-active${isPending ? ' is-pending-sync' : isTerminalErr ? ' is-sync-error' : needsName ? ' is-needs-name' : ''}`;
             ocEl.innerHTML =
               `<div class="fa-modal-oc-head">` +
               `<span class="fa-modal-oc-badge${isPending ? ' is-pending' : ''}">${faIconSvg(isPending ? ICON_WARNING : ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
               `<span class="fa-modal-oc-sub">${escapeStatsHtml(creatorSub)}</span>` +
               `</div>` +
               syncNoticeHtml +
+              claimPromptHtml +
               `<div class="fa-modal-oc-actions">` +
-              `<button id="fa-open-challenge-view-board-btn" type="button" class="fa-modal-oc-btn fa-modal-oc-btn--primary">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
+              `<button id="fa-open-challenge-view-board-btn" type="button" class="${boardBtnClass}">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
               `<button id="fa-open-challenge-image-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(ocImageLabel)}</span></button>` +
               `<button id="fa-open-challenge-copy-link-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
               `</div>`;
+
+            if (needsName) {
+              const claimForm = qId(ocEl, 'fa-modal-oc-claim-form');
+              const claimInput = qId(ocEl, 'fa-modal-oc-name-input');
+              const claimSubmitBtn = qId(ocEl, 'fa-modal-oc-claim-submit-btn');
+              const claimErrEl = qId(ocEl, 'fa-modal-oc-name-error');
+              const openJoinBtn = qId(ocEl, 'fa-modal-oc-open-join-btn');
+
+              challengeApi.bindOpenChallengeNameInput?.(
+                claimInput,
+                claimErrEl,
+                'fa-modal-oc-name-error'
+              );
+
+              if (openJoinBtn) {
+                openJoinBtn.onclick = () => {
+                  challengeApi.openOpenChallengeModal({
+                    mode: 'join',
+                    challenge: runtimeState.activeOpenChallenge || challenge,
+                    pendingEntry: cardOpts.pendingEntry,
+                    triggerEl: openJoinBtn,
+                    shareSurface: 'end_modal_claim',
+                  });
+                };
+              }
+
+              if (claimForm) {
+                let claimSubmitting = false;
+                claimForm.onsubmit = (e) => {
+                  e?.preventDefault?.();
+                  if (claimSubmitting) return;
+                  const cleaned =
+                    typeof challengeApi.validateOpenChallengeName === 'function'
+                      ? challengeApi.validateOpenChallengeName(
+                          claimInput,
+                          claimErrEl,
+                          'fa-modal-oc-name-error'
+                        )
+                      : challengeApi.sanitizeChallengeName?.(claimInput?.value || '') || '';
+                  if (!cleaned) return;
+                  if (challengeApi.hasSubmittedOpenChallenge?.(challenge.id)) {
+                    drawActiveCard(runtimeState.activeOpenChallenge || challenge);
+                    return;
+                  }
+                  claimSubmitting = true;
+                  challengeApi.setChallengeName?.(cleaned);
+                  const origSubmitText = claimSubmitBtn?.textContent || '';
+                  if (claimSubmitBtn) {
+                    claimSubmitBtn.disabled = true;
+                    claimSubmitBtn.textContent = uiT(
+                      'oc_claim_submitting',
+                      isEs ? 'Enviando...' : 'Posting...'
+                    );
+                  }
+                  ocSubmittedForId = challenge.id;
+                  const payloadWithName = Object.assign({}, cardOpts.pendingEntry, {
+                    playerName: cleaned,
+                  });
+                  Promise.resolve(
+                    challengeApi.submitOpenChallengeEntry(challenge.id, payloadWithName)
+                  )
+                    .then((res) => {
+                      if (res?.status === 'success' && res.challenge) {
+                        if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+                          runtimeState.pendingOpenChallengeEntry = null;
+                        }
+                        challengeApi.renderOpenChallengeBanner?.(res.challenge);
+                        drawActiveCard(res.challenge, res);
+                        qId(ocEl, 'fa-open-challenge-view-board-btn')?.focus?.();
+                      } else if (res?.status === 'pending_sync' || res?.terminal) {
+                        if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+                          runtimeState.pendingOpenChallengeEntry = null;
+                        }
+                        drawActiveCard(res.challenge || challenge, res);
+                        if (res?.status === 'pending_sync') {
+                          window.FootyUI?.toast?.(
+                            uiT(
+                              'oc_submit_unsynced',
+                              isEs
+                                ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                                : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                            ),
+                            'error'
+                          );
+                          qId(ocEl, 'fa-open-challenge-retry-btn')?.focus?.();
+                        } else {
+                          qId(ocEl, 'fa-open-challenge-view-board-btn')?.focus?.();
+                        }
+                      } else {
+                        ocSubmittedForId = '';
+                        claimSubmitting = false;
+                        if (claimSubmitBtn) {
+                          claimSubmitBtn.disabled = false;
+                          claimSubmitBtn.textContent = origSubmitText;
+                        }
+                        if (claimErrEl) {
+                          claimErrEl.textContent =
+                            res?.message ||
+                            uiT(
+                              'oc_name_required',
+                              isEs
+                                ? 'Escribe tu nombre para continuar.'
+                                : 'Please enter your name to continue.'
+                            );
+                          claimErrEl.classList?.remove('hidden');
+                        }
+                        setFieldInvalid(claimInput, 'fa-modal-oc-name-error', true);
+                        claimInput?.focus?.();
+                      }
+                    })
+                    .catch(() => {
+                      ocSubmittedForId = '';
+                      claimSubmitting = false;
+                      if (claimSubmitBtn) {
+                        claimSubmitBtn.disabled = false;
+                        claimSubmitBtn.textContent = origSubmitText;
+                      }
+                    });
+                };
+              }
+            }
 
             const retryBtn = qId(ocEl, 'fa-open-challenge-retry-btn');
             if (retryBtn) {
@@ -26930,45 +27168,79 @@
           };
 
           if (activeOc) {
-            drawActiveCard(activeOc);
             const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
-            if (
-              opts.score !== undefined &&
-              ocSubmittedForId !== activeOc.id &&
-              !(isRestore && alreadySubmitted)
-            ) {
-              ocSubmittedForId = activeOc.id;
-              const entryPayload = {
-                score: opts.score,
-                maxScore: opts.maxScore ?? 10,
-                lives: opts.lives ?? 0,
-                won: Boolean(opts.won),
-                outcome,
-                rarityScore: opts.rarityScore,
-                solveTimeSec: resolvedSolveTimeSec,
-                attempts: opts.attempts,
-              };
-              Promise.resolve(challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload))
-                .then((res) => {
-                  if (res?.status === 'success' && res.challenge) {
-                    challengeApi.renderOpenChallengeBanner?.(res.challenge);
-                    drawActiveCard(res.challenge, res);
-                  } else if (res?.status === 'pending_sync' || res?.terminal) {
-                    drawActiveCard(res.challenge || activeOc, res);
-                    if (res?.status === 'pending_sync') {
-                      window.FootyUI?.toast?.(
-                        uiT(
-                          'oc_submit_unsynced',
-                          isEs
-                            ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                            : "Score saved on this device, but couldn't sync to the live leaderboard right now."
-                        ),
-                        'error'
-                      );
-                    }
+            const syncState = challengeApi.getOpenChallengeSyncState?.(activeOc.id);
+            const hasPendingOrTerminal =
+              syncState?.status === 'pending_sync' || syncState?.status === 'terminal_error';
+            const entryPayload =
+              opts.score !== undefined
+                ? {
+                    score: opts.score,
+                    maxScore: opts.maxScore ?? 10,
+                    lives: opts.lives ?? 0,
+                    won: Boolean(opts.won),
+                    outcome,
+                    rarityScore: opts.rarityScore,
+                    solveTimeSec: resolvedSolveTimeSec,
+                    attempts: opts.attempts,
                   }
-                })
-                .catch(() => {});
+                : null;
+            const resolvedPlayerName =
+              challengeApi.getOpenChallengePlayerName?.(activeOc.id) ||
+              challengeApi.sanitizeChallengeName?.(challengeApi.getChallengeName?.() || '') ||
+              '';
+
+            if (entryPayload && !alreadySubmitted && !hasPendingOrTerminal && !resolvedPlayerName) {
+              runtimeState.pendingOpenChallengeEntry = {
+                challengeId: activeOc.id,
+                entry: entryPayload,
+              };
+              drawActiveCard(activeOc, null, { needsName: true, pendingEntry: entryPayload });
+            } else {
+              drawActiveCard(activeOc);
+              if (
+                entryPayload &&
+                ocSubmittedForId !== activeOc.id &&
+                !alreadySubmitted &&
+                !refreshOpts?.skipAutoSubmit &&
+                resolvedPlayerName
+              ) {
+                if (runtimeState.pendingOpenChallengeEntry?.challengeId === activeOc.id) {
+                  runtimeState.pendingOpenChallengeEntry = null;
+                }
+                ocSubmittedForId = activeOc.id;
+                Promise.resolve(challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload))
+                  .then((res) => {
+                    if (res?.status === 'success' && res.challenge) {
+                      challengeApi.renderOpenChallengeBanner?.(res.challenge);
+                      drawActiveCard(res.challenge, res);
+                    } else if (res?.errorCode === 'missing_player_name') {
+                      ocSubmittedForId = '';
+                      runtimeState.pendingOpenChallengeEntry = {
+                        challengeId: activeOc.id,
+                        entry: entryPayload,
+                      };
+                      drawActiveCard(activeOc, null, {
+                        needsName: true,
+                        pendingEntry: entryPayload,
+                      });
+                    } else if (res?.status === 'pending_sync' || res?.terminal) {
+                      drawActiveCard(res.challenge || activeOc, res);
+                      if (res?.status === 'pending_sync') {
+                        window.FootyUI?.toast?.(
+                          uiT(
+                            'oc_submit_unsynced',
+                            isEs
+                              ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                              : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                          ),
+                          'error'
+                        );
+                      }
+                    }
+                  })
+                  .catch(() => {});
+              }
             }
           } else {
             const createLabel = uiT(
@@ -27018,10 +27290,10 @@
         } catch (_) {}
       };
 
-      const syncChallengeCards = (challengeApi) => {
+      const syncChallengeCards = (challengeApi, refreshOpts = {}) => {
         if (!challengeApi || !isChallengeRenderCurrent()) return;
         renderH2HComparison(challengeApi);
-        renderOpenChallengeCard(challengeApi);
+        renderOpenChallengeCard(challengeApi, refreshOpts);
       };
       currentRefreshCallback = syncChallengeCards;
       runtimeState.refreshModalChallengeCards = syncChallengeCards;
@@ -28171,6 +28443,10 @@
       compareChallengeResults,
       getChallengeName,
       setChallengeName,
+      sanitizeChallengeName,
+      getOpenChallengePlayerName,
+      validateOpenChallengeName,
+      bindOpenChallengeNameInput,
       normalizeOpenChallengeId,
       getOpenChallengeParticipantId,
       buildOpenChallengeUrl,

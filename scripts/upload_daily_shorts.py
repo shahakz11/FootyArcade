@@ -114,12 +114,12 @@ def select_games_for_mode(
     - If mode in ('midday',): returns [DAILY_GAMES[0]] (Player Chain)
     - If mode in ('evening', 'night'): returns [DAILY_GAMES[1]] (Passport FC)
     - If mode == 'both': returns [CAREER_FLIGHT_GAME] + DAILY_GAMES
-    - If mode in ('short', 'video', 'daily'): returns alternating [Player Chain / Passport FC]
+    - If mode in ('short', 'video', 'daily'): returns [Passport FC] on Wed–Sun (ISO weekdays 3–7) and [Player Chain] on Mon–Tue (ISO weekdays 1–2)
     - If mode == 'all': returns ALL_AVAILABLE_GAMES (7 games)
     - If mode == 'auto' (default):
         - If current UTC hour < 9 (Morning, ~07:00 UTC / 10:00 AM local UTC+3): returns [CAREER_FLIGHT_GAME]
         - If current UTC hour 9 <= h < 14 (Midday, ~10:30 UTC): returns [] (triggers 10:30 AM UTC H2H Carousel)
-        - If current UTC hour >= 14 (Evening, ~17:00 UTC): returns alternating [Player Chain / Passport FC] for 17:00 UTC Video Short
+        - If current UTC hour >= 14 (Evening, ~17:00 UTC): returns 5:2 weekday cadence ([Passport FC] Wed–Sun, [Player Chain] Mon–Tue) for 17:00 UTC Video Short
     """
     if all_games:
         return ALL_AVAILABLE_GAMES
@@ -152,7 +152,9 @@ def select_games_for_mode(
     elif mode_lower == "all":
         return ALL_AVAILABLE_GAMES
 
-    day_idx = get_operational_date(date_override).toordinal() % len(DAILY_GAMES)
+    # 5:2 weekday cadence: Passport FC on Wed–Sun (ISO weekdays 3–7),
+    # Player Chain on Mon–Tue (ISO weekdays 1–2).
+    day_idx = 0 if get_operational_date(date_override).isoweekday() in (1, 2) else 1
     daily_short = [DAILY_GAMES[day_idx]]
 
     if mode_lower in ("short", "video", "daily"):

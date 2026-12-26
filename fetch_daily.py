@@ -123,6 +123,11 @@ SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "79"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
+CATALOG_SCHEMA_VERSION = 1
+CATALOG_BUILD_MANIFEST_FILE = os.path.join("data", "catalog_build_manifest.json")
+ALL_PLAYERS_FILE = "all_players.json"
+ALL_CLUBS_FILE = "all_clubs.json"
+ALIASES_CONFIG_FILE = os.path.join("data", "aliases_config.json")
 
 
 def load_inline_consent_init_code(root_dir=ROOT_DIR):
@@ -2626,47 +2631,231 @@ def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn, spl
     return len(final_shards), total_bytes, os.path.getsize(seed_path)
 
 
-def export_static_libraries():
+def _hash_file_into(hasher, file_path, label):
+    """Feeds raw file bytes (or a missing-file marker) into a SHA-256 hasher with framing."""
+    if not os.path.isfile(file_path):
+        hasher.update(f"file:{label}:missing\0".encode())
+        return
+    file_size = os.path.getsize(file_path)
+    hasher.update(f"file:{label}:present:{file_size}\0".encode())
+    with open(file_path, "rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            hasher.update(chunk)
+    hasher.update(b"\0")
+
+
+def _compute_catalog_fingerprint(catalog_kind):
+    """Computes an independent SHA-256 input fingerprint for 'players' or 'clubs'."""
+    hasher = hashlib.sha256()
+    hasher.update(f"catalog:{catalog_kind}\0".encode())
+    hasher.update(f"schema_version:{CATALOG_SCHEMA_VERSION}\0".encode())
+    hasher.update(f"seed_limit:{CATALOG_SEED_LIMIT}\0".encode())
+    if catalog_kind == "players":
+        hasher.update(f"split_threshold:{CATALOG_SPLIT_THRESHOLD}\0".encode())
+        _hash_file_into(hasher, ALL_PLAYERS_FILE, "all_players.json")
+        _hash_file_into(hasher, ALIASES_CONFIG_FILE, "data/aliases_config.json")
+    elif catalog_kind == "clubs":
+        _hash_file_into(hasher, ALL_CLUBS_FILE, "all_clubs.json")
+        _hash_file_into(hasher, ALIASES_CONFIG_FILE, "data/aliases_config.json")
+    else:
+        raise ValueError(f"Unsupported catalog kind: {catalog_kind!r}")
+    return hasher.hexdigest()
+
+
+def _load_catalog_build_manifest(manifest_path=None):
+    """Loads data/catalog_build_manifest.json, failing closed (None) if missing or invalid."""
+    path = manifest_path or CATALOG_BUILD_MANIFEST_FILE
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError, TypeError):
+        return None
+    if not isinstance(data, dict) or data.get("schema_version") != CATALOG_SCHEMA_VERSION:
+        return None
+    return data
+
+
+def _save_catalog_build_manifest(manifest_data, manifest_path=None):
+    """Persists the catalog build manifest as formatted JSON."""
+    path = manifest_path or CATALOG_BUILD_MANIFEST_FILE
+    parent_dir = os.path.dirname(path)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(manifest_data, f, indent=2, sort_keys=True)
+        f.write("\n")
+
+
+def _count_catalog_json_files(entity_dir):
+    """Counts .json files directly inside an exported catalog directory."""
+    count = 0
+    with os.scandir(entity_dir) as entries:
+        for entry in entries:
+            if entry.name.endswith(".json") and entry.is_file():
+                count += 1
+    return count
+
+
+def _verify_catalog_output_integrity(entity_dir, expected_file_count, require_adaptive_manifest):
+    """Verifies on-disk catalog directory integrity before allowing a cache hit."""
+    min_files = 2 if require_adaptive_manifest else 1
+    if (
+        not isinstance(expected_file_count, int)
+        or isinstance(expected_file_count, bool)
+        or expected_file_count < min_files
+    ):
+        return False
+    if not os.path.isdir(entity_dir):
+        return False
+
+    seed_path = os.path.join(entity_dir, "_seed.json")
+    if not os.path.isfile(seed_path):
+        return False
+
+    adaptive_manifest_path = os.path.join(entity_dir, "_manifest.json")
+    if require_adaptive_manifest:
+        if not os.path.isfile(adaptive_manifest_path):
+            return False
+        try:
+            with open(adaptive_manifest_path, encoding="utf-8") as f:
+                adaptive_manifest = json.load(f)
+        except (OSError, ValueError, TypeError):
+            return False
+        if (
+            not isinstance(adaptive_manifest, dict)
+            or not isinstance(adaptive_manifest.get("split2"), list)
+            or not isinstance(adaptive_manifest.get("split3"), list)
+        ):
+            return False
+    else:
+        if os.path.exists(adaptive_manifest_path):
+            return False
+
+    try:
+        actual_file_count = _count_catalog_json_files(entity_dir)
+    except OSError:
+        return False
+    return actual_file_count == expected_file_count
+
+
+def _is_catalog_cache_hit(
+    manifest_entry, expected_fingerprint, entity_dir, require_adaptive_manifest
+):
+    """Returns True when the saved manifest entry matches the fingerprint and on-disk integrity passes."""
+    if not isinstance(manifest_entry, dict):
+        return False
+    if manifest_entry.get("fingerprint") != expected_fingerprint:
+        return False
+    return _verify_catalog_output_integrity(
+        entity_dir,
+        manifest_entry.get("file_count"),
+        require_adaptive_manifest=require_adaptive_manifest,
+    )
+
+
+def export_static_libraries(force_rebuild=False):
     """Exports prefix-sharded JSON catalogs + top-500 seed files under games/catalog/."""
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     players_dir = os.path.join(CATALOG_DIR, "players")
     clubs_dir = os.path.join(CATALOG_DIR, "clubs")
 
-    players = get_processed_all_players_list()
-    p_shards, p_bytes, p_seed_bytes = _write_catalog_shards(
+    players_fp = _compute_catalog_fingerprint("players")
+    clubs_fp = _compute_catalog_fingerprint("clubs")
+    manifest = None if force_rebuild else _load_catalog_build_manifest()
+
+    players_entry = manifest.get("players") if isinstance(manifest, dict) else None
+    clubs_entry = manifest.get("clubs") if isinstance(manifest, dict) else None
+
+    players_cached = (not force_rebuild) and _is_catalog_cache_hit(
+        players_entry,
+        players_fp,
         players_dir,
-        players,
-        tuple_fn=_player_to_tuple,
-        text_fn=lambda p: [p.get("Name", "")] + list(p.get("Aliases") or []),
-        sort_key_fn=lambda p: (-int(p.get("MarketValue") or 0), p.get("Name", "")),
-        split_threshold=CATALOG_SPLIT_THRESHOLD,
+        require_adaptive_manifest=True,
     )
-    print(
-        f"  ✓ Exported {p_shards} player shards to {players_dir} "
-        f"({p_bytes:,} bytes total, seed {p_seed_bytes:,} bytes)"
+    clubs_cached = (not force_rebuild) and _is_catalog_cache_hit(
+        clubs_entry,
+        clubs_fp,
+        clubs_dir,
+        require_adaptive_manifest=False,
     )
 
-    clubs = get_processed_all_clubs_list()
-    c_shards, c_bytes, c_seed_bytes = _write_catalog_shards(
-        clubs_dir,
-        clubs,
-        tuple_fn=_club_to_tuple,
-        text_fn=lambda c: (
-            ([c.get("name", "")] + list(c.get("aliases") or []))
-            if isinstance(c, dict)
-            else [str(c)]
-        ),
-        sort_key_fn=lambda c: (
-            (-int(c.get("market_value") or 0), c.get("name", ""))
-            if isinstance(c, dict)
-            else (0, str(c))
-        ),
-        split_threshold=None,
-    )
-    print(
-        f"  ✓ Exported {c_shards} club shards to {clubs_dir} "
-        f"({c_bytes:,} bytes total, seed {c_seed_bytes:,} bytes)"
-    )
+    manifest_dirty = manifest is None
+
+    if players_cached:
+        print(
+            f"  ✓ Skipped player catalog rebuild (unchanged, {players_entry['file_count']} files cached in {players_dir})"
+        )
+    else:
+        players = get_processed_all_players_list()
+        p_shards, p_bytes, p_seed_bytes = _write_catalog_shards(
+            players_dir,
+            players,
+            tuple_fn=_player_to_tuple,
+            text_fn=lambda p: [p.get("Name", "")] + list(p.get("Aliases") or []),
+            sort_key_fn=lambda p: (-int(p.get("MarketValue") or 0), p.get("Name", "")),
+            split_threshold=CATALOG_SPLIT_THRESHOLD,
+        )
+        players_entry = {
+            "fingerprint": players_fp,
+            "file_count": _count_catalog_json_files(players_dir),
+            "shard_count": p_shards,
+            "total_bytes": p_bytes,
+            "seed_bytes": p_seed_bytes,
+        }
+        manifest_dirty = True
+        print(
+            f"  ✓ Exported {p_shards} player shards to {players_dir} "
+            f"({p_bytes:,} bytes total, seed {p_seed_bytes:,} bytes)"
+        )
+
+    if clubs_cached:
+        print(
+            f"  ✓ Skipped club catalog rebuild (unchanged, {clubs_entry['file_count']} files cached in {clubs_dir})"
+        )
+    else:
+        clubs = get_processed_all_clubs_list()
+        c_shards, c_bytes, c_seed_bytes = _write_catalog_shards(
+            clubs_dir,
+            clubs,
+            tuple_fn=_club_to_tuple,
+            text_fn=lambda c: (
+                ([c.get("name", "")] + list(c.get("aliases") or []))
+                if isinstance(c, dict)
+                else [str(c)]
+            ),
+            sort_key_fn=lambda c: (
+                (-int(c.get("market_value") or 0), c.get("name", ""))
+                if isinstance(c, dict)
+                else (0, str(c))
+            ),
+            split_threshold=None,
+        )
+        clubs_entry = {
+            "fingerprint": clubs_fp,
+            "file_count": _count_catalog_json_files(clubs_dir),
+            "shard_count": c_shards,
+            "total_bytes": c_bytes,
+            "seed_bytes": c_seed_bytes,
+        }
+        manifest_dirty = True
+        print(
+            f"  ✓ Exported {c_shards} club shards to {clubs_dir} "
+            f"({c_bytes:,} bytes total, seed {c_seed_bytes:,} bytes)"
+        )
+
+    if manifest_dirty:
+        _save_catalog_build_manifest(
+            {
+                "schema_version": CATALOG_SCHEMA_VERSION,
+                "players": players_entry,
+                "clubs": clubs_entry,
+            }
+        )
 
     # Remove legacy monolithic JS catalogs if present so hosting stays lightweight
     for legacy_file in ("footy-players.js", "footy-clubs.js"):
@@ -5088,6 +5277,11 @@ def main():
         action="store_true",
         help="Regenerate bilingual content hubs, trivia banks, and answer hubs even on partial/custom builds.",
     )
+    parser.add_argument(
+        "--force-catalog-rebuild",
+        action="store_true",
+        help="Bypass catalog input fingerprint manifest and regenerate player and club shards from scratch.",
+    )
     args = parser.parse_args()
 
     # Load games registry
@@ -5134,7 +5328,7 @@ def main():
     print(f"Compiling {len(games)} game(s), today + {max_back} back-in-time days\n")
 
     # Export standalone player and club libraries
-    export_static_libraries()
+    export_static_libraries(force_rebuild=args.force_catalog_rebuild)
     unresolved_entities = verify_puzzle_entity_integrity(ROOT_DIR)
     if unresolved_entities:
         print(f"  ⚠️ Entity integrity warnings: {unresolved_entities}")
