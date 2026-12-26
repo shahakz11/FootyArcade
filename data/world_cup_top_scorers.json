@@ -37,7 +37,7 @@
       {
         "player_id": 128223,
         "player_name": "Álvaro Morata",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 3,
         "appearances": 4,
         "nationality": "Spain"
@@ -61,7 +61,7 @@
       {
         "player_id": 139503,
         "player_name": "Enner Valencia",
-        "club_name": "Fenerbahce",
+        "club_name": "Fenerbahçe",
         "goals": 3,
         "appearances": 3,
         "nationality": "Ecuador"
@@ -90,7 +90,7 @@
       {
         "player_id": 132098,
         "player_name": "Harry Kane",
-        "club_name": "Tottenham Hotspur",
+        "club_name": "Tottenham",
         "goals": 6,
         "appearances": 6,
         "nationality": "England"
@@ -98,7 +98,7 @@
       {
         "player_id": 125781,
         "player_name": "Antoine Griezmann",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 4,
         "appearances": 7,
         "nationality": "France"
@@ -146,7 +146,7 @@
       {
         "player_id": 44779,
         "player_name": "Diego Costa",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 3,
         "appearances": 4,
         "nationality": "Spain"
@@ -284,7 +284,7 @@
       {
         "player_id": 3408,
         "player_name": "Diego Forlán",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 5,
         "appearances": 7,
         "nationality": "Uruguay"
@@ -385,7 +385,7 @@
       {
         "player_id": 7767,
         "player_name": "Fernando Torres",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 3,
         "appearances": 4,
         "nationality": "Spain"
@@ -393,7 +393,7 @@
       {
         "player_id": 7895,
         "player_name": "Maxi Rodríguez",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 3,
         "appearances": 5,
         "nationality": "Argentina"
@@ -401,7 +401,7 @@
       {
         "player_id": 15185,
         "player_name": "Lukas Podolski",
-        "club_name": "1. FC Köln",
+        "club_name": "Köln",
         "goals": 3,
         "appearances": 7,
         "nationality": "Germany"
@@ -446,7 +446,7 @@
       {
         "player_id": 10,
         "player_name": "Miroslav Klose",
-        "club_name": "1. FC Kaiserslautern",
+        "club_name": "Kaiserslautern",
         "goals": 5,
         "appearances": 7,
         "nationality": "Germany"
@@ -531,7 +531,7 @@
       {
         "player_id": 5797,
         "player_name": "Christian Vieri",
-        "club_name": "Atlético de Madrid",
+        "club_name": "Atletico Madrid",
         "goals": 5,
         "appearances": 5,
         "nationality": "Italy"
@@ -571,7 +571,7 @@
       {
         "player_id": "custom:player:jurgen-klinsmann-germany-attack",
         "player_name": "Jürgen Klinsmann",
-        "club_name": "Tottenham Hotspur",
+        "club_name": "Tottenham",
         "goals": 3,
         "appearances": 5,
         "nationality": "Germany"

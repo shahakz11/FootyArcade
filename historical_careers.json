@@ -23,8 +23,8 @@
       "Fenerbahçe",
       "Paris Saint-Germain",
       "Málaga",
-      "West Bromwich Albion",
-      "BK Häcken",
+      "West Brom",
+      "Häcken",
       "Cerro Porteño"
     ],
     "player_id": 13829,
@@ -59,11 +59,11 @@
       "Universidad de Chile",
       "Querétaro",
       "San Lorenzo",
-      "Universidad Católica",
+      "U. Católica",
       "Belgrano",
-      "San Martín de San Juan",
+      "San Martín (San Juan)",
       "Sarmiento",
-      "Argentinos Juniors",
+      "Argentinos Jrs.",
       "Liverpool Montevideo",
       "Santa Tecla",
       "Cerro Largo"
@@ -89,7 +89,7 @@
     "nationality": "Romania",
     "position": "Defender",
     "clubs": [
-      "CSM Reșița",
+      "CSM Resita",
       "Universitatea Craiova",
       "Ajax",
       "Roma",
@@ -221,7 +221,7 @@
       "Juventus",
       "Barcelona",
       "Inter",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Crystal Palace",
       "Barnet"
     ],
@@ -266,7 +266,7 @@
       "PSV Eindhoven",
       "Manchester United",
       "Real Madrid",
-      "Hamburg",
+      "Hamburger",
       "Málaga"
     ],
     "player_id": 3407,
@@ -292,7 +292,7 @@
       "Feyenoord",
       "Arsenal",
       "Manchester United",
-      "Fenerbahce"
+      "Fenerbahçe"
     ],
     "player_id": 4380,
     "wikidata_qid": "Q2339"
@@ -302,9 +302,9 @@
     "position": "Midfield",
     "clubs": [
       "Ajax",
-      "Hamburg",
+      "Hamburger",
       "Real Madrid",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Real Betis",
       "Midtjylland",
       "Esbjerg"
@@ -332,7 +332,7 @@
       "Utrecht",
       "Feyenoord",
       "Liverpool",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Quick Boys"
     ],
     "player_id": 4010,
@@ -388,7 +388,7 @@
     "position": "Midfield",
     "clubs": [
       "Ajax",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Inter",
       "Brentford",
       "Manchester United"
@@ -402,7 +402,7 @@
     "clubs": [
       "Ajax",
       "RKC Waalwijk",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Benfica",
       "Anderlecht"
     ],
@@ -416,7 +416,7 @@
       "Ajax",
       "Atletico Madrid",
       "Southampton",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Al-Duhail",
       "Royal Antwerp"
     ],
@@ -462,7 +462,7 @@
       "Ajax",
       "Borussia Dortmund",
       "Everton",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Sunderland",
       "Bidvest Wits"
     ],
@@ -479,7 +479,7 @@
       "Celta Vigo",
       "Marseille",
       "Roma",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Middlesbrough",
       "Wigan Athletic",
       "West Ham United",
@@ -496,7 +496,7 @@
       "Ajax",
       "Inter",
       "Arsenal",
-      "West Bromwich Albion",
+      "West Brom",
       "Portsmouth"
     ],
     "player_id": 3133,
@@ -529,7 +529,7 @@
       "Juventus",
       "Borussia Dortmund",
       "Bochum",
-      "Genk"
+      "KRC Genk"
     ],
     "player_id": "custom:player:sunday-oliseh-nigeria-midfield",
     "wikidata_qid": "Q434750"
@@ -660,7 +660,7 @@
     "position": "Midfield",
     "clubs": [
       "Ajax",
-      "Hamburg",
+      "Hamburger",
       "Manchester City",
       "AC Milan",
       "LA Galaxy",
@@ -678,9 +678,9 @@
     "clubs": [
       "Ajax",
       "Paris Saint-Germain",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Cagliari",
-      "Toronto FC"
+      "Toronto"
     ],
     "player_id": 45548,
     "wikidata_qid": "Q201367"
@@ -692,7 +692,7 @@
       "Ajax",
       "Roma",
       "Fulham",
-      "Monaco",
+      "AS Monaco",
       "Southampton",
       "Everton"
     ],
@@ -707,7 +707,7 @@
       "Willem II",
       "Feyenoord",
       "Club Brugge",
-      "Los Angeles FC",
+      "Los Angeles",
       "PEC Zwolle"
     ],
     "player_id": 30290,
@@ -752,7 +752,7 @@
       "Twente",
       "Southampton",
       "Ajax",
-      "Fenerbahce"
+      "Fenerbahçe"
     ],
     "player_id": 36139,
     "wikidata_qid": "Q713895"
@@ -955,7 +955,7 @@
       "Vitesse",
       "Benfica",
       "Feyenoord",
-      "Fenerbahce"
+      "Fenerbahçe"
     ],
     "player_id": 3520,
     "wikidata_qid": "Q312659"
@@ -966,7 +966,7 @@
     "clubs": [
       "Vitesse",
       "Tenerife",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Bayern Munich",
       "Feyenoord"
     ],
@@ -992,7 +992,7 @@
     "clubs": [
       "Lyon",
       "Real Madrid",
-      "Al-Ittihad Jeddah"
+      "Al-Ittihad"
     ],
     "player_id": 18922,
     "wikidata_qid": "Q1912"
@@ -1002,9 +1002,9 @@
     "position": "Attack",
     "clubs": [
       "Southampton",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Real Madrid",
-      "Los Angeles FC"
+      "Los Angeles"
     ],
     "player_id": 39381,
     "wikidata_qid": "Q184586"
@@ -1016,7 +1016,7 @@
       "Dinamo Zagreb",
       "Zrinjski Mostar",
       "Inter Zapresic",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Real Madrid"
     ],
     "player_id": 27992,
@@ -1142,7 +1142,7 @@
       "Albacete",
       "Real Zaragoza",
       "Real Madrid",
-      "Monaco",
+      "AS Monaco",
       "Liverpool",
       "Valencia",
       "Marseille"
@@ -1158,7 +1158,7 @@
       "Palmeiras",
       "Inter",
       "Real Madrid",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Corinthians",
       "Anzhi Makhachkala",
       "Delhi Dynamos"
@@ -1241,7 +1241,7 @@
       "Manchester City",
       "AC Milan",
       "Guangzhou Evergrande",
-      "Atlético Mineiro",
+      "Atlético-MG",
       "Sivasspor",
       "Basaksehir"
     ],
@@ -1256,7 +1256,7 @@
       "Werder Bremen",
       "Real Madrid",
       "Arsenal",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Basaksehir"
     ],
     "player_id": 35664,
@@ -1335,7 +1335,7 @@
       "Lens",
       "Real Madrid",
       "Manchester United",
-      "Como"
+      "Como 1907"
     ],
     "player_id": 164770,
     "wikidata_qid": "Q489039"
@@ -1369,7 +1369,7 @@
     "nationality": "Argentina",
     "position": "Midfield",
     "clubs": [
-      "Argentinos Juniors",
+      "Argentinos Jrs.",
       "Tenerife",
       "Real Madrid",
       "AC Milan"
@@ -1413,11 +1413,11 @@
     "position": "Attack",
     "clubs": [
       "Metz",
-      "Monaco",
+      "AS Monaco",
       "Arsenal",
       "Manchester City",
       "Real Madrid",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Crystal Palace",
       "Basaksehir",
       "Kayserispor",
@@ -1435,12 +1435,12 @@
       "Real Madrid",
       "Liverpool",
       "Manchester City",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Bolton Wanderers",
       "Chelsea",
       "Shanghai Shenhua",
       "Juventus",
-      "West Bromwich Albion",
+      "West Brom",
       "Mumbai City"
     ],
     "player_id": 3226,
@@ -1466,7 +1466,7 @@
       "Envigado",
       "Banfield",
       "Porto",
-      "Monaco",
+      "AS Monaco",
       "Real Madrid",
       "Bayern Munich",
       "Everton",
@@ -1497,7 +1497,7 @@
     "clubs": [
       "Real Sociedad",
       "Real Madrid",
-      "FC Dallas"
+      "Dallas"
     ],
     "player_id": 59344,
     "wikidata_qid": "Q127499"
@@ -1529,7 +1529,7 @@
     "clubs": [
       "Barcelona",
       "Vissel Kobe",
-      "Emirates Club"
+      "Emirates"
     ],
     "player_id": 7600,
     "wikidata_qid": "Q43729"
@@ -1627,7 +1627,7 @@
       "Barcelona",
       "AC Milan",
       "Flamengo",
-      "Atlético Mineiro",
+      "Atlético-MG",
       "Querétaro",
       "Fluminense"
     ],
@@ -1659,7 +1659,7 @@
     "nationality": "France",
     "position": "Attack",
     "clubs": [
-      "Monaco",
+      "AS Monaco",
       "Juventus",
       "Arsenal",
       "Barcelona",
@@ -1703,8 +1703,8 @@
       "Arsenal",
       "Barcelona",
       "Chelsea",
-      "Monaco",
-      "Como"
+      "AS Monaco",
+      "Como 1907"
     ],
     "player_id": 8806,
     "wikidata_qid": "Q17499"
@@ -1777,7 +1777,7 @@
       "Beveren",
       "Metalurh Donetsk",
       "Olympiacos",
-      "Monaco",
+      "AS Monaco",
       "Barcelona",
       "Manchester City",
       "Qingdao Huanghai"
@@ -1789,7 +1789,7 @@
     "nationality": "France",
     "position": "Defender",
     "clubs": [
-      "Monaco",
+      "AS Monaco",
       "Lille",
       "Lyon",
       "Barcelona",
@@ -1803,7 +1803,7 @@
     "position": "Attack",
     "clubs": [
       "Lyon",
-      "Monaco",
+      "AS Monaco",
       "Barcelona",
       "Roma",
       "Paris Saint-Germain",
@@ -1834,7 +1834,7 @@
     "clubs": [
       "Cruzeiro",
       "São Paulo",
-      "Atlético Mineiro",
+      "Atlético-MG",
       "Villarreal",
       "Barcelona",
       "Chelsea",
@@ -1880,7 +1880,7 @@
       "Mogi Mirim",
       "Corinthians",
       "Palmeiras",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Barcelona",
       "AC Milan",
       "Cruzeiro",
@@ -1907,7 +1907,7 @@
       "Al-Sadd",
       "Miami FC",
       "Adelaide United",
-      "América-RJ"
+      "America-RJ"
     ],
     "player_id": 7942,
     "wikidata_qid": "Q178649"
@@ -1932,7 +1932,7 @@
     "nationality": "Romania",
     "position": "Midfield",
     "clubs": [
-      "Farul Constanța",
+      "Farul Constanta",
       "Sportul Studențesc",
       "Steaua București",
       "Real Madrid",
@@ -2016,7 +2016,7 @@
     "clubs": [
       "Real Sociedad",
       "Barcelona",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Urawa Red Diamonds"
     ],
     "player_id": "custom:player:txiki-begiristain-spain-attack",
@@ -2026,7 +2026,7 @@
     "nationality": "Spain",
     "position": "Goalkeeper",
     "clubs": [
-      "Athletic Bilbao",
+      "Athletic Club",
       "Barcelona",
       "Valencia"
     ],
@@ -2039,13 +2039,13 @@
     "clubs": [
       "River Plate",
       "Barcelona",
-      "Monaco",
+      "AS Monaco",
       "Sevilla",
       "Real Madrid",
       "Benfica",
       "Málaga",
       "Olympiacos",
-      "Hellas Verona"
+      "Verona"
     ],
     "player_id": 7611,
     "wikidata_qid": "Q186071"
@@ -2057,7 +2057,7 @@
       "Boca Juniors",
       "Barcelona",
       "Villarreal",
-      "Argentinos Juniors"
+      "Argentinos Jrs."
     ],
     "player_id": 3854,
     "wikidata_qid": "Q192965"
@@ -2156,7 +2156,7 @@
     "nationality": "Brazil",
     "position": "Goalkeeper",
     "clubs": [
-      "Vitória",
+      "EC Vitória",
       "Cruzeiro",
       "Lugano",
       "Corinthians",
@@ -2214,7 +2214,7 @@
       "São Paulo",
       "AC Milan",
       "Real Madrid",
-      "Orlando City"
+      "Orlando"
     ],
     "player_id": 3366,
     "wikidata_qid": "Q531814"
@@ -2286,7 +2286,7 @@
     "position": "Attack",
     "clubs": [
       "Tonnerre Yaoundé",
-      "Monaco",
+      "AS Monaco",
       "Paris Saint-Germain",
       "AC Milan",
       "Chelsea",
@@ -2302,13 +2302,13 @@
     "position": "Attack",
     "clubs": [
       "Bayer Uerdingen",
-      "Hamburg",
+      "Hamburger",
       "Borussia Mönchengladbach",
       "Austria Salzburg",
       "Ascoli",
       "Udinese",
       "AC Milan",
-      "Monaco",
+      "AS Monaco",
       "Chievo"
     ],
     "player_id": "custom:player:oliver-bierhoff-germany-attack",
@@ -2339,8 +2339,8 @@
       "São Paulo",
       "Chelsea",
       "Villarreal",
-      "Tianjin Quanjian",
-      "Orlando City"
+      "Tianjin Tianhai",
+      "Orlando"
     ],
     "player_id": 37579,
     "wikidata_qid": "Q138075"
@@ -2370,7 +2370,7 @@
     "position": "Defender",
     "clubs": [
       "Rionegro",
-      "Atlético Nacional",
+      "Atl. Nacional",
       "San Lorenzo",
       "Inter"
     ],
@@ -2418,7 +2418,7 @@
       "Juventus",
       "São Paulo",
       "Palmeiras",
-      "FC Goa",
+      "Goa",
       "Gama",
       "Brasiliense"
     ],
@@ -2430,7 +2430,7 @@
     "position": "Defender",
     "clubs": [
       "Cruzeiro",
-      "Monaco",
+      "AS Monaco",
       "Inter",
       "Manchester City",
       "Roma",
@@ -2450,7 +2450,7 @@
       "Chievo",
       "Inter",
       "Queens Park Rangers",
-      "Toronto FC",
+      "Toronto",
       "Benfica"
     ],
     "player_id": 22412,
@@ -2544,8 +2544,8 @@
     "position": "Midfield",
     "clubs": [
       "Grenoble",
-      "Strasbourg",
-      "Monaco",
+      "R. Strasbourg",
+      "AS Monaco",
       "Paris Saint-Germain",
       "Inter",
       "Kaiserslautern",
@@ -2581,7 +2581,7 @@
       "São Paulo",
       "Roma",
       "Corinthians",
-      "Atlético Paranaense",
+      "Athletico-PR",
       "Miami United"
     ],
     "player_id": 5876,
@@ -2633,8 +2633,8 @@
       "Stuttgarter Kickers",
       "Stuttgart",
       "Inter",
-      "Monaco",
-      "Tottenham Hotspur",
+      "AS Monaco",
+      "Tottenham",
       "Bayern Munich",
       "Sampdoria"
     ],
@@ -2657,7 +2657,7 @@
     "nationality": "Germany",
     "position": "Defender",
     "clubs": [
-      "1. FC Saarbrücken",
+      "Saarbrücken",
       "Kaiserslautern",
       "Bayern Munich",
       "Inter",
@@ -2680,7 +2680,7 @@
       "Lazio",
       "Inter",
       "AC Milan",
-      "Monaco",
+      "AS Monaco",
       "Sampdoria",
       "Fiorentina"
     ],
@@ -2733,7 +2733,7 @@
       "Roma",
       "Fiorentina",
       "Juventus",
-      "Los Angeles FC"
+      "Los Angeles"
     ],
     "player_id": 29260,
     "wikidata_qid": "Q80306"
@@ -2749,7 +2749,7 @@
       "Juventus",
       "AC Milan",
       "Union Berlin",
-      "Fenerbahce"
+      "Fenerbahçe"
     ],
     "player_id": 39983,
     "wikidata_qid": "Q208050"
@@ -2773,7 +2773,7 @@
     "nationality": "France",
     "position": "Defender",
     "clubs": [
-      "Monaco",
+      "AS Monaco",
       "Parma",
       "Juventus",
       "Barcelona"
@@ -2831,7 +2831,7 @@
     "clubs": [
       "Padova",
       "Juventus",
-      "Sydney FC",
+      "Sydney",
       "Delhi Dynamos"
     ],
     "player_id": 4289,
@@ -2842,13 +2842,13 @@
     "position": "Attack",
     "clubs": [
       "Platense",
-      "Monaco",
+      "AS Monaco",
       "Juventus",
-      "Hércules",
+      "Hercules",
       "Baniyas",
       "River Plate",
       "Newell's Old Boys",
-      "FC Pune City"
+      "Pune City"
     ],
     "player_id": 4146,
     "wikidata_qid": "Q183967"
@@ -2885,7 +2885,7 @@
       "Montevideo Wanderers",
       "Banfield",
       "Cruz Azul",
-      "Hellas Verona",
+      "Verona",
       "Juventus",
       "Stuttgart",
       "Lanús",
@@ -2924,7 +2924,7 @@
     "clubs": [
       "Juventus",
       "Empoli",
-      "Zenit Saint Petersburg"
+      "Zenit S-Pb"
     ],
     "player_id": 44716,
     "wikidata_qid": "Q179995"
@@ -2950,7 +2950,7 @@
       "Barcelona",
       "Inter",
       "Flamengo",
-      "Athletico Paranaense"
+      "Athletico-PR"
     ],
     "player_id": 37666,
     "wikidata_qid": "Q192671"
@@ -3055,7 +3055,7 @@
       "Real Madrid",
       "Inter",
       "Chelsea",
-      "Monaco",
+      "AS Monaco",
       "Roma",
       "Parma"
     ],
@@ -3167,14 +3167,14 @@
     "nationality": "Bosnia and Herzegovina",
     "position": "Attack",
     "clubs": [
-      "Željezničar",
+      "Zeljeznicar",
       "Teplice",
-      "Ústí nad Labem",
+      "Usti nad Labem",
       "Wolfsburg",
       "Manchester City",
       "Roma",
       "Inter",
-      "Fenerbahce"
+      "Fenerbahçe"
     ],
     "player_id": 28396,
     "wikidata_qid": "Q153786"
@@ -3237,7 +3237,7 @@
     "clubs": [
       "Porto",
       "Famalicão",
-      "Académica",
+      "Academica",
       "Parma",
       "Barcelona",
       "Lazio"
@@ -3326,7 +3326,7 @@
     "nationality": "Germany",
     "position": "Attack",
     "clubs": [
-      "FC 08 Homburg",
+      "08 Homburg",
       "Kaiserslautern",
       "Werder Bremen",
       "Bayern Munich",
@@ -3352,7 +3352,7 @@
     "nationality": "Argentina",
     "position": "Attack",
     "clubs": [
-      "Argentinos Juniors",
+      "Argentinos Jrs.",
       "Boca Juniors",
       "Barcelona",
       "Napoli",
@@ -3399,7 +3399,7 @@
       "Brescia",
       "Napoli",
       "Dalian Professional",
-      "IFK Göteborg",
+      "Göteborg",
       "Trabzonspor"
     ],
     "player_id": 38593,
@@ -3456,7 +3456,7 @@
       "Cavese",
       "Foggia",
       "Pescara",
-      "Toronto FC"
+      "Toronto"
     ],
     "player_id": 133964,
     "wikidata_qid": "Q1756086"
@@ -3493,7 +3493,7 @@
     "position": "Defender",
     "clubs": [
       "Metz",
-      "Genk",
+      "KRC Genk",
       "Napoli",
       "Chelsea",
       "Al-Hilal"
@@ -3513,7 +3513,7 @@
       "AC Milan",
       "Aston Villa",
       "Lazio",
-      "Como"
+      "Como 1907"
     ],
     "player_id": 7825,
     "wikidata_qid": "Q163666"
@@ -3604,7 +3604,7 @@
       "Fiorentina",
       "Cesena",
       "Ajaccio",
-      "Petrolul Ploiești",
+      "Petrolul Ploiesti",
       "Pune City",
       "ASA Târgu Mureș"
     ],
@@ -3660,7 +3660,7 @@
       "Pisa",
       "Fiorentina",
       "Pescara",
-      "VfB Stuttgart",
+      "Stuttgart",
       "Júbilo Iwata"
     ],
     "player_id": "custom:player:dunga-brazil-midfield",
@@ -3711,7 +3711,7 @@
     "position": "Attack",
     "clubs": [
       "Cúcuta Deportivo",
-      "Atlético Nacional",
+      "Atl. Nacional",
       "Parma",
       "Newcastle United",
       "Palmeiras",
@@ -3833,7 +3833,7 @@
       "Marsala",
       "Monza",
       "Nice",
-      "Monaco",
+      "AS Monaco",
       "Manchester United",
       "Juventus",
       "Marseille",
@@ -3876,7 +3876,7 @@
       "Aldershot",
       "Djurgården",
       "Nottingham Forest",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Manchester United",
       "Portsmouth",
       "West Ham United",
@@ -3892,8 +3892,8 @@
       "Aston Villa",
       "Manchester United",
       "Blackburn Rovers",
-      "Birmingham City",
-      "Sydney FC",
+      "Birmingham",
+      "Sydney",
       "Sunderland"
     ],
     "player_id": 3223,
@@ -3911,7 +3911,7 @@
       "Blackburn Rovers",
       "Manchester City",
       "Portsmouth",
-      "Birmingham City",
+      "Birmingham",
       "Sunderland",
       "Burnley",
       "Nottingham Forest"
@@ -3925,8 +3925,8 @@
     "clubs": [
       "West Ham United",
       "Swindon Town",
-      "Birmingham City",
-      "Tottenham Hotspur",
+      "Birmingham",
+      "Tottenham",
       "Manchester United"
     ],
     "player_id": 3878,
@@ -3997,7 +3997,7 @@
     "nationality": "Poland",
     "position": "Goalkeeper",
     "clubs": [
-      "Concordia Knurów",
+      "Concordia Knurow",
       "Sokół Tychy",
       "Feyenoord",
       "Liverpool",
@@ -4011,7 +4011,7 @@
     "position": "Defender",
     "clubs": [
       "Aalesund",
-      "Monaco",
+      "AS Monaco",
       "Liverpool",
       "Roma",
       "Fulham",
@@ -4105,7 +4105,7 @@
     "nationality": "Czech Republic",
     "position": "Goalkeeper",
     "clubs": [
-      "Chmel Blšany",
+      "Chmel Blsany",
       "Sparta Prague",
       "Rennes",
       "Chelsea",
@@ -4138,7 +4138,7 @@
       "Alverca",
       "Chelsea",
       "Real Madrid",
-      "Monaco",
+      "AS Monaco",
       "Shanghai SIPG"
     ],
     "player_id": 9828,
@@ -4148,13 +4148,13 @@
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
-      "Remont Čačak",
+      "Remont Cacak",
       "Srem",
       "OFK Beograd",
       "Lokomotiv Moscow",
       "Chelsea",
-      "Zenit Saint Petersburg",
-      "West Bromwich Albion"
+      "Zenit S-Pb",
+      "West Brom"
     ],
     "player_id": 36827,
     "wikidata_qid": "Q181921"
@@ -4180,8 +4180,8 @@
       "Bolton Wanderers",
       "Chelsea",
       "Barcelona",
-      "Monaco",
-      "Tottenham Hotspur",
+      "AS Monaco",
+      "Tottenham",
       "Stoke City",
       "Fulham",
       "AEK Athens",
@@ -4218,7 +4218,7 @@
       "Leicester City",
       "Millwall",
       "Southampton",
-      "Coventry City"
+      "Coventry"
     ],
     "player_id": 4006,
     "wikidata_qid": "Q326438"
@@ -4253,7 +4253,7 @@
     "position": "Defender",
     "clubs": [
       "Anderlecht",
-      "Hamburg",
+      "Hamburger",
       "Manchester City"
     ],
     "player_id": 9594,
@@ -4263,8 +4263,8 @@
     "nationality": "Brazil",
     "position": "Midfield",
     "clubs": [
-      "Atlético Paranaense",
-      "Shakhtar Donetsk",
+      "Athletico-PR",
+      "Shakhtar D.",
       "Manchester City"
     ],
     "player_id": 26267,
@@ -4274,7 +4274,7 @@
     "nationality": "Belgium",
     "position": "Midfield",
     "clubs": [
-      "Genk",
+      "KRC Genk",
       "Chelsea",
       "Werder Bremen",
       "Wolfsburg",
@@ -4299,15 +4299,15 @@
     "nationality": "England",
     "position": "Goalkeeper",
     "clubs": [
-      "Shrewsbury Town",
+      "Shrewsbury",
       "Manchester City",
       "Tranmere Rovers",
       "Blackpool",
-      "Birmingham City",
+      "Birmingham",
       "Torino",
       "West Ham United",
       "Burnley",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Celtic"
     ],
     "player_id": 40204,
@@ -4329,7 +4329,7 @@
     "nationality": "England",
     "position": "Attack",
     "clubs": [
-      "Tottenham Hotspur",
+      "Tottenham",
       "Leyton Orient",
       "Millwall",
       "Norwich City",
@@ -4343,9 +4343,9 @@
     "nationality": "South Korea",
     "position": "Attack",
     "clubs": [
-      "Hamburg",
+      "Hamburger",
       "Bayer Leverkusen",
-      "Tottenham Hotspur"
+      "Tottenham"
     ],
     "player_id": 91845,
     "wikidata_qid": "Q439722"
@@ -4354,7 +4354,7 @@
     "nationality": "England",
     "position": "Defender",
     "clubs": [
-      "Tottenham Hotspur"
+      "Tottenham"
     ],
     "player_id": 3360,
     "wikidata_qid": "Q207401"
@@ -4365,9 +4365,9 @@
     "clubs": [
       "West Ham United",
       "Bournemouth",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Portsmouth",
-      "Toronto FC",
+      "Toronto",
       "Sunderland",
       "Rangers"
     ],
@@ -4378,11 +4378,11 @@
     "nationality": "Ireland",
     "position": "Attack",
     "clubs": [
-      "Wolverhampton Wanderers",
-      "Coventry City",
+      "Wolves",
+      "Coventry",
       "Inter",
       "Leeds United",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Liverpool",
       "Celtic",
       "West Ham United",
@@ -4402,7 +4402,7 @@
       "Brest",
       "Paris Saint-Germain",
       "Newcastle United",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Aston Villa",
       "Everton"
     ],
@@ -4414,7 +4414,7 @@
     "position": "Midfield",
     "clubs": [
       "Newcastle United",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Lazio",
       "Rangers",
       "Middlesbrough",
@@ -4433,7 +4433,7 @@
       "Leicester City",
       "Everton",
       "Barcelona",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Nagoya Grampus Eight"
     ],
     "player_id": "custom:player:gary-lineker-england-attack",
@@ -4472,7 +4472,7 @@
       "Caen",
       "Leicester City",
       "Chelsea",
-      "Al-Ittihad Jeddah"
+      "Al-Ittihad"
     ],
     "player_id": 225083,
     "wikidata_qid": "Q16665941"
@@ -4486,7 +4486,7 @@
       "Bury",
       "Falkirk",
       "Cardiff City",
-      "Coventry City",
+      "Coventry",
       "Notts County",
       "Leeds United",
       "Leicester City",
@@ -4512,7 +4512,7 @@
     "nationality": "England",
     "position": "Defender",
     "clubs": [
-      "Tottenham Hotspur",
+      "Tottenham",
       "Arsenal",
       "Portsmouth",
       "Notts County",
@@ -4525,7 +4525,7 @@
     "nationality": "Sweden",
     "position": "Midfield",
     "clubs": [
-      "Halmstads BK",
+      "Halmstads",
       "Arsenal",
       "West Ham United",
       "Seattle Sounders",
@@ -4546,7 +4546,7 @@
       "Arsenal",
       "Villarreal",
       "Aston Villa",
-      "FC Goa"
+      "Goa"
     ],
     "player_id": "custom:player:robert-pires-france-midfield",
     "wikidata_qid": "Q113156"
@@ -4556,7 +4556,7 @@
     "position": "Midfield",
     "clubs": [
       "América Mineiro",
-      "Atlético Mineiro",
+      "Atlético-MG",
       "Arsenal",
       "Panathinaikos",
       "Grêmio"
@@ -4578,8 +4578,8 @@
     "position": "Goalkeeper",
     "clubs": [
       "Leeds United",
-      "Peterborough United",
-      "Birmingham City",
+      "Peterborough",
+      "Birmingham",
       "Queens Park Rangers",
       "Arsenal",
       "Manchester City"
@@ -4603,7 +4603,7 @@
     "position": "Defender",
     "clubs": [
       "Arsenal",
-      "Brighton & Hove Albion",
+      "Brighton",
       "Aston Villa",
       "Everton",
       "Leicester City",
@@ -4661,7 +4661,7 @@
     "clubs": [
       "Bayern Munich",
       "New York Cosmos",
-      "Hamburg"
+      "Hamburger"
     ],
     "player_id": "custom:player:franz-beckenbauer-germany-defender",
     "wikidata_qid": "Q4457"
@@ -4702,7 +4702,7 @@
     "position": "Attack",
     "clubs": [
       "Bayern Munich",
-      "1. FC Nürnberg"
+      "Nuremberg"
     ],
     "player_id": "custom:player:uli-hoeness-germany-attack",
     "wikidata_qid": "Q44340"
@@ -4744,7 +4744,7 @@
     "nationality": "Germany",
     "position": "Goalkeeper",
     "clubs": [
-      "Karlsruher SC",
+      "Karlsruher",
       "Bayern Munich"
     ],
     "player_id": 206,
@@ -4755,7 +4755,7 @@
     "position": "Defender",
     "clubs": [
       "Bordeaux",
-      "Athletic Bilbao",
+      "Athletic Club",
       "Bayern Munich",
       "Marseille"
     ],
@@ -4767,7 +4767,7 @@
     "position": "Defender",
     "clubs": [
       "Saint-Étienne",
-      "Monaco",
+      "AS Monaco",
       "Bayern Munich"
     ],
     "player_id": 213,
@@ -4779,7 +4779,7 @@
     "clubs": [
       "Torino",
       "Bayern Munich",
-      "1. FC Nürnberg",
+      "Nuremberg",
       "Roma",
       "Livorno",
       "Ajax",
@@ -4803,7 +4803,7 @@
     "nationality": "Germany",
     "position": "Midfield",
     "clubs": [
-      "Karlsruher SC",
+      "Karlsruher",
       "Bayern Munich"
     ],
     "player_id": 217,
@@ -4843,7 +4843,7 @@
     "nationality": "Germany",
     "position": "Midfield",
     "clubs": [
-      "Chemnitzer FC",
+      "Chemnitzer",
       "Kaiserslautern",
       "Bayer Leverkusen",
       "Bayern Munich",
@@ -4888,7 +4888,7 @@
     "position": "Defender",
     "clubs": [
       "Hertha Berlin",
-      "Hamburg",
+      "Hamburger",
       "Manchester City",
       "Bayern Munich",
       "Lyon",
@@ -4940,8 +4940,8 @@
     "nationality": "Poland",
     "position": "Attack",
     "clubs": [
-      "Znicz Pruszków",
-      "Lech Poznań",
+      "Znicz Pruszkow",
+      "Lech Poznan",
       "Borussia Dortmund",
       "Bayern Munich",
       "Barcelona"
@@ -4991,7 +4991,7 @@
     "nationality": "Germany",
     "position": "Defender",
     "clubs": [
-      "1. FC Nürnberg",
+      "Nuremberg",
       "Bayern Munich",
       "Juventus",
       "Borussia Dortmund"
@@ -5087,8 +5087,8 @@
       "Lokeren",
       "Anderlecht",
       "Borussia Dortmund",
-      "Monaco",
-      "1. FC Nürnberg",
+      "AS Monaco",
+      "Nuremberg",
       "Krylia Sovetov",
       "Cannes"
     ],
@@ -5178,8 +5178,8 @@
     "nationality": "Germany",
     "position": "Midfield",
     "clubs": [
-      "VfL Bochum",
-      "1. FC Nürnberg",
+      "Bochum",
+      "Nuremberg",
       "Borussia Dortmund",
       "Manchester City",
       "Barcelona"
@@ -5232,7 +5232,7 @@
       "AC Milan",
       "Dijon",
       "Lille",
-      "Monaco",
+      "AS Monaco",
       "Saint-Étienne",
       "Borussia Dortmund",
       "Arsenal",
@@ -5250,7 +5250,7 @@
     "clubs": [
       "Bryne",
       "Molde",
-      "Red Bull Salzburg",
+      "Salzburg",
       "Borussia Dortmund",
       "Manchester City"
     ],
@@ -5267,7 +5267,7 @@
       "Bayer Leverkusen",
       "Bayern Munich",
       "Santos",
-      "Hamburg",
+      "Hamburger",
       "Al-Gharafa",
       "Grêmio",
       "Palmeiras"
@@ -5302,10 +5302,10 @@
     "clubs": [
       "CSKA Sofia",
       "Bayer Leverkusen",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Manchester United",
       "Fulham",
-      "Monaco",
+      "AS Monaco",
       "PAOK",
       "Kerala Blasters"
     ],
@@ -5337,7 +5337,7 @@
       "Juventus",
       "Wolfsburg",
       "Atletico Madrid",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Flamengo"
     ],
     "player_id": 4248,
@@ -5368,7 +5368,7 @@
       "Werder Bremen",
       "Schalke",
       "Besiktas",
-      "Hamburg",
+      "Hamburger",
       "Red Star Belgrade",
       "Grasshopper",
       "Duisburg",
@@ -5403,7 +5403,7 @@
       "Werder Bremen",
       "Wolfsburg",
       "Schalke",
-      "Monaco"
+      "AS Monaco"
     ],
     "player_id": 32213,
     "wikidata_qid": "Q313520"
@@ -5428,7 +5428,7 @@
       "NK Zagreb",
       "Dinamo Zagreb",
       "CSKA Moscow",
-      "Hamburg",
+      "Hamburger",
       "Bayern Munich",
       "Wolfsburg",
       "1860 Munich"
@@ -5444,7 +5444,7 @@
       "Grasshopper",
       "Basel",
       "Borussia Dortmund",
-      "Hamburg",
+      "Hamburger",
       "Fulham",
       "West Ham United",
       "Panathinaikos"
@@ -5456,12 +5456,12 @@
     "nationality": "Bosnia and Herzegovina",
     "position": "Attack",
     "clubs": [
-      "Velež Mostar",
+      "Velez Mostar",
       "Hannover 96",
       "Union Berlin",
       "Hansa Rostock",
       "Borussia Dortmund",
-      "Hamburg",
+      "Hamburger",
       "Bayer Leverkusen"
     ],
     "player_id": "custom:player:sergej-barbarez-bosnia-and-herzegovina-attack",
@@ -5474,7 +5474,7 @@
       "União Micaelense",
       "Estoril",
       "Salamanca",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Bordeaux",
       "Paris Saint-Germain"
     ],
@@ -5566,7 +5566,7 @@
     "clubs": [
       "Tow Law Town",
       "Newcastle United",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Marseille",
       "Sheffield Wednesday",
       "Falkirk",
@@ -5605,7 +5605,7 @@
       "Auxerre",
       "Marseille",
       "Rangers",
-      "Monaco",
+      "AS Monaco",
       "Urawa Red Diamonds"
     ],
     "player_id": "custom:player:basile-boli-france-defender",
@@ -5617,7 +5617,7 @@
     "clubs": [
       "Toulouse",
       "Marseille",
-      "Monaco",
+      "AS Monaco",
       "Manchester United",
       "Nantes"
     ],
@@ -5645,9 +5645,9 @@
     "clubs": [
       "Troyes",
       "Metz",
-      "Strasbourg",
+      "R. Strasbourg",
       "Marseille",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Al-Sadd",
       "Besiktas",
       "Arles-Avignon"
@@ -5659,12 +5659,12 @@
     "nationality": "Argentina",
     "position": "Midfield",
     "clubs": [
-      "Huracán",
+      "Huracan",
       "River Plate",
       "Porto",
       "Marseille",
       "Al-Rayyan",
-      "Athletico Paranaense"
+      "Athletico-PR"
     ],
     "player_id": 26244,
     "wikidata_qid": "Q244894"
@@ -5730,7 +5730,7 @@
       "Evian",
       "Monts d'Or Azergues",
       "Miami City",
-      "FC Limonest"
+      "Limonest"
     ],
     "player_id": 5357,
     "wikidata_qid": "Q1934"
@@ -5743,7 +5743,7 @@
       "Cruzeiro",
       "Lyon",
       "Fluminense",
-      "Atlético Mineiro"
+      "Atlético-MG"
     ],
     "player_id": 31005,
     "wikidata_qid": "Q312772"
@@ -5789,7 +5789,7 @@
     "position": "Midfield",
     "clubs": [
       "Benfica",
-      "Monaco",
+      "AS Monaco",
       "Manchester City"
     ],
     "player_id": 241641,
@@ -5802,9 +5802,9 @@
       "Fluminense",
       "Rio Ave",
       "Real Madrid",
-      "Monaco",
+      "AS Monaco",
       "Liverpool",
-      "Al-Ittihad Jeddah"
+      "Al-Ittihad"
     ],
     "player_id": 225693,
     "wikidata_qid": "Q641425"
@@ -5815,8 +5815,8 @@
     "clubs": [
       "Sporting CP",
       "Porto",
-      "Monaco",
-      "Wolverhampton Wanderers",
+      "AS Monaco",
+      "Wolves",
       "Braga"
     ],
     "player_id": 29364,
@@ -5830,7 +5830,7 @@
       "River Plate",
       "Porto",
       "Atletico Madrid",
-      "Monaco",
+      "AS Monaco",
       "Manchester United",
       "Chelsea",
       "Galatasaray",
@@ -5844,7 +5844,7 @@
     "nationality": "France",
     "position": "Attack",
     "clubs": [
-      "Monaco",
+      "AS Monaco",
       "Paris Saint-Germain",
       "Real Madrid"
     ],
@@ -5902,7 +5902,7 @@
     "nationality": "Brazil",
     "position": "Defender",
     "clubs": [
-      "Vitória",
+      "EC Vitória",
       "Benfica",
       "Chelsea",
       "Paris Saint-Germain",
@@ -6003,7 +6003,7 @@
       "Oriental",
       "Machico",
       "Nacional",
-      "Monaco",
+      "AS Monaco",
       "Porto",
       "Dynamo Moscow",
       "Atletico Madrid",
@@ -6041,7 +6041,7 @@
       "Dynamo Moscow",
       "Benfica",
       "Sporting CP",
-      "Vitória"
+      "EC Vitória"
     ],
     "player_id": 9809,
     "wikidata_qid": "Q703983"
@@ -6058,7 +6058,7 @@
       "Besiktas",
       "Al-Ahli (UAE)",
       "Kasimpasa",
-      "Vitória de Guimarães"
+      "Vit. Guimarães"
     ],
     "player_id": 4188,
     "wikidata_qid": "Q188241"
@@ -6067,14 +6067,14 @@
     "nationality": "Brazil",
     "position": "Attack",
     "clubs": [
-      "Vitória",
+      "EC Vitória",
       "Kawasaki Frontale",
       "Consadole Sapporo",
       "Tokyo Verdy",
       "Porto",
-      "Zenit Saint Petersburg",
+      "Zenit S-Pb",
       "Shanghai SIPG",
-      "Atlético Mineiro"
+      "Atlético-MG"
     ],
     "player_id": 80562,
     "wikidata_qid": "Q62786"
@@ -6083,7 +6083,7 @@
     "nationality": "Brazil",
     "position": "Defender",
     "clubs": [
-      "Atlético Paranaense",
+      "Athletico-PR",
       "Santos",
       "Porto",
       "Juventus",
@@ -6123,10 +6123,10 @@
     "clubs": [
       "Sporting CP",
       "Manchester United",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Valencia",
       "Lazio",
-      "Orlando City",
+      "Orlando",
       "Venezia",
       "Melbourne Victory",
       "Adana Demirspor",
@@ -6153,7 +6153,7 @@
     "position": "Goalkeeper",
     "clubs": [
       "Sporting CP",
-      "Wolverhampton Wanderers",
+      "Wolves",
       "Roma",
       "Atalanta"
     ],
@@ -6177,7 +6177,7 @@
     "position": "Defender",
     "clubs": [
       "Hajduk Split",
-      "Shakhtar Donetsk",
+      "Shakhtar D.",
       "Cagliari"
     ],
     "player_id": 14942,
@@ -6188,8 +6188,8 @@
     "position": "Midfield",
     "clubs": [
       "Volyn Lutsk",
-      "Shakhtar Donetsk",
-      "Zenit Saint Petersburg",
+      "Shakhtar D.",
+      "Zenit S-Pb",
       "Bayern Munich",
       "Kairat"
     ],
@@ -6200,7 +6200,7 @@
     "nationality": "Ukraine",
     "position": "Defender",
     "clubs": [
-      "Shakhtar Donetsk",
+      "Shakhtar D.",
       "Metalurh Zaporizhzhia",
       "Barcelona",
       "Dnipro",
@@ -6216,7 +6216,7 @@
     "clubs": [
       "Pyunik",
       "Metalurh Donetsk",
-      "Shakhtar Donetsk",
+      "Shakhtar D.",
       "Borussia Dortmund",
       "Manchester United",
       "Arsenal",
@@ -6246,7 +6246,7 @@
       "Dnipro",
       "Sevilla",
       "Schalke",
-      "Shakhtar Donetsk",
+      "Shakhtar D.",
       "Cracovia",
       "CFR Cluj"
     ],
@@ -6258,7 +6258,7 @@
     "position": "Midfield",
     "clubs": [
       "Kolubara",
-      "Košice",
+      "Kosice",
       "Chelsea",
       "Vitesse",
       "Benfica",
@@ -6274,7 +6274,7 @@
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
-      "Čukarički",
+      "Cukaricki",
       "OFK Beograd",
       "Lazio",
       "Manchester City",
@@ -6321,10 +6321,10 @@
     "nationality": "Slovakia",
     "position": "Defender",
     "clubs": [
-      "Trenčín",
-      "Zenit Saint Petersburg",
+      "Trencin",
+      "Zenit S-Pb",
       "Liverpool",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Atalanta",
       "Basaksehir",
       "Spartak Trnava"
@@ -6336,8 +6336,8 @@
     "nationality": "Czech Republic",
     "position": "Midfield",
     "clubs": [
-      "České Budějovice",
-      "Viktoria Žižkov",
+      "Ceske Budejovice",
+      "Viktoria Zizkov",
       "Slavia Prague",
       "Manchester United",
       "Benfica",
@@ -6351,14 +6351,14 @@
     "nationality": "Czech Republic",
     "position": "Attack",
     "clubs": [
-      "Baník Ostrava",
+      "Banik Ostrava",
       "Liverpool",
       "Aston Villa",
       "Lyon",
       "Portsmouth",
       "Galatasaray",
       "Antalyaspor",
-      "Mladá Boleslav",
+      "Mlada Boleslav",
       "Slovan Liberec"
     ],
     "player_id": 3216,
@@ -6380,7 +6380,7 @@
     "nationality": "Colombia",
     "position": "Midfield",
     "clubs": [
-      "Unión Magdalena",
+      "Union Magdalena",
       "Millonarios",
       "Deportivo Cali",
       "Montpellier",
@@ -6437,7 +6437,7 @@
       "Sevilla",
       "Fiorentina",
       "Atalanta",
-      "Orlando City"
+      "Orlando"
     ],
     "player_id": 119228,
     "wikidata_qid": "Q1032597"
@@ -6500,7 +6500,7 @@
       "Atletico Madrid",
       "Inter",
       "Cagliari",
-      "Atlético Mineiro",
+      "Atlético-MG",
       "Vélez Sarsfield",
       "Porongos"
     ],
@@ -6541,11 +6541,11 @@
     "position": "Defender",
     "clubs": [
       "Atlas",
-      "Monaco",
+      "AS Monaco",
       "Barcelona",
       "New York Red Bulls",
-      "León",
-      "Hellas Verona"
+      "Leon",
+      "Verona"
     ],
     "player_id": 2904,
     "wikidata_qid": "Q186330"
@@ -6592,12 +6592,12 @@
     "position": "Midfield",
     "clubs": [
       "Atlas",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Valencia",
       "Bayer Leverkusen",
       "PSV Eindhoven",
       "Real Betis",
-      "León"
+      "Leon"
     ],
     "player_id": 20506,
     "wikidata_qid": "Q19364"
@@ -6609,9 +6609,9 @@
       "Arsenal",
       "Salamanca",
       "Osasuna",
-      "West Bromwich Albion",
+      "West Brom",
       "Real Sociedad",
-      "Los Angeles FC"
+      "Los Angeles"
     ],
     "player_id": 35773,
     "wikidata_qid": "Q47950"
@@ -6622,7 +6622,7 @@
     "clubs": [
       "Borussia Neunkirchen",
       "Eintracht Frankfurt",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Paris Saint-Germain",
       "Bolton Wanderers",
       "Qatar SC",
@@ -6656,7 +6656,7 @@
       "Olympiacos",
       "Sporting Gijón",
       "Zürich",
-      "CA Bizertin",
+      "Bizertin",
       "Al-Shabab",
       "Julius Berger",
       "Gateway"
@@ -6671,9 +6671,9 @@
       "Roda JC",
       "VVV-Venlo",
       "Ajax",
-      "Gençlerbirliği",
+      "Genclerbirligi",
       "Vitesse",
-      "Al-Ittihad Jeddah",
+      "Al-Ittihad",
       "Changchun Yatai"
     ],
     "player_id": 4831,
@@ -6723,10 +6723,10 @@
       "Liverpool",
       "Stoke City",
       "West Ham United",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Inter",
       "Spartak Moscow",
-      "Luton Town"
+      "Luton"
     ],
     "player_id": 59866,
     "wikidata_qid": "Q295637"
@@ -6736,7 +6736,7 @@
     "position": "Attack",
     "clubs": [
       "Wolfsburg",
-      "Charleroi",
+      "Royal Charleroi Sporting",
       "Lille",
       "Napoli",
       "Galatasaray"
@@ -6753,9 +6753,9 @@
       "Inter",
       "Sunderland",
       "AC Milan",
-      "Al-Ittihad Jeddah",
+      "Al-Ittihad",
       "Pescara",
-      "Deportivo La Coruña",
+      "Dep. La Coruña",
       "Hearts of Oak"
     ],
     "player_id": 17129,
@@ -6770,7 +6770,7 @@
       "Parma",
       "Brescia",
       "Juventus",
-      "Fenerbahce",
+      "Fenerbahçe",
       "Bologna",
       "Cesena",
       "Vojvodina"
@@ -6803,7 +6803,7 @@
     "clubs": [
       "Lyon",
       "West Ham United",
-      "Tottenham Hotspur",
+      "Tottenham",
       "Sevilla",
       "Beijing Guoan"
     ],
@@ -6815,7 +6815,7 @@
     "position": "Attack",
     "clubs": [
       "Metz",
-      "Red Bull Salzburg",
+      "Salzburg",
       "Southampton",
       "Liverpool",
       "Bayern Munich",
@@ -6846,7 +6846,7 @@
       "Léopards Douala",
       "Tonnerre Yaoundé",
       "Valenciennes",
-      "Monaco",
+      "AS Monaco",
       "Bastia",
       "Saint-Étienne",
       "Montpellier",
@@ -6912,7 +6912,7 @@
       "Celtic",
       "Espanyol",
       "Júbilo Iwata",
-      "Yokohama FC"
+      "Yokohama"
     ],
     "player_id": 6069,
     "wikidata_qid": "Q191138"
@@ -6931,7 +6931,7 @@
       "Botafogo",
       "Portimonense",
       "Neftçi",
-      "Sūduva"
+      "Suduva"
     ],
     "player_id": 66521,
     "wikidata_qid": "Q202054"
@@ -6998,8 +6998,8 @@
     "clubs": [
       "Bank Melli",
       "Persepolis",
-      "VfL Bochum",
-      "Hamburg",
+      "Bochum",
+      "Hamburger",
       "Eintracht Frankfurt",
       "Steel Azin",
       "Damash Gilan"
@@ -7081,7 +7081,7 @@
     "position": "Attack",
     "clubs": [
       "River Plate",
-      "Huracán",
+      "Huracan",
       "Millonarios",
       "Real Madrid",
       "Espanyol"
@@ -7104,11 +7104,11 @@
     "nationality": "Belgium",
     "position": "Defender",
     "clubs": [
-      "R Charleroi SC",
+      "R Charleroi",
       "Standard Liège",
       "Marseille",
       "Manchester City",
-      "Hamburger SV",
+      "Hamburger",
       "Bayern Munich"
     ],
     "player_id": "custom:player:daniel-van-buyten-belgium-defender",
@@ -7143,7 +7143,7 @@
       "Lyon",
       "Chelsea",
       "Trabzonspor",
-      "FC Metz",
+      "Metz",
       "Delhi Dynamos",
       "Wadi Degla",
       "Differdange 03"
@@ -7157,7 +7157,7 @@
     "clubs": [
       "Botafogo",
       "Corinthians",
-      "Junior FC",
+      "Junior",
       "Flamengo",
       "Olaria"
     ],
@@ -7174,7 +7174,7 @@
       "Fulham",
       "Fort Lauderdale Strikers",
       "Hibernian",
-      "AFC Bournemouth"
+      "Bournemouth"
     ],
     "player_id": "custom:player:george-best-northern-ireland-attack",
     "wikidata_qid": "Q164521"
@@ -7200,7 +7200,7 @@
     "position": "Defender",
     "clubs": [
       "Manchester United",
-      "AFC Bournemouth",
+      "Bournemouth",
       "Royal Antwerp",
       "Sunderland",
       "Reading"
@@ -7247,10 +7247,10 @@
     "position": "Goalkeeper",
     "clubs": [
       "Bayer Leverkusen",
-      "Hamburger SV",
-      "SC Paderborn",
+      "Hamburger",
+      "Paderborn 07",
       "MSV Duisburg",
-      "TSG Hoffenheim",
+      "Hoffenheim",
       "Bayern Munich"
     ],
     "player_id": "custom:player:tom-starke-germany-goalkeeper",

@@ -29,6 +29,23 @@ try:
 except ImportError:
     from nationality_utils import normalize_nationality
 
+try:
+    from scripts.transfermarkt_club_aliases import (
+        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
+        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+        TRANSFERMARKT_COMMON_CLUB_ALIASES,
+        normalize_al_prefix,
+        strip_club_affixes,
+    )
+except ImportError:
+    from transfermarkt_club_aliases import (
+        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
+        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+        TRANSFERMARKT_COMMON_CLUB_ALIASES,
+        normalize_al_prefix,
+        strip_club_affixes,
+    )
+
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
 
@@ -494,6 +511,8 @@ def is_numeric_entity_id(eid):
 # Curated club canonical equivalence map (mirrors FootyUI.CLUB_ALIASES in games/footy-ui.js)
 # BEGIN GENERATED: CLUB_CANONICAL_ALIASES (from data/aliases_config.json; npm run build:runtime)
 CLUB_CANONICAL_ALIASES = {
+    "08 homburg": "08 homburg",
+    "fc 08 homburg": "08 homburg",
     "1 fc koln": "1 fc koln",
     "cologne": "1 fc koln",
     "fc koln": "1 fc koln",
@@ -517,20 +536,26 @@ CLUB_CANONICAL_ALIASES = {
     "al ahli sc doha": "al ahli doha",
     "al ahli saudi": "al ahli saudi",
     "al ahli saudi fc": "al ahli saudi",
+    "al duhail": "al duhail",
+    "al duhail sc": "al duhail",
     "al hilal": "al hilal",
     "al hilal saudi": "al hilal",
+    "al ittihad alexandria": "al ittihad alexandria",
+    "ittihad alex": "al ittihad alexandria",
     "al ittihad": "al ittihad",
     "al ittihad club": "al ittihad",
     "al ittihad jeddah": "al ittihad",
     "alaves": "alaves",
     "deportivo alaves": "alaves",
+    "anderlecht": "anderlecht",
+    "rsc anderlecht": "anderlecht",
     "apol limassol": "apol limassol",
     "apollon limassol": "apol limassol",
     "argentinos jrs": "argentinos jrs",
     "argentinos juniors": "argentinos jrs",
     "asociacion atletica argentinos juniors": "argentinos jrs",
-    "arsenal": "arsenal",
-    "arsenal fc": "arsenal",
+    "arsenal de sarandi": "arsenal de sarandi",
+    "arsenal sarandi": "arsenal de sarandi",
     "as monaco": "as monaco",
     "association sportive de monaco": "as monaco",
     "monaco": "as monaco",
@@ -548,6 +573,8 @@ CLUB_CANONICAL_ALIASES = {
     "bilbao": "athletic bilbao",
     "athletico pr": "athletico pr",
     "athletico paranaense": "athletico pr",
+    "atletico paranaense": "athletico pr",
+    "atletico pr": "athletico pr",
     "atl nacional": "atl nacional",
     "atletico nacional": "atl nacional",
     "atletico madrid b": "atletico madrid b",
@@ -565,6 +592,9 @@ CLUB_CANONICAL_ALIASES = {
     "barcelona sc": "barcelona sc",
     "barcelona guayaquil": "barcelona sc",
     "barcelona sporting club": "barcelona sc",
+    "guayaquil": "barcelona sc",
+    "guayaquil city": "barcelona sc",
+    "ldu guayaquil": "barcelona sc",
     "barcelona": "barcelona",
     "barca": "barcelona",
     "fc barcelona": "barcelona",
@@ -591,6 +621,8 @@ CLUB_CANONICAL_ALIASES = {
     "germ beerschot": "beerschot",
     "kfco beerschot": "beerschot",
     "vac beerschot": "beerschot",
+    "benevento": "benevento",
+    "benevento calcio": "benevento",
     "birmingham": "birmingham",
     "birmingham city": "birmingham",
     "bologna": "bologna",
@@ -602,8 +634,6 @@ CLUB_CANONICAL_ALIASES = {
     "borussia monchengladbach": "borussia monchengladbach",
     "borussia m gladbach": "borussia monchengladbach",
     "m gladbach": "borussia monchengladbach",
-    "bournemouth": "bournemouth",
-    "afc bournemouth": "bournemouth",
     "brighton and hove albion": "brighton and hove albion",
     "brighton": "brighton and hove albion",
     "brighton hove albion": "brighton and hove albion",
@@ -611,6 +641,8 @@ CLUB_CANONICAL_ALIASES = {
     "caykur rizespor": "c rizespor",
     "caykur rizespor kulubu": "c rizespor",
     "rizespor": "c rizespor",
+    "cagliari": "cagliari",
+    "cagliari calcio": "cagliari",
     "cardiff city": "cardiff city",
     "cardiff": "cardiff city",
     "celta vigo": "celta vigo",
@@ -632,6 +664,8 @@ CLUB_CANONICAL_ALIASES = {
     "como": "como 1907",
     "coventry": "coventry",
     "coventry city": "coventry",
+    "cruz azul": "cruz azul",
+    "cd cruz azul": "cruz azul",
     "cska moscow": "cska moscow",
     "pfk cska moskva": "cska moscow",
     "darmstadt 98": "darmstadt 98",
@@ -659,13 +693,15 @@ CLUB_CANONICAL_ALIASES = {
     "frankfurt": "eintracht frankfurt",
     "elversberg": "elversberg",
     "sv 07 elversberg": "elversberg",
+    "emirates": "emirates",
+    "emirates club": "emirates",
     "espanyol": "espanyol",
     "espanyol barcelona": "espanyol",
     "rcd espanyol": "espanyol",
     "rcd espanyol de barcelona": "espanyol",
     "reial deportiu espanyol de barcelona s a d": "espanyol",
-    "everton": "everton",
-    "everton fc": "everton",
+    "eto gyor": "eto gyor",
+    "eto fc": "eto gyor",
     "fc copenhagen": "fc copenhagen",
     "copenhagen": "fc copenhagen",
     "fc porto": "fc porto",
@@ -674,20 +710,18 @@ CLUB_CANONICAL_ALIASES = {
     "fenerbahce sk": "fenerbahce",
     "feyenoord rotterdam": "feyenoord rotterdam",
     "feyenoord": "feyenoord rotterdam",
-    "fulham": "fulham",
-    "fulham fc": "fulham",
+    "frosinone": "frosinone",
+    "frosinone calcio": "frosinone",
     "g bordeaux": "g bordeaux",
     "fc girondins de bordeaux": "g bordeaux",
     "girondins bordeaux": "g bordeaux",
     "girondins de bordeaux": "g bordeaux",
     "galatasaray": "galatasaray",
     "galatasaray sk": "galatasaray",
-    "genoa": "genoa",
-    "genoa cfc": "genoa",
+    "glykon neron": "glykon neron",
+    "ao glykon neron": "glykon neron",
     "gz r and f": "gz r and f",
     "guangzhou r and f": "gz r and f",
-    "hacken": "hacken",
-    "bk hacken": "hacken",
     "hajduk split": "hajduk split",
     "hnk hajduk split": "hajduk split",
     "hamburger": "hamburger",
@@ -695,6 +729,8 @@ CLUB_CANONICAL_ALIASES = {
     "hamburger sv": "hamburger",
     "hannover 96": "hannover 96",
     "hannover": "hannover 96",
+    "heidenheim 1846": "heidenheim 1846",
+    "fussballclub heidenheim 1846": "heidenheim 1846",
     "hertha berlin": "hertha berlin",
     "hertha bsc": "hertha berlin",
     "hull city": "hull city",
@@ -718,8 +754,16 @@ CLUB_CANONICAL_ALIASES = {
     "juventus fc": "juventus",
     "krc genk": "krc genk",
     "genk": "krc genk",
+    "krylya sovetov samara": "krylya sovetov samara",
+    "pfk krylya sovetov samara": "krylya sovetov samara",
+    "la galaxy": "la galaxy",
+    "los angeles galaxy": "la galaxy",
+    "las palmas": "las palmas",
+    "ud las palmas": "las palmas",
     "lask": "lask",
     "lask linz": "lask",
+    "le havre": "le havre",
+    "le havre ac": "le havre",
     "leeds united": "leeds united",
     "leeds": "leeds united",
     "leicester city": "leicester city",
@@ -731,13 +775,15 @@ CLUB_CANONICAL_ALIASES = {
     "lille": "lille osc",
     "losc lille": "lille osc",
     "liverpool montevideo": "liverpool montevideo",
-    "liverpool": "liverpool",
-    "liverpool fc": "liverpool",
     "livorno": "livorno",
     "livorno 1915": "livorno",
     "lokomotiv moscow": "lokomotiv moscow",
     "fc lokomotiv moscow": "lokomotiv moscow",
     "lokomotiv moskva": "lokomotiv moscow",
+    "lommel": "lommel",
+    "lommel sk": "lommel",
+    "los angeles": "los angeles",
+    "los angeles fc": "los angeles",
     "luton": "luton",
     "luton town": "luton",
     "lyngby": "lyngby",
@@ -746,6 +792,8 @@ CLUB_CANONICAL_ALIASES = {
     "lyon": "lyon",
     "lyon decines": "lyon",
     "ol": "lyon",
+    "ol lyon": "lyon",
+    "olymp lyon": "lyon",
     "olympique lyon": "lyon",
     "olympique lyonnais": "lyon",
     "mainz 05": "mainz 05",
@@ -767,8 +815,14 @@ CLUB_CANONICAL_ALIASES = {
     "minnesota united": "minnesota",
     "molde": "molde",
     "molde fk": "molde",
+    "neas ionias": "neas ionias",
+    "ao neas ionias": "neas ionias",
+    "neos asteras": "neos asteras",
+    "ao neos asteras": "neos asteras",
     "new york city": "new york city",
     "new york red bulls": "new york red bulls",
+    "newcastle jets": "newcastle jets",
+    "newcastle united jets": "newcastle jets",
     "newcastle united": "newcastle united",
     "newcastle": "newcastle united",
     "norwich city": "norwich city",
@@ -778,6 +832,8 @@ CLUB_CANONICAL_ALIASES = {
     "nott m forest": "nottingham forest",
     "nottingham": "nottingham forest",
     "nottm forest": "nottingham forest",
+    "novi": "novi",
+    "rfk novi": "novi",
     "olympiacos": "olympiacos",
     "olympiakos": "olympiacos",
     "olympiakos syndesmos filathlon peiraios": "olympiacos",
@@ -789,6 +845,8 @@ CLUB_CANONICAL_ALIASES = {
     "paris saint germain": "paris saint germain",
     "paris sg": "paris saint germain",
     "psg": "paris saint germain",
+    "parma": "parma",
+    "parma calcio 1913": "parma",
     "pescara": "pescara",
     "delfino pescara 1936": "pescara",
     "peterborough": "peterborough",
@@ -799,6 +857,10 @@ CLUB_CANONICAL_ALIASES = {
     "eindhovense voetbalvereniging philips sport vereniging": "psv eindhoven",
     "psv": "psv eindhoven",
     "psv 35": "psv eindhoven",
+    "pune city": "pune city",
+    "fc pune city": "pune city",
+    "r charleroi": "r charleroi",
+    "r charleroi sc": "r charleroi",
     "r strasbourg": "r strasbourg",
     "racing club de strasbourg": "r strasbourg",
     "racing strasbourg": "r strasbourg",
@@ -850,10 +912,14 @@ CLUB_CANONICAL_ALIASES = {
     "shakhtar donetsk": "shakhtar d",
     "sheffield united": "sheffield united",
     "sheff utd": "sheffield united",
+    "sheriff tiraspol": "sheriff tiraspol",
+    "fc sheriff tiraspol": "sheriff tiraspol",
     "shrewsbury": "shrewsbury",
     "shrewsbury town": "shrewsbury",
     "sl benfica": "sl benfica",
     "benfica": "sl benfica",
+    "slavia prague": "slavia prague",
+    "slavia praha": "slavia prague",
     "spartak moscow": "spartak moscow",
     "spartak moskva": "spartak moscow",
     "sporting cp": "sporting cp",
@@ -871,14 +937,20 @@ CLUB_CANONICAL_ALIASES = {
     "stade rennais": "stade rennais",
     "rennes": "stade rennais",
     "stade rennais fc": "stade rennais",
+    "stal kamyanske 2018": "stal kamyanske 2018",
+    "pfk stal kamyanske 2018": "stal kamyanske 2018",
     "stoke city": "stoke city",
     "stoke": "stoke city",
     "swansea city": "swansea city",
     "swansea": "swansea city",
+    "tambov 2021": "tambov 2021",
+    "pfk tambov 2021": "tambov 2021",
     "tianjin tianhai": "tianjin tianhai",
     "tianjin quanjian": "tianjin tianhai",
     "tj quanjian": "tianjin tianhai",
     "tj tianhai": "tianjin tianhai",
+    "tijuana": "tijuana",
+    "club tijuana": "tijuana",
     "tottenham hotspur": "tottenham hotspur",
     "spurs": "tottenham hotspur",
     "tottenham": "tottenham hotspur",
@@ -888,15 +960,23 @@ CLUB_CANONICAL_ALIASES = {
     "tsg 1899 hoffenheim": "tsg hoffenheim",
     "u catolica": "u catolica",
     "universidad catolica": "u catolica",
+    "u craiova": "u craiova",
+    "univ craiova": "u craiova",
+    "udinese": "udinese",
+    "udinese calcio": "udinese",
     "union sg": "union sg",
     "union saint gilloise": "union sg",
     "valencia": "valencia",
     "valencia cf": "valencia",
     "valencia s a d": "valencia",
+    "verona": "verona",
+    "hellas verona": "verona",
     "vfb stuttgart": "vfb stuttgart",
     "stuttgart": "vfb stuttgart",
     "vfl wolfsburg": "vfl wolfsburg",
     "wolfsburg": "vfl wolfsburg",
+    "vicenza": "vicenza",
+    "lr vicenza": "vicenza",
     "viking fotballklubb": "viking fotballklubb",
     "viking fk": "viking fotballklubb",
     "villarreal": "villarreal",
@@ -2340,16 +2420,16 @@ KNOWN_CANONICAL_CLUBS = {
     "ol lyon": "Lyon",
     "olympique lyon": "Lyon",
     "olympique lyonnais": "Lyon",
-    "fenerbahce": "Fenerbahce",
-    "fenerbahce sk": "Fenerbahce",
-    "fc schalke 04": "FC Schalke 04",
-    "schalke 04": "FC Schalke 04",
-    "schalke": "FC Schalke 04",
+    "fenerbahce": "Fenerbahçe",
+    "fenerbahce sk": "Fenerbahçe",
+    "fc schalke 04": "Schalke",
+    "schalke 04": "Schalke",
+    "schalke": "Schalke",
     "e frankfurt": "Eintracht Frankfurt",
     "frankfurt": "Eintracht Frankfurt",
     "eintracht frankfurt": "Eintracht Frankfurt",
-    "krc genk": "Genk",
-    "genk": "Genk",
+    "krc genk": "KRC Genk",
+    "genk": "KRC Genk",
     "sporting lisbon": "Sporting CP",
     "barca": "Barcelona",
     "fc barcelona": "Barcelona",
@@ -2362,6 +2442,7 @@ KNOWN_CANONICAL_CLUBS = {
     "club brugge kv": "Club Brugge",
     "psg": "Paris Saint-Germain",
     "paris sg": "Paris Saint-Germain",
+    "paris fc": "Paris FC",
     "atletico de madrid": "Atletico Madrid",
     "atletico madrid": "Atletico Madrid",
     "sheff utd": "Sheffield United",
@@ -2372,9 +2453,9 @@ KNOWN_CANONICAL_CLUBS = {
     "nottingham forest": "Nottingham Forest",
     "eto": "ETO Győr",
     "eto gyor": "ETO Győr",
-    "salzburg": "Red Bull Salzburg",
-    "rb salzburg": "Red Bull Salzburg",
-    "red bull salzburg": "Red Bull Salzburg",
+    "salzburg": "Salzburg",
+    "rb salzburg": "Salzburg",
+    "red bull salzburg": "Salzburg",
     "r sociedad": "Real Sociedad",
     "r. sociedad": "Real Sociedad",
     "milan": "AC Milan",
@@ -2392,10 +2473,10 @@ KNOWN_CANONICAL_CLUBS = {
     "tianjin quanjian": "Tianjin Tianhai",
     "tianjin tianhai": "Tianjin Tianhai",
     "willem ii": "Willem II",
-    "vfb stuttgart": "VfB Stuttgart",
-    "stuttgart": "VfB Stuttgart",
-    "1 fsv mainz 05": "1.FSV Mainz 05",
-    "mainz 05": "1.FSV Mainz 05",
+    "vfb stuttgart": "Stuttgart",
+    "stuttgart": "Stuttgart",
+    "1 fsv mainz 05": "Mainz 05",
+    "mainz 05": "Mainz 05",
 }
 
 
@@ -2412,6 +2493,145 @@ DUMMY_STATUS_CLUBS = {
     "unknown club",
     "unattached",
     "none",
+}
+
+NON_CLUB_STATUS_NAMES = DUMMY_STATUS_CLUBS | {
+    "free agent",
+    "death",
+    "disqualified",
+    "draft",
+    "special olympics",
+}
+
+CLUB_YOUTH_PATTERNS = re.compile(
+    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|\bYth\b|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\s*$|\bB\s*$|\bCJ\b"
+)
+
+CLUB_DISAMBIGUATION_MAP = {
+    # Liverpool (Uruguay)
+    "Liverpool FC Montevideo": "Liverpool Montevideo",
+    "Liverpool Montevideo": "Liverpool Montevideo",
+    "Liverpool (Montevideo)": "Liverpool Montevideo",
+    "Liverpool M.": "Liverpool Montevideo",
+    "Liverpool FC (URU)": "Liverpool Montevideo",
+    "Liverpool FC (Montevideo)": "Liverpool Montevideo",
+    "Liverpool Fútbol Club": "Liverpool Montevideo",
+    "Liverpool Futbol Club": "Liverpool Montevideo",
+    # Barcelona (Ecuador)
+    "Barcelona SC": "Barcelona Guayaquil",
+    "Barcelona SC Guayaquil": "Barcelona Guayaquil",
+    "Barcelona Sporting Club": "Barcelona Guayaquil",
+    "Barcelona Guayaquil": "Barcelona Guayaquil",
+    "Barcelona de Guayaquil": "Barcelona Guayaquil",
+    # Everton (Chile / Other)
+    "Everton de Viña del Mar": "Everton de Viña",
+    "Everton (Chile)": "Everton de Viña",
+    "Everton Viña del Mar": "Everton de Viña",
+    "Everton Moldes": "Everton Moldes",
+    "CD Everton": "Everton de Viña",
+    # Arsenal (Argentina)
+    "Arsenal de Sarandí": "Arsenal de Sarandí",
+    "Arsenal Sarandí": "Arsenal de Sarandí",
+    "Arsenal Sarandi": "Arsenal de Sarandí",
+    "Arsenal FC (Sarandí)": "Arsenal de Sarandí",
+    "Arsenal Fútbol Club": "Arsenal de Sarandí",
+    "Arsenal Futbol Club": "Arsenal de Sarandí",
+    # Newcastle Jets (Australia)
+    "Newcastle United Jets": "Newcastle Jets",
+    "Newcastle Jets": "Newcastle Jets",
+    "Newcastle Jets FC": "Newcastle Jets",
+    # Athletic Club (Brazil - MG)
+    "Athletic Club (MG)": "Athletic-MG",
+    "Athletic Club MG": "Athletic-MG",
+    "Athletic-MG": "Athletic-MG",
+    # Sporting clubs
+    "Sporting Cristal": "Sporting Cristal",
+    "Sporting Gijón": "Sporting Gijón",
+    "Real Sporting de Gijón": "Sporting Gijón",
+    "Sporting de Gijón": "Sporting Gijón",
+    "Sporting Kansas City": "Sporting Kansas City",
+    # Juventus homonyms
+    "Juventus-SP": "Juventus-SP",
+    "Juventus de São Paulo": "Juventus-SP",
+    "Juve Pergamino": "Juve Pergamino",
+    "Juve Stabia": "Juve Stabia",
+    "Juve Stabia Y": "Juve Stabia",
+    # Valencia homonyms
+    "Gran Valencia": "Gran Valencia",
+    "FCM Valencia": "FCM Valencia",
+    "IDA Valencia": "IDA Valencia",
+    # Real Madriz (Nicaragua)
+    "Real Madriz": "Real Madriz",
+    "Real Madriz FC": "Real Madriz",
+    # Inter homonyms
+    "Inter de Limeira": "Inter de Limeira",
+    "Inter de Santa Maria": "Inter de Santa Maria",
+    "Internacional": "Internacional",
+    "SC Internacional": "Internacional",
+    "Internacional de Porto Alegre": "Internacional",
+    "Inter Miami": "Inter Miami",
+    "Inter Miami CF": "Inter Miami",
+    "Club Internacional de Fútbol Miami": "Inter Miami",
+    "Miami FC": "Miami FC",
+    "Miami Fusion": "Miami Fusion",
+    # Al-Ahli homonyms (Saudi vs UAE vs Qatar vs Egypt vs Libya vs Jordan)
+    "Al-Ahli Saudi": "Al-Ahli Saudi",
+    "Al-Ahli Saudi FC": "Al-Ahli Saudi",
+    "Al-Ahli Saudi Football Club": "Al-Ahli Saudi",
+    "Al-Ahli (UAE)": "Al-Ahli (UAE)",
+    "Al-Ahli Dubai": "Al-Ahli (UAE)",
+    "Al-Ahli Doha": "Al-Ahli Doha",
+    "Al-Ahli SC (Doha)": "Al-Ahli Doha",
+    "Al-Ahli Cairo": "Al-Ahli Cairo",
+    "Al-Ahly Cairo": "Al-Ahli Cairo",
+    "Al Ahly Cairo": "Al-Ahli Cairo",
+    "Al-Ahli Tripoli": "Al-Ahli Tripoli",
+    "Al-Ahli Benghazi": "Al-Ahli Benghazi",
+    "Al-Ahli Amman": "Al-Ahli Amman",
+    "Al-Ahli Manama": "Al-Ahli Manama",
+    "Al-Ahli Khartoum": "Al-Ahli Khartoum",
+    # Al-Ittihad homonyms (Saudi vs Egypt vs Libya vs Qatar)
+    "Al-Ittihad Jeddah": "Al-Ittihad",
+    "Al-Ittihad Club (Jeddah)": "Al-Ittihad",
+    "Al-Ittihad Football Club": "Al-Ittihad",
+    "Al-Ittihad Alexandria": "Al-Ittihad Alexandria",
+    "Ittihad Alex": "Al-Ittihad Alexandria",
+    "Al-Ittihad Tripoli": "Al-Ittihad Tripoli",
+    "Al-Gharafa": "Al-Gharafa",
+    "Al-Gharafa SC": "Al-Gharafa",
+    # Nacional homonyms
+    "Atlético Nacional": "Atl. Nacional",
+    "Nacional da Madeira": "CD Nacional",
+    "CD Nacional": "CD Nacional",
+    "Club Nacional de Football": "Nacional",
+    # Torque (Uruguay)
+    "Montevideo City Torque": "Montevideo City Torque",
+    "Club Atlético Torque": "Montevideo City Torque",
+    # River Plate (Uruguay / Paraguay) & other Montevideo homonyms
+    "River Plate Montevideo": "River Plate Montevideo",
+    "CA River Plate Montevideo": "River Plate Montevideo",
+    "Club Atlético River Plate Montevideo": "River Plate Montevideo",
+    "River Plate (Montevideo)": "River Plate Montevideo",
+    "River Plate Asunción": "River Plate Asunción",
+    "Montevideo Wanderers": "Montevideo Wanderers",
+    "Montevideo Wanderers FC": "Montevideo Wanderers",
+    "Racing de Montevideo": "Racing de Montevideo",
+    "Racing Club de Montevideo": "Racing de Montevideo",
+    # National-name SC clubs (preserve SC so strip_club_affixes never collapses them to country tokens)
+    "Kuwait SC": "Kuwait SC",
+    "Qatar SC": "Qatar SC",
+    # Affix-collision guards (never collapse distinct clubs into bigger homonyms or city tokens)
+    "Paris FC": "Paris FC",
+    "Paris FC.": "Paris FC",
+    "Willem II": "Willem II",
+    "Atlético CP": "Atlético CP",
+    "Atletico CP": "Atlético CP",
+    "Atlético Clube de Portugal": "Atlético CP",
+    "Atletico Clube de Portugal": "Atlético CP",
+    "FSV Frankfurt": "FSV Frankfurt",
+    "1. FSV Frankfurt": "FSV Frankfurt",
+    "1.FSV Frankfurt": "FSV Frankfurt",
+    "FSV Frankfurt 1899": "FSV Frankfurt",
 }
 
 CLUB_PREFIX_RE = re.compile(
@@ -2434,41 +2654,233 @@ def build_normalized_club_alias_map(alias_map):
     return normalized
 
 
-def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
-    """Returns canonical display name for a club, stripping diacritics / aliases / youth prefixes & suffixes."""
+_UNIFIED_DEFAULT_CLUB_ALIASES = {
+    **TRANSFERMARKT_COMMON_CLUB_ALIASES,
+    **PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
+    **TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+}
+_UNIFIED_DEFAULT_CLUB_ALIASES_NORM = build_normalized_club_alias_map(_UNIFIED_DEFAULT_CLUB_ALIASES)
+for _k_known, _v_known in KNOWN_CANONICAL_CLUBS.items():
+    _UNIFIED_DEFAULT_CLUB_ALIASES_NORM.setdefault(_k_known, _v_known)
+
+_DEFAULT_CONFIG_CLUB_ALIAS_CACHE = {
+    "cfg_id": None,
+    "alias_map": {},
+    "norm_alias_map": {},
+}
+
+
+def _get_default_config_club_alias_maps():
+    """Return cached (alias_map, norm_alias_map) built from data/aliases_config.json."""
+    cfg = load_aliases_config()
+    cfg_id = id(cfg)
+    if _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["cfg_id"] != cfg_id:
+        alias_map = get_club_alias_map(cfg)
+        norm_alias_map = build_normalized_club_alias_map(alias_map)
+        _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["cfg_id"] = cfg_id
+        _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["alias_map"] = alias_map
+        _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["norm_alias_map"] = norm_alias_map
+    return (
+        _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["alias_map"],
+        _DEFAULT_CONFIG_CLUB_ALIAS_CACHE["norm_alias_map"],
+    )
+
+
+def _match_disambiguated_club(val):
+    """Return canonical club name if *val* matches an explicit disambiguation guard, else None."""
+    if val in CLUB_DISAMBIGUATION_MAP:
+        return CLUB_DISAMBIGUATION_MAP[val]
+    val_lower = val.lower()
+    if val_lower in ("paris fc", "paris fc."):
+        return "Paris FC"
+    if val_lower == "willem ii":
+        return "Willem II"
+    if (
+        ("liverpool" in val_lower and "montevideo" in val_lower)
+        or "liverpool futbol club" in val_lower
+        or "liverpool fútbol club" in val_lower
+        or "liverpool fc (uru)" in val_lower
+    ):
+        return "Liverpool Montevideo"
+    if (
+        "guayaquil" in val_lower
+        or "barcelona sc" in val_lower
+        or "barcelona sporting club" in val_lower
+    ):
+        return "Barcelona Guayaquil"
+    if (
+        "sarandi" in val_lower
+        or "sarandí" in val_lower
+        or "arsenal futbol club" in val_lower
+        or "arsenal fútbol club" in val_lower
+    ):
+        return "Arsenal de Sarandí"
+    if "viña del mar" in val_lower or "vina del mar" in val_lower or "cd everton" in val_lower:
+        return "Everton de Viña"
+    if "newcastle jets" in val_lower or "newcastle united jets" in val_lower:
+        return "Newcastle Jets"
+    if "athletic club (mg)" in val_lower or "athletic club mg" in val_lower:
+        return "Athletic-MG"
+    if "sporting cristal" in val_lower:
+        return "Sporting Cristal"
+    if (
+        "sporting gijon" in val_lower
+        or "sporting gijón" in val_lower
+        or "sporting de gijon" in val_lower
+        or "sporting de gijón" in val_lower
+    ):
+        return "Sporting Gijón"
+    if "sporting kansas" in val_lower:
+        return "Sporting Kansas City"
+    if "juventus-sp" in val_lower or "juve pergamino" in val_lower or "juve stabia" in val_lower:
+        return (
+            "Juventus-SP"
+            if "juventus-sp" in val_lower
+            else ("Juve Pergamino" if "pergamino" in val_lower else "Juve Stabia")
+        )
+    if (
+        val_lower in ("atlético cp", "atletico cp")
+        or "atlético clube de portugal" in val_lower
+        or "atletico clube de portugal" in val_lower
+    ):
+        return "Atlético CP"
+    if "fsv frankfurt" in val_lower:
+        return "FSV Frankfurt"
+    return None
+
+
+def _lookup_alias_pair(name, exact_map, norm_map):
+    """Resolve *name* via exact lookup first, then normalized lookup."""
+    if not name:
+        return None
+    if exact_map and name in exact_map:
+        return exact_map[name]
+    if norm_map:
+        norm = normalize_search_text(name)
+        if norm and norm in norm_map:
+            return norm_map[norm]
+    return None
+
+
+def canonicalize_club_name(
+    c,
+    *,
+    alias_map=None,
+    normalized_alias_map=None,
+    filter_youth=False,
+    filter_non_clubs=True,
+    use_config_aliases=True,
+):
+    """Authoritative club canonicalizer backed by data/aliases_config.json and shared disambiguation guards.
+
+    All builder and verifier club canonicalizers delegate here so club names stay consistent
+    across every Playmaker game mode.
+    """
     if not c or not isinstance(c, str):
         return ""
     c_clean = c.strip().strip(".").strip('"').strip("'")
-    if not c_clean or c_clean.lower() in DUMMY_STATUS_CLUBS:
+    if not c_clean:
         return ""
-    if alias_map and c_clean in alias_map:
-        return alias_map[c_clean]
-    if normalized_alias_map is None and alias_map:
-        normalized_alias_map = build_normalized_club_alias_map(alias_map)
-    norm = normalize_search_text(c_clean)
-    if normalized_alias_map and norm in normalized_alias_map:
-        return normalized_alias_map[norm]
-    if norm in KNOWN_CANONICAL_CLUBS:
-        return KNOWN_CANONICAL_CLUBS[norm]
+    c_lower = c_clean.lower()
+    if filter_non_clubs and c_lower in NON_CLUB_STATUS_NAMES:
+        return ""
+    if filter_youth and CLUB_YOUTH_PATTERNS.search(c_clean):
+        return ""
 
-    # Try stripping prefix & suffix (e.g. LOSC Lille -> Lille, Sporting U19 -> Sporting CP)
-    stripped = CLUB_PREFIX_RE.sub("", c_clean)
-    stripped = CLUB_SUFFIX_RE.sub("", stripped)
-    stripped = CLUB_PREFIX_RE.sub("", stripped)
-    stripped = CLUB_SUFFIX_RE.sub("", stripped).strip().strip(".")
-    if stripped and len(stripped) >= 2 and stripped.lower() not in DUMMY_STATUS_CLUBS:
-        if alias_map and stripped in alias_map:
-            return alias_map[stripped]
-        stripped_norm = normalize_search_text(stripped)
-        if normalized_alias_map and stripped_norm in normalized_alias_map:
-            return normalized_alias_map[stripped_norm]
-        if stripped_norm in KNOWN_CANONICAL_CLUBS:
-            return KNOWN_CANONICAL_CLUBS[stripped_norm]
-        if stripped.startswith("Al ") and not stripped.startswith("Al-"):
-            stripped = "Al-" + stripped[3:]
+    # Caller-provided explicit alias_map overrides (exact then normalized)
+    if alias_map is not None:
+        if normalized_alias_map is None:
+            normalized_alias_map = build_normalized_club_alias_map(alias_map)
+        custom_hit = _lookup_alias_pair(c_clean, alias_map, normalized_alias_map)
+        if custom_hit:
+            return custom_hit
+
+    # Explicit disambiguation & affix-collision guards (including 'Paris FC', 'Willem II', etc.)
+    disamb = _match_disambiguated_club(c_clean)
+    if disamb:
+        return disamb
+
+    cfg_map = None
+    cfg_norm_map = None
+    if use_config_aliases:
+        cfg_map, cfg_norm_map = _get_default_config_club_alias_maps()
+        cfg_hit = _lookup_alias_pair(c_clean, cfg_map, cfg_norm_map)
+        if cfg_hit:
+            return cfg_hit
+
+    default_hit = _lookup_alias_pair(
+        c_clean, _UNIFIED_DEFAULT_CLUB_ALIASES, _UNIFIED_DEFAULT_CLUB_ALIASES_NORM
+    )
+    if default_hit:
+        if cfg_map is not None:
+            cfg_resolved = _lookup_alias_pair(default_hit, cfg_map, cfg_norm_map)
+            if cfg_resolved:
+                return cfg_resolved
+        return default_hit
+
+    # Strip club prefixes & suffixes (e.g. LOSC Lille -> Lille, UD Almería -> Almería)
+    stripped = strip_club_affixes(c_clean)
+    if filter_non_clubs and (not stripped or stripped.lower() in NON_CLUB_STATUS_NAMES):
+        return ""
+
+    if stripped and len(stripped) >= 2:
+        disamb_stripped = _match_disambiguated_club(stripped)
+        if disamb_stripped:
+            return disamb_stripped
+
+        if alias_map is not None:
+            custom_stripped = _lookup_alias_pair(stripped, alias_map, normalized_alias_map)
+            if custom_stripped:
+                return custom_stripped
+
+        if cfg_map is not None:
+            cfg_stripped = _lookup_alias_pair(stripped, cfg_map, cfg_norm_map)
+            if cfg_stripped:
+                return cfg_stripped
+
+        default_stripped = _lookup_alias_pair(
+            stripped, _UNIFIED_DEFAULT_CLUB_ALIASES, _UNIFIED_DEFAULT_CLUB_ALIASES_NORM
+        )
+        if default_stripped:
+            if cfg_map is not None:
+                cfg_resolved = _lookup_alias_pair(default_stripped, cfg_map, cfg_norm_map)
+                if cfg_resolved:
+                    return cfg_resolved
+            return default_stripped
+
+        stripped = normalize_al_prefix(stripped)
+        if alias_map is not None:
+            custom_al = _lookup_alias_pair(stripped, alias_map, normalized_alias_map)
+            if custom_al:
+                return custom_al
+        if cfg_map is not None:
+            cfg_al = _lookup_alias_pair(stripped, cfg_map, cfg_norm_map)
+            if cfg_al:
+                return cfg_al
+        default_al = _lookup_alias_pair(
+            stripped, _UNIFIED_DEFAULT_CLUB_ALIASES, _UNIFIED_DEFAULT_CLUB_ALIASES_NORM
+        )
+        if default_al:
+            if cfg_map is not None:
+                cfg_resolved = _lookup_alias_pair(default_al, cfg_map, cfg_norm_map)
+                if cfg_resolved:
+                    return cfg_resolved
+            return default_al
         return stripped
 
     return c_clean
+
+
+def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
+    """Returns canonical display name for a club, delegating to canonicalize_club_name()."""
+    return canonicalize_club_name(
+        c,
+        alias_map=alias_map,
+        normalized_alias_map=normalized_alias_map,
+        filter_youth=False,
+        filter_non_clubs=True,
+        use_config_aliases=True,
+    )
 
 
 def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):

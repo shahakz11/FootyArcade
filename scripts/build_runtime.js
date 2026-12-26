@@ -393,6 +393,23 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
   for (const g of SUPPLEMENTAL_CLUB_ALIAS_GROUPS) {
     addGroup(g);
   }
+  const sharedAffixStrip = (rawTerm) => {
+    const clean = String(rawTerm || '').trim();
+    if (/-[A-Z]{2}$/.test(clean) || /\(-\d{4}\)/.test(clean)) return '';
+    const n = normalizeTaxonomyText(clean);
+    if (!n) return '';
+    return (
+      n
+        .replace(
+          /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|ao|pfk|aps)\s+/,
+          ''
+        )
+        .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
+        .trim() || n
+    );
+  };
+  const ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic']);
+
   const jsonGroups = (cfg && cfg.clubs && cfg.clubs.groups) || [];
   for (const g of jsonGroups) {
     if (!g || !g.display_name) continue;
@@ -401,6 +418,25 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     // Skip pure diacritic-only groups whose non-empty aliases all collapse to the same ASCII key
     // as display_name (preserving intentional empty-alias homonym guards like Liverpool Montevideo).
     if (Array.isArray(g.aliases) && g.aliases.length > 0 && uniqueNorms.size < 2) continue;
+    // Skip pure affix-only groups when every term collapses identically under the shared client/GAS
+    // affix stripper and none of the terms touch an existing group or ambiguous homonym stem.
+    if (Array.isArray(g.aliases) && g.aliases.length > 0) {
+      const strippedKeys = rawTerms.map((t) => sharedAffixStrip(t));
+      const allNonEmpty = strippedKeys.every((k) => k && k.length >= 3);
+      const uniqueStripped = new Set(strippedKeys);
+      const touchesExisting =
+        Array.from(uniqueNorms).some((t) => termToGroupIdx.has(t)) ||
+        Array.from(uniqueStripped).some((t) => termToGroupIdx.has(t));
+      if (
+        allNonEmpty &&
+        uniqueStripped.size === 1 &&
+        !strippedKeys[0].includes(' ') &&
+        !touchesExisting &&
+        !ambiguousAffixStems.has(strippedKeys[0])
+      ) {
+        continue;
+      }
+    }
     addGroup(rawTerms);
   }
 
