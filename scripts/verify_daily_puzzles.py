@@ -205,6 +205,8 @@ try:
 except ImportError:
     from player_scores_utils import YOUTH_CLUB_NAME_RE
 
+from build_player_chain_datasets import clean_club_name
+
 try:
     from scripts.alias_utils import (
         CLUB_CANONICAL_ALIASES,
@@ -1426,9 +1428,11 @@ def _get_anyone_but_entity_clubs_map():
 
 def _get_anyone_but_pid_clubs(pid_key, ref_data):
     """Return all verified canonical clubs for a specific player_id across career DB, historical_careers, and stats summary."""
-    from build_player_chain_datasets import clean_club_name
-
-    entity_clubs = _get_anyone_but_entity_clubs_map()
+    entity_clubs = ref_data.get("entity_clubs") if ref_data is not None else None
+    if entity_clubs is None:
+        entity_clubs = _get_anyone_but_entity_clubs_map()
+        if isinstance(ref_data, dict):
+            ref_data["entity_clubs"] = entity_clubs
     raw_clubs = set()
     if pid_key in entity_clubs:
         raw_clubs.update(entity_clubs[pid_key])
@@ -1541,6 +1545,45 @@ def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data
 
 
 class PuzzleVerifier:
+    _BASE_CATALOG_CACHE_ATTRS = frozenset(
+        {"player_ids_in_all", "players_by_id", "_shard_player_ids"}
+    )
+    _LEGEND_CATALOG_CACHE_ATTRS = frozenset({"_legend_crosswalk_cache", "canonical_nationalities"})
+    _ALL_CATALOG_CACHE_ATTRS = _BASE_CATALOG_CACHE_ATTRS | _LEGEND_CATALOG_CACHE_ATTRS
+
+    def _invalidate_catalog_caches(self, attr_name):
+        d = self.__dict__
+        if attr_name in self._BASE_CATALOG_CACHE_ATTRS:
+            cache = d.get("_verified_player_id_cache")
+            if cache:
+                cache.clear()
+            norms_cache = d.get("_accepted_norms_by_pid_cache")
+            if norms_cache:
+                norms_cache.clear()
+        elif attr_name in self._LEGEND_CATALOG_CACHE_ATTRS:
+            cache = d.get("_verified_player_id_cache")
+            if cache:
+                d["_verified_player_id_cache"] = {k for k in cache if not k[0]}
+            if attr_name == "canonical_nationalities":
+                if "_normalized_canonical_nationalities" in d:
+                    d["_normalized_canonical_nationalities"] = None
+                    d["_normalized_canonical_nationalities_state"] = None
+            elif attr_name == "_legend_crosswalk_cache":
+                if "_legend_crosswalk_pids" in d:
+                    d["_legend_crosswalk_pids"] = None
+                    d["_legend_by_norm_name"] = None
+                    d["_legend_crosswalk_index_state"] = None
+
+    def __setattr__(self, name, value):
+        object.__setattr__(self, name, value)
+        if name in self._ALL_CATALOG_CACHE_ATTRS:
+            self._invalidate_catalog_caches(name)
+
+    def __delattr__(self, name):
+        object.__delattr__(self, name)
+        if name in self._ALL_CATALOG_CACHE_ATTRS:
+            self._invalidate_catalog_caches(name)
+
     def __init__(
         self,
         fix_mode=False,
@@ -1855,8 +1898,6 @@ class PuzzleVerifier:
     def _init_instance_caches(self):
         """Initialize instance-scoped memoization and lazy index containers."""
         self._verified_player_id_cache = set()
-        self._verified_player_id_base_state = None
-        self._verified_player_id_legend_state = None
         self._accepted_norms_by_pid_cache = {}
         self._normalized_player_name_cache = {}
         self._verified_player_exists_cache = set()
@@ -2004,6 +2045,26 @@ class PuzzleVerifier:
         exists in both all_players.json and exported games/catalog/players/*.json shards,
         and does not bind a verified retired legend to a hijacked/zero-overlap numeric ID.
         """
+        check_legend_hijack_bool = (
+            game_id == "anyone_but" if check_legend_hijack is None else bool(check_legend_hijack)
+        )
+        d = self.__dict__
+        use_cache = not d.get("fix_mode", False)
+        cache = None
+        raw_cacheable = False
+        if use_cache:
+            cache = d.get("_verified_player_id_cache")
+            if cache is None:
+                self._init_instance_caches()
+                cache = d["_verified_player_id_cache"]
+            pid_type = type(player_id)
+            if (pid_type is int or pid_type is str) and (
+                type(player_name) is str or player_name is None
+            ):
+                raw_cacheable = True
+                if (check_legend_hijack_bool, player_id, player_name) in cache:
+                    return True
+
         norm_pid = normalize_entity_id(player_id)
         if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
             self.log_issue(
@@ -2017,45 +2078,11 @@ class PuzzleVerifier:
             return False
 
         pid_key = str(norm_pid)
-        if check_legend_hijack is None:
-            check_legend_hijack = game_id == "anyone_but"
-        check_legend_hijack_bool = bool(check_legend_hijack)
-
-        if "_verified_player_id_cache" not in self.__dict__:
-            self._init_instance_caches()
-        use_cache = not getattr(self, "fix_mode", False)
         cache_key = (check_legend_hijack_bool, pid_key, player_name)
-        if use_cache:
-            shard_ref = self._shard_player_ids
-            base_state = (
-                id(self.player_ids_in_all),
-                len(self.player_ids_in_all),
-                id(self.players_by_id),
-                len(self.players_by_id),
-                id(shard_ref),
-                len(shard_ref) if shard_ref is not None else -1,
-            )
-            if self._verified_player_id_base_state != base_state:
-                self._verified_player_id_cache.clear()
-                self._accepted_norms_by_pid_cache.clear()
-                self._verified_player_id_base_state = base_state
-            if check_legend_hijack_bool:
-                hc_ref = getattr(self, "_legend_crosswalk_cache", None)
-                cn_ref = self.canonical_nationalities
-                legend_state = (
-                    id(hc_ref),
-                    len(hc_ref) if hc_ref is not None else -1,
-                    id(cn_ref),
-                    len(cn_ref) if cn_ref is not None else -1,
-                )
-                if self._verified_player_id_legend_state != legend_state:
-                    if self._verified_player_id_cache:
-                        self._verified_player_id_cache = {
-                            k for k in self._verified_player_id_cache if not k[0]
-                        }
-                    self._verified_player_id_legend_state = legend_state
-            if cache_key in self._verified_player_id_cache:
-                return True
+        if use_cache and cache_key in cache:
+            if raw_cacheable:
+                cache.add((check_legend_hijack_bool, player_id, player_name))
+            return True
 
         ok = True
         if pid_key not in self.player_ids_in_all:
@@ -2140,25 +2167,12 @@ class PuzzleVerifier:
                 ok = False
 
         if ok and use_cache:
-            shard_ref = self._shard_player_ids
-            self._verified_player_id_base_state = (
-                id(self.player_ids_in_all),
-                len(self.player_ids_in_all),
-                id(self.players_by_id),
-                len(self.players_by_id),
-                id(shard_ref),
-                len(shard_ref) if shard_ref is not None else -1,
-            )
-            if check_legend_hijack_bool:
-                hc_ref = getattr(self, "_legend_crosswalk_cache", None)
-                cn_ref = self.canonical_nationalities
-                self._verified_player_id_legend_state = (
-                    id(hc_ref),
-                    len(hc_ref) if hc_ref is not None else -1,
-                    id(cn_ref),
-                    len(cn_ref) if cn_ref is not None else -1,
-                )
-            self._verified_player_id_cache.add(cache_key)
+            # Re-read cache in case lazy loaders (_get_shard_player_ids / _get_legend_crosswalk)
+            # triggered write-invalidation and replaced the set object.
+            cache = d["_verified_player_id_cache"]
+            cache.add(cache_key)
+            if raw_cacheable:
+                cache.add((check_legend_hijack_bool, player_id, player_name))
         return ok
 
     def ensure_player_exists(
