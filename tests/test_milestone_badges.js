@@ -366,6 +366,129 @@ async function runTests() {
   );
 
   // -------------------------------------------------------------------------
+  // 3b. Regression: un-backfilled FootyStorage.recordResult separates history from fresh unlocks
+  // -------------------------------------------------------------------------
+  memStorage.clear();
+  milestonesMod.resetMilestoneRuntimeStateForTest();
+  // Seed 9 daily wins across 5 consecutive historical days (4 precision wins) with NO footy_v2_milestones key
+  memStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 4,
+      won: 4,
+      streak: 4,
+      bestStreak: 4,
+      lastPlayedDate: '2026-04-09',
+      lastPuzzleNum: 4,
+      history: {
+        1: { date: '2026-04-06', won: true, outcome: 'win', score: 5, maxScore: 5 },
+        2: { date: '2026-04-07', won: true, outcome: 'win', score: 5, maxScore: 5 },
+        3: { date: '2026-04-08', won: true, outcome: 'win', score: 5, maxScore: 5 },
+        4: { date: '2026-04-09', won: true, outcome: 'win', score: 5, maxScore: 5 },
+      },
+    })
+  );
+  memStorage.setItem(
+    'footy_v2_top_scorers',
+    JSON.stringify({
+      played: 5,
+      won: 5,
+      streak: 5,
+      bestStreak: 5,
+      lastPlayedDate: '2026-04-09',
+      lastPuzzleNum: 5,
+      history: {
+        1: { date: '2026-04-05', won: true, outcome: 'win', score: 3, maxScore: 5 },
+        2: { date: '2026-04-06', won: true, outcome: 'win', score: 3, maxScore: 5 },
+        3: { date: '2026-04-07', won: true, outcome: 'win', score: 3, maxScore: 5 },
+        4: { date: '2026-04-08', won: true, outcome: 'win', score: 3, maxScore: 5 },
+        5: { date: '2026-04-09', won: true, outcome: 'win', score: 3, maxScore: 5 },
+      },
+    })
+  );
+  assert.strictEqual(
+    memStorage.getItem('footy_v2_milestones'),
+    null,
+    'Precondition: footy_v2_milestones must not exist prior to recordResult'
+  );
+
+  const realDate3b = Date;
+  const fixedNow3b = new realDate3b('2026-04-10T15:00:00Z');
+  globalThis.Date = class extends realDate3b {
+    constructor(...args) {
+      if (args.length === 0) return new realDate3b(fixedNow3b.getTime());
+      return new realDate3b(...args);
+    }
+    static now() {
+      return fixedNow3b.getTime();
+    }
+  };
+  try {
+    const pwStorage = new storageMod.FootyStorage('played_with');
+    const unbackfilledRes = pwStorage.recordResult(401, true, 5, 5, false, 'win', {
+      cluesUsed: 1,
+      puzzleDate: '2026-04-10',
+    });
+    assert.ok(
+      Array.isArray(unbackfilledRes.newlyUnlockedMilestones),
+      'Un-backfilled recordResult must return newlyUnlockedMilestones'
+    );
+    const freshIds = unbackfilledRes.newlyUnlockedMilestones.map((b) => b.id);
+    assert.ok(freshIds.includes('wins_10'), '10th win must appear in newlyUnlockedMilestones');
+    assert.ok(
+      freshIds.includes('precision_5'),
+      '5th precision win must appear in newlyUnlockedMilestones'
+    );
+    assert.ok(
+      !freshIds.includes('streak_3'),
+      'Pre-existing 5-day streak badge must be backfilled, not re-reported as fresh'
+    );
+
+    const persistedMs = JSON.parse(memStorage.getItem('footy_v2_milestones'));
+    assert.ok(persistedMs && persistedMs.backfilledAt, 'backfilledAt must be persisted');
+    assert.strictEqual(
+      persistedMs.unlocked.streak_3?.backfilled,
+      true,
+      'Historical streak_3 badge must be marked backfilled: true'
+    );
+    assert.strictEqual(
+      persistedMs.unlocked.wins_10?.backfilled,
+      undefined,
+      'Newly crossed wins_10 must not be marked backfilled'
+    );
+    assert.strictEqual(
+      persistedMs.unlocked.precision_5?.backfilled,
+      undefined,
+      'Newly crossed precision_5 must not be marked backfilled'
+    );
+
+    const consumed = milestonesMod.consumeLastMilestoneUnlocks();
+    assert.deepStrictEqual(
+      consumed.map((b) => b.id).sort(),
+      ['precision_5', 'wins_10'],
+      'consumeLastMilestoneUnlocks must return newly earned milestones for #result-modal'
+    );
+    assert.strictEqual(
+      milestonesMod.consumeLastMilestoneUnlocks().length,
+      0,
+      'consumeLastMilestoneUnlocks must clear pending unlocks after first consumption'
+    );
+
+    const prevBackfilledAt = persistedMs.backfilledAt;
+    const idempotentState = milestonesMod.ensureMilestonesBackfilled('2026-04-11');
+    assert.strictEqual(
+      idempotentState.backfilledAt,
+      prevBackfilledAt,
+      'Subsequent ensureMilestonesBackfilled calls must remain idempotent'
+    );
+  } finally {
+    globalThis.Date = realDate3b;
+  }
+  console.log(
+    '✓ 3b. Un-backfilled FootyStorage.recordResult backfills history and surfaces fresh unlocks'
+  );
+
+  // -------------------------------------------------------------------------
   // 4. Canvas 2D 1080x1080 PNG Milestone Card Rendering (Dark, Light, HC, EN/ES)
   // -------------------------------------------------------------------------
   const themes = [

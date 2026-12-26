@@ -2500,6 +2500,8 @@ function doPost(e) {
       if (rollupResult && rollupResult.skipped && rollupResult.reason === 'lock_timeout') {
         return jsonResponse_({
           status: 'error',
+          code: 'lock_timeout',
+          retryable: true,
           message: 'Server busy, please retry',
           rollup: rollupResult,
         });
@@ -7051,39 +7053,108 @@ function computeOutreachAttributionRollup(doc) {
     return segmentMap[key];
   };
 
-  // 1. Aggregate cookieless Outreach_Referrals landings
+  // 1. Aggregate cookieless Outreach_Referrals landings (read only required columns)
   const referralsSheet = spreadsheet
     ? spreadsheet.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME)
     : null;
-  if (referralsSheet && referralsSheet.getLastRow() > 1) {
-    const refData = referralsSheet.getDataRange().getValues();
-    const refHeaders = buildHeaderIndexMap_(refData[0] || []);
-    const dateIdx = refHeaders['utc date'] !== undefined ? refHeaders['utc date'] : 0;
-    const sourceIdx = refHeaders['utm source'] !== undefined ? refHeaders['utm source'] : 1;
-    const mediumIdx = refHeaders['utm medium'] !== undefined ? refHeaders['utm medium'] : 2;
-    const campaignIdx = refHeaders['utm campaign'] !== undefined ? refHeaders['utm campaign'] : 3;
-    const contentIdx = refHeaders['utm content'] !== undefined ? refHeaders['utm content'] : 4;
+  const refLastRow = referralsSheet ? referralsSheet.getLastRow() : 0;
+  if (referralsSheet && refLastRow > 1) {
+    const refLastCol =
+      typeof referralsSheet.getLastColumn === 'function'
+        ? referralsSheet.getLastColumn()
+        : OUTREACH_REFERRALS_HEADERS.length;
+    const refHeaderRow =
+      refLastCol > 0 ? referralsSheet.getRange(1, 1, 1, refLastCol).getValues()[0] || [] : [];
+    const refHeaders = buildHeaderIndexMap_(refHeaderRow);
+    const dateIdx =
+      refHeaders['utc date'] !== undefined
+        ? refHeaders['utc date']
+        : refHeaders['utc_date'] !== undefined
+          ? refHeaders['utc_date']
+          : 0;
+    const sourceIdx =
+      refHeaders['utm source'] !== undefined
+        ? refHeaders['utm source']
+        : refHeaders['utm_source'] !== undefined
+          ? refHeaders['utm_source']
+          : 1;
+    const mediumIdx =
+      refHeaders['utm medium'] !== undefined
+        ? refHeaders['utm medium']
+        : refHeaders['utm_medium'] !== undefined
+          ? refHeaders['utm_medium']
+          : 2;
+    const campaignIdx =
+      refHeaders['utm campaign'] !== undefined
+        ? refHeaders['utm campaign']
+        : refHeaders['utm_campaign'] !== undefined
+          ? refHeaders['utm_campaign']
+          : 3;
+    const contentIdx =
+      refHeaders['utm content'] !== undefined
+        ? refHeaders['utm content']
+        : refHeaders['utm_content'] !== undefined
+          ? refHeaders['utm_content']
+          : 4;
     const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
-    const updatedIdx = refHeaders['last updated'] !== undefined ? refHeaders['last updated'] : 8;
+    const updatedIdx =
+      refHeaders['last updated'] !== undefined
+        ? refHeaders['last updated']
+        : refHeaders['last_updated'] !== undefined
+          ? refHeaders['last_updated']
+          : 8;
 
-    for (let i = 1; i < refData.length; i++) {
-      const row = refData[i];
-      const medium = String(row[mediumIdx] || '')
+    const refNumRows = refLastRow - 1;
+    const requiredRefCols = [
+      dateIdx,
+      sourceIdx,
+      mediumIdx,
+      campaignIdx,
+      contentIdx,
+      landingsIdx,
+      updatedIdx,
+    ];
+    const refColsByIdx = {};
+    for (let c = 0; c < requiredRefCols.length; c++) {
+      const colIdx = requiredRefCols[c];
+      if (colIdx < 0 || Object.prototype.hasOwnProperty.call(refColsByIdx, colIdx)) continue;
+      if (colIdx < refLastCol) {
+        const rawCol = referralsSheet.getRange(1, colIdx + 1, refLastRow, 1).getValues();
+        const flatCol = new Array(Math.max(0, rawCol.length - 1));
+        for (let r = 1; r < rawCol.length; r++) {
+          flatCol[r - 1] = rawCol[r] ? rawCol[r][0] : '';
+        }
+        refColsByIdx[colIdx] = flatCol;
+      } else {
+        refColsByIdx[colIdx] = [];
+      }
+    }
+
+    const dateCol = refColsByIdx[dateIdx] || [];
+    const sourceCol = refColsByIdx[sourceIdx] || [];
+    const mediumCol = refColsByIdx[mediumIdx] || [];
+    const campaignCol = refColsByIdx[campaignIdx] || [];
+    const contentCol = refColsByIdx[contentIdx] || [];
+    const landingsCol = refColsByIdx[landingsIdx] || [];
+    const updatedCol = refColsByIdx[updatedIdx] || [];
+
+    for (let i = 0; i < refNumRows; i++) {
+      const medium = String(mediumCol[i] || '')
         .trim()
         .toLowerCase();
       if (medium && !isSupportedOutreachMedium_(medium)) continue;
 
-      const source = normalizeOutreachSlug_(row[sourceIdx]);
+      const source = normalizeOutreachSlug_(sourceCol[i]);
       if (!source) continue;
 
-      const campaign = normalizeOutreachSlug_(row[campaignIdx]);
-      const content = normalizeOutreachSlug_(row[contentIdx]);
-      const landings = parseInt(row[landingsIdx], 10) || 0;
+      const campaign = normalizeOutreachSlug_(campaignCol[i]);
+      const content = normalizeOutreachSlug_(contentCol[i]);
+      const landings = parseInt(landingsCol[i], 10) || 0;
       if (landings <= 0) continue;
 
       const ts =
-        toIsoTimestampCellString_(row[updatedIdx], sheetTz) ||
-        toIsoTimestampCellString_(row[dateIdx], sheetTz);
+        toIsoTimestampCellString_(updatedCol[i], sheetTz) ||
+        toIsoTimestampCellString_(dateCol[i], sheetTz);
 
       const partner = ensurePartner(source);
       partner.cookieless_landings += landings;
@@ -7268,10 +7339,340 @@ function handleGetOutreachAttribution(payload) {
   });
 }
 
+const OUTREACH_SYNC_MAX_RETRIES = 4;
+const OUTREACH_SYNC_INITIAL_BACKOFF_MS = 2000;
+const OUTREACH_SYNC_MAX_BACKOFF_MS = 20000;
+const OUTREACH_SYNC_MAX_TOTAL_BACKOFF_MS = 45000;
+
+/**
+ * Normalizes a UTC date cell value into YYYY-MM-DD when possible.
+ */
+function normalizeOutreachReferralDateCell_(val, sheetTz) {
+  const raw = String(val || '').trim();
+  if (ISO_UTC_DATE_RE.test(raw)) {
+    return raw;
+  }
+  const iso = toIsoTimestampCellString_(val, sheetTz);
+  if (iso && iso.length >= 10 && ISO_UTC_DATE_RE.test(iso.slice(0, 10))) {
+    return iso.slice(0, 10);
+  }
+  return raw;
+}
+
+/**
+ * Losslessly compacts duplicate daily rows in Outreach_Referrals while the caller holds
+ * acquireSheetWriteLock_. Groups by (utcDate, utmSource, utmMedium, utmCampaign, utmContent,
+ * locale, path), sums numeric landings, and retains the maximum lastUpdated ISO timestamp.
+ * Skips rewriting when no row reduction occurs.
+ */
+function compactOutreachReferralsSheet_(doc, sheetTz) {
+  const referralsSheet = doc ? doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME) : null;
+  if (!referralsSheet) {
+    return { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0 };
+  }
+  const lastRow = referralsSheet.getLastRow();
+  if (lastRow <= 2) {
+    const existingRows = Math.max(0, lastRow - 1);
+    return {
+      compacted: false,
+      rowsBefore: existingRows,
+      rowsAfter: existingRows,
+      rowsRemoved: 0,
+    };
+  }
+
+  const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
+  const refData = referralsSheet.getDataRange().getValues();
+  const headerRow =
+    Array.isArray(refData[0]) && refData[0].length > 0 ? refData[0] : OUTREACH_REFERRALS_HEADERS;
+  const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
+  const refHeaders = buildHeaderIndexMap_(headerRow);
+
+  const dateIdx =
+    refHeaders['utc date'] !== undefined
+      ? refHeaders['utc date']
+      : refHeaders['utc_date'] !== undefined
+        ? refHeaders['utc_date']
+        : 0;
+  const sourceIdx =
+    refHeaders['utm source'] !== undefined
+      ? refHeaders['utm source']
+      : refHeaders['utm_source'] !== undefined
+        ? refHeaders['utm_source']
+        : 1;
+  const mediumIdx =
+    refHeaders['utm medium'] !== undefined
+      ? refHeaders['utm medium']
+      : refHeaders['utm_medium'] !== undefined
+        ? refHeaders['utm_medium']
+        : 2;
+  const campaignIdx =
+    refHeaders['utm campaign'] !== undefined
+      ? refHeaders['utm campaign']
+      : refHeaders['utm_campaign'] !== undefined
+        ? refHeaders['utm_campaign']
+        : 3;
+  const contentIdx =
+    refHeaders['utm content'] !== undefined
+      ? refHeaders['utm content']
+      : refHeaders['utm_content'] !== undefined
+        ? refHeaders['utm_content']
+        : 4;
+  const localeIdx = refHeaders['locale'] !== undefined ? refHeaders['locale'] : 5;
+  const pathIdx = refHeaders['path'] !== undefined ? refHeaders['path'] : 6;
+  const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
+  const updatedIdx =
+    refHeaders['last updated'] !== undefined
+      ? refHeaders['last updated']
+      : refHeaders['last_updated'] !== undefined
+        ? refHeaders['last_updated']
+        : 8;
+
+  const groupedByKey = {};
+  const orderedEntries = [];
+  const rowsBefore = refData.length - 1;
+
+  for (let i = 1; i < refData.length; i++) {
+    const row = refData[i] || [];
+    const utmSource = normalizeOutreachSlug_(row[sourceIdx]);
+    if (!utmSource) {
+      orderedEntries.push({ rawRow: row });
+      continue;
+    }
+
+    const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
+    const utmMedium = String(row[mediumIdx] || '')
+      .trim()
+      .toLowerCase();
+    const utmCampaign = normalizeOutreachSlug_(row[campaignIdx]);
+    const utmContent = normalizeOutreachSlug_(row[contentIdx]);
+    const locale = String(row[localeIdx] || '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 8);
+    const routePath = normalizeOutreachPath_(row[pathIdx]);
+    const landings = parseInt(row[landingsIdx], 10) || 0;
+    const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
+
+    const key = [utcDate, utmSource, utmMedium, utmCampaign, utmContent, locale, routePath].join(
+      '\u0000'
+    );
+    if (!Object.prototype.hasOwnProperty.call(groupedByKey, key)) {
+      const entry = {
+        fields: {
+          utcDate: utcDate,
+          utmSource: utmSource,
+          utmMedium: utmMedium,
+          utmCampaign: utmCampaign,
+          utmContent: utmContent,
+          locale: locale,
+          routePath: routePath,
+          landings: landings,
+          lastUpdated: lastUpdated,
+        },
+      };
+      groupedByKey[key] = entry;
+      orderedEntries.push(entry);
+    } else {
+      const existing = groupedByKey[key].fields;
+      existing.landings += landings;
+      if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
+        existing.lastUpdated = lastUpdated;
+      }
+    }
+  }
+
+  const rowsAfter = orderedEntries.length;
+  const rowsRemoved = rowsBefore - rowsAfter;
+  if (rowsRemoved <= 0) {
+    return { compacted: false, rowsBefore: rowsBefore, rowsAfter: rowsBefore, rowsRemoved: 0 };
+  }
+
+  const compactedRows = orderedEntries.map((entry) => {
+    if (entry.rawRow) {
+      const padded = entry.rawRow.slice(0, numCols);
+      while (padded.length < numCols) padded.push('');
+      return sanitizeRow(padded);
+    }
+    return sanitizeRow(buildOutreachReferralRow_(headerRow, entry.fields));
+  });
+
+  if (compactedRows.length > 0) {
+    referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
+  }
+  referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
+
+  return {
+    compacted: true,
+    rowsBefore: rowsBefore,
+    rowsAfter: rowsAfter,
+    rowsRemoved: rowsRemoved,
+  };
+}
+
+/**
+ * Computes a bounded jittered exponential backoff delay in milliseconds.
+ */
+function computeOutreachSyncBackoffMs_(attemptIndex, remainingBudgetMs) {
+  if (remainingBudgetMs <= 0) return 0;
+  const baseDelayMs = Math.min(
+    OUTREACH_SYNC_INITIAL_BACKOFF_MS * Math.pow(2, attemptIndex),
+    OUTREACH_SYNC_MAX_BACKOFF_MS
+  );
+  const jitterFactor = 0.5 + Math.random() * 0.5;
+  const jitteredMs = Math.round(baseDelayMs * jitterFactor);
+  return Math.max(1, Math.min(jitteredMs, OUTREACH_SYNC_MAX_BACKOFF_MS, remainingBudgetMs));
+}
+
+/**
+ * Posts sync_outreach_attribution to gas_outreach with bounded jittered exponential backoff
+ * on transient HTTP 429/5xx, fetch exceptions, and retryable lock contention responses.
+ */
+function postOutreachAttributionSyncWithRetry_(outreachWebhookUrl, outreachApiToken, rollup) {
+  const requestPayload = JSON.stringify({
+    action: 'sync_outreach_attribution',
+    token: outreachApiToken,
+    partners: rollup.byPartner,
+    generatedAt: rollup.generatedAt,
+  });
+
+  let totalBackoffMs = 0;
+  let lastResult = {
+    synced: false,
+    code: 'sync_failed',
+    retryable: false,
+    attempts: 0,
+    error: 'Unknown sync failure',
+  };
+
+  for (let attempt = 0; attempt <= OUTREACH_SYNC_MAX_RETRIES; attempt++) {
+    const attemptNumber = attempt + 1;
+    let shouldRetry;
+
+    try {
+      const resp = UrlFetchApp.fetch(outreachWebhookUrl, {
+        method: 'post',
+        contentType: 'application/json',
+        muteHttpExceptions: true,
+        payload: requestPayload,
+      });
+      const statusCode = resp.getResponseCode();
+      const rawBody = typeof resp.getContentText === 'function' ? resp.getContentText() : '';
+      let parsedBody = null;
+      let parseError = '';
+      if (rawBody) {
+        try {
+          parsedBody = JSON.parse(rawBody);
+        } catch (jsonErr) {
+          parseError = String(jsonErr);
+        }
+      }
+
+      const isHttpOk = statusCode >= 200 && statusCode < 300;
+      const responseStatus =
+        parsedBody && typeof parsedBody === 'object' && typeof parsedBody.status === 'string'
+          ? parsedBody.status
+          : '';
+      const responseCode =
+        parsedBody && typeof parsedBody === 'object' && typeof parsedBody.code === 'string'
+          ? parsedBody.code.trim().toLowerCase()
+          : '';
+      const payloadRetryable = Boolean(
+        parsedBody && typeof parsedBody === 'object' && parsedBody.retryable === true
+      );
+      const isPayloadOk = responseStatus === 'ok';
+
+      if (isHttpOk && isPayloadOk) {
+        return {
+          synced: true,
+          statusCode: statusCode,
+          responseStatus: responseStatus,
+          code: 'ok',
+          retryable: false,
+          attempts: attemptNumber,
+        };
+      }
+
+      const isRetryableHttp = statusCode === 429 || (statusCode >= 500 && statusCode < 600);
+      const isNonRetryableHttp = statusCode === 400 || statusCode === 401 || statusCode === 403;
+      const isRetryablePayload =
+        !isNonRetryableHttp &&
+        (payloadRetryable ||
+          responseCode === 'locked' ||
+          responseCode === 'busy' ||
+          responseCode === 'lock_timeout');
+      const isRetryable = isRetryableHttp || isRetryablePayload;
+
+      let effectiveCode = responseCode;
+      if (!effectiveCode) {
+        if (statusCode === 429 || (statusCode >= 400 && statusCode < 600)) {
+          effectiveCode = 'http_' + statusCode;
+        } else if (responseStatus) {
+          effectiveCode = responseStatus;
+        } else if (parseError) {
+          effectiveCode = 'invalid_json';
+        } else {
+          effectiveCode = 'sync_failed';
+        }
+      }
+
+      lastResult = {
+        synced: false,
+        statusCode: statusCode,
+        code: effectiveCode,
+        retryable: isRetryable,
+        attempts: attemptNumber,
+      };
+      if (responseStatus) {
+        lastResult.responseStatus = responseStatus;
+      }
+      if (parsedBody && typeof parsedBody === 'object' && parsedBody.message) {
+        lastResult.error = String(parsedBody.message);
+      } else if (parseError) {
+        lastResult.error = 'Invalid JSON response: ' + parseError;
+      } else if (!isHttpOk) {
+        lastResult.error = 'HTTP ' + statusCode;
+      } else if (responseStatus) {
+        lastResult.error = 'Webhook returned status: ' + responseStatus;
+      } else {
+        lastResult.error = 'Missing or non-ok status in webhook response';
+      }
+
+      shouldRetry = isRetryable;
+    } catch (fetchErr) {
+      lastResult = {
+        synced: false,
+        code: 'fetch_error',
+        retryable: true,
+        attempts: attemptNumber,
+        error: String(fetchErr),
+      };
+      shouldRetry = true;
+    }
+
+    if (!shouldRetry || attempt >= OUTREACH_SYNC_MAX_RETRIES) {
+      break;
+    }
+
+    const remainingBudgetMs = OUTREACH_SYNC_MAX_TOTAL_BACKOFF_MS - totalBackoffMs;
+    const delayMs = computeOutreachSyncBackoffMs_(attempt, remainingBudgetMs);
+    if (delayMs <= 0) {
+      break;
+    }
+    totalBackoffMs += delayMs;
+    if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.sleep === 'function') {
+      Utilities.sleep(delayMs);
+    }
+  }
+
+  return lastResult;
+}
+
 /**
  * Scheduled rollup job: computes Outreach_Referrals + consented Events attribution,
- * writes the Outreach_Attribution_Rollup summary tab, and optionally syncs to gas_outreach
- * when OUTREACH_WEBHOOK_URL and OUTREACH_API_TOKEN are set in Script Properties.
+ * losslessly compacts Outreach_Referrals and writes the Outreach_Attribution_Rollup summary tab,
+ * and optionally syncs to gas_outreach with bounded retries when OUTREACH_WEBHOOK_URL and
+ * OUTREACH_API_TOKEN are set in Script Properties.
  */
 function runOutreachAttributionRollup() {
   const doc = getActiveSpreadsheetAndPersistId_();
@@ -7286,10 +7687,21 @@ function runOutreachAttributionRollup() {
       partnerCount: rollup.partners.length,
       skipped: true,
       reason: 'lock_timeout',
-      sync: { synced: false, reason: 'lock_timeout' },
+      code: 'lock_timeout',
+      retryable: true,
+      sync: {
+        synced: false,
+        reason: 'lock_timeout',
+        code: 'lock_timeout',
+        retryable: true,
+        attempts: 0,
+      },
     };
   }
+  let compactionResult;
   try {
+    compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc));
+
     let summarySheet = doc.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME);
     if (!summarySheet) {
       summarySheet = doc.insertSheet(OUTREACH_ROLLUP_SHEET_NAME);
@@ -7324,70 +7736,32 @@ function runOutreachAttributionRollup() {
 
   safeCachePutJson_(OUTREACH_ATTRIBUTION_CACHE_KEY, rollup, OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS);
 
-  let syncResult = { synced: false, reason: 'not_configured' };
+  let syncResult = {
+    synced: false,
+    reason: 'not_configured',
+    code: 'not_configured',
+    retryable: false,
+    attempts: 0,
+  };
   try {
     const props = PropertiesService.getScriptProperties();
     const outreachWebhookUrl = (props.getProperty('OUTREACH_WEBHOOK_URL') || '').trim();
     const outreachApiToken = (props.getProperty('OUTREACH_API_TOKEN') || '').trim();
     if (outreachWebhookUrl && outreachApiToken && typeof UrlFetchApp !== 'undefined') {
-      const resp = UrlFetchApp.fetch(outreachWebhookUrl, {
-        method: 'post',
-        contentType: 'application/json',
-        muteHttpExceptions: true,
-        payload: JSON.stringify({
-          action: 'sync_outreach_attribution',
-          token: outreachApiToken,
-          partners: rollup.byPartner,
-          generatedAt: rollup.generatedAt,
-        }),
-      });
-      const statusCode = resp.getResponseCode();
-      const rawBody = typeof resp.getContentText === 'function' ? resp.getContentText() : '';
-      let parsedBody = null;
-      let parseError = '';
-      if (rawBody) {
-        try {
-          parsedBody = JSON.parse(rawBody);
-        } catch (jsonErr) {
-          parseError = String(jsonErr);
-        }
-      }
-      const isHttpOk = statusCode >= 200 && statusCode < 300;
-      const responseStatus =
-        parsedBody && typeof parsedBody === 'object' && typeof parsedBody.status === 'string'
-          ? parsedBody.status
-          : '';
-      const isPayloadOk = responseStatus === 'ok';
-
-      if (isHttpOk && isPayloadOk) {
-        syncResult = {
-          synced: true,
-          statusCode: statusCode,
-          responseStatus: responseStatus,
-        };
-      } else {
-        syncResult = {
-          synced: false,
-          statusCode: statusCode,
-        };
-        if (responseStatus) {
-          syncResult.responseStatus = responseStatus;
-        }
-        if (parsedBody && typeof parsedBody === 'object' && parsedBody.message) {
-          syncResult.error = String(parsedBody.message);
-        } else if (parseError) {
-          syncResult.error = 'Invalid JSON response: ' + parseError;
-        } else if (!isHttpOk) {
-          syncResult.error = 'HTTP ' + statusCode;
-        } else if (responseStatus) {
-          syncResult.error = 'Webhook returned status: ' + responseStatus;
-        } else {
-          syncResult.error = 'Missing or non-ok status in webhook response';
-        }
-      }
+      syncResult = postOutreachAttributionSyncWithRetry_(
+        outreachWebhookUrl,
+        outreachApiToken,
+        rollup
+      );
     }
   } catch (syncErr) {
-    syncResult = { synced: false, error: String(syncErr) };
+    syncResult = {
+      synced: false,
+      code: 'sync_error',
+      retryable: false,
+      attempts: 0,
+      error: String(syncErr),
+    };
   }
 
   return {
@@ -7395,6 +7769,7 @@ function runOutreachAttributionRollup() {
     totals: rollup.totals,
     segmentCount: rollup.bySegment.length,
     partnerCount: rollup.partners.length,
+    compaction: compactionResult,
     sync: syncResult,
   };
 }
@@ -8264,10 +8639,7 @@ function checkOpenChallengeRateLimit_(action, participantId) {
       return failClosed;
     }
 
-    if (typeof LockService.getDocumentLock === 'function') {
-      lock = LockService.getDocumentLock();
-    }
-    if (!lock && typeof LockService.getScriptLock === 'function') {
+    if (typeof LockService.getScriptLock === 'function') {
       lock = LockService.getScriptLock();
     }
     if (
