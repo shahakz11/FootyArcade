@@ -860,4 +860,132 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
+// ---------------------------------------------------------------------------
+// 7. CSV-to-GAS parity, parent-group overlap tagging & zero audit defects
+// ---------------------------------------------------------------------------
+{
+  const parseCsvSimple = (text) => {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"' && text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field);
+        field = '';
+      } else if (ch === '\r') {
+        continue;
+      } else if (ch === '\n') {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = '';
+      } else {
+        field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) {
+      row.push(field);
+      rows.push(row);
+    }
+    const headers = rows[0];
+    return rows.slice(1).map((cols) => {
+      const obj = {};
+      headers.forEach((h, idx) => {
+        obj[h] = cols[idx] !== undefined ? cols[idx] : '';
+      });
+      return obj;
+    });
+  };
+
+  const enCsv = parseCsvSimple(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_english_leads.csv'), 'utf8')
+  );
+  const esCsv = parseCsvSimple(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
+  );
+
+  const env = loadOutreachSandbox();
+  const enGas = vm.runInContext('ENGLISH_LEADS', env.sandbox);
+  const esGas = vm.runInContext('SPANISH_LEADS', env.sandbox);
+
+  assert.strictEqual(enGas.length, enCsv.length, 'ENGLISH_LEADS length must match EN CSV');
+  assert.strictEqual(esGas.length, esCsv.length, 'SPANISH_LEADS length must match ES CSV');
+
+  for (const [label, csvRows, gasRows] of [
+    ['EN', enCsv, enGas],
+    ['ES', esCsv, esGas],
+  ]) {
+    for (let i = 0; i < csvRows.length; i++) {
+      assert.strictEqual(
+        csvRows[i]['Target Company'],
+        gasRows[i].company,
+        `${label}[${i}] company`
+      );
+      assert.strictEqual(csvRows[i]['Category'], gasRows[i].category, `${label}[${i}] category`);
+      assert.strictEqual(csvRows[i]['Recipient Email'], gasRows[i].email, `${label}[${i}] email`);
+      assert.ok(
+        String(csvRows[i]['Recipient Email'] || '').trim().length > 0,
+        `${label}[${i}] (${csvRows[i]['Target Company']}) must not have a blank Recipient Email`
+      );
+      assert.strictEqual(
+        csvRows[i]['Fallback URL / Handle'],
+        gasRows[i].fallbackUrl,
+        `${label}[${i}] fallbackUrl`
+      );
+    }
+  }
+
+  // Ensure audited dormant/off-topic/blank leads are removed
+  const allCompanies = new Set([...enGas, ...esGas].map((l) => l.company));
+  for (const removed of ['These Football Times', 'Gamedle', 'La Pelotona']) {
+    assert.strictEqual(
+      allCompanies.has(removed),
+      false,
+      `Audited defective lead "${removed}" must not remain in committed leads`
+    );
+  }
+
+  // Ensure multi-brand parent-group overlaps are tagged
+  const enByCompany = new Map(enGas.map((l) => [l.company, l]));
+  const esByCompany = new Map(esGas.map((l) => [l.company, l]));
+  for (const name of ['Football365 (Planet Sport)', 'Planet Football (Football Quizzes)']) {
+    assert.ok(
+      enByCompany.get(name)?.category.includes('[Parent Group: Planet Sport Group]'),
+      `${name} must carry Planet Sport Group parent-group tag`
+    );
+  }
+  assert.strictEqual(
+    enByCompany.get('Football365 (Planet Sport)').fallbackUrl,
+    'https://www.football365.com/contact-us',
+    'Football365 fallbackUrl must align with editorial contact page'
+  );
+  for (const name of [
+    'Biwenger (Diario AS)',
+    'Play Fútbol (Cadena SER)',
+    'Los Tenores de ADN (Chile)',
+  ]) {
+    assert.ok(
+      esByCompany.get(name)?.category.includes('[Parent Group: PRISA Media]'),
+      `${name} must carry PRISA Media parent-group tag`
+    );
+  }
+
+  console.log(
+    '  ✓ CSV-to-GAS parity, zero blank/dormant/off-topic leads, and Planet Sport / PRISA Media parent-group tags verified'
+  );
+}
+
 console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');
