@@ -339,5 +339,18 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-26_this_and_that": {
+    "game_id": "this_and_that",
+    "date": "2026-12-26",
+    "lang": "en",
+    "posted_at": "2026-12-26T06:33:21.379341+00:00",
+    "publish_id": "v_inbox_file~v2.7723496528988325894",
+    "target_name": "Played for Newcastle United & Represented Sweden internationally",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }

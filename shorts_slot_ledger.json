@@ -95,5 +95,32 @@
     "status": "partial",
     "updated_at": "2026-12-26T03:11:03Z",
     "utc_date": "2026-12-26"
+  },
+  "2026-12-26|this_and_that|en": {
+    "completed_at": "2026-12-26T06:33:21Z",
+    "event_name": "schedule",
+    "lang": "en",
+    "mode": "this_and_that",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-26T06:33:21Z",
+        "run_id": "51909542449",
+        "status": "completed"
+      },
+      "tiktok": {
+        "completed_at": "2026-12-26T06:33:21Z",
+        "run_id": "51909542449",
+        "status": "completed"
+      },
+      "youtube": {
+        "completed_at": "2026-12-26T06:33:21Z",
+        "run_id": "51909542449",
+        "status": "completed"
+      }
+    },
+    "run_id": "51909542449",
+    "status": "completed",
+    "updated_at": "2026-12-26T06:33:21Z",
+    "utc_date": "2026-12-26"
   }
 }
