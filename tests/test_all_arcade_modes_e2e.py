@@ -903,6 +903,157 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 finally:
                     context.close()
 
+    def test_compiled_bundle_normalization_helpers_en_and_es(self) -> None:
+        """Compiled FootyUI bundles expose working NATIONALITY_MAP aliases and club affix guards."""
+        routes = (
+            ("en", "games/passport_fc.html"),
+            ("es", "es/games/passport_fc.html"),
+        )
+        positive_nationality_pairs = (
+            ("Ivory Coast", "Côte d'Ivoire"),
+            ("Ivory Coast", "Ivorian"),
+            ("Czechia", "Czech Republic"),
+            ("Holland", "Netherlands"),
+            ("Dutch", "The Netherlands"),
+            ("Türkiye", "Turkey"),
+            ("Turkiye", "Turkish"),
+            ("DR Congo", "Democratic Republic of the Congo"),
+            ("Congo DR", "Zaire"),
+            ("South Korea", "Korea Republic"),
+            ("Republic of Korea", "South Korean"),
+        )
+        negative_nationality_pairs = (
+            ("Congo", "DR Congo"),
+            ("Republic of the Congo", "Democratic Republic of the Congo"),
+            ("North Korea", "South Korea"),
+            ("Ireland", "Northern Ireland"),
+            ("Guinea", "Guinea-Bissau"),
+        )
+        ambiguous_club_non_matches = (
+            ("Inter Miami", "Inter Milan"),
+            ("Inter Miami CF", "Inter Milan"),
+            ("Sporting Gijon", "Sporting CP"),
+            ("Atletico Mineiro", "Atletico Madrid"),
+            ("FC Inter", "Inter Milan"),
+            ("Sporting FC", "Sporting CP"),
+            ("Atletico FC", "Atletico Madrid"),
+            ("Athletic FC", "Athletic Bilbao"),
+        )
+        valid_club_matches = (
+            ("Inter", "Inter Milan"),
+            ("FC Internazionale Milano", "Inter Milan"),
+            ("Sporting Lisbon", "Sporting CP"),
+            ("Sporting", "Sporting CP"),
+            ("Atleti", "Atletico Madrid"),
+            ("Atlético de Madrid", "Atletico Madrid"),
+            ("PSG", "Paris Saint-Germain"),
+            ("Bayern Munich", "FC Bayern München"),
+            ("Man Utd", "Manchester United"),
+            ("Spurs", "Tottenham Hotspur"),
+        )
+
+        for locale, route in routes:
+            with self.subTest(locale=locale, route=route):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    resp = page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    self.assertIsNotNone(resp, f"{route}: navigation response was None")
+                    self.assertEqual(
+                        resp.status,
+                        200,
+                        f"{route}: expected HTTP 200, got {resp.status}",
+                    )
+                    page.wait_for_function(
+                        """() => Boolean(
+                            window.FootyUI
+                            && typeof window.FootyUI.isNationalityMatch === 'function'
+                            && typeof window.FootyUI.canonicalClub === 'function'
+                            && typeof window.FootyUI.isClubMatch === 'function'
+                        )""",
+                        timeout=10000,
+                    )
+
+                    results = page.evaluate(
+                        """([posNat, negNat, negClub, posClub]) => ({
+                            posNat: posNat.map(([a, b]) => ({
+                                a,
+                                b,
+                                ok: window.FootyUI.isNationalityMatch(a, b)
+                                    && window.FootyUI.isNationalityMatch(b, a),
+                            })),
+                            negNat: negNat.map(([a, b]) => ({
+                                a,
+                                b,
+                                matched: window.FootyUI.isNationalityMatch(a, b)
+                                    || window.FootyUI.isNationalityMatch(b, a),
+                            })),
+                            negClub: negClub.map(([a, b]) => ({
+                                a,
+                                b,
+                                canonA: window.FootyUI.canonicalClub(a),
+                                canonB: window.FootyUI.canonicalClub(b),
+                                matched: window.FootyUI.isClubMatch(a, b)
+                                    || window.FootyUI.isClubMatch(b, a),
+                            })),
+                            posClub: posClub.map(([a, b]) => ({
+                                a,
+                                b,
+                                canonA: window.FootyUI.canonicalClub(a),
+                                canonB: window.FootyUI.canonicalClub(b),
+                                ok: window.FootyUI.isClubMatch(a, b)
+                                    && window.FootyUI.isClubMatch(b, a),
+                            })),
+                        })""",
+                        [
+                            list(positive_nationality_pairs),
+                            list(negative_nationality_pairs),
+                            list(ambiguous_club_non_matches),
+                            list(valid_club_matches),
+                        ],
+                    )
+
+                    for row in results["posNat"]:
+                        self.assertTrue(
+                            row["ok"],
+                            f"{route}: expected nationality match for {row['a']!r} <-> {row['b']!r}",
+                        )
+                    for row in results["negNat"]:
+                        self.assertFalse(
+                            row["matched"],
+                            f"{route}: expected nationality non-match for {row['a']!r} vs {row['b']!r}",
+                        )
+                    for row in results["negClub"]:
+                        self.assertFalse(
+                            row["matched"],
+                            f"{route}: ambiguous club guard must reject {row['a']!r} vs {row['b']!r} "
+                            f"(canon: {row['canonA']!r} vs {row['canonB']!r})",
+                        )
+                        self.assertNotEqual(
+                            row["canonA"],
+                            row["canonB"],
+                            f"{route}: canonicalClub must keep {row['a']!r} distinct from {row['b']!r}",
+                        )
+                    for row in results["posClub"]:
+                        self.assertTrue(
+                            row["ok"],
+                            f"{route}: expected valid club alias match for {row['a']!r} <-> {row['b']!r} "
+                            f"(canon: {row['canonA']!r} vs {row['canonB']!r})",
+                        )
+                        self.assertEqual(
+                            row["canonA"],
+                            row["canonB"],
+                            f"{route}: canonicalClub must unify {row['a']!r} and {row['b']!r}",
+                        )
+
+                    guard.assert_no_errors(context=f"compiled bundle normalization [{locale}]")
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
