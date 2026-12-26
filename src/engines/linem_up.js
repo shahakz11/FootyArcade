@@ -889,31 +889,67 @@ FootyUI.bootGamePermalink(
       const playersData =
         typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS) ? ALL_PLAYERS : [];
       const normRaw = normStr(rawVal);
-      let matchedPlayer = null;
+      let explicitSelected = null;
       const dropdownSelected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
 
       if (selectedPlayer && typeof selectedPlayer === 'object') {
-        matchedPlayer = selectedPlayer;
+        explicitSelected = selectedPlayer;
       } else if (dropdownSelected && typeof dropdownSelected === 'object') {
         const selLabel = dropdownSelected.Name || dropdownSelected.name || '';
         if (!rawVal || normStr(selLabel) === normRaw) {
-          matchedPlayer = dropdownSelected;
+          explicitSelected = dropdownSelected;
         }
       }
 
-      if (!matchedPlayer && rawVal) {
-        matchedPlayer =
-          playersData.find((p) => {
-            const pNameNorm = normStr(p.Name || p.name || '');
-            if (pNameNorm && pNameNorm === normRaw) return true;
-            const aliases = Array.isArray(p.Aliases || p.aliases) ? p.Aliases || p.aliases : [];
-            return aliases.some((a) => normStr(a) === normRaw);
-          }) ||
-          (dropdown && typeof dropdown.resolveMatch === 'function'
-            ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
-            : null);
+      const allHomeStarters = puzzleData.home_lineup || [];
+      const allAwayStarters = puzzleData.away_lineup || [];
+      const allStarters = [...allHomeStarters, ...allAwayStarters];
+      const toStarterTarget = (p) => {
+        const primaryName = p.autocomplete_name || p.player_name || '';
+        const target = { Name: primaryName };
+        if (p.player_id != null) target.player_id = p.player_id;
+        if (p.autocomplete_name && p.player_name && p.autocomplete_name !== p.player_name) {
+          target.Aliases = [p.player_name];
+        }
+        return target;
+      };
+      const boardTargets = [];
+      const secondaryTargets = [];
+      if (!explicitSelected && rawVal) {
+        allStarters.forEach((p) => {
+          if (!p) return;
+          if (p.is_hidden && !foundPlayerIds.has(p.player_id)) {
+            boardTargets.push(toStarterTarget(p));
+          } else {
+            secondaryTargets.push(toStarterTarget(p));
+          }
+        });
       }
+
+      const matchedPlayer =
+        explicitSelected ||
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: rawVal,
+          selected: explicitSelected,
+          targets: boardTargets,
+          secondaryTargets,
+          pools: [playersData],
+          fallback: async () =>
+            rawVal
+              ? playersData.find((p) => {
+                  const pNameNorm = normStr(p.Name || p.name || '');
+                  if (pNameNorm && pNameNorm === normRaw) return true;
+                  const aliases = Array.isArray(p.Aliases || p.aliases)
+                    ? p.Aliases || p.aliases
+                    : [];
+                  return aliases.some((a) => normStr(a) === normRaw);
+                }) ||
+                (dropdown && typeof dropdown.resolveMatch === 'function'
+                  ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
+                  : null)
+              : null,
+        }));
 
       if (!matchedPlayer) {
         FootyUI.reportCatalogError(dropdown, {
@@ -939,9 +975,6 @@ FootyUI.bootGamePermalink(
 
       const guessName = matchedPlayer.Name || matchedPlayer.name || rawVal;
       const normGuess = normStr(guessName);
-      const allHomeStarters = puzzleData.home_lineup || [];
-      const allAwayStarters = puzzleData.away_lineup || [];
-      const allStarters = [...allHomeStarters, ...allAwayStarters];
 
       const isStarterMatch = (p) => {
         if (p.player_id != null && matchedPlayer.player_id != null) {
