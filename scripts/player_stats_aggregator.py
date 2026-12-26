@@ -219,11 +219,25 @@ def _compute_plausible_perf_window(group: pd.DataFrame) -> dict | None:
     }
 
 
+def _parse_positive_market_value(value: object) -> float | None:
+    """Returns a positive finite EUR market value as float, or None when missing/non-positive."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if pd.isna(num) or num <= 0:
+        return None
+    return num
+
+
 class PlayerStatsAggregator:
     def __init__(self, data_cache_dir: str | None = None, lazy_load: bool = True):
         self.data_cache_dir = data_cache_dir
         self._is_loaded = False
         self._players_df: pd.DataFrame | None = None
+        self._player_valuations_peak_map: dict[int, float] = {}
         self._club_stats_map: dict[int, dict] = {}
         self._dc_appearances_map: dict[int, dict] = {}
         self._dc_post_perf_map: dict[int, dict] = {}
@@ -267,6 +281,9 @@ class PlayerStatsAggregator:
                 "player_career_stats_summary.json",
             ),
             "players_csv": os.path.join(dc_path, "players.csv") if dc_path else None,
+            "player_valuations_csv": (
+                os.path.join(dc_path, "player_valuations.csv") if dc_path else None
+            ),
             "appearances_csv": os.path.join(dc_path, "appearances.csv") if dc_path else None,
             "clubs_csv": os.path.join(dc_path, "clubs.csv") if dc_path else None,
             "all_clubs_json": os.path.join(repo_root, "all_clubs.json"),
@@ -298,6 +315,7 @@ class PlayerStatsAggregator:
         if force_reload:
             self._is_loaded = False
             self._players_df = None
+            self._player_valuations_peak_map = {}
             self._club_stats_map = {}
             self._dc_appearances_map = {}
             self._dc_post_perf_map = {}
@@ -394,7 +412,9 @@ class PlayerStatsAggregator:
                 "international_goals",
             ]
             optional_player_cols = [
-                c for c in ("current_national_team_id", "date_of_birth") if c in avail_player_cols
+                c
+                for c in ("current_national_team_id", "date_of_birth", "market_value_in_eur")
+                if c in avail_player_cols
             ]
             self._players_df = pd.read_csv(
                 paths["players_csv"],
@@ -426,6 +446,32 @@ class PlayerStatsAggregator:
                     self._name_country_to_ids[(norm_name, norm_country)].append(p_id)
                 if norm_name:
                     self._name_to_ids[norm_name].append(p_id)
+
+        # 1b. Load Player Valuations peak fallback (player_valuations.csv)
+        if paths.get("player_valuations_csv") and os.path.exists(paths["player_valuations_csv"]):
+            try:
+                val_cols = list(pd.read_csv(paths["player_valuations_csv"], nrows=0).columns)
+                if "player_id" in val_cols and "market_value_in_eur" in val_cols:
+                    df_vals = pd.read_csv(
+                        paths["player_valuations_csv"],
+                        usecols=["player_id", "market_value_in_eur"],
+                        low_memory=False,
+                    )
+                    df_vals["player_id"] = pd.to_numeric(df_vals["player_id"], errors="coerce")
+                    df_vals["market_value_in_eur"] = pd.to_numeric(
+                        df_vals["market_value_in_eur"], errors="coerce"
+                    )
+                    df_vals = df_vals.dropna(subset=["player_id", "market_value_in_eur"])
+                    df_vals = df_vals[df_vals["market_value_in_eur"] > 0]
+                    if not df_vals.empty:
+                        grouped_peaks = df_vals.groupby(df_vals["player_id"].astype(int))[
+                            "market_value_in_eur"
+                        ].max()
+                        self._player_valuations_peak_map = {
+                            int(pid): float(val) for pid, val in grouped_peaks.items()
+                        }
+            except Exception:
+                pass
 
         # 2. Load Senior National Performances (caps and goals, excluding youth/Olympic teams)
         if paths["player_national_performances_csv"] and os.path.exists(
@@ -925,11 +971,11 @@ class PlayerStatsAggregator:
             nationality = normalize_nationality(raw_nationality)
         position = str(p_row["position"]) if pd.notna(p_row["position"]) else "Unknown"
         sub_position = str(p_row["sub_position"]) if pd.notna(p_row["sub_position"]) else position
-        peak_val = (
-            float(p_row["highest_market_value_in_eur"])
-            if pd.notna(p_row["highest_market_value_in_eur"])
-            else 0.0
-        )
+        peak_val = _parse_positive_market_value(p_row.get("highest_market_value_in_eur"))
+        if peak_val is None and "market_value_in_eur" in p_row.index:
+            peak_val = _parse_positive_market_value(p_row.get("market_value_in_eur"))
+        if peak_val is None:
+            peak_val = _parse_positive_market_value(self._player_valuations_peak_map.get(p_id))
         image_url = str(p_row["image_url"]) if pd.notna(p_row["image_url"]) else ""
 
         # 1. Club Career Stats (fall back to _dc_appearances_map when absent from player_performances.csv)
