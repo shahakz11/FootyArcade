@@ -8,9 +8,16 @@ const assert = require('assert');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const FORMULA_PREFIX_RE = /^(?:[\t\r\n ]*[=+\-@]|[\t\r])/;
 
-function createMockSheet(name, initialRows = []) {
-  const rows = initialRows.map((r) => [...r]);
+function simulateSheetsStore(val) {
+  return typeof val === 'string' && val.startsWith("'") ? val.slice(1) : val;
+}
+
+function createMockSheet(name, initialRows = [], options = {}) {
+  const stripLeadingApostropheOnStore = Boolean(options && options.stripLeadingApostropheOnStore);
+  const storeValue = (val) => (stripLeadingApostropheOnStore ? simulateSheetsStore(val) : val);
+  const rows = initialRows.map((r) => r.map(storeValue));
   const writtenCells = [];
+  const setValuesCalls = [];
 
   function recordValue(val) {
     writtenCells.push(val);
@@ -37,17 +44,24 @@ function createMockSheet(name, initialRows = []) {
       setValue(val) {
         while (rows.length < startRow) rows.push([]);
         while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
-        rows[startRow - 1][startCol - 1] = val;
         recordValue(val);
+        rows[startRow - 1][startCol - 1] = storeValue(val);
         return this;
       },
       setValues(vals) {
+        setValuesCalls.push({
+          startRow,
+          startCol,
+          numRows,
+          numCols,
+          values: vals.map((row) => [...row]),
+        });
         for (let r = 0; r < vals.length; r++) {
           while (rows.length < startRow + r) rows.push([]);
           for (let c = 0; c < vals[r].length; c++) {
             while (rows[startRow - 1 + r].length < startCol + c) rows[startRow - 1 + r].push('');
-            rows[startRow - 1 + r][startCol - 1 + c] = vals[r][c];
             recordValue(vals[r][c]);
+            rows[startRow - 1 + r][startCol - 1 + c] = storeValue(vals[r][c]);
           }
         }
         return this;
@@ -74,6 +88,7 @@ function createMockSheet(name, initialRows = []) {
     _name: name,
     _rows: rows,
     _writtenCells: writtenCells,
+    _setValuesCalls: setValuesCalls,
     getName: () => name,
     clear: () => {
       rows.length = 0;
@@ -81,10 +96,13 @@ function createMockSheet(name, initialRows = []) {
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
     appendRow: (row) => {
-      const copy = [...row];
+      row.forEach(recordValue);
+      const copy = row.map(storeValue);
       rows.push(copy);
-      copy.forEach(recordValue);
       return copy;
+    },
+    deleteRows: (startRow, howMany) => {
+      rows.splice(startRow - 1, howMany);
     },
     getDataRange: () => ({
       getValues: () => rows.map((r) => [...r]),
@@ -101,13 +119,20 @@ function loadAnalyticsSandbox({
   adminToken = 'test-admin-token',
   sheets = {},
   urlFetchHandler = null,
+  stripLeadingApostropheOnStore = false,
 }) {
   const code = fs.readFileSync(path.join(REPO_ROOT, sourceFile), 'utf8');
   const cacheStore = new Map();
+  const scriptProps = new Map([
+    ['GEMINI_API_KEY', geminiKey],
+    ['ADMIN_API_TOKEN', adminToken],
+  ]);
   const mockSpreadsheet = {
+    getId: () => 'mock_spreadsheet_id',
+    getSpreadsheetTimeZone: () => 'UTC',
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
-      sheets[name] = createMockSheet(name, []);
+      sheets[name] = createMockSheet(name, [], { stripLeadingApostropheOnStore });
       return sheets[name];
     },
   };
@@ -115,11 +140,26 @@ function loadAnalyticsSandbox({
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
+    Utilities: {
+      formatDate: (date) => {
+        const d = date instanceof Date ? date : new Date(date);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      },
+    },
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
         put: (k, v) => {
           cacheStore.set(k, String(v));
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+        },
+        removeAll: (keys) => {
+          if (Array.isArray(keys)) keys.forEach((k) => cacheStore.delete(k));
         },
       }),
     },
@@ -128,18 +168,22 @@ function loadAnalyticsSandbox({
         tryLock: () => true,
         releaseLock: () => {},
       }),
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (key) => {
-          if (key === 'GEMINI_API_KEY') return geminiKey;
-          if (key === 'ADMIN_API_TOKEN') return adminToken;
-          return '';
+        getProperty: (key) => (scriptProps.has(key) ? scriptProps.get(key) : ''),
+        setProperty: (key, val) => {
+          scriptProps.set(key, String(val));
         },
       }),
     },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
+      openById: () => mockSpreadsheet,
       newDataValidation: () => ({
         requireValueInList() {
           return this;
@@ -692,12 +736,253 @@ function testOutreachFile() {
   assertNoUnsafeFormulaCells(sheets, 'gas_outreach/Code.js');
 }
 
+function assertNoUnsafeWrittenCells(sheets, contextLabel) {
+  for (const [sheetName, sheet] of Object.entries(sheets)) {
+    for (let i = 0; i < sheet._writtenCells.length; i++) {
+      const rawValue = sheet._writtenCells[i];
+      if (typeof rawValue === 'string') {
+        assert.strictEqual(
+          FORMULA_PREFIX_RE.test(rawValue),
+          false,
+          `${contextLabel} [${sheetName} write #${i + 1}] passed unescaped formula prefix to sheet write: ${JSON.stringify(rawValue)}`
+        );
+      }
+    }
+    for (let callIdx = 0; callIdx < sheet._setValuesCalls.length; callIdx++) {
+      const call = sheet._setValuesCalls[callIdx];
+      for (let r = 0; r < call.values.length; r++) {
+        for (let c = 0; c < call.values[r].length; c++) {
+          const rawValue = call.values[r][c];
+          if (typeof rawValue === 'string') {
+            assert.strictEqual(
+              FORMULA_PREFIX_RE.test(rawValue),
+              false,
+              `${contextLabel} [${sheetName} setValues #${callIdx + 1} R${r + 1}C${c + 1}] passed unescaped formula prefix: ${JSON.stringify(rawValue)}`
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+function testRewrittenRowsUnderSheetsApostropheStripping() {
+  const sheets = {};
+  const { sandbox } = loadAnalyticsSandbox({
+    sourceFile: 'google-apps-script.js',
+    sheets,
+    stripLeadingApostropheOnStore: true,
+  });
+
+  const postJson = (payload) =>
+    JSON.parse(
+      sandbox
+        .doPost({
+          postData: { contents: JSON.stringify(payload) },
+        })
+        .getContent()
+    );
+
+  // Flow 12: Daily Leaderboard submit -> nickname backfill -> score update -> compaction prune
+  const lbSubmit1 = postJson({
+    type: 'submit_daily_leaderboard_score',
+    participantId: '-1-1abcd',
+    nickname: '=1+1',
+    gameId: 'top_transfers',
+    score: 8,
+    maxScore: 10,
+    won: true,
+    url: 'https://playmaker.best/games/top_transfers.html',
+  });
+  assert.strictEqual(lbSubmit1.status, 'success');
+
+  // Second game for the same participant so multi-row nickname backfill is also exercised
+  const lbSubmit2 = postJson({
+    type: 'submit_daily_leaderboard_score',
+    participantId: '-1-1abcd',
+    nickname: '=1+1',
+    gameId: 'player_chain',
+    score: 1,
+    maxScore: 1,
+    won: true,
+    url: 'https://playmaker.best/games/player_chain.html',
+  });
+  assert.strictEqual(lbSubmit2.status, 'success');
+
+  // Verify Google Sheets simulation stripped the leading apostrophe in stored cells
+  const lbSheet = sheets['Daily_Leaderboard_Entries'];
+  assert.ok(lbSheet, 'Daily_Leaderboard_Entries sheet must be created');
+  assert.strictEqual(
+    lbSheet._rows[1][1],
+    '-1-1abcd',
+    'Mock sheet must simulate stripping leading apostrophe on participantId'
+  );
+  assert.strictEqual(
+    lbSheet._rows[1][2],
+    '=1+1',
+    'Mock sheet must simulate stripping leading apostrophe on nickname'
+  );
+
+  // Nickname-only backfill with another formula-prefixed nickname
+  const lbNickRes = postJson({
+    type: 'submit_daily_leaderboard_score',
+    participantId: '-1-1abcd',
+    nickname: '+2+2',
+    updateNicknameOnly: true,
+    url: 'https://playmaker.best/',
+  });
+  assert.strictEqual(lbNickRes.status, 'success');
+
+  // Higher score upsert rewrites full row via batchRows
+  const lbUpsertRes = postJson({
+    type: 'submit_daily_leaderboard_score',
+    participantId: '-1-1abcd',
+    nickname: '+2+2',
+    gameId: 'top_transfers',
+    score: 10,
+    maxScore: 10,
+    won: true,
+    url: 'https://playmaker.best/games/top_transfers.html',
+  });
+  assert.strictEqual(lbUpsertRes.status, 'success');
+
+  // Seed one expired leaderboard row (20 days old) and run prune_daily_leaderboard
+  const expiredDate = new Date(Date.now() - 20 * 86400 * 1000).toISOString().slice(0, 10);
+  lbSheet._rows.splice(1, 0, [
+    expiredDate,
+    'expired-user-1',
+    'OldPlayer',
+    'top_transfers',
+    5,
+    10,
+    50,
+    new Date(Date.now() - 20 * 86400 * 1000).toISOString(),
+  ]);
+
+  const lbPruneRes = postJson({
+    type: 'prune_daily_leaderboard',
+    adminToken: 'test-admin-token',
+  });
+  assert.strictEqual(lbPruneRes.status, 'success');
+  assert.strictEqual(lbPruneRes.prune.prunedEntries, 1);
+  assert.strictEqual(lbPruneRes.prune.remainingEntries, 2);
+  // Verify numeric score preserved after compaction
+  assert.strictEqual(lbSheet._rows[1][4], 10);
+  assert.strictEqual(lbSheet._rows[1][6], 100);
+
+  // Flow 13: Open Challenge create -> submit entry -> seed expired rows -> compaction prune
+  const ocCreateRes = postJson({
+    type: 'create_open_challenge',
+    gameId: 'top_transfers',
+    puzzleNum: 42,
+    creatorName: '=1+1',
+    participantId: '-1-1ocid',
+    puzzleUrl: 'https://playmaker.best/games/top_transfers.html',
+    lang: 'en',
+    initialEntry: {
+      score: 7,
+      maxScore: 10,
+      lives: 1,
+      won: true,
+    },
+  });
+  assert.strictEqual(ocCreateRes.status, 'success');
+  const activeChallengeId = ocCreateRes.challenge.id;
+  assert.ok(activeChallengeId, 'Open challenge ID must be generated');
+
+  const ocEntryRes = postJson({
+    type: 'submit_open_challenge_entry',
+    challengeId: activeChallengeId,
+    gameId: 'top_transfers',
+    puzzleNum: 42,
+    playerName: '=1+1',
+    participantId: '-1-1ocid2',
+    score: 9,
+    maxScore: 10,
+    lives: 2,
+    won: true,
+  });
+  assert.strictEqual(ocEntryRes.status, 'success');
+
+  const challengesSheet = sheets['Open_Challenges'];
+  const entriesSheet = sheets['Open_Challenge_Entries'];
+  assert.ok(challengesSheet, 'Open_Challenges sheet must be created');
+  assert.ok(entriesSheet, 'Open_Challenge_Entries sheet must be created');
+  assert.strictEqual(challengesSheet._rows[1][5], '=1+1');
+  assert.strictEqual(challengesSheet._rows[1][6], '-1-1ocid');
+  assert.strictEqual(entriesSheet._rows[1][1], '-1-1ocid');
+  assert.strictEqual(entriesSheet._rows[1][2], '=1+1');
+
+  // Seed one expired challenge and one expired entry (45 days old, past 30-day TTL)
+  const expiredIso = new Date(Date.now() - 45 * 86400 * 1000).toISOString();
+  challengesSheet._rows.splice(1, 0, [
+    'EXPIRED1',
+    expiredIso,
+    'top_transfers',
+    1,
+    '',
+    'OldCreator',
+    'old-creator-1',
+    'https://playmaker.best/games/top_transfers.html',
+    'en',
+    '',
+  ]);
+  entriesSheet._rows.splice(1, 0, [
+    'EXPIRED1',
+    'old-creator-1',
+    'OldCreator',
+    5,
+    10,
+    0,
+    '',
+    false,
+    0,
+    0,
+    expiredIso,
+    '',
+  ]);
+
+  const ocPruneRes = postJson({
+    type: 'prune_open_challenges',
+    adminToken: 'test-admin-token',
+  });
+  assert.strictEqual(ocPruneRes.status, 'success');
+  assert.strictEqual(ocPruneRes.prune.prunedChallenges, 1);
+  assert.strictEqual(ocPruneRes.prune.remainingChallenges, 1);
+  assert.strictEqual(ocPruneRes.prune.prunedEntries, 1);
+  assert.strictEqual(ocPruneRes.prune.remainingEntries, 2);
+
+  // Every raw value passed to setValues() / setValue() / appendRow() across all sheets
+  // must be escaped even after Google Sheets stripped leading apostrophes on initial storage.
+  assertNoUnsafeWrittenCells(sheets, 'google-apps-script.js (sheets apostrophe-strip simulation)');
+
+  // Confirm compaction setValues() calls actually fired and re-escaped stripped values
+  const lbLastSetValues = lbSheet._setValuesCalls[lbSheet._setValuesCalls.length - 1];
+  assert.ok(lbLastSetValues, 'Daily_Leaderboard_Entries prune must call setValues');
+  assert.strictEqual(lbLastSetValues.values[0][1], "'-1-1abcd");
+  assert.strictEqual(lbLastSetValues.values[0][2], "'+2+2");
+
+  const chLastSetValues =
+    challengesSheet._setValuesCalls[challengesSheet._setValuesCalls.length - 1];
+  assert.ok(chLastSetValues, 'Open_Challenges prune must call setValues');
+  assert.strictEqual(chLastSetValues.values[0][5], "'=1+1");
+  assert.strictEqual(chLastSetValues.values[0][6], "'-1-1ocid");
+
+  const enLastSetValues = entriesSheet._setValuesCalls[entriesSheet._setValuesCalls.length - 1];
+  assert.ok(enLastSetValues, 'Open_Challenge_Entries prune must call setValues');
+  assert.strictEqual(enLastSetValues.values[0][1], "'-1-1ocid");
+  assert.strictEqual(enLastSetValues.values[0][2], "'=1+1");
+  assert.strictEqual(enLastSetValues.values[1][1], "'-1-1ocid2");
+  assert.strictEqual(enLastSetValues.values[1][2], "'=1+1");
+}
+
 function run() {
   testAnalyticsFile('google-apps-script.js');
+  testRewrittenRowsUnderSheetsApostropheStripping();
   testOutreachFile();
 
   console.log(
-    'SECURE: All 8+ Apps Script sheet write flows neutralize formula prefixes (=, +, -, @, \\t, \\r) while preserving numeric/boolean types and idempotency.'
+    'SECURE: All 10+ Apps Script sheet write and compaction rewrite flows neutralize formula prefixes (=, +, -, @, \\t, \\r) while preserving numeric/boolean types and idempotency.'
   );
 }
 
