@@ -135,14 +135,15 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertEqual(status, "ok")
         self.assertEqual(missing, ["Ángel Di María"])
 
-    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    @patch("scripts.verify_anyone_but_llm.cross_examine_pool_with_ai")
     @patch("scripts.verify_anyone_but_llm.load_anyone_but")
     def test_verify_puzzle_fix_and_dry_run_prevent_unindexed_csv_writes(
-        self, mock_load, mock_gemini
+        self, mock_load, mock_consensus
     ):
         tmpdir = tempfile.mkdtemp(prefix="test_ab_fix_")
         self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
         csv_path = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        queue_path = os.path.join(tmpdir, "review_queue.jsonl")
         fieldnames = ["game_day", "table_number", "table_label", "answers", "answer_count"]
         with open(csv_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -174,25 +175,50 @@ class TestAnyoneButVerifier(unittest.TestCase):
                 "MarketValue": 80_000_000,
             },
         }
-        mock_gemini.return_value = {
-            "qualifying_players": ["Fideo", "Unindexed Ghost Player"],
-            "model_used": "gemini-2.5-flash",
+        mock_consensus.return_value = {
+            "status": "success",
+            "consensus": True,
+            "missing_added": ["Fideo", "Unindexed Ghost Player"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "gemini-3.6-flash",
         }
 
-        # Dry run must not modify CSV
-        verify_puzzle(1, fix=True, dry_run=True, catalog=mock_catalog, csv_path=csv_path)
+        # Dry run must not modify CSV or create review queue
+        verify_puzzle(
+            1,
+            fix=True,
+            dry_run=True,
+            catalog=mock_catalog,
+            csv_path=csv_path,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
+        )
         with open(csv_path, encoding="utf-8") as f:
             dry_rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(dry_rows[0]["answers"]), ["Ederson"])
+        self.assertFalse(os.path.exists(queue_path))
 
-        # Real --fix writes canonical Name and rejects unindexed player
-        verify_puzzle(1, fix=True, dry_run=False, catalog=mock_catalog, csv_path=csv_path)
+        # Real --fix writes canonical Name, rejects unindexed player from CSV, and routes unindexed to review sink
+        verify_puzzle(
+            1,
+            fix=True,
+            dry_run=False,
+            catalog=mock_catalog,
+            csv_path=csv_path,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
+        )
         with open(csv_path, encoding="utf-8") as f:
             fixed_rows = list(csv.DictReader(f))
         answers = json.loads(fixed_rows[0]["answers"])
         self.assertIn("Ángel Di María", answers)
         self.assertNotIn("Unindexed Ghost Player", answers)
         self.assertEqual(fixed_rows[0]["answer_count"], "2")
+        with open(queue_path, encoding="utf-8") as f:
+            queued = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual(len(queued), 1)
+        self.assertEqual(queued[0]["correct"], "Unindexed Ghost Player")
+        self.assertEqual(queued[0]["category"], "unindexed_candidate")
 
     def test_call_gemini_sends_key_in_header_not_query_string(self):
         from scripts.verify_anyone_but_llm import call_gemini
@@ -316,11 +342,12 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertEqual(status, "ok")
         self.assertEqual(missing, ["Bukayo Saka"])
 
-    @patch("scripts.verify_anyone_but_llm.call_gemini")
-    def test_verify_puzzle_loads_from_custom_csv_path(self, mock_gemini):
+    @patch("scripts.verify_anyone_but_llm.cross_examine_pool_with_ai")
+    def test_verify_puzzle_loads_from_custom_csv_path(self, mock_consensus):
         tmpdir = tempfile.mkdtemp(prefix="test_ab_custom_csv_")
         self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
         custom_csv = os.path.join(tmpdir, "custom_anyone_but.csv")
+        queue_path = os.path.join(tmpdir, "review_queue.jsonl")
         fieldnames = [
             "game_day",
             "excluded_player",
@@ -357,9 +384,12 @@ class TestAnyoneButVerifier(unittest.TestCase):
             },
             {"Name": "Bukayo Saka", "Aliases": [], "player_id": 433177, "MarketValue": 140_000_000},
         ]
-        mock_gemini.return_value = {
-            "qualifying_players": ["Martin Odegaard", "Bukayo Saka"],
-            "model_used": "gemini-2.5-flash",
+        mock_consensus.return_value = {
+            "status": "success",
+            "consensus": True,
+            "missing_added": ["Martin Odegaard", "Bukayo Saka"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "gemini-3.6-flash",
         }
         all_ok = verify_puzzle(
             999,
@@ -367,6 +397,8 @@ class TestAnyoneButVerifier(unittest.TestCase):
             dry_run=False,
             catalog=mock_catalog,
             csv_path=custom_csv,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
         )
         self.assertFalse(all_ok)
         with open(custom_csv, encoding="utf-8") as f:
@@ -563,6 +595,118 @@ class TestAnyoneButVerifier(unittest.TestCase):
         )
         self.assertEqual(dec_review, "review")
         self.assertIn("player_career_stats_summary.json", reason_review)
+
+    @patch("scripts.verify_anyone_but_llm.cross_examine_pool_with_ai")
+    def test_verify_puzzle_fix_blocks_single_model_and_rolls_back_tier1_errors(
+        self, mock_consensus
+    ):
+        tmpdir = tempfile.mkdtemp(prefix="test_ab_consensus_rb_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        csv_path = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        queue_path = os.path.join(tmpdir, "review_queue.jsonl")
+        fieldnames = [
+            "game_day",
+            "excluded_player",
+            "excluded_player_id",
+            "total_tables",
+            "table_number",
+            "table_label",
+            "answers",
+            "answer_player_ids",
+            "answer_count",
+        ]
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "10",
+                    "excluded_player": "Lionel Messi",
+                    "excluded_player_id": "28003",
+                    "total_tables": "1",
+                    "table_number": "1",
+                    "table_label": "Argentinian with 150+ career goals",
+                    "answers": json.dumps(["Sergio Agüero"]),
+                    "answer_player_ids": json.dumps([26399]),
+                    "answer_count": "1",
+                }
+            )
+        with open(csv_path, "rb") as f:
+            original_bytes = f.read()
+
+        mock_catalog = [
+            {"Name": "Sergio Agüero", "player_id": 26399, "MarketValue": 80_000_000},
+            {"Name": "Top Scorer", "player_id": 1002, "MarketValue": 50_000_000},
+            {"Name": "Untracked Legend", "player_id": 1003, "MarketValue": 50_000_000},
+        ]
+        mock_stats = {
+            "by_id": {
+                "1002": {"player_id": 1002, "name": "Top Scorer", "overall": {"total_goals": 180}},
+            },
+            "by_name": {},
+        }
+
+        # 1) Single-model unconfirmed response must NOT mutate CSV
+        mock_consensus.return_value = {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "missing_added": ["Top Scorer"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "Unavailable",
+        }
+        verify_puzzle(
+            10,
+            fix=True,
+            dry_run=False,
+            catalog=mock_catalog,
+            csv_path=csv_path,
+            career_stats_lookup=mock_stats,
+            review_queue_path=queue_path,
+            audit_fn=lambda *_args: [],
+        )
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_bytes)
+
+        # 2) 2-model consensus with new Tier 1 error restores exact CSV bytes AND routes review candidates
+        mock_consensus.return_value = {
+            "status": "success",
+            "consensus": True,
+            "missing_added": ["Top Scorer", "Untracked Legend"],
+            "primary_model": "gemini-3.8-flash",
+            "secondary_model": "gemini-3.6-flash",
+        }
+        audit_calls = []
+
+        def _fail_after_write(_gid, _pnum, _cp):
+            audit_calls.append(1)
+            return [] if len(audit_calls) == 1 else ["Tier 1 mismatch after write"]
+
+        webhook_payloads = []
+        with patch(
+            "scripts.verify_daily_puzzles.send_webhook_report",
+            side_effect=lambda **kw: webhook_payloads.append(kw) or True,
+        ):
+            verify_puzzle(
+                10,
+                fix=True,
+                dry_run=False,
+                catalog=mock_catalog,
+                csv_path=csv_path,
+                career_stats_lookup=mock_stats,
+                report_sheet=True,
+                review_queue_path=queue_path,
+                audit_fn=_fail_after_write,
+            )
+
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), original_bytes)
+        with open(queue_path, encoding="utf-8") as f:
+            queued = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual(len(queued), 1)
+        self.assertEqual(queued[0]["correct"], "Untracked Legend")
+        self.assertEqual(queued[0]["category"], "cutoff_review")
+        self.assertEqual(len(webhook_payloads), 1)
+        self.assertEqual(webhook_payloads[0]["flagged_reviews"][0]["correct"], "Untracked Legend")
 
 
 if __name__ == "__main__":
