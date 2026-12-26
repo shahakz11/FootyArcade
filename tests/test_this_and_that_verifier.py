@@ -305,8 +305,8 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(res.get("qualifying_players"), ["Joe Cole"])
 
     def test_update_puzzle_in_csv_appends_under_9(self):
-        """Test that --fix appends missing players up to the category cap (trophy_club=10, club_league=9)."""
-        initial_answers = [f"Player {i}" for i in range(1, 9)]  # 8 players
+        """Test that --fix appends missing players up to the category cap (trophy_club=11, club_league=9)."""
+        initial_answers = [f"Player {i}" for i in range(1, 10)]  # 9 players
         csv_rows = [
             {
                 "game_day": "1",
@@ -322,7 +322,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         ]
         csv_path = self._create_temp_csv(csv_rows)
 
-        # 3 missing candidates, only 2 slots remaining for trophy_club (10 - 8 = 2)
+        # 3 missing candidates, only 2 slots remaining for trophy_club (11 - 9 = 2)
         missing_candidates = ["Joe Cole", "Michael Carrick", "Javier Mascherano"]
         updated, added = update_puzzle_in_csv(
             1, missing_candidates, csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
@@ -334,16 +334,16 @@ class TestThisAndThatVerifier(unittest.TestCase):
         # Read back CSV
         with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        self.assertEqual(rows[0]["total_answers"], "10")
+        self.assertEqual(rows[0]["total_answers"], "11")
         final_names = json.loads(rows[0]["answer_names"])
-        self.assertEqual(len(final_names), 10)
+        self.assertEqual(len(final_names), 11)
         self.assertIn("Joe Cole", final_names)
         self.assertIn("Michael Carrick", final_names)
         self.assertNotIn("Javier Mascherano", final_names)
 
         # Check detail structure
         details = json.loads(rows[0]["answer_details"])
-        self.assertEqual(len(details), 10)
+        self.assertEqual(len(details), 11)
         jc_detail = next(d for d in details if d["name"] == "Joe Cole")
         self.assertEqual(jc_detail["nationality"], "England")
         self.assertEqual(jc_detail["position"], "Midfield")
@@ -352,7 +352,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
 
     def test_update_puzzle_in_csv_skips_when_pool_full(self):
         """Test that update_puzzle_in_csv does nothing when pool is at its category cap."""
-        initial_10 = [f"Player {i}" for i in range(1, 11)]  # 10 players (trophy_club cap)
+        initial_11 = [f"Player {i}" for i in range(1, 12)]  # 11 players (trophy_club cap)
         initial_9 = [f"Player {i}" for i in range(1, 10)]  # 9 players (club_league cap)
         csv_rows = [
             {
@@ -362,9 +362,9 @@ class TestThisAndThatVerifier(unittest.TestCase):
                 "statement_b": "B",
                 "statement_a_es": "A_es",
                 "statement_b_es": "B_es",
-                "total_answers": "10",
-                "answer_names": json.dumps(initial_10),
-                "answer_details": json.dumps([{"name": p} for p in initial_10]),
+                "total_answers": "11",
+                "answer_names": json.dumps(initial_11),
+                "answer_details": json.dumps([{"name": p} for p in initial_11]),
             },
             {
                 "game_day": "2",
