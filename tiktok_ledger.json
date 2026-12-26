@@ -378,5 +378,18 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-26_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-26",
+    "lang": "en",
+    "posted_at": "2026-12-26T20:41:56.949077+00:00",
+    "publish_id": "v_inbox_file~v2.7723715307461953557",
+    "target_name": "Manchester City & Germany",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }

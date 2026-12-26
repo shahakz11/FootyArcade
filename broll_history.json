@@ -101,10 +101,11 @@
       "clip_hd_fans_cheering.mp4",
       "clip_procedural_tactical_turf_drift.mp4",
       "clip_hd_goal_scored.mp4",
-      "clip_hd_passing_drill.mp4"
+      "clip_hd_passing_drill.mp4",
+      "clip_procedural_corner_beam_sweep.mp4"
     ],
-    "last_selected": "clip_hd_passing_drill.mp4",
-    "last_selected_at": "2026-12-26T18:52:13.324944+00:00"
+    "last_selected": "clip_procedural_corner_beam_sweep.mp4",
+    "last_selected_at": "2026-12-26T20:41:25.234564+00:00"
   },
   "clip_hd_goalkeeper.mp4": {
     "use_count": 1,
@@ -235,6 +236,17 @@
       {
         "date": "2026-12-26T18:52:13.324944+00:00",
         "game": "played_with"
+      }
+    ]
+  },
+  "clip_procedural_corner_beam_sweep.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-26T20:41:25.234564+00:00",
+    "last_game": "passport_fc",
+    "history": [
+      {
+        "date": "2026-12-26T20:41:25.234564+00:00",
+        "game": "passport_fc"
       }
     ]
   }
