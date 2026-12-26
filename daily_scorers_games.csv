@@ -1535,7 +1535,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 154,UEFA Europa League 2013/14,Kévin Gameiro,Sevilla,5,12,France,27389
 154,UEFA Europa League 2013/14,Alexander Meier,Eintracht Frankfurt,4,4,Germany,1565
 154,UEFA Europa League 2013/14,Sergio Floccari,Lazio,4,6,Italy,30638
-154,UEFA Europa League 2013/14,Yevgen Konoplyanka,Dnipro Dnipropetrovsk (-2020),4,7,Ukraine,58949
+154,UEFA Europa League 2013/14,Yevgen Konoplyanka,Dnipro,4,7,Ukraine,58949
 154,UEFA Europa League 2013/14,Andriy Yarmolenko,Dynamo Kyiv,4,7,Ukraine,69015
 154,UEFA Europa League 2013/14,Lima,Benfica,4,8,Brazil,54470
 154,UEFA Europa League 2013/14,Carlos Bacca,Sevilla,4,13,Colombia,119235
@@ -2099,16 +2099,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 210,Delfino Pescara 1936 (2012–2026),Rey Manaj,Pescara,2,12,Albania,308278
 210,Delfino Pescara 1936 (2012–2026),Alberto Cerri,Pescara,2,13,Italy,197751
 210,Delfino Pescara 1936 (2012–2026),Romulo Togni,Pescara,2,17,Brazil,103004
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Seleznyov,Dnipro Dnipropetrovsk (-2020),46,114,Ukraine,59908
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Nikola Kalinic,Dnipro Dnipropetrovsk (-2020),34,91,Croatia,36371
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Matheus,Dnipro Dnipropetrovsk (-2020),33,113,Brazil,35245
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Roman Zozulya,Dnipro Dnipropetrovsk (-2020),25,93,Ukraine,70767
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Konoplyanka,Dnipro Dnipropetrovsk (-2020),23,97,Ukraine,58949
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Ruslan Rotan,Dnipro Dnipropetrovsk (-2020),18,139,Ukraine,24049
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Giuliano,Dnipro Dnipropetrovsk (-2020),16,64,Brazil,54375
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Shakhov,Dnipro Dnipropetrovsk (-2020),11,47,Ukraine,58970
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Bruno Gama,Dnipro Dnipropetrovsk (-2020),10,82,Portugal,15568
-211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Artem Fedetskyi,Dnipro Dnipropetrovsk (-2020),7,100,Ukraine,58000
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Seleznyov,Dnipro,46,114,Ukraine,59908
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Nikola Kalinic,Dnipro,34,91,Croatia,36371
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Matheus,Dnipro,33,113,Brazil,35245
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Roman Zozulya,Dnipro,25,93,Ukraine,70767
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Konoplyanka,Dnipro,23,97,Ukraine,58949
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Ruslan Rotan,Dnipro,18,139,Ukraine,24049
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Giuliano,Dnipro,16,64,Brazil,54375
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Shakhov,Dnipro,11,47,Ukraine,58970
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Bruno Gama,Dnipro,10,82,Portugal,15568
+211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Artem Fedetskyi,Dnipro,7,100,Ukraine,58000
 212,Beşiktaş Jimnastik Kulübü (2012–2026),Cenk Tosun,Beşiktaş Jimnastik Kulübü,76,193,Turkey,45671
 212,Beşiktaş Jimnastik Kulübü (2012–2026),Vincent Aboubakar,Beşiktaş Jimnastik Kulübü,51,100,Cameroon,147487
 212,Beşiktaş Jimnastik Kulübü (2012–2026),Talisca,Beşiktaş Jimnastik Kulübü,34,72,Brazil,258626
