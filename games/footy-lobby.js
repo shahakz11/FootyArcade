@@ -439,22 +439,23 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-275QDI3U.js',
-    'chunk-3DHV7E3U.js',
     'chunk-D5AEM6ST.js',
+    'chunk-EZWSMAZ7.js',
     'chunk-HHMCCGHL.js',
-    'chunk-LB3UJJKX.js',
+    'chunk-J42PPENL.js',
+    'chunk-JYTVWYJK.js',
+    'chunk-KKZZGEIT.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-QNPURRNW.js',
-    'chunk-R5JWGGAW.js',
+    'chunk-STVT3JHK.js',
     'chunk-WBZD5W2V.js',
-    'modal-CAIDL6PU.js',
-    'onboarding-5SJ2EKQK.js',
-    'settings-CW6V6IAU.js',
-    'share-EDHGOQG2.js',
-    'stats-T3LGOIE6.js',
-    'var-VEO7WDQT.js',
+    'daily-scorecard-share-P2M3OHNY.js',
+    'modal-ZGGKH3BY.js',
+    'onboarding-ORNSPTVL.js',
+    'settings-I2BB6C6S.js',
+    'share-LFA5RWWH.js',
+    'stats-J6XYLL6D.js',
+    'var-T4O5IDRT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1440,10 +1441,9 @@
         : '';
 
     const badgeDefaultText = tr('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf', null, lang);
-    const badgeChipAria = badgeDefaultText;
     const badgeTrophySvg =
       '<svg class="fa-badges-chip-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/></svg>';
-    const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" data-entry-source="lobby_badges_chip" aria-label="${badgeChipAria}">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
+    const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" data-entry-source="lobby_badges_chip">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
 
     const hydrateBadgesChip = () => {
       const chip =

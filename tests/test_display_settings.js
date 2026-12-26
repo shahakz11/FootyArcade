@@ -215,7 +215,7 @@ function createHarness(pathname, opts = {}) {
   if (!opts.omitThemeColorMeta) {
     const themeColorMeta = createEl('meta');
     themeColorMeta.setAttribute('name', 'theme-color');
-    themeColorMeta.setAttribute('content', '#0e0e0e');
+    themeColorMeta.setAttribute('content', '#0f172a');
     head.appendChild(themeColorMeta);
   }
   const body = createEl('body', 'body');
@@ -715,13 +715,13 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Light/Dark 
     '#f8fafc'
   );
 
-  // Saved dark mode -> #0e0e0e before first paint
+  // Saved dark mode -> #0f172a before first paint
   const darkHarness = createHarness('/games/top_transfers.html', {
     initialPrefs: JSON.stringify({ theme: 'dark', contrast: 'default' }),
   });
   assert.strictEqual(
     darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#0e0e0e'
+    '#0f172a'
   );
 
   // Creates <meta name="theme-color"> if not yet parsed in <head>
@@ -734,14 +734,14 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Light/Dark 
     '#f8fafc'
   );
 
-  // Live toggle in Display Settings updates #f8fafc -> #0e0e0e -> #f8fafc
+  // Live toggle in Display Settings updates #f8fafc -> #0f172a -> #f8fafc
   lightHarness.fireDOMContentLoaded();
   lightHarness.document.getElementById('fa-settings-btn').click();
   const darkSwitch = lightHarness.document.getElementById('fa-toggle-dark-theme');
   darkSwitch.click();
   assert.strictEqual(
     lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#0e0e0e'
+    '#0f172a'
   );
   darkSwitch.click();
   assert.strictEqual(

@@ -308,6 +308,88 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                 f"Expected missing __faPwaBuffer error, got: {errors}",
             )
 
+    def test_dark_theme_color_token_parity(self) -> None:
+        """Dark theme-color values match --fa-bg-rgb from :root[data-theme='dark'] across runtime, offline, and staged HTML."""
+        tokens_css = (REPO_ROOT / "src" / "footy-ui" / "css" / "tokens-and-base.css").read_text(
+            encoding="utf-8"
+        )
+        dark_block_match = re.search(
+            r":root\[data-theme=['\"]dark['\"]\]\s*\{([^}]*)\}",
+            tokens_css,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            dark_block_match,
+            "Could not locate :root[data-theme='dark'] block in src/footy-ui/css/tokens-and-base.css",
+        )
+        rgb_match = re.search(
+            r"--fa-bg-rgb\s*:\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*;",
+            dark_block_match.group(1),
+        )
+        self.assertIsNotNone(
+            rgb_match,
+            "Could not locate --fa-bg-rgb inside :root[data-theme='dark'] in src/footy-ui/css/tokens-and-base.css",
+        )
+        channels = tuple(int(v) for v in rgb_match.groups())
+        for ch in channels:
+            self.assertTrue(0 <= ch <= 255, f"Invalid RGB channel in --fa-bg-rgb: {ch}")
+        expected_dark_hex = f"#{channels[0]:02x}{channels[1]:02x}{channels[2]:02x}"
+
+        dark_ternary_re = re.compile(
+            r"""===?\s*['"]dark['"]\s*\?\s*['"](#[0-9a-fA-F]{6})['"]\s*:\s*['"]#f8fafc['"]"""
+        )
+
+        source_targets = [
+            "games/footy-consent-init.js",
+            "src/footy-ui/js/core.js",
+            "templates/offline/offline.html",
+            "offline.html",
+            "es/offline.html",
+        ]
+        for rel_path in source_targets:
+            with self.subTest(target=rel_path):
+                content = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                self.assertNotIn(
+                    "#0e0e0e",
+                    content.lower(),
+                    f"Legacy #0e0e0e dark theme-color found in {rel_path}",
+                )
+                match = dark_ternary_re.search(content)
+                self.assertIsNotNone(
+                    match,
+                    f"Could not locate dark theme-color ternary expression in {rel_path}",
+                )
+                self.assertEqual(
+                    match.group(1).lower(),
+                    expected_dark_hex,
+                    f"{rel_path} dark theme-color {match.group(1)!r} != --fa-bg-rgb {expected_dark_hex!r}",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            staged_html_files = sorted(dist_dir.rglob("*.html"))
+            self.assertGreater(len(staged_html_files), 0, "No staged HTML files found in dist/")
+
+            for html_path in staged_html_files:
+                rel_html = html_path.relative_to(dist_dir).as_posix()
+                html_text = html_path.read_text(encoding="utf-8", errors="ignore")
+                self.assertNotIn(
+                    "#0e0e0e",
+                    html_text.lower(),
+                    f"Legacy #0e0e0e found in staged HTML page {rel_html}",
+                )
+                match = dark_ternary_re.search(html_text)
+                self.assertIsNotNone(
+                    match,
+                    f"Staged HTML page {rel_html} is missing inline dark theme-color script",
+                )
+                self.assertEqual(
+                    match.group(1).lower(),
+                    expected_dark_hex,
+                    f"Staged {rel_html} dark theme-color {match.group(1)!r} != --fa-bg-rgb {expected_dark_hex!r}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

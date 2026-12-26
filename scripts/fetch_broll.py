@@ -7,14 +7,12 @@ B-roll clips (>=720x1280 H.264) into assets/broll/ for automatic video generatio
 
 import argparse
 import glob
-import json
 import os
-import shutil
+import shutil  # noqa: F401
 import subprocess
 import sys
 import urllib.error
 import urllib.parse
-import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -32,6 +30,10 @@ from scripts.broll_manager import (  # noqa: E402
     is_off_brand_broll_clip,
     is_off_brand_broll_text,
     validate_broll_dimensions,
+)
+from scripts.media_ingest_utils import (  # noqa: E402
+    download_http_stream,
+    fetch_json,
 )
 from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
 
@@ -232,22 +234,23 @@ def select_pixabay_video_stream(
 
 def _download_http_stream(url, dest_path, headers=None, timeout=60):
     """Downloads a direct video URL to dest_path using stdlib urllib."""
-    req_headers = {"User-Agent": DEFAULT_HTTP_USER_AGENT}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest_path, "wb") as out_f:
-        shutil.copyfileobj(resp, out_f)
+    download_http_stream(
+        url,
+        dest_path,
+        headers=headers,
+        timeout=timeout,
+        user_agent=DEFAULT_HTTP_USER_AGENT,
+    )
 
 
 def _fetch_json(url, headers=None, timeout=20):
     """Fetches and parses a JSON payload from url using stdlib urllib."""
-    req_headers = {"User-Agent": DEFAULT_HTTP_USER_AGENT}
-    if headers:
-        req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return fetch_json(
+        url,
+        headers=headers,
+        timeout=timeout,
+        user_agent=DEFAULT_HTTP_USER_AGENT,
+    )
 
 
 def _fetch_stock_broll(

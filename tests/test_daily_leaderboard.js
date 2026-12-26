@@ -5716,6 +5716,164 @@ async function run() {
     );
   });
 
+  await test('Client: modal chrome synchronizes .hidden class, native hidden attribute, and lazy CSS rules', async () => {
+    const lbCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'leaderboard.css'),
+      'utf8'
+    );
+    assert.ok(
+      /\.fa-lb-modal-panel\s+\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/.test(lbCss),
+      'leaderboard.css must declare .fa-lb-modal-panel [hidden] { display: none !important; }'
+    );
+    assert.ok(
+      /\.fa-lb-modal-toolbar\.hidden\s*\{\s*display:\s*none;\s*\}/.test(lbCss),
+      'leaderboard.css must declare .fa-lb-modal-toolbar.hidden { display: none; }'
+    );
+    assert.ok(
+      /\.fa-lb-nick-form\.hidden\s*\{\s*display:\s*none;\s*\}/.test(lbCss),
+      'leaderboard.css must declare .fa-lb-nick-form.hidden { display: none; }'
+    );
+
+    const { ctx, localStorage } = createMiniDom('en');
+    localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+    localStorage.setItem(
+      'fa_private_leagues_v1',
+      JSON.stringify([
+        { code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-01-01T00:00:00Z' },
+      ])
+    );
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const doc = ctx.document;
+    const toolbarEl = doc.createElement('div');
+    toolbarEl.id = 'fa-lb-modal-toolbar';
+    const inviteBarEl = doc.createElement('div');
+    inviteBarEl.id = 'fa-lb-invite-bar';
+    const nickFormEl = doc.createElement('form');
+    nickFormEl.id = 'fa-lb-nickname-form';
+    const footerEl = doc.createElement('div');
+    footerEl.id = 'fa-lb-modal-footer';
+    const bodyEl = doc.createElement('div');
+    bodyEl.id = 'fa-lb-modal-body';
+    for (const child of [toolbarEl, inviteBarEl, nickFormEl, bodyEl, footerEl]) {
+      doc.body.appendChild(child);
+    }
+
+    const mockFetch = async (url) => {
+      const isPrivate = String(url).includes('leagueCode=K7P9M2');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          period: 'daily',
+          maxGames: 12,
+          totalPlayers: 2,
+          league: isPrivate ? { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 2 } : null,
+          entries: [
+            { rank: 1, nickname: 'GoalPoacher', gamesCompleted: 10, totalPoints: 900, isMe: true },
+          ],
+          me: { rank: 1, nickname: 'GoalPoacher', gamesCompleted: 10, totalPoints: 900 },
+        }),
+      };
+    };
+
+    const assertSyncedHidden = (el, expected, label) => {
+      assert.strictEqual(el.classList.contains('hidden'), expected, `${label}: .hidden mismatch`);
+      assert.strictEqual(Boolean(el.hidden), expected, `${label}: .hidden prop mismatch`);
+      assert.strictEqual(el.hasAttribute('hidden'), expected, `${label}: hidden attr mismatch`);
+    };
+
+    // 1. Global standings
+    const createdModal = ui.openDailyLeaderboardModal({
+      scope: 'global',
+      lang: 'en',
+      fetchImpl: mockFetch,
+    });
+    assert.ok(
+      createdModal.innerHTML.includes(
+        'id="fa-lb-invite-bar" class="fa-lb-invite-bar hidden" hidden'
+      ),
+      '_ensureFullModalEl must set native hidden attribute on #fa-lb-invite-bar'
+    );
+    assert.ok(
+      createdModal.innerHTML.includes(
+        'id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden" hidden'
+      ),
+      '_ensureFullModalEl must set native hidden attribute on #fa-lb-modal-footer'
+    );
+    await new Promise((r) => setTimeout(r, 15));
+    assertSyncedHidden(toolbarEl, false, 'global toolbar');
+    assertSyncedHidden(inviteBarEl, true, 'global inviteBar');
+    assertSyncedHidden(nickFormEl, false, 'global nickForm');
+    assertSyncedHidden(footerEl, false, 'global footer');
+
+    // 2. Manage view
+    ui.openDailyLeaderboardModal({ view: 'manage', lang: 'en', fetchImpl: mockFetch });
+    assertSyncedHidden(toolbarEl, true, 'manage toolbar');
+    assertSyncedHidden(inviteBarEl, true, 'manage inviteBar');
+    assertSyncedHidden(nickFormEl, true, 'manage nickForm');
+    assertSyncedHidden(footerEl, true, 'manage footer');
+
+    // 3. Private standings view
+    ui.openDailyLeaderboardModal({ scope: 'K7P9M2', lang: 'en', fetchImpl: mockFetch });
+    await new Promise((r) => setTimeout(r, 15));
+    assertSyncedHidden(toolbarEl, false, 'private toolbar');
+    assertSyncedHidden(inviteBarEl, false, 'private inviteBar');
+    assertSyncedHidden(nickFormEl, true, 'private nickForm');
+    assertSyncedHidden(footerEl, false, 'private footer');
+
+    // 4. Deep-link join view
+    ui.openDailyLeaderboardModal({ view: 'deep-link-join', lang: 'en', fetchImpl: mockFetch });
+    assertSyncedHidden(toolbarEl, true, 'deep-link toolbar');
+    assertSyncedHidden(inviteBarEl, true, 'deep-link inviteBar');
+    assertSyncedHidden(nickFormEl, true, 'deep-link nickForm');
+    assertSyncedHidden(footerEl, true, 'deep-link footer');
+  });
+
+  await test('WCAG 2.2 SC 2.5.3: .fa-lb-share-bar buttons do not set mismatched aria-label attributes (EN/ES)', () => {
+    const lbSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      'utf8'
+    );
+    const fnMatch = lbSrc.match(/function _renderShareControlsHtml\([\s\S]*?\n\}/);
+    assert.ok(fnMatch, 'Expected _renderShareControlsHtml in src/footy-ui/js/leaderboard.js');
+    const fnBody = fnMatch[0];
+
+    const shareTextBtn = fnBody.match(/<button[^>]*data-lb-action="share-text"[^>]*>/);
+    const shareWaBtn = fnBody.match(/<button[^>]*data-lb-action="share-wa"[^>]*>/);
+    const sharePngBtn = fnBody.match(/<button[^>]*data-lb-action="share-png"[^>]*>/);
+    const inviteBtn = fnBody.match(/<button[^>]*data-lb-action="invite-friends"[^>]*>/);
+
+    assert.ok(shareTextBtn, 'Expected share-text button in _renderShareControlsHtml');
+    assert.ok(shareWaBtn, 'Expected share-wa button in _renderShareControlsHtml');
+    assert.ok(sharePngBtn, 'Expected share-png button in _renderShareControlsHtml');
+    assert.ok(inviteBtn, 'Expected invite-friends button in _renderShareControlsHtml');
+
+    assert.ok(
+      !/\baria-label\s*=/.test(shareTextBtn[0]),
+      'share-text button (.fa-lb-share-btn--accent) must derive accessible name from visible text without mismatched aria-label'
+    );
+    assert.ok(
+      !/\baria-label\s*=/.test(inviteBtn[0]),
+      'invite-friends button (.fa-lb-share-btn--invite) must derive accessible name from visible text without mismatched aria-label'
+    );
+    assert.ok(
+      !/\baria-label\s*=/.test(sharePngBtn[0]),
+      'share-png button must not set static aria-label so idle and Creating.../Creando... states always match visible text'
+    );
+    assert.ok(
+      /\baria-describedby\s*=/.test(sharePngBtn[0]) && fnBody.includes('class="fa-sr-only"'),
+      'share-png button must attach supplementary context via aria-describedby to a surface-scoped .fa-sr-only element'
+    );
+    assert.ok(
+      fnBody.includes("'WhatsApp: Share your rank'") &&
+        fnBody.includes("'WhatsApp: Compartir tu puesto'"),
+      'WhatsApp share button aria-label must start with exact visible label "WhatsApp" in EN and ES'
+    );
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 

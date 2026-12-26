@@ -476,6 +476,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # Daily pack lazy chunk parity: games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS must stay
         # synced with the core offline lazy chunks and transitive non-precached static deps.
         expected_core_prefixes = (
+            "daily-scorecard-share",
             "modal",
             "onboarding",
             "settings",
@@ -1426,8 +1427,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            166,
-            f"Expected 166 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            188,
+            f"Expected 188 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
