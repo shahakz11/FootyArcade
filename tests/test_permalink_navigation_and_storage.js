@@ -840,6 +840,109 @@ async function run() {
     );
   });
 
+  await test('buildBackInTimeLinks treats same-day _p{today}.html as live in EN and ES while preserving archive behavior on past _p{N}.html and _d{N}.html', () => {
+    const probeEnv = createSandbox({ pathname: '/games/top_transfers.html' });
+    const liveTodayNum = probeEnv.sandbox.FootyUI.getGamePuzzleNum('top_transfers');
+    assert.ok(liveTodayNum > 10, `Expected liveTodayNum > 10, got ${liveTodayNum}`);
+
+    // 1. EN & ES same-day permalinks with window.IS_BACK_IN_TIME = false
+    for (const [pathname, expectedPrefix] of [
+      [`/games/top_transfers_p${liveTodayNum}.html`, 'Puzzle #'],
+      [`/es/games/top_transfers_p${liveTodayNum}.html`, 'Puzzle #'],
+    ]) {
+      const env = createSandbox({ pathname });
+      env.sandbox.IS_BACK_IN_TIME = false;
+      env.sandbox.DAY_OFFSET = 0;
+      const links = env.sandbox.FootyUI.buildBackInTimeLinks(
+        'top_transfers',
+        7,
+        null,
+        liveTodayNum
+      );
+      assert.strictEqual(links.length, 7, `${pathname}: must emit 7 archive pills`);
+      assert.strictEqual(
+        links.some((l) => l.isToday),
+        false,
+        `${pathname}: must omit redundant Today pill`
+      );
+      assert.deepStrictEqual(
+        Array.from(links, (l) => l.daysAgo),
+        [1, 2, 3, 4, 5, 6, 7],
+        `${pathname}: daysAgo must be 1..7`
+      );
+      assert.deepStrictEqual(
+        Array.from(links, (l) => l.puzzleNum),
+        [1, 2, 3, 4, 5, 6, 7].map((d) => liveTodayNum - d),
+        `${pathname}: puzzleNum must be today-1..today-7`
+      );
+      assert.ok(links[0].label.startsWith(expectedPrefix));
+      assert.strictEqual(links[0].href, `top_transfers_p${liveTodayNum - 1}.html`);
+      assert.strictEqual(links[6].href, `top_transfers_p${liveTodayNum - 7}.html`);
+    }
+
+    // 2. Cold load without window.IS_BACK_IN_TIME resolves same-day _p{today}.html as live via resolveIsBackInTime
+    for (const pathname of [
+      `/games/top_transfers_p${liveTodayNum}.html`,
+      `/es/games/top_transfers_p${liveTodayNum}.html`,
+    ]) {
+      const env = createSandbox({ pathname });
+      delete env.sandbox.IS_BACK_IN_TIME;
+      const links = env.sandbox.FootyUI.buildBackInTimeLinks(
+        'top_transfers',
+        7,
+        null,
+        liveTodayNum
+      );
+      assert.strictEqual(links.length, 7, `Cold load ${pathname}: must emit 7 archive pills`);
+      assert.strictEqual(
+        links.some((l) => l.isToday),
+        false,
+        `Cold load ${pathname}: must omit redundant Today pill`
+      );
+      assert.deepStrictEqual(
+        Array.from(links, (l) => l.daysAgo),
+        [1, 2, 3, 4, 5, 6, 7]
+      );
+    }
+
+    // 3. Past _p{old}.html without window.IS_BACK_IN_TIME still behaves as archive and includes Today link
+    const oldNum = liveTodayNum - 2;
+    for (const [pathname, expectedTodayLabel] of [
+      [`/games/top_transfers_p${oldNum}.html`, "Today's Puzzle"],
+      [`/es/games/top_transfers_p${oldNum}.html`, 'Puzzle de Hoy'],
+    ]) {
+      const env = createSandbox({ pathname });
+      delete env.sandbox.IS_BACK_IN_TIME;
+      const links = env.sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, oldNum);
+      assert.strictEqual(links[0].isToday, true, `${pathname}: must prepend Today pill`);
+      assert.strictEqual(links[0].label, expectedTodayLabel);
+      assert.strictEqual(links[0].href, 'top_transfers.html');
+      assert.strictEqual(
+        links.some((l) => l.puzzleNum === oldNum),
+        false,
+        `${pathname}: must omit active archive puzzle #${oldNum}`
+      );
+    }
+
+    // 4. Rolling _d{N}.html routes always classify as archives and keep the Today link
+    for (const [pathname, expectedTodayLabel] of [
+      ['/games/top_transfers_d1.html', "Today's Puzzle"],
+      ['/es/games/top_transfers_d1.html', 'Puzzle de Hoy'],
+    ]) {
+      const env = createSandbox({ pathname });
+      env.sandbox.IS_BACK_IN_TIME = false;
+      const links = env.sandbox.FootyUI.buildBackInTimeLinks(
+        'top_transfers',
+        7,
+        null,
+        liveTodayNum - 1
+      );
+      assert.strictEqual(links[0].isToday, true, `${pathname}: _d1 must always prepend Today pill`);
+      assert.strictEqual(links[0].label, expectedTodayLabel);
+      assert.strictEqual(links[0].href, 'top_transfers.html');
+    }
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

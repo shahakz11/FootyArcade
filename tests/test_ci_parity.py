@@ -1653,7 +1653,9 @@ class TestCiParity(unittest.TestCase):
         for test_file, cls_name in deploy_targets:
             deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
 
-        allowed_dual_gate_overlap: frozenset[str] = frozenset()
+        allowed_dual_gate_overlap: frozenset[str] = frozenset(
+            {"tests/test_pwa_manifest_and_metadata.py"}
+        )
         overlap: list[str] = []
         for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
             if rel_path in allowed_dual_gate_overlap:
@@ -1710,6 +1712,7 @@ class TestCiParity(unittest.TestCase):
         }
         for rel_path in (
             "tests/test_offline_pages_parity.py",
+            "tests/test_pwa_manifest_and_metadata.py",
             "tests/test_pwa_manifests.py",
         ):
             self.assertIn(

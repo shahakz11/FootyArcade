@@ -33,6 +33,7 @@ function createInstrumentedSheet(name, initialRows = [], { onSetValue = null } =
   const stats = {
     getDataRangeCalls: 0,
     rangeReads: [],
+    rangeWrites: [],
     bulkTabMetadataLoads: 0,
     totalCellsRead: 0,
     col8RowsRead: [],
@@ -80,6 +81,7 @@ function createInstrumentedSheet(name, initialRows = [], { onSetValue = null } =
         return out;
       },
       setValue(val) {
+        stats.rangeWrites.push({ startRow, startCol, numRows: 1, numCols: 1, method: 'setValue' });
         if (typeof onSetValue === 'function') {
           onSetValue({ sheetName: name, row: startRow, col: startCol, value: val });
         }
@@ -89,6 +91,13 @@ function createInstrumentedSheet(name, initialRows = [], { onSetValue = null } =
         return this;
       },
       setValues(values) {
+        stats.rangeWrites.push({
+          startRow,
+          startCol,
+          numRows: values.length,
+          numCols: values[0] ? values[0].length : 0,
+          method: 'setValues',
+        });
         for (let r = 0; r < values.length; r++) {
           const targetRowIdx = startRow - 1 + r;
           while (rows.length <= targetRowIdx) rows.push([]);
@@ -209,6 +218,7 @@ function loadSandbox({
   remainingQuota = 500,
   dateNow = () => Date.parse('2026-12-22T09:00:00.000Z'),
   flushHandler = null,
+  sleepHandler = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const sentEmails = [];
@@ -250,7 +260,9 @@ function loadSandbox({
       log: (msg) => logs.push(String(msg)),
     },
     Utilities: {
-      sleep: () => {},
+      sleep: (ms) => {
+        if (typeof sleepHandler === 'function') sleepHandler(ms);
+      },
       formatDate: (d, tz, fmt) => {
         const iso = new Date(d.getTime()).toISOString().slice(0, 10);
         return fmt === 'yyyy-MM-dd' ? iso : iso;
@@ -548,7 +560,11 @@ function runTests() {
       enSheet._stats.attributionColsRead + esSheet._stats.attributionColsRead;
 
     assert.strictEqual(totalGetDataRange, 0, 'Zero getDataRange().getValues() calls allowed');
-    assert.strictEqual(totalBulkLoads, 2, 'Exactly 2 bulk tab metadata loads (1 EN + 1 ES)');
+    assert.strictEqual(
+      totalBulkLoads,
+      10,
+      'Exactly 10 lock-scoped bulk tab metadata loads (1 EN + 1 ES per stage across 5 stages, 0 intra-lock duplicates)'
+    );
     assert.strictEqual(totalAttributionReads, 0, 'Zero attribution column reads allowed');
 
     // Column H (Email Body) must ONLY have been read for the 2 chosen non-suppressed READY rows!
@@ -564,7 +580,7 @@ function runTests() {
     );
     assert.strictEqual(sentEmails.length, 3);
     console.log(
-      '  ✓ runDailyOutreachPipeline executes all 5 stages with 2 bulk metadata loads, 0 getDataRange calls, 0 attribution reads, and lazy READY-only body reads'
+      '  ✓ runDailyOutreachPipeline executes all 5 stages with lock-scoped snapshots (2 loads/stage), 0 getDataRange calls, 0 attribution reads, and lazy READY-only body reads'
     );
   }
 
@@ -889,7 +905,11 @@ function runTests() {
       enSheet._stats.col8RowsRead.length + esSheet._stats.col8RowsRead.length;
 
     assert.strictEqual(totalGetDataRange, 0, 'Benchmark must perform 0 getDataRange calls');
-    assert.strictEqual(totalBulkLoads, 2, 'Benchmark must perform at most 2 bulk tab loads');
+    assert.strictEqual(
+      totalBulkLoads,
+      10,
+      'Benchmark must perform exactly 10 lock-scoped bulk tab loads (2 per stage across 5 stages)'
+    );
     assert.strictEqual(totalAttributionReads, 0, 'Benchmark must perform 0 attribution reads');
     assert.strictEqual(
       totalBodyRowsRead,
@@ -897,12 +917,479 @@ function runTests() {
       'Benchmark must read Email Body only for the 6 dispatched READY rows'
     );
     assert.ok(
-      reductionPct >= 80,
-      `Expected >= 80% cell-transfer reduction, got ${reductionPct.toFixed(2)}%`
+      reductionPct >= 55,
+      `Expected >= 55% cell-transfer reduction with lock-scoped snapshots, got ${reductionPct.toFixed(2)}%`
     );
 
     console.log(
-      `  ✓ 2,000-row x 18-col bilingual benchmark: ${actualCells.toLocaleString()} cells read vs ${baselineCells.toLocaleString()} baseline (${reductionPct.toFixed(1)}% reduction, ${totalBulkLoads} bulk tab loads, ${totalBodyRowsRead} lazy Email Body rows read, ${elapsedMs}ms)`
+      `  ✓ 2,000-row x 18-col bilingual benchmark: ${actualCells.toLocaleString()} cells read vs ${baselineCells.toLocaleString()} baseline (${reductionPct.toFixed(1)}% reduction, ${totalBulkLoads} lock-scoped bulk tab loads, ${totalBodyRowsRead} lazy Email Body rows read, ${elapsedMs}ms)`
+    );
+  }
+
+  // 5. Concurrent UNSUBSCRIBED edit after lock 1 release is preserved across bounce detection and batch send
+  {
+    const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({
+        status: 'SENT',
+        company: 'Reply Co',
+        email: 'reply@alpha.com',
+        sentTimestamp: '2026-12-14T09:00:00.000Z',
+        threadId: 'thr_alpha',
+        followupStage: 2,
+      }),
+      makeFullRow({
+        status: 'SENT',
+        company: 'Bounce Co',
+        email: 'bounce@beta.com',
+        sentTimestamp: '2026-12-14T09:00:00.000Z',
+        threadId: 'thr_beta',
+        followupStage: 2,
+      }),
+      makeFullRow({
+        status: 'READY',
+        company: 'Gamma Media',
+        email: 'optout@gamma.com',
+        subject: 'Gamma pitch',
+        body: 'Gamma outreach body',
+        notes: 'Initial note',
+      }),
+      makeFullRow({
+        status: 'READY',
+        company: 'Delta Media',
+        email: 'ok@delta.com',
+        subject: 'Delta pitch',
+        body: 'Delta outreach body',
+      }),
+    ]);
+    const esSheet = createInstrumentedSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let operatorEditedRow4 = false;
+    const { sandbox, sentEmails } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      scriptProperties: {
+        OUTREACH_DAILY_SEND_CAP: '10',
+        OUTREACH_BOUNCE_MIN_SAMPLE: '20',
+      },
+      dateNow: () => todayMs,
+      gmailSearchHandler: (query, start) => {
+        if (start > 0) return [];
+        if (query.includes('to:me')) {
+          return [
+            createMockThread('t_rep_alpha', [
+              createMockMessage('ops@playmaker.best', 'Hi', { to: 'reply@alpha.com' }),
+              createMockMessage('reply@alpha.com', 'Sounds great, let us talk!'),
+            ]),
+          ];
+        }
+        if (query.includes('mailer-daemon')) {
+          // Simulate manual operator edit to row 4 AFTER scanRepliesAndOptOuts released lock 1
+          // and while detectAndMarkBounces is running unlocked Gmail searches
+          if (!operatorEditedRow4) {
+            enSheet._rows[3][0] = 'UNSUBSCRIBED';
+            enSheet._rows[3][9] = 'Manual opt-out by operator';
+            operatorEditedRow4 = true;
+          }
+          return [
+            createMockThread('t_bnc_beta', [
+              createMockMessage(
+                'mailer-daemon@googlemail.com',
+                '550 5.1.1 Address not found: bounce@beta.com',
+                {
+                  headers: {
+                    'Final-Recipient': 'rfc822; bounce@beta.com',
+                    Status: '5.1.1',
+                  },
+                }
+              ),
+            ]),
+          ];
+        }
+        return [];
+      },
+    });
+
+    const res = sandbox.runDailyOutreachPipeline();
+    assert.strictEqual(res.replies.replied, 1);
+    assert.strictEqual(res.bounces.bounced, 1);
+    assert.strictEqual(res.sent, 1, 'Only ok@delta.com should be emailed');
+    assert.strictEqual(enSheet._rows[3][0], 'UNSUBSCRIBED', 'Row 4 must remain UNSUBSCRIBED');
+    assert.strictEqual(
+      enSheet._rows[3][9],
+      'Manual opt-out by operator',
+      'Row 4 manual operator note must remain intact'
+    );
+    assert.strictEqual(
+      sentEmails.filter((e) => e.recipient === 'optout@gamma.com').length,
+      0,
+      'Zero emails may be sent to optout@gamma.com'
+    );
+    assert.strictEqual(sentEmails[0].recipient, 'ok@delta.com');
+
+    // Verify no write ever touched row 4 (1-based index 4)
+    const row4Writes = enSheet._stats.rangeWrites.filter(
+      (w) => w.startRow <= 4 && w.startRow + w.numRows - 1 >= 4
+    );
+    assert.strictEqual(
+      row4Writes.length,
+      0,
+      'Row 4 must never be written by reply scan, bounce detection, or batch send'
+    );
+
+    // Also verify explicit cross-lock snapshot object is cleared on lock release
+    const snap = sandbox.createOutreachPipelineSnapshot_(
+      sandbox.SpreadsheetApp.getActiveSpreadsheet()
+    );
+    sandbox.scanRepliesAndOptOuts(todayMs, snap);
+    assert.deepStrictEqual(
+      Object.keys(snap.tabs),
+      [],
+      'scanRepliesAndOptOuts must clear pipelineSnapshot.tabs on lock release'
+    );
+    sandbox.detectAndMarkBounces(todayMs, snap);
+    assert.deepStrictEqual(
+      Object.keys(snap.tabs),
+      [],
+      'detectAndMarkBounces must clear pipelineSnapshot.tabs on lock release'
+    );
+    sandbox.sendDailyBilingualBatch(todayMs, 5, snap);
+    assert.deepStrictEqual(
+      Object.keys(snap.tabs),
+      [],
+      'sendDailyBilingualBatch must clear pipelineSnapshot.tabs on lock release'
+    );
+    console.log(
+      '  ✓ Concurrent UNSUBSCRIBED edit after lock 1 is preserved across bounce detection and batch send, and snapshots clear on lock release'
+    );
+  }
+
+  // 6. Sparse non-contiguous dirty-row writes in scanRepliesAndOptOuts and detectAndMarkBounces
+  {
+    const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({ status: 'SENT', company: 'Row2', email: 'r2@sparse.com', notes: 'n2' }),
+      makeFullRow({ status: 'READY', company: 'Row3', email: 'r3@sparse.com', notes: 'keep3' }),
+      makeFullRow({ status: 'SENT', company: 'Row4', email: 'r4@sparse.com', notes: 'keep4' }),
+      makeFullRow({ status: 'SENT', company: 'Row5', email: 'r5@sparse.com', notes: 'n5' }),
+      makeFullRow({ status: 'READY', company: 'Row6', email: 'r6@sparse.com', notes: 'keep6' }),
+    ]);
+    const esSheet = createInstrumentedSheet('Outreach - Spanish', [
+      FULL_HEADERS,
+      makeFullRow({ status: 'SENT', company: 'EsRow2', email: 's2@sparse.es', notes: 'es2' }),
+      makeFullRow({ status: 'READY', company: 'EsRow3', email: 's3@sparse.es', notes: 'eskeep3' }),
+      makeFullRow({ status: 'SENT', company: 'EsRow4', email: 's4@sparse.es', notes: 'es4' }),
+    ]);
+
+    const { sandbox } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      dateNow: () => todayMs,
+      gmailSearchHandler: (query, start) => {
+        if (start > 0) return [];
+        if (query.includes('to:me')) {
+          return [
+            createMockThread('t_sp_1', [
+              createMockMessage('ops@playmaker.best', 'Hi', { to: 'r2@sparse.com' }),
+              createMockMessage('r2@sparse.com', 'Interested!'),
+            ]),
+            createMockThread('t_sp_2', [
+              createMockMessage('ops@playmaker.best', 'Hi', { to: 'r5@sparse.com' }),
+              createMockMessage('r5@sparse.com', 'Please unsubscribe me.'),
+            ]),
+          ];
+        }
+        if (query.includes('mailer-daemon')) {
+          return [
+            createMockThread('t_sp_bnc', [
+              createMockMessage(
+                'mailer-daemon@googlemail.com',
+                '550 5.1.1 Address not found: r4@sparse.com',
+                {
+                  headers: {
+                    'Final-Recipient': 'rfc822; r4@sparse.com',
+                    Status: '5.1.1',
+                  },
+                }
+              ),
+              createMockMessage(
+                'mailer-daemon@googlemail.com',
+                '452 4.2.2 Mailbox full: s4@sparse.es',
+                {
+                  headers: {
+                    'Final-Recipient': 'rfc822; s4@sparse.es',
+                    Status: '4.2.2',
+                  },
+                }
+              ),
+            ]),
+          ];
+        }
+        return [];
+      },
+    });
+
+    const repRes = sandbox.scanRepliesAndOptOuts(todayMs);
+    assert.strictEqual(repRes.replied, 1);
+    assert.strictEqual(repRes.unsubscribed, 1);
+    // Rows 2 and 5 are non-contiguous -> 2 single-row ranges for col 1 + 2 for col 10; never touches rows 3, 4, 6
+    const replyCol1Writes = enSheet._stats.rangeWrites.filter((w) => w.startCol === 1);
+    const replyCol10Writes = enSheet._stats.rangeWrites.filter((w) => w.startCol === 10);
+    assert.deepStrictEqual(
+      replyCol1Writes.map((w) => [w.startRow, w.numRows]),
+      [
+        [2, 1],
+        [5, 1],
+      ],
+      'scanRepliesAndOptOuts must write only dirty rows 2 and 5 in col 1'
+    );
+    assert.deepStrictEqual(
+      replyCol10Writes.map((w) => [w.startRow, w.numRows]),
+      [
+        [2, 1],
+        [5, 1],
+      ],
+      'scanRepliesAndOptOuts must write only dirty rows 2 and 5 in col 10'
+    );
+
+    const enWritesBeforeBounce = enSheet._stats.rangeWrites.length;
+    const bncRes = sandbox.detectAndMarkBounces(todayMs);
+    assert.strictEqual(bncRes.bounced, 1);
+    assert.strictEqual(bncRes.softBounced, 1);
+    const enBounceWrites = enSheet._stats.rangeWrites.slice(enWritesBeforeBounce);
+    assert.deepStrictEqual(
+      enBounceWrites.map((w) => [w.startRow, w.startCol, w.numRows]),
+      [
+        [4, 1, 1],
+        [4, 10, 1],
+      ],
+      'detectAndMarkBounces must write only bounced row 4 in EN'
+    );
+    assert.deepStrictEqual(
+      esSheet._stats.rangeWrites.map((w) => [w.startRow, w.startCol, w.numRows]),
+      [[4, 10, 1]],
+      'Soft-bounce-only update must write only col 10 of row 4 in ES (0 col 1 writes)'
+    );
+    console.log(
+      '  ✓ scanRepliesAndOptOuts and detectAndMarkBounces write only sparse dirty rows and never overwrite full columns'
+    );
+  }
+
+  // 7. Pre-send live Status guard in sendDailyBilingualBatch / dispatchInitialOutreachRow_
+  {
+    const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({
+        status: 'READY',
+        company: 'First EN',
+        email: 'first@liveguard.com',
+        subject: 'Subj 1',
+        body: 'Body 1',
+      }),
+      makeFullRow({
+        status: 'READY',
+        company: 'Second EN (Edited Mid-Batch)',
+        email: 'second@liveguard.com',
+        subject: 'Subj 2',
+        body: 'Body 2',
+        notes: 'Queued note',
+      }),
+    ]);
+    const esSheet = createInstrumentedSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let sleepCount = 0;
+    const { sandbox, sentEmails, logs } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      dateNow: () => todayMs,
+      sleepHandler: () => {
+        sleepCount++;
+        if (sleepCount === 1) {
+          // Operator marks queued row 3 UNSUBSCRIBED while batch is pacing between sends
+          enSheet._rows[2][0] = 'UNSUBSCRIBED';
+          enSheet._rows[2][9] = 'Live opt-out during batch';
+        }
+      },
+    });
+
+    const batchRes = sandbox.sendDailyBilingualBatch(todayMs, 5);
+    assert.strictEqual(batchRes.sent, 1, 'Only first@liveguard.com should be sent');
+    assert.strictEqual(batchRes.skipped, 1, 'second@liveguard.com must be skipped by live guard');
+    assert.strictEqual(sentEmails.length, 1);
+    assert.strictEqual(sentEmails[0].recipient, 'first@liveguard.com');
+    assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED', 'Row 3 must keep UNSUBSCRIBED status');
+    assert.strictEqual(
+      enSheet._rows[2][9],
+      'Live opt-out during batch',
+      'Row 3 must keep operator note'
+    );
+    assert.ok(
+      logs.some((l) => l.includes('second@liveguard.com') && l.includes('UNSUBSCRIBED')),
+      'Skip must be logged with live status'
+    );
+    console.log(
+      '  ✓ Pre-send live Status guard in dispatchInitialOutreachRow_ aborts queued READY rows edited to UNSUBSCRIBED mid-batch'
+    );
+  }
+
+  // 8. Pre-send live Status guard in sendDueFollowUps
+  {
+    const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({
+        status: 'SENT',
+        company: 'FollowUp 1',
+        email: 'fu1@liveguard.com',
+        subject: 'Subj 1',
+        sentTimestamp: '2026-12-14T09:00:00.000Z',
+        threadId: 'thr_fu_1',
+        followupStage: 1,
+        nextActionDate: '2026-12-21',
+      }),
+      makeFullRow({
+        status: 'SENT',
+        company: 'FollowUp 2 (Edited Mid-Pass)',
+        email: 'fu2@liveguard.com',
+        subject: 'Subj 2',
+        sentTimestamp: '2026-12-14T09:00:00.000Z',
+        threadId: 'thr_fu_2',
+        followupStage: 1,
+        nextActionDate: '2026-12-21',
+      }),
+    ]);
+    const esSheet = createInstrumentedSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let sleepCount = 0;
+    const { sandbox, sentEmails, logs } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      threadsById: {
+        thr_fu_1: createMockThread('thr_fu_1', [
+          createMockMessage('ops@playmaker.best', 'Initial', { to: 'fu1@liveguard.com' }),
+        ]),
+        thr_fu_2: createMockThread('thr_fu_2', [
+          createMockMessage('ops@playmaker.best', 'Initial', { to: 'fu2@liveguard.com' }),
+        ]),
+      },
+      dateNow: () => todayMs,
+      sleepHandler: () => {
+        sleepCount++;
+        if (sleepCount === 1) {
+          // Operator marks queued follow-up row 3 UNSUBSCRIBED while pacing
+          enSheet._rows[2][0] = 'UNSUBSCRIBED';
+          enSheet._rows[2][9] = 'Live opt-out during follow-ups';
+        }
+      },
+    });
+
+    const fuRes = sandbox.sendDueFollowUps({ startTimeMs: todayMs, maxSends: 5 });
+    assert.strictEqual(fuRes.sent, 1, 'Only fu1@liveguard.com should receive follow-up');
+    assert.strictEqual(fuRes.skipped, 1, 'fu2@liveguard.com must be skipped by live status guard');
+    assert.strictEqual(sentEmails.length, 1);
+    assert.strictEqual(sentEmails[0].recipient, 'fu1@liveguard.com');
+    assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED', 'Row 3 must keep UNSUBSCRIBED status');
+    assert.strictEqual(
+      enSheet._rows[2][9],
+      'Live opt-out during follow-ups',
+      'Row 3 must keep operator note'
+    );
+    assert.strictEqual(enSheet._rows[2][11], 1, 'Row 3 Follow-Up Stage must remain unchanged');
+    assert.ok(
+      logs.some((l) => l.includes('fu2@liveguard.com') && l.includes('UNSUBSCRIBED')),
+      'Follow-up skip must be logged with live status'
+    );
+    console.log(
+      '  ✓ Pre-send live Status guard in sendDueFollowUps aborts queued SENT rows edited to UNSUBSCRIBED mid-pass'
+    );
+  }
+
+  // 9. runDailyOutreachMonitor isolates snapshots across reply and bounce locks
+  {
+    const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({ status: 'SENT', company: 'Rep Mon', email: 'rep@mon.com' }),
+      makeFullRow({ status: 'SENT', company: 'Opt Mon', email: 'opt@mon.com', notes: 'orig' }),
+      makeFullRow({ status: 'SENT', company: 'Bnc Mon', email: 'bnc@mon.com' }),
+    ]);
+    const esSheet = createInstrumentedSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let edited = false;
+    const { sandbox } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      dateNow: () => todayMs,
+      gmailSearchHandler: (query, start) => {
+        if (start > 0) return [];
+        if (query.includes('to:me')) {
+          return [
+            createMockThread('t_mon_rep', [
+              createMockMessage('ops@playmaker.best', 'Hi', { to: 'rep@mon.com' }),
+              createMockMessage('rep@mon.com', 'Looks great!'),
+            ]),
+          ];
+        }
+        if (query.includes('mailer-daemon')) {
+          if (!edited) {
+            enSheet._rows[2][0] = 'UNSUBSCRIBED';
+            enSheet._rows[2][9] = 'Monitor opt-out';
+            edited = true;
+          }
+          return [
+            createMockThread('t_mon_bnc', [
+              createMockMessage(
+                'mailer-daemon@googlemail.com',
+                '550 5.1.1 Address not found: bnc@mon.com',
+                {
+                  headers: {
+                    'Final-Recipient': 'rfc822; bnc@mon.com',
+                    Status: '5.1.1',
+                  },
+                }
+              ),
+              createMockMessage(
+                'mailer-daemon@googlemail.com',
+                '550 5.1.1 Address not found: opt@mon.com',
+                {
+                  headers: {
+                    'Final-Recipient': 'rfc822; opt@mon.com',
+                    Status: '5.1.1',
+                  },
+                }
+              ),
+            ]),
+          ];
+        }
+        return [];
+      },
+    });
+
+    const monRes = sandbox.runDailyOutreachMonitor();
+    assert.strictEqual(monRes.replies.replied, 1);
+    assert.strictEqual(
+      monRes.bounces.bounced,
+      1,
+      'opt@mon.com must be protected because bounce lock reloaded fresh sheet state'
+    );
+    assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED');
+    assert.strictEqual(enSheet._rows[2][9], 'Monitor opt-out');
+    assert.strictEqual(enSheet._rows[3][0], 'BOUNCED');
+    console.log(
+      '  ✓ runDailyOutreachMonitor reloads fresh tab snapshots between reply and bounce locks'
     );
   }
 
