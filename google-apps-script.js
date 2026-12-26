@@ -1025,6 +1025,13 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.p2_score !== undefined && payload.p2_score !== null ? payload.p2_score : '';
     }
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
+    if (h === 'is live rarity' || h === 'is_live_rarity') {
+      return payload.is_live_rarity !== undefined && payload.is_live_rarity !== null
+        ? payload.is_live_rarity
+        : payload.isLiveRarity !== undefined && payload.isLiveRarity !== null
+          ? payload.isLiveRarity
+          : '';
+    }
     if (h === 'lives per player' || h === 'lives_per_player') {
       return payload.lives_per_player !== undefined && payload.lives_per_player !== null
         ? payload.lives_per_player
@@ -1079,6 +1086,21 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.correct
           : '';
     if (h.includes('guess')) return payload.guess !== undefined ? payload.guess : '';
+    if (h === 'slot picks' || h === 'slot_picks') {
+      const sp =
+        payload.slot_picks !== undefined && payload.slot_picks !== null
+          ? payload.slot_picks
+          : payload.slotPicks !== undefined && payload.slotPicks !== null
+            ? payload.slotPicks
+            : '';
+      if (!sp) return '';
+      if (typeof sp === 'string') return sp;
+      try {
+        return JSON.stringify(sp);
+      } catch (_) {
+        return '';
+      }
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1184,21 +1206,6 @@ function buildEventsRow(headers, payload, timestamp) {
         : payload.rarestPick !== undefined && payload.rarestPick !== null
           ? payload.rarestPick
           : '';
-    }
-    if (h === 'slot picks' || h === 'slot_picks') {
-      const sp =
-        payload.slot_picks !== undefined && payload.slot_picks !== null
-          ? payload.slot_picks
-          : payload.slotPicks !== undefined && payload.slotPicks !== null
-            ? payload.slotPicks
-            : '';
-      if (!sp) return '';
-      if (typeof sp === 'string') return sp;
-      try {
-        return JSON.stringify(sp);
-      } catch (_) {
-        return '';
-      }
     }
     if (h === 'display mode' || h === 'display_mode') {
       return payload.display_mode !== undefined && payload.display_mode !== null
@@ -1620,6 +1627,7 @@ function ensureEventsHeaders(sheet) {
       'Slot Picks',
       'Streak Freezes Remaining',
       'Backup Source',
+      'Is Live Rarity',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1641,7 +1649,7 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'] },
+      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
       {
         name: 'Target',
         includes: ['target'],
@@ -1740,6 +1748,7 @@ function ensureEventsHeaders(sheet) {
         exact: ['streak freezes remaining', 'streak_freezes_remaining'],
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
+      { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -2137,7 +2146,20 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
       typeof structuredOpts.revealedCount === 'number' && structuredOpts.revealedCount > 0
         ? structuredOpts.revealedCount
         : 0;
-    if (sPlayers.length > 0 || sClubs.length > 0 || sDest || sYear || sRevealed > 0) {
+    const sCutoffFee =
+      typeof structuredOpts.cutoff_fee === 'number' &&
+      Number.isFinite(structuredOpts.cutoff_fee) &&
+      structuredOpts.cutoff_fee > 0
+        ? Math.round(structuredOpts.cutoff_fee)
+        : 0;
+    if (
+      sPlayers.length > 0 ||
+      sClubs.length > 0 ||
+      sDest ||
+      sYear ||
+      sRevealed > 0 ||
+      sCutoffFee > 0
+    ) {
       hasStructured = true;
     }
     if (hasStructured) {
@@ -2148,6 +2170,9 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
         sDest,
         sYear
       );
+      if (sCutoffFee > 0) {
+        promptFields.push(sCutoffFee);
+      }
     }
   }
   const canonicalPromptInput = JSON.stringify(promptFields);
@@ -3160,6 +3185,14 @@ function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
     if (structuredOpts.transfer_year) {
       structuredLines += '- Transfer Year: ' + structuredOpts.transfer_year + '\n';
     }
+    if (
+      typeof structuredOpts.cutoff_fee === 'number' &&
+      Number.isFinite(structuredOpts.cutoff_fee) &&
+      structuredOpts.cutoff_fee > 0
+    ) {
+      structuredLines +=
+        '- Exact Cutoff Fee (EUR): €' + Math.round(structuredOpts.cutoff_fee) + '\n';
+    }
   }
   return (
     'You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n' +
@@ -3690,12 +3723,37 @@ function handleVarCheck(payload) {
         : '',
     32
   );
+  const rawCutoffFee =
+    payload.cutoff_fee !== undefined
+      ? payload.cutoff_fee
+      : payload.cutoffFee !== undefined
+        ? payload.cutoffFee
+        : undefined;
+  const hasRawCutoffFee =
+    rawCutoffFee !== undefined && rawCutoffFee !== null && rawCutoffFee !== '';
+  let payloadCutoffFee = 0;
+  if (hasRawCutoffFee) {
+    if (
+      typeof rawCutoffFee === 'number' &&
+      Number.isFinite(rawCutoffFee) &&
+      Number.isSafeInteger(rawCutoffFee) &&
+      rawCutoffFee > 0
+    ) {
+      payloadCutoffFee = rawCutoffFee;
+    } else if (typeof rawCutoffFee === 'string' && /^\d+$/.test(rawCutoffFee.trim())) {
+      const parsedCutoff = Number(rawCutoffFee.trim());
+      if (Number.isSafeInteger(parsedCutoff) && parsedCutoff > 0) {
+        payloadCutoffFee = parsedCutoff;
+      }
+    }
+  }
   const structuredOpts = {
     players: payloadPlayers,
     revealedCount: payloadRevealedCount,
     clubs: payloadClubs,
     destination_club: payloadDestinationClub,
     transfer_year: payloadTransferYear,
+    cutoff_fee: payloadCutoffFee,
   };
 
   // Deduplicate repeated identical (gameId, puzzleId, guess, theme, context, structuredOpts) appeals from
@@ -3915,7 +3973,7 @@ function handleVarCheck(payload) {
       } else if (varResult.accepted && !varResult.isError) {
         // Deterministic Programmatic Threshold & Anti-Hallucination Guards (Fail-Closed)
         if (gameId === 'top_transfers') {
-          const cutoffFee = parseCutoffFeeFromContext(context);
+          const cutoffFee = hasRawCutoffFee ? payloadCutoffFee : parseCutoffFeeFromContext(context);
           const actualFee = parseNumericFee(varResult.fee_amount, varResult.stat || '');
           if (Number.isFinite(actualFee) && actualFee > 0 && !varResult.fee_amount) {
             varResult.fee_amount = actualFee;
@@ -3941,16 +3999,14 @@ function handleVarCheck(payload) {
             varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
           } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
-            const feeM = (actualFee / 1000000).toFixed(1);
-            const cutoffM = (cutoffFee / 1000000).toFixed(1);
             varResult.reason =
-              'Transfer fee of €' +
-              feeM +
-              'M for ' +
+              'Transfer fee of ' +
+              formatFeeForReason_(actualFee) +
+              ' for ' +
               guess +
-              ' is below the 10th-place cutoff fee of €' +
-              cutoffM +
-              'M.';
+              ' is below the 10th-place cutoff fee of ' +
+              formatFeeForReason_(cutoffFee) +
+              '.';
           } else if (
             isClubMode &&
             (!varResult.to_club || !clubMatchesTheme_(varResult.to_club, theme))
@@ -5927,6 +5983,26 @@ function normalizeFeeCommas_(text) {
 }
 
 /**
+ * Formats a euro fee with lossless precision so rejected fees never display the same rounded string as the cutoff.
+ */
+function formatFeeForReason_(fee) {
+  const rounded = Math.round(Number(fee));
+  if (!Number.isFinite(rounded) || rounded <= 0) return '€0';
+  if (rounded >= 1000000) {
+    const millions = (rounded / 1000000)
+      .toFixed(6)
+      .replace(/(\.\d*?[1-9])0+$/, '$1')
+      .replace(/\.0+$/, '.0');
+    return '€' + millions + 'M';
+  }
+  if (rounded >= 1000) {
+    const thousands = (rounded / 1000).toFixed(3).replace(/\.?0+$/, '');
+    return '€' + thousands + 'K';
+  }
+  return '€' + rounded;
+}
+
+/**
  * Scales a regex match ([_, numericText, unitText]) into a positive finite euro amount, or 0.
  */
 function scaleMatchedFee_(match) {
@@ -5938,6 +6014,7 @@ function scaleMatchedFee_(match) {
   else if (u.startsWith('m')) v *= 1000000;
   else if (u.startsWith('k')) v *= 1000;
   else if (v < 1000) v *= 1000000;
+  v = Math.round(v);
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
 
@@ -5957,10 +6034,10 @@ function parseNumericFee(feeVal, textFallback) {
   };
 
   if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) {
-    if (feeVal >= 1000) return feeVal;
+    if (feeVal >= 1000) return Math.round(feeVal);
     const fallbackFee = parseTextFallbackFee(true);
     if (fallbackFee > 0) return fallbackFee;
-    return feeVal * 1000000;
+    return Math.round(feeVal * 1000000);
   }
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
     const str = normalizeFeeCommas_(feeVal.trim().toLowerCase());
