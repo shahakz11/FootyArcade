@@ -2806,7 +2806,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
 
     // Complete all daily games so #fa-modal-all-done-cta renders
     FootyUI.GAMES_REGISTRY.forEach((g) => {
-      new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+      const pNum = FootyUI.getGamePuzzleNum(g) || 1;
+      new FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win');
     });
 
     const resultModal = new FootyUI.FootyModal({
