@@ -85,7 +85,7 @@ class TestLinemUpFrontend(unittest.TestCase):
             html = f.read()
 
         self.assertIn("--fa-accent-rgb: 163, 230, 53", html)
-        self.assertIn("#0e0e0e", html)
+        self.assertIn("#0f172a", html)
         self.assertIn("#131313", html)
         self.assertIn("DAILY_LINEMUP_GAME", html)
 

@@ -625,6 +625,16 @@ async function runTests() {
     lobbySrc.includes('fa-hub-badges-chip'),
     'footy-lobby.js must render persistent #fa-hub-badges-chip in daily progress strip'
   );
+  const badgeChipMatch = lobbySrc.match(/<button id="fa-hub-badges-chip"[^>]*>[\s\S]*?<\/button>/);
+  assert.ok(badgeChipMatch, 'footy-lobby.js must render #fa-hub-badges-chip button markup');
+  assert.ok(
+    !/\baria-label\s*=/.test(badgeChipMatch[0]),
+    '#fa-hub-badges-chip must not set a static aria-label that mismatches hydrated "{count} Badges"/"{count} Logros" text (WCAG 2.2 SC 2.5.3)'
+  );
+  assert.ok(
+    lobbySrc.includes('class="fa-badges-chip-icon"') && lobbySrc.includes('aria-hidden="true"'),
+    '#fa-hub-badges-chip decorative SVG icon must stay aria-hidden="true"'
+  );
   console.log(
     '✓ 5. CSS reduced-motion, Trophy Shelf, unlock banner, and lobby badge chip hooks verified'
   );
