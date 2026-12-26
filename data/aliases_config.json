@@ -1185,6 +1185,32 @@
           "Željezničar"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "RSC Anderlecht",
+        "aliases": [
+          "Anderlecht"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sporting Gijón",
+        "aliases": [
+          "Sporting de Gijón"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Arsenal de Sarandí",
+        "aliases": [
+          "Arsenal Sarandí"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Queens Park Rangers",
+        "aliases": [],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

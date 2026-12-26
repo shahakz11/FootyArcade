@@ -2123,7 +2123,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 159, 'Expected 159 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 163, 'Expected 163 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2151,7 +2151,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 235, 'Expected 235 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 238, 'Expected 238 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -3602,6 +3602,395 @@ function testLiveClubAliasesAndDisbandmentStripping() {
   );
 }
 
+function testVarPromptParityQualifiersTransferGuardsCacheAndLock() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. Passport FC prompt explicitly instructs returning 'club' and 'nationality', and valid ruling passes
+  const passportCriteria = sandbox.getVarGameCriteria_(
+    'passport_fc',
+    'Anchor Club: Arsenal',
+    'Gabriel Jesus',
+    'Passport FC Step 2 (Brazil). Constraint: Represented Arsenal and Brazil.'
+  );
+  assert(
+    passportCriteria.includes("'club'") && passportCriteria.includes("'nationality'"),
+    'getVarGameCriteria_ for passport_fc must instruct Gemini to return club and nationality'
+  );
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'passport_fc',
+        puzzleNum: 201,
+        theme: 'Anchor Club: Arsenal',
+        guess: 'Gabriel Jesus',
+        context: 'Passport FC Step 2 (Brazil). Constraint: Represented Arsenal and Brazil.',
+      },
+      {
+        accepted: true,
+        club: 'Arsenal',
+        nationality: 'Brazil',
+        reason: 'Gabriel Jesus played for Arsenal and represented Brazil.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid passport_fc ruling with club and nationality must pass handleVarCheck'
+    );
+  }
+
+  // 2. Club alias and prefix parity (RSC Anderlecht + 5 drifted live clubs)
+  const parityClubPairs = [
+    ['Anderlecht', 'RSC Anderlecht'],
+    ['UC AlbinoLeffe', 'AlbinoLeffe'],
+    ['HNK Rijeka', 'Rijeka'],
+    ['KV Oostende', 'Oostende'],
+    ['KV Mechelen', 'Mechelen'],
+    ['KV Kortrijk', 'Kortrijk'],
+  ];
+  for (const [a, b] of parityClubPairs) {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(a, b),
+      true,
+      `GAS clubMatchesTheme_ must match "${a}" <-> "${b}"`
+    );
+    assert.strictEqual(
+      sandbox.canonicalVarClub_(a),
+      sandbox.canonicalVarClub_(b),
+      `GAS canonicalVarClub_ must match "${a}" <-> "${b}"`
+    );
+    assert.strictEqual(
+      sandbox.canonicalVarClub_(a),
+      CLIENT_NORM.canonicalClub(a),
+      `GAS canonicalVarClub_ and JS canonicalClub must agree on "${a}"`
+    );
+    assert.strictEqual(
+      sandbox.canonicalVarClub_(b),
+      CLIENT_NORM.canonicalClub(b),
+      `GAS canonicalVarClub_ and JS canonicalClub must agree on "${b}"`
+    );
+  }
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 268,
+        theme: 'RSC Anderlecht (2012-2026)',
+        guess: 'Aleksandar Mitrovic',
+        context: 'Top goalscorers for RSC Anderlecht (2012-2026). 10th-place cutoff is 18 goals.',
+      },
+      {
+        accepted: true,
+        club: 'Anderlecht',
+        goals: 30,
+        stat: '30 Goals',
+        reason: 'Aleksandar Mitrovic scored 30 league goals for Anderlecht.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Top Scorers VAR appeal for RSC Anderlecht must accept Anderlecht'
+    );
+  }
+
+  // 3. Evidence qualifier & namesake hardening (clubs + youth national teams)
+  const rejectedClubEvidenceCases = [
+    ['Played for Real Madrid Castilla in 2019.', 'Real Madrid'],
+    ['Played for Barcelona B in Segunda División.', 'Barcelona'],
+    ['Played for Sporting Gijón in La Liga.', 'Sporting CP'],
+    ['Played for Chelsea Women in the WSL.', 'Chelsea'],
+    ['Played for Arsenal de Sarandí in Argentina.', 'Arsenal'],
+    ['Played for Queens Park Rangers in the Championship.', 'Rangers'],
+    ['Played for Bayern II and Chelsea U21.', 'Chelsea'],
+    ['Played for Juventus Femminile.', 'Juventus'],
+  ];
+  for (const [evidence, club] of rejectedClubEvidenceCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      false,
+      `evidenceMentionsClub_ must reject "${club}" in "${evidence}"`
+    );
+  }
+
+  const acceptedClubEvidenceCases = [
+    ['Played for Real Madrid in La Liga.', 'Real Madrid'],
+    ['Started at Barcelona B before starring for Barcelona in La Liga.', 'Barcelona'],
+    ['Played for Real Madrid Castilla in 2019.', 'Real Madrid Castilla'],
+    ['Played for Chelsea Women in the WSL.', 'Chelsea Women'],
+    ['Joined E. Frankfurt in 2021.', 'E. Frankfurt'],
+    ['Played for Vit. Guimarães in Portugal.', 'Vit. Guimarães'],
+  ];
+  for (const [evidence, club] of acceptedClubEvidenceCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      true,
+      `evidenceMentionsClub_ must accept "${club}" in "${evidence}"`
+    );
+  }
+
+  const rejectedNatEvidenceCases = [
+    ['Represented Spain U21 at the 2019 European Championship.', 'Spain'],
+    ['Capped by Spain U-21 and Spain under-19.', 'Spain'],
+    ['Played for the Spain youth team.', 'Spain'],
+  ];
+  for (const [evidence, nat] of rejectedNatEvidenceCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsNationality_(evidence, nat),
+      false,
+      `evidenceMentionsNationality_ must reject "${nat}" in "${evidence}"`
+    );
+  }
+  assert.strictEqual(
+    sandbox.evidenceMentionsNationality_('Represented Spain at Euro 2024.', 'Spain'),
+    true
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsNationality_(
+      'Played for Spain U21 before winning Euro 2024 with Spain.',
+      'Spain'
+    ),
+    true
+  );
+
+  // 4. Transfer Destination guards: mismatched year, self-transfer, and loan/free transfer
+  assertRejectedCleanly(
+    'transfer_destination mismatched transfer_year',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 202,
+        destination_club: 'Napoli',
+        transfer_year: '2025',
+        theme: 'Sam Beukema',
+        guess: 'Bologna',
+        context:
+          'Transfer Destination Step 2 (2025): Sam Beukema transferred TO Napoli. Player guessed "Bologna" as the previous club.',
+      },
+      {
+        accepted: true,
+        from_club: 'Bologna',
+        to_club: 'Napoli',
+        year: '2023',
+        reason: 'Transferred from Bologna to Napoli in 2023.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'transfer_destination self-transfer',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 203,
+        destination_club: 'Arsenal FC',
+        transfer_year: '2024',
+        theme: 'Self Transfer Player',
+        guess: 'Arsenal',
+        context:
+          'Transfer Destination Step 1 (2024): Self Transfer Player transferred TO Arsenal FC.',
+      },
+      {
+        accepted: true,
+        from_club: 'Arsenal',
+        to_club: 'Arsenal FC',
+        year: '2024',
+        reason: 'Moved from Arsenal to Arsenal FC in 2024.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'transfer_destination loan move',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 204,
+        destination_club: 'AC Milan',
+        transfer_year: '2024',
+        theme: 'Loan Player',
+        guess: 'Chelsea',
+        context: 'Transfer Destination Step 1 (2024): Loan Player transferred TO AC Milan.',
+      },
+      {
+        accepted: true,
+        from_club: 'Chelsea',
+        to_club: 'AC Milan',
+        year: '2024',
+        stat: 'Loan move',
+        reason: 'Joined AC Milan on loan from Chelsea in 2024.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'transfer_destination free transfer',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 205,
+        destination_club: 'Real Madrid',
+        transfer_year: '2024',
+        theme: 'Kylian Mbappe',
+        guess: 'PSG',
+        context: 'Transfer Destination Step 1 (2024): Kylian Mbappe transferred TO Real Madrid.',
+      },
+      {
+        accepted: true,
+        from_club: 'PSG',
+        to_club: 'Real Madrid',
+        year: '2024',
+        stat: 'Free transfer',
+        reason: 'Joined Real Madrid on a free transfer from PSG in 2024.',
+      }
+    )
+  );
+
+  // 5. Cache key transliteration for non-decomposing Latin characters
+  const cacheTranslitPairs = [
+    ['Martin Ødegaard', 'Martin Odegaard', 'martin_odegaard'],
+    ['Łukasz Fabiański', 'Lukasz Fabianski', 'lukasz_fabianski'],
+    ['Pascal Groß', 'Pascal Gross', 'pascal_gross'],
+  ];
+  for (const [accented, ascii, expected] of cacheTranslitPairs) {
+    assert.strictEqual(
+      sandbox.normalizeVarGuessForCache_(accented),
+      expected,
+      `normalizeVarGuessForCache_ must fold "${accented}" to "${expected}"`
+    );
+    assert.strictEqual(
+      sandbox.normalizeVarGuessForCache_(accented),
+      sandbox.normalizeVarGuessForCache_(ascii),
+      `Cache normalization must match for "${accented}" vs "${ascii}"`
+    );
+    const k1 = sandbox.buildVarRulingCacheKey_('top_scorers', '1', accented, 'Arsenal', 'ctx', {});
+    const k2 = sandbox.buildVarRulingCacheKey_('top_scorers', '1', ascii, 'Arsenal', 'ctx', {});
+    assert.strictEqual(k1, k2, `Cache keys must match for "${accented}" vs "${ascii}"`);
+    assert(k1.length < 250, 'Cache key must remain under 250 characters');
+  }
+
+  // 6. Club Connect 3-letter hidden surname anti-spoiler redaction
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 206,
+        theme: 'Club Connect',
+        guess: 'Chelsea',
+        players: ['Harry Kane', 'Christian Eriksen', 'Dele Alli', 'Heung-Min Son', 'Bryan Gil'],
+        revealedCount: 3,
+        context:
+          'Club Connect puzzle. Hint players (3 revealed): Harry Kane, Christian Eriksen, Dele Alli.',
+      },
+      {
+        accepted: false,
+        club: 'Chelsea',
+        reason: 'Son never played for Chelsea.',
+      }
+    );
+    assert.strictEqual(response.accepted, false);
+    assert.strictEqual(
+      response.reason,
+      'Not all 5 puzzle players could be verified for Chelsea.',
+      'club_connect must redact leaked 3-letter hidden surname "Son"'
+    );
+  }
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 207,
+        theme: 'Club Connect',
+        guess: 'Chelsea',
+        players: ['Harry Kane', 'Christian Eriksen', 'Dele Alli', 'Heung-Min Son', 'Bryan Gil'],
+        revealedCount: 3,
+        context:
+          'Club Connect puzzle. Hint players (3 revealed): Harry Kane, Christian Eriksen, Dele Alli.',
+      },
+      {
+        accepted: false,
+        club: 'Chelsea',
+        reason: 'Gil never played for Chelsea.',
+      }
+    );
+    assert.strictEqual(response.accepted, false);
+    assert.strictEqual(
+      response.reason,
+      'Not all 5 puzzle players could be verified for Chelsea.',
+      'club_connect must redact leaked 3-letter hidden surname "Gil"'
+    );
+  }
+
+  // 7. markSheetRowApplied_ acquires and releases ScriptLock in finally
+  {
+    const { sandbox: lockSandbox, sheets } = loadGasSandbox({});
+    const lockEvents = [];
+    lockSandbox.LockService = {
+      getScriptLock: () => ({
+        tryLock: (ms) => {
+          lockEvents.push(`tryLock:${ms}`);
+          return true;
+        },
+        releaseLock: () => {
+          lockEvents.push('releaseLock');
+        },
+      }),
+    };
+    const testSheet = createMockSheet([
+      ['ID', 'Applied Date'],
+      ['row-1', ''],
+    ]);
+    sheets['Test Sheet'] = testSheet;
+    const out = lockSandbox.markSheetRowApplied_(
+      { rowIndex: 2, appliedDate: '2026-12-26T00:00:00Z' },
+      {
+        sheetName: 'Test Sheet',
+        resolveColumns: () => ({ readColCount: 2, appliedColNumber: 2 }),
+        validateRow: () => ({ ok: true }),
+        invalidateCaches: () => {},
+      }
+    );
+    assert.strictEqual(JSON.parse(out.getContent()).status, 'success');
+    assert.deepStrictEqual(lockEvents, ['tryLock:10000', 'releaseLock']);
+
+    // Release must still run on validation error
+    lockEvents.length = 0;
+    const errOut = lockSandbox.markSheetRowApplied_(
+      { rowIndex: 2 },
+      {
+        sheetName: 'Test Sheet',
+        resolveColumns: () => ({ readColCount: 2, appliedColNumber: 2 }),
+        validateRow: () => ({ error: 'Already applied' }),
+        invalidateCaches: () => {},
+      }
+    );
+    assert.strictEqual(JSON.parse(errOut.getContent()).status, 'error');
+    assert.deepStrictEqual(lockEvents, ['tryLock:10000', 'releaseLock']);
+
+    // Lock timeout returns clean error without writing
+    lockSandbox.LockService = {
+      getScriptLock: () => ({
+        tryLock: () => false,
+        releaseLock: () => {
+          throw new Error('releaseLock must not be called when tryLock returns false');
+        },
+      }),
+    };
+    const busyOut = lockSandbox.markSheetRowApplied_(
+      { rowIndex: 2, appliedDate: '2026-12-27T00:00:00Z' },
+      {
+        sheetName: 'Test Sheet',
+        resolveColumns: () => ({ readColCount: 2, appliedColNumber: 2 }),
+        validateRow: () => ({ ok: true }),
+        invalidateCaches: () => {},
+      }
+    );
+    assert.strictEqual(JSON.parse(busyOut.getContent()).status, 'error');
+    assert.strictEqual(testSheet._rows[1][1], '2026-12-26T00:00:00Z');
+  }
+
+  console.log(
+    '  ✓ Passport FC prompt, club prefix parity, evidence qualifiers, Transfer Destination guards, cache transliteration, 3-letter anti-spoiler, and markSheetRowApplied_ ScriptLock pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -3627,6 +4016,7 @@ function runAll() {
   testTopScorersModeAwareCriteriaAndClubGuard();
   testFootyUIIsNationalityMatch();
   testLiveClubAliasesAndDisbandmentStripping();
+  testVarPromptParityQualifiersTransferGuardsCacheAndLock();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

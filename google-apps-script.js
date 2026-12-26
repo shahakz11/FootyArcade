@@ -2023,7 +2023,9 @@ function parseNonNegativeIntStrict_(raw) {
  * Normalizes a VAR guess string for deterministic CacheService deduplication keys.
  */
 function normalizeVarGuessForCache_(guess) {
-  let str = String(guess || '');
+  let str = String(guess || '').replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => {
+    return VAR_NON_DECOMPOSING_LATIN_MAP_[ch] || ch;
+  });
   if (typeof str.normalize === 'function') {
     str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
@@ -3024,7 +3026,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "- For 'passport_fc':\n" +
       '   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (' +
       guess +
-      ') MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.',
+      ") MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false. Return exact 'club' (the anchor club) and 'nationality'.",
     transfer_destination:
       "- For 'transfer_destination':\n" +
       '   * The theme is the target footballer (' +
@@ -4132,6 +4134,26 @@ function handleVarCheck(payload) {
             Boolean(requiredDestClub) &&
             Boolean(varResult.to_club) &&
             clubMatchesTheme_(varResult.to_club, requiredDestClub);
+          const isSelfTransfer =
+            Boolean(varResult.from_club) &&
+            Boolean(varResult.to_club) &&
+            clubMatchesTheme_(varResult.from_club, varResult.to_club);
+          const reqYearMatch =
+            String(payloadTransferYear || '').match(/\b((?:19|20)\d{2})\b/) ||
+            String(context || '').match(/\b((?:19|20)\d{2})\b/);
+          const requiredYear = reqYearMatch ? reqYearMatch[1] : '';
+          const returnedYearMatch =
+            String(varResult.year || '').match(/\b((?:19|20)\d{2})\b/) ||
+            (!varResult.year ? String(rawParsedReason || '').match(/\b((?:19|20)\d{2})\b/) : null);
+          const returnedYear = returnedYearMatch ? returnedYearMatch[1] : '';
+          const yearMismatch = Boolean(
+            requiredYear && (!returnedYear || returnedYear !== requiredYear)
+          );
+          const transferEvidenceText = [varResult.stat || '', rawParsedReason || ''].join(' ');
+          const isLoanOrFreeTransfer =
+            /\b(?:loan(?:ed|s)?|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)\b/i.test(
+              transferEvidenceText
+            );
           if (!requiredDestClub || !fromMatchesGuess || !toMatchesDest) {
             varResult.accepted = false;
             varResult.reason =
@@ -4140,6 +4162,18 @@ function handleVarCheck(payload) {
               ' to ' +
               (requiredDestClub || 'the destination club') +
               '.';
+          } else if (isSelfTransfer) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Self-transfers within the same club are not valid in Transfer Destination.';
+          } else if (yearMismatch) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify that the transfer occurred in ' + requiredYear + '.';
+          } else if (isLoanOrFreeTransfer) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Only paid permanent senior transfers qualify in Transfer Destination (loans and free transfers are excluded).';
           }
         } else if (gameId === 'this_and_that') {
           const stmtAEv = String(varResult.statement_a_evidence || '').trim();
@@ -4205,7 +4239,7 @@ function handleVarCheck(payload) {
           const hiddenTokens = normHidden.split(' ');
           for (let ti = 0; ti < hiddenTokens.length; ti++) {
             const tok = hiddenTokens[ti];
-            if (tok.length >= 4 && !ignoredSpoilerParticles[tok]) {
+            if (tok.length >= 3 && !ignoredSpoilerParticles[tok]) {
               if (paddedNormReason.includes(' ' + tok + ' ')) {
                 leakedHiddenPlayer = true;
                 break;
@@ -4962,44 +4996,71 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheet = doc.getSheetByName(config.sheetName);
-  if (!sheet) {
-    return jsonResponse_({
-      status: 'error',
-      message: config.sheetName + ' sheet not found',
-    });
+  let lock = null;
+  let lockAcquired = false;
+  if (
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+  ) {
+    lock = LockService.getScriptLock();
+    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(10000)) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Could not acquire script lock. Please retry.',
+      });
+    }
+    lockAcquired = true;
   }
 
-  const sheetMeta = config.resolveColumns(sheet);
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc.getSheetByName(config.sheetName);
+    if (!sheet) {
+      return jsonResponse_({
+        status: 'error',
+        message: config.sheetName + ' sheet not found',
+      });
+    }
 
-  const rowIndex = parseInt(payload.rowIndex, 10);
-  const lastRow = sheet.getLastRow();
-  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+    const sheetMeta = config.resolveColumns(sheet);
+
+    const rowIndex = parseInt(payload.rowIndex, 10);
+    const lastRow = sheet.getLastRow();
+    if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Invalid rowIndex: ' + payload.rowIndex,
+      });
+    }
+
+    const rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
+    const validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
+    if (validationResult && validationResult.error) {
+      return jsonResponse_({
+        status: 'error',
+        message: validationResult.error,
+      });
+    }
+
+    const appliedDate = payload.appliedDate || new Date().toISOString();
+    sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
+    config.invalidateCaches(validationResult);
+
     return jsonResponse_({
-      status: 'error',
-      message: 'Invalid rowIndex: ' + payload.rowIndex,
+      status: 'success',
+      rowIndex: rowIndex,
+      appliedDate: appliedDate,
     });
+  } finally {
+    if (lockAcquired && lock && typeof lock.releaseLock === 'function') {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('markSheetRowApplied_ releaseLock error:', releaseErr);
+      }
+    }
   }
-
-  const rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
-  const validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
-  if (validationResult && validationResult.error) {
-    return jsonResponse_({
-      status: 'error',
-      message: validationResult.error,
-    });
-  }
-
-  const appliedDate = payload.appliedDate || new Date().toISOString();
-  sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
-  config.invalidateCaches(validationResult);
-
-  return jsonResponse_({
-    status: 'success',
-    rowIndex: rowIndex,
-    appliedDate: appliedDate,
-  });
 }
 
 /**
@@ -6170,11 +6231,11 @@ const VAR_CLUB_ALIASES_ = (() => {
     'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
     'apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-    'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
-    'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
-    'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-    'athletico pr|athletico paranaense;atl nacional|atletico nacional;' +
-    'atletico madrid b|atl madrileno|atletico madrileno;' +
+    'arsenal de sarandi|arsenal sarandi;arsenal|arsenal fc;' +
+    'as monaco|association sportive de monaco|monaco;as roma|associazione sportiva roma|roma;' +
+    'asteras tripolis|a g s asteras tripolis;aston villa;atalanta|atalanta bc;' +
+    'athletic bilbao|athletic|athletic club|bilbao;athletico pr|athletico paranaense;' +
+    'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
     'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
@@ -6221,6 +6282,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'paderborn 07|paderborn|sc paderborn;paris saint germain|paris sg|psg;' +
     'pescara|delfino pescara 1936;peterborough|peterborough united;pisa|pisa sporting;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
+    'queens park rangers;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
     'racing club;racing santander|real racing club de santander;' +
     'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -6228,12 +6290,13 @@ const VAR_CLUB_ALIASES_ = (() => {
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'recr huelva|recreativo de huelva|recreativo huelva;' +
     'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-    'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
-    'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
-    'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
-    'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
-    'shrewsbury|shrewsbury town;sl benfica|benfica;spartak moscow|spartak moskva;' +
-    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
+    'royal charleroi sporting|charleroi;rsc anderlecht|anderlecht;sabah|sabah fk;' +
+    'salernitana|salernitana 1919;sampdoria|uc sampdoria;' +
+    'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
+    'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+    'sheffield united|sheff utd;shrewsbury|shrewsbury town;sl benfica|benfica;' +
+    'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
+    'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
     'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;' +
@@ -6380,10 +6443,10 @@ function canonicalVarClub_(clubName) {
   if (/-[A-Z]{2}$/.test(raw)) return norm;
   const stripped = norm
     .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
+      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv)\s+/,
       ''
     )
-    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
+    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/, '')
     .trim();
   if (
     stripped &&
@@ -6500,9 +6563,68 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
     }
   }
 
-  for (let i = 0; i < candidates.length; i++) {
-    if (paddedEvidence.indexOf(' ' + candidates[i] + ' ') !== -1) {
+  const clubQualifierTokens = [
+    'b',
+    'ii',
+    'castilla',
+    'atletic',
+    'u23',
+    'u21',
+    'u19',
+    'u18',
+    'youth',
+    'academy',
+    'reserves',
+    'juvenil',
+    'women',
+    'ladies',
+    'femenino',
+    'feminines',
+    'femminile',
+    'frauen',
+    'wfc',
+  ];
+  const paddedNormClub = ' ' + normClub + ' ';
+  const disallowedQualifiers = {};
+  for (let qi = 0; qi < clubQualifierTokens.length; qi++) {
+    const q = clubQualifierTokens[qi];
+    if (paddedNormClub.indexOf(' ' + q + ' ') === -1) {
+      disallowedQualifiers[q] = true;
+    }
+  }
+  const hasAdjacentDisallowedClubQualifier = (beforeText, afterText) => {
+    const beforeTrim = beforeText.trim();
+    const afterTrim = afterText.trim();
+    const prevTok = beforeTrim ? beforeTrim.slice(beforeTrim.lastIndexOf(' ') + 1) : '';
+    const nextSpace = afterTrim.indexOf(' ');
+    const nextTok = afterTrim ? (nextSpace === -1 ? afterTrim : afterTrim.slice(0, nextSpace)) : '';
+    if ((prevTok && disallowedQualifiers[prevTok]) || (nextTok && disallowedQualifiers[nextTok])) {
       return true;
+    }
+    const prevHyphenAge = beforeTrim.match(/(?:^|\s)u\s+(23|21|19|18)$/);
+    if (prevHyphenAge && disallowedQualifiers['u' + prevHyphenAge[1]]) {
+      return true;
+    }
+    const nextHyphenAge = afterTrim.match(/^u\s+(23|21|19|18)(?:\s|$)/);
+    if (nextHyphenAge && disallowedQualifiers['u' + nextHyphenAge[1]]) {
+      return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i < candidates.length; i++) {
+    const needle = ' ' + candidates[i] + ' ';
+    let pos = paddedEvidence.indexOf(needle, 0);
+    while (pos !== -1) {
+      if (
+        !hasAdjacentDisallowedClubQualifier(
+          paddedEvidence.slice(0, pos),
+          paddedEvidence.slice(pos + needle.length)
+        )
+      ) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(needle, pos + 1);
     }
   }
 
@@ -6510,8 +6632,17 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
   // "Vit. Guimarães" -> "Vitória Guimarães", "Indep. Santa Fe" -> "Independiente Santa Fe",
   // "Ph. Union Acad" -> "Philadelphia Union Academy".
-  if (abbrevSuffix && paddedEvidence.indexOf(' ' + abbrevSuffix) !== -1) {
-    return true;
+  if (abbrevSuffix) {
+    const abbrevNeedle = ' ' + abbrevSuffix;
+    let pos = paddedEvidence.indexOf(abbrevNeedle, 0);
+    while (pos !== -1) {
+      const afterStart = paddedEvidence.indexOf(' ', pos + abbrevNeedle.length);
+      const afterSlice = afterStart === -1 ? '' : paddedEvidence.slice(afterStart + 1);
+      if (!hasAdjacentDisallowedClubQualifier(paddedEvidence.slice(0, pos), afterSlice)) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(abbrevNeedle, pos + 1);
+    }
   }
   return false;
 }
@@ -6537,7 +6668,8 @@ function nationalityMatches_(returnedNat, requiredNat) {
 /**
  * Checks whether a free-text evidence string mentions a required nationality using
  * word-boundary token matching across canonical aliases and demonyms while masking
- * competing multi-word nationalities (e.g. Northern Ireland vs Ireland).
+ * competing multi-word nationalities (e.g. Northern Ireland vs Ireland) and ignoring
+ * youth age-group mentions (e.g. Spain U21) when a senior national team is required.
  */
 function evidenceMentionsNationality_(evidenceStr, requiredNat) {
   const normEvidence = normalizeVarText_(evidenceStr);
@@ -6572,12 +6704,35 @@ function evidenceMentionsNationality_(evidenceStr, requiredNat) {
     }
   }
 
-  if (paddedEvidence.indexOf(' ' + normNat + ' ') !== -1) {
+  const requireSeniorNat =
+    !/\b(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)\b/.test(normNat);
+  const youthNatBeforeRe =
+    /(?:^|\s)(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)$/;
+  const youthNatAfterRe =
+    /^(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)(?:\s|$)/;
+  const hasSeniorNatMention = (phrase) => {
+    const needle = ' ' + phrase + ' ';
+    let pos = paddedEvidence.indexOf(needle, 0);
+    while (pos !== -1) {
+      if (!requireSeniorNat) {
+        return true;
+      }
+      const before = paddedEvidence.slice(0, pos).trim();
+      const after = paddedEvidence.slice(pos + needle.length).trim();
+      if (!youthNatBeforeRe.test(before) && !youthNatAfterRe.test(after)) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(needle, pos + 1);
+    }
+    return false;
+  };
+
+  if (hasSeniorNatMention(normNat)) {
     return true;
   }
   for (let i = 0; i < natKeys.length; i++) {
     const k = natKeys[i];
-    if (sharesCanon(VAR_NATIONALITY_MAP_[k]) && paddedEvidence.indexOf(' ' + k + ' ') !== -1) {
+    if (sharesCanon(VAR_NATIONALITY_MAP_[k]) && hasSeniorNatMention(k)) {
       return true;
     }
   }

@@ -529,6 +529,8 @@ CLUB_CANONICAL_ALIASES = {
     "argentinos jrs": "argentinos jrs",
     "argentinos juniors": "argentinos jrs",
     "asociacion atletica argentinos juniors": "argentinos jrs",
+    "arsenal de sarandi": "arsenal de sarandi",
+    "arsenal sarandi": "arsenal de sarandi",
     "arsenal": "arsenal",
     "arsenal fc": "arsenal",
     "as monaco": "as monaco",
@@ -799,6 +801,7 @@ CLUB_CANONICAL_ALIASES = {
     "eindhovense voetbalvereniging philips sport vereniging": "psv eindhoven",
     "psv": "psv eindhoven",
     "psv 35": "psv eindhoven",
+    "queens park rangers": "queens park rangers",
     "r strasbourg": "r strasbourg",
     "racing club de strasbourg": "r strasbourg",
     "racing strasbourg": "r strasbourg",
@@ -831,6 +834,8 @@ CLUB_CANONICAL_ALIASES = {
     "salzburg": "red bull salzburg",
     "royal charleroi sporting": "royal charleroi sporting",
     "charleroi": "royal charleroi sporting",
+    "rsc anderlecht": "rsc anderlecht",
+    "anderlecht": "rsc anderlecht",
     "sabah": "sabah",
     "sabah fk": "sabah",
     "salernitana": "salernitana",
@@ -859,6 +864,8 @@ CLUB_CANONICAL_ALIASES = {
     "sporting cp": "sporting cp",
     "sporting": "sporting cp",
     "sporting lisbon": "sporting cp",
+    "sporting gijon": "sporting gijon",
+    "sporting de gijon": "sporting gijon",
     "ss lazio": "ss lazio",
     "lazio": "ss lazio",
     "societa sportiva lazio s p a": "ss lazio",
@@ -959,7 +966,7 @@ _CLUB_TRAILING_LEGAL_PHRASE_RE = re.compile(
     r"\s+(?:union\s+deportiva|futebol\s+clube|calcio(?:\s+(?:18|19)\d{2})?)$"
 )
 _CLUB_SHORT_PREFIX_RE = re.compile(
-    r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv)\s+"
+    r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv)\s+"
 )
 _CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$")
 _AMBIGUOUS_CLUB_AFFIX_STEMS = frozenset({"atletico", "inter", "sporting", "athletic"})
