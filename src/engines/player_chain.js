@@ -1361,17 +1361,111 @@ FootyUI.bootGamePermalink(
       const normGuess = FootyUI.normalizeStr(rawGuess);
       const selected = dropdown.getSelected();
       const currStep = activeGameData.steps[activeStepIndex];
+      const targetPlayerObj =
+        activeGameData.target_player_id != null &&
+        String(activeGameData.target_player_id).trim() !== ''
+          ? {
+              Name: activeGameData.target_player,
+              player_id: activeGameData.target_player_id,
+              Nationality: activeGameData.target_nationality || '',
+            }
+          : activeGameData.target_player;
+      const isAlreadyGuessedTarget = (cand) =>
+        guessedPlayers.some((p) => FootyUI.isPlayerMatch(p, cand));
+      const boardTargets = [];
+      const currStepIndex = currStep ? getStepValidIndex(currStep) : null;
+      if (!selected) {
+        if (targetPlayerObj && !isAlreadyGuessedTarget(targetPlayerObj)) {
+          boardTargets.push(targetPlayerObj);
+        }
+        if (currStep && currStepIndex) {
+          const validList = Array.isArray(currStep.valid_players) ? currStep.valid_players : [];
+          const validIds = Array.isArray(currStep.valid_player_ids)
+            ? currStep.valid_player_ids
+            : null;
+          for (let i = 0; i < validList.length; i++) {
+            const entry = validList[i];
+            if (!entry) continue;
+            const rawPid = validIds && i < validIds.length ? validIds[i] : null;
+            const cand =
+              typeof entry === 'string'
+                ? rawPid != null && String(rawPid).trim() !== ''
+                  ? { Name: entry, player_id: rawPid }
+                  : { Name: entry }
+                : entry;
+            if (!isAlreadyGuessedTarget(cand)) boardTargets.push(cand);
+          }
+          if (Array.isArray(currStep.valid_names_no_id)) {
+            for (let i = 0; i < currStep.valid_names_no_id.length; i++) {
+              const name = currStep.valid_names_no_id[i];
+              if (typeof name === 'string' && name && !isAlreadyGuessedTarget(name)) {
+                boardTargets.push({ Name: name });
+              }
+            }
+          }
+          if (isCompactStep(currStep) && currStepIndex.byId.size > 0) {
+            const seenPids = new Set();
+            const collectCompactPool = (pool) => {
+              if (!Array.isArray(pool)) return;
+              for (let i = 0; i < pool.length; i++) {
+                const p = pool[i];
+                const pid = p ? normalizePidValue(p.player_id) : null;
+                if (!pid || !currStepIndex.byId.has(pid) || seenPids.has(pid)) continue;
+                seenPids.add(pid);
+                if (!isAlreadyGuessedTarget(p)) boardTargets.push(p);
+              }
+            };
+            collectCompactPool(allPlayersList);
+            if (FootyUI.FootyCatalog && typeof FootyUI.FootyCatalog.getLoadedItems === 'function') {
+              collectCompactPool(FootyUI.FootyCatalog.getLoadedItems('players'));
+            }
+          }
+        }
+      }
       let resolvedObj =
         selected ||
-        (normGuess ? allPlayersMap.get(normGuess) : null) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(rawGuess)
-          : null) ||
-        (dropdown && typeof dropdown.getTopMatch === 'function'
-          ? dropdown.getTopMatch(rawGuess)
-          : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess,
+          selected,
+          targets: boardTargets,
+          secondaryTargets: guessedPlayers,
+          pools: [allPlayersIdMap, allPlayersList],
+          fallback: async () => {
+            if (
+              currStep &&
+              currStepIndex &&
+              isCompactStep(currStep) &&
+              currStepIndex.byId.size > 0 &&
+              FootyUI.FootyCatalog &&
+              typeof FootyUI.FootyCatalog.loadQueryResult === 'function'
+            ) {
+              const shardRes = await FootyUI.FootyCatalog.loadQueryResult('players', rawGuess);
+              if (shardRes && shardRes.ok && Array.isArray(shardRes.items)) {
+                const compactMatch = shardRes.items.find((p) => {
+                  const pid = p ? normalizePidValue(p.player_id) : null;
+                  return (
+                    pid !== null &&
+                    currStepIndex.byId.has(pid) &&
+                    !isAlreadyGuessedTarget(p) &&
+                    FootyUI.isPlayerMatch(rawGuess, p)
+                  );
+                });
+                if (compactMatch) return compactMatch;
+              }
+            }
+            return (
+              (normGuess ? allPlayersMap.get(normGuess) : null) ||
+              (dropdown && typeof dropdown.resolveMatch === 'function'
+                ? await dropdown.resolveMatch(rawGuess)
+                : null) ||
+              (dropdown && typeof dropdown.getTopMatch === 'function'
+                ? dropdown.getTopMatch(rawGuess)
+                : null)
+            );
+          },
+        }));
       if (!resolvedObj && currStep && normGuess) {
-        const stepIndex = ensureStepNormIndex(currStep, getStepValidIndex(currStep));
+        const stepIndex = ensureStepNormIndex(currStep, currStepIndex);
         const stepEntry = stepIndex.byNorm.get(normGuess);
         if (stepEntry) {
           resolvedObj = typeof stepEntry === 'string' ? { Name: stepEntry } : stepEntry;
@@ -1421,11 +1515,6 @@ FootyUI.bootGamePermalink(
       }
 
       // 2. Check Instant Win Rule (Guessing Mystery Player of the Day)
-      const targetPlayerObj =
-        activeGameData.target_player_id != null &&
-        String(activeGameData.target_player_id).trim() !== ''
-          ? { Name: activeGameData.target_player, player_id: activeGameData.target_player_id }
-          : activeGameData.target_player;
       if (FootyUI.isPlayerMatch(resolvedObj || matched, targetPlayerObj)) {
         // INSTANT WIN! In Pass & Play, award remaining-step bonus points and end the match.
         didInstantWin = true;

@@ -629,6 +629,112 @@ export function isPlayerMatch(guess, target) {
   );
 }
 
+export async function resolveBoardAwarePlayer({
+  rawGuess,
+  selected,
+  targets,
+  secondaryTargets,
+  pools,
+  fallback,
+} = {}) {
+  if (selected) return selected;
+  const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
+  const normRaw = raw ? normalizeStr(raw) : '';
+  if (!raw || !normRaw) {
+    return typeof fallback === 'function' ? await fallback() : null;
+  }
+
+  const poolList = [];
+  if (Array.isArray(pools)) {
+    for (let i = 0; i < pools.length; i++) {
+      if (pools[i]) poolList.push(pools[i]);
+    }
+  } else if (pools) {
+    poolList.push(pools);
+  }
+  const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+  if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
+    poolList.push(catalogLoaded);
+  }
+
+  const hydrateById = (pidStr) => {
+    if (pidStr === null) return null;
+    for (let i = 0; i < poolList.length; i++) {
+      const pool = poolList[i];
+      if (pool instanceof Map) {
+        const hit = pool.get(pidStr);
+        if (hit) return hit;
+      } else if (Array.isArray(pool)) {
+        for (let j = 0; j < pool.length; j++) {
+          const p = pool[j];
+          if (p && _extractId(p, 'player_id') === pidStr) return p;
+        }
+      }
+    }
+    return null;
+  };
+
+  const toResolvedTarget = (target, pidStr) => {
+    const hydrated = hydrateById(pidStr);
+    if (hydrated) {
+      return hydrated.Name
+        ? hydrated
+        : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
+    }
+    const name = _strOf(target, 1);
+    if (typeof target === 'object' && target) {
+      const out = { ...target, Name: name };
+      if (pidStr !== null && out.player_id == null) {
+        out.player_id = target.id ?? pidStr;
+      }
+      return out;
+    }
+    return name ? { Name: name } : null;
+  };
+
+  const matchList = (list) => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const targetPids = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const target = list[i];
+      if (!target) continue;
+      const pidStr = _extractId(target, 'player_id');
+      if (pidStr !== null) targetPids.add(pidStr);
+      const tName = _strOf(target, 1);
+      if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
+        return toResolvedTarget(target, pidStr);
+      }
+    }
+    if (targetPids.size > 0) {
+      for (let i = 0; i < poolList.length; i++) {
+        const pool = poolList[i];
+        if (pool instanceof Map) {
+          for (const pidStr of targetPids) {
+            const rec = pool.get(pidStr);
+            if (rec && isPlayerMatch(raw, rec)) {
+              return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+            }
+          }
+        } else if (Array.isArray(pool)) {
+          for (let j = 0; j < pool.length; j++) {
+            const rec = pool[j];
+            if (!rec) continue;
+            const pidStr = _extractId(rec, 'player_id');
+            if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
+              return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  const boardMatch = matchList(targets) || matchList(secondaryTargets);
+  if (boardMatch) return boardMatch;
+  return typeof fallback === 'function' ? await fallback() : null;
+}
+
 export function dedupePlayers(rawPlayers) {
   if (!Array.isArray(rawPlayers)) return [];
   const map = new Map();
