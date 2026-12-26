@@ -91,9 +91,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (96 MiB, accounting for
-# rolling _d1..d7.html pages, 90-day answer archives, 83 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
-MAX_DIST_BYTES: int = 96 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (100 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, expanded 83 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
+MAX_DIST_BYTES: int = 100 * 1024 * 1024
 
 # Explicit allowlist of runtime keys preserved when staging dist/games.json.
 # Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.
