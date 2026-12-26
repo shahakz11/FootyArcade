@@ -3099,8 +3099,34 @@ async function run() {
     assert.strictEqual(ui.normalizePrivateLeagueCode(' k7p9m2 '), 'K7P9M2');
     assert.strictEqual(ui.normalizePrivateLeagueCode('bad!'), '');
     assert.strictEqual(ui.sanitizePrivateLeagueName('<b>Sunday 5-a-Side</b>'), 'Sunday 5-a-Side');
-    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'en').endsWith('/?league=K7P9M2'));
-    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'es').endsWith('/es/?league=K7P9M2'));
+    assert.ok(
+      ui
+        .buildPrivateLeagueInviteUrl('K7P9M2', 'en')
+        .endsWith(
+          '/?league=K7P9M2&utm_source=invite&utm_medium=social_share&utm_campaign=private_league_invite'
+        )
+    );
+    assert.ok(
+      ui
+        .buildPrivateLeagueInviteUrl('K7P9M2', 'es')
+        .endsWith(
+          '/es/?league=K7P9M2&utm_source=invite&utm_medium=social_share&utm_campaign=private_league_invite'
+        )
+    );
+    assert.ok(
+      ui
+        .buildPrivateLeagueInviteUrl('K7P9M2', 'en', 'whatsapp', 'daily')
+        .endsWith(
+          '/?league=K7P9M2&utm_source=whatsapp&utm_medium=social_share&utm_campaign=private_league_daily'
+        )
+    );
+    assert.ok(
+      ui
+        .buildPrivateLeagueInviteUrl('K7P9M2', 'es', 'image', 'weekly')
+        .endsWith(
+          '/es/?league=K7P9M2&utm_source=image&utm_medium=social_share&utm_campaign=private_league_weekly'
+        )
+    );
 
     // Create private league stores locally & persists nickname
     const createRes = await ui.createPrivateLeague({
@@ -3695,6 +3721,251 @@ async function run() {
       'Fresh opted-in open must not invoke renderPostGameLeaderboardCard'
     );
     assert.strictEqual(syncCalls, 1, 'Fresh opted-in open must invoke syncOptedInDailyScores once');
+  });
+
+  await test('Client Private Leagues: scope-aware sharing, UTM invites, modal invite bar & footer, clipboard failure, and Global revert (EN & ES)', async () => {
+    const { ctx, localStorage, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.origin = 'https://playmaker.best';
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({ status: 'success' }) });
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    localStorage.setItem('fa_daily_lb_nickname', 'Alice');
+    localStorage.setItem(
+      'fa_private_leagues_v1',
+      JSON.stringify([
+        { code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-20T00:00:00Z' },
+      ])
+    );
+    localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+
+    const clipboardWrites = [];
+    let failClipboard = false;
+    ctx.navigator = {
+      clipboard: {
+        writeText: async (txt) => {
+          if (failClipboard) throw new Error('NotAllowedError');
+          clipboardWrites.push(txt);
+        },
+      },
+    };
+    const openedUrls = [];
+    ctx.open = (u) => {
+      openedUrls.push(u);
+    };
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const privateSnapshot = {
+      status: 'success',
+      period: 'daily',
+      utcDate: '2026-12-26',
+      maxGames: 12,
+      totalPlayers: 6,
+      league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+      entries: [
+        { rank: 1, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360, isMe: true },
+        { rank: 2, nickname: 'Mateo', gamesCompleted: 3, totalPoints: 290, isMe: false },
+      ],
+      me: { rank: 1, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360 },
+    };
+    const globalSnapshot = {
+      status: 'success',
+      period: 'daily',
+      utcDate: '2026-12-26',
+      maxGames: 12,
+      totalPlayers: 120,
+      entries: [
+        { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 12, totalPoints: 1140, isMe: false },
+      ],
+      me: { rank: 18, nickname: 'Alice', gamesCompleted: 4, totalPoints: 360 },
+    };
+
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async (url) => ({
+        ok: true,
+        json: async () => (url.includes('leagueCode=K7P9M2') ? privateSnapshot : globalSnapshot),
+      }),
+    });
+
+    // 1. Bilingual private league text & invite builders
+    const enShareText = ui.buildPrivateLeagueShareText(privateSnapshot, privateSnapshot.league, {
+      lang: 'en',
+      period: 'daily',
+      utmSource: 'copy',
+    });
+    assert.ok(enShareText.includes('Sunday 5-a-Side'));
+    assert.ok(enShareText.includes('#1'));
+    assert.ok(enShareText.includes('360 pts'));
+    assert.ok(enShareText.includes('4/12 games'));
+    assert.ok(enShareText.includes('K7P9M2'));
+    assert.ok(
+      enShareText.includes(
+        '?league=K7P9M2&utm_source=copy&utm_medium=social_share&utm_campaign=private_league_daily'
+      )
+    );
+
+    const esShareText = ui.buildPrivateLeagueShareText(privateSnapshot, privateSnapshot.league, {
+      lang: 'es',
+      period: 'weekly',
+      utmSource: 'whatsapp',
+    });
+    assert.ok(esShareText.includes('Sunday 5-a-Side'));
+    assert.ok(esShareText.includes('Semanal'));
+    assert.ok(esShareText.includes('Puesto #1'));
+    assert.ok(esShareText.includes('K7P9M2'));
+    assert.ok(
+      esShareText.includes(
+        '/es/?league=K7P9M2&utm_source=whatsapp&utm_medium=social_share&utm_campaign=private_league_weekly'
+      )
+    );
+
+    // 2. Scope-aware share handlers when active scope is K7P9M2 (no explicit snapshot passed)
+    const textRes = await ui.shareGlobalLeaderboardRankText({
+      lang: 'en',
+      shareSurface: 'lb_card',
+    });
+    assert.strictEqual(textRes.method, 'clipboard');
+    assert.ok(textRes.url.includes('?league=K7P9M2'));
+    assert.ok(textRes.url.includes('utm_campaign=private_league_daily'));
+    assert.ok(textRes.text.includes('Sunday 5-a-Side'));
+    assert.ok(!textRes.url.includes('global_leaderboard'));
+
+    const waRes = ui.shareGlobalLeaderboardRankWhatsApp({ lang: 'es', shareSurface: 'lb_card' });
+    assert.strictEqual(waRes.method, 'whatsapp');
+    assert.ok(waRes.url.includes('/es/?league=K7P9M2'));
+    assert.ok(waRes.waUrl.startsWith('https://wa.me/?text='));
+    assert.ok(decodeURIComponent(waRes.waUrl).includes('Sunday 5-a-Side'));
+
+    const inviteRes = await ui.inviteFriendsToLeaderboard({ lang: 'en', shareSurface: 'lb_card' });
+    assert.strictEqual(inviteRes.method, 'clipboard');
+    assert.ok(
+      inviteRes.url.includes(
+        '?league=K7P9M2&utm_source=invite&utm_medium=social_share&utm_campaign=private_league_invite'
+      )
+    );
+    assert.ok(inviteRes.text.includes('Sunday 5-a-Side'));
+    assert.ok(inviteRes.text.includes('K7P9M2'));
+
+    let capturedPngPayload = null;
+    let capturedFilename = '';
+    const pngRes = await ui.shareGlobalLeaderboardRankImage({
+      lang: 'en',
+      shareSurface: 'lb_modal',
+      loadRenderer: async () => ({
+        renderAndShareGlobalLeaderboardScorecard: async (payload, shareOpts) => {
+          capturedPngPayload = payload;
+          capturedFilename = shareOpts.filename;
+          return { method: 'image_download', downloaded: true, filename: shareOpts.filename };
+        },
+      }),
+    });
+    assert.strictEqual(pngRes.downloaded, true);
+    assert.ok(capturedPngPayload, 'Expected private league PNG payload');
+    assert.strictEqual(
+      capturedPngPayload.entries.length,
+      2,
+      'PNG payload must not fall back to 0-player snapshot'
+    );
+    assert.strictEqual(capturedPngPayload.league.code, 'K7P9M2');
+    assert.strictEqual(capturedPngPayload.league.name, 'Sunday 5-a-Side');
+    assert.strictEqual(capturedPngPayload.league.memberCount, 6);
+    assert.ok(capturedFilename.includes('playmaker-league-k7p9m2-daily-'));
+
+    // 3. Scope-tagged analytics events
+    const privateSharedEvs = trackedEvents.filter(
+      (e) => e.eventName === 'daily_leaderboard_shared' && e.params.league_id === 'K7P9M2'
+    );
+    assert.ok(privateSharedEvs.length >= 3, 'Expected private scope-tagged shared events');
+    assert.ok(
+      privateSharedEvs.every((e) => String(e.params.extra_details || '').includes('scope: private'))
+    );
+    const privateInviteEv = trackedEvents.find(
+      (e) => e.eventName === 'daily_leaderboard_invite_clicked' && e.params.league_id === 'K7P9M2'
+    );
+    assert.ok(privateInviteEv, 'Expected private scope-tagged invite event');
+    assert.ok(String(privateInviteEv.params.extra_details || '').includes('scope: private'));
+
+    // 4. Full modal renders expanded invite bar + private footer share buttons
+    const inviteBarEl = ctx.document.createElement('div');
+    inviteBarEl.id = 'fa-lb-invite-bar';
+    const footerEl = ctx.document.createElement('div');
+    footerEl.id = 'fa-lb-modal-footer';
+    ctx.document.body.appendChild(inviteBarEl);
+    ctx.document.body.appendChild(footerEl);
+
+    const modalEl = ui.openDailyLeaderboardModal({ lang: 'en', scope: 'K7P9M2' });
+    assert.ok(inviteBarEl.innerHTML.includes('data-lb-action="copy-code"'));
+    assert.ok(inviteBarEl.innerHTML.includes('data-lb-action="invite-wa"'));
+    assert.ok(inviteBarEl.innerHTML.includes('data-lb-action="invite-share"'));
+    assert.ok(inviteBarEl.innerHTML.includes('data-lb-action="copy-invite-link"'));
+    assert.ok(inviteBarEl.innerHTML.includes('data-lb-action="prompt-leave-league"'));
+    assert.ok(footerEl.innerHTML.includes('data-lb-action="share-text"'));
+    assert.ok(footerEl.innerHTML.includes('data-lb-action="share-wa"'));
+    assert.ok(footerEl.innerHTML.includes('data-lb-action="share-png"'));
+
+    // 5. Clipboard failure shows localized error feedback instead of copied confirmation
+    failClipboard = true;
+    const fakeCopyBtn = {
+      getAttribute: (k) =>
+        k === 'data-lb-action' ? 'copy-code' : k === 'data-lb-code' ? 'K7P9M2' : null,
+      closest: () => fakeCopyBtn,
+    };
+    const clickListeners = modalEl.listeners.get('click') || [];
+    const clickHandler = clickListeners[clickListeners.length - 1];
+    await clickHandler({ target: fakeCopyBtn });
+    assert.ok(
+      inviteBarEl.innerHTML.includes('Could not copy right now'),
+      'Expected error feedback on failed copy-code'
+    );
+    assert.ok(
+      inviteBarEl.innerHTML.includes('fa-lb-invite-feedback--error'),
+      'Expected error CSS class on failed copy'
+    );
+    assert.ok(
+      !inviteBarEl.innerHTML.includes('Invite code copied!'),
+      'Must not show false copied confirmation on failure'
+    );
+
+    const fakeLinkBtn = {
+      getAttribute: (k) =>
+        k === 'data-lb-action' ? 'copy-invite-link' : k === 'data-lb-code' ? 'K7P9M2' : null,
+      closest: () => fakeLinkBtn,
+    };
+    await clickHandler({ target: fakeLinkBtn });
+    assert.ok(
+      inviteBarEl.innerHTML.includes('Could not copy right now'),
+      'Expected error feedback on failed copy-invite-link'
+    );
+    assert.ok(
+      !inviteBarEl.innerHTML.includes('Invite link copied!'),
+      'Must not show false copied link confirmation on failure'
+    );
+
+    // 6. Switching back to Global reverts share & invite URLs/copy immediately with no stale league state
+    failClipboard = false;
+    ui.setSelectedLeaderboardScope('global');
+    const revertedTextRes = await ui.shareGlobalLeaderboardRankText({
+      snapshot: globalSnapshot,
+      lang: 'en',
+      shareSurface: 'lb_card',
+    });
+    assert.ok(!revertedTextRes.url.includes('league=K7P9M2'));
+    assert.ok(revertedTextRes.url.includes('utm_campaign=global_leaderboard_daily'));
+    assert.ok(!revertedTextRes.text.includes('Sunday 5-a-Side'));
+
+    const revertedInviteRes = await ui.inviteFriendsToLeaderboard({
+      lang: 'en',
+      shareSurface: 'lb_card',
+    });
+    assert.ok(!revertedInviteRes.url.includes('league=K7P9M2'));
+    assert.ok(revertedInviteRes.url.includes('utm_campaign=global_leaderboard_invite'));
+    assert.ok(elMap['fa-lb-personal-bar'].innerHTML.includes('data-lb-action="share-png"'));
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

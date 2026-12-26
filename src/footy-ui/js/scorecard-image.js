@@ -1891,17 +1891,41 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     ? Math.max(0, Math.round(Number(opts.totalPlayers)))
     : normalized.length;
 
+  const rawLeague = opts.league && typeof opts.league === 'object' ? opts.league : null;
+  const leagueCode = rawLeague?.code
+    ? String(rawLeague.code)
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 6)
+    : '';
+  const leagueName = rawLeague?.name
+    ? cleanName(rawLeague.name, leagueCode || (isEs ? 'Liga Privada' : 'Private League'))
+    : leagueCode;
+  const isPrivateLeague = Boolean(leagueCode || leagueName);
+  const memberCount = Number.isFinite(Number(rawLeague?.memberCount))
+    ? Math.max(0, Math.round(Number(rawLeague.memberCount)))
+    : totalPlayers;
+
   drawPitchBackground(ctx, palette);
   drawBrandHeader(
     ctx,
     palette,
-    isWeekly
-      ? isEs
-        ? 'CLASIFICACIÓN SEMANAL'
-        : 'WEEKLY LEADERBOARD'
-      : isEs
-        ? 'CLASIFICACIÓN DIARIA'
-        : 'DAILY LEADERBOARD'
+    isPrivateLeague
+      ? isWeekly
+        ? isEs
+          ? 'LIGA PRIVADA · SEMANAL'
+          : 'PRIVATE LEAGUE · WEEKLY'
+        : isEs
+          ? 'LIGA PRIVADA · DIARIA'
+          : 'PRIVATE LEAGUE · DAILY'
+      : isWeekly
+        ? isEs
+          ? 'CLASIFICACIÓN SEMANAL'
+          : 'WEEKLY LEADERBOARD'
+        : isEs
+          ? 'CLASIFICACIÓN DIARIA'
+          : 'DAILY LEADERBOARD'
   );
 
   let cursorY = 176;
@@ -1911,21 +1935,27 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     subParts.push(isEs ? 'ACUMULADO 7 DÍAS' : 'ROLLING 7-DAY STANDINGS');
   } else if (dateLabel) {
     subParts.push(dateLabel);
+  } else if (isPrivateLeague) {
+    subParts.push(isEs ? 'LIGA PRIVADA' : 'PRIVATE LEAGUE');
   } else {
     subParts.push(isEs ? 'CLASIFICACIÓN GLOBAL' : 'GLOBAL STANDINGS');
   }
-  if (totalPlayers > 0) {
+  if (isPrivateLeague && memberCount > 0) {
+    subParts.push(isEs ? `${fmtPts(memberCount)} MIEMBROS` : `${fmtPts(memberCount)} MEMBERS`);
+  } else if (!isPrivateLeague && totalPlayers > 0) {
     subParts.push(isEs ? `${fmtPts(totalPlayers)} JUGADORES` : `${fmtPts(totalPlayers)} PLAYERS`);
   }
 
   cursorY = drawScorecardHeader(ctx, palette, {
-    gameName: isWeekly
-      ? isEs
-        ? 'TOP SEMANAL GLOBAL'
-        : 'GLOBAL WEEKLY TOP'
-      : isEs
-        ? 'TOP DIARIO GLOBAL'
-        : 'GLOBAL DAILY TOP',
+    gameName: isPrivateLeague
+      ? leagueName.toUpperCase()
+      : isWeekly
+        ? isEs
+          ? 'TOP SEMANAL GLOBAL'
+          : 'GLOBAL WEEKLY TOP'
+        : isEs
+          ? 'TOP DIARIO GLOBAL'
+          : 'GLOBAL DAILY TOP',
     isEs,
     y: cursorY,
     size: 54,
@@ -1953,7 +1983,10 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
         },
       ]
     : [
-        { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
+        {
+          val: String(isPrivateLeague ? memberCount : totalPlayers),
+          lbl: isPrivateLeague ? (isEs ? 'MIEMBROS' : 'MEMBERS') : isEs ? 'JUGADORES' : 'PLAYERS',
+        },
         {
           val: isWeekly ? (isEs ? '7 DÍAS' : '7 DAYS') : '24H',
           lbl: isEs ? 'PERIODO' : 'PERIOD',
@@ -2114,7 +2147,11 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     ctx.fillText(
       fitText(
         ctx,
-        isEs ? 'CLASIFICACIÓN GLOBAL PLAYMAKER' : 'PLAYMAKER GLOBAL STANDINGS',
+        isPrivateLeague
+          ? leagueName.toUpperCase()
+          : isEs
+            ? 'CLASIFICACIÓN GLOBAL PLAYMAKER'
+            : 'PLAYMAKER GLOBAL STANDINGS',
         stripW - 64
       ),
       CARD_SIZE / 2,
@@ -2125,9 +2162,17 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     ctx.fillText(
       fitText(
         ctx,
-        isEs
-          ? 'Juega los 12 retos diarios y sube al podio mundial'
-          : 'Play all 12 daily football games to climb the global board',
+        isPrivateLeague
+          ? leagueCode
+            ? isEs
+              ? `Código ${leagueCode} · Invita a tus amigos a competir`
+              : `Code ${leagueCode} · Invite friends to compete`
+            : isEs
+              ? 'Invita a tus amigos y juega los 12 retos diarios'
+              : 'Invite friends and play all 12 daily football games'
+          : isEs
+            ? 'Juega los 12 retos diarios y sube al podio mundial'
+            : 'Play all 12 daily football games to climb the global board',
         stripW - 80
       ),
       CARD_SIZE / 2,
@@ -2155,13 +2200,25 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     }
   }
 
-  const footerPrompt = meRow
-    ? isEs
-      ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
-      : `Rank #${meRow.rank} · Can you beat my rank?`
-    : isEs
-      ? 'Clasificación Global · ¿Llegas al Top 5?'
-      : 'Global Leaderboard · Crack the Top 5?';
+  const footerPrompt = isPrivateLeague
+    ? leagueCode
+      ? meRow
+        ? isEs
+          ? `Código ${leagueCode} · ¿Superas el #${meRow.rank}?`
+          : `Code ${leagueCode} · Beat rank #${meRow.rank}?`
+        : isEs
+          ? `Código ${leagueCode} · Únete a la liga`
+          : `Code ${leagueCode} · Join the league`
+      : isEs
+        ? 'Liga Privada · ¿Lideras la tabla?'
+        : 'Private League · Top the board?'
+    : meRow
+      ? isEs
+        ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
+        : `Rank #${meRow.rank} · Can you beat my rank?`
+      : isEs
+        ? 'Clasificación Global · ¿Llegas al Top 5?'
+        : 'Global Leaderboard · Crack the Top 5?';
 
   drawFooter(ctx, palette, footerPrompt);
 
