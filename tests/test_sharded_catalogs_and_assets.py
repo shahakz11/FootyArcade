@@ -841,19 +841,22 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
         # Deferred CSS budget & gameplay-split regression guardrail
-        # (dropdown.css, gameplay.css, and gameplay-only dropdown/rarity tokens split out
-        # into games/footy-gameplay-deferred.min.css so static pages avoid ~11.3 KB raw)
+        # (dropdown.css, gameplay.css, leaderboard reflow, and mobile hint/skip touch targets
+        # live in games/footy-gameplay-deferred.min.css; streak-risk banner base rules live in
+        # games/footy-lobby-deferred.min.css + lazy stats modal chunk; global deferred tightened
+        # from 12,500 B / 3,100 B gz9 to 11,000 B / 2,800 B gz9 so total game-page deferred cap
+        # is strictly net-negative)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
             deferred_raw_bytes,
-            12500,
-            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 12,500 B budget: {deferred_raw_bytes} B",
+            11000,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 11,000 B budget: {deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             deferred_gz_bytes,
-            3100,
-            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 3,100 B budget: {deferred_gz_bytes} B",
+            2800,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 2,800 B budget: {deferred_gz_bytes} B",
         )
         gameplay_deferred_raw_bytes = len(gameplay_deferred_min_css.encode("utf-8"))
         gameplay_deferred_gz_bytes = len(
@@ -918,6 +921,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             ".fa-wrong-badge{",
             "#fa-post-game-bar{",
             "#fa-reopen-modal-btn{",
+            ".fa-leaderboard-table button:focus-visible{",
+            "#hint-pos-btn,",
         ):
             self.assertNotIn(
                 gameplay_selector,
@@ -938,6 +943,17 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 gameplay_selector,
                 gameplay_deferred_min_css,
                 f"Gameplay selector {gameplay_selector} missing from games/footy-gameplay-deferred.min.css",
+            )
+        for game_only_deferred_token in (".fa-leaderboard-table", "#hint-pos-btn"):
+            self.assertIn(
+                game_only_deferred_token,
+                gameplay_deferred_min_css,
+                f"Expected {game_only_deferred_token} in games/footy-gameplay-deferred.min.css",
+            )
+            self.assertNotIn(
+                game_only_deferred_token,
+                deferred_min_css,
+                f"Game-only selector {game_only_deferred_token} must not appear in games/footy-ui-deferred.min.css",
             )
         # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
         for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
@@ -985,7 +1001,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
         for lobby_selector in (
             ".fa-lobby-game-card{",
-            ".fa-bit-status--won{",
+            ".fa-filter-chip-oc{",
+            ".fa-oc-ico{",
+            ".fa-streak-risk-banner{",
+            ".fa-streak-risk-cta{",
         ):
             self.assertNotIn(
                 lobby_selector,
@@ -997,6 +1016,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_min_css,
                 f"Lobby selector {lobby_selector} must not leak into shared games/footy-ui-deferred.min.css",
             )
+            self.assertNotIn(
+                lobby_selector,
+                gameplay_deferred_min_css,
+                f"Lobby selector {lobby_selector} must not leak into games/footy-gameplay-deferred.min.css",
+            )
             self.assertIn(
                 lobby_selector,
                 lobby_deferred_min_css,
@@ -1004,7 +1028,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
 
         # On-demand modal & feature CSS must be co-located inside lazy chunks under games/chunks/
-        # and absent from both critical games/footy-ui.min.css and games/footy-ui-deferred.min.css.
+        # and absent from critical, shared deferred, lobby deferred, and gameplay deferred bundles.
         chunk_contents = {}
         for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
             with open(chunk_path, encoding="utf-8") as cf:
@@ -1012,6 +1036,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         all_chunks_text = "\n".join(chunk_contents.values())
         for lazy_modal_selector in (
             ".fa-modal-card{",
+            ".fa-bit-link{",
+            ".fa-bit-status--won{",
             ".fa-confirm-backdrop{",
             ".fa-feedback-modal-backdrop{",
             ".fa-var-btn{",
@@ -1033,11 +1059,22 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_min_css,
                 f"Lazy modal selector {lazy_modal_selector} must not re-enter games/footy-ui-deferred.min.css",
             )
+            self.assertNotIn(
+                lazy_modal_selector,
+                lobby_deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not leak into games/footy-lobby-deferred.min.css",
+            )
             self.assertIn(
                 lazy_modal_selector,
                 all_chunks_text,
                 f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
             )
+        # Stats modal lazy chunk must also retain its own .fa-streak-risk-banner styling
+        self.assertIn(
+            ".fa-streak-risk-banner{",
+            all_chunks_text,
+            "Stats modal lazy chunk under games/chunks/ missing .fa-streak-risk-banner{",
+        )
 
         # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
         for shared_modal_token in (
@@ -3005,6 +3042,101 @@ vm.createContext(sandbox);
                 with self.assertRaisesRegex(RuntimeError, "stop-after-export"):
                     fetch_daily.main()
                 export_mock.assert_called_once_with(force_rebuild=expected_force)
+
+    def test_css_selector_route_ownership_parity(self):
+        """CI parity guard: every tracked selector must live in a bundle loaded by its rendering route(s)."""
+        css_bundles = {}
+        for bundle_name in (
+            "footy-ui.min.css",
+            "footy-ui-deferred.min.css",
+            "footy-lobby-deferred.min.css",
+            "footy-gameplay-deferred.min.css",
+        ):
+            with open(os.path.join(ROOT_DIR, "games", bundle_name), encoding="utf-8") as f:
+                css_bundles[bundle_name] = f.read()
+
+        chunk_texts = []
+        for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                chunk_texts.append(cf.read())
+        all_chunks_text = "\n".join(chunk_texts)
+
+        # Map each representative built route to the exact CSS bundles it actually loads in HTML.
+        route_classes = {
+            "lobby": ("index.html", "es/index.html"),
+            "game": (
+                "games/club_connect.html",
+                "es/games/club_connect.html",
+                "games/top_scorers.html",
+                "games/top_transfers.html",
+                "games/player_chain.html",
+                "games/played_with.html",
+            ),
+            "static": ("privacy.html", "es/privacy.html"),
+        }
+        route_loaded_bundles = {}
+        for route_class, rel_paths in route_classes.items():
+            for rel_path in rel_paths:
+                full_path = os.path.join(ROOT_DIR, rel_path)
+                self.assertTrue(os.path.isfile(full_path), f"Missing built route {rel_path}")
+                with open(full_path, encoding="utf-8") as hf:
+                    html = hf.read()
+                loaded = [name for name in css_bundles if name in html]
+                route_loaded_bundles[(route_class, rel_path)] = loaded
+
+        # Tracked selector -> (required_route_classes, allow_lazy_chunks)
+        tracked_ownership = {
+            # End-game #result-modal Back-in-Time archive pills (game routes via lazy modal chunk)
+            ".fa-bit-link{": (("game",), True),
+            ".fa-bit-link--today{": (("game",), True),
+            ".fa-bit-status--won{": (("game",), True),
+            ".fa-bit-status--partial{": (("game",), True),
+            ".fa-bit-status--loss{": (("game",), True),
+            ".fa-bit-status--in_progress{": (("game",), True),
+            # Lobby Online Challenge filter chip (lobby routes only)
+            ".fa-filter-chip-oc{": (("lobby",), False),
+            ".fa-filter-chip-oc.is-active{": (("lobby",), False),
+            ".fa-oc-ico{": (("lobby",), False),
+            # Game-route Online Challenge lobby trigger button
+            ".fa-oc-lobby-btn{": (("game",), False),
+            "#fa-oc-lobby-btn{": (("game",), False),
+            # Game-only leaderboard table reflow & mobile hint/skip button touch targets
+            ".fa-leaderboard-table button:focus-visible{": (("game",), False),
+            "#hint-pos-btn,": (("game",), False),
+            "#skip-step-btn,": (("game",), False),
+            "#skip-clue-btn,": (("game",), False),
+            ".reveal-matches-btn{": (("game",), False),
+            # Streak-risk banner (rendered on lobby routes and inside lazy stats modal)
+            ".fa-streak-risk-banner{": (("lobby",), False),
+            ".fa-streak-risk-cta{": (("lobby",), False),
+            # Shared & route-specific anchor selectors
+            ".fa-lobby-game-card{": (("lobby",), False),
+            "#fa-post-game-bar{": (("game",), False),
+            "#fa-toast-container{": (("lobby", "game", "static"), False),
+        }
+
+        for selector, (required_classes, allow_lazy) in tracked_ownership.items():
+            defining_bundles = [
+                name for name, content in css_bundles.items() if selector in content
+            ]
+            if allow_lazy and selector in all_chunks_text:
+                defining_bundles.append("games/chunks/*.js")
+
+            self.assertTrue(
+                defining_bundles,
+                f"Tracked selector {selector!r} was not found in any compiled CSS bundle or lazy chunk",
+            )
+
+            for req_class in required_classes:
+                for rel_path in route_classes[req_class]:
+                    loaded = route_loaded_bundles[(req_class, rel_path)]
+                    has_css_match = any(selector in css_bundles[b] for b in loaded)
+                    has_lazy_match = allow_lazy and (selector in all_chunks_text)
+                    self.assertTrue(
+                        has_css_match or has_lazy_match,
+                        f"Selector {selector!r} is orphaned on {req_class} route {rel_path}: "
+                        f"defined only in {defining_bundles}, but route loads {loaded}",
+                    )
 
 
 if __name__ == "__main__":
