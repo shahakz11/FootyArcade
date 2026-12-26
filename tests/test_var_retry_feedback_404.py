@@ -76,8 +76,8 @@ class TestVarRetryFeedback404(unittest.TestCase):
             'href="/games/passport_fc.html"',
             'href="/privacy.html"',
             'href="/terms.html"',
-            "'/games/footy-i18n.en.min.js?v=",
-            "'/games/footy-i18n.es.min.js?v=",
+            "'/games/footy-i18n-shell.en.min.js?v=",
+            "'/games/footy-i18n-shell.es.min.js?v=",
             'src="/games/footy-shell.min.js',
         ]:
             self.assertIn(
@@ -85,7 +85,7 @@ class TestVarRetryFeedback404(unittest.TestCase):
             )
         self.assertNotIn("footy-i18n.min.js", content)
         self.assertLess(
-            content.index("'/games/footy-i18n.es.min.js?v="),
+            content.index("'/games/footy-i18n-shell.es.min.js?v="),
             content.index('src="/games/footy-shell.min.js'),
             "404.html must load locale i18n bundle before footy-shell.min.js",
         )

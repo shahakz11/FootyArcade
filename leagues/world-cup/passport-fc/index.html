@@ -52,16 +52,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=83"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=83"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=86"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=86"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-7EH5MN43.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-AYQ3SOEY.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-UBW455HQ.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=83" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=86" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=83"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=86"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=83",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=0c2ff0b7ea24",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=86" media="print" onload="this.media='all'"/>
+<noscript>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=86"/>
+</noscript>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=86",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=0c2ff0b7ea24",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 16, 185, 129;
@@ -476,7 +480,7 @@ Explore all eligible footballers who played for the anchor club for each nation.
                     World Cup Passport FC: Verified Records &amp; Tactics
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    International football's <strong>World Cup Passport FC</strong> pack gathers <strong>60 club nationality ladders</strong> from Transfermarkt records. Spanning 1998–2022, <strong>Kylian Mbappé &amp; Ronaldo</strong> share the <strong>8-goal</strong> peak (2022 &amp; 2002), <strong>Neymar</strong> tops national transfers at <strong>€222M</strong> (2017), and Lin'em Up stages <strong>8 knockout epics</strong> led by Argentina vs France (3–3, 2022).
+                    International football's <strong>World Cup Passport FC</strong> pack gathers <strong>60 club nationality ladders</strong> from Transfermarkt records. Spanning 1998–2022, <strong>Gerd Müller</strong> share the <strong>10-goal</strong> peak (1970), <strong>Neymar</strong> tops national transfers at <strong>€222M</strong> (2017), and Lin'em Up stages <strong>20 knockout epics</strong> led by Argentina vs France (3–3, 2022).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -567,7 +571,7 @@ Explore all eligible footballers who played for the anchor club for each nation.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Braga</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (71)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (70)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Argentina · Uruguay</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">DR Congo</td>
                             </tr>
@@ -1167,10 +1171,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=83"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=83"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=83"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=83"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=86"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=86"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=86"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=86"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
@@ -1189,7 +1193,7 @@ CLOSE
         
         
     </script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=83"></script>
-<script defer src="../../../games/engines/passport_fc.min.js?v=83"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=86"></script>
+<script defer src="../../../games/engines/passport_fc.min.js?v=86"></script>
 </body>
 </html>
