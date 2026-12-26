@@ -3884,7 +3884,7 @@ function testExactCutoffFeeAndRoundedScaling() {
   let totalPuzzlesChecked = 0;
   let driftingPuzzlesChecked = 0;
   for (const spec of csvSpecs) {
-    const lines = fs.readFileSync(path.join(REPO_ROOT, spec.file), 'utf8').trim().split('\n');
+    const lines = fs.readFileSync(path.join(REPO_ROOT, spec.file), 'utf8').trim().split(/\r?\n/);
     const headers = lines[0].split(',');
     const dayIdx = headers.indexOf('game_day');
     const feeIdx = headers.indexOf('transfer_fee');
