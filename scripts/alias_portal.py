@@ -40,6 +40,11 @@ try:
 except ImportError:
     from kaggle_cache import resolve_kaggle_dataset_file
 
+try:
+    from scripts.player_catalog_cache import load_career_db_cached
+except ImportError:
+    from player_catalog_cache import load_career_db_cached
+
 app = Flask(__name__)
 # Suppress noisy Flask dev server logs
 log = logging.getLogger("werkzeug")
@@ -414,6 +419,7 @@ def trigger_game_sync():
 
 # In-memory cached dataset lists for fast searching
 CACHED_CLUBS = None
+CACHED_CLUB_TO_ENTITIES = None
 CACHED_PLAYER_CATALOG = None
 
 # Known curated entities with rich metadata
@@ -660,6 +666,22 @@ def get_all_clubs():
         else:
             CACHED_CLUBS = []
     return CACHED_CLUBS
+
+
+def get_club_to_entities():
+    global CACHED_CLUB_TO_ENTITIES
+    if CACHED_CLUB_TO_ENTITIES is None:
+        pkl_path = os.path.join(ROOT_DIR, ".player_career_db.pkl")
+        if os.path.exists(pkl_path):
+            try:
+                _pc, _pm, c2e, _ename, _eclubs = load_career_db_cached(pkl_path)
+                CACHED_CLUB_TO_ENTITIES = c2e if isinstance(c2e, dict) else {}
+            except Exception as e:
+                print(f"Error loading .player_career_db.pkl: {e}")
+                CACHED_CLUB_TO_ENTITIES = {}
+        else:
+            CACHED_CLUB_TO_ENTITIES = {}
+    return CACHED_CLUB_TO_ENTITIES
 
 
 def get_player_catalog():
@@ -1063,7 +1085,9 @@ def api_save_config():
     }
 
     with aliases_config_lock(ROOT_DIR):
-        violations = validate_aliases_config(sanitized, all_clubs=get_all_clubs())
+        violations = validate_aliases_config(
+            sanitized, all_clubs=get_all_clubs(), club_to_entities=get_club_to_entities()
+        )
         if violations:
             rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
             return jsonify(
@@ -1128,7 +1152,9 @@ def api_separate_alias():
         if not ok:
             return jsonify({"status": "error", "message": msg}), 400
 
-        violations = validate_aliases_config(updated_cfg, all_clubs=get_all_clubs())
+        violations = validate_aliases_config(
+            updated_cfg, all_clubs=get_all_clubs(), club_to_entities=get_club_to_entities()
+        )
         if violations:
             rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
             return jsonify(

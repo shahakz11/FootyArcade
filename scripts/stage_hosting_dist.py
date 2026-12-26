@@ -370,26 +370,41 @@ def _extract_active_game_paths(games_json_path: Path) -> list[str]:
 
 def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = None) -> int:
     """Compute today's live monotonic 1-based puzzle number matching schedule_resolver.py and registry.js."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from scripts.schedule_resolver import resolve_puzzle_ids
+
     launch_str = str(game_entry.get("launchDate") or DEFAULT_LAUNCH_DATE)
     try:
         launch_dt = date.fromisoformat(launch_str)
     except ValueError:
         launch_dt = date.fromisoformat(DEFAULT_LAUNCH_DATE)
-    ref_date = today_date if today_date is not None else max(date.today(), datetime.now(UTC).date())
-    days_diff = (ref_date - launch_dt).days
-    if days_diff < 0:
+    ref_date = today_date if today_date is not None else datetime.now(UTC).date()
+    chrono_pnum, _ = resolve_puzzle_ids(
+        ref_date,
+        launch_date_str=launch_dt,
+        game_id=str(game_entry.get("id") or ""),
+        cycle_days=game_entry.get("cycleDays"),
+    )
+    if chrono_pnum is None:
         return 0
-    return days_diff + 1
+    return chrono_pnum
 
 
 def _verify_puzzle_archive_dir(
     dist_dir: Path,
     games_json_path: Path,
     today_date: date | None = None,
+    require_puzzle_archive: bool = True,
 ) -> tuple[list[str], int]:
     """Verify staged games/puzzles/{gameId}/p{N}.json files contain only published puzzles (1 <= N <= today)."""
     puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
     if not puzzles_dir.is_dir():
+        if require_puzzle_archive and _has_dated_answer_hub_permalinks(dist_dir):
+            return [
+                f"Missing required puzzle archive directory in dist/: {PUZZLES_ARCHIVE_SUBDIR}/ "
+                "(dated answer hubs link to _p{N}.html permalinks)"
+            ], 0
         return [], 0
 
     errors: list[str] = []
@@ -858,7 +873,30 @@ def _resolve_internal_dist_target(dist_dir: Path, raw_href: str) -> Path | None:
     return candidate
 
 
-def _verify_answers_hubs(dist_dir: Path) -> list[str]:
+def _has_dated_answer_hub_permalinks(dist_dir: Path) -> bool:
+    """Return True if any staged dated answer hub links to a _p{N}.html permalink."""
+    for base_rel in ("answers", "es/respuestas"):
+        base_dir = dist_dir / base_rel
+        if not base_dir.is_dir():
+            continue
+        for entry in sorted(base_dir.iterdir(), key=lambda p: p.name):
+            if not (entry.is_dir() and _ANSWERS_HUB_DATE_DIR_RE.match(entry.name)):
+                continue
+            idx_file = entry / "index.html"
+            if not idx_file.is_file():
+                continue
+            try:
+                html = idx_file.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            for raw_href in _HTML_INTERNAL_HREF_RE.findall(html):
+                clean_href = raw_href.split("#", 1)[0].split("?", 1)[0]
+                if _PERMALINK_HREF_RE.fullmatch(clean_href) is not None:
+                    return True
+    return False
+
+
+def _verify_answers_hubs(dist_dir: Path, require_puzzle_archive: bool = True) -> list[str]:
     """Verify internal links and live-puzzle spoiler safety across staged answers hub pages."""
     errors: list[str] = []
     live_pnums = _extract_live_puzzle_numbers(dist_dir)
@@ -889,8 +927,6 @@ def _verify_answers_hubs(dist_dir: Path) -> list[str]:
 
         # 1. Verify every root-relative internal link resolves to an existing file in dist/
         # (or, for Firebase Hosting _p{N}.html permalink rewrites, its shell HTML and staged JSON).
-        puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
-        has_puzzles_dir = puzzles_dir.is_dir()
         seen_hrefs: set[str] = set()
         for raw_href in _HTML_INTERNAL_HREF_RE.findall(html):
             if raw_href in seen_hrefs:
@@ -916,7 +952,7 @@ def _verify_answers_hubs(dist_dir: Path) -> list[str]:
                         f"(invalid puzzle number {pnum})"
                     )
                     continue
-                if has_puzzles_dir:
+                if require_puzzle_archive:
                     puzzle_json_rel = f"{PUZZLES_ARCHIVE_SUBDIR}/{gid}/p{pnum}.json"
                     if not (dist_dir / puzzle_json_rel).is_file():
                         errors.append(
@@ -1219,6 +1255,7 @@ def verify_staged_dist(
     max_staged_games_json_bytes: int | None = MAX_STAGED_GAMES_JSON_BYTES,
     expected_league_pack_count: int | None = EXPECTED_LEAGUE_PACK_COUNT,
     max_league_packs_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
+    require_puzzle_archive: bool = True,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -1351,7 +1388,10 @@ def verify_staged_dist(
 
     # 8. Verify games/puzzles/ archive contains only published puzzles (1 <= N <= today).
     puzzle_archive_errors, puzzle_archive_files = _verify_puzzle_archive_dir(
-        dist_dir, games_json_path, today_date=today_date
+        dist_dir,
+        games_json_path,
+        today_date=today_date,
+        require_puzzle_archive=require_puzzle_archive,
     )
     errors.extend(puzzle_archive_errors)
 
@@ -1448,7 +1488,7 @@ def verify_staged_dist(
     errors.extend(pwa_errors)
 
     # 12. Verify answers hubs have zero broken internal links and zero live PUZZLE_NUMBER spoilers.
-    errors.extend(_verify_answers_hubs(dist_dir))
+    errors.extend(_verify_answers_hubs(dist_dir, require_puzzle_archive=require_puzzle_archive))
 
     # 13. Verify all curated League x Mode canonical pages exist with canonical + hreflang parity.
     errors.extend(_verify_curated_league_mode_pages(dist_dir))
