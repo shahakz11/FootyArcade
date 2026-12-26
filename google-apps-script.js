@@ -8264,10 +8264,7 @@ function checkOpenChallengeRateLimit_(action, participantId) {
       return failClosed;
     }
 
-    if (typeof LockService.getDocumentLock === 'function') {
-      lock = LockService.getDocumentLock();
-    }
-    if (!lock && typeof LockService.getScriptLock === 'function') {
+    if (typeof LockService.getScriptLock === 'function') {
       lock = LockService.getScriptLock();
     }
     if (

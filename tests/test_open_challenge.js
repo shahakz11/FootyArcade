@@ -71,6 +71,7 @@ function createGasSandbox(opts = {}) {
   const scriptProps = new Map(Object.entries(opts.scriptProps || {}));
   const lockCalls = {
     scriptLock: 0,
+    scriptRelease: 0,
     documentLock: 0,
     documentRelease: 0,
   };
@@ -274,8 +275,10 @@ function createGasSandbox(opts = {}) {
       getScriptLock: () => {
         lockCalls.scriptLock += 1;
         return {
-          tryLock: () => true,
-          releaseLock: () => {},
+          tryLock: () => (opts.scriptLockBusy ? false : true),
+          releaseLock: () => {
+            lockCalls.scriptRelease += 1;
+          },
         };
       },
       getDocumentLock: () => {
@@ -935,7 +938,7 @@ function createClientEnv({
     assert.strictEqual(missing.status, 'not_found');
   });
 
-  await test('GAS: Open Challenge writes and pruning acquire DocumentLock and never touch ScriptLock', () => {
+  await test('GAS: Open Challenge rate limits isolate onto ScriptLock while writes and pruning acquire DocumentLock', () => {
     const gas = createGasSandbox();
     const created = gas.post({
       type: 'create_open_challenge',
@@ -945,16 +948,25 @@ function createClientEnv({
       puzzleNum: 97,
     });
     assert.strictEqual(created.status, 'success');
-    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'create must never acquire ScriptLock');
+    assert.strictEqual(
+      gas.lockCalls.scriptLock,
+      1,
+      'create must acquire ScriptLock once for rate limit'
+    );
+    assert.strictEqual(
+      gas.lockCalls.scriptRelease,
+      1,
+      'create must release ScriptLock after rate limit'
+    );
     assert.strictEqual(
       gas.lockCalls.documentLock,
-      2,
-      'create must acquire DocumentLock for rate limit and sheet write'
+      1,
+      'create must acquire DocumentLock once for sheet write'
     );
     assert.strictEqual(
       gas.lockCalls.documentRelease,
-      2,
-      'create must release DocumentLock after rate limit and sheet write'
+      1,
+      'create must release DocumentLock after sheet write'
     );
 
     const submitted = gas.post({
@@ -968,27 +980,36 @@ function createClientEnv({
       outcome: 'partial',
     });
     assert.strictEqual(submitted.status, 'success');
-    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'submit must never acquire ScriptLock');
+    assert.strictEqual(
+      gas.lockCalls.scriptLock,
+      2,
+      'submit must acquire ScriptLock once for rate limit'
+    );
+    assert.strictEqual(
+      gas.lockCalls.scriptRelease,
+      2,
+      'submit must release ScriptLock after rate limit'
+    );
     assert.strictEqual(
       gas.lockCalls.documentLock,
-      4,
-      'submit must acquire DocumentLock for rate limit and sheet write'
+      2,
+      'submit must acquire DocumentLock once for sheet write'
     );
     assert.strictEqual(
       gas.lockCalls.documentRelease,
-      4,
-      'submit must release DocumentLock after rate limit and sheet write'
+      2,
+      'submit must release DocumentLock after sheet write'
     );
 
     const pruned = gas.sandbox.pruneExpiredOpenChallenges();
     assert.strictEqual(pruned.prunedChallenges, 0);
-    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'prune must never acquire ScriptLock');
-    assert.strictEqual(gas.lockCalls.documentLock, 5, 'prune must acquire DocumentLock');
-    assert.strictEqual(gas.lockCalls.documentRelease, 5, 'prune must release DocumentLock');
+    assert.strictEqual(gas.lockCalls.scriptLock, 2, 'prune must never acquire ScriptLock');
+    assert.strictEqual(gas.lockCalls.documentLock, 3, 'prune must acquire DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentRelease, 3, 'prune must release DocumentLock');
 
-    // Busy DocumentLock fails closed on rate limit cleanly without touching ScriptLock
-    const busyGas = createGasSandbox({ documentLockBusy: true });
-    const busyRes = busyGas.post({
+    // Busy ScriptLock fails closed on rate limit cleanly without touching DocumentLock
+    const busyScriptGas = createGasSandbox({ scriptLockBusy: true });
+    const busyRes = busyScriptGas.post({
       type: 'create_open_challenge',
       creatorName: 'Alex',
       participantId: 'p_busy',
@@ -998,24 +1019,12 @@ function createClientEnv({
     assert.strictEqual(busyRes.status, 'rate_limited');
     assert.strictEqual(busyRes.scope, 'error');
     assert.strictEqual(busyRes.retryAfterSec, 60);
-    assert.strictEqual(busyGas.lockCalls.scriptLock, 0);
-    assert.strictEqual(busyGas.lockCalls.documentLock, 1);
+    assert.strictEqual(busyScriptGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(busyScriptGas.lockCalls.scriptRelease, 0);
+    assert.strictEqual(busyScriptGas.lockCalls.documentLock, 0);
 
-    // Busy DocumentLock during sheet write (after rate-limit lock succeeds) returns error cleanly
-    const busyWriteGas = createGasSandbox();
-    let docLockAttempt = 0;
-    const origDocLock = busyWriteGas.sandbox.LockService.getDocumentLock;
-    busyWriteGas.sandbox.LockService.getDocumentLock = () => {
-      docLockAttempt += 1;
-      const inner = origDocLock();
-      if (docLockAttempt === 2) {
-        return {
-          tryLock: () => false,
-          releaseLock: () => {},
-        };
-      }
-      return inner;
-    };
+    // Busy DocumentLock passes ScriptLock rate limit and returns error cleanly on sheet write
+    const busyWriteGas = createGasSandbox({ documentLockBusy: true });
     const busyWriteRes = busyWriteGas.post({
       type: 'create_open_challenge',
       creatorName: 'Alex',
@@ -1024,8 +1033,10 @@ function createClientEnv({
       puzzleNum: 97,
     });
     assert.strictEqual(busyWriteRes.status, 'error');
-    assert.strictEqual(busyWriteGas.lockCalls.scriptLock, 0);
-    assert.strictEqual(busyWriteGas.lockCalls.documentLock, 2);
+    assert.strictEqual(busyWriteGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(busyWriteGas.lockCalls.scriptRelease, 1);
+    assert.strictEqual(busyWriteGas.lockCalls.documentLock, 1);
+    assert.strictEqual(busyWriteGas.lockCalls.documentRelease, 0);
   });
 
   await test('GAS: rate limits enforce per-participant and global minute buckets across all 3 endpoints', () => {
@@ -1117,7 +1128,7 @@ function createClientEnv({
     assert.strictEqual(globalLimited.scope, 'global');
   });
 
-  await test('GAS Hardening: checkOpenChallengeRateLimit_ fails closed on CacheService/LockService errors, acquires DocumentLock, and batches cache.getAll/putAll', () => {
+  await test('GAS Hardening: checkOpenChallengeRateLimit_ fails closed on CacheService/LockService errors, acquires ScriptLock, and batches cache.getAll/putAll', () => {
     // 1. Throwing CacheService.getScriptCache fails closed
     const throwingCacheGas = createGasSandbox();
     throwingCacheGas.sandbox.CacheService.getScriptCache = () => {
@@ -1153,8 +1164,8 @@ function createClientEnv({
     assert.strictEqual(rlMissingLock.scope, 'error');
     assert.strictEqual(rlMissingLock.retryAfterSec, 60);
 
-    // 4. Busy / timed-out DocumentLock fails closed without touching ScriptLock
-    const busyLockGas = createGasSandbox({ documentLockBusy: true });
+    // 4. Busy / timed-out ScriptLock fails closed without touching DocumentLock
+    const busyLockGas = createGasSandbox({ scriptLockBusy: true });
     const rlBusyLock = busyLockGas.sandbox.checkOpenChallengeRateLimit_(
       'submit_daily_leaderboard_score',
       'test_actor_1'
@@ -1162,13 +1173,13 @@ function createClientEnv({
     assert.strictEqual(rlBusyLock.allowed, false);
     assert.strictEqual(rlBusyLock.scope, 'error');
     assert.strictEqual(rlBusyLock.retryAfterSec, 60);
-    assert.strictEqual(busyLockGas.lockCalls.documentLock, 1);
-    assert.strictEqual(busyLockGas.lockCalls.documentRelease, 0);
-    assert.strictEqual(busyLockGas.lockCalls.scriptLock, 0);
+    assert.strictEqual(busyLockGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(busyLockGas.lockCalls.scriptRelease, 0);
+    assert.strictEqual(busyLockGas.lockCalls.documentLock, 0);
 
-    // 5. Throwing LockService.tryLock fails closed
+    // 5. Throwing LockService.getScriptLock().tryLock fails closed without falling back to DocumentLock
     const throwingLockGas = createGasSandbox();
-    throwingLockGas.sandbox.LockService.getDocumentLock = () => ({
+    throwingLockGas.sandbox.LockService.getScriptLock = () => ({
       tryLock: () => {
         throw new Error('LockService timeout');
       },
@@ -1181,8 +1192,9 @@ function createClientEnv({
     assert.strictEqual(rlThrowLock.allowed, false);
     assert.strictEqual(rlThrowLock.scope, 'error');
     assert.strictEqual(rlThrowLock.retryAfterSec, 60);
+    assert.strictEqual(throwingLockGas.lockCalls.documentLock, 0);
 
-    // 6. Corrupted cached counter fails closed and still releases DocumentLock
+    // 6. Corrupted cached counter fails closed and still releases ScriptLock
     const corruptGas = createGasSandbox();
     const minuteBucket = Math.floor(Date.now() / 60000);
     corruptGas.cacheStore.set(
@@ -1195,10 +1207,11 @@ function createClientEnv({
     );
     assert.strictEqual(rlCorrupt.allowed, false);
     assert.strictEqual(rlCorrupt.scope, 'error');
-    assert.strictEqual(corruptGas.lockCalls.documentLock, 1);
-    assert.strictEqual(corruptGas.lockCalls.documentRelease, 1);
+    assert.strictEqual(corruptGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(corruptGas.lockCalls.scriptRelease, 1);
+    assert.strictEqual(corruptGas.lockCalls.documentLock, 0);
 
-    // 7. Normal check acquires/releases DocumentLock around batched cache.getAll / cache.putAll
+    // 7. Normal check acquires/releases ScriptLock around batched cache.getAll / cache.putAll
     const batchGas = createGasSandbox();
     const opTrace = [];
     const origGetCache = batchGas.sandbox.CacheService.getScriptCache;
@@ -1222,9 +1235,9 @@ function createClientEnv({
         },
       });
     };
-    const origGetDocLock = batchGas.sandbox.LockService.getDocumentLock;
-    batchGas.sandbox.LockService.getDocumentLock = () => {
-      const innerLock = origGetDocLock();
+    const origGetScriptLock = batchGas.sandbox.LockService.getScriptLock;
+    batchGas.sandbox.LockService.getScriptLock = () => {
+      const innerLock = origGetScriptLock();
       return {
         tryLock: (ms) => {
           opTrace.push(`lock.acquire:${ms}`);
@@ -1242,15 +1255,105 @@ function createClientEnv({
       'batch_actor_1'
     );
     assert.strictEqual(rlOk.allowed, true);
-    assert.strictEqual(batchGas.lockCalls.scriptLock, 0, 'rate limit must never touch ScriptLock');
-    assert.strictEqual(batchGas.lockCalls.documentLock, 1);
-    assert.strictEqual(batchGas.lockCalls.documentRelease, 1);
+    assert.strictEqual(
+      batchGas.lockCalls.documentLock,
+      0,
+      'rate limit must never touch DocumentLock'
+    );
+    assert.strictEqual(batchGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(batchGas.lockCalls.scriptRelease, 1);
     assert.deepStrictEqual(opTrace, [
       'lock.acquire:3000',
       'cache.getAll',
       'cache.putAll',
       'lock.release',
     ]);
+
+    // 8. Regression: busy DocumentLock never blocks checkOpenChallengeRateLimit_ or warm-cached doGet handlers
+    const busyDocGas = createGasSandbox({ documentLockBusy: true });
+    const rlWhileDocBusy = busyDocGas.sandbox.checkOpenChallengeRateLimit_(
+      'get_daily_benchmarks',
+      'busy_doc_actor'
+    );
+    assert.strictEqual(rlWhileDocBusy.allowed, true);
+
+    const benchCacheKey = busyDocGas.sandbox.getDailyBenchmarkCacheKey_('top_transfers', 97);
+    busyDocGas.cacheStore.set(
+      benchCacheKey,
+      JSON.stringify({
+        status: 'success',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        sampleCount: 42,
+        winRatePct: 68,
+      })
+    );
+    busyDocGas.cacheStore.set(
+      'open_challenge_v1_oc_busy1234',
+      JSON.stringify({
+        id: 'oc_busy1234',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        lang: 'en',
+        creatorName: 'Host',
+        creatorParticipantId: 'p_host_busy',
+        createdAt: new Date().toISOString(),
+        entries: [],
+      })
+    );
+    const todayUtc = busyDocGas.sandbox.formatDailyLeaderboardUtcDate_(new Date());
+    const lbCacheKey = busyDocGas.sandbox.getDailyLeaderboardCacheKey_('daily', todayUtc);
+    busyDocGas.cacheStore.set(
+      lbCacheKey,
+      JSON.stringify({
+        date: todayUtc,
+        period: 'daily',
+        totalPlayers: 1,
+        topEntries: [
+          {
+            participantId: 'p_lb_busy',
+            nickname: 'CachedLeader',
+            totalPoints: 100,
+            gamesCompleted: 1,
+            rank: 1,
+          },
+        ],
+      })
+    );
+
+    const benchRes = busyDocGas.get({
+      action: 'get_daily_benchmarks',
+      gameId: 'top_transfers',
+      puzzleNum: '97',
+      participantId: 'busy_doc_actor',
+    });
+    assert.strictEqual(benchRes.status, 'success');
+    assert.strictEqual(benchRes.sampleCount, 42);
+
+    const challengeRes = busyDocGas.get({
+      action: 'get_open_challenge',
+      id: 'oc_busy1234',
+      participantId: 'busy_doc_actor',
+    });
+    assert.strictEqual(challengeRes.status, 'success');
+    assert.strictEqual(challengeRes.challenge.id, 'oc_busy1234');
+
+    const lbRes = busyDocGas.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'busy_doc_actor',
+    });
+    assert.strictEqual(lbRes.status, 'success');
+    assert.strictEqual(lbRes.cached, true);
+    assert.strictEqual(lbRes.entries.length, 1);
+
+    assert.strictEqual(
+      busyDocGas.lockCalls.documentLock,
+      0,
+      'checkOpenChallengeRateLimit_ and cached doGet handlers must make 0 DocumentLock calls'
+    );
+    assert.strictEqual(busyDocGas.lockCalls.scriptLock, 4);
+    assert.strictEqual(busyDocGas.lockCalls.scriptRelease, 4);
   });
 
   await test('GAS: domain guard and puzzleUrl validation reject non-production, off-host, and template URLs', () => {
