@@ -602,7 +602,7 @@ def migrate_league_packs(
                         file_changes += _norm_field(gdata, c_key)
                 for item in gdata.get("chain", []) or []:
                     if isinstance(item, dict):
-                        for c_key in ("club", "club_name"):
+                        for c_key in ("club", "club_name", "disambiguation"):
                             if item.get(c_key):
                                 file_changes += _norm_field(item, c_key)
 

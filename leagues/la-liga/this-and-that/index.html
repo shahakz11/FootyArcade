@@ -52,16 +52,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=82"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=82"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-2TYMNC4K.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-PNGLYYUE.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-ZXMEEUHZ.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=82" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=83"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=83"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-AOTC567X.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-PIQIC2MU.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-ZGZDSFIN.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=83" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=82"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=83"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=82",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=9aa41f906ff7",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=83",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=9aa41f906ff7",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -257,7 +257,7 @@
           "name": "How does Check VAR work on La Liga This & That puzzles?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "If a legitimate Primera División or Copa del Rey spell is rejected, submit it to Check VAR for automated verification. Intersections like Played for Barcelona plus Played for Tottenham already accept 8 players."
+            "text": "If a legitimate Primera División or Copa del Rey spell is rejected, submit it to Check VAR for automated verification. Intersections like Played for Barcelona plus Played for Tottenham Hotspur already accept 8 players."
           }
         }
       ]
@@ -563,8 +563,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Barcelona</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Sampdoria</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Samuel Eto&#x27;o, Luis Suárez Miramontes, Jeison Murillo, Maxi López, Estanis Pedrola</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Samuel Eto&#x27;o, Jeison Murillo, Maxi López, Estanis Pedrola</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
@@ -580,7 +580,7 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Gareth Bale, Emmanuel Adebayor, Luka Modrić, Rafael van der Vaart, Roberto Soldado, Sergio Reguilón, Jonathan Woodgate</td>
                             </tr>
@@ -712,7 +712,7 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Schalke</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Schalke 04</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Raúl, Klaas-Jan Huntelaar, Mesut Özil, Omar Mascarell, José Manuel Jurado</td>
                             </tr>
@@ -749,8 +749,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Won the Ballon d&#x27;Or</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">10</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi, Ronaldo, Johan Cruyff, Ronaldinho, Rivaldo, Luis Figo, Ousmane Dembélé, Luis Suárez Miramontes, Allan Simonsen, Hristo Stoichkov</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lionel Messi, Ronaldo, Johan Cruyff, Ronaldinho, Rivaldo, Luis Figo, Ousmane Dembélé, Hristo Stoichkov</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Barcelona</td>
@@ -760,7 +760,7 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">8</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Edgar Davids, Eiður Guðjohnsen, Gary Lineker, Clément Lenglet, Paulinho, Emerson Royal, Kevin-Prince Boateng, Giovani dos Santos</td>
                             </tr>
@@ -776,7 +776,7 @@ Review all matching players and their verified career credentials above.
                         <li class="leading-relaxed">Broadest La Liga overlap: &#x27;Played for Real Madrid&#x27; + &#x27;Played for Real Betis&#x27; unlocks 11 verified players (e.g., Isco, Rafael van der Vaart).</li>
                         <li class="leading-relaxed">Tightest La Liga intersection: &#x27;Played for Barcelona&#x27; + &#x27;Played for Athletic Club&#x27; yields 4 valid answers (Andoni Zubizarreta, Iñigo Martínez).</li>
                         <li class="leading-relaxed">Most recurring La Liga criteria: &#x27;Played for Real Madrid&#x27; (29 grids) and &#x27;Played for Barcelona&#x27; (18).</li>
-                        <li class="leading-relaxed">La Liga grid depth: 65 verified prompts spanning 299 distinct players.</li>
+                        <li class="leading-relaxed">La Liga grid depth: 65 verified prompts spanning 296 distinct players.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -879,7 +879,7 @@ Review all matching players and their verified career credentials above.
                             <span>How does Check VAR work on La Liga This &amp; That puzzles?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">If a legitimate Primera División or Copa del Rey spell is rejected, submit it to Check VAR for automated verification. Intersections like Played for Barcelona plus Played for Tottenham already accept 8 players.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">If a legitimate Primera División or Copa del Rey spell is rejected, submit it to Check VAR for automated verification. Intersections like Played for Barcelona plus Played for Tottenham Hotspur already accept 8 players.</p>
                     </details>
                 </div>
             </section>
@@ -1319,10 +1319,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=82"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=82"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=82"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=82"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=83"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=83"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=83"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=83"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Data updated to June 2026.";
@@ -1332,7 +1332,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=82"></script>
-<script defer src="../../../games/engines/this_and_that.min.js?v=82"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=83"></script>
+<script defer src="../../../games/engines/this_and_that.min.js?v=83"></script>
 </body>
 </html>

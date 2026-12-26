@@ -1200,9 +1200,31 @@ def build_player_career_database(cache_path=None):
                     entity_clubs[pid].add(c2)
                     club_to_entities[c2].add(pid)
 
-    # 3. Manual legendary career enrichments (reconciled against numeric Transfermarkt IDs)
+    # 3. Load offline historical careers first so crosswalk player_ids can be attached to
+    #    MANUAL_LEGENDS entries (preventing duplicate synthetic legend_* entities such as
+    #    legend_roberto_baggio alongside verified numeric ID 4153).
+    hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historical_careers.json")
+    hist_data = {}
+    if os.path.exists(hist_file):
+        print(f"Loading historical careers from {hist_file}...")
+        with open(hist_file, encoding="utf-8") as f_h:
+            hist_data = json.load(f_h)
+
+    if isinstance(MANUAL_LEGENDS, dict):
+        manual_with_pids = {}
+        for mname, minfo in MANUAL_LEGENDS.items():
+            merged_info = dict(minfo)
+            if not merged_info.get("player_id") and mname in hist_data:
+                h_pid = hist_data[mname].get("player_id")
+                if h_pid is not None:
+                    merged_info["player_id"] = h_pid
+            manual_with_pids[mname] = merged_info
+    else:
+        manual_with_pids = MANUAL_LEGENDS
+
+    # Manual legendary career enrichments (reconciled against numeric Transfermarkt IDs)
     reconcile_legend_records(
-        MANUAL_LEGENDS,
+        manual_with_pids,
         entity_name=entity_name,
         entity_clubs=entity_clubs,
         entity_nationality=entity_nationality,
@@ -1213,11 +1235,7 @@ def build_player_career_database(cache_path=None):
     )
 
     # 4. Offline historical careers enrichment (reconciled against numeric Transfermarkt IDs)
-    hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historical_careers.json")
-    if os.path.exists(hist_file):
-        print(f"Loading historical careers from {hist_file}...")
-        with open(hist_file, encoding="utf-8") as f_h:
-            hist_data = json.load(f_h)
+    if hist_data:
         reconcile_legend_records(
             hist_data,
             entity_name=entity_name,

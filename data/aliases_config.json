@@ -845,9 +845,10 @@
         "hidden": false
       },
       {
-        "display_name": "Dnipro Dnipropetrovsk (-2020)",
+        "display_name": "Dnipro",
         "aliases": [
-          "Dnipro Dnipropetrovsk"
+          "Dnipro Dnipropetrovsk",
+          "Dnipro Dnipropetrovsk (-2020)"
         ],
         "hidden": false
       },
@@ -946,7 +947,8 @@
       {
         "display_name": "Atlético-MG",
         "aliases": [
-          "Atlético Mineiro"
+          "Atlético Mineiro",
+          "Clube Atlético Mineiro"
         ],
         "hidden": false
       },
@@ -955,7 +957,8 @@
         "aliases": [
           "Athletico Paranaense",
           "Atlético Paranaense",
-          "Atlético-PR"
+          "Atlético-PR",
+          "Clube Atlético Paranaense"
         ],
         "hidden": false
       },
@@ -1004,7 +1007,8 @@
       {
         "display_name": "EC Vitória",
         "aliases": [
-          "Vitória"
+          "Vitória",
+          "Esporte Clube Vitória"
         ],
         "hidden": false
       },

@@ -1594,10 +1594,10 @@
       'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
       'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-      'athletico pr|athletico paranaense|atletico paranaense|atletico pr;' +
+      'athletico pr|athletico paranaense|atletico paranaense|atletico pr|clube atletico paranaense;' +
       'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-      'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
+      'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club|guayaquil|guayaquil city|ldu guayaquil;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -1615,8 +1615,8 @@
       'darmstadt 98|darmstadt;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-      'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
-      'dynamo moscow|dinamo moskva;ec vitoria|vitoria;' +
+      'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
+      'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
       'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
       'emirates|emirates club;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
@@ -1682,7 +1682,7 @@
   // END GENERATED: CLUB_ALIASES
 
   const _brState = /-[A-Z]{2}$/;
-  const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic']);
+  const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic', 'vitoria']);
 
   const _stripClubAffixBase = (norm) =>
     norm
@@ -8837,7 +8837,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -19605,7 +19605,10 @@
             subRes?.status === 'pending_sync' ||
             subRes?.terminal
           ) {
-            if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+            if (
+              challenge?.id &&
+              runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id
+            ) {
               runtimeState.pendingOpenChallengeEntry = null;
             }
           }
@@ -23734,6 +23737,7 @@
     const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
     return {
       rarity_score: Math.round(opts.rarityScore),
+      is_live_rarity: Boolean(opts.isLiveRarity),
       ...(tier && { rarity_tier: tier }),
       ...(pick && { rarest_pick: pick }),
     };
@@ -26870,6 +26874,7 @@
                 reason: bench.ready ? 'ready' : 'low_sample',
                 method: bench._fromCache ? 'cache_hit' : 'network',
                 locale: isEs ? 'es' : 'en',
+                is_live_rarity: Boolean(opts.isLiveRarity),
               });
             });
           }
