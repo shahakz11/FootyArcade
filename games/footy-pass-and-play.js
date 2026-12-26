@@ -35,6 +35,7 @@
   const LEAGUE_PACKS = [
     ['', 'Current Puzzle', 'Reto Actual'],
     ['champions-league', 'Champions League'],
+    ['europa-league', 'Europa League'],
     ['premier-league', 'Premier League'],
     ['la-liga', 'La Liga'],
     ['serie-a', 'Serie A'],
@@ -2715,11 +2716,36 @@
     return backdrop;
   }
 
-  function buildPackOptionsHtml(selectedSlug) {
-    return LEAGUE_PACKS.map(
-      (p) =>
-        `<option value="${p.slug}"${p.slug === selectedSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
-    ).join('');
+  const PACK_EXCLUDED_MODES = {
+    'world-cup': ['club_connect'],
+    'europa-league': ['linem_up'],
+  };
+
+  function getAvailableLeaguePacks(gameId) {
+    if (!gameId) return LEAGUE_PACKS;
+    const lm = global.FootyLeagueMode;
+    const modesMap = lm && lm.LEAGUE_MODES;
+    return LEAGUE_PACKS.filter((p) => {
+      if (!p.slug) return true;
+      if (modesMap) {
+        const supported = modesMap[p.slug];
+        if (!supported) return false;
+        if (Array.isArray(supported)) return supported.includes(gameId);
+        if (typeof supported.has === 'function') return supported.has(gameId);
+        return false;
+      }
+      const excluded = PACK_EXCLUDED_MODES[p.slug];
+      return !excluded || !excluded.includes(gameId);
+    });
+  }
+
+  function buildPackOptionsHtml(selectedSlug, gameId) {
+    return getAvailableLeaguePacks(gameId)
+      .map(
+        (p) =>
+          `<option value="${p.slug}"${p.slug === selectedSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
+      )
+      .join('');
   }
 
   function saveCurrentSessionPrefs(packSlug) {
@@ -2763,14 +2789,15 @@
     const backdrop = createModalBackdrop('fa-pnp-setup-modal', 'fa-pnp-setup-title');
 
     const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    const availablePacks = getAvailableLeaguePacks(activeAdapter.gameId);
     const defaultPackSlug =
-      activeLeague && LEAGUE_PACKS.some((p) => p.slug === activeLeague.slug)
+      activeLeague && availablePacks.some((p) => p.slug === activeLeague.slug)
         ? activeLeague.slug
-        : savedPrefs && LEAGUE_PACKS.some((p) => p.slug === savedPrefs.packSlug)
+        : savedPrefs && availablePacks.some((p) => p.slug === savedPrefs.packSlug)
           ? savedPrefs.packSlug
           : '';
 
-    const packOptionsHtml = buildPackOptionsHtml(defaultPackSlug);
+    const packOptionsHtml = buildPackOptionsHtml(defaultPackSlug, activeAdapter.gameId);
 
     const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
       (n) =>

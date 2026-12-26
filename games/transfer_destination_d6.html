@@ -48,20 +48,20 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=96"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=96"/>
-<link rel="modulepreload" href="../games/chunks/chunk-6JKQOANO.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-KNPRH3IV.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-NME2WWPL.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=97"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=97"/>
+<link rel="modulepreload" href="../games/chunks/chunk-AGJYVP7T.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-NARMCHAI.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-R7XYZHYP.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=97" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=97"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=97" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=97"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,m=i.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=i.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),P=(r.get("league")||"").trim().toLowerCase(),a=P==="mundial"?"world-cup":P;if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const z=(r.get("match")||"").trim(),x=parseInt(r.get("p")||r.get("idx")||"1",10),C=x>=1?x:1,I=`${f}league-packs`,v=`${I}/${a}/${s}`,U=`${v}/index.json${k}`,b=c(U),t={type:"league",manifestUrl:U,manifestPromise:b};b.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let u=Math.max(0,Math.min(o-1,C-1));if(z&&e.match_ids?.findIndex){const R=e.match_ids.findIndex(S=>S!=null&&`${S}`===z);R!==-1&&(u=R)}const j=Math.floor(u/l),H=e.chunks?.[j]||e.version||"",M=`${v}/c${j}.json${g(H)}`,h=e.puzzle_pools?.[u]?`${e.puzzle_pools[u]}`:"",p=h?`${I}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=M,t.chunkPromise=c(M),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 5,150,105; --fa-accent-glow: rgba(5,150,105,0.2); } :root[data-theme="dark"] { --fa-accent-rgb: 16,185,129; --fa-accent-glow: rgba(16,185,129,0.2); }
@@ -356,6 +356,7 @@ Transfer Destination League Editions
 <a href="/leagues/serie-a/transfer-destination/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/leagues/bundesliga/transfer-destination/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/leagues/ligue-1/transfer-destination/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/europa-league/transfer-destination/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Europa League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 </div>
 </section>
 <!-- GEO:HOWTO_FAQ_END -->
@@ -505,6 +506,8 @@ Transfer Destination League Editions
 <a href="/leagues/bundesliga/transfer-destination/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Bundesliga</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/ligue-1/transfer-destination/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Ligue 1</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/europa-league/transfer-destination/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Europa League</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 hover:text-accent hover:underline transition-colors">All Leagues</a>
 </div>
@@ -791,9 +794,9 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=96"></script>
-<script type="module" src="../games/footy-ui.min.js?v=96"></script>
-<script defer src="../games/footy-permalink.min.js?v=96"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=97"></script>
+<script type="module" src="../games/footy-ui.min.js?v=97"></script>
+<script defer src="../games/footy-permalink.min.js?v=97"></script>
 <script id="daily-game-data">
         const DAILY_DESTINATION_GAME = {"player_id": 199248, "player_name": "Bryan Cristante", "nationality": "Italy", "position": "Midfield", "transfers": [{"transfer_date": "2019-07-01 00:00:00", "from_club_name": "Atalanta", "from_club_id": 800, "to_club_name": "Roma", "to_club_id": 12, "transfer_fee": 30600000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2018-07-01 00:00:00", "from_club_name": "Benfica", "from_club_id": 294, "to_club_name": "Atalanta", "to_club_id": 800, "transfer_fee": 9500000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-09-01 00:00:00", "from_club_name": "AC Milan", "from_club_id": 5, "to_club_name": "Benfica", "to_club_id": 294, "transfer_fee": 5200000.0, "market_value_in_eur": 3000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Covers verified paid permanent senior transfers (excludes loans and free transfers).";
@@ -804,7 +807,7 @@ CLOSE
         const DAY_OFFSET       = 6;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=96"></script>
-<script defer src="../games/engines/transfer_destination.min.js?v=96"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=97"></script>
+<script defer src="../games/engines/transfer_destination.min.js?v=97"></script>
 </body>
 </html>
