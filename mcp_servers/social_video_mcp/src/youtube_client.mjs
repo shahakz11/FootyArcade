@@ -247,7 +247,7 @@ export async function getChannelVideos(
   const channel = await resolveChannel(channelRef, fetchImpl);
   const cappedLimit = Math.min(Math.max(Number(limit) || 15, 1), 30);
 
-  let videoIds = [];
+  let videoIds;
   if (order === 'date' && channel.uploads_playlist_id) {
     const pl = await ytApiFetch(
       'playlistItems',
@@ -405,7 +405,7 @@ export async function getYouTubeTranscript({ videoRef, lang = 'en' }, fetchImpl 
     };
   }
 
-  let tracks = [];
+  let tracks;
   try {
     tracks = JSON.parse(match[1]);
   } catch {
@@ -444,7 +444,9 @@ export async function getYouTubeTranscript({ videoRef, lang = 'en' }, fetchImpl 
   const regex = /<text start="([^"]+)"(?: dur="([^"]+)")?[^>]*>([\s\S]*?)<\/text>/g;
   let m;
   while ((m = regex.exec(xml)) !== null) {
-    const text = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+    const text = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, ''))
+      .replace(/\s+/g, ' ')
+      .trim();
     if (text) {
       segments.push({
         start_sec: Number(Number(m[1]).toFixed(2)),

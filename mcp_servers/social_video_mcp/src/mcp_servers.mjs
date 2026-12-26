@@ -48,7 +48,9 @@ export function createYouTubeMcpServer() {
       channel_id: z
         .string()
         .optional()
-        .describe('Optional override channel ID or @handle. Defaults to YOUTUBE_CHANNEL_ID env var.'),
+        .describe(
+          'Optional override channel ID or @handle. Defaults to YOUTUBE_CHANNEL_ID env var.'
+        ),
       limit: z.number().int().min(1).max(30).default(15).describe('Max videos to return (1-30).'),
       order: z
         .enum(['date', 'viewCount'])
@@ -82,7 +84,9 @@ export function createYouTubeMcpServer() {
       query: z
         .string()
         .min(1)
-        .describe('Search query, e.g. "guess the footballer shorts" or "football career path quiz".'),
+        .describe(
+          'Search query, e.g. "guess the footballer shorts" or "football career path quiz".'
+        ),
       max_results: z
         .number()
         .int()
@@ -179,13 +183,7 @@ export function createYouTubeMcpServer() {
         .boolean()
         .default(true)
         .describe('Whether to fetch top relevant viewer comments.'),
-      max_comments: z
-        .number()
-        .int()
-        .min(1)
-        .max(50)
-        .default(20)
-        .describe('Max comments to return.'),
+      max_comments: z.number().int().min(1).max(50).default(20).describe('Max comments to return.'),
     },
     async ({ video, include_comments, max_comments }) => {
       try {
@@ -383,7 +381,9 @@ export function createInstagramMcpServer() {
         .string()
         .url()
         .optional()
-        .describe('Direct MP4 media_url returned by list_my_instagram_reels or inspect_competitor_instagram.'),
+        .describe(
+          'Direct MP4 media_url returned by list_my_instagram_reels or inspect_competitor_instagram.'
+        ),
       focus: z
         .string()
         .optional()

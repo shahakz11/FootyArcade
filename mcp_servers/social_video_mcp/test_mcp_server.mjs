@@ -33,9 +33,15 @@ async function rpcPost(url, body, headers = {}) {
 
 test('YouTube URL extraction and ISO duration parsing', () => {
   assert.equal(extractYouTubeVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(extractYouTubeVideoId('https://www.youtube.com/shorts/9hE5-98ZeCg?feature=share'), '9hE5-98ZeCg');
+  assert.equal(
+    extractYouTubeVideoId('https://www.youtube.com/shorts/9hE5-98ZeCg?feature=share'),
+    '9hE5-98ZeCg'
+  );
   assert.equal(extractYouTubeVideoId('https://youtu.be/9hE5-98ZeCg'), '9hE5-98ZeCg');
-  assert.equal(extractYouTubeVideoId('https://www.youtube.com/watch?v=9hE5-98ZeCg&t=5s'), '9hE5-98ZeCg');
+  assert.equal(
+    extractYouTubeVideoId('https://www.youtube.com/watch?v=9hE5-98ZeCg&t=5s'),
+    '9hE5-98ZeCg'
+  );
   assert.equal(parseIsoDurationSeconds('PT45S'), 45);
   assert.equal(parseIsoDurationSeconds('PT1M2S'), 62);
   assert.equal(parseIsoDurationSeconds('PT1H2M3S'), 3723);

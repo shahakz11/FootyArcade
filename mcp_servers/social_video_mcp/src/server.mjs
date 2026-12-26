@@ -27,9 +27,7 @@ export function isAuthorizedRequest(req) {
   if (!expected) return true;
 
   const authHeader = String(req.headers.authorization || '').trim();
-  const bearer = authHeader.toLowerCase().startsWith('bearer ')
-    ? authHeader.slice(7).trim()
-    : '';
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
   const apiKeyHeader = String(req.headers['x-api-key'] || '').trim();
   const candidate = bearer || apiKeyHeader;
   if (!candidate) return false;
@@ -121,7 +119,8 @@ async function handleMcpEndpoint(req, res, serverFactory) {
 
 export function createAppServer() {
   return http.createServer(async (req, res) => {
-    const pathname = new URL(req.url || '/', 'http://localhost').pathname.replace(/\/+$/, '') || '/';
+    const pathname =
+      new URL(req.url || '/', 'http://localhost').pathname.replace(/\/+$/, '') || '/';
 
     if (req.method === 'GET' && (pathname === '/' || pathname === '/health')) {
       const ig = getInstagramCredentials();
@@ -162,8 +161,7 @@ export function createAppServer() {
   });
 }
 
-const isMain =
-  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isMain) {
   const port = Number(process.env.PORT || 8080);
