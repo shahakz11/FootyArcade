@@ -476,6 +476,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # Daily pack lazy chunk parity: games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS must stay
         # synced with the core offline lazy chunks and transitive non-precached static deps.
         expected_core_prefixes = (
+            "daily-scorecard-share",
             "modal",
             "onboarding",
             "settings",

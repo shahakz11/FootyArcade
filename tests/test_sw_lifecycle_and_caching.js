@@ -1062,7 +1062,7 @@ async function runTests() {
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
     );
 
-    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (52 URLs, including footy-gameplay-deferred.min.css)
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (53 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
       const lobbySandbox = {
@@ -1092,10 +1092,14 @@ async function runTests() {
         enPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: EN daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        enPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         enPack.length,
-        52,
-        `${relPath}: EN daily pack must contain 52 URLs, got ${enPack.length}`
+        53,
+        `${relPath}: EN daily pack must contain 53 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1103,15 +1107,19 @@ async function runTests() {
         esPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: ES daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        esPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         esPack.length,
-        52,
-        `${relPath}: ES daily pack must contain 52 URLs, got ${esPack.length}`
+        53,
+        `${relPath}: ES daily pack must contain 53 URLs, got ${esPack.length}`
       );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 52 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 53 localized URLs'
     );
   }
 
