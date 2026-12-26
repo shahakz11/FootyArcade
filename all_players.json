@@ -560,6 +560,20 @@
     "MarketValue": 110000000
   },
   {
+    "player_id": "custom:player:gianni-rivera-italy-midfield",
+    "Name": "Gianni Rivera",
+    "Nationality": "Italy",
+    "Position": "Midfield",
+    "MarketValue": 110000000
+  },
+  {
+    "player_id": "custom:player:kevin-keegan-england-attack",
+    "Name": "Kevin Keegan",
+    "Nationality": "England",
+    "Position": "Attack",
+    "MarketValue": 110000000
+  },
+  {
     "player_id": 4289,
     "Name": "Alessandro Del Piero",
     "Nationality": "Italy",
@@ -827,6 +841,69 @@
     "MarketValue": 100000000
   },
   {
+    "player_id": "custom:player:denis-law-scotland-attack",
+    "Name": "Denis Law",
+    "Nationality": "Scotland",
+    "Position": "Attack",
+    "MarketValue": 100000000
+  },
+  {
+    "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
+    "Name": "Luis Suárez Miramontes",
+    "Nationality": "Spain",
+    "Position": "Midfield",
+    "MarketValue": 100000000,
+    "Aliases": [
+      "Luis Suárez"
+    ]
+  },
+  {
+    "player_id": "custom:player:oleg-blokhin-russia-attack",
+    "Name": "Oleg Blokhin",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 100000000,
+    "Aliases": [
+      "Oleh Blokhin"
+    ]
+  },
+  {
+    "player_id": "custom:player:omar-sivori-argentina-attack",
+    "Name": "Omar Sívori",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 100000000
+  },
+  {
+    "player_id": 116757,
+    "Name": "Paolo Rossi",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 100000000,
+    "Disambiguator": "Juventus"
+  },
+  {
+    "player_id": "custom:player:raymond-kopa-france-midfield",
+    "Name": "Raymond Kopa",
+    "Nationality": "France",
+    "Position": "Midfield",
+    "MarketValue": 100000000
+  },
+  {
+    "player_id": "custom:player:stanley-matthews-england-attack",
+    "Name": "Stanley Matthews",
+    "Nationality": "England",
+    "Position": "Attack",
+    "MarketValue": 100000000
+  },
+  {
+    "player_id": "custom:player:allan-simonsen-denmark-attack",
+    "Name": "Allan Simonsen",
+    "Nationality": "Denmark",
+    "Position": "Attack",
+    "MarketValue": 95000000
+  },
+  {
     "player_id": 792380,
     "Name": "Aleksandar Pavlovic",
     "Nationality": "Germany",
@@ -1019,6 +1096,30 @@
     "Name": "Yan Diomande",
     "Nationality": "Ivory Coast",
     "Position": "Attack",
+    "MarketValue": 90000000
+  },
+  {
+    "player_id": "custom:player:florian-albert-hungary-attack",
+    "Name": "Flórián Albert",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 90000000
+  },
+  {
+    "player_id": "custom:player:igor-belanov-russia-attack",
+    "Name": "Igor Belanov",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 90000000,
+    "Aliases": [
+      "Ihor Belanov"
+    ]
+  },
+  {
+    "player_id": "custom:player:josef-masopust-czech-republic-midfield",
+    "Name": "Josef Masopust",
+    "Nationality": "Czech Republic",
+    "Position": "Midfield",
     "MarketValue": 90000000
   },
   {
@@ -644604,7 +644705,8 @@
     "Name": "Paolo Rossi",
     "Nationality": "Italy",
     "Position": "Attack",
-    "MarketValue": 0
+    "MarketValue": 0,
+    "Disambiguator": "SPAL"
   },
   {
     "player_id": 61617,
