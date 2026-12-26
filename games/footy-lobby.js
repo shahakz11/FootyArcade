@@ -451,7 +451,7 @@
     'settings-4KBCOSUW.js',
     'share-ZAILZARP.js',
     'stats-HPHLBOJS.js',
-    'var-X6QF5W4C.js',
+    'var-BDGIC44J.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
