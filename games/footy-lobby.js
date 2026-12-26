@@ -437,22 +437,22 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-3AZMTTST.js',
+    'chunk-5HYYOPPB.js',
     'chunk-D5AEM6ST.js',
-    'chunk-G3GPWTNK.js',
+    'chunk-E5L6F57X.js',
     'chunk-HHMCCGHL.js',
-    'chunk-HHMSHIQB.js',
-    'chunk-IDNC7AVG.js',
-    'chunk-NN5MMSE6.js',
+    'chunk-KZHWJAEF.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
+    'chunk-QZ6AR43G.js',
     'chunk-WBZD5W2V.js',
-    'modal-TANWE7PT.js',
-    'onboarding-OIWMFUUU.js',
-    'settings-X6FLHMXX.js',
-    'share-2XHH2Y2J.js',
-    'stats-YQXW3VVK.js',
-    'var-VXV3MTSH.js',
+    'chunk-XAKPH6UX.js',
+    'modal-ICJMVIQP.js',
+    'onboarding-EZORFFY6.js',
+    'settings-HKGRP5AP.js',
+    'share-YK5ISGGB.js',
+    'stats-PCHAIG25.js',
+    'var-RKRZT53G.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1484,12 +1484,20 @@
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
       const nextGame = snapshot.nextGame;
-      const playNextText = tr(
-        'play_next_game',
-        isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
-        { game: nextGame.title },
-        lang
-      );
+      const isResume = nextGame.status === 'in_progress';
+      const playNextText = isResume
+        ? tr(
+            'resume_next_game',
+            isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`,
+            { game: nextGame.title },
+            lang
+          )
+        : tr(
+            'play_next_game',
+            isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
+            { game: nextGame.title },
+            lang
+          );
       const leftText =
         snapshot.remaining === 1
           ? tr('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT', null, lang)
@@ -1500,7 +1508,7 @@
               lang
             );
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
-      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
       const sweepBadgeText = isEs
         ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
@@ -1965,8 +1973,11 @@
         }
       }
     }
-    const daysAgo = firstUnplayedDay || 1;
-    const href = String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
+    const daysAgo = firstUnplayedDay || (puzzleNum > 8 ? 8 : 1);
+    const href =
+      firstUnplayedDay === 0 && puzzleNum > 8
+        ? String(game.link).replace(/\.html$/i, `_p${puzzleNum - 8}.html`)
+        : String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
     return { completed, total, daysAgo, href };
   }
 
