@@ -192,9 +192,9 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     if slug == "bundesliga":
                         club_names = {entry["data"]["name"] for entry in puzzles}
                         self.assertIn(
-                            "Leipzig",
+                            "RB Leipzig",
                             club_names,
-                            f"bundesliga/top_transfers missing Leipzig: {sorted(club_names)}",
+                            f"bundesliga/top_transfers missing RB Leipzig: {sorted(club_names)}",
                         )
                 elif mode == "club_connect":
                     self.assertFalse(is_intl)
@@ -1169,7 +1169,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             20,
             f"Expected >= 20 distinct clubs in champions-league/passport_fc, got {len(distinct_clubs)}",
         )
-        for expected_club in ("Bayern Munich", "Inter", "Milan"):
+        for expected_club in ("Bayern Munich", "Inter", "AC Milan"):
             self.assertIn(
                 expected_club,
                 distinct_clubs,

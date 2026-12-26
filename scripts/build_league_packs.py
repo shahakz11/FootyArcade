@@ -353,13 +353,13 @@ BIG5_EXTRA_CLUBS: dict[str, tuple[str, ...]] = {
         "Genoa",
         "Parma",
         "Sampdoria",
-        "US Palermo",
+        "Palermo",
     ),
     "la-liga": (
         "Dep. La Coruña",
-        "UD Almería",
+        "Almería",
     ),
-    "bundesliga": ("FC Schalke 04",),
+    "bundesliga": ("Schalke",),
     "ligue-1": ("G. Bordeaux",),
 }
 

@@ -669,6 +669,14 @@ DEFAULT_CLUB_MAPPINGS = {
         "lat": 51.5544,
         "lon": 7.0675,
     },
+    "Mainz 05": {
+        "city": "Mainz",
+        "country": "Germany",
+        "code": "GER",
+        "flag": "🇩🇪",
+        "lat": 49.9840,
+        "lon": 8.2244,
+    },
     "Hoffenheim": {
         "city": "Sinsheim",
         "country": "Germany",
@@ -1325,6 +1333,18 @@ def _load_locations():
                 data.update(saved)
         except Exception:
             pass
+    try:
+        from scripts.alias_utils import canonicalize_club_name
+    except ModuleNotFoundError:
+        try:
+            from alias_utils import canonicalize_club_name
+        except ModuleNotFoundError:
+            canonicalize_club_name = None
+    if canonicalize_club_name is not None:
+        for raw_name, loc in list(data.items()):
+            canon_name = canonicalize_club_name(raw_name)
+            if canon_name and canon_name not in data:
+                data[canon_name] = loc
     _LOCATIONS_CACHE = data
     return _LOCATIONS_CACHE
 

@@ -56,19 +56,19 @@ content="Adivina el futbolista misterioso con 5 compañeros ordenados por partid
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=90"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=90" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=91"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=91" />
 <link rel="modulepreload" href="../../games/chunks/chunk-FWQABQE7.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-MK4YQHVB.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-O7M5VDXN.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=90"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=90" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=91"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=91" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=90"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=91"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=90" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=91" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=90"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=91"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,m=i.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",_=m.includes("/es/games/")?"../../games/":"../games/",f=()=>{},g=encodeURIComponent,$=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(f),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const y=i.search||"";if(d==="d"||!y)return;const a=new URLSearchParams(y),P=(a.get("league")||"").trim().toLowerCase(),c=P==="mundial"?"world-cup":P;if(!c||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const z=(a.get("match")||"").trim(),x=parseInt(a.get("p")||a.get("idx")||"1",10),C=x>=1?x:1,I=`${_}league-packs`,v=`${I}/${c}/${s}`,U=`${v}/index.json${k}`,b=r(U),t={type:"league",manifestUrl:U,manifestPromise:b};b.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let u=Math.max(0,Math.min(o-1,C-1));if(z&&e.match_ids?.findIndex){const R=e.match_ids.findIndex(S=>S!=null&&`${S}`===z);R!==-1&&(u=R)}const j=Math.floor(u/l),H=e.chunks?.[j]||e.version||"",M=`${v}/c${j}.json${$(H)}`,p=e.puzzle_pools?.[u]?`${e.puzzle_pools[u]}`:"",h=p?`${I}/_pools/${g(p)}.json${$(e.pools?.[p]||"")}`:"";return t.chunkUrl=M,t.chunkPromise=r(M),t.poolUrl=h,t.poolPromise=h?r(h):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(f),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -878,9 +878,9 @@ Ediciones por Liga · Jugó Con
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=90"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=90"></script>
-<script defer src="../../games/footy-permalink.min.js?v=90"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=91"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=91"></script>
+<script defer src="../../games/footy-permalink.min.js?v=91"></script>
 
 <script id="daily-game-data">
         const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Alexander Isak", "mystery_id": 349066, "mystery_nationality": "Sweden", "mystery_position": "Attack", "mystery_peak_value": 140000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Ander Guevara", "teammate_id": 465967, "teammate_nationality": "Spain", "shared_clubs": ["Real Sociedad"], "appearances_together": 73}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Fabian Schär", "teammate_id": 135343, "teammate_nationality": "Switzerland", "shared_clubs": ["Newcastle United"], "appearances_together": 90}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Mikel Oyarzabal", "teammate_id": 351478, "teammate_nationality": "Spain", "shared_clubs": ["Real Sociedad"], "appearances_together": 105}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Robin Le Normand", "teammate_id": 351809, "teammate_nationality": "Spain", "shared_clubs": ["Real Sociedad"], "appearances_together": 117}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Portu", "teammate_id": 99353, "teammate_nationality": "Spain", "shared_clubs": ["Real Sociedad"], "appearances_together": 121}]};
@@ -903,7 +903,7 @@ Ediciones por Liga · Jugó Con
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=90"></script>
-<script defer src="../../games/engines/played_with.min.js?v=90"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=91"></script>
+<script defer src="../../games/engines/played_with.min.js?v=91"></script>
 </body>
 </html>
