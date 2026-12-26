@@ -1,4 +1,5 @@
 import unittest
+import datetime
 import sys
 import os
 import tempfile
@@ -668,6 +669,9 @@ class TestYouTubePoolMatchingPaginationAndInstagramIdentity(unittest.TestCase):
             self.assertEqual(saved["c_42"]["matched_player"], "Kaká")
             # Ledger must store only v_title, not the combined title+description
             self.assertEqual(saved["c_42"]["video_title"], yt_title)
+            # Timestamp must be timezone-aware UTC
+            yt_ts = datetime.datetime.fromisoformat(saved["c_42"]["timestamp"])
+            self.assertEqual(yt_ts.tzinfo, datetime.UTC)
             # Missing description must fall back cleanly to v_title
             self.assertIn("c_no_desc", saved)
             self.assertEqual(saved["c_no_desc"]["matched_player"], "Eden Hazard")
@@ -890,6 +894,8 @@ class TestYouTubePoolMatchingPaginationAndInstagramIdentity(unittest.TestCase):
             self.assertEqual(len(posted_replies), 1)
             saved = load_ledger(ig_ledger)
             self.assertIn("c_fan_page2", saved)
+            ig_ts = datetime.datetime.fromisoformat(saved["c_fan_page2"]["timestamp"])
+            self.assertEqual(ig_ts.tzinfo, datetime.UTC)
             self.assertNotIn("c_self_user", saved)
             self.assertNotIn("c_self_id", saved)
             # Comment fetch error on m_err must be logged
@@ -2465,6 +2471,9 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             saved_ledger = load_ledger(tt_ledger)
             self.assertIn("tt_c_en", saved_ledger)
             self.assertIn("tt_c_es", saved_ledger)
+            for cid in ("tt_c_en", "tt_c_es"):
+                tt_ts = datetime.datetime.fromisoformat(saved_ledger[cid]["timestamp"])
+                self.assertEqual(tt_ts.tzinfo, datetime.UTC)
             self.assertEqual(saved_ledger["tt_c_replied"]["status"], "already_replied_live")
 
     def test_tiktok_runner_dry_run_matches_without_posting_or_writing_ledger(self):

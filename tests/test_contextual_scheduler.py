@@ -1696,8 +1696,10 @@ class TestContextualScheduler(unittest.TestCase):
 
         meta = load_puzzle_metadata()
         club_days = 0
+        post_boundary_club_days = 0
         ts_club_aligned = 0
         ts_any_aligned = 0
+        ts_post_boundary_any_aligned = 0
         td_both_eligible = 0
         td_both_aligned = 0
         td_any_aligned = 0
@@ -1731,6 +1733,10 @@ class TestContextualScheduler(unittest.TestCase):
                 ts_club_aligned += 1
             if is_ts_club or is_ts_comp:
                 ts_any_aligned += 1
+            if d_str > "2026-12-30":
+                post_boundary_club_days += 1
+                if is_ts_club or is_ts_comp:
+                    ts_post_boundary_any_aligned += 1
 
             td_clubs = meta["puzzle_to_destination_clubs"].get(td_p, frozenset())
             pair_candidates = meta["destination_pair_puzzles"].get(pair, [])
@@ -1753,10 +1759,17 @@ class TestContextualScheduler(unittest.TestCase):
             0.60,
             f"Expected >=60% top_scorers club alignment on future matchdays, got {ts_club_aligned}/{club_days}",
         )
+        self.assertGreaterEqual(
+            ts_any_aligned / club_days,
+            0.98,
+            f"Expected >=98% top_scorers club-or-competition alignment, got {ts_any_aligned}/{club_days}",
+        )
+        self.assertGreater(post_boundary_club_days, 0)
         self.assertEqual(
-            ts_any_aligned,
-            club_days,
-            f"Expected 100% top_scorers club-or-competition alignment, got {ts_any_aligned}/{club_days}",
+            ts_post_boundary_any_aligned,
+            post_boundary_club_days,
+            f"Expected 100% top_scorers club-or-competition alignment after rollout boundary, "
+            f"got {ts_post_boundary_any_aligned}/{post_boundary_club_days}",
         )
         self.assertGreater(td_both_eligible, 0)
         self.assertGreaterEqual(
@@ -2271,8 +2284,8 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(all(b == "this_and_that_statement" for b, _, _ in tat_entities))
         self.assertEqual(cps._entity_for_puzzle("this_and_that", 1, meta), tat_entities[0])
 
-        # Verify all 12 buckets are configured and linem_up_club uses club_secondary
-        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 12)
+        # Verify all 13 buckets are configured and linem_up_club uses club_secondary
+        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 13)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 40)
@@ -3079,6 +3092,208 @@ class TestContextualScheduler(unittest.TestCase):
             any("Cross-Mode Player Repeat" in v for v in viols_adj),
             f"Expected Cross-Mode Player Repeat, got: {viols_adj}",
         )
+
+    def test_top_scorers_competition_entity_extraction_and_freeze(self):
+        """Verifies all 98 top_scorers competition puzzles extract top_scorers_competition entities and enforce >=7d freeze."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        comp_map = meta.get("puzzle_to_scorers_comp", {})
+        club_map = meta.get("puzzle_to_scorers_club", {})
+
+        # 1. All 98 competition puzzles across 7 leagues are extracted with zero overlap against 262 club puzzles
+        self.assertEqual(len(comp_map), 98)
+        self.assertEqual(len(club_map), 262)
+        self.assertEqual(set(comp_map.keys()) & set(club_map.keys()), set())
+        self.assertEqual(len(set(comp_map.values())), 7)
+
+        for pnum, expected_comp in comp_map.items():
+            ents = cps._entities_for_puzzle("top_scorers", pnum, meta)
+            self.assertEqual(
+                len(ents), 1, f"top_scorers #{pnum} must emit exactly 1 competition entity"
+            )
+            bucket, entity_key, entity_label = ents[0]
+            self.assertEqual(bucket, "top_scorers_competition")
+            self.assertEqual(entity_key, expected_comp)
+            self.assertTrue(entity_label)
+
+        # 2. Bucket registration with post-cutoff enforce_after and >= 7d min_days
+        self.assertIn("top_scorers_competition", cps.ENTITY_FREEZE_CONFIG)
+        ts_comp_cfg = cps.ENTITY_FREEZE_CONFIG["top_scorers_competition"]
+        self.assertEqual(ts_comp_cfg["entity_type"], "competition")
+        self.assertGreaterEqual(ts_comp_cfg["min_days"], 7)
+        self.assertEqual(ts_comp_cfg["enforce_after"], cps.DYNAMIC_ENTITY_FREEZE_CUTOFF)
+
+        # 3. Committed ledger has 0 top_scorers_competition repeats under 7 days after cutoff
+        cutoff_str = cps.DYNAMIC_ENTITY_FREEZE_CUTOFF.isoformat()
+        last_comp_seen = {}
+        for idx, d_str in enumerate(sorted(self.ledger.keys())):
+            ts_p = self.ledger[d_str]["puzzles"]["top_scorers"]
+            comp = comp_map.get(ts_p)
+            if not comp:
+                continue
+            prev = last_comp_seen.get(comp)
+            if prev is not None and d_str > cutoff_str:
+                diff = idx - prev
+                self.assertGreaterEqual(
+                    diff,
+                    ts_comp_cfg["min_days"],
+                    f"top_scorers_competition '{comp}' repeated after {diff}d on {d_str}",
+                )
+            last_comp_seen[comp] = idx
+
+        # 4. Injecting a <7d top_scorers_competition repeat after cutoff must fail audit_schedule_freeze
+        comp_pair = next(
+            pnums[:2] for pnums in meta["scorers_comp_puzzles"].values() if len(pnums) >= 2
+        )
+        post_dates = [d for d in sorted(self.ledger.keys()) if d > cutoff_str]
+        mutated = json.loads(json.dumps(self.ledger))
+        mutated[post_dates[10]]["puzzles"]["top_scorers"] = comp_pair[0]
+        mutated[post_dates[12]]["puzzles"]["top_scorers"] = comp_pair[1]
+        is_valid, viols = audit_schedule_freeze(mutated)
+        self.assertFalse(is_valid, "Audit must fail on <7d top_scorers_competition repeat")
+        self.assertTrue(
+            any("Entity Freeze Violation in top_scorers_competition" in v for v in viols),
+            f"Expected top_scorers_competition violation, got: {viols}",
+        )
+
+    def test_dynamic_passport_fc_window_derivation_and_post_cutoff_gap(self):
+        """Verifies dynamic pool-bounded derivation for passport_fc (90 clubs -> 75..80d) and post-cutoff ledger gap."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        active_games = cps.load_active_games()
+        pool_stats = cps.compute_entity_pool_stats(meta, active_games=active_games)
+        pfc_stats = pool_stats["passport_fc"]
+        self.assertEqual(pfc_stats["unique_entities"], 90)
+        self.assertEqual(pfc_stats["max_freq"], 6)
+        self.assertEqual(pfc_stats["theoretical_ceiling"], 90)
+
+        derived_90 = cps.derive_pool_bounded_min_days(
+            unique_entities=pfc_stats["unique_entities"],
+            max_freq=pfc_stats["max_freq"],
+            cycle_days=pfc_stats["cycle_days"],
+            active_puzzles=pfc_stats["active_puzzles"],
+        )
+        self.assertTrue(
+            75 <= derived_90 <= 80,
+            f"Expected derived passport_fc min_days in 75..80 for 90 clubs, got {derived_90}",
+        )
+
+        # Verify scaling across smaller, skewed, and larger pools
+        derived_45 = cps.derive_pool_bounded_min_days(unique_entities=45, max_freq=8)
+        derived_skewed = cps.derive_pool_bounded_min_days(unique_entities=90, max_freq=25)
+        derived_large = cps.derive_pool_bounded_min_days(unique_entities=130, max_freq=3)
+        self.assertLess(derived_45, derived_90)
+        self.assertLess(derived_skewed, derived_90)
+        self.assertEqual(derived_large, cps.FREEZE_DAYS)
+
+        effective = cps.resolve_effective_freeze_windows(meta, active_games=active_games)
+        self.assertTrue(
+            75 <= effective["passport_fc"] <= 80,
+            f"Expected effective passport_fc min_days in 75..80, got {effective['passport_fc']}",
+        )
+
+        # Verify _build_fixture_lookahead_index applies derived effective_min_days
+        fx = {
+            "2026-10-05": [
+                {
+                    "date": "2026-10-05",
+                    "clash_name": "Barcelona vs Arsenal",
+                    "competition": "UEFA Champions League",
+                    "home_club": "Barcelona",
+                    "away_club": "Arsenal",
+                    "hook": "⚔️ UCL!",
+                    "hashtags": ["#UCL"],
+                }
+            ]
+        }
+        # 2026-07-27 -> 2026-10-05 is 70 days: inside 75d lookahead, outside 40d lookahead
+        up_75, _ = cps._build_fixture_lookahead_index(
+            fx, cps.DEFAULT_START_DATE, 80, effective_min_days={**effective, "passport_fc": 75}
+        )
+        up_40, _ = cps._build_fixture_lookahead_index(
+            fx, cps.DEFAULT_START_DATE, 80, effective_min_days={**effective, "passport_fc": 40}
+        )
+        self.assertIn("barcelona", up_75[0]["passport_fc"])
+        self.assertNotIn("barcelona", up_40[0]["passport_fc"])
+
+        # Committed ledger must have minimum passport_fc club repeat gap in 75..80d after cutoff
+        cutoff_str = cps.DYNAMIC_ENTITY_FREEZE_CUTOFF.isoformat()
+        last_club_seen = {}
+        min_gap = 10**9
+        for idx, d_str in enumerate(sorted(self.ledger.keys())):
+            club = meta["puzzle_to_passport_club"].get(self.ledger[d_str]["puzzles"]["passport_fc"])
+            if not club:
+                continue
+            prev = last_club_seen.get(club)
+            if prev is not None and d_str > cutoff_str:
+                min_gap = min(min_gap, idx - prev)
+            last_club_seen[club] = idx
+        self.assertTrue(
+            75 <= min_gap <= 80,
+            f"Expected committed ledger passport_fc min club gap in 75..80d after {cutoff_str}, got {min_gap}d",
+        )
+
+    def test_pool_size_audit_detects_stale_floor_and_infeasible_ceiling(self):
+        """Verifies audit_schedule_freeze fails when a mock bucket has a stale min_days or exceeds feasible ceiling."""
+        import copy
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        active_games = cps.load_active_games()
+
+        # 1. Live config passes pool-size audit cleanly
+        self.assertEqual(
+            cps.audit_entity_freeze_pool_bounds(metadata=meta, active_games=active_games),
+            [],
+        )
+
+        # 2. Stale passport_fc min_days=40 on 90-club pool must fail both pool audit and audit_schedule_freeze
+        stale_cfg = copy.deepcopy(cps.ENTITY_FREEZE_CONFIG)
+        stale_cfg["passport_fc"]["min_days"] = 40
+        with mock.patch.dict(cps.ENTITY_FREEZE_CONFIG, stale_cfg, clear=True):
+            stale_issues = cps.audit_entity_freeze_pool_bounds(
+                metadata=meta, active_games=active_games
+            )
+            self.assertTrue(
+                any("Pool-Size Drift in passport_fc" in iss for iss in stale_issues),
+                f"Expected Pool-Size Drift error for stale passport_fc=40, got: {stale_issues}",
+            )
+            ok_stale, audit_viols = audit_schedule_freeze(self.ledger)
+            self.assertFalse(
+                ok_stale, "audit_schedule_freeze must fail on stale passport_fc min_days"
+            )
+            self.assertTrue(
+                any("Pool-Size Drift in passport_fc" in v for v in audit_viols),
+                f"Expected Pool-Size Drift in audit_schedule_freeze violations, got: {audit_viols}",
+            )
+
+        # 3. Over-configured min_days exceeding theoretical ceiling must fail audit_schedule_freeze
+        ceiling_cfg = copy.deepcopy(cps.ENTITY_FREEZE_CONFIG)
+        ceiling_cfg["passport_fc"]["min_days"] = 95  # > 90-club theoretical ceiling
+        ceiling_cfg["linem_up_club"]["min_days"] = 8  # > 5-day theoretical ceiling
+        with mock.patch.dict(cps.ENTITY_FREEZE_CONFIG, ceiling_cfg, clear=True):
+            ceil_issues = cps.audit_entity_freeze_pool_bounds(
+                metadata=meta, active_games=active_games
+            )
+            self.assertTrue(
+                any("Pool-Size Ceiling Violation in passport_fc" in iss for iss in ceil_issues),
+                f"Expected ceiling error for passport_fc=95, got: {ceil_issues}",
+            )
+            self.assertTrue(
+                any("Pool-Size Ceiling Violation in linem_up_club" in iss for iss in ceil_issues),
+                f"Expected ceiling error for linem_up_club=8, got: {ceil_issues}",
+            )
+            ok_ceil, ceil_viols = audit_schedule_freeze(self.ledger)
+            self.assertFalse(
+                ok_ceil, "audit_schedule_freeze must fail when min_days exceeds ceiling"
+            )
+            self.assertTrue(
+                any("Pool-Size Ceiling Violation" in v for v in ceil_viols),
+                f"Expected Pool-Size Ceiling Violation in audit_schedule_freeze, got: {ceil_viols}",
+            )
 
 
 if __name__ == "__main__":

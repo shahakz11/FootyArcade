@@ -48,6 +48,11 @@ MULTI_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
 # Rollout cutoff for cross-mode player/club guards and more_or_less 7-day player freeze.
 CROSS_MODE_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
 
+# Rollout cutoff for dynamic pool-derived freeze windows (passport_fc) and
+# top_scorers_competition tracking so already-published dates through this cutoff
+# are preserved verbatim.
+DYNAMIC_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
+
 # Cross-mode player uniqueness across the 6 player-centric modes (blocks same-day and consecutive-day repeats).
 CROSS_MODE_PLAYER_GAMES = (
     "played_with",
@@ -79,55 +84,75 @@ PRE_LAUNCH_FILLERS = {"club_connect": 121, "player_chain": 131, "passport_fc": 1
 # Smaller pools enforce a deterministic high-water minimum gap with LRU fallback.
 ENTITY_FREEZE_CONFIG = {
     "club_connect": {
+        "game_id": "club_connect",
         "entity_type": "club",
         "min_days": FREEZE_DAYS,
     },
     "top_transfers_club": {
+        "game_id": "top_transfers",
         "entity_type": "club",
         "min_days": FREEZE_DAYS,
     },
     "top_transfers_nationality": {
+        "game_id": "top_transfers",
         "entity_type": "nationality",
         "min_days": 40,  # 50 unique even-slot nationalities across parity-rotated cycles
     },
     "passport_fc": {
+        "game_id": "passport_fc",
         "entity_type": "club",
-        "min_days": 40,  # 45 unique clubs played daily -> 45d theoretical max
+        "min_days": 75,  # dynamically derived from 90 unique clubs (max freq 6, 90d ceiling)
+        "pool_bounded": True,
+        "enforce_after": DYNAMIC_ENTITY_FREEZE_CUTOFF,
     },
     "played_with": {
+        "game_id": "played_with",
         "entity_type": "player",
         "min_days": FREEZE_DAYS,
     },
     "linem_up": {
+        "game_id": "linem_up",
         "entity_type": "clash_pair",
         "min_days": 40,  # 152 unique canonical club clash pairs across 360 puzzles
     },
     "linem_up_club": {
+        "game_id": "linem_up",
         "entity_type": "club_secondary",
         "min_days": 3,  # 63 unique clubs, max freq 72 (manchester city) -> 5d theoretical ceiling
         "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
     },
     "top_scorers": {
+        "game_id": "top_scorers",
         "entity_type": "club",
         "min_days": FREEZE_DAYS,  # 262 unique club targets (+ 98 competition targets)
     },
+    "top_scorers_competition": {
+        "game_id": "top_scorers",
+        "entity_type": "competition",
+        "min_days": 7,  # 7 unique leagues across 98 competition targets (max freq 14)
+        "enforce_after": DYNAMIC_ENTITY_FREEZE_CUTOFF,
+    },
     "transfer_destination": {
+        "game_id": "transfer_destination",
         "entity_type": "player",
         "min_days": FREEZE_DAYS,  # 360 unique player transfer paths
     },
     "anyone_but_table_label": {
+        "game_id": "anyone_but",
         "entity_type": "table_label",
-        "min_days": 14,  # 540 unique table labels across 360 puzzles, max freq 12 -> 30d ceiling
+        "min_days": 14,  # 553 unique table labels across 360 puzzles, max freq 10 -> 36d ceiling
         "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
     },
     "this_and_that_statement": {
+        "game_id": "this_and_that",
         "entity_type": "statement",
-        "min_days": 7,  # 79 unique statements across 360 puzzles, max freq 29 -> 12d ceiling
+        "min_days": 7,  # 89 unique statements across 360 puzzles, max freq 27 -> 13d ceiling
         "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
     },
     "more_or_less_player": {
+        "game_id": "more_or_less",
         "entity_type": "player",
-        "min_days": 7,  # 1,168 unique players across 365 11-node chains (max freq 10)
+        "min_days": 7,  # 1,171 unique players across 365 11-node chains (max freq 11)
         "enforce_after": CROSS_MODE_FREEZE_CUTOFF,
     },
 }
@@ -429,6 +454,8 @@ def load_puzzle_metadata(base_dir=None):
     scorers_club_puzzles = defaultdict(list)
     puzzle_to_scorers_club = {}
     puzzle_to_scorers_club_raw = {}
+    puzzle_to_scorers_comp = {}
+    puzzle_to_scorers_comp_raw = {}
 
     passport_club_puzzles = defaultdict(list)
     puzzle_to_passport_club = {}
@@ -534,8 +561,11 @@ def load_puzzle_metadata(base_dir=None):
                             scorers_club_puzzles[canon_club].append(pnum)
                 else:
                     canon_comp = canonicalize_competition_name(target)
-                    if canon_comp and pnum not in scorers_comp_puzzles[canon_comp]:
-                        scorers_comp_puzzles[canon_comp].append(pnum)
+                    if canon_comp:
+                        puzzle_to_scorers_comp[pnum] = canon_comp
+                        puzzle_to_scorers_comp_raw[pnum] = target
+                        if pnum not in scorers_comp_puzzles[canon_comp]:
+                            scorers_comp_puzzles[canon_comp].append(pnum)
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -1028,6 +1058,8 @@ def load_puzzle_metadata(base_dir=None):
         "scorers_club_puzzles": dict(scorers_club_puzzles),
         "puzzle_to_scorers_club": puzzle_to_scorers_club,
         "puzzle_to_scorers_club_raw": puzzle_to_scorers_club_raw,
+        "puzzle_to_scorers_comp": puzzle_to_scorers_comp,
+        "puzzle_to_scorers_comp_raw": puzzle_to_scorers_comp_raw,
         "passport_club_puzzles": dict(passport_club_puzzles),
         "puzzle_to_passport_club": puzzle_to_passport_club,
         "puzzle_to_passport_club_raw": puzzle_to_passport_club_raw,
@@ -1141,8 +1173,14 @@ def _entities_for_puzzle(game_id, pnum, metadata):
 
     if game_id == "top_scorers":
         canon = metadata.get("puzzle_to_scorers_club", {}).get(pnum)
-        raw = metadata.get("puzzle_to_scorers_club_raw", {}).get(pnum, canon)
-        return [("top_scorers", canon, raw)] if canon else []
+        if canon:
+            raw = metadata.get("puzzle_to_scorers_club_raw", {}).get(pnum, canon)
+            return [("top_scorers", canon, raw)]
+        canon_comp = metadata.get("puzzle_to_scorers_comp", {}).get(pnum)
+        if canon_comp:
+            raw_comp = metadata.get("puzzle_to_scorers_comp_raw", {}).get(pnum, canon_comp)
+            return [("top_scorers_competition", canon_comp, raw_comp)]
+        return []
 
     if game_id == "transfer_destination":
         pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
@@ -1263,22 +1301,234 @@ def _entity_for_puzzle(game_id, pnum, metadata):
     return entities[0] if entities else (None, None, None)
 
 
-def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
+def derive_pool_bounded_min_days(
+    unique_entities,
+    max_freq,
+    cycle_days=360,
+    active_puzzles=None,
+    avg_entities_per_puzzle=1.0,
+    max_cap=FREEZE_DAYS,
+):
+    """
+    Derive a safe minimum repeat gap (in days) for a pool-bounded entity freeze bucket
+    from its active unique entity cardinality and maximum entity frequency.
+
+    Reserves safety headroom (`max(max_freq, round(unique_entities * 0.17))`) to absorb
+    frequency skew and matchday fixture lookahead while scaling automatically when a
+    puzzle CSV pool grows. For a 90-club daily pool with max frequency 6 (passport_fc),
+    this yields 75 days (within the 75-80 day target band).
+    """
+    if unique_entities <= 0 or cycle_days <= 0:
+        return 1
+    active = active_puzzles if active_puzzles and active_puzzles > 0 else cycle_days
+    play_interval = cycle_days / active
+    avg_k = (
+        avg_entities_per_puzzle if avg_entities_per_puzzle and avg_entities_per_puzzle > 0 else 1.0
+    )
+    if avg_k <= 1.0 + 1e-9:
+        theoretical_ceiling = max(1, int(unique_entities * play_interval))
+        headroom = max(int(max_freq or 0), int(round(unique_entities * 0.17)))
+        derived = int(round(max(1, unique_entities - headroom) * play_interval))
+    else:
+        pigeonhole_cap = int((unique_entities / avg_k) * play_interval)
+        freq_cap = cycle_days // max_freq if max_freq and max_freq > 0 else cycle_days
+        theoretical_ceiling = max(1, min(pigeonhole_cap, freq_cap))
+        derived = max(1, int(round(theoretical_ceiling * 0.50)))
+    return max(1, min(int(max_cap), theoretical_ceiling, derived))
+
+
+def compute_entity_pool_stats(metadata, active_games=None, freeze_config=None):
+    """
+    Inspect all active puzzles across `1..cycle_days` for every bucket in `ENTITY_FREEZE_CONFIG`
+    and return per-bucket pool cardinality, max entity frequency, and theoretical cycle ceiling.
+    """
+    cfg_map = ENTITY_FREEZE_CONFIG if freeze_config is None else freeze_config
+    games_list = load_active_games() if active_games is None else active_games
+    cycle_days_map = {g["id"]: g["cycle_days"] for g in games_list}
+
+    stats = {}
+    for bucket, cfg in cfg_map.items():
+        game_id = cfg.get("game_id")
+        if not game_id or game_id not in cycle_days_map:
+            continue
+        cycle_days = int(cycle_days_map[game_id])
+        entity_puzzles = defaultdict(set)
+        active_puzzles = 0
+        total_emissions = 0
+
+        for pnum in range(1, cycle_days + 1):
+            seen_keys = {
+                entity_key
+                for b, entity_key, _ in _entities_for_puzzle(game_id, pnum, metadata)
+                if b == bucket and entity_key
+            }
+            if seen_keys:
+                active_puzzles += 1
+                total_emissions += len(seen_keys)
+                for key in seen_keys:
+                    entity_puzzles[key].add(pnum)
+
+        unique_entities = len(entity_puzzles)
+        max_freq = max((len(pnums) for pnums in entity_puzzles.values()), default=0)
+        avg_k = (total_emissions / active_puzzles) if active_puzzles > 0 else 0.0
+        play_interval = (cycle_days / active_puzzles) if active_puzzles > 0 else 0.0
+
+        if unique_entities == 0 or active_puzzles == 0:
+            theoretical_ceiling = 0
+        elif avg_k <= 1.0 + 1e-9:
+            theoretical_ceiling = max(1, int(unique_entities * play_interval))
+        else:
+            pigeonhole_cap = int((unique_entities / avg_k) * play_interval)
+            freq_cap = cycle_days // max_freq if max_freq > 0 else cycle_days
+            theoretical_ceiling = max(1, min(pigeonhole_cap, freq_cap))
+
+        stats[bucket] = {
+            "game_id": game_id,
+            "cycle_days": cycle_days,
+            "active_puzzles": active_puzzles,
+            "unique_entities": unique_entities,
+            "max_freq": max_freq,
+            "avg_entities_per_puzzle": avg_k,
+            "play_interval": play_interval,
+            "theoretical_ceiling": theoretical_ceiling,
+        }
+
+    return stats
+
+
+def resolve_effective_freeze_windows(metadata, active_games=None, freeze_config=None):
+    """
+    Resolve the effective `min_days` window for every bucket in `ENTITY_FREEZE_CONFIG`.
+    For `pool_bounded` buckets (e.g., `passport_fc`), derives the pool-aware window from
+    active unique entity count and maximum entity frequency so pool expansions take effect
+    consistently across schedule generation, fixture lookahead, and freeze auditing.
+    """
+    cfg_map = ENTITY_FREEZE_CONFIG if freeze_config is None else freeze_config
+    pool_stats = compute_entity_pool_stats(
+        metadata, active_games=active_games, freeze_config=cfg_map
+    )
+    effective = {}
+    for bucket, cfg in cfg_map.items():
+        configured = int(cfg["min_days"])
+        b_stats = pool_stats.get(bucket)
+        if cfg.get("pool_bounded") and b_stats and b_stats["unique_entities"] > 0:
+            derived = derive_pool_bounded_min_days(
+                unique_entities=b_stats["unique_entities"],
+                max_freq=b_stats["max_freq"],
+                cycle_days=b_stats["cycle_days"],
+                active_puzzles=b_stats["active_puzzles"],
+                avg_entities_per_puzzle=b_stats["avg_entities_per_puzzle"],
+                max_cap=FREEZE_DAYS,
+            )
+            effective[bucket] = max(configured, derived)
+        else:
+            effective[bucket] = configured
+    return effective
+
+
+def audit_entity_freeze_pool_bounds(metadata=None, active_games=None, freeze_config=None):
+    """
+    Audits every bucket in `ENTITY_FREEZE_CONFIG` against live CSV pool cardinalities:
+    1. Configured `min_days` must be >= 1 and <= the bucket's feasible theoretical ceiling.
+    2. Configured `min_days` must not fall materially below its safe pool-derived floor
+       so future CSV pool expansions cannot leave stale static caps behind.
+    Returns a list of issue strings (empty when clean).
+    """
+    meta = load_puzzle_metadata() if metadata is None else metadata
+    cfg_map = ENTITY_FREEZE_CONFIG if freeze_config is None else freeze_config
+    pool_stats = compute_entity_pool_stats(meta, active_games=active_games, freeze_config=cfg_map)
+    issues = []
+
+    for bucket, cfg in cfg_map.items():
+        configured = int(cfg["min_days"])
+        b_stats = pool_stats.get(bucket)
+        if not b_stats or b_stats["unique_entities"] == 0:
+            continue
+
+        unique = b_stats["unique_entities"]
+        max_freq = b_stats["max_freq"]
+        ceiling = b_stats["theoretical_ceiling"]
+        avg_k = b_stats["avg_entities_per_puzzle"]
+
+        if configured < 1:
+            issues.append(
+                f"🚨 Pool-Size Bound Error in {bucket}: configured min_days={configured} must be >= 1"
+            )
+            continue
+
+        if configured > ceiling:
+            issues.append(
+                f"🚨 Pool-Size Ceiling Violation in {bucket}: configured min_days={configured} "
+                f"exceeds feasible theoretical ceiling {ceiling}d "
+                f"(unique={unique}, max_freq={max_freq}, cycle={b_stats['cycle_days']})"
+            )
+            continue
+
+        if cfg.get("pool_bounded"):
+            derived = derive_pool_bounded_min_days(
+                unique_entities=unique,
+                max_freq=max_freq,
+                cycle_days=b_stats["cycle_days"],
+                active_puzzles=b_stats["active_puzzles"],
+                avg_entities_per_puzzle=avg_k,
+                max_cap=FREEZE_DAYS,
+            )
+            safe_floor = max(1, int(round(derived * 0.90)))
+            if configured < safe_floor:
+                issues.append(
+                    f"🚨 Pool-Size Drift in {bucket}: configured min_days={configured} falls "
+                    f"below safe pool-derived floor {safe_floor}d "
+                    f"(derived={derived}d, unique={unique}, max_freq={max_freq}, ceiling={ceiling}d)"
+                )
+        elif avg_k <= 1.0 + 1e-9:
+            # Non-pool-bounded single-entity buckets: flag stale static caps that fall
+            # materially below their unique-entity capacity (capped at FREEZE_DAYS).
+            if cfg.get("entity_type") == "competition":
+                safe_floor = min(7, unique)
+            elif cfg.get("entity_type") == "clash_pair":
+                safe_floor = min(FREEZE_DAYS, max(1, b_stats["cycle_days"] // max(1, max_freq)))
+            else:
+                safe_floor = min(FREEZE_DAYS, max(1, int(round(unique * 0.70))))
+            if configured < safe_floor:
+                issues.append(
+                    f"🚨 Pool-Size Drift in {bucket}: configured min_days={configured} falls "
+                    f"below safe pool capacity floor {safe_floor}d "
+                    f"(unique={unique}, max_freq={max_freq}, ceiling={ceiling}d)"
+                )
+        else:
+            # Multi-entity buckets: ensure min_days stays at least 20% of feasible ceiling.
+            safe_floor = max(1, int(ceiling * 0.20))
+            if configured < safe_floor:
+                issues.append(
+                    f"🚨 Pool-Size Drift in {bucket}: configured min_days={configured} falls "
+                    f"below safe multi-entity floor {safe_floor}d "
+                    f"(unique={unique}, max_freq={max_freq}, ceiling={ceiling}d)"
+                )
+
+    return issues
+
+
+def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effective_min_days=None):
     """
     Precompute per-day upcoming fixture entities and dynamically derived fixture clubs.
 
     Returns:
       - upcoming_by_day: list of length `total_days`, where `upcoming_by_day[day_idx]` maps
-        each club/nationality bucket in `ENTITY_FREEZE_CONFIG` (`club_connect`,
-        `top_transfers_club`, `passport_fc`, `top_transfers_nationality`) to a dict mapping
+        each club/nationality/competition bucket in `ENTITY_FREEZE_CONFIG` to a dict mapping
         each canonical entity appearing in any fixture within the next `min_days` days
         (`day_idx < fx_day_idx < day_idx + min_days`) to its list of upcoming fixture
         entries `(fx_day_idx, is_primary, opponent_entity)`.
       - dynamic_marquee_clubs: frozenset of canonical non-international club names present
         anywhere in `fixtures_map`.
     """
+    min_days_map = (
+        {bucket: cfg["min_days"] for bucket, cfg in ENTITY_FREEZE_CONFIG.items()}
+        if effective_min_days is None
+        else effective_min_days
+    )
     fixture_clubs_by_day = defaultdict(list)
     fixture_nations_by_day = defaultdict(list)
+    fixture_comps_by_day = defaultdict(list)
     dynamic_marquee_clubs = set()
 
     for fx_date_str, raw_fxs in (fixtures_map or {}).items():
@@ -1316,24 +1566,28 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
                         dynamic_marquee_clubs.add(home_e)
                     if away_e:
                         dynamic_marquee_clubs.add(away_e)
+                if comp:
+                    fixture_comps_by_day[fx_day_idx].append((is_primary, comp, None))
 
     lookahead_buckets = [
-        (bucket, cfg["entity_type"], cfg["min_days"])
+        (bucket, cfg["entity_type"], min_days_map.get(bucket, cfg["min_days"]))
         for bucket, cfg in ENTITY_FREEZE_CONFIG.items()
-        if cfg.get("entity_type") in ("club", "club_secondary", "nationality")
+        if cfg.get("entity_type") in ("club", "club_secondary", "nationality", "competition")
     ]
     club_fixture_days = sorted(fixture_clubs_by_day.items())
     nation_fixture_days = sorted(fixture_nations_by_day.items())
+    comp_fixture_days = sorted(fixture_comps_by_day.items())
 
     upcoming_by_day = []
     for d_idx in range(total_days):
         day_upcoming = {}
         for bucket, entity_type, min_days in lookahead_buckets:
-            source = (
-                club_fixture_days
-                if entity_type in ("club", "club_secondary")
-                else nation_fixture_days
-            )
+            if entity_type in ("club", "club_secondary"):
+                source = club_fixture_days
+            elif entity_type == "nationality":
+                source = nation_fixture_days
+            else:
+                source = comp_fixture_days
             end_idx = d_idx + min_days
             entities = defaultdict(list)
             for fx_day_idx, fx_pairs in source:
@@ -1352,7 +1606,12 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
         # within the 100-day freeze window so non-matchday rotation avoids burning
         # derby-pair and club-connected puzzles ahead of upcoming matchdays.
         for mode_prefix, mode_min_days in (
-            ("transfer_destination", ENTITY_FREEZE_CONFIG["transfer_destination"]["min_days"]),
+            (
+                "transfer_destination",
+                min_days_map.get(
+                    "transfer_destination", ENTITY_FREEZE_CONFIG["transfer_destination"]["min_days"]
+                ),
+            ),
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
@@ -1383,7 +1642,10 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
             ("transfer_destination", FREEZE_DAYS),
             ("played_with", FREEZE_DAYS),
             ("teammates", FREEZE_DAYS),
-            ("passport_fc", ENTITY_FREEZE_CONFIG["passport_fc"]["min_days"]),
+            (
+                "passport_fc",
+                min_days_map.get("passport_fc", ENTITY_FREEZE_CONFIG["passport_fc"]["min_days"]),
+            ),
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
@@ -1649,10 +1911,13 @@ def build_schedule_ledger(
     def _entity_store(bucket):
         return last_used_entities.get(bucket)
 
+    # Resolve dynamic pool-bounded freeze windows consistently for lookahead & generation
+    effective_min_days = resolve_effective_freeze_windows(metadata, active_games=active_games)
+
     # Precompute upcoming fixture entity lookahead index and dynamically derive
     # reserved fixture clubs from fixtures_map (covering all scheduled non-intl clubs).
     upcoming_fixture_entities, dynamic_marquee_clubs = _build_fixture_lookahead_index(
-        fixtures_map, start_date, total_days
+        fixtures_map, start_date, total_days, effective_min_days=effective_min_days
     )
     bucket_valid_entities = _build_bucket_valid_entities(metadata)
     marquee_puzzles = set()
@@ -1809,7 +2074,7 @@ def build_schedule_ledger(
             if enforce_entity_freeze:
                 for bucket, entity_key, _ in entities:
                     if bucket and entity_key:
-                        min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                        min_gap = effective_min_days[bucket]
                         store = _entity_store(bucket)
                         if store is not None:
                             last_e = store.get(entity_key)
@@ -2166,8 +2431,10 @@ def build_schedule_ledger(
                 entities = _entities_for_puzzle(game_id, candidate, metadata)
                 kills_primary = 0
                 kills_any = 0
-                primary_hits = 0
-                total_upcoming_hits = 0
+                entity_primary_hits = 0
+                entity_hits = 0
+                nat_primary_hits = 0
+                nat_hits = 0
                 nearest_delta = 10**9
                 for bucket, entity_key, _ in entities:
                     if not (bucket and entity_key):
@@ -2177,16 +2444,16 @@ def build_schedule_ledger(
                     )
                     if not upcoming_list:
                         continue
-                    total_upcoming_hits += len(upcoming_list)
+                    entity_hits += len(upcoming_list)
                     store = _entity_store(bucket)
-                    min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                    min_gap = effective_min_days[bucket]
                     valid_pool = bucket_valid_entities.get(bucket)
                     for fx_day_idx, is_primary, opponent in upcoming_list:
                         delta = fx_day_idx - day_idx
                         if delta < nearest_delta:
                             nearest_delta = delta
                         if is_primary:
-                            primary_hits += 1
+                            entity_primary_hits += 1
                         opp_last = store.get(opponent) if (store is not None and opponent) else None
                         opp_missing = (not opponent) or (
                             valid_pool is not None and opponent not in valid_pool
@@ -2211,14 +2478,14 @@ def build_schedule_ledger(
                         fx_entries = upcoming_nats.get(n)
                         if not fx_entries:
                             continue
-                        total_upcoming_hits += len(fx_entries)
+                        nat_hits += len(fx_entries)
                         nat_pool = mode_nat_puzzles.get(n, [])
                         for fx_day_idx, is_primary, _opp in fx_entries:
                             delta = fx_day_idx - day_idx
                             if delta < nearest_delta:
                                 nearest_delta = delta
                             if is_primary:
-                                primary_hits += 1
+                                nat_primary_hits += 1
                             has_other = any(
                                 other_p != candidate
                                 and (
@@ -2232,8 +2499,9 @@ def build_schedule_ledger(
                                 if is_primary:
                                     kills_primary += 1
 
+                total_upcoming_hits = entity_hits + nat_hits
                 if total_upcoming_hits == 0:
-                    pass2_candidates.append((0, 0, 0, 0, 0, -(10**9), idx_pos, candidate))
+                    pass2_candidates.append((0, 0, 0, 0, 0, 0, 0, -(10**9), idx_pos, candidate))
                     continue
 
                 pass2_candidates.append(
@@ -2241,8 +2509,10 @@ def build_schedule_ledger(
                         1,
                         kills_any,
                         kills_primary,
-                        primary_hits,
-                        total_upcoming_hits,
+                        entity_primary_hits,
+                        entity_hits,
+                        nat_primary_hits,
+                        nat_hits,
                         -nearest_delta,
                         idx_pos,
                         candidate,
@@ -2586,21 +2856,39 @@ def build_schedule_ledger(
         # H. Passport FC (club / international nationality Matchday Target with entity freeze + LRU fallback)
         if "passport_fc" in game_meta_map:
             selected_pfc = None
-            for c in matchday_canon_clubs:
-                selected_pfc = select_first_valid(
-                    "passport_fc",
-                    passport_club_puzzles.get(c, []),
-                    is_matchday=True,
+            pfc_upcoming_clubs = upcoming_fixture_entities[day_idx].get("passport_fc", {})
+            if matchday_canon_clubs:
+                ordered_pfc_clubs = sorted(
+                    enumerate(matchday_canon_clubs),
+                    key=lambda item: (len(pfc_upcoming_clubs.get(item[1], ())), item[0]),
                 )
-                if selected_pfc is not None:
-                    break
-            if selected_pfc is None and matchday_canon_nats:
-                for nat in matchday_canon_nats:
+                for _, c in ordered_pfc_clubs:
                     selected_pfc = select_first_valid(
                         "passport_fc",
-                        passport_nat_puzzles.get(nat, []),
+                        passport_club_puzzles.get(c, []),
                         is_matchday=True,
                     )
+                    if selected_pfc is not None:
+                        break
+            if selected_pfc is None and matchday_canon_nats:
+                pfc_p_to_club = metadata.get("puzzle_to_passport_club", {})
+                for nat in matchday_canon_nats:
+                    nat_cands = passport_nat_puzzles.get(nat, [])
+                    non_upcoming_cands = [
+                        p for p in nat_cands if pfc_p_to_club.get(p) not in pfc_upcoming_clubs
+                    ]
+                    if non_upcoming_cands:
+                        selected_pfc = select_first_valid(
+                            "passport_fc",
+                            non_upcoming_cands,
+                            is_matchday=True,
+                        )
+                    if selected_pfc is None:
+                        selected_pfc = select_first_valid(
+                            "passport_fc",
+                            nat_cands,
+                            is_matchday=True,
+                        )
                     if selected_pfc is not None:
                         break
             if selected_pfc is None:
@@ -2875,6 +3163,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
     games = [g["id"] for g in active_games]
     cycle_days_map = {g["id"]: g["cycle_days"] for g in active_games}
     metadata = load_puzzle_metadata()
+    effective_min_days = resolve_effective_freeze_windows(metadata, active_games=active_games)
 
     cutoff_date = (
         _parse_date(entity_freeze_after)
@@ -2944,7 +3233,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
             # 2. Entity repeat freeze (seeded on all dates; enforced for dates > bucket cutoff)
             for bucket, entity_key, entity_label in _entities_for_puzzle(g, pnum, metadata):
                 if bucket and entity_key:
-                    min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                    min_gap = effective_min_days[bucket]
                     effective_cutoff = bucket_cutoffs.get(bucket, cutoff_date)
                     last_entity_day = last_seen_entities[bucket].get(entity_key)
                     if last_entity_day is not None and current_date > effective_cutoff:
@@ -3000,6 +3289,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
         for cm_pid, (g, pnum, cm_pname) in day_players_seen.items():
             last_seen_cross_mode_players[cm_pid] = (day_idx, date_str, g, pnum, cm_pname)
 
+    issues.extend(audit_entity_freeze_pool_bounds(metadata=metadata, active_games=active_games))
     issues.extend(audit_cross_csv_aliases_and_coverage(metadata=metadata))
 
     if issues:
@@ -3013,6 +3303,9 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
     print("✅ 100% Audit Success!")
     print(f"  • 0 puzzle-ID freeze violations across {len(sorted_dates)} days.")
     print(f"  • 0 entity freeze violations after {cutoff_date.isoformat()}.")
+    print(
+        f"  • 0 pool-size drift or ceiling errors across {len(ENTITY_FREEZE_CONFIG)} freeze buckets."
+    )
     print(f"  • All {len(games)} active games have valid puzzle assignments for every date.")
     print(
         f"  • {matchdays_count} active matchday derbies & special events successfully contextualized."
