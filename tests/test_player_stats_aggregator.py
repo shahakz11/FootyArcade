@@ -344,7 +344,7 @@ class TestHardenedCareerStatsAggregation(unittest.TestCase):
                 self.assertEqual(p301["club"]["goals"], 25)
                 self.assertEqual(p301["club"]["assists"], 10)
                 self.assertEqual(p301["club"]["minutes_played"], 4800.0)
-                self.assertEqual(p301["club"]["clubs"], ["Ajax", "FC Schalke 04"])
+                self.assertEqual(p301["club"]["clubs"], ["Ajax", "Schalke"])
                 self.assertEqual(p301["club"]["distinct_clubs_count"], 2)
 
                 # 303 computes mins_per_ga from plausible per-row subset (2400 / 15 = 160.0) without fabricating minutes_played

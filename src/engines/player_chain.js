@@ -537,10 +537,6 @@ FootyUI.bootGamePermalink(
           updateActiveStepPanel();
         }
       },
-      validateResult: (result) =>
-        Boolean(
-          isBackInTime || !result.date || result.date === new Date().toISOString().slice(0, 10)
-        ),
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
         gameOver = true;
         didInstantWin = result.won && result.score === activeGameData.total_steps;
