@@ -8134,12 +8134,14 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
         self.assertIn("'daily_*_games.csv'", top_level)
         self.assertIn("'data/approved_override_ledger.json'", top_level)
         self.assertIn("'data/player_career_stats_summary.json'", top_level)
+        self.assertIn("'games/league-packs/**'", top_level)
+        self.assertIn("'games/pools/**'", top_level)
         self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json",
+            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
             wf_text,
         )
         self.assertIn(
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
             wf_text,
         )
 
@@ -9643,6 +9645,194 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             any("5813" in m and "unprofiled synthetic legend-tier" in m for m in mv_errors),
             f"Unprofiled synthetic threshold guard should remain active for 5813, got: {mv_errors}",
         )
+
+    def test_audit_linem_up_rejects_hidden_null_without_peak_mv_map_and_allows_non_hidden_null(
+        self,
+    ):
+        """audit_linem_up must reject any hidden slot with market_value=None regardless of peak_mv_map."""
+        valid_slot = {
+            "player_id": 28003,
+            "player_name": "Lionel Messi",
+            "autocomplete_name": "Lionel Messi",
+            "position": "RW",
+            "nationality": "Argentina",
+            "market_value": 180000000.0,
+            "is_hidden": False,
+        }
+        hidden_null_unprofiled = dict(
+            valid_slot,
+            player_id=606119,
+            player_name="Phil Harres",
+            autocomplete_name="Phil Harres",
+            nationality="Germany",
+            market_value=None,
+            is_hidden=True,
+        )
+        visible_null_unprofiled = dict(
+            valid_slot,
+            player_id=5775,
+            player_name="Fabio Cannavaro",
+            autocomplete_name="Fabio Cannavaro",
+            nationality="Italy",
+            market_value=None,
+            is_hidden=False,
+        )
+        fake_game = {
+            "home_club_name": "Real Madrid",
+            "away_club_name": "Barcelona",
+            "home_hidden_players": ["Phil Harres", "Lionel Messi", "Lionel Messi"],
+            "away_hidden_players": ["Lionel Messi", "Lionel Messi", "Lionel Messi"],
+            "home_lineup": [
+                hidden_null_unprofiled,
+                visible_null_unprofiled,
+            ]
+            + [dict(valid_slot, is_hidden=True) for _ in range(2)]
+            + [dict(valid_slot) for _ in range(7)],
+            "away_lineup": [dict(valid_slot, is_hidden=True) for _ in range(3)]
+            + [dict(valid_slot) for _ in range(8)],
+        }
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_game, "synthetic")
+            ),
+            patch.object(verifier, "_load_peak_market_values", return_value={}),
+        ):
+            verifier.audit_linem_up(184)
+
+        mv_errors = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR"
+            and i["game_id"] == "linem_up"
+            and "market_value" in i["message"]
+        ]
+        self.assertTrue(
+            any("606119" in m and "hidden player has null market_value" in m for m in mv_errors),
+            f"Expected hidden-null ERROR for unprofiled 606119, got: {mv_errors}",
+        )
+        self.assertFalse(
+            any("5775" in m for m in mv_errors),
+            f"Non-hidden unprofiled null 5775 should remain allowed, got: {mv_errors}",
+        )
+
+    def test_world_cup_linem_up_rejects_hidden_null_without_peak_mv_map(self):
+        """_audit_world_cup_linem_up_matches must reject hidden null valuations even when peak_mv_map is empty."""
+        matches = [
+            {
+                "clash_name": "Italy vs France",
+                "date": "2006-07-09",
+                "home_club_crest": "assets/badges/italy.png",
+                "away_club_crest": "assets/badges/france.png",
+                "home_lineup": [
+                    {
+                        "player_id": 5775,
+                        "player_name": "Fabio Cannavaro",
+                        "autocomplete_name": "Fabio Cannavaro",
+                        "market_value": None,
+                        "is_hidden": True,
+                    },
+                    {
+                        "player_id": 5778,
+                        "player_name": "Marco Materazzi",
+                        "autocomplete_name": "Marco Materazzi",
+                        "market_value": None,
+                        "is_hidden": False,
+                    },
+                ],
+                "away_lineup": [
+                    {
+                        "player_id": 3183,
+                        "player_name": "Patrick Vieira",
+                        "autocomplete_name": "Patrick Vieira",
+                        "market_value": 35000000.0,
+                        "is_hidden": True,
+                    }
+                ],
+            }
+        ]
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._audit_world_cup_linem_up_matches(matches, peak_mv_map={})
+        mv_errors = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR"
+            and i["game_id"] == "world_cup_linem_up"
+            and "market_value" in i["message"]
+        ]
+        self.assertTrue(
+            any("5775" in m and "hidden player has null market_value" in m for m in mv_errors),
+            f"Expected hidden-null ERROR for 5775 without peak_mv_map, got: {mv_errors}",
+        )
+        self.assertFalse(
+            any("5778" in m for m in mv_errors),
+            f"Non-hidden unprofiled null 5778 should remain valid, got: {mv_errors}",
+        )
+
+    def test_audit_supporting_datasets_rejects_zero_peak_market_value_in_career_stats(self):
+        """player_career_stats_summary must fail Tier 1 audit if any profile stores peak_market_value == 0.0."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            os.symlink(
+                os.path.join(repo_root, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            pcs = {
+                "version": 1,
+                "as_of_date": "2026-06-30",
+                "count": 3,
+                "profiles": {
+                    "28003": {
+                        "player_id": 28003,
+                        "name": "Lionel Messi",
+                        "nationality": "Argentina",
+                        "peak_market_value": 180000000.0,
+                    },
+                    "51079": {
+                        "player_id": 51079,
+                        "name": "Pablo Barrera",
+                        "nationality": "Mexico",
+                        "peak_market_value": 0.0,
+                    },
+                    "72653": {
+                        "player_id": 72653,
+                        "name": "Nicolás Lodeiro",
+                        "nationality": "Uruguay",
+                        "peak_market_value": None,
+                    },
+                },
+            }
+            with open(
+                os.path.join(tmpdir, "data", "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(pcs, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+
+            pcs_errors = [
+                i["message"]
+                for i in verifier.issues
+                if i["severity"] == "ERROR"
+                and i["game_id"] == "player_career_stats_summary"
+                and "peak_market_value" in i["message"]
+            ]
+            self.assertTrue(
+                any("51079" in m and "non-positive peak_market_value=0.0" in m for m in pcs_errors),
+                f"Expected non-positive peak_market_value ERROR for 51079, got: {pcs_errors}",
+            )
+            self.assertFalse(
+                any("72653" in m for m in pcs_errors),
+                f"Null peak_market_value should be allowed for unverified profile 72653, got: {pcs_errors}",
+            )
+            self.assertFalse(
+                any("28003" in m for m in pcs_errors),
+                f"Positive peak_market_value should be allowed for 28003, got: {pcs_errors}",
+            )
 
 
 if __name__ == "__main__":
