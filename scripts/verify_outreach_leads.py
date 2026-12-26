@@ -43,16 +43,35 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from outreach_domain_checks import (  # noqa: E402
+    BLOCKED_EMAIL_DOMAIN_SUFFIXES as BLOCKED_EMAIL_DOMAIN_SUFFIXES,
     DOH_RESOLVE_URL as DOH_RESOLVE_URL,
+    EMAIL_REGEX as EMAIL_REGEX,
+    HTML_EMAIL_DOMAIN_REGEX as HTML_EMAIL_DOMAIN_REGEX,
+    HTML_EMAIL_LOCAL_REGEX as HTML_EMAIL_LOCAL_REGEX,
+    JSON_UNICODE_ESCAPE_REGEX as JSON_UNICODE_ESCAPE_REGEX,
+    MAILTO_REGEX as MAILTO_REGEX,
+    NON_EMAIL_ASSET_EXTENSIONS as NON_EMAIL_ASSET_EXTENSIONS,
     PARKING_HTML_SIGNATURES as PARKING_HTML_SIGNATURES,
+    SCRIPT_STYLE_BLOCK_REGEX as SCRIPT_STYLE_BLOCK_REGEX,
     SUSPECT_MX_PATTERNS as SUSPECT_MX_PATTERNS,
     USER_AGENT as USER_AGENT,
+    _CFEMAIL_REGEX as _CFEMAIL_REGEX,
+    _JSON_LD_ATTR_REGEX as _JSON_LD_ATTR_REGEX,
+    _NEXT_DATA_ATTR_REGEX as _NEXT_DATA_ATTR_REGEX,
+    _STRUCTURED_SCRIPT_REGEX as _STRUCTURED_SCRIPT_REGEX,
+    _collect_emails_from_text as _collect_emails_from_text,
+    _decode_cfemail as _decode_cfemail,
+    _extract_structured_script_emails as _extract_structured_script_emails,
+    extract_emails_from_html as extract_emails_from_html,
     find_parked_html_signature as is_parked_html,
     has_suspect_mx as has_suspect_mx,
+    is_blocked_email_domain as is_blocked_email_domain,
     query_dig_mx_records as query_dig_mx_records,
     query_doh_mx_records as query_doh_mx_records,
     resolve_mx_records as resolve_mx_records,
 )
+
+_is_blocked_email_domain = is_blocked_email_domain
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_EN_CSV = REPO_ROOT / "outreach_english_leads.csv"
@@ -78,9 +97,6 @@ REQUIRED_COLUMNS = (
     "Email Body",
 )
 
-EMAIL_REGEX = re.compile(
-    r"^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
-)
 HTTP_URL_REGEX = re.compile(r"https?://[^\s)\"'<>]+", re.IGNORECASE)
 PLAYMAKER_URL_REGEX = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 LOWERCASE_UTM_TOKEN_REGEX = re.compile(r"^[a-z0-9_]+$")
@@ -167,30 +183,8 @@ CONTACT_PATH_SEGMENTS = frozenset(
 )
 _LOCALE_ROOT_REGEX = re.compile(r"^[a-z]{2}(?:-[a-z0-9]{2,4})?$")
 
-HTML_EMAIL_LOCAL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+$")
-HTML_EMAIL_DOMAIN_REGEX = re.compile(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+")
-MAILTO_REGEX = re.compile(r"mailto:([^\"'?\s<>]+)", re.IGNORECASE)
-SCRIPT_STYLE_BLOCK_REGEX = re.compile(
-    r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
-)
-_STRUCTURED_SCRIPT_REGEX = re.compile(
-    r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL
-)
-_JSON_LD_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/ld\+json["']""", re.IGNORECASE)
-_NEXT_DATA_ATTR_REGEX = re.compile(r"""\bid\s*=\s*["']__NEXT_DATA__["']""", re.IGNORECASE)
-_CFEMAIL_REGEX = re.compile(r"""data-cfemail\s*=\s*["']?([0-9a-fA-F]+)["']?""", re.IGNORECASE)
 _TITLE_OR_H1_REGEX = re.compile(r"<(title|h1)\b[^>]*>(.*?)</\1\s*>", re.IGNORECASE | re.DOTALL)
 _HTML_TAG_REGEX = re.compile(r"<[^>]+>")
-JSON_UNICODE_ESCAPE_REGEX = re.compile(r"\\u([0-9a-fA-F]{4})")
-BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
-    "sentry.io",
-    "wixpress.com",
-    "example.com",
-    "example.org",
-    "example.net",
-    "email.com",
-    "invalid",
-)
 SOCIAL_PLATFORM_DOMAINS = (
     "x.com",
     "twitter.com",
@@ -247,26 +241,6 @@ X_TWITTER_SOFT_404_MARKERS = (
     "this page doesn't exist",
     "page doesn't exist",
     "user not found",
-)
-NON_EMAIL_ASSET_EXTENSIONS = frozenset(
-    {
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".gif",
-        ".svg",
-        ".webp",
-        ".ico",
-        ".css",
-        ".js",
-        ".woff",
-        ".woff2",
-        ".ttf",
-        ".eot",
-        ".mp4",
-        ".webm",
-        ".avif",
-    }
 )
 
 
@@ -691,13 +665,6 @@ def validate_offline_rows(
     return report
 
 
-def _is_blocked_email_domain(domain: str) -> bool:
-    clean = (domain or "").strip().lower().rstrip(".")
-    return any(
-        clean == suffix or clean.endswith("." + suffix) for suffix in BLOCKED_EMAIL_DOMAIN_SUFFIXES
-    )
-
-
 def _extract_lower_headers(obj: Any) -> dict[str, str]:
     raw_headers = getattr(obj, "headers", None)
     if raw_headers is None or not hasattr(raw_headers, "items"):
@@ -898,107 +865,6 @@ def is_waf_challenge(
         if server_val and any(marker in server_val for marker in WAF_SERVER_HEADER_MARKERS):
             return True
     return False
-
-
-def _decode_cfemail(hex_str: str) -> str | None:
-    if not hex_str or len(hex_str) < 4 or len(hex_str) % 2 != 0:
-        return None
-    try:
-        key = int(hex_str[:2], 16)
-        decoded_bytes = bytes(int(hex_str[i : i + 2], 16) ^ key for i in range(2, len(hex_str), 2))
-        return decoded_bytes.decode("utf-8", errors="ignore").strip()
-    except (ValueError, OverflowError):
-        return None
-
-
-def _collect_emails_from_text(text: str, candidates: set[str]) -> None:
-    if "@" not in text:
-        return
-    for raw in MAILTO_REGEX.findall(text):
-        decoded = urllib.parse.unquote(raw).strip()
-        for part in decoded.split(","):
-            candidates.add(part.strip().rstrip(".,;:!?)").lower())
-
-    # Scan bounded windows centered on each '@' to guarantee O(n) performance without slicing neighbors.
-    idx = 0
-    text_len = len(text)
-    while True:
-        at_pos = text.find("@", idx)
-        if at_pos == -1:
-            break
-        left_start = max(0, at_pos - 64)
-        local_match = HTML_EMAIL_LOCAL_REGEX.search(text[left_start:at_pos])
-        domain_match = HTML_EMAIL_DOMAIN_REGEX.match(text[at_pos + 1 : min(text_len, at_pos + 255)])
-        if local_match and domain_match:
-            raw_email = f"{local_match.group(0)}@{domain_match.group(0)}"
-            candidates.add(raw_email.strip().rstrip(".,;:!?)").lower())
-        idx = at_pos + 1
-
-
-def _extract_structured_script_emails(html: str, candidates: set[str]) -> None:
-    for attrs, content in _STRUCTURED_SCRIPT_REGEX.findall(html):
-        if not (_JSON_LD_ATTR_REGEX.search(attrs) or _NEXT_DATA_ATTR_REGEX.search(attrs)):
-            continue
-        raw_json = (content or "").strip()
-        if not raw_json:
-            continue
-        try:
-            payload = json.loads(raw_json)
-        except (json.JSONDecodeError, ValueError, TypeError):
-            continue
-        stack: list[Any] = [payload]
-        while stack:
-            item = stack.pop()
-            if isinstance(item, str):
-                if "@" in item or "mailto:" in item.lower():
-                    normalized = html_module.unescape(item)
-                    normalized = MAILTO_REGEX.sub(
-                        lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", normalized
-                    )
-                    _collect_emails_from_text(normalized, candidates)
-            elif isinstance(item, dict):
-                stack.extend(item.values())
-            elif isinstance(item, list):
-                stack.extend(item)
-
-
-def extract_emails_from_html(html: str) -> set[str]:
-    """Extracts published mailto:, Cloudflare-obfuscated, structured JSON, and visible emails."""
-    if not html:
-        return set()
-
-    candidates: set[str] = set()
-
-    # Decode Cloudflare data-cfemail XOR attributes before stripping tags.
-    for encoded in _CFEMAIL_REGEX.findall(html):
-        decoded = _decode_cfemail(encoded)
-        if decoded:
-            _collect_emails_from_text(decoded, candidates)
-
-    # Extract emails from JSON-LD and Next.js __NEXT_DATA__ blocks before stripping other scripts.
-    _extract_structured_script_emails(html, candidates)
-
-    # Strip <script>/<style> blocks, decode JSON \uXXXX escapes, unescape HTML entities,
-    # and decode URL-encoded mailto: links before checking for '@'.
-    cleaned_html = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html)
-    cleaned_html = JSON_UNICODE_ESCAPE_REGEX.sub(lambda m: chr(int(m.group(1), 16)), cleaned_html)
-    cleaned_html = html_module.unescape(cleaned_html)
-    cleaned_html = MAILTO_REGEX.sub(
-        lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", cleaned_html
-    )
-    _collect_emails_from_text(cleaned_html, candidates)
-
-    valid: set[str] = set()
-    for email in candidates:
-        if len(email) > 254 or not EMAIL_REGEX.match(email):
-            continue
-        if any(email.endswith(ext) for ext in NON_EMAIL_ASSET_EXTENSIONS):
-            continue
-        domain = email.rsplit("@", 1)[1]
-        if _is_blocked_email_domain(domain):
-            continue
-        valid.add(email)
-    return valid
 
 
 def run_live_checks(

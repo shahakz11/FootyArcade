@@ -1574,7 +1574,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-futbol-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual"):
+        def fake_scan(domain, *, language="en", source="manual", deadline=None):
             call_log.append(("scan", [domain]))
             # Expire time budget right after scanning the first Spanish domain
             if domain == "es-futbol-1.example":
@@ -1857,6 +1857,7 @@ class TestOutreachProspector(unittest.TestCase):
         # 1. Exhausted EN partition still reserves remaining budget for ES discovery & scanning
         clock = {"now": 100.0}
         discovered_deadlines: dict[str, float | None] = {}
+        scan_deadlines: dict[str, float | None] = {}
         scanned_domains: list[str] = []
 
         def fake_discover(lang, _norm, _fetch, **kwargs):
@@ -1871,7 +1872,8 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual"):
+        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+            scan_deadlines[language] = deadline
             scanned_domains.append(domain)
             if domain == "en-1.example":
                 # Exceed EN's 5s partition (105.0) while leaving 4s of the 10s overall budget
@@ -1912,8 +1914,11 @@ class TestOutreachProspector(unittest.TestCase):
                 time_budget_seconds=10.0,
             )
 
-        self.assertAlmostEqual(discovered_deadlines["en"], 105.0)
-        self.assertAlmostEqual(discovered_deadlines["es"], 110.0)
+        # Discovery receives 40% of each language's budget; scanning receives the full lang_deadline
+        self.assertAlmostEqual(discovered_deadlines["en"], 102.0)
+        self.assertAlmostEqual(scan_deadlines["en"], 105.0)
+        self.assertAlmostEqual(discovered_deadlines["es"], 107.6)
+        self.assertAlmostEqual(scan_deadlines["es"], 110.0)
         # EN stopped after en-1.example (partition exhausted), while ES still discovered & scanned both
         self.assertEqual(scanned_domains, ["en-1.example", "es-1.example", "es-2.example"])
         self.assertTrue(summary["time_budget_exceeded"])
@@ -1922,6 +1927,7 @@ class TestOutreachProspector(unittest.TestCase):
         # 2. Unused EN budget rolls over to ES
         clock2 = {"now": 200.0}
         deadlines2: dict[str, float | None] = {}
+        scan_deadlines2: dict[str, float | None] = {}
         scanned2: list[str] = []
 
         def fake_discover_2(lang, _norm, _fetch, **kwargs):
@@ -1935,7 +1941,8 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-slow-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan_2(domain, *, language="en", source="manual"):
+        def fake_scan_2(domain, *, language="en", source="manual", deadline=None):
+            scan_deadlines2[language] = deadline
             scanned2.append(domain)
             if domain == "en-fast.example":
                 clock2["now"] += 1.0  # Uses only 1s of 5s EN share
@@ -1979,11 +1986,199 @@ class TestOutreachProspector(unittest.TestCase):
                 time_budget_seconds=10.0,
             )
 
-        self.assertAlmostEqual(deadlines2["en"], 205.0)
-        self.assertAlmostEqual(deadlines2["es"], 210.0)
+        self.assertAlmostEqual(deadlines2["en"], 202.0)
+        self.assertAlmostEqual(scan_deadlines2["en"], 205.0)
+        self.assertAlmostEqual(deadlines2["es"], 204.6)
+        self.assertAlmostEqual(scan_deadlines2["es"], 210.0)
         self.assertEqual(scanned2, ["en-fast.example", "es-slow-1.example", "es-slow-2.example"])
         self.assertFalse(summary2["time_budget_exceeded"])
         self.assertEqual(summary2["accepted"], 3)
+
+    def test_extract_contacts_decodes_cfemail_jsonld_next_data_unicode_and_rejects_email_com(self):
+        def _encode_cfemail(email: str, key: int = 0x2A) -> str:
+            return f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in email)
+
+        cf_hex = _encode_cfemail("editor@cfclub.football")
+        html = (
+            "<html><body>"
+            f'<a href="/cdn-cgi/l/email-protection" data-cfemail="{cf_hex}">[email]</a>'
+            '<script type="application/ld+json">'
+            '{"@type":"Organization","email":"mailto:press@ldclub.football"}'
+            "</script>"
+            '<script id="__NEXT_DATA__" type="application/json">'
+            '{"props":{"pageProps":{"contact":{"email":"hello@nextclub.football"}}}}'
+            "</script>"
+            r"<p>Desk: desk\u0040unicodeclub.football</p>"
+            "<p>Placeholder: test@email.com and fake@sub.email.com</p>"
+            '<a href="mailto:test@email.com">Blocked</a>'
+            '<a href="mailto:partners@realclub.football">Partners</a>'
+            '<a href="/contact">Contact Us</a>'
+            '<a href="https://x.com/realclubfc">X</a>'
+            "</body></html>"
+        )
+        extracted = outreach_prospector.extract_contacts_from_html(
+            html, "https://realclub.football"
+        )
+        self.assertEqual(
+            extracted["emails"],
+            [
+                "desk@unicodeclub.football",
+                "editor@cfclub.football",
+                "hello@nextclub.football",
+                "partners@realclub.football",
+                "press@ldclub.football",
+            ],
+        )
+        self.assertEqual(extracted["contact_forms"], ["https://realclub.football/contact"])
+        self.assertEqual(extracted["socials"].get("twitter"), "https://x.com/realclubfc")
+        self.assertIsNone(outreach_prospector._is_accepted_email("test@email.com"))
+
+    def test_run_discovery_pipeline_reserves_scan_time_when_discovery_consumes_its_cap(self):
+        clock = {"now": 1000.0}
+        discovered_deadlines: dict[str, float | None] = {}
+        scanned_by_lang: dict[str, list[str]] = {"en": [], "es": []}
+
+        def fake_discover(lang, _norm, _fetch, **kwargs):
+            deadline = kwargs.get("deadline")
+            discovered_deadlines[lang] = deadline
+            # Simulate discovery running all the way up to its assigned discovery_deadline
+            if deadline is not None:
+                clock["now"] = deadline
+            return [
+                {"domain": f"{lang}-cand-1.example", "language": lang, "source": "curated"},
+                {"domain": f"{lang}-cand-2.example", "language": lang, "source": "curated"},
+            ]
+
+        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+            self.assertIsNotNone(deadline)
+            self.assertGreater(deadline, clock["now"])
+            scanned_by_lang[language].append(domain)
+            clock["now"] += 5.0
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "reachable": True,
+                "parked": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [],
+                "socials": {},
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en", "es"),
+                max_prospects=5,
+                dry_run=True,
+                time_budget_seconds=100.0,
+            )
+
+        # EN: 50s lang budget -> 20s discovery cap (1020.0), 30s reserved scan -> scans both (now=1030.0)
+        self.assertAlmostEqual(discovered_deadlines["en"], 1020.0)
+        # ES: 70s remaining -> 28s discovery cap (1058.0), 42s reserved scan -> scans both
+        self.assertAlmostEqual(discovered_deadlines["es"], 1058.0)
+        self.assertEqual(scanned_by_lang["en"], ["en-cand-1.example", "en-cand-2.example"])
+        self.assertEqual(scanned_by_lang["es"], ["es-cand-1.example", "es-cand-2.example"])
+        self.assertEqual(summary["scanned"], 4)
+        self.assertEqual(summary["accepted"], 4)
+
+    def test_scan_prospect_domain_enforces_deadline_and_clamps_fetch_timeouts(self):
+        # 1. Expired deadline before root fetch skips all network calls
+        clock = {"now": 500.0}
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(outreach_prospector, "fetch_url") as m_fetch,
+        ):
+            res_expired = outreach_prospector.scan_prospect_domain(
+                "slowclub.example", language="en", deadline=500.0
+            )
+        m_fetch.assert_not_called()
+        self.assertFalse(res_expired["reachable"])
+
+        # 2. Clamps fetch_url timeout to remaining seconds and stops subpaths at deadline
+        clock2 = {"now": 100.0}
+        fetch_calls: list[tuple[str, float | None]] = []
+
+        def fake_fetch(url, **kwargs):
+            fetch_calls.append((url, kwargs.get("timeout")))
+            if url == "https://slowclub.example":
+                clock2["now"] += 2.0  # remaining drops from 5.0 -> 3.0
+                return (
+                    "<html><head><title>Slow Club Football</title></head>"
+                    "<body><p>Football news</p>"
+                    '<a href="/contact">Contact</a>'
+                    '<a href="/about">About</a>'
+                    '<a href="https://x.com/slowclubfc">X</a></body></html>',
+                    "https://slowclub.example",
+                )
+            if url == "https://slowclub.example/contact":
+                clock2["now"] += 3.5  # crosses deadline 105.0 -> now=105.5
+                return (
+                    "<html><body><p>Reach us at info@slowclub.example</p></body></html>",
+                    "https://slowclub.example/contact",
+                )
+            raise AssertionError(f"Unexpected subpath fetch after deadline: {url}")
+
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock2["now"]
+            ),
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=False),
+        ):
+            res_partial = outreach_prospector.scan_prospect_domain(
+                "slowclub.example", language="en", deadline=105.0
+            )
+
+        self.assertEqual(
+            fetch_calls,
+            [
+                ("https://slowclub.example", 5.0),
+                ("https://slowclub.example/contact", 3.0),
+            ],
+        )
+        self.assertTrue(res_partial["reachable"])
+        self.assertEqual(res_partial["company"], "Slow Club Football")
+        self.assertEqual(res_partial["socials"].get("twitter"), "https://x.com/slowclubfc")
+        self.assertIn("https://slowclub.example/contact", res_partial["contact_forms"])
+
+        # 3. Manual scan (deadline=None) preserves default fetch_url timeout behavior
+        default_calls: list[tuple[str, dict]] = []
+
+        def fake_fetch_default(url, **kwargs):
+            default_calls.append((url, kwargs))
+            return (
+                "<html><head><title>Fast Club</title></head>"
+                "<body><p>partners@fastclub.example</p></body></html>",
+                "https://fastclub.example",
+            )
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch_default),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res_default = outreach_prospector.scan_prospect_domain(
+                "fastclub.example", language="en"
+            )
+        self.assertEqual(default_calls, [("https://fastclub.example", {})])
+        self.assertEqual(res_default["verified_emails"], ["partners@fastclub.example"])
 
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
