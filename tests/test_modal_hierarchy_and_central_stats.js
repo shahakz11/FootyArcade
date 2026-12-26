@@ -812,4 +812,41 @@ function createModalEnv({
   );
 }
 
+// ── 7. Back-in-Time archive paths never render #fa-modal-milestone-banner ──
+{
+  const archiveUrls = [
+    'https://playmaker.best/games/player_chain_p42.html',
+    'https://playmaker.best/es/games/player_chain_d42.html',
+  ];
+  for (const url of archiveUrls) {
+    const env = createModalEnv({ url, includeStaticGif: true });
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    // Omit opts.isBackInTime to mirror player_chain.js on archive pages
+    modal.show({
+      gameId: 'player_chain',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 4,
+      maxScore: 4,
+      streak: 7,
+      bestStreak: 7,
+      arcadeStreak: 7,
+      arcadeStreakMilestone: 7,
+      skipConfetti: true,
+    });
+    assert.strictEqual(
+      env.doc.getElementById('fa-modal-milestone-banner'),
+      null,
+      `Archive path (${url}) must never render #fa-modal-milestone-banner`
+    );
+  }
+  console.log('✓ 7. Back-in-Time archive paths suppress #fa-modal-milestone-banner');
+}
+
 console.log('All modal hierarchy & central stats tests passed!');

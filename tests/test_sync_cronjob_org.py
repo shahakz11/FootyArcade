@@ -503,14 +503,43 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
         self.assertEqual(
             en_slots,
             {
-                "linem_up": (3, 0),
                 "career_flight": (7, 0),
+                "this_and_that": (9, 0),
+                "linem_up": (11, 0),
                 "played_with": (14, 0),
                 "short": (17, 0),
-                "this_and_that": (0, 30),
             },
         )
         self.assertEqual(other_workflows, {"deploy.yml", "auto_reply_comments.yml"})
+
+        # Zero daily video slots execute inside the 00-05_utc trough window
+        for mode, (hour, _minute) in en_slots.items():
+            self.assertNotIn(
+                hour,
+                range(0, 6),
+                f"Slot {mode!r} must not be scheduled in 00-05_utc trough (got hour={hour})",
+            )
+
+        # Every adjacent pair (including wrap-around across midnight) has >= 45 min separation,
+        # and every slot stays >= 45 min clear of the 06:15 UTC sync_cronjob_org.yml run.
+        slot_minutes = sorted(hour * 60 + minute for hour, minute in en_slots.values())
+        for idx in range(len(slot_minutes)):
+            curr_min = slot_minutes[idx]
+            next_min = (
+                slot_minutes[idx + 1] if idx + 1 < len(slot_minutes) else slot_minutes[0] + 1440
+            )
+            self.assertGreaterEqual(
+                next_min - curr_min,
+                45,
+                f"Adjacent video slots must be >= 45 minutes apart (got {next_min - curr_min}m)",
+            )
+            sync_min = 6 * 60 + 15
+            sync_gap = min(abs(curr_min - sync_min), 1440 - abs(curr_min - sync_min))
+            self.assertGreaterEqual(
+                sync_gap,
+                45,
+                f"Video slot at {curr_min // 60:02d}:{curr_min % 60:02d} UTC is too close to 06:15 UTC sync",
+            )
 
     def test_repeated_sync_is_idempotent_and_handles_429_retries(self) -> None:
         stored_jobs: list[dict] = []
