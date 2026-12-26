@@ -1279,6 +1279,7 @@ export function FootyModal(cfg, facade) {
               reason: bench.ready ? 'ready' : 'low_sample',
               method: bench._fromCache ? 'cache_hit' : 'network',
               locale: isEs ? 'es' : 'en',
+              is_live_rarity: Boolean(opts.isLiveRarity),
             });
           });
         }
@@ -3009,7 +3010,7 @@ export function FootyModal(cfg, facade) {
                 locale: snapshot.locale,
                 entry_source: 'result_modal_reminder_cta',
               });
-              window.FootyUI?.openSettingsModal?.(reminderBtn);
+              window.FootyUI?.openSettingsModal?.(reminderBtn, { focusSection: 'reminders' });
             });
 
             const bindDailyCta = (id, ev, to) =>
