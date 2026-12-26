@@ -862,7 +862,9 @@
         const isDeadAfterMiss = livesCtrl.isDead ? livesCtrl.isDead() : livesCtrl.get() <= 0;
         if (!isDeadAfterMiss) saveCurrentProgress();
         const varContext = config.buildVarContext?.(matched.Name, activeGameData) || '';
+        const varPayload = config.buildVarPayload?.(matched.Name, activeGameData);
         FootyUI.showFeedback({
+          ...(varPayload && typeof varPayload === 'object' ? varPayload : {}),
           isCorrect: false,
           title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
           message: FootyI18n.tr(
