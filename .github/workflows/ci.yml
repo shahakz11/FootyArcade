@@ -323,7 +323,7 @@ jobs:
           - shard: 3
             name: gameplay-e2e
             needs_axe: false
-            upload_visual_artifacts: false
+            upload_visual_artifacts: true
             unittest_targets: >-
               tests/test_all_arcade_modes_e2e.py
               tests/test_challenge_links_e2e.py
@@ -331,10 +331,12 @@ jobs:
               tests/test_open_challenge_e2e.py
               tests/test_interactive_ui_flows_e2e.py
               tests/test_played_with_e2e.py
+              tests/test_milestone_badges_e2e.py
               tests/test_teammates_e2e.py
               tests/test_passport_fc_initial_load.py
               tests/test_permalinks_e2e.py
               tests/test_league_mode_e2e.py
+              tests/test_visual_rubric_and_density.py
               tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
           - shard: 4
             name: focus-layout-e2e
@@ -350,12 +352,6 @@ jobs:
               tests/test_pwa_offline_and_installability_e2e.py
               tests/test_this_and_that_fonts_e2e.py
               tests/test_pass_and_play_e2e.py
-          - shard: 5
-            name: visual-rubric-e2e
-            needs_axe: false
-            upload_visual_artifacts: true
-            unittest_targets: >-
-              tests/test_visual_rubric_and_density.py
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -459,24 +455,6 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
 
-  playwright-e2e-tests:
-    name: Playwright E2E Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs:
-      - playwright-e2e-shard
-    if: ${{ !cancelled() }}
-    steps:
-      - name: Verify all Playwright E2E shards passed
-        env:
-          SHARD_RESULT: ${{ needs.playwright-e2e-shard.result }}
-        run: |
-          echo "playwright-e2e-shard result: ${SHARD_RESULT}"
-          if [ "${SHARD_RESULT}" != "success" ]; then
-            echo "❌ One or more Playwright E2E shards did not succeed (result=${SHARD_RESULT})." >&2
-            exit 1
-          fi
-
   ci-gate:
     name: CI Gate (All Tests & Builds)
     runs-on: ubuntu-latest
@@ -487,7 +465,7 @@ jobs:
       - css-build-check
       - video-engine-build
       - python-pipeline-tests
-      - playwright-e2e-tests
+      - playwright-e2e-shard
     if: ${{ !cancelled() }}
     steps:
       - name: Verify all CI jobs succeeded
@@ -497,7 +475,7 @@ jobs:
           CSS_BUILD_RESULT: ${{ needs.css-build-check.result }}
           VIDEO_ENGINE_RESULT: ${{ needs.video-engine-build.result }}
           PYTHON_PIPELINE_RESULT: ${{ needs.python-pipeline-tests.result }}
-          PLAYWRIGHT_E2E_RESULT: ${{ needs.playwright-e2e-tests.result }}
+          PLAYWRIGHT_E2E_RESULT: ${{ needs.playwright-e2e-shard.result }}
         run: |
           set -euo pipefail
           failed=0
@@ -507,7 +485,7 @@ jobs:
             "css-build-check:${CSS_BUILD_RESULT}" \
             "video-engine-build:${VIDEO_ENGINE_RESULT}" \
             "python-pipeline-tests:${PYTHON_PIPELINE_RESULT}" \
-            "playwright-e2e-tests:${PLAYWRIGHT_E2E_RESULT}"; do
+            "playwright-e2e-shard:${PLAYWRIGHT_E2E_RESULT}"; do
             job="${entry%%:*}"
             result="${entry#*:}"
             echo "${job}: ${result}"
