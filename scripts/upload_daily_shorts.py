@@ -754,11 +754,10 @@ async def process_all_games(
     day=None,
     date=None,
     preview=False,
-    lang="en",
 ):
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    lang_suffix = "_es" if norm_lang == "es" else ""
-    utm_content = "es" if norm_lang == "es" else None
+    norm_lang = "en"
+    lang_suffix = ""
+    utm_content = None
 
     print("\n" + "=" * 68)
     print(
@@ -1104,50 +1103,27 @@ async def process_all_games(
                     )
                     custom_yt_title = social_meta.get("youtube_title")
                     played_with_steps = puzzle_data.get("steps") or []
-                    if norm_lang == "es":
-                        clue_bullets_es = "\n".join(
-                            f"• Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
-                            for s in played_with_steps
-                            if isinstance(s, dict)
-                            and "appearances_together" in s
-                            and "teammate_name" in s
-                        )
-                        yt_body_es = (
-                            f"Jugué con estos {len(played_with_steps)} compañeros durante mi carrera:\n"
-                            f"{clue_bullets_es}\n\n"
-                            f"¿Puedes adivinar a este futbolista antes de ver los comentarios? 👇 ¡Deja tu respuesta abajo!"
-                            if clue_bullets_es
-                            else "¿Puedes adivinar a este futbolista misterioso con sus 5 compañeros? 👇 ¡Deja tu respuesta abajo!"
-                        )
-                        custom_yt_desc = (
-                            f"{custom_yt_title}\n\n"
-                            f"{yt_body_es}\n\n"
-                            f"🎮 Juega los quizzes diarios gratis en Playmaker:\n"
-                            f"👉 {yt_played_with_url}\n\n"
-                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
-                        )
-                    else:
-                        clue_bullets_en = "\n".join(
-                            f"• I played {s['appearances_together']} games with {s['teammate_name']}"
-                            for s in played_with_steps
-                            if isinstance(s, dict)
-                            and "appearances_together" in s
-                            and "teammate_name" in s
-                        )
-                        yt_body_en = (
-                            f"I played with these {len(played_with_steps)} teammates during my career:\n"
-                            f"{clue_bullets_en}\n\n"
-                            f"Can you name this player before checking the comments? 👇 Drop your shout below!"
-                            if clue_bullets_en
-                            else "Can you name this mystery footballer from his 5 teammates? 👇 Drop your shout below!"
-                        )
-                        custom_yt_desc = (
-                            f"{custom_yt_title}\n\n"
-                            f"{yt_body_en}\n\n"
-                            f"🎮 Play today's free daily puzzles on Playmaker:\n"
-                            f"👉 {yt_played_with_url}\n\n"
-                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
-                        )
+                    clue_bullets_en = "\n".join(
+                        f"• I played {s['appearances_together']} games with {s['teammate_name']}"
+                        for s in played_with_steps
+                        if isinstance(s, dict)
+                        and "appearances_together" in s
+                        and "teammate_name" in s
+                    )
+                    yt_body_en = (
+                        f"I played with these {len(played_with_steps)} teammates during my career:\n"
+                        f"{clue_bullets_en}\n\n"
+                        f"Can you name this player before checking the comments? 👇 Drop your shout below!"
+                        if clue_bullets_en
+                        else "Can you name this mystery footballer from his 5 teammates? 👇 Drop your shout below!"
+                    )
+                    custom_yt_desc = (
+                        f"{custom_yt_title}\n\n"
+                        f"{yt_body_en}\n\n"
+                        f"🎮 Play today's free daily puzzles on Playmaker:\n"
+                        f"👉 {yt_played_with_url}\n\n"
+                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
+                    )
                     custom_yt_tags = [t.lstrip("#") for t in social_meta.get("hashtags", [])]
                     custom_ig_caption = social_meta.get("caption")
                     audio_track_title = "Trending Football Beat"
@@ -1240,67 +1216,30 @@ async def process_all_games(
                         game_id="this_and_that",
                         lang=norm_lang,
                     )
-                    if norm_lang == "es":
-                        stmt_a_es = (
-                            str(row["statement_a_es"]).strip()
-                            if "statement_a_es" in row and pd.notna(row["statement_a_es"])
-                            else ""
-                        ) or str(row["statement_a"]).strip()
-                        stmt_b_es = (
-                            str(row["statement_b_es"]).strip()
-                            if "statement_b_es" in row and pd.notna(row["statement_b_es"])
-                            else ""
-                        ) or str(row["statement_b"]).strip()
-                        custom_yt_title = (
-                            f"Nombra UN jugador de {stmt_a_es} y {stmt_b_es} ⚽️ #Shorts"
-                        )
-                        custom_yt_desc = (
-                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {stmt_a_es} y {stmt_b_es}\n\n"
-                            f"¿Puedes nombrar jugadores que cumplan AMBOS? ¡Déjalos en los comentarios 👇\n\n"
-                            f"🎮 Juega el reto diario completo en {yt_tat_url}\n\n"
-                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #estoyaquello"
-                        )
-                        custom_yt_tags = [
-                            "Shorts",
-                            "futbol",
-                            "fútbol",
-                            "trivia futbol",
-                            "quiz de futbol",
-                            "esto y aquello",
-                            "playmaker",
-                        ]
-                        custom_ig_caption = (
-                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {stmt_a_es} y {stmt_b_es}\n\n"
-                            f"¿Puedes nombrar jugadores que cumplan AMBOS?\n\n"
-                            f"💬 ¡Deja tus nombres en los comentarios abajo!\n\n"
-                            f"🎮 Juega el reto interactivo completo hoy en {ig_tat_url} (enlace en la bio) ⚽\n\n"
-                            f"#futbol #fútbol #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
-                        )
-                    else:
-                        custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
-                        custom_yt_desc = (
-                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
-                            f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
-                            f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
-                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
-                        )
-                        custom_yt_tags = [
-                            "Shorts",
-                            "football",
-                            "soccer",
-                            "trivia",
-                            "quiz",
-                            "ball knowledge",
-                            "this and that",
-                            "playmaker",
-                        ]
-                        custom_ig_caption = (
-                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
-                            f"Can you name the players who match BOTH?\n\n"
-                            f"💬 Drop your names in the comments below!\n\n"
-                            f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
-                            f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
-                        )
+                    custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
+                    custom_yt_desc = (
+                        f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                        f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
+                        f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
+                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
+                    )
+                    custom_yt_tags = [
+                        "Shorts",
+                        "football",
+                        "soccer",
+                        "trivia",
+                        "quiz",
+                        "ball knowledge",
+                        "this and that",
+                        "playmaker",
+                    ]
+                    custom_ig_caption = (
+                        f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                        f"Can you name the players who match BOTH?\n\n"
+                        f"💬 Drop your names in the comments below!\n\n"
+                        f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
+                        f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
+                    )
                     audio_track_title = "This & That Audio Beat"
 
                     from render_this_and_that_final_video import render_video
@@ -1349,63 +1288,35 @@ async def process_all_games(
                         game_id="linem_up",
                         lang=norm_lang,
                     )
-                    if norm_lang == "es":
-                        custom_yt_title = f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
-                        custom_yt_desc = (
-                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})\n\n"
-                            f"¡8 duelos de titulares cara a cara! ¿Quién fue mejor en su mejor momento?\n"
-                            f"Si no estás de acuerdo con alguna elección, ¡comenta abajo! 👇\n\n"
-                            f"🎮 Juega Line'm Up hoy gratis (sin app ni registro):\n"
-                            f"👉 {yt_linemup_url}\n\n"
-                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup"
-                        )
-                        custom_yt_tags = [
-                            "Shorts",
-                            "futbol",
-                            "fútbol",
-                            "trivia futbol",
-                            "quiz de futbol",
-                            "linem up",
-                            "playmaker",
-                            "alineacion",
-                        ]
-                        custom_ig_caption = (
-                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})\n\n"
-                            f"¡8 duelos de titulares en su mejor momento!\n"
-                            f"💬 SI NO ESTÁS DE ACUERDO, ¡DEJA UN COMENTARIO ABAJO! 👇\n\n"
-                            f"🎮 Juega el reto interactivo de Line'm Up hoy en {ig_linemup_url} (enlace en la bio) ⚽\n\n"
-                            f"#reels #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup #championsleague"
-                        )
-                    else:
-                        custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
-                        custom_yt_desc = (
-                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
-                            f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
-                            f"If you disagree with any pick, drop a comment below! 👇\n\n"
-                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                            f"🎮 Play today's Line'm Up free (no app, no signup):\n"
-                            f"👉 {yt_linemup_url}\n\n"
-                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
-                        )
-                        custom_yt_tags = [
-                            "Shorts",
-                            "football",
-                            "soccer",
-                            "trivia",
-                            "quiz",
-                            "ball knowledge",
-                            "linem up",
-                            "playmaker",
-                            "lineup",
-                        ]
-                        custom_ig_caption = (
-                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
-                            f"8 Starter Head-to-Head Battles in their absolute prime!\n"
-                            f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
-                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                            f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
-                            f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
-                        )
+                    custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
+                    custom_yt_desc = (
+                        f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                        f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
+                        f"If you disagree with any pick, drop a comment below! 👇\n\n"
+                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                        f"🎮 Play today's Line'm Up free (no app, no signup):\n"
+                        f"👉 {yt_linemup_url}\n\n"
+                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
+                    )
+                    custom_yt_tags = [
+                        "Shorts",
+                        "football",
+                        "soccer",
+                        "trivia",
+                        "quiz",
+                        "ball knowledge",
+                        "linem up",
+                        "playmaker",
+                        "lineup",
+                    ]
+                    custom_ig_caption = (
+                        f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                        f"8 Starter Head-to-Head Battles in their absolute prime!\n"
+                        f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
+                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                        f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
+                        f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
+                    )
                     audio_track_title = "Brazilian Phonk Drift"
 
                     if preview:
@@ -1510,10 +1421,7 @@ async def process_all_games(
                         audio_track_title = "Trending Football Beat"
                     custom_ig_caption = generate_ugc_caption(ugc_data, lang=norm_lang)
 
-                    from scripts.video_copy_i18n import (
-                        format_ugc_youtube_description,
-                        format_ugc_youtube_title,
-                    )
+                    from scripts.video_copy_i18n import format_ugc_youtube_title
 
                     is_nat = ugc_data["mode"] == "passport_fc" or bool(ugc_data.get("is_country"))
                     custom_yt_title = format_ugc_youtube_title(
@@ -1522,22 +1430,6 @@ async def process_all_games(
                         is_nationality=is_nat,
                         lang=norm_lang,
                     )
-                    if norm_lang == "es":
-                        yt_ugc_url = build_utm_url(
-                            source="youtube",
-                            medium="shorts",
-                            campaign=f"{game_id}_daily",
-                            game_id=game_id,
-                            lang=norm_lang,
-                            content=utm_content,
-                        )
-                        custom_yt_desc = format_ugc_youtube_description(
-                            ugc_data["entity_1"],
-                            ugc_data["entity_2"],
-                            is_nationality=is_nat,
-                            play_url=yt_ugc_url,
-                            lang=norm_lang,
-                        )
                 else:
                     render_res = await record_short_video(
                         game_id=game_id,
@@ -1634,13 +1526,6 @@ async def process_all_games(
                     )
                     if custom_yt_desc:
                         desc = custom_yt_desc
-                    elif norm_lang == "es":
-                        desc = (
-                            f"{title}\n\n"
-                            f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
-                            f"👉 {fallback_yt_url}\n\n"
-                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
-                        )
                     else:
                         desc = (
                             f"{title}\n\n"
@@ -1651,26 +1536,15 @@ async def process_all_games(
                     tags = (
                         custom_yt_tags
                         if custom_yt_tags
-                        else (
-                            [
-                                "Shorts",
-                                "futbol",
-                                "fútbol",
-                                "trivia futbol",
-                                "quiz de futbol",
-                                "playmaker",
-                            ]
-                            if norm_lang == "es"
-                            else [
-                                "Shorts",
-                                "football",
-                                "soccer",
-                                "trivia",
-                                "quiz",
-                                "ball knowledge",
-                                "reels",
-                            ]
-                        )
+                        else [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "reels",
+                        ]
                     )
                     decorated_yt = decorate_matchday_metadata(
                         game_id=game_id,
@@ -1823,10 +1697,9 @@ async def process_all_games(
                         game_id=game_id,
                         lang=norm_lang,
                     )
-                    if norm_lang == "es":
-                        tt_caption = f"Juega hoy {game_name} en {fallback_tt_url} ⚽ #fyp #futbol #triviafutbol"
-                    else:
-                        tt_caption = f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
+                    tt_caption = (
+                        f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
+                    )
                     tt_caption = decorate_matchday_metadata(
                         game_id=game_id,
                         target_name=target_name,
@@ -2068,13 +1941,6 @@ def main():
         help="Publish complete daily package: alternating video short + H2H Instagram Carousel",
     )
     parser.add_argument(
-        "--lang",
-        type=str,
-        default="en",
-        choices=["en", "es"],
-        help="Content language for rendering, captions, and upload dedupe (en or es)",
-    )
-    parser.add_argument(
         "--carousel-only",
         action="store_true",
         help="Generate and publish H2H Carousel only (skips video shorts)",
@@ -2143,7 +2009,6 @@ def main():
                 day=args.day,
                 date=args.date,
                 preview=args.preview,
-                lang=args.lang,
             )
         )
     except Exception as exc:
@@ -2152,7 +2017,7 @@ def main():
             results=[],
             mode=mode,
             selected_game=selected_game,
-            lang=args.lang,
+            lang="en",
             dry_run=args.dry_run,
             unexpected_error=exc,
         )
@@ -2160,7 +2025,7 @@ def main():
             results=[],
             mode=mode,
             selected_game=selected_game,
-            lang=args.lang,
+            lang="en",
             unexpected_error=exc,
         )
         raise
@@ -2170,7 +2035,7 @@ def main():
         results=results,
         mode=mode,
         selected_game=selected_game,
-        lang=args.lang,
+        lang="en",
         dry_run=args.dry_run,
     )
 
@@ -2179,7 +2044,7 @@ def main():
             results=results,
             mode=mode,
             selected_game=selected_game,
-            lang=args.lang,
+            lang="en",
         )
         sys.exit(1)
     return results
