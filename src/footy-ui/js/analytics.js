@@ -119,12 +119,18 @@ function getAttributionContext() {
     if (!urlSource) {
       const rawC = readRawChallengeParam();
       const rawOc = !rawC && readRawOpenChallengeParam();
+      const rawLeague = !rawC && !rawOc && readRawParam('league', false, loc);
+      const trimmedLeague = rawLeague ? rawLeague.trim() : '';
       urlSource =
         rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
           ? 'challenge_link'
           : rawOc && /^[\w-]{6,24}$/.test(rawOc.trim())
             ? 'open_challenge_link'
-            : '';
+            : trimmedLeague &&
+                /^[a-z0-9]{6}$/i.test(trimmedLeague) &&
+                !normalizeLeagueId(trimmedLeague)
+              ? 'private_league_invite'
+              : '';
       isChallengeFallback = !!urlSource;
     }
     if (urlSource) setSess('fa_url_source', urlSource);
@@ -346,7 +352,7 @@ const PROTECTED_PRE_CONSENT_EVENTS = new Set(
 );
 const isProtectedPreConsent = (e) =>
   PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-  /^(?:open_challenge|pass_and_play|daily_leaderboard)_/.test(e);
+  /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league)_/.test(e);
 const BATCH_MAX_COUNT = 10;
 const BATCH_FLUSH_DELAY_MS = 5000;
 const BATCH_MAX_BYTES = 50000;
@@ -726,7 +732,29 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   safeTry(() => {
     const u = new URL(cleanEventUrl);
     u.searchParams.delete('c');
-    if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
+    if (u.searchParams.has('league')) {
+      const allLeagues = u.searchParams.getAll('league');
+      const validLeagues = allLeagues.filter((v) => normalizeLeagueId(v));
+      if (validLeagues.length !== allLeagues.length) {
+        u.searchParams.delete('league');
+        for (const v of validLeagues) u.searchParams.append('league', v);
+      }
+    }
+    if (u.hash) {
+      const hp = new URLSearchParams(u.hash.slice(1));
+      if (hp.has('c')) {
+        u.hash = '';
+      } else if (hp.has('league')) {
+        const allHashLeagues = hp.getAll('league');
+        const validHashLeagues = allHashLeagues.filter((v) => normalizeLeagueId(v));
+        if (validHashLeagues.length !== allHashLeagues.length) {
+          hp.delete('league');
+          for (const v of validHashLeagues) hp.append('league', v);
+          const nextHash = hp.toString();
+          u.hash = nextHash ? `#${nextHash}` : '';
+        }
+      }
+    }
     cleanEventUrl = u.toString();
   });
 
