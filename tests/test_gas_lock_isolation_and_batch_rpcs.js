@@ -1792,6 +1792,76 @@ function runTests() {
     assert.strictEqual(v4Stats.batchUpdateCalls - prevBatchCalls, 1);
     assert.strictEqual(v4Stats.appendCalls - prevAppendCalls, 0);
 
+    // 9b-inline. Warm Sheets v4 1-RTT submit with includeSnapshotPeriod ('daily' & 'weekly') ->
+    // exactly 1 Values.get per submit (under lock), 0 SpreadsheetApp opens, lock released before cache invalidation/warm
+    for (const snapPeriod of ['daily', 'weekly']) {
+      const getBefore = v4Stats.getCalls;
+      const getUnderLockBefore = v4Stats.getCallsUnderLock;
+      const eventsBefore = v4Env.events.length;
+      const v4InlineSubmit = JSON.parse(
+        v4Env.sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'submit_daily_leaderboard_score',
+                url: 'https://playmaker.best/',
+                participantId: 'p_v4_bench_01',
+                nickname: snapPeriod === 'daily' ? 'InlineV4Daily' : 'InlineV4Weekly',
+                gameId: 'top_transfers',
+                score: 10,
+                includeSnapshotPeriod: snapPeriod,
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(v4InlineSubmit.status, 'success');
+      assert.ok(
+        v4InlineSubmit.snapshot,
+        `Expected inline ${snapPeriod} snapshot on Sheets v4 path`
+      );
+      assert.strictEqual(v4InlineSubmit.snapshot.period, snapPeriod);
+      assert.strictEqual(
+        v4Stats.getCalls - getBefore,
+        1,
+        `Warm Sheets v4 1-RTT ${snapPeriod} submit must perform exactly 1 Values.get (reusing in-memory rows)`
+      );
+      assert.strictEqual(
+        v4Stats.getCallsUnderLock - getUnderLockBefore,
+        1,
+        `Warm Sheets v4 1-RTT ${snapPeriod} submit must perform its single Values.get under DocumentLock`
+      );
+      assert.strictEqual(
+        v4Env.events.filter((e) => e.type === 'spreadsheet.open').length,
+        0,
+        `Warm Sheets v4 1-RTT ${snapPeriod} submit must not open SpreadsheetApp`
+      );
+      const stepEvents = v4Env.events.slice(eventsBefore);
+      const releaseIdx = stepEvents.findLastIndex((e) => e.type === 'docLock.releaseLock');
+      const removeIdx = stepEvents.findIndex((e) => e.type === 'cache.removeAll');
+      assert.ok(
+        releaseIdx >= 0 && removeIdx > releaseIdx,
+        `1-RTT ${snapPeriod} submit must release DocumentLock before cache invalidation and snapshot build`
+      );
+      // Clear snapshot cache and verify cold GET matches inline snapshot exactly
+      v4Env.cacheStore.delete(`daily_lb_v1_${snapPeriod}_${todayUtc}`);
+      const coldGet = JSON.parse(
+        v4Env.sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_leaderboard',
+              period: snapPeriod,
+              participantId: 'p_v4_bench_01',
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(coldGet.status, 'success');
+      assert.deepStrictEqual(v4InlineSubmit.snapshot.entries, coldGet.entries);
+      assert.deepStrictEqual(v4InlineSubmit.snapshot.me, coldGet.me);
+      assert.strictEqual(v4InlineSubmit.snapshot.totalPlayers, coldGet.totalPlayers);
+    }
+
     // 9c. Sheets v4 batchUpdate failure falls back cleanly to SpreadsheetApp contiguous setValues
     const fbSheet = createMockSheet([
       [
