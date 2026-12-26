@@ -93,6 +93,7 @@
       initialLives: 3,
       launchDate: '2026-07-31',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'player_chain',
@@ -128,6 +129,7 @@
       initialLives: 5,
       launchDate: '2026-09-27',
       cycleDays: 365,
+      supportsPassAndPlay: true,
     },
     {
       id: 'passport_fc',

@@ -17,13 +17,20 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, puzzleId: bootPuzzleId, isBackInTime, dayOffset }) => {
-    const puzzleId = bootPuzzleId !== undefined ? bootPuzzleId : puzzleNum;
-    const acceptedClubOverrides = Array.isArray(activeGameData?.accepted_clubs)
-      ? activeGameData.accepted_clubs
-          .map((c) => (c != null ? String(c).trim() : ''))
-          .filter(Boolean)
-      : [];
+  ({
+    gameData: bootGameData,
+    puzzleNum: bootPuzzleNum,
+    puzzleId: bootPuzzleId,
+    isBackInTime,
+    dayOffset,
+  }) => {
+    const initialGameData = bootGameData;
+    const initialPuzzleNum = bootPuzzleNum;
+    const initialPuzzleId = bootPuzzleId !== undefined ? bootPuzzleId : bootPuzzleNum;
+    let activeGameData = initialGameData;
+    let puzzleNum = initialPuzzleNum;
+    let puzzleId = initialPuzzleId;
+    let acceptedClubOverrides = [];
     const rawClubs =
       typeof ALL_CLUBS !== 'undefined' && ALL_CLUBS.length > 0
         ? ALL_CLUBS
@@ -33,30 +40,37 @@ FootyUI.bootGamePermalink(
     const activeClubs = rawClubs.map((c) =>
       typeof c === 'object' && c ? c : { name: c, aliases: [] }
     );
-    const answerClubTarget =
-      activeGameData && activeGameData.club
-        ? activeGameData.club_id != null
-          ? { name: activeGameData.club, club_id: activeGameData.club_id }
-          : activeGameData.club
-        : null;
-    if (
-      answerClubTarget &&
-      !activeClubs.some(
-        (c) =>
-          (activeGameData.club_id != null &&
-            c.club_id != null &&
-            String(c.club_id) === String(activeGameData.club_id)) ||
-          (typeof FootyUI !== 'undefined' && FootyUI.isClubMatch
-            ? FootyUI.isClubMatch(c, answerClubTarget)
-            : c.name === activeGameData.club)
-      )
-    ) {
-      activeClubs.push(
-        typeof answerClubTarget === 'object'
-          ? { ...answerClubTarget, aliases: [] }
-          : { name: answerClubTarget, aliases: [] }
-      );
+    let answerClubTarget = null;
+    function syncActiveGameData(data) {
+      acceptedClubOverrides = Array.isArray(data?.accepted_clubs)
+        ? data.accepted_clubs.map((c) => (c != null ? String(c).trim() : '')).filter(Boolean)
+        : [];
+      answerClubTarget =
+        data && data.club
+          ? data.club_id != null
+            ? { name: data.club, club_id: data.club_id }
+            : data.club
+          : null;
+      if (
+        answerClubTarget &&
+        !activeClubs.some(
+          (c) =>
+            (data.club_id != null &&
+              c.club_id != null &&
+              String(c.club_id) === String(data.club_id)) ||
+            (typeof FootyUI !== 'undefined' && FootyUI.isClubMatch
+              ? FootyUI.isClubMatch(c, answerClubTarget)
+              : c.name === data.club)
+        )
+      ) {
+        activeClubs.push(
+          typeof answerClubTarget === 'object'
+            ? { ...answerClubTarget, aliases: [] }
+            : { name: answerClubTarget, aliases: [] }
+        );
+      }
     }
+    syncActiveGameData(activeGameData);
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
@@ -64,6 +78,7 @@ FootyUI.bootGamePermalink(
     let revealedCount = 0; // how many player cards are currently face-up
     let guessCount = 0; // total guesses made (revealed cards = guessCount for wrong + 1 initial)
     let gameOver = false;
+    let didPnpSolve = false;
     const totalPlayers = 5;
 
     // ── FootyUI components ────────────────────────────────────
@@ -158,6 +173,7 @@ FootyUI.bootGamePermalink(
           initial: INITIAL_LIVES,
           isGameOver: () => gameOver,
           onDead: () => {
+            if (FootyEngineKit.isPassAndPlayActive()) return;
             if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
               endGame(false, 'out_of_lives');
             }
@@ -229,6 +245,7 @@ FootyUI.bootGamePermalink(
       }
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
+      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
       FootyEngineKit.bindGuessEnter({
         mode: 'submit-when-hidden',
         preventDefault: false,
@@ -257,12 +274,81 @@ FootyUI.bootGamePermalink(
     }
 
     function saveCurrentProgress() {
+      if (FootyEngineKit.isPassAndPlayActive()) return;
       return persistence.save();
     }
 
     function restoreInProgressState() {
       return persistence.restore();
     }
+
+    function resetBoardForMatch(newData, meta) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      if (newData && typeof newData === 'object') {
+        activeGameData = newData;
+        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+        if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+        syncActiveGameData(activeGameData);
+      } else if (meta?.restoreInitial) {
+        activeGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
+        puzzleId = initialPuzzleId;
+        syncActiveGameData(activeGameData);
+      }
+      revealedCount = 0;
+      guessCount = 0;
+      gameOver = false;
+      didPnpSolve = false;
+      if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+        wrongGuesses.clear();
+      }
+      if (livesCtrl) {
+        livesCtrl.set(meta?.livesPerPlayer || INITIAL_LIVES, { silent: true });
+      }
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.style.display = '';
+      const input = document.getElementById('guess-input');
+      if (input) input.value = '';
+      document.getElementById('error-message')?.classList.add('hidden');
+      document.getElementById('autocomplete-list')?.classList.add('hidden');
+      dropdown?.clearSelection?.();
+      initUI();
+      renderCards();
+      revealCard(0);
+    }
+
+    function exitToSolo() {
+      activeGameData = initialGameData;
+      puzzleNum = initialPuzzleNum;
+      puzzleId = initialPuzzleId;
+      syncActiveGameData(activeGameData);
+      resetBoardForMatch();
+      checkAlreadyPlayed();
+      if (!gameOver) {
+        restoreInProgressState();
+      }
+    }
+
+    function revealAllRemaining() {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      gameOver = true;
+      for (let i = 0; i < totalPlayers; i++) {
+        revealCard(i);
+      }
+      markAnswerCards(didPnpSolve ? 'won' : 'lost');
+    }
+
+    const pnpAdapter = {
+      gameId: GAME_ID,
+      accentColor: ACCENT_HEX,
+      initialLives: INITIAL_LIVES,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => puzzleNum,
+      getMaxBackDays: () => maxBackDays,
+      resetBoardForMatch,
+      exitToSolo,
+      revealAllRemaining,
+    };
 
     function initUI() {
       document.getElementById('puzzle-badge').textContent = isBackInTime
@@ -385,12 +471,19 @@ FootyUI.bootGamePermalink(
       );
     }
 
+    window.revealCardHint = revealCardHint;
     function revealCardHint(index, silent = false) {
       const btn = document.getElementById(`btn-hint-${index}`);
       const details = document.getElementById(`hint-details-${index}`);
       const fromEl = document.getElementById(`card-from-${index}`);
       const feeEl = document.getElementById(`card-fee-${index}`);
       if (!btn || !details) return;
+
+      if (!silent && !details.classList.contains('hidden')) return;
+      if (!silent && FootyEngineKit.isPassAndPlayActive()) {
+        const hintRes = FootyEngineKit.consumePassAndPlayHint();
+        if (!hintRes || !hintRes.allowed) return;
+      }
 
       if (!silent) {
         FootyUI.trackHint({
@@ -436,7 +529,8 @@ FootyUI.bootGamePermalink(
 
     // ─────────────────────────────────────────────────────────
     async function submitGuess() {
-      if (gameOver || (livesCtrl && livesCtrl.isDead())) return;
+      const pnpActive = FootyEngineKit.isPassAndPlayActive();
+      if (gameOver || (!pnpActive && livesCtrl && livesCtrl.isDead())) return;
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const raw = input.value.trim();
@@ -496,6 +590,38 @@ FootyUI.bootGamePermalink(
 
       if (isMatch) {
         // ✅ Correct!
+        if (pnpActive) {
+          const totalClues =
+            Array.isArray(activeGameData?.players) && activeGameData.players.length > 0
+              ? activeGameData.players.length
+              : totalPlayers;
+          const revealedCluesCount = Math.max(1, revealedCount);
+          const bonusPoints = Math.max(1, totalClues - revealedCluesCount + 1);
+          didPnpSolve = true;
+          gameOver = true;
+          FootyUI.trackGuess({
+            guess: guessedName,
+            isCorrect: true,
+            step: revealedCluesCount,
+            target: activeGameData.club,
+            lives: livesCtrl.get(),
+            score: revealedCluesCount,
+            maxScore: totalClues,
+          });
+          FootyUI.showFeedback({
+            isCorrect: true,
+            title: FootyI18n.t('cc_connected_title', 'CONNECTED!'),
+            message: activeGameData.club,
+          });
+          FootyEngineKit.onGuessResult({
+            isCorrect: true,
+            points: bonusPoints,
+            slotId: revealedCluesCount - 1,
+            guess: guessedName,
+            boardExhausted: true,
+          });
+          return;
+        }
         FootyUI.trackGuess({
           guess: guessedName,
           isCorrect: true,
@@ -513,6 +639,35 @@ FootyUI.bootGamePermalink(
           .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
           .filter(Boolean);
         const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
+        if (pnpActive) {
+          const totalClues = allPuzzlePlayers.length > 0 ? allPuzzlePlayers.length : totalPlayers;
+          wrongGuesses.add(guessedName);
+          FootyUI.trackGuess({
+            guess: guessedName,
+            isCorrect: false,
+            step: cardsAtGuess,
+            target: activeGameData.club,
+            lives: livesCtrl.get(),
+            score: cardsAtGuess,
+            maxScore: totalClues,
+          });
+          if (revealedCount < totalClues) {
+            revealCard(revealedCount);
+          }
+          FootyUI.showFeedback({
+            isCorrect: false,
+            title: FootyI18n.t('cc_wrong_club_title', 'WRONG CLUB!'),
+            message: FootyI18n.t('cc_wrong_club_msg', { club: guessedName }),
+            guess: guessedName,
+            canVar: false,
+          });
+          FootyEngineKit.onGuessResult({
+            isCorrect: false,
+            guess: guessedName,
+            boardExhausted: false,
+          });
+          return;
+        }
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         wrongGuesses.add(guessedName);
 
@@ -598,6 +753,7 @@ FootyUI.bootGamePermalink(
 
     // ─────────────────────────────────────────────────────────
     function endGame(won, reason = null) {
+      if (FootyEngineKit.isPassAndPlayActive()) return;
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       wrongGuesses?.refreshVarButtons?.();

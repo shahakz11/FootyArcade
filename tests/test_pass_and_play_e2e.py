@@ -49,6 +49,8 @@ PASS_AND_PLAY_MODES: tuple[str, ...] = (
     "teammates",
     "player_chain",
     "transfer_destination",
+    "club_connect",
+    "played_with",
 )
 
 
