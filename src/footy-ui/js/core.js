@@ -322,7 +322,7 @@ export function applyDisplayPrefs(prefs) {
       meta.setAttribute('name', 'theme-color');
       document.head.appendChild(meta);
     }
-    meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
+    meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
   }
   return n;
 }
