@@ -258,8 +258,27 @@ class TestSharedModuleIntegrationContracts(unittest.TestCase):
         self.assertIs(verifier.resolve_mx_records, odc.resolve_mx_records)
         self.assertIs(verifier.has_suspect_mx, odc.has_suspect_mx)
         self.assertIs(verifier.is_parked_html, odc.find_parked_html_signature)
+        self.assertIs(verifier.extract_emails_from_html, odc.extract_emails_from_html)
+        self.assertIs(verifier.is_blocked_email_domain, odc.is_blocked_email_domain)
+        self.assertIs(verifier._is_blocked_email_domain, odc.is_blocked_email_domain)
+        self.assertIs(verifier.BLOCKED_EMAIL_DOMAIN_SUFFIXES, odc.BLOCKED_EMAIL_DOMAIN_SUFFIXES)
+        self.assertIs(verifier.NON_EMAIL_ASSET_EXTENSIONS, odc.NON_EMAIL_ASSET_EXTENSIONS)
+        self.assertIs(verifier._decode_cfemail, odc._decode_cfemail)
+        self.assertIs(verifier._collect_emails_from_text, odc._collect_emails_from_text)
+        self.assertIs(
+            verifier._extract_structured_script_emails, odc._extract_structured_script_emails
+        )
         self.assertEqual(verifier.is_parked_html("This domain is parked"), "this domain is parked")
         self.assertIsNone(verifier.is_parked_html("<html>Clean</html>"))
+
+        self.assertIs(outreach_prospector.extract_emails_from_html, odc.extract_emails_from_html)
+        self.assertIs(outreach_prospector.is_blocked_email_domain, odc.is_blocked_email_domain)
+        self.assertIs(
+            outreach_prospector.BLOCKED_EMAIL_DOMAIN_SUFFIXES, odc.BLOCKED_EMAIL_DOMAIN_SUFFIXES
+        )
+        self.assertIs(
+            outreach_prospector.NON_EMAIL_ASSET_EXTENSIONS, odc.NON_EMAIL_ASSET_EXTENSIONS
+        )
 
         self.assertIs(outreach_discovery.is_suspect_mx_host, odc.is_suspect_mx_host)
         self.assertIs(outreach_discovery.is_parked_html("This domain is parked"), True)
@@ -286,6 +305,57 @@ class TestSharedModuleIntegrationContracts(unittest.TestCase):
                         outreach_prospector._check_email_domain_mx("press@fotmob.com"), expected
                     )
                     m_resolve.assert_called_once_with("fotmob.com", timeout=5)
+
+
+class TestSharedHtmlEmailExtractor(unittest.TestCase):
+    @staticmethod
+    def _encode_cfemail(email: str, key: int = 0x3C) -> str:
+        return f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in email)
+
+    def test_is_blocked_email_domain_filters_email_com_and_subdomains(self):
+        for blocked in (
+            "email.com",
+            "sub.email.com",
+            "EXAMPLE.COM.",
+            "o123.ingest.sentry.io",
+            "wixpress.com",
+            "test.invalid",
+        ):
+            with self.subTest(blocked=blocked):
+                self.assertTrue(odc.is_blocked_email_domain(blocked))
+
+        for allowed in ("fotmob.com", "myemail.com", "clubfutbol.es"):
+            with self.subTest(allowed=allowed):
+                self.assertFalse(odc.is_blocked_email_domain(allowed))
+
+    def test_decode_cfemail_and_extract_emails_from_html(self):
+        cf_hex = self._encode_cfemail("editor@cfclub.football")
+        self.assertEqual(odc._decode_cfemail(cf_hex), "editor@cfclub.football")
+        self.assertIsNone(odc._decode_cfemail(""))
+        self.assertIsNone(odc._decode_cfemail("2a"))
+        self.assertIsNone(odc._decode_cfemail("abc"))
+        self.assertIsNone(odc._decode_cfemail("zzzz"))
+
+        html = (
+            f'<a data-cfemail="{cf_hex}">[email protected]</a>'
+            '<script type="application/ld+json">'
+            '{"@type":"Organization","email":"mailto:press@ldclub.football"}'
+            "</script>"
+            '<script id="__NEXT_DATA__" type="application/json">'
+            '{"props":{"pageProps":{"contact":"hello@nextclub.football"}}}'
+            "</script>"
+            r"<p>Unicode: desk\u0040unicodeclub.football</p>"
+            "<p>Blocked: test@email.com and brochure@2026.pdf and manifest@1.json</p>"
+        )
+        self.assertEqual(
+            odc.extract_emails_from_html(html),
+            {
+                "editor@cfclub.football",
+                "press@ldclub.football",
+                "hello@nextclub.football",
+                "desk@unicodeclub.football",
+            },
+        )
 
 
 if __name__ == "__main__":
