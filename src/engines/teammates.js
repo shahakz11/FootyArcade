@@ -84,8 +84,36 @@ FootyUI.bootGamePermalink(
     let currentRoundHintRevealed = false;
     let currentRoundNatHintRevealed = false;
     let currentRoundWrongGuesses = [];
+    let guessHistory = [];
     let gameOver = false;
     let savedResult = null;
+
+    function recordTimelineStep(entry) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.appendGuessHistory) {
+        FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      } else {
+        guessHistory.push({ step: guessHistory.length + 1, ...entry });
+        if (guessHistory.length > 40) guessHistory = guessHistory.slice(-40);
+      }
+    }
+
+    function synthesizeHistoryFromRounds(rounds) {
+      if (!Array.isArray(rounds) || !rounds.length) return [];
+      const isEs = FootyUI.isSpanishLocale();
+      const total = activeGameData?.teammates?.length || rounds.length;
+      return rounds.map((r, idx) => ({
+        step: idx + 1,
+        action: r.status === 'guessed' ? 'guess' : 'skip',
+        outcome: r.status === 'guessed' ? 'correct' : 'skipped',
+        label: r.name || (isEs ? `Ronda ${r.round || idx + 1}` : `Round ${r.round || idx + 1}`),
+        context: isEs
+          ? `Ronda ${r.round || idx + 1}/${total}`
+          : `Round ${r.round || idx + 1}/${total}`,
+        clueNum: r.round || idx + 1,
+        totalClues: total,
+        target: r.name || '',
+      }));
+    }
 
     // FootyUI Controller Instances
     let dropdown, modal, storage;
@@ -103,6 +131,7 @@ FootyUI.bootGamePermalink(
         currentRoundHintRevealed,
         currentRoundNatHintRevealed,
         currentRoundWrongGuesses,
+        guessHistory,
       }),
       onRestoreInProgress: (inProgress) => {
         if (typeof inProgress.currentRoundIdx === 'number') {
@@ -122,12 +151,24 @@ FootyUI.bootGamePermalink(
                 : { name: g.name, player_id: g.player_id != null ? g.player_id : null }
             );
         }
+        if (Array.isArray(inProgress.guessHistory)) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(inProgress.guessHistory)
+            : inProgress.guessHistory.slice(-40);
+        }
       },
       onAlreadyPlayed: (res, { isRestore }) => {
         savedResult = res;
         gameOver = true;
         if (Array.isArray(res.roundResults)) {
           roundResults = res.roundResults;
+        }
+        if (Array.isArray(res.guessHistory) && res.guessHistory.length > 0) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(res.guessHistory)
+            : res.guessHistory.slice(-40);
+        } else {
+          guessHistory = synthesizeHistoryFromRounds(roundResults);
         }
         currentRoundIdx = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
         renderState();
@@ -190,6 +231,7 @@ FootyUI.bootGamePermalink(
       currentRoundHintRevealed = false;
       currentRoundNatHintRevealed = false;
       currentRoundWrongGuesses = [];
+      guessHistory = [];
       gameOver = false;
       savedResult = null;
       const gp = document.getElementById('fa-guess-panel');
@@ -285,6 +327,17 @@ FootyUI.bootGamePermalink(
                   : false,
             });
           }
+          const isEsGiveUp = FootyUI.isSpanishLocale();
+          recordTimelineStep({
+            action: 'reveal',
+            outcome: 'revealed',
+            label: isEsGiveUp ? 'Rendición' : 'Gave up',
+            context: isEsGiveUp
+              ? `Ronda ${currentRoundIdx + 1}/${total} (${score}/${total})`
+              : `Round ${currentRoundIdx + 1}/${total} (${score}/${total})`,
+            clueNum: currentRoundIdx + 1,
+            totalClues: total,
+          });
           currentRoundIdx = total;
           endGame();
         },
@@ -584,6 +637,23 @@ FootyUI.bootGamePermalink(
       } else {
         renderState();
       }
+      if (!FootyEngineKit.isPassAndPlayActive()) {
+        const isEsHint = FootyUI.isSpanishLocale();
+        const clubsList =
+          teammate.shared_clubs && teammate.shared_clubs.length
+            ? teammate.shared_clubs.join(', ')
+            : '';
+        recordTimelineStep({
+          action: 'hint',
+          outcome: 'revealed',
+          label: isEsHint
+            ? `R${currentRoundIdx + 1}: Clubes compartidos`
+            : `R${currentRoundIdx + 1}: Shared clubs`,
+          context: clubsList,
+          clueNum: currentRoundIdx + 1,
+          totalClues: activeGameData.teammates.length,
+        });
+      }
       saveCurrentProgress();
       FootyUI.trackHint({
         hintType: 'shared_clubs',
@@ -621,6 +691,24 @@ FootyUI.bootGamePermalink(
       } else {
         renderState();
       }
+      const natVal =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+          ? FootyI18n.translateNationality(teammate.nationality)
+          : teammate.nationality;
+      const displayNat = teammate.flag ? `${teammate.flag} ${natVal}` : natVal;
+      if (!FootyEngineKit.isPassAndPlayActive()) {
+        const isEsNat = FootyUI.isSpanishLocale();
+        recordTimelineStep({
+          action: 'hint',
+          outcome: 'revealed',
+          label: isEsNat
+            ? `R${currentRoundIdx + 1}: Nacionalidad`
+            : `R${currentRoundIdx + 1}: Nationality`,
+          context: displayNat,
+          clueNum: currentRoundIdx + 1,
+          totalClues: activeGameData.teammates.length,
+        });
+      }
       saveCurrentProgress();
       FootyUI.trackHint({
         hintType: 'nationality',
@@ -628,11 +716,6 @@ FootyUI.bootGamePermalink(
         step: currentRoundIdx + 1,
         target: teammate.name,
       });
-      const natVal =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
-          ? FootyI18n.translateNationality(teammate.nationality)
-          : teammate.nationality;
-      const displayNat = teammate.flag ? `${teammate.flag} ${natVal}` : natVal;
       FootyUI.toast(
         FootyI18n.tr('teammates_nat_hint_toast', `Nationality: ${displayNat} 💡`, {
           nat: displayNat,
@@ -745,6 +828,21 @@ FootyUI.bootGamePermalink(
           roundEntry.pnpOwner = pnpRes.owner;
         }
 
+        if (!pnpActive) {
+          const isEsHit = FootyUI.isSpanishLocale();
+          recordTimelineStep({
+            action: 'guess',
+            outcome: 'correct',
+            label: teammate.name,
+            context: isEsHit
+              ? `Ronda ${currentRoundIdx + 1}/${totalRounds}`
+              : `Round ${currentRoundIdx + 1}/${totalRounds}`,
+            clueNum: currentRoundIdx + 1,
+            totalClues: totalRounds,
+            target: teammate.name,
+          });
+        }
+
         FootyUI.trackGuess({
           guess: candidateName,
           isCorrect: true,
@@ -817,6 +915,20 @@ FootyUI.bootGamePermalink(
           if (pnpRes?.ended) endGame();
           return;
         }
+        if (!pnpActive) {
+          const isEsMiss = FootyUI.isSpanishLocale();
+          recordTimelineStep({
+            action: 'guess',
+            outcome: 'wrong',
+            label: candidateName,
+            context: isEsMiss
+              ? `Ronda ${currentRoundIdx + 1}/${activeGameData.teammates.length}`
+              : `Round ${currentRoundIdx + 1}/${activeGameData.teammates.length}`,
+            clueNum: currentRoundIdx + 1,
+            totalClues: activeGameData.teammates.length,
+            target: teammate.name,
+          });
+        }
         saveCurrentProgress();
         renderRoundWrongGuesses();
       }
@@ -837,6 +949,21 @@ FootyUI.bootGamePermalink(
         hintUsed: currentRoundHintRevealed || currentRoundNatHintRevealed,
         wrongGuessesCount: currentRoundWrongGuesses.length,
       });
+
+      if (!FootyEngineKit.isPassAndPlayActive()) {
+        const isEsSkip = FootyUI.isSpanishLocale();
+        recordTimelineStep({
+          action: 'skip',
+          outcome: 'skipped',
+          label: teammate.name,
+          context: isEsSkip
+            ? `Ronda ${currentRoundIdx + 1}/${activeGameData.teammates.length} saltada`
+            : `Round ${currentRoundIdx + 1}/${activeGameData.teammates.length} skipped`,
+          clueNum: currentRoundIdx + 1,
+          totalClues: activeGameData.teammates.length,
+          target: teammate.name,
+        });
+      }
 
       FootyUI.trackSkip({
         step: currentRoundIdx + 1,
@@ -1017,6 +1144,7 @@ FootyUI.bootGamePermalink(
               : FootyI18n.tr('outcome_loss_title', 'GAME OVER'),
         message: `${mpName} — ${score}/${total}`,
         backInTimeLinks: bitLinks,
+        guessHistory,
       });
     }
 
@@ -1035,7 +1163,10 @@ FootyUI.bootGamePermalink(
         return;
       }
 
-      storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { roundResults });
+      storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, {
+        roundResults,
+        guessHistory,
+      });
       renderState();
       showEndModal(false);
     }

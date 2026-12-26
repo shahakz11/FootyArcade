@@ -260,8 +260,25 @@
     let guessedPlayers = new Set();
     let manuallyRevealed = new Set();
     let revealedHints = new Set();
+    let guessHistory = [];
     let allPlayersPool = [];
     let initialListLength = 0;
+
+    function isEsLocale() {
+      return Boolean(
+        (typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.()) ||
+        (typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish?.())
+      );
+    }
+
+    function recordTimelineStep(entry) {
+      if (global.FootyEngineKit && typeof global.FootyEngineKit.appendGuessHistory === 'function') {
+        global.FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      } else {
+        guessHistory.push({ step: guessHistory.length + 1, ...entry });
+        if (guessHistory.length > 40) guessHistory = guessHistory.slice(-40);
+      }
+    }
 
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
@@ -300,6 +317,11 @@
 
       gameOver = true;
       score = result.score;
+      guessHistory = Array.isArray(result.guessHistory)
+        ? global.FootyEngineKit?.normalizeGuessHistory
+          ? global.FootyEngineKit.normalizeGuessHistory(result.guessHistory)
+          : result.guessHistory.slice(-40)
+        : [];
       $('score-counter').textContent = score;
 
       // Reveal all rows
@@ -345,6 +367,7 @@
         streak: stats.streak,
         solveTimeSec: result.solveTimeSec,
         backInTimeLinks: bitLinks,
+        guessHistory,
       });
       solveTimer?.destroy?.();
     }
@@ -373,6 +396,7 @@
       guessedPlayers = new Set();
       manuallyRevealed = new Set();
       revealedHints = new Set();
+      guessHistory = [];
       initialListLength = getItems().length;
       wrongGuesses?.clear?.();
       livesCtrl?.set?.(nextLives ?? INITIAL_LIVES);
@@ -404,6 +428,7 @@
           manuallyRevealed: Array.from(manuallyRevealed),
           revealedHints: Array.from(revealedHints),
           wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+          guessHistory,
         },
         isBackInTime
       );
@@ -431,6 +456,11 @@
 
       if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
         wrongGuesses.restore(saved.wrongGuesses);
+      }
+      if (Array.isArray(saved.guessHistory)) {
+        guessHistory = global.FootyEngineKit?.normalizeGuessHistory
+          ? global.FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
+          : saved.guessHistory.slice(-40);
       }
 
       // Apply visual updates to rows
@@ -661,6 +691,18 @@
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         const parts = item && config.getHintAnnouncementParts?.(item, isEs);
         if (Array.isArray(parts)) FootyUI.announceHint(parts);
+        if (!global.FootyEngineKit?.isPassAndPlayActive?.()) {
+          const hintCtx = Array.isArray(parts) ? parts.filter(Boolean).join(' · ') : '';
+          recordTimelineStep({
+            action: 'hint',
+            outcome: 'revealed',
+            label: isEs ? `Pista fila #${index + 1}` : `Row #${index + 1} hint`,
+            context: hintCtx,
+            livesLeft: livesCtrl.get(),
+            clueNum: index + 1,
+            totalClues: getItems().length,
+          });
+        }
         saveCurrentProgress();
       }
     }
@@ -704,6 +746,17 @@
             }
             return;
           }
+          const isEsRev = isEsLocale();
+          recordTimelineStep({
+            action: 'reveal',
+            outcome: 'revealed',
+            label: item.player_name || (isEsRev ? `Fila #${index + 1}` : `Row #${index + 1}`),
+            context: isEsRev ? `Revelado fila #${index + 1}` : `Revealed row #${index + 1}`,
+            livesLeft: livesCtrl.get(),
+            clueNum: index + 1,
+            totalClues: getItems().length,
+            target: item.player_name || '',
+          });
           checkWinLoss();
           saveCurrentProgress();
         },
@@ -829,6 +882,22 @@
             name: matched.Name,
           }),
         });
+        const isEsHit = isEsLocale();
+        const rankLabel = newlySolvedIndices.length
+          ? newlySolvedIndices.map((idx) => `#${idx + 1}`).join(', ')
+          : `#${score}`;
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'correct',
+          label: matched.Name,
+          context: isEsHit
+            ? `Puesto ${rankLabel} (${score}/${items.length})`
+            : `Rank ${rankLabel} (${score}/${items.length})`,
+          livesLeft: livesCtrl.get(),
+          clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
+          totalClues: items.length,
+          target: puzzleTarget,
+        });
         checkWinLoss();
         saveCurrentProgress();
       } else {
@@ -857,6 +926,19 @@
           lives: remainingLives,
           score: score,
           maxScore: items.length,
+        });
+        const isEsMiss = isEsLocale();
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'wrong',
+          label: matched.Name,
+          context: isEsMiss
+            ? `Fuera del top ${items.length} (${score}/${items.length})`
+            : `Not in top ${items.length} (${score}/${items.length})`,
+          livesLeft: remainingLives,
+          clueNum: score,
+          totalClues: items.length,
+          target: puzzleTarget,
         });
         if (varLifecycle) {
           varLifecycle.handleLifeLoss({
@@ -971,6 +1053,20 @@
           sessionStorage.setItem(getVarSessionKey('save'), JSON.stringify(items));
         } catch (e) {}
 
+        const isEsVar = isEsLocale();
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'correct',
+          label: playerName,
+          context: isEsVar
+            ? `VAR aprobado · Puesto #${insertedIndex + 1}`
+            : `VAR approved · Rank #${insertedIndex + 1}`,
+          livesLeft: livesCtrl.get(),
+          clueNum: insertedIndex + 1,
+          totalClues: items.length,
+          target: activeGameData.name || '',
+        });
+
         checkWinLoss();
         saveCurrentProgress();
         return true;
@@ -1073,7 +1169,29 @@
       const isPartial = !isFullWin && score >= total / 2;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
-      const stats = storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
+      if (!isFullWin && guessHistory.length === 0) {
+        const isEsGiveUp = isEsLocale();
+        recordTimelineStep({
+          action: 'reveal',
+          outcome: 'revealed',
+          label: isEsGiveUp ? 'Rendición' : 'Gave up',
+          context: `${score}/${total}`,
+          livesLeft: livesCtrl ? livesCtrl.get() : 0,
+          totalClues: total,
+        });
+      }
+
+      const stats = storage.recordResult(
+        puzzleNum,
+        isFullWin,
+        score,
+        total,
+        isBackInTime,
+        outcome,
+        {
+          guessHistory,
+        }
+      );
 
       $('modal-best').textContent = stats.bestStreak;
 
@@ -1091,6 +1209,7 @@
         maxScore: total,
         streak: stats.streak,
         backInTimeLinks: bitLinks,
+        guessHistory,
       });
     }
 

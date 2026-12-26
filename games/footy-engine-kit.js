@@ -957,6 +957,69 @@
     }
   }
 
+  const MAX_GUESS_HISTORY_STEPS = 40;
+  const TL_ACT = { guess: 1, hint: 1, reveal: 1, skip: 1 };
+  const TL_OUT = { correct: 1, wrong: 1, revealed: 1, skipped: 1 };
+
+  function sanitizeGuessStep(raw, fallbackStep) {
+    if (!raw || typeof raw !== 'object') return null;
+    const action = TL_ACT[raw.action] ? raw.action : 'guess';
+    const outcome = TL_OUT[raw.outcome]
+      ? raw.outcome
+      : action === 'skip'
+        ? 'skipped'
+        : action === 'guess'
+          ? 'wrong'
+          : 'revealed';
+    const label = String(raw.label ?? '')
+      .trim()
+      .slice(0, 120);
+    if (!label) return null;
+    const out = {
+      step: isNum(raw.step) && raw.step > 0 ? Math.round(raw.step) : fallbackStep,
+      action,
+      label,
+      outcome,
+    };
+    const ctx = String(raw.context ?? '')
+      .trim()
+      .slice(0, 180);
+    if (ctx) out.context = ctx;
+    if (isNum(raw.livesLeft) && raw.livesLeft >= 0) out.livesLeft = Math.round(raw.livesLeft);
+    const target = String(raw.target ?? '')
+      .trim()
+      .slice(0, 120);
+    if (target) out.target = target;
+    if (isNum(raw.clueNum) && raw.clueNum > 0) out.clueNum = Math.round(raw.clueNum);
+    if (isNum(raw.totalClues) && raw.totalClues > 0) out.totalClues = Math.round(raw.totalClues);
+    return out;
+  }
+
+  function normalizeGuessHistory(entries) {
+    if (!isArr(entries) || !entries.length) return [];
+    const cleaned = [];
+    for (let i = 0; i < entries.length; i++) {
+      const item = sanitizeGuessStep(entries[i], cleaned.length + 1);
+      if (item) cleaned.push(item);
+    }
+    return cleaned.length > MAX_GUESS_HISTORY_STEPS
+      ? cleaned.slice(-MAX_GUESS_HISTORY_STEPS)
+      : cleaned;
+  }
+
+  function appendGuessHistory(history, entry) {
+    const arr = isArr(history) ? history : [];
+    const last = arr[arr.length - 1]?.step;
+    const step = sanitizeGuessStep(
+      entry,
+      (Number.isFinite(Number(last)) ? Number(last) : arr.length) + 1
+    );
+    if (!step) return arr;
+    if (arr.length >= MAX_GUESS_HISTORY_STEPS) arr.shift();
+    arr.push(step);
+    return arr;
+  }
+
   let pnpLoadPromise = null;
   function loadPassAndPlay() {
     if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
@@ -1031,5 +1094,8 @@
     createCandidateBenchmarksStrip,
     renderCandidateBenchmarksHtml,
     renderModalRarityRow,
+    MAX_GUESS_HISTORY_STEPS,
+    normalizeGuessHistory,
+    appendGuessHistory,
   };
 })();

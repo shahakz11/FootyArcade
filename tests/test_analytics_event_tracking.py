@@ -1183,9 +1183,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             ),
             f"{engine_rel} endGame must compute canonical finalOutcome ('win' | 'partial' | 'loss')",
         )
-        self.assertIn(
-            "storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome);",
-            content,
+        self.assertIsNotNone(
+            re.search(
+                r"storage\.recordResult\(\s*puzzleNum,\s*isFullWin,\s*score,\s*maxScore,\s*isBackInTime,\s*finalOutcome(?:\s*,|\s*\))",
+                content,
+            ),
             f"{engine_rel} must persist canonical finalOutcome via storage.recordResult",
         )
         self.assertIsNotNone(
