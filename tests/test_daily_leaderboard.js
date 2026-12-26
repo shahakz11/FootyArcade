@@ -1811,7 +1811,7 @@ async function run() {
     assert.strictEqual(cachedGet.cached, true);
     assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, 0);
 
-    // Weekly snapshot period also works
+    // Weekly snapshot period also works and performs only 1 sheet read (reusing in-memory rows)
     const subWeekly = post({
       type: 'submit_daily_leaderboard_score',
       url: 'https://playmaker.best/',
@@ -1824,6 +1824,11 @@ async function run() {
     assert.strictEqual(subWeekly.status, 'success');
     assert.strictEqual(subWeekly.snapshot.period, 'weekly');
     assert.strictEqual(subWeekly.snapshot.me.totalPoints, 190);
+    assert.strictEqual(
+      sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      '1-RTT weekly submit must reuse in-memory rows and perform exactly 1 sheet read'
+    );
 
     // If snapshot construction throws after sheet write, submit still succeeds without snapshot
     ctx.buildDailyLeaderboardSnapshot_ = () => {
@@ -1841,6 +1846,128 @@ async function run() {
     assert.strictEqual(subFallback.status, 'success');
     assert.strictEqual(subFallback.upserted, 1);
     assert.strictEqual(subFallback.snapshot, undefined);
+  });
+
+  await test('GAS: 1-RTT submit reuses in-memory rows (1 read) and matches cold snapshot across upserts, appends, ties, nickname edits, and UTC+2 legacy Date cells', () => {
+    const { ctx, post, get, sheetReadCounts } = createGasSandbox({ timeZone: 'Etc/GMT-2' });
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const yesterdayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - 86400000));
+    const todayParts = todayUtc.split('-').map(Number);
+    // Legacy Date cell representing local midnight in UTC+2 (22:00 UTC the previous day)
+    const legacyUtcPlus2Midnight = new Date(
+      Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2], 0, 0, 0) - 2 * 3600 * 1000
+    );
+    const earlierTs = new Date(nowMs - 3600 * 1000).toISOString();
+    const midTs = new Date(nowMs - 1800 * 1000).toISOString();
+
+    sheet.getRange(2, 1, 5, 8).setValues([
+      // Legacy Date cell in UTC+2 for a rival tied on points
+      [legacyUtcPlus2Midnight, 'p_tie_alpha', 'AlphaTie', 'top_transfers', 9, 10, 90, earlierTs],
+      // Second rival tied on points and timestamp -> nickname.localeCompare tie-break
+      ["'" + todayUtc, 'p_tie_beta', 'BetaTie', 'top_transfers', 9, 10, 90, earlierTs],
+      // Target player's existing today row (to be upserted) + historical row (for weekly window)
+      ["'" + todayUtc, 'p_reuse_001', 'BeforeNick', 'top_transfers', 5, 10, 50, midTs],
+      ["'" + yesterdayUtc, 'p_reuse_001', 'BeforeNick', 'top_scorers', 8, 10, 80, earlierTs],
+      // Rival with yesterday score for weekly ranking
+      ["'" + yesterdayUtc, 'p_tie_alpha', 'AlphaTie', 'top_scorers', 7, 10, 70, earlierTs],
+    ]);
+
+    function assertMatchesColdSnapshot(inlineSnap, period, participantId) {
+      const coldFull = ctx.buildDailyLeaderboardSnapshot_(period, todayUtc);
+      const coldFormatted = JSON.parse(
+        JSON.stringify(
+          ctx.formatDailyLeaderboardResponse_(
+            {
+              period: coldFull.period,
+              utcDate: coldFull.utcDate,
+              maxPoints: coldFull.maxPoints,
+              maxGames: coldFull.maxGames,
+              totalPlayers: coldFull.totalPlayers,
+              updatedAt: coldFull.updatedAt,
+              topEntries: coldFull.ranked.slice(0, 50),
+              indexVersion: '',
+              indexBuckets: 0,
+            },
+            participantId,
+            period,
+            todayUtc,
+            false,
+            coldFull
+          )
+        )
+      );
+      assert.strictEqual(inlineSnap.period, coldFormatted.period);
+      assert.strictEqual(inlineSnap.utcDate, coldFormatted.utcDate);
+      assert.strictEqual(inlineSnap.totalPlayers, coldFormatted.totalPlayers);
+      assert.deepStrictEqual(inlineSnap.entries, coldFormatted.entries);
+      assert.deepStrictEqual(inlineSnap.me, coldFormatted.me);
+    }
+
+    // 1. Daily 1-RTT submit: upsert existing game + append new game + nickname update
+    sheetReadCounts.clear();
+    const dailySub = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_reuse_001',
+      nickname: 'AfterNick',
+      entries: [
+        { gameId: 'top_transfers', score: 9 }, // upserts 50 -> 90 (ties AlphaTie & BetaTie on 1st game)
+        { gameId: 'played_with', score: 5 }, // appends new row (+100 -> 190 total)
+      ],
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(dailySub.status, 'success');
+    assert.ok(dailySub.snapshot, 'Expected inline daily snapshot');
+    assert.strictEqual(
+      sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'Daily 1-RTT submit must perform exactly 1 sheet read'
+    );
+    assert.strictEqual(dailySub.snapshot.totalPlayers, 3);
+    assert.strictEqual(dailySub.snapshot.me.rank, 1);
+    assert.strictEqual(dailySub.snapshot.me.nickname, 'AfterNick');
+    assert.strictEqual(dailySub.snapshot.me.totalPoints, 190);
+    // Warmed cache hit performs 0 reads and matches inline snapshot
+    sheetReadCounts.clear();
+    const dailyCached = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_reuse_001',
+    });
+    assert.strictEqual(dailyCached.cached, true);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, 0);
+    assert.deepStrictEqual(dailyCached.entries, dailySub.snapshot.entries);
+    assert.deepStrictEqual(dailyCached.me, dailySub.snapshot.me);
+    // Cold buildDailyLeaderboardSnapshot_ without preloaded still reads from sheet and matches exactly
+    assertMatchesColdSnapshot(dailySub.snapshot, 'daily', 'p_reuse_001');
+    assert.strictEqual(
+      sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'Cold buildDailyLeaderboardSnapshot_ without preloaded must still read from the sheet'
+    );
+
+    // 2. Weekly 1-RTT submit with updateNicknameOnly: 1 sheet read and exact parity with cold weekly read
+    sheetReadCounts.clear();
+    const weeklyNickSub = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_reuse_001',
+      nickname: 'FinalNick',
+      updateNicknameOnly: true,
+      includeSnapshotPeriod: 'weekly',
+    });
+    assert.strictEqual(weeklyNickSub.status, 'success');
+    assert.ok(weeklyNickSub.snapshot, 'Expected inline weekly snapshot');
+    assert.strictEqual(
+      sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'Weekly 1-RTT updateNicknameOnly must perform exactly 1 sheet read'
+    );
+    assert.strictEqual(weeklyNickSub.snapshot.me.nickname, 'FinalNick');
+    assert.strictEqual(weeklyNickSub.snapshot.me.totalPoints, 270); // 190 today + 80 yesterday
+    assertMatchesColdSnapshot(weeklyNickSub.snapshot, 'weekly', 'p_reuse_001');
   });
 
   await test('Client: footy-lobby.js defers leaderboard hydration behind IntersectionObserver, hash, ?league=, intent, and idle fallback', () => {
