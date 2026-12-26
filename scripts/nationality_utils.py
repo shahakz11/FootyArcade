@@ -22,6 +22,11 @@ import os
 import re
 import unicodedata
 
+try:
+    from scripts.name_normalization import INVISIBLE_CHARS_RE, SPECIAL_LATIN_TRANS
+except ImportError:
+    from name_normalization import INVISIBLE_CHARS_RE, SPECIAL_LATIN_TRANS
+
 TAXONOMY_RELATIVE_PATH = os.path.join("data", "nationality_taxonomy.json")
 _DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 _DEFAULT_TAXONOMY_PATH = os.path.abspath(os.path.join(_DEFAULT_ROOT_DIR, TAXONOMY_RELATIVE_PATH))
@@ -34,28 +39,8 @@ def _normalize_key(text):
     """Normalizes a country or demonym string for case/diacritic/punctuation-insensitive lookup."""
     if not text or not isinstance(text, str):
         return ""
-    s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", text)
-    replacements = {
-        "ð": "d",
-        "Ð": "D",
-        "þ": "th",
-        "Þ": "Th",
-        "ø": "o",
-        "Ø": "O",
-        "ł": "l",
-        "Ł": "L",
-        "đ": "d",
-        "Đ": "D",
-        "æ": "ae",
-        "Æ": "Ae",
-        "œ": "oe",
-        "Œ": "Oe",
-        "ß": "ss",
-        "ı": "i",
-        "İ": "I",
-    }
-    for k, v in replacements.items():
-        s = s.replace(k, v)
+    s = INVISIBLE_CHARS_RE.sub("", text)
+    s = s.translate(SPECIAL_LATIN_TRANS)
     s = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
     s = s.replace("&", " and ").replace(",", " ")
     s = s.lower()
