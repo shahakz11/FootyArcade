@@ -16,6 +16,7 @@ games/chunks/
 games/footy-ui.css
 games/footy-ui-deferred.css
 games/footy-lobby-deferred.css
+games/footy-gameplay-deferred.css
 games/catalog/
 games/league-packs/
 games/pools/
