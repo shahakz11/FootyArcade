@@ -899,21 +899,61 @@ FootyUI.bootGamePermalink(
       const normRaw = normalizePlayerName(rawVal);
       const isEs = FootyUI.isSpanishLocale();
 
-      // Validate against catalog (local answers, loaded shard cache, or async shard fetch)
+      // Validate against unsolved board targets first, then excluded/solved, then catalog
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      const boardTargets = [];
+      const secondaryTargets = [];
+      if (!selected && activeGameData) {
+        if (activeGameData.excluded_player) {
+          const exclTarget = { Name: stripAllSuffix(activeGameData.excluded_player) };
+          if (
+            activeGameData.excluded_player_id != null &&
+            String(activeGameData.excluded_player_id).trim() !== ''
+          ) {
+            exclTarget.player_id = activeGameData.excluded_player_id;
+          }
+          secondaryTargets.push(exclTarget);
+        }
+        (activeGameData.tables || []).forEach((tbl, tIdx) => {
+          const ansIds = Array.isArray(tbl.answer_player_ids) ? tbl.answer_player_ids : null;
+          const solvedSet = solvedAnswers[tIdx];
+          (tbl.answers || []).forEach((ans, aIdx) => {
+            const cleanName = stripAllSuffix(ans);
+            if (!cleanName) return;
+            const aid = ansIds && aIdx < ansIds.length ? ansIds[aIdx] : null;
+            const cand =
+              aid != null && String(aid).trim() !== ''
+                ? { Name: cleanName, player_id: aid }
+                : { Name: cleanName };
+            if ((solvedSet && solvedSet.has(aIdx)) || hasGuessedPlayer(cand)) {
+              secondaryTargets.push(cand);
+            } else {
+              boardTargets.push(cand);
+            }
+          });
+        });
+      }
       const resolvedPlayer =
         selected ||
-        allPlayersList.find(
-          (p) =>
-            (typeof FootyUI !== 'undefined' &&
-              typeof FootyUI.isPlayerMatch === 'function' &&
-              FootyUI.isPlayerMatch(p, rawVal)) ||
-            normalizePlayerName(p.Name) === normRaw
-        ) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
-          : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: rawVal,
+          selected,
+          targets: boardTargets,
+          secondaryTargets,
+          pools: [allPlayersList],
+          fallback: async () =>
+            allPlayersList.find(
+              (p) =>
+                (typeof FootyUI !== 'undefined' &&
+                  typeof FootyUI.isPlayerMatch === 'function' &&
+                  FootyUI.isPlayerMatch(p, rawVal)) ||
+                normalizePlayerName(p.Name) === normRaw
+            ) ||
+            (dropdown && typeof dropdown.resolveMatch === 'function'
+              ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
+              : null),
+        }));
       const inCatalog = Boolean(resolvedPlayer);
       if (!inCatalog) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: err });
