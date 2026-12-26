@@ -6,9 +6,9 @@
 }
 
 :root[data-theme='dark'] {
-  --fa-whatsapp-bg: #1ce876;
-  --fa-whatsapp-rgb: 28, 232, 118;
-  --fa-whatsapp-text: #000000;
+  --fa-whatsapp-bg: #10b981;
+  --fa-whatsapp-rgb: 16, 185, 129;
+  --fa-whatsapp-text: #020617;
 }
 
 :root[data-contrast='high'] {
@@ -98,7 +98,7 @@
   border-radius: 9999px;
   border: 1px solid rgba(var(--fa-correct-rgb), 0.5);
   background: rgba(var(--fa-correct-rgb), 0.12);
-  color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
   font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;

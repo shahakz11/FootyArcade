@@ -5,7 +5,7 @@
 }
 
 :root[data-theme='dark'] {
-  --fa-switch-bg: #374151;
+  --fa-switch-bg: #334155;
   --fa-switch-thumb-bg: #ffffff;
 }
 
@@ -328,7 +328,7 @@
 }
 
 .fa-backup-textarea:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 16, 185, 129));
   outline-offset: 2px;
 }
 

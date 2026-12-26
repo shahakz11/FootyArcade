@@ -18,7 +18,7 @@ export const GAMES_REGISTRY = [
   {
     id: 'transfer_destination',
     icon: 'alt_route',
-    color: '#39ff14',
+    color: '#059669',
     defaultName: 'Transfer Destination',
     defaultTagline: "Guess a player's career path",
     launchDate: '2026-07-27',

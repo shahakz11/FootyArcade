@@ -1298,7 +1298,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
     def test_mobile_lobby_cue_mask_and_mol_theme_breakdown_polish(self):
         """Verify 390x844 EN/ES lobby cue opaque backdrop, light MoL portrait frames, and zero-guess breakdown hiding."""
         themes = (
-            ("dark", "normal", "rgb(14, 14, 14)"),
+            ("dark", "normal", "rgb(15, 23, 42)"),
             ("light", "normal", "rgb(248, 250, 252)"),
             ("light", "high", "rgb(248, 250, 252)"),
         )

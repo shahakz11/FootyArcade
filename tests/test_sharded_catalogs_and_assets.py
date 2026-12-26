@@ -1215,11 +1215,15 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "awards", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "premios", "**", "*.html"), recursive=True)
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            319,
-            f"Expected 319 non-game HTML pages, found {len(non_game_pages)}",
+            371,
+            f"Expected 371 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1791,11 +1795,15 @@ vm.createContext(sandbox);
                     os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "awards", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "premios", "**", "*.html"), recursive=True)
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            321,
-            f"Expected 321 non-game HTML pages, found {len(non_game_pages)}",
+            373,
+            f"Expected 373 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='

@@ -62,6 +62,7 @@ ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "answers",
     "clubs",
     "nations",
+    "awards",
     "play",
 )
 
@@ -90,9 +91,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (90 MiB, accounting for
-# rolling _d1..d7.html pages, 90-day answer archives, 83 bilingual league-mode packs, 32 entity hubs, and OG cards).
-MAX_DIST_BYTES: int = 90 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (96 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 83 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
+MAX_DIST_BYTES: int = 96 * 1024 * 1024
 
 # Explicit allowlist of runtime keys preserved when staging dist/games.json.
 # Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.
@@ -1037,13 +1038,27 @@ _RAW_COMPETITION_SLUG_TD_RE = re.compile(
 _UNTRANSLATED_ES_POSITION_TD_RE = re.compile(
     r"<td\b[^>]*>\s*(?:Attack|Midfield|Defender|Goalkeeper)\s*</td>"
 )
+_EMPTY_TBODY_RE = re.compile(r"<tbody\b[^>]*>\s*</tbody>", re.IGNORECASE)
+_JSONLD_SCRIPT_RE = re.compile(
+    r'<script\s+type="application/ld\+json"\s*>(.*?)</script>', re.DOTALL | re.IGNORECASE
+)
+_SUMMARY_TAG_RE = re.compile(r"<summary\b[^>]*>(.*?)</summary>", re.DOTALL | re.IGNORECASE)
 
 
 def _verify_entity_hubs(dist_dir: Path) -> list[str]:
-    """Verify all 36 entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, OG image parity, and clean copy."""
+    """Verify all entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, OG image parity, JSON-LD/FAQ parity, zero empty tables, and clean copy."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from scripts.build_entity_hubs import ALL_ENTITY_ROUTES, ENTITY_HUB_ROUTES
+    import html as _html
+
+    from scripts.build_entity_hubs import (
+        ALL_ENTITY_ROUTES,
+        CLUB_HUB_CONFIGS,
+        ENTITY_HUB_ROUTES,
+        compute_club_records,
+        evaluate_club_hub_gate,
+        load_entity_datasets,
+    )
     from scripts.jsonld_graph import SITE_URL
 
     if not any(
@@ -1054,6 +1069,17 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
         return []
 
     errors: list[str] = []
+    if (REPO_ROOT / "daily_transfer_games.csv").is_file() and (
+        REPO_ROOT / "historical_careers.json"
+    ).is_file():
+        datasets = load_entity_datasets(str(REPO_ROOT))
+        for club in CLUB_HUB_CONFIGS:
+            rec = compute_club_records(club, datasets)
+            passed, reasons = evaluate_club_hub_gate(club, rec, datasets)
+            if not passed:
+                errors.append(
+                    f"Club hub '{club['slug']}' failed verified-data quality gate: {'; '.join(reasons)}"
+                )
     sitemap_core_path = dist_dir / "sitemap-core.xml"
     sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
@@ -1135,16 +1161,46 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
                 errors.append(
                     f"Entity hub page contains raw JSON array artifact '[&quot;': {rel_path}"
                 )
+            if _EMPTY_TBODY_RE.search(html_text):
+                errors.append(f"Entity hub page contains empty <tbody> table: {rel_path}")
+            jsonld_match = _JSONLD_SCRIPT_RE.search(html_text)
+            if not jsonld_match:
+                errors.append(f"Entity hub page missing JSON-LD script block: {rel_path}")
+            else:
+                try:
+                    ld_obj = json.loads(jsonld_match.group(1))
+                    graph = ld_obj.get("@graph", []) if isinstance(ld_obj, dict) else []
+                    faq_nodes = [
+                        n for n in graph if isinstance(n, dict) and n.get("@type") == "FAQPage"
+                    ]
+                    if faq_nodes:
+                        ld_qs = [
+                            str(item.get("name", "")).strip()
+                            for item in faq_nodes[0].get("mainEntity", [])
+                            if isinstance(item, dict)
+                        ]
+                        visible_qs = [
+                            _html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
+                            for m in _SUMMARY_TAG_RE.finditer(html_text)
+                        ]
+                        if len(ld_qs) != len(visible_qs) or ld_qs != visible_qs:
+                            errors.append(
+                                f"Entity hub FAQPage JSON-LD mismatch with visible <summary> questions ({len(ld_qs)} vs {len(visible_qs)}): {rel_path}"
+                            )
+                except (json.JSONDecodeError, ValueError) as exc:
+                    errors.append(f"Entity hub page has invalid JSON-LD ({exc}): {rel_path}")
             slug_match = _RAW_COMPETITION_SLUG_TD_RE.search(html_text)
             if slug_match:
                 errors.append(
                     f"Entity hub page contains raw competition slug in <td> cell ({slug_match.group(0)}): {rel_path}"
                 )
-            if rel_path.startswith("/es/selecciones/"):
+            if rel_path.startswith(
+                ("/es/selecciones/", "/es/clubes/", "/es/ligas/europa-league/", "/es/premios/")
+            ):
                 pos_match = _UNTRANSLATED_ES_POSITION_TD_RE.search(html_text)
                 if pos_match:
                     errors.append(
-                        f"Spanish nation hub contains untranslated English position ({pos_match.group(0)}): {rel_path}"
+                        f"Spanish entity hub contains untranslated English position ({pos_match.group(0)}): {rel_path}"
                     )
 
     return errors

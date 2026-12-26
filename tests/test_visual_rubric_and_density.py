@@ -532,8 +532,8 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
     const checks = isDark
         ? {
               data_theme_dark: root.getAttribute('data-theme') === 'dark',
-              background_0e0e0e: bodyStyle.backgroundColor === 'rgb(14, 14, 14)',
-              body_ink_e5e2e1: bodyStyle.color === 'rgb(229, 226, 225)',
+              background_0f172a: bodyStyle.backgroundColor === 'rgb(15, 23, 42)',
+              body_ink_f8fafc: bodyStyle.color === 'rgb(248, 250, 252)',
               h1_barlow_condensed: h1FontOk,
               body_plus_jakarta_sans: bodyFontOk,
               zero_horizontal_overflow: overflowPx === 0,
@@ -1265,8 +1265,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     "maxScore": 6,
                     "checks": {
                         "data_theme_dark": True,
-                        "background_0e0e0e": False,
-                        "body_ink_e5e2e1": False,
+                        "background_0f172a": False,
+                        "body_ink_f8fafc": False,
                         "h1_barlow_condensed": True,
                         "body_plus_jakarta_sans": True,
                         "zero_horizontal_overflow": True,
@@ -1284,8 +1284,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertTrue(
             any(
                 "[dark] /games/top_transfers.html" in msg
-                and "background_0e0e0e" in msg
-                and "body_ink_e5e2e1" in msg
+                and "background_0f172a" in msg
+                and "body_ink_f8fafc" in msg
                 for msg in editorial_failures
             )
         )

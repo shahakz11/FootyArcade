@@ -111,7 +111,7 @@
     "description": "Guess the football and soccer career path of a star player step-by-step in reverse chronological order.",
     "link": "games/transfer_destination.html",
     "icon": "alt_route",
-    "accentHex": "#39ff14",
+    "accentHex": "#059669",
     "initialLives": 5,
     "maxBackDays": 7,
     "launchDate": "2026-07-27",

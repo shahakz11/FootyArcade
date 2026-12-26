@@ -26,7 +26,7 @@
 }
 .fa-lb-title {
   margin: 0;
-  font-family: var(--fa-font-headline, 'Anton', 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
   font-size: 1.75rem;
   line-height: 1.1;
   font-style: italic;
@@ -141,7 +141,7 @@
   font-variant-numeric: tabular-nums;
 }
 .fa-lb-rank {
-  font-family: var(--fa-font-headline, 'Anton', 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
   font-size: 1.15rem;
   font-style: italic;
   color: var(--fa-text-muted, #94a3b8);
@@ -325,7 +325,7 @@
   min-width: 0;
 }
 .fa-lb-personal-rank {
-  font-family: var(--fa-font-headline, 'Anton', 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
   font-size: 1.25rem;
   font-style: italic;
   color: var(--fa-correct-hex, #b2f700);
@@ -415,7 +415,7 @@
 }
 .fa-lb-modal-title {
   margin: 0;
-  font-family: var(--fa-font-headline, 'Anton', 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
   font-size: 1.5rem;
   font-style: italic;
   text-transform: uppercase;
