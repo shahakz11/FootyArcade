@@ -13,7 +13,30 @@ import unittest
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-class TestVarMechanism(unittest.TestCase):
+class _SharedReadOnlyCatalogMixin:
+    """Class-scoped read-only catalog cache warming shared per worker process.
+
+    Warms stat-keyed read-only catalog views once per class/worker while keeping
+    every CSV override test isolated inside its own temporary workspace.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from scripts.player_catalog_cache import (
+            load_json_cached,
+            load_raw_all_players,
+        )
+
+        clubs_path = os.path.join(REPO_ROOT, "all_clubs.json")
+        players_path = os.path.join(REPO_ROOT, "all_players.json")
+        if os.path.exists(clubs_path):
+            load_json_cached(clubs_path)
+        if os.path.exists(players_path):
+            load_raw_all_players(players_path)
+
+
+class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
     def test_no_hardcoded_club_fallbacks_in_top_transfers_template(self):
         """Ensure templates/top_transfers_template.html has no hardcoded Schalke or Huntelaar fallbacks."""
         template_path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
@@ -341,7 +364,6 @@ class TestVarMechanism(unittest.TestCase):
         """Verify _resolve_catalog_player_id resolves player_id from Aliases in all_players.json."""
         from scripts import verify_daily_puzzles as vdp
 
-        vdp._REVIEW_PLAYER_ID_MAP = None
         # Ronaldo has Name='Ronaldo', Aliases=['Ronaldo Nazário'], player_id=3140
         self.assertEqual(vdp._resolve_catalog_player_id("Ronaldo Nazário"), 3140)
         self.assertEqual(vdp._resolve_catalog_player_id("Ronaldo Nazario"), 3140)
@@ -357,7 +379,6 @@ class TestVarMechanism(unittest.TestCase):
 
         from scripts import verify_daily_puzzles as vdp
 
-        vdp._REVIEW_PLAYER_ID_MAP = None
         with tempfile.TemporaryDirectory() as tmpdir:
             # 1. top_scorers CSV with empty override player_id -> catalog fallback resolves alias
             scorers_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
@@ -590,7 +611,7 @@ class TestVarMechanism(unittest.TestCase):
             self.assertIn('"--no-fix"', f.read())
 
 
-class TestVarOverrideCsvApplierSync(unittest.TestCase):
+class TestVarOverrideCsvApplierSync(_SharedReadOnlyCatalogMixin, unittest.TestCase):
     """Regression tests for ID-aware CSV override auto-apply and deterministic re-validation."""
 
     def _run_in_isolated_csv_workspace(self, csv_filename, fn):
@@ -607,10 +628,10 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                     os.symlink(src, dst)
             try:
                 os.chdir(tmpdir)
-                fetch_daily.clear_csv_loader_cache()
+                fetch_daily.clear_csv_loader_cache(include_catalog=False)
                 return fn(os.path.join(tmpdir, csv_filename))
             finally:
-                fetch_daily.clear_csv_loader_cache()
+                fetch_daily.clear_csv_loader_cache(include_catalog=False)
                 os.chdir(orig_cwd)
 
     def test_top_transfers_club_mode_override_populates_player_id_and_rolls_back_unknown(self):
