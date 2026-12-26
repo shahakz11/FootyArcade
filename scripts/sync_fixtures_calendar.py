@@ -78,9 +78,9 @@ TOP_TEAMS = {
     "Bayern Munich",
     "Borussia Dortmund",
     "Bayer Leverkusen",
-    "Leipzig",
+    "RB Leipzig",
     "Inter",
-    "Milan",
+    "AC Milan",
     "Juventus",
     "Napoli",
     "Paris Saint-Germain",
@@ -101,10 +101,10 @@ TOP_TEAMS = {
     "Valencia",
     "Aston Villa",
     "Newcastle United",
-    "Atalanta BC",
+    "Atalanta",
     "Fiorentina",
     "Eintracht Frankfurt",
-    "VfB Stuttgart",
+    "Stuttgart",
     "Porto",
     "Sporting CP",
     "Feyenoord",
@@ -188,7 +188,7 @@ def _get_club_canonical_lookup():
         ("Angers", "Angers SCO"),
         ("Racing Santander", "Racing"),
         ("The Gunners", "Arsenal"),
-        ("Atalanta Bergamo", "Atalanta BC"),
+        ("Atalanta Bergamo", "Atalanta"),
         ("BVB", "Borussia Dortmund"),
         ("The Blues", "Chelsea"),
         ("Fenerbahce Istanbul", "Fenerbahçe"),
@@ -196,7 +196,7 @@ def _get_club_canonical_lookup():
         ("The Reds", "Liverpool"),
         ("ManCity", "Manchester City"),
         ("Manchester Utd", "Manchester United"),
-        ("ACMilan", "Milan"),
+        ("ACMilan", "AC Milan"),
         ("Glasgow Rangers", "Rangers"),
         ("Los Blancos", "Real Madrid"),
         ("Real Sociedad de Futbol", "Real Sociedad"),
@@ -941,7 +941,7 @@ def get_derby_metadata(home, away, comp):
             "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
             ["#TOTMUN", "#COYS", "#MUFC", "#PremierLeague"],
         )
-    if pair == {"Inter", "Milan"}:
+    if pair == {"Inter", "AC Milan"}:
         return (
             "Derby della Madonnina",
             "⚔️ DERBY DELLA MADONNINA SPECIAL!",
@@ -953,9 +953,9 @@ def get_derby_metadata(home, away, comp):
             "⚔️ DERBY D'ITALIA SPECIAL!",
             ["#InterJuve", "#DerbyDItalia", "#SerieA", "#Inter", "#Juventus"],
         )
-    if pair == {"Milan", "Juventus"}:
+    if pair == {"AC Milan", "Juventus"}:
         return (
-            "Milan vs Juventus",
+            "AC Milan vs Juventus",
             "⚔️ SERIE A CLASSIC SHOWDOWN!",
             ["#MilanJuve", "#SerieA", "#ACMilan", "#Juventus"],
         )

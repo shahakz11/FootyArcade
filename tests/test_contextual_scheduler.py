@@ -1206,14 +1206,14 @@ class TestContextualScheduler(unittest.TestCase):
         # Backward compatibility: MARQUEE_CLUBS remains exported
         self.assertIsInstance(cps.MARQUEE_CLUBS, set)
         static_canon = {canonicalize_club_name(c) for c in cps.MARQUEE_CLUBS}
-        for dynamic_club in ("napoli", "leipzig", "bayer leverkusen", "lille"):
+        for dynamic_club in ("napoli", "rb leipzig", "bayer leverkusen", "lille"):
             self.assertNotIn(dynamic_club, static_canon)
 
         # Real fixtures_calendar.json dynamically derives all four previously omitted clubs
         _, real_dynamic_clubs = cps._build_fixture_lookahead_index(
             cps.load_fixtures_map(), cps.DEFAULT_START_DATE, 365
         )
-        for dynamic_club in ("napoli", "leipzig", "bayer leverkusen", "lille"):
+        for dynamic_club in ("napoli", "rb leipzig", "bayer leverkusen", "lille"):
             self.assertIn(dynamic_club, real_dynamic_clubs)
 
         # Synthetic test: Genoa is puzzle #1 in daily_transfer_games.csv and not in MARQUEE_CLUBS.
@@ -1321,7 +1321,7 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
         # Verify dynamic (non-static-marquee) fixture clubs align in both club_connect & top_transfers
-        for expected_club in ("bayer leverkusen", "atalanta bc", "leipzig", "napoli"):
+        for expected_club in ("bayer leverkusen", "atalanta", "rb leipzig", "napoli"):
             self.assertIn(
                 expected_club,
                 dynamic_aligned_clubs,
@@ -1396,9 +1396,9 @@ class TestContextualScheduler(unittest.TestCase):
         from scripts import contextual_puzzle_scheduler as cps
 
         meta = load_puzzle_metadata()
-        # Verify Atalanta BC and VfB Stuttgart alias cleanly to their Top Scorers club puzzles
-        self.assertGreater(len(meta["scorers_club_puzzles"].get("atalanta bc", [])), 0)
-        self.assertGreater(len(meta["scorers_club_puzzles"].get("vfb stuttgart", [])), 0)
+        # Verify Atalanta and Stuttgart alias cleanly to their Top Scorers club puzzles
+        self.assertGreater(len(meta["scorers_club_puzzles"].get("atalanta", [])), 0)
+        self.assertGreater(len(meta["scorers_club_puzzles"].get("stuttgart", [])), 0)
 
         # Three North London Derbies within a 25-day window:
         # Meeting 1 aligns to club 1, Meeting 2 alternates to club 2, Meeting 3 has both clubs

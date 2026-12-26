@@ -9,6 +9,7 @@ manifest fetch and HTTP 200 PNG icon responses.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import re
 import threading
@@ -41,6 +42,7 @@ class _QuietStaticHandler(SimpleHTTPRequestHandler):
 
     _fail_once_lock = threading.Lock()
     fail_once_paths: set[str] = set()
+    html_overrides: dict[str, bytes] = {}
 
     @classmethod
     def add_fail_once_path(cls, path: str) -> None:
@@ -52,18 +54,38 @@ class _QuietStaticHandler(SimpleHTTPRequestHandler):
         with cls._fail_once_lock:
             cls.fail_once_paths.clear()
 
+    @classmethod
+    def set_html_override(cls, path: str, body: bytes) -> None:
+        with cls._fail_once_lock:
+            cls.html_overrides[path] = body
+
+    @classmethod
+    def clear_html_overrides(cls) -> None:
+        with cls._fail_once_lock:
+            cls.html_overrides.clear()
+
     def log_message(self, format, *args):
         pass
 
     def do_GET(self):
         request_path = urlsplit(self.path).path
         should_fail = False
+        override_body = None
         with self._fail_once_lock:
             if request_path in self.fail_once_paths:
                 self.fail_once_paths.remove(request_path)
                 should_fail = True
+            else:
+                override_body = self.html_overrides.get(request_path)
         if should_fail:
             self.send_error(503, "Simulated transient prefetch failure")
+            return
+        if override_body is not None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(override_body)))
+            self.end_headers()
+            self.wfile.write(override_body)
             return
         super().do_GET()
 
@@ -1268,9 +1290,12 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             self.assertEqual(retry_state["state"], "ready")
             self.assertIn("LISTO SIN CONEXIÓN", retry_state["text"])
             self.assertIsNotNone(retry_state["packStamp"])
-            self.assertTrue(
-                (retry_state["packStamp"] or "").startswith("es|"),
-                f"Expected release-keyed es|<v> pack stamp, got {retry_state['packStamp']!r}",
+            retry_pack_map = json.loads(retry_state["packStamp"])
+            self.assertIsInstance(retry_pack_map, dict)
+            self.assertRegex(
+                retry_pack_map.get("es", ""),
+                r"^es\|[^|]*\|\d{4}-\d{2}-\d{2}$",
+                f"Expected UTC-date-keyed es|<v>|<YYYY-MM-DD> pack stamp, got {retry_state['packStamp']!r}",
             )
             self.assertTrue(
                 retry_state["failedAssetCached"],
@@ -1365,12 +1390,14 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         f"Manual click must send exactly 1 CACHE_DAILY_PACK ({locale})",
                     )
                     self.assertEqual(before_dup_click["calls"][0]["dateKey"], "2026-12-23")
-                    self.assertTrue(
-                        (before_dup_click["packStamp"] or "").startswith(f"{locale}|"),
-                        f"Expected release-keyed {locale}|<v> pack stamp, got {before_dup_click['packStamp']!r}",
+                    day_d_pack_map = json.loads(before_dup_click["packStamp"] or "{}")
+                    self.assertRegex(
+                        day_d_pack_map.get(locale, ""),
+                        rf"^{locale}\|[^|]*\|2026-12-23$",
+                        f"Expected UTC-date-keyed {locale}|<v>|2026-12-23 pack stamp, got {before_dup_click['packStamp']!r}",
                     )
 
-                    # Clicking while 'ready' must NOT post another CACHE_DAILY_PACK message
+                    # Clicking while 'ready' on the same UTC day must NOT post another CACHE_DAILY_PACK message
                     page.locator("#fa-hub-offline-pill").click()
                     page.locator("#fa-hub-offline-pill").click()
                     after_dup_click = page.evaluate(
@@ -1388,9 +1415,16 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         f"Clicking #fa-hub-offline-pill while ready must not post extra CACHE_DAILY_PACK ({locale})",
                     )
 
-                    # Crossing UTC midnight within the same release keeps pill 'ready' with zero re-downloads
+                    # Crossing UTC midnight within the same release resets pill to 'save' with zero auto downloads
                     page.clock.set_fixed_time("2026-12-24T00:00:02Z")
                     page.clock.fast_forward(1500)
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'save');
+                        }""",
+                        timeout=10000,
+                    )
 
                     rolled_state = page.evaluate(
                         """() => ({
@@ -1400,13 +1434,68 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                             packStamp: localStorage.getItem('footy_offline_pack_v1'),
                         })"""
                     )
-                    self.assertEqual(rolled_state["state"], "ready")
-                    self.assertIn(expected_ready_label, rolled_state["text"])
+                    self.assertEqual(rolled_state["state"], "save")
+                    self.assertIn(expected_save_label, rolled_state["text"])
                     self.assertEqual(
                         rolled_state["callCount"],
                         1,
-                        f"UTC rollover within same release must not post CACHE_DAILY_PACK ({locale})",
+                        f"UTC rollover must not auto-post CACHE_DAILY_PACK before user clicks ({locale})",
                     )
+
+                    # Serve updated Day D+1 HTML for a game route, click pill to refresh, and verify offline navigation serves Day D+1 HTML
+                    game_path = (
+                        "/es/games/top_transfers.html"
+                        if locale == "es"
+                        else "/games/top_transfers.html"
+                    )
+                    day_d1_marker = f"PLAYMAKER-DAY-D1-{locale.upper()}-2026-12-24"
+                    _QuietStaticHandler.set_html_override(
+                        game_path,
+                        f"<!doctype html><html><head><title>{day_d1_marker}</title></head>"
+                        f"<body data-puzzle-day='2026-12-24'><h1>{day_d1_marker}</h1></body></html>".encode(),
+                    )
+                    page.locator("#fa-hub-offline-pill").click()
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=15000,
+                    )
+                    after_d1_save = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
+                            calls: (window.__cacheDailyPackCalls || []).slice(),
+                            packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        })"""
+                    )
+                    self.assertEqual(after_d1_save["state"], "ready")
+                    self.assertIn(expected_ready_label, after_d1_save["text"])
+                    self.assertEqual(len(after_d1_save["calls"]), 2)
+                    self.assertEqual(after_d1_save["calls"][1]["dateKey"], "2026-12-24")
+                    day_d1_pack_map = json.loads(after_d1_save["packStamp"] or "{}")
+                    self.assertRegex(
+                        day_d1_pack_map.get(locale, ""),
+                        rf"^{locale}\|[^|]*\|2026-12-24$",
+                    )
+
+                    context.set_offline(True)
+                    offline_page = context.new_page()
+                    try:
+                        offline_page.goto(
+                            f"{self.base_url}{game_path}", wait_until="domcontentloaded"
+                        )
+                        offline_html = offline_page.content()
+                        self.assertIn(
+                            day_d1_marker,
+                            offline_html,
+                            f"Offline navigation on Day D+1 must serve refreshed Day D+1 HTML ({locale})",
+                        )
+                    finally:
+                        offline_page.close()
+                        context.set_offline(False)
+                        _QuietStaticHandler.clear_html_overrides()
 
                     # Simulating an asset version bump invalidates footy_offline_pack_v1 and resets pill to 'save'
                     page.evaluate(
@@ -1438,9 +1527,9 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     )
                     self.assertEqual(bumped_state["state"], "save")
                     self.assertIn(expected_save_label, bumped_state["text"])
-                    self.assertEqual(bumped_state["callCount"], 1)
+                    self.assertEqual(bumped_state["callCount"], 2)
 
-                    # Clicking after version bump caches and updates footy_offline_pack_v1 to the new version
+                    # Clicking after version bump caches and updates footy_offline_pack_v1 to the new version and UTC date
                     page.locator("#fa-hub-offline-pill").click()
                     page.wait_for_function(
                         """() => {
@@ -1461,14 +1550,18 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     self.assertIn(expected_ready_label, after_bump_save["text"])
                     self.assertEqual(
                         len(after_bump_save["calls"]),
-                        2,
+                        3,
                         f"Post-release-bump manual click must post 1 new CACHE_DAILY_PACK ({locale})",
                     )
-                    self.assertEqual(after_bump_save["packStamp"], f"{locale}|9999")
+                    self.assertEqual(
+                        json.loads(after_bump_save["packStamp"] or "{}"),
+                        {locale: f"{locale}|9999|2026-12-25"},
+                    )
                     guard.assert_no_errors(
-                        f"offline pill release-keyed rollover and duplicate-click guard ({locale})"
+                        f"offline pill UTC-date rollover and duplicate-click guard ({locale})"
                     )
                 finally:
+                    _QuietStaticHandler.clear_html_overrides()
                     context.close()
 
     def test_daily_pack_caches_localized_lobby_for_offline_start_url_back_nav_and_fallback_button(
