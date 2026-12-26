@@ -1906,6 +1906,7 @@ function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
 const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
 
 const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
+  'daily-scorecard-share',
   'modal',
   'onboarding',
   'settings',

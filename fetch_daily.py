@@ -2870,6 +2870,7 @@ def export_static_libraries(force_rebuild=False):
 
 
 OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
+    "daily-scorecard-share",
     "modal",
     "onboarding",
     "settings",
