@@ -841,9 +841,11 @@ class PlayerStatsAggregator:
                 df_perf = df_perf[~df_perf["team_name"].isin(reserve_team_names)]
 
             # Precompute senior clubs and primary club per player in a single vectorized pass
+            # Only include stints where the player actually stepped onto the pitch (nb_on_pitch > 0)
+            # so zero-appearance bench stints do not leak into club histories or daily puzzles.
             perf_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
             perf_primary_club_by_pid: dict[int, str] = {}
-            df_perf_named = df_perf.dropna(subset=["team_name"]).copy()
+            df_perf_named = df_perf[df_perf["nb_on_pitch"] > 0].dropna(subset=["team_name"]).copy()
             remaining_unique = df_perf_named["team_name"].unique()
             canon_team_map = {}
             for raw_t in remaining_unique:
