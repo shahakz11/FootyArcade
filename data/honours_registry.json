@@ -3,7 +3,7 @@
   "source": "Wikidata Query Service (SPARQL)",
   "license": "CC0 1.0 Universal",
   "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
-  "synced_at": "2026-12-23T17:38:51Z",
+  "synced_at": "2026-12-26T16:54:24Z",
   "honours": [
     {
       "id": "ucl_winner",
@@ -12,7 +12,7 @@
       "coverage": "1990–2026 UEFA Champions League winners (plus cataloged European Cup legends)",
       "coverage_es": "Campeones de la UEFA Champions League 1990–2026 (más leyendas catalogadas)",
       "source_query": "Category:UEFA Champions League–winning players",
-      "total_resolved": 515,
+      "total_resolved": 521,
       "players": [
         "Abedi Pele",
         "Achraf Hakimi",
@@ -129,6 +129,7 @@
         "Dejan Stankovic",
         "Denis Cheryshev",
         "Denis Irwin",
+        "Denis Law",
         "Derlei",
         "Dida",
         "Didier Deschamps",
@@ -196,6 +197,7 @@
         "Gianluca Pessotto",
         "Gianluigi Donnarumma",
         "Gianluigi Lentini",
+        "Gianni Rivera",
         "Giovane Élber",
         "Giovanni van Bronckhorst",
         "Giuseppe Favalli",
@@ -282,6 +284,7 @@
         "Kenny Dalglish",
         "Kepa Arrizabalaga",
         "Kevin De Bruyne",
+        "Kevin Keegan",
         "Keylor Navas",
         "Khvicha Kvaratskhelia",
         "Kiki Musampa",
@@ -301,6 +304,7 @@
         "Ludovic Giuly",
         "Luis Figo",
         "Luis Suárez",
+        "Luis Suárez Miramontes",
         "Luiz Gustavo",
         "Luka Jović",
         "Luka Modrić",
@@ -380,6 +384,7 @@
         "Owen Hargreaves",
         "Paolo Maldini",
         "Paolo Orlandoni",
+        "Paolo Rossi",
         "Patrice Evra",
         "Patrick Kluivert",
         "Paul Breitner",
@@ -405,6 +410,7 @@
         "Raimond van der Gouw",
         "Ramires",
         "Raphaël Varane",
+        "Raymond Kopa",
         "Raúl",
         "Raúl Bravo",
         "Raúl Meireles",
@@ -1567,6 +1573,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Denis Law",
+          "player_id": "custom:player:denis-law-scotland-attack",
+          "wikidata_qid": "Q233565",
+          "wikidata_label": "Denis Law",
+          "nationality": "Scotland",
+          "birth_year": 1940,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Derlei",
           "player_id": 9809,
           "wikidata_qid": "Q703983",
@@ -2168,6 +2183,15 @@
           "nationality": "Italy",
           "birth_year": 1969,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Gianni Rivera",
+          "player_id": "custom:player:gianni-rivera-italy-midfield",
+          "wikidata_qid": "Q230046",
+          "wikidata_label": "Gianni Rivera",
+          "nationality": "Italy",
+          "birth_year": 1943,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Giovane Élber",
@@ -2944,6 +2968,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Kevin Keegan",
+          "player_id": "custom:player:kevin-keegan-england-attack",
+          "wikidata_qid": "Q152832",
+          "wikidata_label": "Kevin Keegan",
+          "nationality": "England",
+          "birth_year": 1951,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Keylor Navas",
           "player_id": 79422,
           "wikidata_qid": "Q969423",
@@ -3113,6 +3146,15 @@
           "nationality": "Uruguay",
           "birth_year": 1987,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Luis Suárez Miramontes",
+          "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
+          "wikidata_qid": "Q270367",
+          "wikidata_label": "Luis Suárez",
+          "nationality": "Spain",
+          "birth_year": 1935,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Luiz Gustavo",
@@ -3826,6 +3868,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Paolo Rossi",
+          "player_id": 116757,
+          "wikidata_qid": "Q178628",
+          "wikidata_label": "Paolo Rossi",
+          "nationality": "Italy",
+          "birth_year": 1956,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
           "canonical_name": "Patrice Evra",
           "player_id": 5285,
           "wikidata_qid": "Q1916",
@@ -4049,6 +4100,15 @@
           "nationality": "France",
           "birth_year": 1993,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Raymond Kopa",
+          "player_id": "custom:player:raymond-kopa-france-midfield",
+          "wikidata_qid": "Q123118",
+          "wikidata_label": "Raymond Kopa",
+          "nationality": "France",
+          "birth_year": 1931,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Raúl",
@@ -5175,7 +5235,7 @@
       "coverage": "1990–2026 FIFA World Cup winners (plus cataloged historic legends)",
       "coverage_es": "Campeones de la Copa del Mundo FIFA 1990–2026 (más leyendas históricas catalogadas)",
       "source_query": "Category:FIFA World Cup–winning players",
-      "total_resolved": 205,
+      "total_resolved": 206,
       "players": [
         "Adil Rami",
         "Alberto Gilardino",
@@ -5324,6 +5384,7 @@
         "Nicolás Tagliafico",
         "Olivier Giroud",
         "Ousmane Dembélé",
+        "Paolo Rossi",
         "Papu Gómez",
         "Patrick Vieira",
         "Pau Cubarsí",
@@ -6708,6 +6769,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Paolo Rossi",
+          "player_id": 116757,
+          "wikidata_qid": "Q178628",
+          "wikidata_label": "Paolo Rossi",
+          "nationality": "Italy",
+          "birth_year": 1956,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
           "canonical_name": "Papu Gómez",
           "player_id": 20005,
           "wikidata_qid": "Q965846",
@@ -7238,41 +7308,54 @@
       "coverage": "1956–2025 Ballon d'Or winners (historic legends through 2025)",
       "coverage_es": "Ganadores del Balón de Oro 1956–2025 (leyendas históricas hasta 2025)",
       "source_query": "wd:Q166177/wd:Q2291862 p:P1346",
-      "total_resolved": 34,
+      "total_resolved": 47,
       "players": [
         "Alfredo Di Stéfano",
+        "Allan Simonsen",
         "Andriy Shevchenko",
         "Bobby Charlton",
         "Cristiano Ronaldo",
+        "Denis Law",
         "Eusébio",
         "Fabio Cannavaro",
+        "Flórián Albert",
         "Franz Beckenbauer",
         "George Best",
         "George Weah",
         "Gerd Müller",
+        "Gianni Rivera",
         "Hristo Stoichkov",
+        "Igor Belanov",
         "Jean-Pierre Papin",
         "Johan Cruyff",
+        "Josef Masopust",
         "Kaká",
         "Karim Benzema",
         "Karl-Heinz Rummenigge",
+        "Kevin Keegan",
         "Lev Yashin",
         "Lionel Messi",
         "Lothar Matthäus",
         "Luis Figo",
+        "Luis Suárez Miramontes",
         "Luka Modrić",
         "Marco van Basten",
         "Matthias Sammer",
         "Michael Owen",
         "Michel Platini",
+        "Oleg Blokhin",
+        "Omar Sívori",
         "Ousmane Dembélé",
+        "Paolo Rossi",
         "Pavel Nedved",
+        "Raymond Kopa",
         "Rivaldo",
         "Roberto Baggio",
         "Rodri",
         "Ronaldinho",
         "Ronaldo",
         "Ruud Gullit",
+        "Stanley Matthews",
         "Zinedine Zidane"
       ],
       "entries": [
@@ -7283,6 +7366,15 @@
           "wikidata_label": "Alfredo Di Stéfano",
           "nationality": "Argentina",
           "birth_year": 1926,
+          "match_method": "normalized_name_nationality"
+        },
+        {
+          "canonical_name": "Allan Simonsen",
+          "player_id": "custom:player:allan-simonsen-denmark-attack",
+          "wikidata_qid": "Q153463",
+          "wikidata_label": "Allan Simonsen",
+          "nationality": "Denmark",
+          "birth_year": 1952,
           "match_method": "normalized_name_nationality"
         },
         {
@@ -7313,6 +7405,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Denis Law",
+          "player_id": "custom:player:denis-law-scotland-attack",
+          "wikidata_qid": "Q233565",
+          "wikidata_label": "Denis Law",
+          "nationality": "Scotland",
+          "birth_year": 1940,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Eusébio",
           "player_id": 89230,
           "wikidata_qid": "Q162043",
@@ -7329,6 +7430,15 @@
           "nationality": "Italy",
           "birth_year": 1973,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Flórián Albert",
+          "player_id": "custom:player:florian-albert-hungary-attack",
+          "wikidata_qid": "Q201534",
+          "wikidata_label": "Flórián Albert",
+          "nationality": "Hungary",
+          "birth_year": 1941,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Franz Beckenbauer",
@@ -7367,6 +7477,15 @@
           "match_method": "normalized_name_nationality"
         },
         {
+          "canonical_name": "Gianni Rivera",
+          "player_id": "custom:player:gianni-rivera-italy-midfield",
+          "wikidata_qid": "Q230046",
+          "wikidata_label": "Gianni Rivera",
+          "nationality": "Italy",
+          "birth_year": 1943,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Hristo Stoichkov",
           "player_id": 7938,
           "wikidata_qid": "Q187125",
@@ -7374,6 +7493,15 @@
           "nationality": "Bulgaria",
           "birth_year": 1966,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Igor Belanov",
+          "player_id": "custom:player:igor-belanov-russia-attack",
+          "wikidata_qid": "Q311410",
+          "wikidata_label": "Igor Belanov",
+          "nationality": "Russia",
+          "birth_year": 1960,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Jean-Pierre Papin",
@@ -7391,6 +7519,15 @@
           "wikidata_label": "Johan Cruyff",
           "nationality": "Netherlands",
           "birth_year": 1947,
+          "match_method": "normalized_name_nationality"
+        },
+        {
+          "canonical_name": "Josef Masopust",
+          "player_id": "custom:player:josef-masopust-czech-republic-midfield",
+          "wikidata_qid": "Q223158",
+          "wikidata_label": "Josef Masopust",
+          "nationality": "Czech Republic",
+          "birth_year": 1931,
           "match_method": "normalized_name_nationality"
         },
         {
@@ -7418,6 +7555,15 @@
           "wikidata_label": "Karl-Heinz Rummenigge",
           "nationality": "Germany",
           "birth_year": 1955,
+          "match_method": "normalized_name_nationality"
+        },
+        {
+          "canonical_name": "Kevin Keegan",
+          "player_id": "custom:player:kevin-keegan-england-attack",
+          "wikidata_qid": "Q152832",
+          "wikidata_label": "Kevin Keegan",
+          "nationality": "England",
+          "birth_year": 1951,
           "match_method": "normalized_name_nationality"
         },
         {
@@ -7455,6 +7601,15 @@
           "nationality": "Portugal",
           "birth_year": 1972,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Luis Suárez Miramontes",
+          "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
+          "wikidata_qid": "Q270367",
+          "wikidata_label": "Luis Suárez",
+          "nationality": "Spain",
+          "birth_year": 1935,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Luka Modrić",
@@ -7502,12 +7657,39 @@
           "match_method": "normalized_name_nationality"
         },
         {
+          "canonical_name": "Oleg Blokhin",
+          "player_id": "custom:player:oleg-blokhin-russia-attack",
+          "wikidata_qid": "Q186691",
+          "wikidata_label": "Oleh Blokhin",
+          "nationality": "Russia",
+          "birth_year": 1952,
+          "match_method": "normalized_name_nationality"
+        },
+        {
+          "canonical_name": "Omar Sívori",
+          "player_id": "custom:player:omar-sivori-argentina-attack",
+          "wikidata_qid": "Q220700",
+          "wikidata_label": "Omar Sívori",
+          "nationality": "Argentina",
+          "birth_year": 1935,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Ousmane Dembélé",
           "player_id": 288230,
           "wikidata_qid": "Q20851003",
           "wikidata_label": "Ousmane Dembélé",
           "nationality": "France",
           "birth_year": 1997,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Paolo Rossi",
+          "player_id": 116757,
+          "wikidata_qid": "Q178628",
+          "wikidata_label": "Paolo Rossi",
+          "nationality": "Italy",
+          "birth_year": 1956,
           "match_method": "p2446_transfermarkt_id"
         },
         {
@@ -7518,6 +7700,15 @@
           "nationality": "Czech Republic",
           "birth_year": 1972,
           "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Raymond Kopa",
+          "player_id": "custom:player:raymond-kopa-france-midfield",
+          "wikidata_qid": "Q123118",
+          "wikidata_label": "Raymond Kopa",
+          "nationality": "France",
+          "birth_year": 1931,
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Rivaldo",
@@ -7571,6 +7762,15 @@
           "wikidata_label": "Ruud Gullit",
           "nationality": "Netherlands",
           "birth_year": 1962,
+          "match_method": "normalized_name_nationality"
+        },
+        {
+          "canonical_name": "Stanley Matthews",
+          "player_id": "custom:player:stanley-matthews-england-attack",
+          "wikidata_qid": "Q216140",
+          "wikidata_label": "Stanley Matthews",
+          "nationality": "England",
+          "birth_year": 1915,
           "match_method": "normalized_name_nationality"
         },
         {
