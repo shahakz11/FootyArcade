@@ -1819,7 +1819,7 @@
     {
       id: 'transfer_destination',
       icon: 'alt_route',
-      color: '#39ff14',
+      color: '#059669',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
@@ -10677,7 +10677,7 @@
           id: game.id,
           title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
-          color: game.color || game.accentHex || '#39ff14',
+          color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
@@ -19325,12 +19325,12 @@
 
   const CARD_SIZE = 1080;
   const FONT_DISPLAY =
-    "'Barlow Condensed', 'Space Grotesk', 'Anton', system-ui, -apple-system, sans-serif";
-  const FONT_BODY = "'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif";
+    "'Barlow Condensed', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+  const FONT_BODY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif";
   const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace";
 
   function getScorecardPalette(prefs) {
-    const theme = prefs?.theme === 'light' ? 'light' : 'dark';
+    const theme = prefs?.theme === 'dark' ? 'dark' : 'light';
     const high = prefs?.contrast === 'high';
     const isLight = theme === 'light';
 
@@ -19341,7 +19341,7 @@
         bgTop: '#f8fafc',
         bgBottom: '#e9eef5',
         pitchLine: high ? 'rgba(15, 23, 42, 0.12)' : 'rgba(15, 23, 42, 0.07)',
-        glow: high ? 'rgba(245, 121, 58, 0.16)' : 'rgba(22, 163, 74, 0.14)',
+        glow: high ? 'rgba(245, 121, 58, 0.16)' : 'rgba(5, 150, 105, 0.14)',
         cardBg: '#ffffff',
         cardBorder: high ? '#0f172a' : 'rgba(15, 23, 42, 0.14)',
         panelBg: '#f1f5f9',
@@ -19349,11 +19349,11 @@
         textPrimary: '#0f172a',
         textSecondary: '#334155',
         textMuted: '#475569',
-        accent: high ? '#ea580c' : '#15803d',
-        accentBg: high ? 'rgba(234, 88, 12, 0.14)' : 'rgba(21, 128, 61, 0.12)',
+        accent: high ? '#ea580c' : '#059669',
+        accentBg: high ? 'rgba(234, 88, 12, 0.14)' : 'rgba(5, 150, 105, 0.12)',
         accentText: '#ffffff',
-        tileWin: high ? '#f97316' : '#22c55e',
-        tileWinBorder: high ? '#c2410c' : '#15803d',
+        tileWin: high ? '#f97316' : '#10b981',
+        tileWinBorder: high ? '#c2410c' : '#059669',
         tilePartial: high ? '#0284c7' : '#eab308',
         tilePartialBorder: high ? '#0369a1' : '#a16207',
         tileLoss: high ? '#b91c1c' : '#ef4444',
@@ -19371,27 +19371,27 @@
     return {
       theme: 'dark',
       highContrast: high,
-      bgTop: '#0d1114',
-      bgBottom: '#07090b',
-      pitchLine: high ? 'rgba(255, 255, 255, 0.1)' : 'rgba(57, 255, 20, 0.06)',
-      glow: high ? 'rgba(249, 115, 22, 0.18)' : 'rgba(57, 255, 20, 0.14)',
-      cardBg: '#14181c',
-      cardBorder: high ? 'rgba(255, 255, 255, 0.34)' : 'rgba(57, 255, 20, 0.24)',
-      panelBg: '#1c2127',
-      panelBorder: high ? 'rgba(255, 255, 255, 0.26)' : 'rgba(255, 255, 255, 0.1)',
+      bgTop: '#0f172a',
+      bgBottom: '#020617',
+      pitchLine: high ? 'rgba(255, 255, 255, 0.1)' : 'rgba(16, 185, 129, 0.08)',
+      glow: high ? 'rgba(249, 115, 22, 0.18)' : 'rgba(16, 185, 129, 0.14)',
+      cardBg: '#1e293b',
+      cardBorder: high ? 'rgba(255, 255, 255, 0.34)' : 'rgba(16, 185, 129, 0.28)',
+      panelBg: '#334155',
+      panelBorder: high ? 'rgba(255, 255, 255, 0.26)' : 'rgba(148, 163, 184, 0.2)',
       textPrimary: '#f8fafc',
       textSecondary: '#cbd5e1',
       textMuted: '#94a3b8',
-      accent: high ? '#fb923c' : '#39ff14',
-      accentBg: high ? 'rgba(249, 115, 22, 0.2)' : 'rgba(57, 255, 20, 0.14)',
-      accentText: '#06120c',
-      tileWin: high ? '#f97316' : '#22c55e',
-      tileWinBorder: high ? '#fdba74' : '#4ade80',
+      accent: high ? '#fb923c' : '#10b981',
+      accentBg: high ? 'rgba(249, 115, 22, 0.2)' : 'rgba(16, 185, 129, 0.16)',
+      accentText: '#020617',
+      tileWin: high ? '#f97316' : '#10b981',
+      tileWinBorder: high ? '#fdba74' : '#34d399',
       tilePartial: high ? '#38bdf8' : '#facc15',
       tilePartialBorder: high ? '#bae6fd' : '#fde047',
       tileLoss: high ? '#f43f5e' : '#ef4444',
       tileLossBorder: high ? '#fda4af' : '#f87171',
-      tileEmpty: '#2b323b',
+      tileEmpty: '#334155',
       tileEmptyBorder: '#475569',
       rarityBg: high ? 'rgba(56, 189, 248, 0.18)' : 'rgba(139, 92, 246, 0.18)',
       rarityBorder: high ? '#38bdf8' : '#a78bfa',

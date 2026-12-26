@@ -885,7 +885,7 @@
     {
       id: 'transfer_destination',
       icon: 'alt_route',
-      color: '#39ff14',
+      color: '#059669',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
@@ -6496,7 +6496,7 @@
           id: game.id,
           title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
-          color: game.color || game.accentHex || '#39ff14',
+          color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,

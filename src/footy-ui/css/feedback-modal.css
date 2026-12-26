@@ -59,7 +59,7 @@ select.fa-feedback-input:focus,
 textarea.fa-feedback-input:focus,
 .fa-feedback-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-  box-shadow: 0 0 10px var(--fa-accent-glow, rgba(57, 255, 20, 0.15));
+  box-shadow: 0 0 10px var(--fa-accent-glow, rgba(16, 185, 129, 0.16));
 }
 .fa-feedback-input::placeholder {
   color: var(--fa-text-placeholder, #a3a3a3);
