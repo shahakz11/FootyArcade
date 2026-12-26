@@ -134,10 +134,37 @@ function a1LettersToColIndex(letters) {
   return num - 1;
 }
 
-function makeMockSheetsV4(eventsRows, { failBatchGet = false, onBatchGet = null } = {}) {
+function makeMockSheetsV4(
+  eventsRows,
+  {
+    failBatchGet = false,
+    onBatchGet = null,
+    getBenchmarksRows = null,
+    failBenchmarksBatchGet = false,
+    failBenchmarksGet = false,
+  } = {}
+) {
   const batchGetCalls = [];
   const getCalls = [];
+  const benchBatchGetCalls = [];
+  const benchGetCalls = [];
   let batchGetCellsRead = 0;
+  let benchCellsRead = 0;
+  let boundSheets = null;
+
+  const resolveBenchRows = () => {
+    if (typeof getBenchmarksRows === 'function') {
+      return getBenchmarksRows();
+    }
+    if (Array.isArray(getBenchmarksRows)) {
+      return getBenchmarksRows;
+    }
+    if (boundSheets && boundSheets.has('Daily_Puzzle_Benchmarks')) {
+      return boundSheets.get('Daily_Puzzle_Benchmarks').getRows();
+    }
+    return null;
+  };
+
   const api = {
     Spreadsheets: {
       Values: {
@@ -146,17 +173,86 @@ function makeMockSheetsV4(eventsRows, { failBatchGet = false, onBatchGet = null 
           if (range === "'Events'!1:1") {
             return { range, values: [eventsRows[0] ? eventsRows[0].slice() : []] };
           }
+          if (String(range).startsWith("'Daily_Puzzle_Benchmarks'!")) {
+            benchGetCalls.push({ spreadsheetId, range });
+            if (failBenchmarksGet) {
+              throw new Error('Simulated Sheets v4 Values.get error for Daily_Puzzle_Benchmarks');
+            }
+            const benchRows = resolveBenchRows();
+            if (!benchRows) {
+              throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!");
+            }
+            const rowMatch = String(range).match(
+              /^'Daily_Puzzle_Benchmarks'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/
+            );
+            assert.ok(rowMatch, `Unexpected Daily_Puzzle_Benchmarks get range: ${range}`);
+            const startCol = a1LettersToColIndex(rowMatch[1]);
+            const startRow = parseInt(rowMatch[2], 10);
+            const endCol = a1LettersToColIndex(rowMatch[3]);
+            const endRow = parseInt(rowMatch[4], 10);
+            const values = [];
+            for (let r = startRow - 1; r <= endRow - 1; r++) {
+              const src = benchRows[r] || [];
+              const slice = [];
+              for (let c = startCol; c <= endCol; c++) {
+                if (c < src.length) {
+                  slice.push(src[c]);
+                }
+              }
+              benchCellsRead += slice.length;
+              if (slice.length > 0) {
+                values.push(slice);
+              }
+            }
+            return { range, values };
+          }
           return { range, values: [] };
         },
         batchGet: (spreadsheetId, opts) => {
           batchGetCalls.push({ spreadsheetId, opts });
+          const ranges = (opts && opts.ranges) || [];
+          const isBenchBatch =
+            ranges.length > 0 &&
+            ranges.every((r) => String(r).startsWith("'Daily_Puzzle_Benchmarks'!"));
+          if (isBenchBatch) {
+            benchBatchGetCalls.push({ spreadsheetId, opts });
+            if (failBenchmarksBatchGet) {
+              throw new Error('Simulated Sheets v4 batchGet error for Daily_Puzzle_Benchmarks');
+            }
+            const benchRows = resolveBenchRows();
+            if (!benchRows) {
+              throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!1:1");
+            }
+            const valueRanges = ranges.map((range) => {
+              if (range === "'Daily_Puzzle_Benchmarks'!1:1") {
+                const header = benchRows[0] ? benchRows[0].slice() : [];
+                benchCellsRead += header.length;
+                return { range, values: header.length > 0 ? [header] : [] };
+              }
+              if (range === "'Daily_Puzzle_Benchmarks'!A2:B") {
+                const keyRows = [];
+                for (let r = 1; r < benchRows.length; r++) {
+                  const row = benchRows[r] || [];
+                  const pair = [
+                    row[0] !== undefined ? row[0] : '',
+                    row[1] !== undefined ? row[1] : '',
+                  ];
+                  benchCellsRead += 2;
+                  keyRows.push(pair);
+                }
+                return { range, values: keyRows };
+              }
+              assert.fail(`Unexpected Daily_Puzzle_Benchmarks batchGet range: ${range}`);
+            });
+            return { spreadsheetId, valueRanges };
+          }
           if (failBatchGet) {
             throw new Error('Simulated Sheets v4 batchGet transient error');
           }
           if (typeof onBatchGet === 'function') {
             return onBatchGet(spreadsheetId, opts);
           }
-          const valueRanges = (opts.ranges || []).map((range) => {
+          const valueRanges = ranges.map((range) => {
             const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
             assert.ok(match, `Unexpected A1 range format: ${range}`);
             const colIdx = a1LettersToColIndex(match[1]);
@@ -176,7 +272,18 @@ function makeMockSheetsV4(eventsRows, { failBatchGet = false, onBatchGet = null 
     api,
     batchGetCalls,
     getCalls,
+    benchBatchGetCalls,
+    benchGetCalls,
+    bindSheets: (sheetsMap) => {
+      boundSheets = sheetsMap;
+    },
     getBatchGetCellsRead: () => batchGetCellsRead,
+    getBenchCellsRead: () => benchCellsRead,
+    resetBenchMetrics: () => {
+      benchBatchGetCalls.length = 0;
+      benchGetCalls.length = 0;
+      benchCellsRead = 0;
+    },
   };
 }
 
@@ -185,11 +292,19 @@ function createGasHarness(eventsRows = [], opts = {}) {
     sheetsApi = null,
     enablePutAll = true,
     initialCache = null,
+    initialProperties = null,
+    initialBenchmarksRows = null,
     spreadsheetId = 'sheet-123',
   } = opts;
   const sheets = new Map();
   if (eventsRows.length > 0) {
     sheets.set('Events', createMockSheet('Events', eventsRows));
+  }
+  if (Array.isArray(initialBenchmarksRows)) {
+    sheets.set(
+      'Daily_Puzzle_Benchmarks',
+      createMockSheet('Daily_Puzzle_Benchmarks', initialBenchmarksRows)
+    );
   }
   const cacheStore = new Map();
   if (initialCache && typeof initialCache === 'object') {
@@ -197,9 +312,16 @@ function createGasHarness(eventsRows = [], opts = {}) {
       cacheStore.set(k, { val: String(v), ttl: 300 });
     }
   }
+  const propsStore = new Map();
+  if (initialProperties && typeof initialProperties === 'object') {
+    for (const [k, v] of Object.entries(initialProperties)) {
+      propsStore.set(k, String(v));
+    }
+  }
   const cachePutCalls = [];
   const cachePutAllCalls = [];
   const triggers = [];
+  let spreadsheetAppCalls = 0;
 
   const doc = {
     getId: () => spreadsheetId,
@@ -267,16 +389,24 @@ function createGasHarness(eventsRows = [], opts = {}) {
       createHtmlOutput: (html) => ({ getContent: () => html }),
     },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => doc,
-      openById: () => doc,
+      getActiveSpreadsheet: () => {
+        spreadsheetAppCalls += 1;
+        return doc;
+      },
+      openById: () => {
+        spreadsheetAppCalls += 1;
+        return doc;
+      },
     },
     CacheService: {
       getScriptCache: () => scriptCache,
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: () => null,
-        setProperty: () => {},
+        getProperty: (k) => (propsStore.has(k) ? propsStore.get(k) : null),
+        setProperty: (k, v) => {
+          propsStore.set(k, String(v));
+        },
       }),
     },
     LockService: {
@@ -322,7 +452,19 @@ function createGasHarness(eventsRows = [], opts = {}) {
 
   vm.createContext(sandbox);
   vm.runInContext(GAS_CODE, sandbox, { filename: 'google-apps-script.js' });
-  return { sandbox, sheets, cacheStore, cachePutCalls, cachePutAllCalls, triggers };
+  return {
+    sandbox,
+    sheets,
+    cacheStore,
+    propsStore,
+    cachePutCalls,
+    cachePutAllCalls,
+    triggers,
+    getSpreadsheetAppCalls: () => spreadsheetAppCalls,
+    resetSpreadsheetAppCalls: () => {
+      spreadsheetAppCalls = 0;
+    },
+  };
 }
 
 // ── 2. Browser Harness for FootyModal & FootyStats ───────────────────────────
@@ -882,8 +1024,9 @@ async function runTests() {
       }
     }
 
-    // Verify cache miss falls back to Daily_Puzzle_Benchmarks sheet
+    // Verify cache miss falls back to targeted Daily_Puzzle_Benchmarks getRange reads (0 getDataRange)
     cacheStore.clear();
+    const rangeReadsBeforeMiss = benchSheet.getRangeReadCalls().length;
     const resMiss = JSON.parse(
       sandbox
         .doGet({
@@ -894,9 +1037,19 @@ async function runTests() {
     assert.strictEqual(resMiss.ready, true);
     assert.strictEqual(resMiss.sampleCount, 25);
     assert.strictEqual(
-      benchSheet.getReadCount(),
-      readsBefore + 1,
-      'Cache miss should read sheet once'
+      benchSheet.getDataRangeCalls(),
+      0,
+      'Cache miss fallback must not call Daily_Puzzle_Benchmarks.getDataRange()'
+    );
+    assert.strictEqual(
+      benchSheet.getRangeReadCalls().length - rangeReadsBeforeMiss,
+      3,
+      'Targeted getRange fallback should read header row, A2:B keys, and 1 matched row'
+    );
+    assert.strictEqual(
+      cacheStore.get('daily_benchmark_v1_passport_fc_101').ttl,
+      1200,
+      'Cache miss backfill must use 1200-second (20-min) TTL'
     );
 
     // Verify low-sample mode (< 20 plays) returns ready: false
@@ -1065,9 +1218,14 @@ async function runTests() {
     }
     assert.strictEqual(rateLimitedCount, 10);
     assert.strictEqual(
+      benchSheet.getDataRangeCalls(),
+      0,
+      'Targeted fallback must not call getDataRange() during cache-miss burst'
+    );
+    assert.strictEqual(
       benchSheet.getReadCount() - readsBeforeBurst,
-      60,
-      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap'
+      60 * 2,
+      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap (2 targeted range reads per allowed miss)'
     );
 
     // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
@@ -2446,6 +2604,7 @@ async function runTests() {
       sheetsApi: mockV4.api,
       initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
     });
+    mockV4.bindSheets(h.sheets);
     const res = h.sandbox.runDailyBenchmarkRollup();
     assert.strictEqual(res.puzzleCount, 120, 'Should aggregate all 120 historical puzzles');
     assert.strictEqual(
@@ -2470,7 +2629,7 @@ async function runTests() {
       24,
       'Bounded recent window must warm 12 games x 2 latest puzzles = 24 keys'
     );
-    assert.strictEqual(h.cachePutAllCalls[0].ttl, 300);
+    assert.strictEqual(h.cachePutAllCalls[0].ttl, 1200);
 
     // Verify only puzzles #9 and #10 are warm per game, and #1..#8 are NOT pre-warmed
     for (const mode of ALL_12_MODES) {
@@ -2485,6 +2644,8 @@ async function runTests() {
 
     const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
     const readsBeforeRecent = benchSheet.getReadCount();
+    h.resetSpreadsheetAppCalls();
+    mockV4.resetBenchMetrics();
     const recentRes = JSON.parse(
       h.sandbox
         .doGet({
@@ -2499,8 +2660,13 @@ async function runTests() {
       readsBeforeRecent,
       'Recent puzzle #10 must be served directly from ScriptCache with 0 sheet reads'
     );
+    assert.strictEqual(
+      h.getSpreadsheetAppCalls(),
+      0,
+      'Warm cache hit must not open SpreadsheetApp'
+    );
 
-    // Historical puzzle #1 misses ScriptCache, reads Daily_Puzzle_Benchmarks once, and backfills cache
+    // Historical puzzle #1 misses ScriptCache, reads via two-step Sheets v4 (0 SpreadsheetApp reads), and backfills cache with 1200s TTL
     const histRes = JSON.parse(
       h.sandbox
         .doGet({
@@ -2511,13 +2677,33 @@ async function runTests() {
     assert.strictEqual(histRes.ready, true);
     assert.strictEqual(histRes.sampleCount, 20);
     assert.strictEqual(
+      h.getSpreadsheetAppCalls(),
+      0,
+      'Historical puzzle #1 cache miss via Sheets v4 must not open SpreadsheetApp'
+    );
+    assert.strictEqual(
       benchSheet.getReadCount(),
-      readsBeforeRecent + 1,
-      'Historical puzzle #1 cache miss must read Daily_Puzzle_Benchmarks once'
+      readsBeforeRecent,
+      'Historical puzzle #1 cache miss via Sheets v4 must perform 0 SpreadsheetApp reads'
+    );
+    assert.strictEqual(
+      mockV4.benchBatchGetCalls.length,
+      1,
+      'Historical cache miss must issue 1 Sheets v4 batchGet for header + A2:B keys'
+    );
+    assert.strictEqual(
+      mockV4.benchGetCalls.length,
+      1,
+      'Historical cache miss must issue 1 Sheets v4 Values.get for the matched row'
     );
     assert.ok(
       h.cacheStore.has('daily_benchmark_v1_passport_fc_1'),
-      'Historical puzzle #1 must backfill ScriptCache after sheet read'
+      'Historical puzzle #1 must backfill ScriptCache after Sheets v4 read'
+    );
+    assert.strictEqual(
+      h.cacheStore.get('daily_benchmark_v1_passport_fc_1').ttl,
+      1200,
+      'handleGetDailyBenchmarks_ must backfill cache with 1200-second TTL'
     );
 
     // Verify safeCachePutAllJson_ enforces CACHE_MAX_BYTES, chunking, and cache.put fallback
@@ -2881,6 +3067,387 @@ async function runTests() {
   console.log(
     '✓ 9. Same-day _p{today}.html permalinks (EN & ES) enable benchmarks, slotPicks, and excludeGameId while past permalinks stay gated'
   );
+
+  // ── Test 10: Two-step Sheets v4 miss reads, parity, fallbacks, and 120-row cell-read regression ──
+  {
+    const benchHeaders13 = [
+      'Game ID',
+      'Puzzle Number',
+      'Sample Count',
+      'Win Count',
+      'Partial Count',
+      'Loss Count',
+      'Score Sum',
+      'Max Score',
+      'Solve Time Sum',
+      'Solve Time Count',
+      'Score Histogram JSON',
+      'Slot Picks JSON',
+      'Updated At',
+    ];
+    const benchHeaders12 = benchHeaders13.filter((h) => h !== 'Slot Picks JSON');
+
+    const slotPicksJson = JSON.stringify({
+      0: { total: 25, counts: { 'Andy Robertson': 18, 'Kieran Tierney': 7 } },
+    });
+    const histJson = JSON.stringify({ 6: 18, 4: 4, 0: 3 });
+
+    const sampleBenchRows = [
+      benchHeaders13,
+      [
+        'passport_fc',
+        42,
+        25,
+        18,
+        4,
+        3,
+        124,
+        6,
+        1120,
+        22,
+        histJson,
+        slotPicksJson,
+        '2026-12-26T00:00:00.000Z',
+      ],
+      [
+        'club_connect',
+        7,
+        9,
+        5,
+        2,
+        2,
+        28,
+        5,
+        400,
+        8,
+        JSON.stringify({ 5: 5, 3: 2, 0: 2 }),
+        '{}',
+        '2026-12-26T00:00:00.000Z',
+      ],
+    ];
+
+    // 10a. Sheets v4 two-step lookup vs SpreadsheetApp fallback parity (ready, not-ready, missing)
+    const v4Mock = makeMockSheetsV4([], { getBenchmarksRows: sampleBenchRows });
+    const v4H = createGasHarness([], {
+      sheetsApi: v4Mock.api,
+      initialBenchmarksRows: sampleBenchRows,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-v4-only' },
+    });
+    const fbH = createGasHarness([], {
+      initialBenchmarksRows: sampleBenchRows,
+    });
+
+    // Ready row (sampleCount >= 20)
+    const v4Ready = JSON.parse(
+      v4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    const fbReady = JSON.parse(
+      fbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(
+      v4Ready,
+      fbReady,
+      'Ready row must match exactly between v4 and fallback'
+    );
+    assert.strictEqual(v4Ready.ready, true);
+    assert.strictEqual(v4Ready.sampleCount, 25);
+    assert.ok(v4Ready.slotPicks && v4Ready.slotPicks['0'].top.name === 'Andy Robertson');
+    assert.strictEqual(v4H.getSpreadsheetAppCalls(), 0, 'v4 hit must make 0 SpreadsheetApp calls');
+    assert.strictEqual(v4Mock.benchBatchGetCalls.length, 1);
+    assert.deepStrictEqual(Array.from(v4Mock.benchBatchGetCalls[0].opts.ranges), [
+      "'Daily_Puzzle_Benchmarks'!1:1",
+      "'Daily_Puzzle_Benchmarks'!A2:B",
+    ]);
+    assert.strictEqual(v4Mock.benchGetCalls.length, 1);
+    assert.strictEqual(
+      v4Mock.benchGetCalls[0].range,
+      "'Daily_Puzzle_Benchmarks'!A2:M2",
+      'v4 step 2 must fetch only the single matched row A2:M2'
+    );
+    assert.strictEqual(v4H.cacheStore.get('daily_benchmark_v1_passport_fc_42').ttl, 1200);
+    assert.strictEqual(fbH.sheets.get('Daily_Puzzle_Benchmarks').getDataRangeCalls(), 0);
+
+    // Not-ready row (sampleCount < 20)
+    v4Mock.resetBenchMetrics();
+    const v4Low = JSON.parse(
+      v4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'club_connect', puzzleNum: '7' },
+        })
+        .getContent()
+    );
+    const fbLow = JSON.parse(
+      fbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'club_connect', puzzleNum: '7' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(
+      v4Low,
+      fbLow,
+      'Not-ready row must match exactly between v4 and fallback'
+    );
+    assert.strictEqual(v4Low.ready, false);
+    assert.strictEqual(v4Low.sampleCount, 9);
+    assert.strictEqual(v4H.getSpreadsheetAppCalls(), 0);
+    assert.strictEqual(v4Mock.benchGetCalls.length, 1);
+    assert.strictEqual(v4Mock.benchGetCalls[0].range, "'Daily_Puzzle_Benchmarks'!A3:M3");
+    assert.strictEqual(v4H.cacheStore.get('daily_benchmark_v1_club_connect_7').ttl, 1200);
+
+    // Missing row (no second RPC!)
+    v4Mock.resetBenchMetrics();
+    const v4Missing = JSON.parse(
+      v4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'top_scorers', puzzleNum: '999' },
+        })
+        .getContent()
+    );
+    const fbMissing = JSON.parse(
+      fbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'top_scorers', puzzleNum: '999' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(v4Missing, fbMissing, 'Missing row must match between v4 and fallback');
+    assert.strictEqual(v4Missing.ready, false);
+    assert.strictEqual(v4Missing.sampleCount, 0);
+    assert.strictEqual(v4H.getSpreadsheetAppCalls(), 0);
+    assert.strictEqual(v4Mock.benchBatchGetCalls.length, 1);
+    assert.strictEqual(
+      v4Mock.benchGetCalls.length,
+      0,
+      'Missing puzzle must NOT issue a second Values.get RPC'
+    );
+    assert.strictEqual(v4H.cacheStore.get('daily_benchmark_v1_top_scorers_999').ttl, 1200);
+
+    // Legacy 12-column row (no Slot Picks JSON)
+    const legacy12Rows = [
+      benchHeaders12,
+      ['passport_fc', 12, 30, 21, 6, 3, 150, 6, 1200, 24, histJson, '2026-10-01T00:00:00.000Z'],
+    ];
+    const legacyV4Mock = makeMockSheetsV4([], { getBenchmarksRows: legacy12Rows });
+    const legacyV4H = createGasHarness([], {
+      sheetsApi: legacyV4Mock.api,
+      initialBenchmarksRows: legacy12Rows,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-legacy-12' },
+    });
+    const legacyFbH = createGasHarness([], { initialBenchmarksRows: legacy12Rows });
+    const v4Legacy = JSON.parse(
+      legacyV4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+    const fbLegacy = JSON.parse(
+      legacyFbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(v4Legacy, fbLegacy, 'Legacy 12-column row must match exactly');
+    assert.strictEqual(v4Legacy.ready, true);
+    assert.strictEqual(v4Legacy.sampleCount, 30);
+    assert.strictEqual(v4Legacy.updatedAt, '2026-10-01T00:00:00.000Z');
+    assert.strictEqual(v4Legacy.slotPicks, undefined);
+    assert.strictEqual(legacyV4H.getSpreadsheetAppCalls(), 0);
+
+    // 10b. Reordered columns (Game ID / Puzzle Number not in A:B) falls back cleanly
+    const reorderedHeaders = [
+      'Updated At',
+      'Sample Count',
+      'Game ID',
+      'Puzzle Number',
+      'Win Count',
+      'Partial Count',
+      'Loss Count',
+      'Score Sum',
+      'Max Score',
+      'Solve Time Sum',
+      'Solve Time Count',
+      'Score Histogram JSON',
+      'Slot Picks JSON',
+    ];
+    const reorderedRows = [
+      reorderedHeaders,
+      [
+        '2026-12-26T00:00:00.000Z',
+        25,
+        'passport_fc',
+        42,
+        18,
+        4,
+        3,
+        124,
+        6,
+        1120,
+        22,
+        histJson,
+        slotPicksJson,
+      ],
+    ];
+    const reorderedV4Mock = makeMockSheetsV4([], { getBenchmarksRows: reorderedRows });
+    const reorderedH = createGasHarness([], {
+      sheetsApi: reorderedV4Mock.api,
+      initialBenchmarksRows: reorderedRows,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-reordered' },
+    });
+    const reorderedRes = JSON.parse(
+      reorderedH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(
+      reorderedRes,
+      v4Ready,
+      'Reordered columns must fall back cleanly and preserve exact response parity'
+    );
+    assert.strictEqual(reorderedV4Mock.benchGetCalls.length, 0);
+    assert.strictEqual(reorderedH.sheets.get('Daily_Puzzle_Benchmarks').getDataRangeCalls(), 0);
+
+    // 10c. Sheets v4 error fallback (both existing sheet and missing sheet)
+    const errV4Mock = makeMockSheetsV4([], {
+      getBenchmarksRows: sampleBenchRows,
+      failBenchmarksBatchGet: true,
+    });
+    const errWithSheetH = createGasHarness([], {
+      sheetsApi: errV4Mock.api,
+      initialBenchmarksRows: sampleBenchRows,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-v4-err' },
+    });
+    const errRecovered = JSON.parse(
+      errWithSheetH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(
+      errRecovered,
+      v4Ready,
+      'Sheets v4 batchGet failure must fall back to targeted SpreadsheetApp read'
+    );
+    assert.strictEqual(errWithSheetH.getSpreadsheetAppCalls(), 1);
+    assert.strictEqual(errWithSheetH.sheets.get('Daily_Puzzle_Benchmarks').getDataRangeCalls(), 0);
+
+    const errMissingSheetH = createGasHarness([], {
+      sheetsApi: makeMockSheetsV4([]).api, // no Daily_Puzzle_Benchmarks sheet -> v4 throws
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-no-tab' },
+    });
+    const missingTabRes = JSON.parse(
+      errMissingSheetH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(missingTabRes.status, 'success');
+    assert.strictEqual(missingTabRes.ready, false);
+    assert.strictEqual(missingTabRes.sampleCount, 0);
+    assert.strictEqual(
+      errMissingSheetH.cacheStore.get('daily_benchmark_v1_passport_fc_42').ttl,
+      1200
+    );
+
+    // 10d. Defensive getDataRange() fallback for minimal sheet mocks lacking getRange/getLastRow
+    const minimalH = createGasHarness([]);
+    minimalH.sheets.set('Daily_Puzzle_Benchmarks', {
+      getDataRange: () => ({
+        getValues: () => sampleBenchRows.map((r) => r.slice()),
+      }),
+    });
+    const minimalRes = JSON.parse(
+      minimalH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(
+      minimalRes,
+      v4Ready,
+      'Minimal sheet mock without getRange/getLastRow must still work via getDataRange fallback'
+    );
+
+    // 10e. 120-row regression check: bounded cell reads vs full 121 * 13 = 1573 cells
+    const rows120 = [benchHeaders13];
+    for (const mode of ALL_12_MODES) {
+      for (let p = 1; p <= 10; p++) {
+        rows120.push([
+          mode,
+          p,
+          25,
+          18,
+          4,
+          3,
+          124,
+          6,
+          1120,
+          22,
+          histJson,
+          slotPicksJson,
+          '2026-12-26T00:00:00.000Z',
+        ]);
+      }
+    }
+    const fullSheetCells = rows120.length * benchHeaders13.length; // 121 * 13 = 1573
+    const expectedBoundedCells = benchHeaders13.length + 120 * 2 + benchHeaders13.length; // 13 + 240 + 13 = 266
+
+    const regV4Mock = makeMockSheetsV4([], { getBenchmarksRows: rows120 });
+    const regV4H = createGasHarness([], {
+      sheetsApi: regV4Mock.api,
+      initialBenchmarksRows: rows120,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-reg-120' },
+    });
+    const regV4Res = JSON.parse(
+      regV4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'more_or_less', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(regV4Res.ready, true);
+    assert.strictEqual(regV4H.getSpreadsheetAppCalls(), 0);
+    assert.strictEqual(
+      regV4Mock.getBenchCellsRead(),
+      expectedBoundedCells,
+      `Sheets v4 cache miss on 120-row sheet must transfer ${expectedBoundedCells} cells instead of ${fullSheetCells}`
+    );
+
+    const regFbH = createGasHarness([], { initialBenchmarksRows: rows120 });
+    const regFbRes = JSON.parse(
+      regFbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'more_or_less', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(regV4Res, regFbRes);
+    assert.strictEqual(regFbH.sheets.get('Daily_Puzzle_Benchmarks').getDataRangeCalls(), 0);
+    assert.strictEqual(
+      regFbH.sheets.get('Daily_Puzzle_Benchmarks').getCellsRead(),
+      expectedBoundedCells,
+      `SpreadsheetApp fallback on 120-row sheet must transfer ${expectedBoundedCells} cells instead of ${fullSheetCells}`
+    );
+    const missReductionPct = ((fullSheetCells - expectedBoundedCells) / fullSheetCells) * 100;
+    console.log(
+      `✓ 10. Two-step Sheets v4 miss reads, parity, fallbacks & 120-row regression (${fullSheetCells} -> ${expectedBoundedCells} cells, -${missReductionPct.toFixed(1)}%, 0 SpreadsheetApp calls) passed`
+    );
+  }
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 
