@@ -1607,6 +1607,75 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     )
                     guard.assert_no_errors(f"mobile polish {lang} {theme}/{contrast}")
 
+    def test_lobby_accessible_names_label_in_name_en_and_es(self):
+        """EN and ES lobby pages pass axe-core label-content-name-mismatch in Light and Dark themes after badge chip hydration."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js")
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        cases = [
+            ("/", "en", "0 Badges", "light"),
+            ("/", "en", "0 Badges", "dark"),
+            ("/es/", "es", "0 Logros", "light"),
+            ("/es/", "es", "0 Logros", "dark"),
+        ]
+        for route, lang, expected_chip_text, theme in cases:
+            with self.subTest(route=route, lang=lang, theme=theme):
+                page, guard = self._new_guarded_page(viewport={"width": 1280, "height": 800})
+                page.add_init_script(f"localStorage.setItem('footy_theme', {theme!r});")
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                page.evaluate(
+                    "(t) => document.documentElement.setAttribute('data-theme', t)", theme
+                )
+                page.wait_for_function(
+                    """(expected) => {
+                        const el = document.querySelector('#fa-hub-badges-chip .fa-badges-chip-count');
+                        return Boolean(el && el.textContent.trim() === expected);
+                    }""",
+                    arg=expected_chip_text,
+                    timeout=5000,
+                )
+
+                chip_info = page.evaluate(
+                    """() => {
+                        const chip = document.getElementById('fa-hub-badges-chip');
+                        const svg = chip?.querySelector('svg');
+                        return {
+                            hasAriaLabel: chip ? chip.hasAttribute('aria-label') : null,
+                            text: chip ? chip.textContent.trim() : '',
+                            svgAriaHidden: svg ? svg.getAttribute('aria-hidden') : null,
+                        };
+                    }"""
+                )
+                self.assertFalse(
+                    chip_info["hasAriaLabel"],
+                    f"{route} ({theme}): #fa-hub-badges-chip must not set static aria-label",
+                )
+                self.assertEqual(chip_info["text"], expected_chip_text)
+                self.assertEqual(chip_info["svgAriaHidden"], "true")
+
+                if axe_src:
+                    page.add_script_tag(content=axe_src)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['label-content-name-mismatch'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"axe-core label-content-name-mismatch violations on {route} ({theme}): {violations}",
+                    )
+
+                guard.assert_no_errors(f"lobby label-in-name {lang} {theme}")
+
 
 if __name__ == "__main__":
     unittest.main()

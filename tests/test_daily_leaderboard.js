@@ -5716,6 +5716,48 @@ async function run() {
     );
   });
 
+  await test('WCAG 2.2 SC 2.5.3: .fa-lb-share-bar buttons do not set mismatched aria-label attributes (EN/ES)', () => {
+    const lbSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      'utf8'
+    );
+    const fnMatch = lbSrc.match(/function _renderShareControlsHtml\([\s\S]*?\n\}/);
+    assert.ok(fnMatch, 'Expected _renderShareControlsHtml in src/footy-ui/js/leaderboard.js');
+    const fnBody = fnMatch[0];
+
+    const shareTextBtn = fnBody.match(/<button[^>]*data-lb-action="share-text"[^>]*>/);
+    const shareWaBtn = fnBody.match(/<button[^>]*data-lb-action="share-wa"[^>]*>/);
+    const sharePngBtn = fnBody.match(/<button[^>]*data-lb-action="share-png"[^>]*>/);
+    const inviteBtn = fnBody.match(/<button[^>]*data-lb-action="invite-friends"[^>]*>/);
+
+    assert.ok(shareTextBtn, 'Expected share-text button in _renderShareControlsHtml');
+    assert.ok(shareWaBtn, 'Expected share-wa button in _renderShareControlsHtml');
+    assert.ok(sharePngBtn, 'Expected share-png button in _renderShareControlsHtml');
+    assert.ok(inviteBtn, 'Expected invite-friends button in _renderShareControlsHtml');
+
+    assert.ok(
+      !/\baria-label\s*=/.test(shareTextBtn[0]),
+      'share-text button (.fa-lb-share-btn--accent) must derive accessible name from visible text without mismatched aria-label'
+    );
+    assert.ok(
+      !/\baria-label\s*=/.test(inviteBtn[0]),
+      'invite-friends button (.fa-lb-share-btn--invite) must derive accessible name from visible text without mismatched aria-label'
+    );
+    assert.ok(
+      !/\baria-label\s*=/.test(sharePngBtn[0]),
+      'share-png button must not set static aria-label so idle and Creating.../Creando... states always match visible text'
+    );
+    assert.ok(
+      /\baria-describedby\s*=/.test(sharePngBtn[0]) && fnBody.includes('class="fa-sr-only"'),
+      'share-png button must attach supplementary context via aria-describedby to a surface-scoped .fa-sr-only element'
+    );
+    assert.ok(
+      fnBody.includes("'WhatsApp: Share your rank'") &&
+        fnBody.includes("'WhatsApp: Compartir tu puesto'"),
+      'WhatsApp share button aria-label must start with exact visible label "WhatsApp" in EN and ES'
+    );
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 
