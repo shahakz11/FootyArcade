@@ -57,6 +57,7 @@ from scripts.instagram_uploader import (
 
 try:
     from scripts.tiktok_uploader import (
+        TikTokInboxFullError,
         check_connection as check_tt_connection,
         upload_tiktok_now,
         build_tiktok_caption,
@@ -65,6 +66,10 @@ try:
         mark_as_posted as mark_tt_as_posted,
     )
 except ImportError:
+
+    class TikTokInboxFullError(RuntimeError):
+        pass
+
     check_tt_connection = None
     upload_tiktok_now = None
     build_tiktok_caption = None
@@ -178,6 +183,9 @@ FAILURE_STATUSES = frozenset(
     {"Render Failed", "Render Timeout", "Upload Error", "Queue Error", "Auth Error"}
 )
 
+TIKTOK_INBOX_FULL_STATUS = "Skipped (Inbox Full)"
+WARNING_STATUSES = frozenset({TIKTOK_INBOX_FULL_STATUS})
+
 _FAILURE_CLASSIFICATION_MAP = {
     "Auth Error": "credential_error",
     "Render Failed": "render_failure",
@@ -186,10 +194,19 @@ _FAILURE_CLASSIFICATION_MAP = {
     "Queue Error": "platform_upload_error",
 }
 
+_WARNING_CLASSIFICATION_MAP = {
+    TIKTOK_INBOX_FULL_STATUS: "tiktok_inbox_full",
+}
+
 
 def classify_failure_status(status):
     """Maps a pipeline status string to a structured CI failure category."""
     return _FAILURE_CLASSIFICATION_MAP.get(status, "")
+
+
+def classify_warning_status(status):
+    """Maps a non-fatal degraded pipeline status string to a structured CI warning category."""
+    return _WARNING_CLASSIFICATION_MAP.get(status, "")
 
 
 def _sanitize_diagnostic_text(text, max_len=240):
@@ -211,8 +228,18 @@ def _sanitize_diagnostic_text(text, max_len=240):
 def format_step_summary_markdown(
     results, mode="", selected_game="", lang="en", unexpected_error=None
 ):
-    """Builds a structured Markdown diagnostic summary for $GITHUB_STEP_SUMMARY on failures."""
-    lines = ["## Daily Publisher Failure Diagnostics", ""]
+    """Builds a structured Markdown diagnostic summary for $GITHUB_STEP_SUMMARY on failures or warnings."""
+    is_warning_only = (
+        unexpected_error is None
+        and not has_pipeline_failures(results)
+        and has_pipeline_warnings(results)
+    )
+    heading = (
+        "## Daily Publisher Warnings (Degraded Run)"
+        if is_warning_only
+        else "## Daily Publisher Failure Diagnostics"
+    )
+    lines = [heading, ""]
     context_parts = []
     if mode:
         context_parts.append(f"**Mode:** `{mode}`")
@@ -232,6 +259,7 @@ def format_step_summary_markdown(
         return "\n".join(lines)
 
     classifications = []
+    warning_classifications = []
     rows = []
     platform_cols = (
         ("YouTube", "yt_status", "yt_url"),
@@ -245,17 +273,25 @@ def format_step_summary_markdown(
         for platform_name, status_key, detail_key in platform_cols:
             status_val = item.get(status_key, "—")
             category = classify_failure_status(status_val)
+            warning_cat = classify_warning_status(status_val) if not category else ""
             if category and category not in classifications:
                 classifications.append(category)
+            if warning_cat and warning_cat not in warning_classifications:
+                warning_classifications.append(warning_cat)
             detail_val = _sanitize_diagnostic_text(item.get(detail_key, "—"))
+            display_cat = category or warning_cat or "ok"
             rows.append(
                 f"| {game_label} | {platform_name} | `{status_val}` | "
-                f"`{category or 'ok'}` | {detail_val} |"
+                f"`{display_cat}` | {detail_val} |"
             )
 
     if classifications:
         formatted_cats = ", ".join(f"`{c}`" for c in classifications)
         lines.append(f"**Failure Classification:** {formatted_cats}")
+        lines.append("")
+    elif warning_classifications:
+        formatted_warns = ", ".join(f"`{c}`" for c in warning_classifications)
+        lines.append(f"**Warning Classification (Non-Fatal):** {formatted_warns}")
         lines.append("")
 
     if rows:
@@ -275,8 +311,12 @@ def write_step_summary(
     summary_path=None,
     unexpected_error=None,
 ):
-    """Appends structured failure diagnostics to $GITHUB_STEP_SUMMARY when a failure occurred."""
-    if unexpected_error is None and not has_pipeline_failures(results):
+    """Appends structured diagnostics to $GITHUB_STEP_SUMMARY when a failure or degraded warning occurred."""
+    if (
+        unexpected_error is None
+        and not has_pipeline_failures(results)
+        and not has_pipeline_warnings(results)
+    ):
         return False
     target_path = (
         summary_path if summary_path is not None else os.environ.get("GITHUB_STEP_SUMMARY", "")
@@ -304,6 +344,19 @@ def has_pipeline_failures(results):
             continue
         for key in ("yt_status", "ig_status", "tt_status"):
             if item.get(key) in FAILURE_STATUSES:
+                return True
+    return False
+
+
+def has_pipeline_warnings(results):
+    """Returns True if any processed result recorded a non-fatal degraded warning status."""
+    if not results:
+        return False
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        for key in ("yt_status", "ig_status", "tt_status"):
+            if item.get(key) in WARNING_STATUSES:
                 return True
     return False
 
@@ -340,6 +393,14 @@ def _normalize_platform_outcome(raw_statuses, unexpected_error=None):
         if status in OUTCOME_DRY_RUN_STATUSES:
             return {"status": "dry_run", "raw_status": status}
 
+    for status in cleaned:
+        if status in WARNING_STATUSES:
+            entry = {"status": "skipped", "raw_status": status}
+            warning_cat = classify_warning_status(status)
+            if warning_cat:
+                entry["reason"] = warning_cat
+            return entry
+
     fallback_raw = cleaned[0] if cleaned else "Skipped"
     return {"status": "skipped", "raw_status": fallback_raw}
 
@@ -374,11 +435,13 @@ def build_platform_outcome_summary(
         )
 
     has_failures = unexpected_error is not None or has_pipeline_failures(results)
+    has_warnings = has_pipeline_warnings(results)
     summary = {
         "mode": str(mode or "auto").strip().lower() or "auto",
         "lang": str(lang or "en").strip().lower() or "en",
         "dry_run": bool(dry_run),
         "has_failures": bool(has_failures),
+        "has_warnings": bool(has_warnings),
         "recorded_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "platforms": platforms,
     }
@@ -1743,6 +1806,13 @@ async def process_all_games(
                     else:
                         tt_status = "Processing"
                     tt_url = f"PublishID: {publish_id}"
+                except TikTokInboxFullError as e:
+                    print(f"⚠️ TikTok Creator Inbox full for {game_name}: {e}")
+                    if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true":
+                        safe_msg = _sanitize_diagnostic_text(e, max_len=400)
+                        print(f"::warning title=TikTok Creator Inbox Full::{safe_msg}")
+                    tt_status = TIKTOK_INBOX_FULL_STATUS
+                    tt_url = str(e)
                 except Exception as e:
                     print(f"❌ TikTok upload error for {game_name}: {e}")
                     tt_status = "Upload Error"
@@ -2055,6 +2125,13 @@ def main():
             lang="en",
         )
         sys.exit(1)
+    if has_pipeline_warnings(results):
+        write_step_summary(
+            results=results,
+            mode=mode,
+            selected_game=selected_game,
+            lang="en",
+        )
     return results
 
 
