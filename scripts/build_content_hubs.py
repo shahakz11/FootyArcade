@@ -714,6 +714,205 @@ LEAGUE_CONFIGS = [
         ],
     },
     {
+        "slug": "europa-league",
+        "en_path": "/leagues/europa-league/",
+        "es_path": "/es/ligas/europa-league/",
+        "scorers_prefix": "UEFA Europa League",
+        "linem_up_comp": "uefa-europa-league",
+        "og_image_slug": "league-europa-league",
+        "preposition_es": "de la",
+        "transfer_clubs": [
+            "Sevilla",
+            "Villarreal",
+            "Roma",
+            "Eintracht Frankfurt",
+            "Marseille",
+            "Athletic Club",
+            "Lazio",
+            "Benfica",
+            "Porto",
+            "Ajax",
+            "Sporting CP",
+            "Bayer Leverkusen",
+        ],
+        "name_en": "UEFA Europa League",
+        "name_es": "UEFA Europa League",
+        "award_en": "UEL Top Scorer",
+        "award_es": "Goleador UEL",
+        "title_en": "UEFA Europa League Trivia Games & Daily Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de la UEFA Europa League Gratis | Playmaker",
+        "desc_en": (
+            "Play free UEFA Europa League football trivia backed by Transfermarkt: "
+            "140 verified scorer records across 14 seasons, top transfers & a 15-question quiz."
+        ),
+        "desc_es": (
+            "Juega gratis a trivia de la UEFA Europa League con Transfermarkt: "
+            "140 registros verificados en 14 temporadas, fichajes récord y quiz de 15 preguntas."
+        ),
+        "hero_sub_en": (
+            "Play free UEFA Europa League football and soccer trivia backed by 140 verified "
+            "Transfermarkt scorer records across 14 seasons (2012/13–2025/26). No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a retos de trivia de la UEFA Europa League con 140 registros verificados "
+            "de Transfermarkt en 14 temporadas (2012/13–2025/26). Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "Thursday Nights: Why UEFA Europa League Trivia Tests Deep European Memory",
+                "The UEFA Europa League connects title-winning specialists from Spain, Italy, Germany, "
+                "England, France, Portugal, and the Netherlands, turning every trivia board into a "
+                "wide-ranging continental test. Across Playmaker's 14 verified Transfermarkt UEL "
+                "seasons (140 verified rows from 2012/13 through 2025/26), the scoring charts reward "
+                "players who remember both knockout-stage heroes and lethal group-stage forwards. "
+                "In our verified dataset, {peak_scorer} sets the single-season benchmark with "
+                "{peak_goals} goals for {peak_club} in {peak_season}, while {latest_scorer} led the "
+                "{latest_season} scoring race with {latest_goals} goals for {latest_club}.",
+            ),
+            (
+                "Europa League Transfer Specialists and Club Record Signings",
+                "Europa League contenders are built on sharp scouting and high-value recruitment across "
+                "Europe's top divisions. In our verified Transfermarkt ledger (updated to June 2026 "
+                "and excluding loan moves), {top_transfer_player} headlines the Europa League clubs "
+                "featured on this hub at {top_transfer_fee} for {top_transfer_club} ({top_transfer_year}). "
+                "Perennial UEL heavyweights such as Sevilla, Villarreal, Roma, Eintracht Frankfurt, "
+                "Marseille, Athletic Club, Lazio, Benfica, Porto, Ajax, Sporting CP, and Bayer Leverkusen "
+                "anchor Playmaker's Top Transfers, Club Connect, and Transfer Destination packs.",
+            ),
+            (
+                "How Group-Stage and Knockout Rules Shape Europa League Top Scorers",
+                "Just like the Champions League, Playmaker's UEFA Europa League Top Scorers boards "
+                "count goals scored from the group stage or league phase through the final, excluding "
+                "preliminary qualifying rounds. Winter transfers can list a forward under the club "
+                "where they amassed their Europa League tally—such as Bruno Fernandes with Sporting CP "
+                "in 2019/20—making club and nationality context essential when protecting your 6 lives.",
+            ),
+            (
+                "Instant-Play UEFA Europa League Trivia Across 11 Scoped Modes",
+                "Every UEFA Europa League pack on Playmaker launches immediately in your browser with "
+                "zero sign-up and isolated local progress that keeps your daily global streak untouched. "
+                "Drill 14 verified scoring seasons in Top Scorers, test club transfer ledgers in Top "
+                "Transfers and Club Connect, trace career moves in Transfer Destination and Player Chain, "
+                "and tackle Teammates, Played With, Passport FC, This & That, Anyone But, and More or Less.",
+            ),
+            (
+                "Why Europa League Pedigree Unlocks Crossover Modes",
+                "Because UEFA Europa League squads blend rising South American, African, and Nordic "
+                "exports with seasoned top-five league veterans, UEL knowledge pays huge dividends across "
+                "all {mode_count} Playmaker modes. In Passport FC, clubs like Ajax, Benfica, Porto, "
+                "Sevilla, and Eintracht Frankfurt supply rich Tier 3 and Tier 4 nationality unicorns. "
+                "In Played With and Teammates, remembering deep knockout runs links dressing-room "
+                "partners across multiple leagues.",
+            ),
+            (
+                "Verified Transfermarkt Data Behind Every Europa League Pack",
+                "Every Europa League goal tally, permanent transfer fee in Euros (€), and squad "
+                "connection on this hub comes directly from Playmaker's verified Transfermarkt datasets "
+                "updated to June 2026. Reviewing the 14-season top-scorer archive and club record tables "
+                "above before or after your session sharpens your recall for both solo Europa League "
+                "packs and 2-player Pass & Play matches.",
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Noches de jueves: por qué la trivia de la UEFA Europa League exige memoria europea",
+                "La UEFA Europa League reúne a especialistas continentales de España, Italia, Alemania, "
+                "Inglaterra, Francia, Portugal y Países Bajos, convirtiendo cada tablero en una prueba "
+                "completa de fútbol europeo. En las 14 temporadas verificadas de Transfermarkt archivadas "
+                "en Playmaker (140 filas verificadas de 2012/13 a 2025/26), la tabla de goleadores premia "
+                "tanto a los héroes de eliminatorias como a los artilleros de la fase de grupos. En "
+                "nuestros datos verificados, {peak_scorer} marca el récord de una edición con "
+                "{peak_goals} goles para {peak_club} en {peak_season}, mientras que {latest_scorer} "
+                "lideró {latest_season} con {latest_goals} tantos en {latest_club}.",
+            ),
+            (
+                "Especialistas de la Europa League y fichajes récord de sus clubes",
+                "Los aspirantes a la Europa League combinan gran detección de talento e inversiones "
+                "estratégicas en las grandes ligas. En nuestro archivo verificado de Transfermarkt "
+                "(actualizado a junio de 2026 y sin cesiones), {top_transfer_player} encabeza los "
+                "clubes destacados de este hub con {top_transfer_fee} para {top_transfer_club} "
+                "({top_transfer_year}). Clubes históricos como Sevilla, Villarreal, Roma, Eintracht "
+                "Frankfurt, Marseille, Athletic Club, Lazio, Benfica, Porto, Ajax, Sporting CP y Bayer "
+                "Leverkusen vertebran los packs de Top Fichajes, Conexión de Clubes y Destino de Fichaje.",
+            ),
+            (
+                "Claves VAR para los tableros de Máximos Goleadores de la Europa League",
+                "Al igual que en la Champions League, los tableros de Máximos Goleadores de la UEFA "
+                "Europa League solo computan goles desde la fase de grupos o fase de liga hasta la "
+                "final, excluyendo rondas clasificatorias previas. Recuerda que los traspasos de invierno "
+                "pueden mostrar al jugador con su club de origen europeo, un detalle clave para cuidar "
+                "tus 6 vidas.",
+            ),
+            (
+                "Trivia gratuita de la UEFA Europa League en 11 modos específicos",
+                "Cada pack de la UEFA Europa League se abre al instante en tu navegador sin registro y "
+                "guarda tu progreso por separado para no alterar tu racha diaria global. Pon a prueba "
+                "14 campañas en Máximos Goleadores, domina fichajes en Top Fichajes y Conexión de Clubes, "
+                "recorre trayectorias en Destino de Fichaje y Cadena de Jugadores, y completa retos en "
+                "Compañeros, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
+            ),
+            (
+                "Por qué conocer la Europa League te da ventaja en todos los modos",
+                "Las plantillas de la UEFA Europa League mezclan talento exportador de Sudamérica, "
+                "África y Europa del Este con veteranos de las cinco grandes ligas. En Pasaporte FC, "
+                "clubes como Ajax, Benfica, Porto, Sevilla y Eintracht Frankfurt esconden nacionalidades "
+                "unicornio decisivas, mientras que en Jugó Con y Compañeros recordar sus eliminatorias "
+                "conecta carreras de varios países.",
+            ),
+            (
+                "Datos verificados de Transfermarkt en cada pack de la Europa League",
+                "Todos los goles, costes de fichaje en euros (€) y vínculos de plantilla de este hub "
+                "proceden directamente de las bases verificadas de Transfermarkt actualizadas a junio "
+                "de 2026. Repasar las tablas de las 14 temporadas y los fichajes récord te prepara tanto "
+                "para los packs en solitario como para partidas de Pasa y Juega para 2 jugadores.",
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many UEFA Europa League Top Scorers seasons are verified in Playmaker?",
+                "Playmaker archives 140 verified UEFA Europa League scorer entries across 14 complete seasons from 2012/13 through 2025/26, sourced from Transfermarkt and updated to June 2026.",
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Europa League archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our UEFA Europa League dataset with {peak_goals} goals for {peak_club} in {peak_season}.",
+            ),
+            (
+                "Do UEFA Europa League packs affect my daily Playmaker streak?",
+                "No. Every Europa League pack stores progress separately in your browser so your global 00:00 UTC daily streaks and 7-day archive remain untouched.",
+            ),
+            (
+                "Can I play UEFA Europa League trivia in 2-player Pass & Play?",
+                "Yes. Open Pass & Play on any supported mode and select Europa League Pack to challenge a friend on the same device.",
+            ),
+            (
+                "Which official sources verify Playmaker's Europa League records?",
+                "All scoring charts, permanent transfer fees in Euros (€), and club-player memberships are grounded in verified Transfermarkt records updated to June 2026.",
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de goleadores de la UEFA Europa League están verificadas?",
+                "Playmaker archiva 140 registros verificados de goleadores de la UEFA Europa League en 14 temporadas completas desde 2012/13 hasta 2025/26, con datos de Transfermarkt actualizados a junio de 2026.",
+            ),
+            (
+                "¿Quién tiene el récord de goles en una sola edición de la Europa League en Playmaker?",
+                "{peak_scorer} ostenta la marca más alta verificada en nuestra base de la UEFA Europa League con {peak_goals} goles para {peak_club} en {peak_season}.",
+            ),
+            (
+                "¿Los packs de la UEFA Europa League modifican mi racha diaria global?",
+                "No. Cada pack de la Europa League guarda su progreso aparte en tu navegador, manteniendo intactas tus rachas diarias de las 00:00 UTC y tu archivo de 7 días.",
+            ),
+            (
+                "¿Puedo jugar la UEFA Europa League en modo Pasa y Juega para 2 jugadores?",
+                "Sí. Abre Pasa y Juega en cualquier modo compatible y elige Pack Europa League para retar a un amigo en el mismo dispositivo.",
+            ),
+            (
+                "¿Qué fuentes verifican los datos de la Europa League en Playmaker?",
+                "Todas las tablas de goleadores, traspasos permanentes en euros (€) y vínculos de clubes provienen de registros verificados de Transfermarkt actualizados a junio de 2026.",
+            ),
+        ],
+    },
+    {
         "slug": "serie-a",
         "en_path": "/leagues/serie-a/",
         "es_path": "/es/ligas/serie-a/",
@@ -2965,7 +3164,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 "amber",
             )
         )
-    elif league_slug == "champions-league":
+    elif league_slug in ("champions-league", "europa-league"):
         entity_cards.append(
             (
                 "/es/clubes/" if is_es else "/clubs/",
@@ -3119,6 +3318,12 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     faq_h2 = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
     explore_h2 = "EXPLORA MÁS LIGAS Y GUÍAS" if is_es else "EXPLORE MORE LEAGUES & GUIDES"
 
+    og_image_slug = cfg.get("og_image_slug")
+    og_image_url = (
+        f"{SITE_URL}/assets/og/{og_image_slug}-{'es' if is_es else 'en'}.png"
+        if og_image_slug
+        else None
+    )
     head_html = render_head(
         lang=lang,
         title=title,
@@ -3129,6 +3334,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         og_type="website",
+        og_image_url=og_image_url,
     )
     header_html = render_header(lang, asset_prefix, cfg["en_path"], cfg["es_path"])
     footer_html = render_footer(
@@ -7717,6 +7923,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         "premier-league": ("#00f0ff", "emoji_events"),
         "la-liga": ("#f59e0b", "sports_soccer"),
         "champions-league": ("#a855f7", "military_tech"),
+        "europa-league": ("#f97316", "emoji_events"),
         "serie-a": ("#39ff14", "shield"),
         "bundesliga": ("#fb7185", "bolt"),
         "ligue-1": ("#06b6d4", "star"),
@@ -7726,14 +7933,14 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
     if is_es:
         title = "Hubs de Trivia por Liga de Fútbol | Playmaker"
         description = (
-            "Explora 7 hubs de trivia de fútbol: Premier League, La Liga, "
-            "Champions League, Serie A, Bundesliga, Ligue 1 y Mundial con datos de Transfermarkt."
+            "Explora 8 hubs de trivia de fútbol: Premier League, La Liga, "
+            "Champions League, Europa League, Serie A, Bundesliga, Ligue 1 y Mundial con datos de Transfermarkt."
         )
         h1_html = (
             'TRIVIA DE FÚTBOL <span class="text-primary-container neon-text-glow">POR LIGA</span>'
         )
         subtitle = (
-            f"Directorio de las 7 grandes competiciones con tablas verificadas de Transfermarkt, "
+            f"Directorio de las 8 grandes competiciones con tablas verificadas de Transfermarkt, "
             f"fichajes récord y acceso directo a los {mode_count} modos diarios gratuitos."
         )
         crumb_label = "Ligas"
@@ -7747,14 +7954,14 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
     else:
         title = "Football League Trivia Hubs | Playmaker"
         description = (
-            "Explore 7 football and soccer trivia hubs: Premier League, La Liga, "
-            "Champions League, Serie A, Bundesliga, Ligue 1, and World Cup backed by Transfermarkt."
+            "Explore 8 football trivia hubs: Premier League, La Liga, Champions League, "
+            "Europa League, Serie A, Bundesliga, Ligue 1 & World Cup backed by Transfermarkt."
         )
         h1_html = (
             'FOOTBALL LEAGUE <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>'
         )
         subtitle = (
-            f"Directory of 7 major competitions with verified Transfermarkt scorer tables, record "
+            f"Directory of 8 major competitions with verified Transfermarkt scorer tables, record "
             f"transfer ledgers, and instant play across all {mode_count} free daily modes."
         )
         crumb_label = "Leagues"
@@ -8003,10 +8210,6 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(hubs_heading)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
                 <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Ganadores del Balón de Oro" if is_es else "Ballon d'Or Winners Hub"}</span>
                     <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>

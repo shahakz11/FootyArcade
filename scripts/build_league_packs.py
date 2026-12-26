@@ -484,6 +484,7 @@ _LEAGUE_SLUG_TO_MEMBERSHIP_COMP: dict[str, str] = {
     "serie-a": "IT1",
     "ligue-1": "FR1",
     "champions-league": "CL",
+    "europa-league": "EL",
 }
 
 
@@ -2377,6 +2378,8 @@ def build_all_league_pack_files(
             }
 
         for game_id, raw_puzzles in mode_map.items():
+            if game_id == "linem_up" and not raw_puzzles:
+                continue
             for entry in raw_puzzles:
                 if isinstance(entry, dict):
                     pdata = entry.get("data")

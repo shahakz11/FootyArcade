@@ -52,7 +52,8 @@
         gameId
       ) ||
       (!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(slug) &&
-        (slug !== 'world-cup' || gameId === 'club_connect'))
+        (slug !== 'world-cup' || gameId === 'club_connect') &&
+        (slug !== 'europa-league' || gameId === 'linem_up'))
     ) {
       return;
     }

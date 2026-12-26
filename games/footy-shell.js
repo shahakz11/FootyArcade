@@ -4264,7 +4264,9 @@
       .toLowerCase();
 
   const LEAGUE_SLUGS = new Set(
-    csv('premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup')
+    csv(
+      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
+    )
   );
   const LEAGUE_PATH_RE =
     /(?:^|\/)(?:ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?$/i;

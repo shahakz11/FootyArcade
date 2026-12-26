@@ -46,6 +46,7 @@ TARGET_COMPETITIONS: dict[str, str] = {
     "MLS1": "MLS",
     "SA1": "Saudi Pro League",
     "CL": "UEFA Champions League",
+    "EL": "UEFA Europa League",
 }
 
 EUROPEAN_TOP5_COMPETITIONS: set[str] = {"GB1", "ES1", "L1", "IT1", "FR1"}
@@ -367,6 +368,25 @@ def _load_catalog_numeric_player_ids(root_dir: str = PROJECT_ROOT) -> set[int]:
     return pids
 
 
+def _load_catalog_numeric_club_ids(root_dir: str = PROJECT_ROOT) -> set[int]:
+    """Return all numeric Transfermarkt club_ids present in all_clubs.json (empty if absent)."""
+    ac_path = os.path.join(root_dir, "all_clubs.json")
+    if not os.path.exists(ac_path):
+        return set()
+    with open(ac_path, encoding="utf-8") as f:
+        clubs = json.load(f)
+    cids: set[int] = set()
+    for c in clubs:
+        if not isinstance(c, dict):
+            continue
+        cid = c.get("club_id")
+        if isinstance(cid, int) and not isinstance(cid, bool):
+            cids.add(cid)
+        elif isinstance(cid, str) and cid.isdigit():
+            cids.add(int(cid))
+    return cids
+
+
 def build_league_membership_index(
     root_dir: str = PROJECT_ROOT,
     dc_path: str | None = None,
@@ -381,6 +401,7 @@ def build_league_membership_index(
     )
 
     catalog_pids = _load_catalog_numeric_player_ids(root_dir)
+    catalog_cids = _load_catalog_numeric_club_ids(root_dir)
     comp_club_ids: dict[str, set[int]] = {
         comp: set(HISTORICAL_COMPETITION_CLUB_IDS.get(comp, set())) for comp in TARGET_COMPETITIONS
     }
@@ -410,7 +431,7 @@ def build_league_membership_index(
         for cid in comp_club_ids[comp]:
             eu_club_to_comps[cid].add(comp)
 
-    # 2. Davidcariboo appearances.csv -> verified appearance player_ids (and CL club_ids)
+    # 2. Davidcariboo appearances.csv -> verified appearance player_ids (and CL/EL club_ids)
     appearances_csv = os.path.join(dc_dir, "appearances.csv")
     if os.path.exists(appearances_csv):
         with open(appearances_csv, encoding="utf-8", newline="") as f:
@@ -421,10 +442,12 @@ def build_league_membership_index(
                     pid = int(pid_raw)
                     if pid in catalog_pids:
                         comp_player_ids[comp].add(pid)
-                if comp == "CL":
+                if comp in ("CL", "EL"):
                     cid_raw = (row.get("player_club_id") or row.get("club_id") or "").strip()
                     if cid_raw.isdigit():
-                        comp_club_ids[comp].add(int(cid_raw))
+                        cid = int(cid_raw)
+                        if not catalog_cids or cid in catalog_cids:
+                            comp_club_ids[comp].add(cid)
 
     def _apply_transfer_row(
         pid: int,

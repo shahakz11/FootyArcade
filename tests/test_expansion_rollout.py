@@ -101,7 +101,7 @@ class TestExpansionRollout(unittest.TestCase):
 
     def test_all_83_league_mode_pairs_and_spanish_world_cup_alignment(self):
         """All 83 EN/ES league packs exist, 0 /es/ligas/world-cup/ URLs remain, and 10 301 redirects are configured."""
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         self.assertFalse(
             (REPO_ROOT / "es" / "ligas" / "world-cup").exists(),
             "Legacy es/ligas/world-cup directory must be removed",
@@ -278,10 +278,20 @@ class TestExpansionRollout(unittest.TestCase):
             )
             self.assertNotRegex(html, r"<tbody\b[^>]*>\s*</tbody>", f"{rel_path} has empty <tbody>")
             types = {n.get("@type") for n in _extract_jsonld_nodes(html)}
+            if "europa-league" in rel_path:
+                required_types = {"CollectionPage", "ItemList", "Quiz", "BreadcrumbList", "FAQPage"}
+                self.assertIn("footy-league-hub.min.js", html)
+                self.assertIn("league-quiz.js", html)
+            else:
+                required_types = {
+                    "CollectionPage",
+                    "Article",
+                    "Dataset",
+                    "BreadcrumbList",
+                    "FAQPage",
+                }
             self.assertTrue(
-                {"CollectionPage", "Article", "Dataset", "BreadcrumbList", "FAQPage"}.issubset(
-                    types
-                ),
+                required_types.issubset(types),
                 f"{rel_path} missing required JSON-LD types; got {types}",
             )
             self.assertIn(rel_path, sitemap_core, f"{rel_path} missing from sitemap-core.xml")
