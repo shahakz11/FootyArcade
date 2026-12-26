@@ -5459,7 +5459,8 @@ function createClientEnv({
     assert.strictEqual(submitNoId.status, 'error');
 
     // Server-side maxScore pinning:
-    // Case A: challenge without initial entry pins to OPEN_CHALLENGE_GAME_RULES[gameId].maxScore (10)
+    // Case A: challenge without initial entry pins to first submitted entry's validated maxScore (5),
+    // and anchors all later entries to that pinned denominator (rejecting score > pinnedMaxScore).
     const ttNoInit = gas.post({
       type: 'create_open_challenge',
       creatorName: 'TTHost',
@@ -5468,26 +5469,60 @@ function createClientEnv({
       puzzleNum: 97,
     });
     assert.strictEqual(ttNoInit.status, 'success');
-    const forgedMax = gas.post({
+    const firstEntryPin = gas.post({
       type: 'submit_open_challenge_entry',
       challengeId: ttNoInit.challenge.id,
       gameId: 'top_transfers',
       participantId: 'p_tt_pin_f',
-      playerName: 'ShrunkDenom',
+      playerName: 'FirstFinisher',
       score: 5,
       maxScore: 5,
       lives: 5,
       outcome: 'win',
     });
-    assert.strictEqual(forgedMax.status, 'success');
+    assert.strictEqual(firstEntryPin.status, 'success');
     assert.strictEqual(
-      forgedMax.entry.maxScore,
-      10,
-      'maxScore must be pinned to game rule maxScore (10)'
+      firstEntryPin.entry.maxScore,
+      5,
+      'First entry on an empty pre-play challenge must pin maxScore to its validated entry.maxScore (5)'
     );
     const entryRows = gas.sheets.get('Open_Challenge_Entries')._rows;
     const lastRow = entryRows[entryRows.length - 1];
-    assert.strictEqual(lastRow[4], 10, 'Persisted sheet row must also use pinned maxScore');
+    assert.strictEqual(lastRow[4], 5, 'Persisted sheet row must use first-entry pinned maxScore');
+
+    const secondEntryInflated = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: ttNoInit.challenge.id,
+      gameId: 'top_transfers',
+      participantId: 'p_tt_pin_f2',
+      playerName: 'SecondFinisher',
+      score: 4,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(secondEntryInflated.status, 'success');
+    assert.strictEqual(
+      secondEntryInflated.entry.maxScore,
+      5,
+      'Subsequent entry must remain pinned to challenge.entries[0].maxScore (5)'
+    );
+    const secondEntryOverflow = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: ttNoInit.challenge.id,
+      gameId: 'top_transfers',
+      participantId: 'p_tt_pin_f3',
+      playerName: 'OverflowCheater',
+      score: 8,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'partial',
+    });
+    assert.strictEqual(
+      secondEntryOverflow.status,
+      'error',
+      'Score exceeding first-entry pinnedMaxScore must be rejected'
+    );
 
     // Case B: challenge with initial entry pins to initialEntry.maxScore (e.g., anyone_but with 25)
     const abChallenge = gas.post({
@@ -6196,6 +6231,288 @@ function createClientEnv({
     assert.strictEqual(toggleEvents[0].value, 'open');
     assert.strictEqual(toggleEvents[1].share_surface, 'oc_dashboard');
     assert.strictEqual(toggleEvents[1].value, 'close');
+  });
+
+  await test('GAS: pre-play Open Challenges pin first-entry maxScore across variable-score modes and reject overflows', () => {
+    const gas = createGasSandbox();
+    const cases = [
+      { gameId: 'linem_up', score: 6, maxScore: 6, secondScore: 5, ceiling: 11 },
+      { gameId: 'anyone_but', score: 15, maxScore: 15, secondScore: 12, ceiling: 60 },
+      { gameId: 'transfer_destination', score: 5, maxScore: 5, secondScore: 4, ceiling: 10 },
+      { gameId: 'this_and_that', score: 8, maxScore: 8, secondScore: 7, ceiling: 12 },
+    ];
+
+    for (const c of cases) {
+      const created = gas.post({
+        type: 'create_open_challenge',
+        creatorName: 'PrePlayHost',
+        participantId: `p_host_${c.gameId}`,
+        gameId: c.gameId,
+        puzzleNum: 42,
+      });
+      assert.strictEqual(created.status, 'success', `Create failed for ${c.gameId}`);
+      assert.strictEqual(created.challenge.entries.length, 0);
+
+      const first = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: created.challenge.id,
+        gameId: c.gameId,
+        participantId: `p_first_${c.gameId}`,
+        playerName: 'FirstPlayer',
+        score: c.score,
+        maxScore: c.maxScore,
+        lives: 5,
+        outcome: 'win',
+      });
+      assert.strictEqual(first.status, 'success', `First submit failed for ${c.gameId}`);
+      assert.strictEqual(
+        first.entry.maxScore,
+        c.maxScore,
+        `${c.gameId} first entry must keep ${c.score}/${c.maxScore}`
+      );
+
+      // Second player submitting with matching or ceiling maxScore stays pinned to first entry's maxScore
+      const second = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: created.challenge.id,
+        gameId: c.gameId,
+        participantId: `p_second_${c.gameId}`,
+        playerName: 'SecondPlayer',
+        score: c.secondScore,
+        maxScore: c.ceiling,
+        lives: 3,
+        outcome: 'partial',
+      });
+      assert.strictEqual(second.status, 'success', `Second submit failed for ${c.gameId}`);
+      assert.strictEqual(
+        second.entry.maxScore,
+        c.maxScore,
+        `${c.gameId} second entry must stay pinned to ${c.maxScore}`
+      );
+      assert.strictEqual(second.challenge.entries.length, 2);
+      assert.strictEqual(second.challenge.entries[0].maxScore, c.maxScore);
+      assert.strictEqual(second.challenge.entries[1].maxScore, c.maxScore);
+
+      // Score > pinnedMaxScore is rejected
+      const overPinned = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: created.challenge.id,
+        gameId: c.gameId,
+        participantId: `p_over_pin_${c.gameId}`,
+        playerName: 'OverPinned',
+        score: c.maxScore + 1,
+        maxScore: c.ceiling,
+        lives: 5,
+        outcome: 'partial',
+      });
+      assert.strictEqual(
+        overPinned.status,
+        'error',
+        `${c.gameId} must reject score > pinnedMaxScore`
+      );
+
+      // maxScore > gameRules.maxScore is rejected
+      const overCeiling = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: created.challenge.id,
+        gameId: c.gameId,
+        participantId: `p_over_ceil_${c.gameId}`,
+        playerName: 'OverCeiling',
+        score: c.score,
+        maxScore: c.ceiling + 1,
+        lives: 5,
+        outcome: 'partial',
+      });
+      assert.strictEqual(
+        overCeiling.status,
+        'error',
+        `${c.gameId} must reject maxScore > gameRules.maxScore`
+      );
+    }
+  });
+
+  await test('Client UI: dismissed Join modal triggers inline name recovery (EN/ES), submits once, supports pending_sync, and Join modal pendingEntry claim', async () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostAlex',
+      participantId: 'p_host_rec',
+      gameId: 'linem_up',
+      puzzleNum: 32,
+    });
+    const ocId = created.challenge.id;
+    let submitPosts = 0;
+    let failSubmit = false;
+
+    const makeFetch = () => (url, opts) => {
+      if (opts && opts.method === 'POST') {
+        const parsed = JSON.parse(opts.body);
+        if (parsed.type === 'submit_open_challenge_entry') {
+          submitPosts += 1;
+          if (failSubmit) return Promise.reject(new Error('offline'));
+        }
+        const res = gas.post(parsed);
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      }
+      const u = new URL(url);
+      const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+    };
+
+    // 1. Direct submitOpenChallengeEntry with empty name returns missing_player_name errorCode
+    const env = createClientEnv({
+      url: `https://playmaker.best/games/linem_up_p32.html?oc=${ocId}`,
+      gameId: 'linem_up',
+      puzzleNum: 32,
+      fetchImpl: makeFetch(),
+    });
+    await new Promise((r) => setImmediate(r));
+
+    const missingRes = await env.FootyUI.submitOpenChallengeEntry(ocId, {
+      score: 6,
+      maxScore: 6,
+      lives: 5,
+      won: true,
+    });
+    assert.strictEqual(missingRes.status, 'error');
+    assert.strictEqual(missingRes.errorCode, 'missing_player_name');
+    assert.strictEqual(submitPosts, 0, 'Missing player name must not fire POST');
+
+    // Dismiss Join modal without entering a name
+    env.FootyUI.closeOpenChallengeModal();
+
+    // Complete puzzle -> end-game modal renders inline name prompt without locking ocSubmittedForId
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'linem_up',
+      puzzleNum: 32,
+      won: true,
+      score: 6,
+      maxScore: 6,
+      lives: 5,
+      solveTimeSec: 42,
+    });
+    await new Promise((r) => setImmediate(r));
+
+    const ocCard = env.document.getElementById('fa-modal-open-challenge');
+    assert.ok(ocCard, 'End-game Open Challenge card must render');
+    assert.ok(
+      ocCard.innerHTML.includes('fa-modal-oc-claim-form'),
+      'End-game card must render inline name prompt when player name is missing'
+    );
+    assert.ok(
+      ocCard.innerHTML.includes('fa-modal-oc-open-join-btn'),
+      'End-game card must render secondary link to open Join modal'
+    );
+    assert.strictEqual(submitPosts, 0, 'Must not submit before player enters a name');
+
+    // Empty submission shows validation error and keeps form open
+    const claimForm = ocCard.querySelector('#fa-modal-oc-claim-form');
+    const claimInput = ocCard.querySelector('#fa-modal-oc-name-input');
+    const claimErr = ocCard.querySelector('#fa-modal-oc-name-error');
+    claimInput.value = '   ';
+    claimForm.onsubmit({ preventDefault() {} });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(claimInput.getAttribute('aria-invalid'), 'true');
+    assert.ok(claimErr.textContent.length > 0, 'Validation message must appear on empty name');
+    assert.strictEqual(submitPosts, 0);
+
+    // Offline inline submit enters pending_sync retry state and saves fa_challenge_name
+    failSubmit = true;
+    claimInput.value = '  Maya  ';
+    claimForm.onsubmit({ preventDefault() {} });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(env.window.localStorage.getItem('fa_challenge_name'), 'Maya');
+    assert.strictEqual(submitPosts, 1);
+    assert.ok(
+      ocCard.innerHTML.includes('fa-open-challenge-retry-btn'),
+      'Offline inline submit must surface pending_sync Retry CTA'
+    );
+
+    // Retry sync online -> updates card to live Rank #1 of 1 and preserves 6/6 denominator
+    failSubmit = false;
+    const retryBtn = ocCard.querySelector('#fa-open-challenge-retry-btn');
+    retryBtn.onclick();
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(submitPosts, 2);
+    assert.ok(
+      ocCard.innerHTML.includes('Rank #1 of 1'),
+      `Expected Rank #1 of 1 after retry, got: ${ocCard.innerHTML}`
+    );
+    assert.strictEqual(
+      gas.get({ action: 'get_open_challenge', id: ocId }).challenge.entries[0].maxScore,
+      6
+    );
+
+    // 2. Second invited player claims via secondary Join modal link (ES locale) -> prefers pendingEntry & refreshes end-game card
+    const esEnv = createClientEnv({
+      url: `https://playmaker.best/es/games/linem_up_p32.html?oc=${ocId}`,
+      gameId: 'linem_up',
+      puzzleNum: 32,
+      lang: 'es',
+      localStore: { fa_oc_participant_id: 'p_es_player_2' },
+      fetchImpl: makeFetch(),
+    });
+    await new Promise((r) => setImmediate(r));
+    esEnv.FootyUI.closeOpenChallengeModal();
+
+    const esModal = new esEnv.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    esModal.show({
+      gameId: 'linem_up',
+      puzzleNum: 32,
+      won: false,
+      isPartial: true,
+      score: 5,
+      maxScore: 6,
+      lives: 3,
+      solveTimeSec: 55,
+    });
+    await new Promise((r) => setImmediate(r));
+
+    const esCard = esEnv.document.getElementById('fa-modal-open-challenge');
+    assert.ok(
+      esCard.innerHTML.includes('Introduce tu nombre'),
+      `Spanish locale must render Spanish inline claim copy, got: ${esCard.innerHTML}`
+    );
+    const openJoinBtn = esCard.querySelector('#fa-modal-oc-open-join-btn');
+    assert.ok(openJoinBtn, 'Secondary Join modal button must exist');
+    openJoinBtn.onclick();
+
+    const postsBeforeJoin = submitPosts;
+    esEnv.document.getElementById('fa-oc-join-name-input').value = 'Leo';
+    await esEnv.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(
+      submitPosts,
+      postsBeforeJoin + 1,
+      'Join modal must submit pendingEntry once'
+    );
+    assert.ok(
+      esCard.innerHTML.includes('Puesto #2 de 2'),
+      `End-game card must refresh to Puesto #2 de 2 after Join modal submit, got: ${esCard.innerHTML}`
+    );
+    assert.ok(
+      !esCard.innerHTML.includes('fa-modal-oc-claim-form'),
+      'Inline claim form must be replaced by ranked state after Join modal submit'
+    );
+    const finalRoom = gas.get({ action: 'get_open_challenge', id: ocId }).challenge;
+    assert.strictEqual(finalRoom.entries.length, 2);
+    assert.strictEqual(finalRoom.entries[1].maxScore, 6, 'Second entry must stay pinned to 6/6');
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
