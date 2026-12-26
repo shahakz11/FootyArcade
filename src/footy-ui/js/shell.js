@@ -111,7 +111,13 @@ bootstrapFootyRuntime(
     autoInitSuggestions();
     trackEvent('page_view');
     if (_isOnline()) {
-      import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+      const loadDelegatedAnalytics = () =>
+        import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(loadDelegatedAnalytics, { timeout: 2000 });
+      } else {
+        setTimeout(loadDelegatedAnalytics, 1);
+      }
     }
   }
 );

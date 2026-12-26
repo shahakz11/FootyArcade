@@ -202,7 +202,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -243,6 +243,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             base_name = os.path.basename(path)
             if path not in homepages:
                 expected_assets.add("footy-engine-kit.min.js")
+                expected_assets.add("footy-gameplay-deferred.min.css")
             if base_name.startswith("top_transfers") or base_name.startswith("top_scorers"):
                 expected_assets.add("footy-top10-engine.min.js")
             self.assertEqual(
@@ -689,6 +690,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 ("footy-ui.css", "footy-ui.min.css"),
                 ("footy-ui-deferred.css", "footy-ui-deferred.min.css"),
                 ("footy-lobby-deferred.css", "footy-lobby-deferred.min.css"),
+                ("footy-gameplay-deferred.css", "footy-gameplay-deferred.min.css"),
             ]
             total_src_raw = 0
             total_src_gz = 0
@@ -807,6 +809,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.join(ROOT_DIR, "games", "footy-lobby-deferred.min.css"), encoding="utf-8"
         ) as f:
             lobby_deferred_min_css = f.read()
+        with open(
+            os.path.join(ROOT_DIR, "games", "footy-gameplay-deferred.min.css"), encoding="utf-8"
+        ) as f:
+            gameplay_deferred_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
             self.assertIn(
                 prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
@@ -828,22 +834,34 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
-        # Deferred CSS budget & split regression guardrail
-        # (raw cap raised from 22,000 B to 23,500 B and gzip9 cap from 4,600 B to 4,900 B
-        # for in-game --fa-rarity-{pick,rarest,popular}-* theme tokens and
-        # .fa-pick-rarity-badge rules extracted from lazy modals.css in PR #926;
-        # modal-only --fa-rarity-missed-* tokens and .fa-pick-rarity-badge--missed stay lazy)
+        # Deferred CSS budget & gameplay-split regression guardrail
+        # (dropdown.css, gameplay.css, and gameplay-only dropdown/rarity tokens split out
+        # into games/footy-gameplay-deferred.min.css so static pages avoid ~11.3 KB raw)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
             deferred_raw_bytes,
-            23500,
-            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 23,500 B budget: {deferred_raw_bytes} B",
+            12500,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 12,500 B budget: {deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             deferred_gz_bytes,
-            4900,
-            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 4,900 B budget: {deferred_gz_bytes} B",
+            3100,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 3,100 B budget: {deferred_gz_bytes} B",
+        )
+        gameplay_deferred_raw_bytes = len(gameplay_deferred_min_css.encode("utf-8"))
+        gameplay_deferred_gz_bytes = len(
+            gzip.compress(gameplay_deferred_min_css.encode("utf-8"), compresslevel=9)
+        )
+        self.assertLessEqual(
+            gameplay_deferred_raw_bytes,
+            12500,
+            f"Gameplay deferred games/footy-gameplay-deferred.min.css raw size exceeded 12,500 B budget: {gameplay_deferred_raw_bytes} B",
+        )
+        self.assertLessEqual(
+            gameplay_deferred_gz_bytes,
+            3000,
+            f"Gameplay deferred games/footy-gameplay-deferred.min.css gzip9 size exceeded 3,000 B budget: {gameplay_deferred_gz_bytes} B",
         )
         lobby_deferred_raw_bytes = len(lobby_deferred_min_css.encode("utf-8"))
         lobby_deferred_gz_bytes = len(
@@ -861,13 +879,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         for deferred_selector in (
             ".fa-suggestions-wrapper{",
-            ".fa-dropdown-listbox{",
-            ".fa-dropdown-row{",
             "#fa-toast-container{",
             ".fa-consent-banner{",
-            ".fa-wrong-badge{",
-            "#fa-post-game-bar{",
-            "#fa-reopen-modal-btn{",
             ".fa-footer-links{",
             ".fa-faq-item[open]{",
         ):
@@ -886,6 +899,63 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 lobby_deferred_min_css,
                 f"Shared deferred selector {deferred_selector} must not duplicate into games/footy-lobby-deferred.min.css",
             )
+            self.assertNotIn(
+                deferred_selector,
+                gameplay_deferred_min_css,
+                f"Shared deferred selector {deferred_selector} must not duplicate into games/footy-gameplay-deferred.min.css",
+            )
+        for gameplay_selector in (
+            ".fa-dropdown-listbox{",
+            ".fa-dropdown-row{",
+            ".fa-wrong-badge{",
+            "#fa-post-game-bar{",
+            "#fa-reopen-modal-btn{",
+        ):
+            self.assertNotIn(
+                gameplay_selector,
+                min_css,
+                f"Gameplay selector {gameplay_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                gameplay_selector,
+                deferred_min_css,
+                f"Gameplay selector {gameplay_selector} must not leak into shared games/footy-ui-deferred.min.css",
+            )
+            self.assertNotIn(
+                gameplay_selector,
+                lobby_deferred_min_css,
+                f"Gameplay selector {gameplay_selector} must not leak into games/footy-lobby-deferred.min.css",
+            )
+            self.assertIn(
+                gameplay_selector,
+                gameplay_deferred_min_css,
+                f"Gameplay selector {gameplay_selector} missing from games/footy-gameplay-deferred.min.css",
+            )
+        # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
+        for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
+            shell_i18n_path = os.path.join(ROOT_DIR, "games", shell_i18n_name)
+            self.assertTrue(os.path.isfile(shell_i18n_path), f"Missing games/{shell_i18n_name}")
+            with open(shell_i18n_path, "rb") as sf:
+                shell_i18n_bytes = sf.read()
+            shell_i18n_gz9 = len(gzip.compress(shell_i18n_bytes, compresslevel=9))
+            self.assertLess(
+                shell_i18n_gz9,
+                4096,
+                f"games/{shell_i18n_name} gzip9 size exceeded 4 KiB budget: {shell_i18n_gz9} B",
+            )
+            shell_i18n_text = shell_i18n_bytes.decode("utf-8")
+            for forbidden_glossary in (
+                "POSITIONS_ES",
+                "NATIONALITIES_ES",
+                "DEMONYMS_ES",
+                "MATCH_ROUNDS_ES",
+                "FORM_MODS_ES",
+            ):
+                self.assertNotIn(
+                    forbidden_glossary,
+                    shell_i18n_text,
+                    f"games/{shell_i18n_name} must omit glossary map {forbidden_glossary}",
+                )
         for lobby_selector in (
             ".fa-daily-strip{",
             ".fa-daily-strip-seg{",
@@ -976,6 +1046,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             rf'<noscript>.*?<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-lobby-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>.*?</noscript>',
             re.DOTALL,
         )
+        async_gameplay_deferred_re = re.compile(
+            rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-gameplay-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
+        )
+        noscript_gameplay_deferred_re = re.compile(
+            rf'<noscript>[^<]*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-gameplay-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>',
+            re.DOTALL,
+        )
         lobby_hub_rels = {"index.html", "es/index.html"}
         for dirpath, dirnames, filenames in os.walk(ROOT_DIR):
             dirnames[:] = [
@@ -1017,6 +1094,41 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                         page_html,
                         f"Non-lobby route {rel} must not load footy-lobby-deferred.min.css",
                     )
+                is_game_page = "footy-ui.min.js" in page_html
+                if is_game_page:
+                    self.assertRegex(
+                        page_html,
+                        async_gameplay_deferred_re,
+                        f"{rel} missing async media='print' onload footy-gameplay-deferred.min.css?v={expected_v}",
+                    )
+                    self.assertRegex(
+                        page_html,
+                        noscript_gameplay_deferred_re,
+                        f"{rel} missing <noscript> fallback for footy-gameplay-deferred.min.css?v={expected_v}",
+                    )
+                    self.assertLess(
+                        page_html.index("footy-ui-deferred.min.css"),
+                        page_html.index("footy-gameplay-deferred.min.css"),
+                        f"{rel} must load footy-gameplay-deferred.min.css after footy-ui-deferred.min.css",
+                    )
+                else:
+                    self.assertNotIn(
+                        "footy-gameplay-deferred.min.css",
+                        page_html,
+                        f"Non-game route {rel} must not load footy-gameplay-deferred.min.css",
+                    )
+                    for i18n_tag in re.findall(r"<script[^>]*footy-i18n[^>]*>", page_html):
+                        self.assertIn(
+                            "defer",
+                            i18n_tag,
+                            f"Non-game route {rel} must load footy-i18n with defer: {i18n_tag}",
+                        )
+                    if rel not in lobby_hub_rels:
+                        self.assertIn(
+                            "footy-i18n-shell.",
+                            page_html,
+                            f"Static non-game route {rel} must load compact footy-i18n-shell bundle",
+                        )
 
         # Verify Node execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
         # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION> (both via script tag and import.meta.url)
@@ -1958,32 +2070,46 @@ vm.createContext(sandbox);
                 f"Non-game page {rel} must not load monolithic games/footy-ui.min.js",
             )
             rel_posix = rel.replace(os.sep, "/")
+            is_lobby_page = rel_posix in ("index.html", "es/index.html")
+            i18n_prefix = "footy-i18n" if is_lobby_page else "footy-i18n-shell"
             if rel_posix == "404.html":
-                self.assertIn(f"/games/footy-i18n.en.min.js?v={expected_v}", html)
-                self.assertIn(f"/games/footy-i18n.es.min.js?v={expected_v}", html)
+                self.assertIn(f"/games/footy-i18n-shell.en.min.js?v={expected_v}", html)
+                self.assertIn(f"/games/footy-i18n-shell.es.min.js?v={expected_v}", html)
                 self.assertNotIn("footy-i18n.min.js", html)
+                self.assertNotIn("footy-i18n.en.min.js", html)
+                self.assertNotIn("footy-i18n.es.min.js", html)
             elif rel_posix.startswith("es/"):
                 self.assertIn(
-                    f"games/footy-i18n.es.min.js?v={expected_v}",
+                    f"games/{i18n_prefix}.es.min.js?v={expected_v}",
                     html,
-                    f"Spanish page {rel_posix} must load games/footy-i18n.es.min.js?v={expected_v}",
+                    f"Spanish page {rel_posix} must load games/{i18n_prefix}.es.min.js?v={expected_v}",
                 )
                 self.assertNotIn(
                     "footy-i18n.en.min.js",
                     html,
                     f"Spanish page {rel_posix} must not load English i18n bundle",
                 )
+                self.assertNotIn(
+                    "footy-i18n-shell.en.min.js",
+                    html,
+                    f"Spanish page {rel_posix} must not load English shell i18n bundle",
+                )
                 self.assertNotIn("footy-i18n.min.js", html)
             else:
                 self.assertIn(
-                    f"games/footy-i18n.en.min.js?v={expected_v}",
+                    f"games/{i18n_prefix}.en.min.js?v={expected_v}",
                     html,
-                    f"English page {rel_posix} must load games/footy-i18n.en.min.js?v={expected_v}",
+                    f"English page {rel_posix} must load games/{i18n_prefix}.en.min.js?v={expected_v}",
                 )
                 self.assertNotIn(
                     "footy-i18n.es.min.js",
                     html,
                     f"English page {rel_posix} must not load Spanish i18n bundle",
+                )
+                self.assertNotIn(
+                    "footy-i18n-shell.es.min.js",
+                    html,
+                    f"English page {rel_posix} must not load Spanish shell i18n bundle",
                 )
                 self.assertNotIn("footy-i18n.min.js", html)
 

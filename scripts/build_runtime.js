@@ -117,6 +117,22 @@ const STANDALONE_TARGETS = [
     charset: 'utf8',
   },
   {
+    src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n-shell.en.min.js',
+    js: true,
+    compactI18n: 'en',
+    shellOnly: true,
+    charset: 'utf8',
+  },
+  {
+    src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n-shell.es.min.js',
+    js: true,
+    compactI18n: 'es',
+    shellOnly: true,
+    charset: 'utf8',
+  },
+  {
     src: 'games/footy-lobby.js',
     out: 'games/footy-lobby.min.js',
     js: true,
@@ -1231,6 +1247,10 @@ function buildFootyUiCss() {
   const lobbyDeferredDevOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.css');
   const lobbyDeferredMinOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.min.css');
 
+  const gameplayDeferredEntry = path.join(ROOT, 'src', 'footy-ui', 'css', 'gameplay-deferred.css');
+  const gameplayDeferredDevOutfile = path.join(ROOT, 'games', 'footy-gameplay-deferred.css');
+  const gameplayDeferredMinOutfile = path.join(ROOT, 'games', 'footy-gameplay-deferred.min.css');
+
   const banner =
     '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n';
 
@@ -1294,6 +1314,26 @@ function buildFootyUiCss() {
     outfile: lobbyDeferredMinOutfile,
   });
 
+  const gameplayDeferredDevResult = esbuild.buildSync({
+    entryPoints: [gameplayDeferredEntry],
+    bundle: true,
+    minify: false,
+    external: ['./fonts/*'],
+    write: false,
+    outfile: gameplayDeferredDevOutfile,
+  });
+  const gameplayDeferredDevContent = banner + gameplayDeferredDevResult.outputFiles[0].text;
+
+  const gameplayDeferredMinResult = esbuild.buildSync({
+    entryPoints: [gameplayDeferredEntry],
+    bundle: true,
+    minify: true,
+    external: ['./fonts/*'],
+    legalComments: 'none',
+    write: false,
+    outfile: gameplayDeferredMinOutfile,
+  });
+
   const criticalRawMin = criticalMinResult.outputFiles[0].text;
   const criticalRootMatch = criticalRawMin.match(/:root\{([^}]+)\}/);
   const sharedRootVars = new Set(
@@ -1311,6 +1351,10 @@ function buildFootyUiCss() {
     lobbyDeferredMinResult.outputFiles[0].text,
     sharedRootVars
   );
+  let gameplayDeferredMinContent = compactMinifiedCss(
+    gameplayDeferredMinResult.outputFiles[0].text,
+    sharedRootVars
+  );
 
   const cssAliases = [
     ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
@@ -1326,7 +1370,8 @@ function buildFootyUiCss() {
         name.endsWith('.css') &&
         name !== 'index.css' &&
         name !== 'deferred.css' &&
-        name !== 'lobby-deferred.css'
+        name !== 'lobby-deferred.css' &&
+        name !== 'gameplay-deferred.css'
     )
     .map((name) => {
       const res = esbuild.buildSync({
@@ -1349,6 +1394,7 @@ function buildFootyUiCss() {
       1 +
       (deferredMinContent.split(literal).length - 1) +
       (lobbyDeferredMinContent.split(literal).length - 1) +
+      (gameplayDeferredMinContent.split(literal).length - 1) +
       (lazyCssRawCorpus.split(literal).length - 1);
     if (totalOccurrences > 3) {
       rootDefs.push(`${varName}:${literal}`);
@@ -1356,6 +1402,10 @@ function buildFootyUiCss() {
       criticalMinContent = criticalMinContent.replaceAll(literal, `var(${varName})`);
       deferredMinContent = deferredMinContent.replaceAll(literal, `var(${varName})`);
       lobbyDeferredMinContent = lobbyDeferredMinContent.replaceAll(literal, `var(${varName})`);
+      gameplayDeferredMinContent = gameplayDeferredMinContent.replaceAll(
+        literal,
+        `var(${varName})`
+      );
     }
   }
   if (rootDefs.length > 0) {
@@ -1387,6 +1437,16 @@ function buildFootyUiCss() {
         relOut: 'games/footy-lobby-deferred.min.css',
         absOut: lobbyDeferredMinOutfile,
         content: lobbyDeferredMinContent,
+      },
+      {
+        relOut: 'games/footy-gameplay-deferred.css',
+        absOut: gameplayDeferredDevOutfile,
+        content: gameplayDeferredDevContent,
+      },
+      {
+        relOut: 'games/footy-gameplay-deferred.min.css',
+        absOut: gameplayDeferredMinOutfile,
+        content: gameplayDeferredMinContent,
       },
     ],
   };
@@ -1549,7 +1609,68 @@ async function syncEsGlossaryInI18nSource(rawSource, glossary) {
   });
 }
 
-function compactI18nSource(rawSource, locale, glossary) {
+function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
+  const keys = new Set(['switch_to', 'switch_to_en_title', 'switch_to_es_title']);
+  const jsDir = path.join(rootDir, 'src', 'footy-ui', 'js');
+  const sourcePaths = [
+    ...FOOTY_SHELL_JS_MODULES.map((mod) => path.join(jsDir, mod)),
+    path.join(jsDir, 'shell.js'),
+    path.join(rootDir, 'games', 'footy-league-hub.js'),
+  ];
+  const callRe =
+    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
+  for (const filePath of sourcePaths) {
+    if (!fs.existsSync(filePath)) continue;
+    const src = fs.readFileSync(filePath, 'utf8');
+    for (const m of src.matchAll(callRe)) {
+      for (const q of m[1].matchAll(/['"]([a-z][a-z0-9_]{1,60})['"]/g)) {
+        if (bilingualKeys.has(q[1])) keys.add(q[1]);
+      }
+    }
+  }
+  return keys;
+}
+
+function verifyShellI18nBundle(bundleCode, locale, requiredKeys) {
+  const vm = require('vm');
+  const sb = { window: {}, document: {}, location: { pathname: locale === 'es' ? '/es/' : '/' } };
+  vm.runInNewContext(bundleCode, sb);
+  const api = sb.window.FootyI18n;
+  if (!api) {
+    throw new Error(`footy-i18n-shell.${locale}.min.js failed to export window.FootyI18n`);
+  }
+  const requiredMethods = [
+    'getLang',
+    'setLang',
+    'isSpanish',
+    't',
+    'tr',
+    'escapeAttr',
+    'getCounterpartUrl',
+    'switchLanguage',
+    'renderLanguageSwitcher',
+  ];
+  for (const method of requiredMethods) {
+    if (typeof api[method] !== 'function') {
+      throw new Error(`footy-i18n-shell.${locale}.min.js missing required method: ${method}`);
+    }
+  }
+  const dict = api.TRANSLATIONS && api.TRANSLATIONS[locale];
+  if (!dict) {
+    throw new Error(`footy-i18n-shell.${locale}.min.js missing TRANSLATIONS.${locale}`);
+  }
+  const missing = [];
+  for (const key of requiredKeys) {
+    if (dict[key] === undefined) missing.push(key);
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `footy-i18n-shell.${locale}.min.js missing ${missing.length} shell i18n keys: ${missing.slice(0, 10).join(', ')}`
+    );
+  }
+}
+
+function compactI18nSource(rawSource, locale, glossary, options = {}) {
   const vm = require('vm');
   const sb = { window: {}, document: {}, location: { pathname: '/' } };
   vm.runInNewContext(rawSource, sb);
@@ -1561,7 +1682,11 @@ function compactI18nSource(rawSource, locale, glossary) {
   if (startIdx === -1 || endIdx === -1) return rawSource;
   const activeLocale = locale === 'es' ? 'es' : 'en';
   const localeDict = T[activeLocale];
-  const keys = Object.keys(localeDict).sort();
+  const shellOnly = Boolean(options && options.shellOnly);
+  const allowedKeys = options && options.allowedKeys;
+  const keys = Object.keys(localeDict)
+    .filter((k) => !allowedKeys || allowedKeys.has(k))
+    .sort();
   const canPack = keys.every(
     (k) =>
       /^[a-z0-9_]+$/.test(k) &&
@@ -1598,9 +1723,10 @@ function compactI18nSource(rawSource, locale, glossary) {
       `    TRANSLATIONS.${activeLocale}[k] = _p[i + _n];\n` +
       `  }`;
   } else {
+    const filteredDict = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));
     replacement =
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
-      `  Object.assign(TRANSLATIONS.${activeLocale}, ${JSON.stringify(localeDict)});`;
+      `  Object.assign(TRANSLATIONS.${activeLocale}, ${JSON.stringify(filteredDict)});`;
   }
   let output =
     rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
@@ -1608,6 +1734,36 @@ function compactI18nSource(rawSource, locale, glossary) {
   const esMapsStart = output.indexOf('const POSITIONS_ES = {};');
   const esMapsEnd = output.indexOf('  function renderLanguageSwitcher() {');
   if (esMapsStart !== -1 && esMapsEnd !== -1 && esMapsEnd > esMapsStart) {
+    if (shellOnly) {
+      output = output.slice(0, esMapsStart) + output.slice(esMapsEnd);
+      const routeStart = output.indexOf('  const R_EN = {};');
+      const canonStart = output.indexOf("  const CANONICAL_ORIGIN = 'https://playmaker.best';");
+      if (routeStart !== -1 && canonStart !== -1 && canonStart > routeStart) {
+        output =
+          output.slice(0, routeStart) +
+          '  const R_EN = {};\n  const R_ES = {};\n' +
+          output.slice(canonStart);
+      }
+      const exportStart = output.indexOf('  function applyTranslations(root) {');
+      const exportEnd = output.indexOf("})(typeof window !== 'undefined' ? window : this);");
+      if (exportStart !== -1 && exportEnd !== -1 && exportEnd > exportStart) {
+        const shellExport =
+          `  global.FootyI18n = {\n` +
+          `    getLang,\n` +
+          `    setLang,\n` +
+          `    isSpanish,\n` +
+          `    t,\n` +
+          `    tr,\n` +
+          `    escapeAttr,\n` +
+          `    getCounterpartUrl,\n` +
+          `    switchLanguage,\n` +
+          `    renderLanguageSwitcher,\n` +
+          `    TRANSLATIONS,\n` +
+          `  };\n`;
+        output = output.slice(0, exportStart) + shellExport + output.slice(exportEnd);
+      }
+      return output;
+    }
     const resolvedGlossary = glossary || loadEsGlossary(ROOT);
     if (activeLocale === 'en') {
       const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
@@ -1656,7 +1812,7 @@ function minifyInlineStyleTemplates(rawSource) {
   );
 }
 
-function buildStandaloneTarget(target, bilingualKeys, glossary) {
+function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
@@ -1667,7 +1823,12 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
     target.minifyInlineCss
   ) {
     let compacted = fs.readFileSync(entry, 'utf8');
-    if (target.compactI18n) compacted = compactI18nSource(compacted, target.compactI18n, glossary);
+    if (target.compactI18n) {
+      compacted = compactI18nSource(compacted, target.compactI18n, glossary, {
+        shellOnly: Boolean(target.shellOnly),
+        allowedKeys: target.shellOnly ? shellI18nKeys : null,
+      });
+    }
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
     if (target.compactFallbacks) {
       compacted = compactRedundantI18nFallbacks(compacted, bilingualKeys);
@@ -1681,6 +1842,9 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
       ...(target.charset ? { charset: target.charset } : {}),
     });
     let content = compactMinJsInlineStyles(compactHtmlTemplateWhitespace(result.code));
+    if (target.shellOnly && shellI18nKeys) {
+      verifyShellI18nBundle(content, target.compactI18n, shellI18nKeys);
+    }
     return [{ relOut: target.out, absOut: outfile, content }];
   }
   result = esbuild.buildSync({
@@ -1935,8 +2099,11 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-ui.min.css',
   'games/footy-ui-deferred.min.css',
   'games/footy-lobby-deferred.min.css',
+  'games/footy-gameplay-deferred.min.css',
   'games/footy-i18n.en.min.js',
   'games/footy-i18n.es.min.js',
+  'games/footy-i18n-shell.en.min.js',
+  'games/footy-i18n-shell.es.min.js',
   'games/footy-lobby.min.js',
   'games/footy-permalink.min.js',
   'games/footy-league-mode.min.js',
@@ -2112,8 +2279,9 @@ async function main() {
     }
   }
 
+  const shellI18nKeys = collectShellI18nKeys(bilingualKeys, ROOT);
   for (const target of STANDALONE_TARGETS) {
-    outputs.push(...buildStandaloneTarget(target, bilingualKeys, esGlossary));
+    outputs.push(...buildStandaloneTarget(target, bilingualKeys, esGlossary, shellI18nKeys));
   }
 
   const chunksDir = path.join(ROOT, 'games', 'chunks');
