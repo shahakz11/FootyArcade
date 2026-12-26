@@ -2034,7 +2034,7 @@
         "nationality": "Brazil",
         "flag": "🇧🇷",
         "age_at_match": 30,
-        "market_value": null,
+        "market_value": 15000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       }
@@ -2282,7 +2282,7 @@
         "nationality": "Netherlands",
         "flag": "🇳🇱",
         "age_at_match": 26,
-        "market_value": null,
+        "market_value": 12000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2312,7 +2312,7 @@
         "nationality": "Netherlands",
         "flag": "🇳🇱",
         "age_at_match": 35,
-        "market_value": null,
+        "market_value": 9000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2635,7 +2635,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 29,
-        "market_value": null,
+        "market_value": 28000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2650,7 +2650,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 32,
-        "market_value": null,
+        "market_value": 15000000.0,
         "in_autocomplete": true,
         "is_hidden": true
       },
@@ -2665,7 +2665,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 32,
-        "market_value": null,
+        "market_value": 8500000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2680,7 +2680,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 28,
-        "market_value": null,
+        "market_value": 10000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2695,7 +2695,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 29,
-        "market_value": null,
+        "market_value": 18000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2710,7 +2710,7 @@
         "nationality": "Italy",
         "flag": "🇮🇹",
         "age_at_match": 28,
-        "market_value": null,
+        "market_value": 25000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2787,7 +2787,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 35,
-        "market_value": null,
+        "market_value": 5000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2802,7 +2802,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 29,
-        "market_value": null,
+        "market_value": 15000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2817,7 +2817,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 34,
-        "market_value": null,
+        "market_value": 6000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2862,7 +2862,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 30,
-        "market_value": null,
+        "market_value": 35000000.0,
         "in_autocomplete": true,
         "is_hidden": true
       },
@@ -2877,7 +2877,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 33,
-        "market_value": null,
+        "market_value": 18000000.0,
         "in_autocomplete": true,
         "is_hidden": false
       },
@@ -2907,7 +2907,7 @@
         "nationality": "France",
         "flag": "🇫🇷",
         "age_at_match": 34,
-        "market_value": null,
+        "market_value": 25000000.0,
         "in_autocomplete": true,
         "is_hidden": true
       },
