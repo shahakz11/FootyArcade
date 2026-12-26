@@ -17615,6 +17615,10 @@
     const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
     const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
     const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+    const importFileAriaLbl = _tKey(
+      'backup_import_file_aria',
+      isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
+    );
     const pastePlaceholder = _tKey(
       'backup_paste_placeholder',
       isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
@@ -17687,7 +17691,7 @@
       `<div class="fa-reminder-actions fa-backup-restore-actions">` +
       `<button type="button" id="fa-backup-restore-btn" class="fa-reminder-btn fa-reminder-btn--primary"><span>${esc(restoreBtnLbl)}</span></button>` +
       `<button type="button" id="fa-backup-import-file-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_UPLOAD, 15, 'shrink-0')}<span>${esc(importFileLbl)}</span></button>` +
-      `<input type="file" id="fa-backup-file-input" class="fa-sr-only" accept=".json,application/json" />` +
+      `<input type="file" id="fa-backup-file-input" hidden tabindex="-1" aria-hidden="true" aria-label="${esc(importFileAriaLbl)}" accept=".json,application/json" />` +
       `</div>` +
       `<p id="fa-backup-status" class="fa-backup-status hidden" role="status" aria-live="polite"></p>` +
       `</div></div></div>`;
