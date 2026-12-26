@@ -5040,7 +5040,7 @@
   const LOBBY_HREF_RE = /^\/(?:es\/?)?$/i;
   const PLAY_OPEN_CHALLENGE_HREF_RE =
     /(?:^|\/)(?:jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?$/i;
-  const CONTENT_CTA_ROUTES = new Set([...ROUTE_PREFIXES, 'marketing']);
+  const CONTENT_CTA_ROUTES = new Set([...ROUTE_PREFIXES, 'marketing', '404']);
   const tagOf = (el) => String(el?.tagName || '').toUpperCase();
   const getAnswersSurface = () =>
     `answers_${resolveArchiveDateSlug(getPathname()) ? 'archive' : 'hub'}`;
@@ -5213,25 +5213,24 @@
               anchor,
               (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
             );
+            const inMain = !isBc && !!findAncestor(anchor, (n) => tagOf(n) === 'MAIN');
             const daily = matchDailyGame(cleanHref);
             const cm = !daily && !isBc && cleanHref.match(LEAGUE_PATH_RE);
-            const lgId = cm?.[2] ? normalizeLeagueId(cm[1]) : '';
-            const lgGame = lgId ? resolveLeagueModeSlug(cm[2].toLowerCase()) : '';
+            const lgId = cm ? normalizeLeagueId(cm[1]) : '';
+            const lgGame = lgId && cm[2] ? resolveLeagueModeSlug(cm[2].toLowerCase()) : '';
+            const isLgHub = !!(lgId && !cm[2] && inMain);
             const toGame =
               daily ||
               lgGame ||
-              (!isBc &&
-              LOBBY_HREF_RE.test(cleanHref) &&
-              findAncestor(anchor, (n) => tagOf(n) === 'MAIN')
-                ? 'lobby'
-                : '');
+              (isLgHub ? 'leagues' : inMain && LOBBY_HREF_RE.test(cleanHref) ? 'lobby' : '');
             if (toGame) {
+              const ctaTag = isLgHub ? 'league_hub' : toGame === 'lobby' ? 'lobby_hero' : '';
               return trackCta(
-                toGame,
-                `${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
+                isLgHub ? lgId : toGame,
+                `${gId}_cta${ctaTag ? ` | cta: ${ctaTag}` : ''}`,
                 {
                   to_game: toGame,
-                  league_id: lgGame ? lgId : undefined,
+                  league_id: lgGame || isLgHub ? lgId : undefined,
                 }
               );
             }

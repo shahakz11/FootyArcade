@@ -10302,6 +10302,281 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 38: Single-segment league hub CTAs and 404 recovery CTAs ──
+  {
+    const makeDomNode = (tagName, { className = '', attrs = {} } = {}) => {
+      const classes = new Set(className.split(/\s+/).filter(Boolean));
+      const attrMap = Object.assign({}, attrs);
+      const node = {
+        tagName: tagName.toUpperCase(),
+        className,
+        classList: { contains: (c) => classes.has(c) },
+        parentNode: null,
+        parentElement: null,
+        children: [],
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrMap, k),
+        appendChild(child) {
+          child.parentNode = this;
+          child.parentElement = this;
+          this.children.push(child);
+          return child;
+        },
+      };
+      if (attrs.href) node.href = attrs.href;
+      return node;
+    };
+
+    // 38a. Single-segment EN & ES league hub cards inside <main> emit content_cta_click,
+    //      while header, footer, breadcrumb, unknown league slug, and unknown two-segment mode slug links emit nothing
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/play/practice/',
+        expectedFrom: 'play',
+        hubHref: '/leagues/premier-league/',
+        expectedLeague: 'premier-league',
+        breadcrumbLabel: 'Breadcrumb',
+        unknownLeagueHref: '/leagues/unknown-league/',
+        unknownModeHref: '/leagues/premier-league/unknown-mode/',
+      },
+      {
+        url: 'https://playmaker.best/es/jugar/practica/',
+        expectedFrom: 'play',
+        hubHref: '/es/ligas/mundial/',
+        expectedLeague: 'world-cup',
+        breadcrumbLabel: 'Ruta de navegación',
+        unknownLeagueHref: '/es/ligas/desconocida/',
+        unknownModeHref: '/es/ligas/mundial/modo-desconocido/',
+      },
+      {
+        url: 'https://playmaker.best/leagues/',
+        expectedFrom: 'leagues',
+        hubHref: '/leagues/champions-league/',
+        expectedLeague: 'champions-league',
+        breadcrumbLabel: 'Breadcrumb',
+        unknownLeagueHref: '/leagues/not-a-league/',
+        unknownModeHref: '/leagues/champions-league/not-a-mode/',
+      },
+      {
+        url: 'https://playmaker.best/nations/',
+        expectedFrom: 'nations',
+        hubHref: '/leagues/world-cup/',
+        expectedLeague: 'world-cup',
+        breadcrumbLabel: 'Breadcrumb',
+        unknownLeagueHref: '/leagues/fictional-cup/',
+        unknownModeHref: '/leagues/world-cup/not-a-mode/',
+      },
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: tc.url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const header = makeDomNode('header');
+      const headerLink = makeDomNode('a', { attrs: { href: tc.hubHref } });
+      header.appendChild(headerLink);
+
+      const footer = makeDomNode('footer');
+      const footerLink = makeDomNode('a', { attrs: { href: tc.hubHref } });
+      footer.appendChild(footerLink);
+
+      const main = makeDomNode('main');
+      const crumbNav = makeDomNode('nav', { attrs: { 'aria-label': tc.breadcrumbLabel } });
+      const crumbLink = makeDomNode('a', { attrs: { href: tc.hubHref } });
+      crumbNav.appendChild(crumbLink);
+      main.appendChild(crumbNav);
+
+      const cardSection = makeDomNode('section');
+      const hubCardLink = makeDomNode('a', { attrs: { href: tc.hubHref } });
+      const unknownLeagueLink = makeDomNode('a', { attrs: { href: tc.unknownLeagueHref } });
+      const unknownModeLink = makeDomNode('a', { attrs: { href: tc.unknownModeHref } });
+      cardSection.appendChild(hubCardLink);
+      cardSection.appendChild(unknownLeagueLink);
+      cardSection.appendChild(unknownModeLink);
+      main.appendChild(cardSection);
+
+      // Header, footer, breadcrumb, unknown-slug, and unknown two-segment links must emit nothing
+      for (const ignored of [
+        headerLink,
+        footerLink,
+        crumbLink,
+        unknownLeagueLink,
+        unknownModeLink,
+      ]) {
+        env.doc.body.dispatchEvent('click', { target: ignored });
+      }
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        `Header, footer, breadcrumb, and unknown-slug league links on ${tc.url} must emit no beacon events`
+      );
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        `Header, footer, breadcrumb, and unknown-slug league links on ${tc.url} must emit no fetch events`
+      );
+
+      // Primary <main> single-segment league hub card emits content_cta_click
+      env.doc.body.dispatchEvent('click', { target: hubCardLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Single-segment league hub card ${tc.hubHref} on ${tc.url} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, tc.expectedFrom);
+      assert.strictEqual(beaconCalls[0].body.to_game, 'leagues');
+      assert.strictEqual(beaconCalls[0].body.target, tc.expectedLeague);
+      assert.strictEqual(beaconCalls[0].body.league_id, tc.expectedLeague);
+      assert.ok(
+        beaconCalls[0].body.extraDetails.includes(
+          `surface: ${tc.expectedFrom}_cta | cta: league_hub`
+        ),
+        `League hub CTA on ${tc.url} must include surface: ${tc.expectedFrom}_cta | cta: league_hub`
+      );
+
+      const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+      assert.ok(gtagCta, `GA4 must receive content_cta_click for ${tc.hubHref} on ${tc.url}`);
+      assert.strictEqual(gtagCta[2].from_game, tc.expectedFrom);
+      assert.strictEqual(gtagCta[2].to_game, 'leagues');
+      assert.strictEqual(gtagCta[2].league_id, tc.expectedLeague);
+      assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+    }
+
+    // 38b. <main> recovery CTAs on /404.html and /es/404.html emit content_cta_click with from_game='404',
+    //      while header, footer, and breadcrumb links emit nothing
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/404.html',
+        expectedLocale: 'en',
+        lobbyHref: '/',
+        topTransfersHref: '/games/top_transfers.html',
+        passportHref: '/games/passport_fc.html',
+        aboutHref: '/about.html',
+        breadcrumbLabel: 'Breadcrumb',
+      },
+      {
+        url: 'https://playmaker.best/es/404.html',
+        expectedLocale: 'es',
+        lobbyHref: '/es/',
+        topTransfersHref: '/es/games/top_transfers.html',
+        passportHref: '/es/games/passport_fc.html',
+        aboutHref: '/es/about.html',
+        breadcrumbLabel: 'Ruta de navegación',
+      },
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: tc.url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const header = makeDomNode('header');
+      const headerLobbyLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      header.appendChild(headerLobbyLink);
+
+      const footer = makeDomNode('footer');
+      const footerLobbyLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      const footerAboutLink = makeDomNode('a', { attrs: { href: tc.aboutHref } });
+      footer.appendChild(footerLobbyLink);
+      footer.appendChild(footerAboutLink);
+
+      const main = makeDomNode('main');
+      const crumbNav = makeDomNode('nav', { attrs: { 'aria-label': tc.breadcrumbLabel } });
+      const crumbLobbyLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      crumbNav.appendChild(crumbLobbyLink);
+      main.appendChild(crumbNav);
+
+      const ctaContainer = makeDomNode('div');
+      const mainLobbyLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      const topTransfersLink = makeDomNode('a', { attrs: { href: tc.topTransfersHref } });
+      const passportLink = makeDomNode('a', { attrs: { href: tc.passportHref } });
+      ctaContainer.appendChild(mainLobbyLink);
+      ctaContainer.appendChild(topTransfersLink);
+      ctaContainer.appendChild(passportLink);
+      main.appendChild(ctaContainer);
+
+      // Header, footer, and breadcrumb links on 404 must emit nothing
+      for (const ignored of [headerLobbyLink, footerLobbyLink, footerAboutLink, crumbLobbyLink]) {
+        env.doc.body.dispatchEvent('click', { target: ignored });
+      }
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        `Header, footer, and breadcrumb links on ${tc.url} must emit no beacon events`
+      );
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        `Header, footer, and breadcrumb links on ${tc.url} must emit no fetch events`
+      );
+
+      // <main> lobby recovery CTA
+      env.doc.body.dispatchEvent('click', { target: mainLobbyLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Main lobby recovery CTA on ${tc.url} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, '404');
+      assert.strictEqual(beaconCalls[0].body.to_game, 'lobby');
+      assert.strictEqual(beaconCalls[0].body.target, 'lobby');
+      assert.strictEqual(beaconCalls[0].body.locale, tc.expectedLocale);
+      assert.ok(
+        beaconCalls[0].body.extraDetails.includes('surface: 404_cta | cta: lobby_hero'),
+        `Main lobby recovery CTA on ${tc.url} must include surface: 404_cta | cta: lobby_hero`
+      );
+
+      // <main> daily game recovery CTAs
+      for (const [linkNode, expectedGame] of [
+        [topTransfersLink, 'top_transfers'],
+        [passportLink, 'passport_fc'],
+      ]) {
+        beaconCalls.length = 0;
+        env.gtagCalls.length = 0;
+        env.doc.body.dispatchEvent('click', { target: linkNode });
+        assert.strictEqual(
+          beaconCalls.length,
+          1,
+          `Daily game recovery CTA (${expectedGame}) on ${tc.url} must dispatch via sendBeacon`
+        );
+        assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+        assert.strictEqual(beaconCalls[0].body.from_game, '404');
+        assert.strictEqual(beaconCalls[0].body.to_game, expectedGame);
+        assert.strictEqual(beaconCalls[0].body.target, expectedGame);
+        assert.strictEqual(beaconCalls[0].body.locale, tc.expectedLocale);
+        assert.ok(
+          beaconCalls[0].body.extraDetails.includes('surface: 404_cta'),
+          `Daily game recovery CTA (${expectedGame}) on ${tc.url} must include surface: 404_cta`
+        );
+
+        const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+        assert.ok(gtagCta, `GA4 must receive content_cta_click for ${expectedGame} on ${tc.url}`);
+        assert.strictEqual(gtagCta[2].from_game, '404');
+        assert.strictEqual(gtagCta[2].to_game, expectedGame);
+        assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+      }
+    }
+
+    console.log(
+      '  ✓ Test 38 Passed: Single-segment league hub CTAs and 404 recovery CTAs verified across EN/ES routes'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
