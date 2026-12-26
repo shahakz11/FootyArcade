@@ -56,21 +56,21 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=96" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=96" />
-<link rel="modulepreload" href="../../games/chunks/chunk-6JKQOANO.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-KNPRH3IV.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-NME2WWPL.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=96"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=97" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=97" />
+<link rel="modulepreload" href="../../games/chunks/chunk-AGJYVP7T.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-NARMCHAI.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-R7XYZHYP.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=97"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=97" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=97"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=96" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=97" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=96"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=97"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,m=i.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=i.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),P=(r.get("league")||"").trim().toLowerCase(),a=P==="mundial"?"world-cup":P;if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const z=(r.get("match")||"").trim(),x=parseInt(r.get("p")||r.get("idx")||"1",10),C=x>=1?x:1,I=`${f}league-packs`,v=`${I}/${a}/${s}`,U=`${v}/index.json${k}`,b=c(U),t={type:"league",manifestUrl:U,manifestPromise:b};b.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let u=Math.max(0,Math.min(o-1,C-1));if(z&&e.match_ids?.findIndex){const R=e.match_ids.findIndex(S=>S!=null&&`${S}`===z);R!==-1&&(u=R)}const j=Math.floor(u/l),H=e.chunks?.[j]||e.version||"",M=`${v}/c${j}.json${g(H)}`,h=e.puzzle_pools?.[u]?`${e.puzzle_pools[u]}`:"",p=h?`${I}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=M,t.chunkPromise=c(M),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -198,7 +198,7 @@ Dificultad: Más fácil → Más difícil
 Puntuación: <span id="current-score-num">0</span>/10
 </span>
 </div>
-<div id="round-progress-bar" class="grid grid-cols-10 gap-1.5 min-h-[8px]" role="progressbar"
+<div id="round-progress-bar" class="grid grid-cols-10 gap-1.5" role="progressbar"
 aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="Progreso de 10 rondas">
 </div>
 </div>
@@ -461,6 +461,7 @@ Ediciones por Liga · Compañeros
 <a href="/es/ligas/serie-a/companeros/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/bundesliga/companeros/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/ligue-1/companeros/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/europa-league/companeros/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Europa League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 </div>
 </section>
 <!-- GEO:HOWTO_FAQ_END -->
@@ -610,6 +611,8 @@ Ediciones por Liga · Compañeros
 <a href="/es/ligas/bundesliga/companeros/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Bundesliga</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/ligue-1/companeros/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Ligue 1</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/europa-league/companeros/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Europa League</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 hover:text-accent hover:underline transition-colors">Todas las Ligas</a>
 </div>
@@ -885,9 +888,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=96"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=96"></script>
-<script defer src="../../games/footy-permalink.min.js?v=96"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=97"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=97"></script>
+<script defer src="../../games/footy-permalink.min.js?v=97"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 5, "main_player": {"player_id": 708265, "name": "Bradley Barcola", "nationality": "France", "position": "Attack", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/708265-1780989250.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 36, "flag": "🇫🇷"}, {"player_id": 607223, "name": "Rayan Cherki", "nationality": "France", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/607223-1773302431.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 33, "flag": "🇫🇷"}, {"player_id": 181767, "name": "Marquinhos", "nationality": "Brazil", "position": "Defender", "peak_value_eur": 75000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/181767-1672303747.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 94, "flag": "🇧🇷"}, {"player_id": 450936, "name": "Tanguy Ndombélé", "nationality": "France", "position": "Midfield", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/450936-1756824689.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 7, "flag": "🇫🇷"}, {"player_id": 229004, "name": "Moussa Dembélé", "nationality": "France", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/229004-1672831392.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 26, "flag": "🇫🇷"}, {"player_id": 131225, "name": "Nicolás Tagliafico", "nationality": "Argentina", "position": "Defender", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/131225-1668181437.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 27, "flag": "🇦🇷"}, {"player_id": 181778, "name": "Emerson Palmieri", "nationality": "Italy", "position": "Defender", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/181778-1660636930.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 8, "flag": "🇮🇹"}, {"player_id": 348026, "name": "Nordi Mukiele", "nationality": "France", "position": "Defender", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/348026-1727378130.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 13, "flag": "🇫🇷"}, {"player_id": 79422, "name": "Keylor Navas", "nationality": "Costa Rica", "position": "Goalkeeper", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/79422-1672304953.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 3, "flag": "🇨🇷"}, {"player_id": 951579, "name": "Saël Kumbedi", "nationality": "France", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/951579-1672831110.jpg?lm=1", "shared_clubs": ["Lyon"], "matches_together": 19, "flag": "🇫🇷"}]};
@@ -909,7 +912,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=96"></script>
-<script defer src="../../games/engines/teammates.min.js?v=96"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=97"></script>
+<script defer src="../../games/engines/teammates.min.js?v=97"></script>
 </body>
 </html>

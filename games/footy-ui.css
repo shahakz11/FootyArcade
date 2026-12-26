@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=96) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=97) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1649,6 +1649,70 @@ html[lang=es] .fa-offline-pill {
   }
   html[lang=es] #fa-lobby-filters {
     min-height: 122px;
+  }
+}
+#tables-container {
+  min-height: 530px;
+}
+#match-header-card {
+  min-height: 112px;
+}
+#round-progress-bar {
+  min-height: 8px;
+}
+#arena-section {
+  min-height: 320px;
+}
+#comparison-prompt {
+  min-height: 40px;
+}
+#ladder-steps-container {
+  min-height: 420px;
+}
+#clue-cards-section {
+  min-height: 424px;
+}
+#current-clubs-tags {
+  min-height: 34px;
+}
+#chain-steps-container {
+  min-height: 260px;
+}
+#answers-grid {
+  min-height: 340px;
+}
+#target-name {
+  min-height: 60px;
+}
+#home-pitch-board,
+#away-pitch-board {
+  min-height: 440px;
+}
+#status-hud {
+  min-height: 112px;
+}
+@media (min-width: 640px) {
+  #match-header-card {
+    min-height: 136px;
+  }
+  #arena-section {
+    min-height: 504px;
+  }
+  #comparison-prompt {
+    min-height: 48px;
+  }
+  #answers-grid {
+    min-height: 180px;
+  }
+  #target-name {
+    min-height: 44px;
+  }
+  #home-pitch-board,
+  #away-pitch-board {
+    min-height: 480px;
+  }
+  #status-hud {
+    min-height: 116px;
   }
 }
 

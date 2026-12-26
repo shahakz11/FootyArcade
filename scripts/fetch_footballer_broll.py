@@ -71,6 +71,12 @@ from scripts.fetch_broll import (  # noqa: E402
     select_pexels_video_file,
     select_pixabay_video_stream,
 )
+from scripts.media_ingest_utils import (  # noqa: E402
+    WIKIMEDIA_COMMONS_API_URL as WIKIMEDIA_COMMONS_API_URL,
+    is_allowed_wikimedia_license as is_allowed_wikimedia_license,
+    redact_common_secrets,
+    search_wikimedia_commons_items,
+)
 from scripts.name_normalization import (  # noqa: E402
     dedupe_canonical_names,
     normalize_player_name,
@@ -96,7 +102,6 @@ MAX_SOURCE_DURATION_SEC = 360.0
 MIN_OUTPUT_BYTES = 100_000
 YTDLP_COOKIES_ENV_VAR = "YTDLP_COOKIES_FILE"
 DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES = 3
-WIKIMEDIA_COMMONS_API_URL = "https://commons.wikimedia.org/w/api.php"
 MULTI_SOURCE_DEFAULT_ORDER: tuple[str, ...] = (
     "pexels",
     "pixabay",
@@ -132,11 +137,6 @@ _COOKIES_CLI_ARG_RE = re.compile(r"(--cookies(?:=|\s+))(['\"]?)([^'\"\s]+)\2")
 _COOKIE_PATH_RE = re.compile(
     r"(?:/[^\s'\",;:]*cookie[^\s'\",;:]*|[A-Za-z]:\\[^\s'\",;:]*cookie[^\s'\",;:]*)", re.IGNORECASE
 )
-_SENSITIVE_HEADER_RE = re.compile(
-    r"((?:set-)?cookie|authorization|x-goog-authuser|x-api-key)\s*[:=]\s*[^\r\n]+",
-    re.IGNORECASE,
-)
-_SENSITIVE_KEY_PARAM_RE = re.compile(r"([?&](?:key|api_key|token)=)[^&\s]+", re.IGNORECASE)
 
 YTDLP_PORTRAIT_HD_FORMAT = (
     f"bestvideo[vcodec^=avc1][width>={PREFERRED_BROLL_WIDTH}][height>={PREFERRED_BROLL_HEIGHT}]"
@@ -1084,12 +1084,9 @@ def redact_sensitive_text(
         os.environ.get("PIXABAY_API_KEY", "").strip(),
         *[str(s).strip() for s in secrets if s],
     ]
-    for secret_val in sorted({s for s in env_secrets if len(s) >= 4}, key=len, reverse=True):
-        sanitized = sanitized.replace(secret_val, "[REDACTED_KEY]")
     sanitized = _COOKIES_CLI_ARG_RE.sub(r"\1[REDACTED_COOKIES_PATH]", sanitized)
     sanitized = _COOKIE_PATH_RE.sub("[REDACTED_COOKIES_PATH]", sanitized)
-    sanitized = _SENSITIVE_KEY_PARAM_RE.sub(r"\1[REDACTED_KEY]", sanitized)
-    sanitized = _SENSITIVE_HEADER_RE.sub(r"\1: [REDACTED]", sanitized)
+    sanitized = redact_common_secrets(sanitized, secrets=env_secrets)
     collapsed = " | ".join(line.strip() for line in sanitized.splitlines() if line.strip())
     if len(collapsed) > 400:
         return collapsed[:397] + "..."
@@ -1206,29 +1203,6 @@ def _next_available_clip_path(broll_dir: str, slug: str) -> str:
         if not os.path.exists(candidate):
             return candidate
         idx += 1
-
-
-def _strip_html_tags(raw: str) -> str:
-    return re.sub(r"<[^>]+>", "", str(raw or "")).strip()
-
-
-def is_allowed_wikimedia_license(license_short: str, license_url: str = "") -> tuple[bool, str]:
-    """
-    Validates that a Wikimedia Commons asset carries a CC0 / Public Domain or
-    commercial-safe CC-BY license (rejecting NC, ND, or unknown licenses).
-    """
-    combined = f"{license_short} {license_url}".strip().lower()
-    if not combined:
-        return (False, "missing license metadata")
-    if any(
-        bad in combined for bad in ("-nc", "nc-", "noncommercial", "non-commercial", "-nd", "nd-")
-    ):
-        return (False, f"non-commercial or no-derivatives license ({license_short})")
-    if any(ok in combined for ok in ("cc0", "public domain", "pd-", "cc-zero", "pdm")):
-        return (True, "CC0/Public Domain")
-    if re.search(r"\bcc[\s_-]*by\b", combined):
-        return (True, license_short or "CC-BY")
-    return (False, f"unsupported license ({license_short})")
 
 
 def search_pexels_candidates(
@@ -1381,57 +1355,22 @@ def search_wikimedia_candidates(
     if is_off_brand_q:
         return []
 
-    params = urllib.parse.urlencode(
-        {
-            "action": "query",
-            "format": "json",
-            "generator": "search",
-            "gsrnamespace": "6",
-            "gsrlimit": str(max(limit * 3, 12)),
-            "gsrsearch": query,
-            "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
-        }
+    items = search_wikimedia_commons_items(
+        query,
+        limit=limit,
+        fetch_json_fn=_fetch_json,
+        error_prefix=f"wikimedia search failed for {query!r}",
+        redact_fn=redact_sensitive_text,
+        errors=errors,
     )
-    url = f"{WIKIMEDIA_COMMONS_API_URL}?{params}"
-    try:
-        payload = _fetch_json(url)
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
-        if errors is not None:
-            errors.append(
-                f"wikimedia search failed for {query!r}: {redact_sensitive_text(str(exc))}"
-            )
-        return []
-
-    pages = (payload.get("query") or {}).get("pages") if isinstance(payload, dict) else {}
-    if not isinstance(pages, dict):
-        return []
 
     candidates: list[dict[str, Any]] = []
-    for page in pages.values():
-        if not isinstance(page, dict):
-            continue
-        title = str(page.get("title") or "")
-        ii_list = page.get("imageinfo") or []
-        if not ii_list or not isinstance(ii_list[0], dict):
-            continue
-        info = ii_list[0]
-        mime = str(info.get("mime") or "").lower()
-        download_url = str(info.get("url") or "").strip()
-        if not download_url:
-            continue
-
-        extmeta = info.get("extmetadata") or {}
-        lic_short = _strip_html_tags((extmeta.get("LicenseShortName") or {}).get("value", ""))
-        lic_url = _strip_html_tags((extmeta.get("LicenseUrl") or {}).get("value", ""))
-        ok_lic, _ = is_allowed_wikimedia_license(lic_short, lic_url)
-        if not ok_lic:
-            continue
-
-        desc = _strip_html_tags((extmeta.get("ImageDescription") or {}).get("value", ""))
-        artist = _strip_html_tags((extmeta.get("Artist") or {}).get("value", ""))
-        credit = _strip_html_tags((extmeta.get("Credit") or {}).get("value", ""))
-        attribution = artist or credit or "Wikimedia Commons"
+    for item in items:
+        title = item["title"]
+        mime = item["mime"]
+        download_url = item["download_url"]
+        desc = item["description"]
+        attribution = item["artist"] or item["credit"] or "Wikimedia Commons"
 
         is_off_brand_meta, _ = is_off_brand_broll_clip(
             title, metadata={"title": title, "description": desc, "url": download_url}
@@ -1440,12 +1379,12 @@ def search_wikimedia_candidates(
             continue
 
         try:
-            w = int(info.get("width") or 0)
-            h = int(info.get("height") or 0)
+            w = int(item["width"] or 0)
+            h = int(item["height"] or 0)
         except (TypeError, ValueError):
             continue
 
-        clean_title = re.sub(r"^File:", "", title, flags=re.IGNORECASE)
+        clean_title = item["clean_title"]
         stem = player_name_to_slug(os.path.splitext(clean_title)[0])[:48]
         if not stem:
             continue
@@ -1476,11 +1415,11 @@ def search_wikimedia_candidates(
                 "slug": f"wikimedia_{stem}",
                 "label": clean_title,
                 "download_url": download_url,
-                "source_url": str(info.get("descriptionurl") or download_url),
+                "source_url": item["description_url"],
                 "width": w,
                 "height": h,
-                "license": lic_short or "CC-BY",
-                "license_url": lic_url,
+                "license": item["license_short"] or "CC-BY",
+                "license_url": item["license_url"],
                 "attribution": attribution,
                 "metadata": {"title": clean_title, "description": desc},
             }

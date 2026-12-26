@@ -42,7 +42,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
     def test_all_83_league_packs_exist_and_contain_verified_league_puzzles(self):
         configs = build_content_hubs.LEAGUE_CONFIGS
-        self.assertEqual(len(configs), 7)
+        self.assertEqual(len(configs), 8)
 
         qualifier_set = set(build_league_packs.WORLD_CUP_QUALIFIER_NATIONS)
         pools_dir = PACKS_ROOT / "_pools"
@@ -113,7 +113,13 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 if is_intl
                 else build_league_packs.DOMESTIC_MODES
             )
-            self.assertEqual(len(modes), 11 if is_intl else 12)
+            if slug == "europa-league":
+                modes = tuple(m for m in modes if m != "linem_up")
+                self.assertFalse(
+                    (PACKS_ROOT / slug / "linem_up" / "index.json").exists(),
+                    "europa-league must not emit an empty linem_up pack while EL has 0 matches",
+                )
+            self.assertEqual(len(modes), 11 if (is_intl or slug == "europa-league") else 12)
             if is_intl:
                 self.assertEqual(cfg.get("excluded_modes"), ["club_connect"])
                 self.assertEqual(build_league_packs.CLUB_ONLY_MODES, ("club_connect",))
@@ -367,7 +373,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                                 self.assertNotEqual(prev.get("stat_key"), node.get("stat_key"))
                                 self.assertNotEqual(prev.get("stat_value"), node.get("stat_value"))
 
-        self.assertEqual(pack_count, 83)
+        self.assertEqual(pack_count, 94)
 
     def test_league_pack_chunk_size_total_budget_and_firebase_cache_headers(self):
         total_bytes = 0
@@ -480,9 +486,11 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 if is_intl
                 else build_league_packs.HUB_DOMESTIC_MODES
             )
+            if slug == "europa-league":
+                modes = tuple(m for m in modes if m != "linem_up")
 
             linem_match_ids = set()
-            if not is_intl:
+            if not is_intl and slug != "europa-league":
                 linem_manifest = json.loads(
                     (PACKS_ROOT / slug / "linem_up" / "index.json").read_text(encoding="utf-8")
                 )
@@ -499,7 +507,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 # Every challenge card must link to its promoted static canonical URL or ?league={slug}
                 from scripts import build_league_mode_pages
 
-                expected_mode_count = 11 if is_intl else 12
+                expected_mode_count = 11 if (is_intl or slug == "europa-league") else 12
                 self.assertEqual(len(modes), expected_mode_count)
                 for mode in modes:
                     promoted = build_league_mode_pages.get_promoted_league_mode_href(
@@ -561,7 +569,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     )
 
                 # Iconic match cards in domestic/continental hubs must link to ?league={slug}&match={game_id}
-                if not is_intl:
+                if not is_intl and slug != "europa-league":
                     match_hrefs = re.findall(
                         rf'href="({re.escape(game_prefix)}linem_up\.html\?league={re.escape(slug)}&(?:amp;)?match=(\d+))"',
                         html,
@@ -650,7 +658,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
     def test_all_83_league_packs_match_fresh_builder_output(self):
         fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
         manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
-        self.assertEqual(len(manifest_keys), 83)
+        self.assertEqual(len(manifest_keys), 94)
 
         committed_files = {
             p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
@@ -716,7 +724,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         pack_files = sorted(PACKS_ROOT.rglob("*.json"))
         manifest_files = [p for p in pack_files if p.name == "index.json"]
-        self.assertEqual(len(manifest_files), 83)
+        self.assertEqual(len(manifest_files), 94)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))

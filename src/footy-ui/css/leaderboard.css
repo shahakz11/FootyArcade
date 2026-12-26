@@ -407,6 +407,9 @@
   color: var(--fa-text-strong, #f8fafc);
   overflow: hidden;
 }
+.fa-lb-modal-panel [hidden] {
+  display: none !important;
+}
 .fa-lb-modal-header {
   display: flex;
   align-items: flex-start;
@@ -449,8 +452,7 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-.fa-lb-modal-toolbar.hidden,
-.fa-lb-nick-form.hidden {
+.fa-lb-modal-toolbar.hidden {
   display: none;
 }
 .fa-lb-search-wrap {
@@ -507,6 +509,9 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.1));
+}
+.fa-lb-nick-form.hidden {
+  display: none;
 }
 .fa-lb-nick-label {
   font-family: var(--fa-font-mono, ui-monospace, monospace);
@@ -821,8 +826,14 @@
     max-height: 92vh;
     overflow-y: auto;
   }
+  .fa-lb-modal-tabpanel {
+    min-height: 150px;
+  }
   .fa-lb-modal-body {
     min-height: 150px;
+  }
+  .fa-lb-modal-footer {
+    flex-shrink: 0;
   }
   .fa-lb-modal-footer .fa-lb-share-btn {
     padding: 6px 10px;
