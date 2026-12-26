@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=76"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=76"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-OUSTPNOI.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-VF5EYI7S.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-SVJ3ZXRP.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-SVVJLNM5.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=76",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=ed727f8dd7f3",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=ed727f8dd7f3",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 255, 102, 153;
@@ -233,7 +233,7 @@
           "name": "¿Cómo funcionan las 3 listas de Cualquiera Menos de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada reto entre los 80 de el Calcio italiano veta a un referente —como Fabio Cannavaro (Played for BOTH Inter & Napoli, 19 opciones) o Andrea Pirlo— y acepta cualquier alternativa válida."
+            "text": "Cada reto entre los 80 de el Calcio italiano veta a un referente —como Fabio Cannavaro (Jugó tanto en Inter como en Napoli, 19 opciones) o Andrea Pirlo— y acepta cualquier alternativa válida."
           }
         },
         {
@@ -428,121 +428,121 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Fabio Cannavaro</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Inter &amp; Napoli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Inter como en Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">19</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Andrea Pirlo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for AC Milan (peak market value ≥ €100M)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en AC Milan (valor de mercado máx. ≥ €100M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Baggio</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for AC Milan (peak market value ≥ €100M)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en AC Milan (valor de mercado máx. ≥ €100M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Goran Pandev</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Inter &amp; Napoli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Inter como en Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">19</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Aleksandar Kolarov</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Inter &amp; Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Inter como en Manchester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Álvaro Morata</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spanish who played for AC Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Español que jugó en AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">11</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gabriel Batistuta</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentinian who played for Roma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentino que jugó en Roma</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">16</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Clarence Seedorf</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dutch who played for Inter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Neerlandés que jugó en Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Paulo Dybala</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentinian who played for Roma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentino que jugó en Roma</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">16</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Hernán Crespo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentinian who played for AC Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentino que jugó en AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Dino Zoff</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Juventus (peak market value ≥ €100M)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en Juventus (valor de mercado máx. ≥ €100M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">13</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Cristian Chivu</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Romanian who played for Roma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rumano que jugó en Roma</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Adrian Mutu</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Romanian who played for Inter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rumano que jugó en Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Edgar Davids</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dutch who played for AC Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Neerlandés que jugó en AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">14</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Christian Vieri</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atalanta &amp; Lazio</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atalanta como en Lazio</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">17</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefan de Vrij</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dutch who played for Lazio</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Neerlandés que jugó en Lazio</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Adriano</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Flamengo &amp; Inter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Flamengo como en Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alessandro Bastoni</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Atalanta &amp; Inter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó tanto en Atalanta como en Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">23</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Federico Chiesa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italian who played for Liverpool</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italiano que jugó en Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Diego Simeone</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentinian who played for Lazio</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentino que jugó en Lazio</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">24</td>
                             </tr>
                             </tbody>
@@ -555,7 +555,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Volumen verificado en Serie A: 80 tableros con 240 listas de exclusión.</li>
-                        <li class="leading-relaxed">Lista más amplia en Serie A: 25 respuestas válidas en «Played for Eintracht Frankfurt (peak market value ≥ €30M)» (sin Andreas Möller).</li>
+                        <li class="leading-relaxed">Lista más amplia en Serie A: 25 respuestas válidas en «Jugó en Eintracht Frankfurt (valor de mercado máx. ≥ €30M)» (sin Andreas Möller).</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -637,7 +637,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                             <span>¿Cómo funcionan las 3 listas de Cualquiera Menos de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada reto entre los 80 de el Calcio italiano veta a un referente —como Fabio Cannavaro (Played for BOTH Inter &amp; Napoli, 19 opciones) o Andrea Pirlo— y acepta cualquier alternativa válida.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada reto entre los 80 de el Calcio italiano veta a un referente —como Fabio Cannavaro (Jugó tanto en Inter como en Napoli, 19 opciones) o Andrea Pirlo— y acepta cualquier alternativa válida.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1077,10 +1077,10 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=76"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=76"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=76"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=76"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
@@ -1090,7 +1090,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=76"></script>
-<script defer src="../../../../games/engines/anyone_but.min.js?v=76"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/anyone_but.min.js?v=78"></script>
 </body>
 </html>

@@ -121,8 +121,13 @@ class TestReducedMotion(unittest.TestCase):
         import re
 
         css_parts = []
-        for rel in ("footy-ui.css", "footy-ui-deferred.css"):
+        for rel in ("footy-ui.css", "footy-ui-deferred.css", "footy-lobby-deferred.css"):
             with open(os.path.join(self.root_dir, "games", rel), encoding="utf-8") as f:
+                css_parts.append(f.read())
+        for partial in sorted(
+            glob.glob(os.path.join(self.root_dir, "src", "footy-ui", "css", "*.css"))
+        ):
+            with open(partial, encoding="utf-8") as f:
                 css_parts.append(f.read())
         css = "\n".join(css_parts)
 

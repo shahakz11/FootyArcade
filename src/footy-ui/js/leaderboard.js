@@ -1,9 +1,11 @@
 // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
+import '../css/lazy-tokens.css';
+import '../css/modal-leaderboard-card.css';
+import '../css/leaderboard.css';
 import {
   $id,
   $el,
   isSpanishLocale,
-  uiT,
   escapeStatsHtml,
   todayStr,
   getDisplayPrefs,
@@ -13,9 +15,21 @@ import { FootyDialog, setFieldInvalid } from './accessibility.js';
 import { toast } from './notifications.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
+import {
+  DAILY_LEADERBOARD_NICKNAME_KEY,
+  sanitizeLeaderboardNickname,
+  getDailyLeaderboardNickname,
+  trLeaderboard,
+  renderPostGameLeaderboardSyncedView,
+  renderPostGameLeaderboardFormView,
+} from './lazy-utils.js';
 
 export const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
-export const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
+export {
+  DAILY_LEADERBOARD_NICKNAME_KEY,
+  sanitizeLeaderboardNickname,
+  getDailyLeaderboardNickname,
+} from './lazy-utils.js';
 export const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';
 export const DAILY_LEADERBOARD_SCOPE_KEY = 'fa_daily_lb_scope';
 export const PRIVATE_LEAGUE_MAX_JOINED = 10;
@@ -51,10 +65,14 @@ export const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
   more_or_less: 10,
 };
 
+export const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+
 const _state = {
   period: 'daily',
   scope: 'global',
   snapshots: {},
+  fetchedAt: {},
+  inflight: {},
   loading: {},
   errors: {},
   lobbyBound: false,
@@ -70,6 +88,14 @@ const _state = {
   searchTimer: null,
   searchTracked: false,
 };
+
+function _isSnapshotFresh(key) {
+  return Boolean(
+    _state.snapshots[key] &&
+    _state.fetchedAt[key] > 0 &&
+    Date.now() - _state.fetchedAt[key] < DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS
+  );
+}
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -111,19 +137,7 @@ function _getLang(explicitLang) {
 }
 
 function _t(key, fallbackEn, fallbackEs, vars, lang) {
-  const resolvedLang = _getLang(lang);
-  const isEs = resolvedLang === 'es';
-  const fallback = isEs ? fallbackEs : fallbackEn;
-  let text =
-    typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
-      ? FootyI18n.tr(key, fallback, vars, resolvedLang)
-      : uiT(key, fallback);
-  if (vars && typeof vars === 'object') {
-    Object.entries(vars).forEach(([k, v]) => {
-      text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
-    });
-  }
-  return text;
+  return trLeaderboard(key, fallbackEn, fallbackEs, vars, _getLang(lang));
 }
 
 function _fmtNum(n, lang) {
@@ -624,21 +638,6 @@ export function getLeaderboardApiUrl() {
   return FEEDBACK_WEBHOOK_URL;
 }
 
-export function sanitizeLeaderboardNickname(raw) {
-  if (raw === undefined || raw === null) return '';
-  return (
-    String(raw)
-      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-      .replace(/<[^>]*>/g, '')
-      // eslint-disable-next-line no-control-regex
-      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 16)
-      .trim()
-  );
-}
-
 export function normalizePrivateLeagueCode(raw) {
   if (raw === undefined || raw === null) return '';
   const cleaned = String(raw)
@@ -662,7 +661,6 @@ export function sanitizePrivateLeagueName(raw) {
       .trim()
   );
 }
-
 export function getLeaderboardParticipantId() {
   try {
     const existing = localStorage.getItem(DAILY_LEADERBOARD_PARTICIPANT_KEY);
@@ -677,16 +675,6 @@ export function getLeaderboardParticipantId() {
     localStorage.setItem(DAILY_LEADERBOARD_PARTICIPANT_KEY, generated);
   } catch (_) {}
   return generated;
-}
-
-export function getDailyLeaderboardNickname() {
-  try {
-    const raw = localStorage.getItem(DAILY_LEADERBOARD_NICKNAME_KEY);
-    const clean = sanitizeLeaderboardNickname(raw);
-    return clean.length >= 2 ? clean : '';
-  } catch (_) {
-    return '';
-  }
 }
 
 export function setDailyLeaderboardNickname(raw) {
@@ -958,6 +946,11 @@ export async function submitDailyLeaderboardScores(opts = {}) {
     : collectTodayDailyLeaderboardEntries();
   const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
+  const includeSnapshotPeriod =
+    opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+      ? opts.includeSnapshotPeriod
+      : '';
+
   const payload = {
     type: 'submit_daily_leaderboard_score',
     participantId,
@@ -965,6 +958,7 @@ export async function submitDailyLeaderboardScores(opts = {}) {
     utcDate: opts.utcDate || todayStr(),
     url: opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
     updateNicknameOnly,
+    ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
     entries: entries.map((e) => {
       const item = {
         gameId: e.gameId,
@@ -1622,42 +1616,67 @@ async function _loadPeriod(period, opts = {}) {
   const lang = _getLang(merged.lang);
   const scope = merged.scope || _state.scope || 'global';
   const key = _scopeKey(scope, period);
+  const force = Boolean(merged.force);
+
+  if (!force && _isSnapshotFresh(key)) {
+    _renderLobbyCard(lang);
+    _renderFullModalContent(lang);
+    return _state.snapshots[key];
+  }
+
+  if (_state.inflight[key]) {
+    return _state.inflight[key];
+  }
+
   _state.loading[key] = true;
   _state.errors[key] = null;
   _renderLobbyCard(lang);
   _renderFullModalContent(lang);
 
-  const res = await fetchDailyLeaderboard({
-    period,
-    leagueCode: scope !== 'global' ? scope : '',
-    apiUrl: merged.apiUrl,
-    fetchImpl: merged.fetchImpl,
-  });
+  const req = (async () => {
+    try {
+      const res = await fetchDailyLeaderboard({
+        period,
+        leagueCode: scope !== 'global' ? scope : '',
+        apiUrl: merged.apiUrl,
+        fetchImpl: merged.fetchImpl,
+      });
 
-  _state.loading[key] = false;
-  if (res?.status === 'success') {
-    _state.snapshots[key] = res;
-    _state.errors[key] = null;
-    if (scope !== 'global' && res.league?.code && res.league?.name) {
-      const joined = getJoinedPrivateLeagues();
-      if (joined.some((l) => l.code === res.league.code)) {
-        _upsertLocalLeague(res.league);
+      _state.loading[key] = false;
+      if (res?.status === 'success') {
+        _state.snapshots[key] = res;
+        _state.fetchedAt[key] = Date.now();
+        _state.errors[key] = null;
+        if (scope !== 'global' && res.league?.code && res.league?.name) {
+          const joined = getJoinedPrivateLeagues();
+          if (joined.some((l) => l.code === res.league.code)) {
+            _upsertLocalLeague(res.league);
+          }
+        }
+      } else {
+        _state.errors[key] = res || { status: 'error' };
+        trackEvent('daily_leaderboard_error', {
+          surface: merged.surface || 'lobby_card',
+          method: 'fetch',
+          value: period,
+          reason: _classifyLeaderboardError(res),
+          locale: lang,
+        });
+      }
+
+      const activeLang = _getLang(merged.lang);
+      _renderLobbyCard(activeLang);
+      _renderFullModalContent(activeLang);
+      return res;
+    } finally {
+      if (_state.inflight[key] === req) {
+        _state.inflight[key] = null;
       }
     }
-  } else {
-    _state.errors[key] = res || { status: 'error' };
-    trackEvent('daily_leaderboard_error', {
-      surface: merged.surface || 'lobby_card',
-      method: 'fetch',
-      value: period,
-      reason: _classifyLeaderboardError(res),
-      locale: lang,
-    });
-  }
+  })();
 
-  _renderLobbyCard(lang);
-  _renderFullModalContent(lang);
-  return res;
+  _state.inflight[key] = req;
+  return req;
 }
 
 function _switchScope(nextScope, opts = {}) {
@@ -1669,8 +1688,13 @@ function _switchScope(nextScope, opts = {}) {
   _renderLobbyCard(lang);
   _renderFullModalContent(lang);
   const key = _scopeKey(resolved, _state.period);
-  if (!_state.snapshots[key] || opts.refresh) {
-    return _loadPeriod(_state.period, { ...opts, scope: resolved, lang });
+  if (!_isSnapshotFresh(key) || opts.refresh) {
+    return _loadPeriod(_state.period, {
+      ...opts,
+      scope: resolved,
+      lang,
+      force: Boolean(opts.refresh),
+    });
   }
   return Promise.resolve(_state.snapshots[key]);
 }
@@ -1740,7 +1764,7 @@ function _ensureFullModalEl(lang) {
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
       const key = _scopeKey(_state.scope, nextPeriod);
-      if (!_state.snapshots[key]) {
+      if (!_isSnapshotFresh(key)) {
         _loadPeriod(nextPeriod, { lang: curLang, surface: 'full_modal' });
       }
     }
@@ -1788,7 +1812,7 @@ function _ensureFullModalEl(lang) {
         value: _state.period,
         locale: curLang,
       });
-      _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+      _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
       return;
     }
     if (action === 'open-league-manage') {
@@ -1985,12 +2009,14 @@ function _ensureFullModalEl(lang) {
     }
     if (fb) fb.classList.add('hidden');
 
+    const submitPeriod = _state.period;
     const localEntries = collectTodayDailyLeaderboardEntries();
     const merged = _state.lobbyOpts || {};
     const res = await submitDailyLeaderboardScores({
       nickname: clean,
       entries: localEntries,
       updateNicknameOnly: localEntries.length === 0,
+      includeSnapshotPeriod: _state.scope === 'global' ? submitPeriod : undefined,
       apiUrl: merged.apiUrl,
       fetchImpl: merged.fetchImpl,
     });
@@ -2020,8 +2046,26 @@ function _ensureFullModalEl(lang) {
         daily_completed: localEntries.length,
         locale: curLang,
       });
-      _state.snapshots = {};
-      await _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+      const returnedSnapshot = res.snapshot;
+      const snapshotPeriod =
+        returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+          ? returnedSnapshot.period
+          : submitPeriod;
+      if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
+        const globalKey = _scopeKey('global', snapshotPeriod);
+        _state.snapshots = { [globalKey]: returnedSnapshot };
+        _state.fetchedAt = { [globalKey]: Date.now() };
+        _state.errors[globalKey] = null;
+        _renderLobbyCard(curLang);
+        _renderFullModalContent(curLang);
+        if (_state.scope !== 'global' || _state.period !== snapshotPeriod) {
+          await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+        }
+      } else {
+        _state.snapshots = {};
+        _state.fetchedAt = {};
+        await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+      }
     } else {
       trackEvent('daily_leaderboard_error', {
         entry_source: 'full_modal',
@@ -2821,11 +2865,12 @@ export function openDailyLeaderboardModal(opts = {}) {
   });
 
   const key = _scopeKey(_state.scope, _state.period);
-  if (_state.modalView === 'standings' && (!_state.snapshots[key] || opts.refresh)) {
+  if (_state.modalView === 'standings' && (!_isSnapshotFresh(key) || opts.refresh)) {
     _loadPeriod(_state.period, {
       lang,
       apiUrl: opts.apiUrl,
       fetchImpl: opts.fetchImpl,
+      force: Boolean(opts.refresh),
       surface: 'full_modal',
     });
   }
@@ -2895,7 +2940,7 @@ export function initLobbyLeaderboard(opts = {}) {
         });
         _renderLobbyCard(curLang);
         const key = _scopeKey(_state.scope, nextPeriod);
-        if (!_state.snapshots[key]) {
+        if (!_isSnapshotFresh(key)) {
           _loadPeriod(nextPeriod, { ...opts, surface: 'lobby_card' });
         }
       }
@@ -2927,7 +2972,7 @@ export function initLobbyLeaderboard(opts = {}) {
           value: _state.period,
           locale: _getLang(),
         });
-        _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
+        _loadPeriod(_state.period, { ...opts, force: true, surface: 'lobby_card' });
       } else if (action === 'open-modal') {
         openDailyLeaderboardModal({
           triggerEl: target,
@@ -3001,31 +3046,109 @@ export function initLobbyLeaderboard(opts = {}) {
   return _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
 }
 
+async function _submitPostGameLeaderboardOptIn(container, clean, opts, lang, ui) {
+  const btn = ui?.btn || container.querySelector?.('button[type="submit"]');
+  const fb = ui?.fb || container.querySelector?.('.fa-lb-nick-feedback');
+  const input = ui?.input || container.querySelector?.('.fa-lb-nick-input');
+  const feedbackId =
+    ui?.feedbackId ||
+    fb?.id ||
+    (container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback');
+  const origBtnText =
+    ui?.origBtnText !== undefined
+      ? ui.origBtnText
+      : _t('lb_save_sync_btn', 'Save & Sync', 'Guardar y Sincronizar', null, lang);
+
+  const localEntries = collectTodayDailyLeaderboardEntries();
+  if (
+    opts.gameId &&
+    opts.score !== undefined &&
+    !localEntries.some((item) => item.gameId === opts.gameId)
+  ) {
+    const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
+    const parsedMax = Number(opts.maxScore);
+    const effectiveMax =
+      rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
+        ? parsedMax
+        : rule?.maxScore;
+    const won = typeof opts.won === 'boolean' ? opts.won : undefined;
+    const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
+      maxScore: effectiveMax,
+      won,
+    });
+    if (norm !== null) {
+      localEntries.push({
+        gameId: opts.gameId,
+        score: Number(opts.score),
+        maxScore: effectiveMax,
+        ...(typeof won === 'boolean' ? { won } : {}),
+        normalizedPoints: norm,
+      });
+    }
+  }
+
+  const res = await submitDailyLeaderboardScores({
+    nickname: clean,
+    entries: localEntries,
+    updateNicknameOnly: localEntries.length === 0,
+    apiUrl: opts.apiUrl,
+    fetchImpl: opts.fetchImpl,
+  });
+
+  if (res?.status === 'success') {
+    setFieldInvalid(input, feedbackId, false);
+    trackEvent('daily_leaderboard_sync', {
+      entry_source: 'post_game_modal',
+      method: 'manual_submit',
+      daily_completed: localEntries.length,
+      locale: lang,
+    });
+    renderPostGameLeaderboardCard(container, {
+      ...opts,
+      submitNickname: undefined,
+      _submitUi: undefined,
+      isRestore: true,
+    });
+  } else {
+    trackEvent('daily_leaderboard_error', {
+      entry_source: 'post_game_modal',
+      surface: 'post_game_modal',
+      method: 'manual_submit',
+      reason: _classifyLeaderboardError(res),
+      locale: lang,
+    });
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origBtnText;
+    }
+    if (fb) {
+      fb.textContent = _formatErrorMessage(res, lang);
+      fb.classList.remove('hidden', 'is-ok');
+      fb.classList.add('is-error');
+    }
+    setFieldInvalid(input, feedbackId, true);
+  }
+  return res;
+}
+
 export function renderPostGameLeaderboardCard(container, opts = {}) {
   if (!container) return;
   const lang = _getLang(opts.lang);
-  const isEs = lang === 'es';
+
+  if (typeof opts.submitNickname === 'string' && opts.submitNickname) {
+    return _submitPostGameLeaderboardOptIn(
+      container,
+      opts.submitNickname,
+      opts,
+      lang,
+      opts._submitUi
+    );
+  }
+
   const savedNick = getDailyLeaderboardNickname();
-  const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
 
   if (savedNick) {
-    const syncedText = _t(
-      'lb_post_game_synced',
-      'Synced to Daily Leaderboard as {name}',
-      'Sincronizado en la clasificación como {name}',
-      { name: savedNick },
-      lang
-    );
-    const viewLabel = _t('lb_post_game_view', 'View Standings', 'Ver Clasificación', null, lang);
-    container.className = 'fa-modal-lb-card is-synced';
-    container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
-    container.querySelector?.('.fa-modal-lb-link')?.addEventListener?.('click', () => {
-      trackEvent('daily_leaderboard_cta_click', {
-        entry_source: 'post_game_modal',
-        surface: 'post_game_modal',
-        locale: lang,
-      });
-    });
+    renderPostGameLeaderboardSyncedView(container, savedNick, lang);
     if (!opts.isRestore) {
       syncOptedInDailyScores({
         apiUrl: opts.apiUrl,
@@ -3037,42 +3160,10 @@ export function renderPostGameLeaderboardCard(container, opts = {}) {
     return;
   }
 
-  const title = _t(
-    'lb_post_game_title',
-    'JOIN DAILY LEADERBOARD',
-    'ÚNETE A LA CLASIFICACIÓN DIARIA',
-    null,
-    lang
-  );
-  const hint = _t(
-    'lb_join_inline_hint',
-    'Opt in to post today’s normalized score to the global standings.',
-    'Activa tu apodo para subir tu puntuación diaria al ranking global.',
-    null,
-    lang
-  );
-  const placeholder = _t(
-    'lb_nickname_placeholder',
-    'Nickname (2–16 chars)',
-    'Apodo (2–16 caracteres)',
-    null,
-    lang
-  );
-  const btnLabel = _t('lb_save_sync_btn', 'Save & Sync', 'Guardar y Sincronizar', null, lang);
-
-  const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
-  container.className = 'fa-modal-lb-card';
-  container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p id="${escapeStatsHtml(feedbackId)}" class="fa-lb-nick-feedback hidden" role="status"></p>`;
-
-  const form = container.querySelector('.fa-modal-lb-form');
-  const input = container.querySelector('.fa-lb-nick-input');
-  const btn = container.querySelector('button[type="submit"]');
-  const fb = container.querySelector('.fa-lb-nick-feedback');
-  if (fb && !fb.id) fb.id = feedbackId;
-  const resolvedFeedbackId = fb?.id || feedbackId;
+  const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(container, lang);
 
   input?.addEventListener('input', () => {
-    setFieldInvalid(input, resolvedFeedbackId, false);
+    setFieldInvalid(input, feedbackId, false);
   });
 
   form?.addEventListener('submit', async (e) => {
@@ -3097,12 +3188,12 @@ export function renderPostGameLeaderboardCard(container, opts = {}) {
         fb.classList.remove('hidden', 'is-ok');
         fb.classList.add('is-error');
       }
-      setFieldInvalid(input, resolvedFeedbackId, true);
+      setFieldInvalid(input, feedbackId, true);
       input?.focus?.();
       return;
     }
 
-    setFieldInvalid(input, resolvedFeedbackId, false);
+    setFieldInvalid(input, feedbackId, false);
     const origBtnText = btn?.textContent || '';
     if (btn) {
       btn.disabled = true;
@@ -3110,70 +3201,13 @@ export function renderPostGameLeaderboardCard(container, opts = {}) {
     }
     if (fb) fb.classList.add('hidden');
 
-    const localEntries = collectTodayDailyLeaderboardEntries();
-    if (
-      opts.gameId &&
-      opts.score !== undefined &&
-      !localEntries.some((item) => item.gameId === opts.gameId)
-    ) {
-      const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
-      const parsedMax = Number(opts.maxScore);
-      const effectiveMax =
-        rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
-          ? parsedMax
-          : rule?.maxScore;
-      const won = typeof opts.won === 'boolean' ? opts.won : undefined;
-      const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
-        maxScore: effectiveMax,
-        won,
-      });
-      if (norm !== null) {
-        localEntries.push({
-          gameId: opts.gameId,
-          score: Number(opts.score),
-          maxScore: effectiveMax,
-          ...(typeof won === 'boolean' ? { won } : {}),
-          normalizedPoints: norm,
-        });
-      }
-    }
-
-    const res = await submitDailyLeaderboardScores({
-      nickname: clean,
-      entries: localEntries,
-      updateNicknameOnly: localEntries.length === 0,
-      apiUrl: opts.apiUrl,
-      fetchImpl: opts.fetchImpl,
+    await _submitPostGameLeaderboardOptIn(container, clean, opts, lang, {
+      btn,
+      fb,
+      input,
+      feedbackId,
+      origBtnText,
     });
-
-    if (res?.status === 'success') {
-      setFieldInvalid(input, resolvedFeedbackId, false);
-      trackEvent('daily_leaderboard_sync', {
-        entry_source: 'post_game_modal',
-        method: 'manual_submit',
-        daily_completed: localEntries.length,
-        locale: lang,
-      });
-      renderPostGameLeaderboardCard(container, { ...opts, isRestore: true });
-    } else {
-      trackEvent('daily_leaderboard_error', {
-        entry_source: 'post_game_modal',
-        surface: 'post_game_modal',
-        method: 'manual_submit',
-        reason: _classifyLeaderboardError(res),
-        locale: lang,
-      });
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = origBtnText;
-      }
-      if (fb) {
-        fb.textContent = _formatErrorMessage(res, lang);
-        fb.classList.remove('hidden', 'is-ok');
-        fb.classList.add('is-error');
-      }
-      setFieldInvalid(input, resolvedFeedbackId, true);
-    }
   });
 }
 
@@ -3182,6 +3216,8 @@ export function _resetDailyLeaderboardStateForTest() {
   _state.period = 'daily';
   _state.scope = 'global';
   _state.snapshots = {};
+  _state.fetchedAt = {};
+  _state.inflight = {};
   _state.loading = {};
   _state.errors = {};
   _state.lobbyBound = false;

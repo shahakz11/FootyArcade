@@ -32,7 +32,7 @@
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-display: block;
-  src: url('./fonts/material-symbols-outlined.woff2?v=76') format('woff2');
+  src: url('./fonts/material-symbols-outlined.woff2?v=78') format('woff2');
 }
 
 .material-symbols-outlined {
@@ -92,9 +92,9 @@
   --fa-error-rgb: 239, 68, 68;
   --fa-error-hex: #b91c1c;
   --fa-error-text: #991b1b;
-  --fa-cta-start: #059669;
-  --fa-cta-end: #047857;
-  --fa-cta-rgb: 5, 150, 105;
+  --fa-cta-start: #047857;
+  --fa-cta-end: #065f46;
+  --fa-cta-rgb: 4, 120, 87;
   --fa-cta-text: #ffffff;
   --fa-input-border-resting: #64748b;
   --fa-text-muted: #475569;

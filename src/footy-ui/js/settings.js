@@ -1,5 +1,8 @@
 // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
 // and persisted Light Mode / High Contrast Mode preferences.
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/settings.css';
 import {
   $id,
   $el,
@@ -199,6 +202,9 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   const triggerId = triggerEl?.id || '';
   const entry_source =
+    opts?.entrySource ||
+    opts?.entry_source ||
+    triggerEl?._faEntrySourceOverride ||
     {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
       'fa-settings-btn': 'header_settings_btn',

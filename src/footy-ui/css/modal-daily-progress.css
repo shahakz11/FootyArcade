@@ -1,3 +1,28 @@
+/* ── WhatsApp Share Theme Tokens ── */
+:root {
+  --fa-whatsapp-bg: #15803d;
+  --fa-whatsapp-rgb: 21, 128, 61;
+  --fa-whatsapp-text: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  --fa-whatsapp-bg: #1ce876;
+  --fa-whatsapp-rgb: 28, 232, 118;
+  --fa-whatsapp-text: #000000;
+}
+
+:root[data-contrast='high'] {
+  --fa-whatsapp-bg: #075985;
+  --fa-whatsapp-rgb: 7, 89, 133;
+  --fa-whatsapp-text: #ffffff;
+}
+
+:root[data-theme='dark'][data-contrast='high'] {
+  --fa-whatsapp-bg: #85c0f9;
+  --fa-whatsapp-rgb: 133, 192, 249;
+  --fa-whatsapp-text: #0b0d0e;
+}
+
 /* ── End-Game Result Modal: Daily Progress, Next-Game CTA, Share & Manual Copy (Deferred) ── */
 .fa-modal-action-zone {
   width: 100%;
@@ -160,11 +185,11 @@
   box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
 }
 .fa-modal-share-actions > #modal-share-btn.is-daily-sweep-primary {
-  background: linear-gradient(90deg, #059669 0%, #10b981 100%) !important;
-  color: #ffffff !important;
+  background: linear-gradient(90deg, var(--fa-cta-start) 0%, var(--fa-cta-end) 100%) !important;
+  color: var(--fa-cta-text) !important;
   border-color: rgba(245, 158, 11, 0.65) !important;
   box-shadow:
-    0 6px 20px rgba(5, 150, 105, 0.35),
+    0 6px 20px rgba(var(--fa-cta-rgb), 0.35),
     0 0 0 1px rgba(245, 158, 11, 0.35) !important;
 }
 @keyframes fa-modal-sweep-pulse {
@@ -190,10 +215,6 @@
 :root[data-theme='light'] .fa-modal-sweep-seg {
   background: #0b6e4f;
   box-shadow: none;
-}
-:root[data-theme='light'] .fa-modal-share-actions > #modal-share-btn.is-daily-sweep-primary {
-  background: #0b6e4f !important;
-  color: #ffffff !important;
 }
 :root[data-contrast='high'] .fa-modal-daily-progress.is-daily-sweep {
   border-width: 2px;
@@ -831,4 +852,150 @@ html[data-contrast='high'] .fa-png-preview-btn {
 
 .fa-manual-copy-textarea:focus {
   border-color: rgb(var(--fa-accent-rgb, 0, 229, 255));
+}
+
+/* ── End-Game Modal Milestone Unlock Celebration Banner ── */
+.fa-modal-milestone-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.55);
+  background: linear-gradient(
+    90deg,
+    rgba(var(--fa-correct-rgb), 0.16) 0%,
+    rgba(var(--fa-correct-rgb), 0.06) 100%
+  );
+  text-align: left;
+  animation: fa-milestone-banner-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fa-modal-milestone-banner.is-amber {
+  border-color: rgba(245, 158, 11, 0.6);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18) 0%, rgba(245, 158, 11, 0.06) 100%);
+}
+
+.fa-modal-milestone-banner.is-static {
+  animation: none !important;
+}
+
+.fa-milestone-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.fa-milestone-banner-emblem {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.6);
+  background: rgba(var(--fa-correct-rgb), 0.16);
+  color: var(--fa-correct-hex);
+}
+
+.fa-milestone-banner-emblem.is-amber {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}
+
+.fa-milestone-banner-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fa-milestone-banner-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--fa-correct-hex);
+}
+
+.fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
+  color: #fbbf24;
+}
+
+.fa-milestone-more-pill {
+  padding: 0.05rem 0.35rem;
+  border-radius: 9999px;
+  background: var(--fa-surface-subtle-hover-bg);
+  color: var(--fa-text-strong);
+  font-size: 0.6rem;
+}
+
+.fa-milestone-banner-title {
+  font-size: 1rem;
+  line-height: 1.15;
+  color: var(--fa-text-strong);
+}
+
+.fa-milestone-banner-sub {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--fa-text-muted);
+}
+
+.fa-milestone-banner-share-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.6);
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  color: var(--fa-correct-hex);
+  font-family: var(--fa-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.fa-milestone-banner-share-btn:hover {
+  background: rgba(var(--fa-correct-rgb), 0.24);
+}
+
+@keyframes fa-milestone-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fa-modal-milestone-banner {
+    animation: none !important;
+  }
+}
+
+:root[data-theme='light'] .fa-milestone-banner-emblem.is-amber,
+:root[data-theme='light'] .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
+  color: #b45309;
+}
+
+:root[data-contrast='high'] .fa-modal-milestone-banner {
+  border-width: 2px;
 }

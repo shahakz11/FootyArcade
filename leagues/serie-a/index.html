@@ -49,13 +49,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=76"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=76"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-OUSTPNOI.js"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-VF5EYI7S.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=78"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=78"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-SVJ3ZXRP.js"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-SVVJLNM5.js"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=76"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=78"/>
     </noscript>
     <style>
         :root {
@@ -1000,22 +1000,22 @@
                     <span data-quiz-status>Question 1 of 15</span>
                     <span data-quiz-score class="text-accent font-bold">Score: 0/15</span>
                 </div>
-                <h3 data-quiz-prompt class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug">Who won the 2025/26 Serie A Capocannoniere with 17 goals?</h3>
+                <h3 data-quiz-prompt tabindex="-1" class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Who won the 2025/26 Serie A Capocannoniere with 17 goals?</h3>
                 <div data-quiz-options class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-                <div data-quiz-feedback class="hidden rounded-xl p-3 text-sm leading-relaxed border"></div>
+                <div data-quiz-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
                 <div class="flex justify-end">
                     <button type="button" data-quiz-next class="hidden px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">Next Question</button>
                 </div>
             </div>
 
             <div data-quiz-summary class="hidden text-center py-6 space-y-4">
-                <div class="font-mono text-xs uppercase tracking-widest text-accent">Quiz Complete!</div>
+                <h3 data-quiz-summary-heading tabindex="-1" class="inline-block font-mono text-xs uppercase tracking-widest text-accent rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Quiz Complete!</h3>
                 <div data-quiz-final-score class="font-headline text-5xl italic text-on-background">0 / 15</div>
                 <p class="text-sm text-on-surface-variant max-w-md mx-auto">Every answer is grounded in verified Transfermarkt and Wikidata records.</p>
                 <button type="button" data-quiz-replay class="px-6 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">Play Again</button>
             </div>
 
-            <details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-black/25 p-4">
+            <details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container p-4">
                 <summary class="font-mono text-xs uppercase tracking-wider text-on-surface-variant cursor-pointer hover:text-accent transition-colors">Browse all 15 verified quiz questions &amp; answers</summary>
                 <ol class="mt-4 space-y-1">
                     <li class="py-2.5 border-b border-white/5 last:border-b-0">
@@ -1405,9 +1405,9 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script src="../../games/footy-i18n.en.min.js?v=76"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=76"></script>
-    <script defer src="../../games/footy-league-hub.min.js?v=76"></script>
-    <script defer src="../../games/league-quiz.js?v=76"></script>
+    <script src="../../games/footy-i18n.en.min.js?v=78"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=78"></script>
+    <script defer src="../../games/footy-league-hub.min.js?v=78"></script>
+    <script defer src="../../games/league-quiz.js?v=78"></script>
 </body>
 </html>

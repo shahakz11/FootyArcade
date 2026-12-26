@@ -1,3 +1,14 @@
+/* ── Onboarding Surface Theme Tokens ── */
+:root {
+  --fa-htp-surface: #f1f5f9;
+  --fa-htp-card-bg: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  --fa-htp-surface: #0c0d10;
+  --fa-htp-card-bg: #14161b;
+}
+
 /* ── Centralized Visual How-To-Play Onboarding Modal ────── */
 .htp-ov {
   padding: 14px 14px calc(var(--fa-consent-height, 0px) + 14px);
@@ -207,4 +218,9 @@
   .htp-t4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+:root[data-theme='light'] .htp-c-h .htp-l,
+:root[data-theme='light'] .htp-c-h .htp-m {
+  color: var(--fa-positive-text, #065f46);
 }
