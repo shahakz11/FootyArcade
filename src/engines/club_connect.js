@@ -79,7 +79,13 @@ FootyUI.bootGamePermalink(
     let guessCount = 0; // total guesses made (revealed cards = guessCount for wrong + 1 initial)
     let gameOver = false;
     let didPnpSolve = false;
+    let guessHistory = [];
     const totalPlayers = 5;
+    const recordTimelineStep = (entry) => {
+      if (typeof FootyEngineKit?.appendGuessHistory === 'function') {
+        FootyEngineKit.appendGuessHistory(guessHistory, entry);
+      }
+    };
 
     // ── FootyUI components ────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
@@ -114,11 +120,17 @@ FootyUI.bootGamePermalink(
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           revealedHints: hints,
           wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+          guessHistory: guessHistory,
         };
       },
       onRestoreInProgress: (saved) => {
         if (typeof saved.guessCount === 'number') {
           guessCount = saved.guessCount;
+        }
+        if (Array.isArray(saved.guessHistory)) {
+          guessHistory = FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
+            : saved.guessHistory.slice(-40);
         }
         if (typeof saved.lives === 'number' && livesCtrl) {
           livesCtrl.set(saved.lives);
@@ -141,6 +153,11 @@ FootyUI.bootGamePermalink(
       },
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
         gameOver = true;
+        guessHistory = Array.isArray(result.guessHistory)
+          ? FootyEngineKit.normalizeGuessHistory
+            ? FootyEngineKit.normalizeGuessHistory(result.guessHistory)
+            : result.guessHistory.slice(-40)
+          : [];
         const restoredLives =
           typeof result.lives === 'number' && Number.isFinite(result.lives)
             ? result.lives
@@ -297,6 +314,7 @@ FootyUI.bootGamePermalink(
       }
       revealedCount = 0;
       guessCount = 0;
+      guessHistory = [];
       gameOver = false;
       didPnpSolve = false;
       if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
@@ -507,6 +525,20 @@ FootyUI.bootGamePermalink(
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         const fromText = fromEl ? fromEl.textContent.trim() : '';
         const feeText = feeEl ? feeEl.textContent.trim() : '';
+        const isEs = FootyI18n.isSpanish();
+        recordTimelineStep({
+          action: 'hint',
+          outcome: 'revealed',
+          label:
+            activeGameData.players[index]?.player_name ||
+            (isEs ? `Pista #${index + 1}` : `Clue #${index + 1}`),
+          context:
+            [fromText, feeText].filter(Boolean).join(' · ') ||
+            (isEs ? 'Pista revelada' : 'Hint revealed'),
+          livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+          clueNum: index + 1,
+          totalClues: totalPlayers,
+        });
         FootyUI.announceHint([fromText, feeText]);
         saveCurrentProgress();
       }
@@ -631,6 +663,19 @@ FootyUI.bootGamePermalink(
           score: revealedCount,
           maxScore: totalPlayers,
         });
+        const isEsWin = FootyI18n.isSpanish();
+        const winLives = livesCtrl.get();
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'correct',
+          label: guessedName,
+          context: isEsWin
+            ? `Resuelto en la Pista ${revealedCount} con ${winLives} vidas restantes.`
+            : `Solved on Clue ${revealedCount} with ${winLives} lives left.`,
+          livesLeft: winLives,
+          clueNum: revealedCount,
+          totalClues: totalPlayers,
+        });
         endGame(true);
       } else {
         // ❌ Wrong — lose a life and reveal next card
@@ -679,6 +724,25 @@ FootyUI.bootGamePermalink(
           lives: remainingLives,
           score: cardsAtGuess,
           maxScore: totalPlayers,
+        });
+        const isEsWrong = FootyI18n.isSpanish();
+        const nextCluePlayer = allPuzzlePlayers[cardsAtGuess] || '';
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'wrong',
+          label: guessedName,
+          context:
+            remainingLives > 0 && nextCluePlayer
+              ? isEsWrong
+                ? `Desbloqueó Pista ${cardsAtGuess + 1}: ${nextCluePlayer}.`
+                : `Unlocked Clue ${cardsAtGuess + 1}: ${nextCluePlayer}.`
+              : isEsWrong
+                ? 'Sin vidas restantes.'
+                : 'Out of lives.',
+          livesLeft: remainingLives,
+          clueNum: cardsAtGuess,
+          totalClues: totalPlayers,
+          target: remainingLives <= 0 ? activeGameData.club : '',
         });
 
         if (varLifecycle) {
@@ -732,6 +796,17 @@ FootyUI.bootGamePermalink(
           wrongGuesses.delete(guessedName);
         }
         revealedCount = Math.max(1, Math.min(revealedCount, cardsAtGuess));
+        recordTimelineStep({
+          action: 'guess',
+          outcome: 'correct',
+          label: guessedName,
+          context: FootyI18n.isSpanish()
+            ? `VAR aprobado en la Pista ${revealedCount}.`
+            : `VAR overruled on Clue ${revealedCount}.`,
+          livesLeft: livesCtrl.get(),
+          clueNum: revealedCount,
+          totalClues: totalPlayers,
+        });
         endGame(true);
         return true;
       };
@@ -772,6 +847,18 @@ FootyUI.bootGamePermalink(
       const score = won ? cardsNeeded : totalPlayers;
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
       const resolvedReason = !won ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
+      if (!won && guessHistory.length === 0) {
+        recordTimelineStep({
+          action: 'reveal',
+          outcome: 'revealed',
+          label: activeGameData.club,
+          context: FootyI18n.isSpanish() ? 'Club misterioso revelado.' : 'Mystery club revealed.',
+          livesLeft,
+          clueNum: cardsNeeded,
+          totalClues: totalPlayers,
+          target: activeGameData.club,
+        });
+      }
 
       const stats = storage.recordResult(
         puzzleNum,
@@ -782,6 +869,7 @@ FootyUI.bootGamePermalink(
         won ? 'win' : 'loss',
         {
           lives: livesLeft,
+          guessHistory,
           ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
         }
       );
@@ -877,6 +965,7 @@ FootyUI.bootGamePermalink(
         targetType: 'club',
         extraText: activeGameData.club,
         customEmojiGrid: customEmojiGrid,
+        guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
       });
     }
