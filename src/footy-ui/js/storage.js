@@ -3,6 +3,7 @@ import { todayStr } from './core.js';
 import { runtimeState, getBootBit } from './state.js';
 import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 import {
+  getArcadeStreakState,
   recordArcadeDailyPlay,
   isYesterdayArchivePlay,
   recordYesterdayRepair,
@@ -475,6 +476,16 @@ export function FootyStorage(gameId, opts) {
     }
     const resolvedOutcome = outcome || (won ? 'win' : 'loss');
     const isPartial = resolvedOutcome === 'partial';
+    const preSaveMilestoneOpts =
+      !isPersistentPack && !archiveMode
+        ? {
+            preSaveRecord: {
+              gameId: scopedGameId,
+              record: cloneMain(d),
+              arcadeStreak: getArcadeStreakState(),
+            },
+          }
+        : null;
 
     let arcadeStreakUpdate = null;
 
@@ -522,7 +533,7 @@ export function FootyStorage(gameId, opts) {
     }
     const result = withActiveStreak(d);
     if (!isPersistentPack && !archiveMode) {
-      const u = runMilestoneHook((m) => m.e?.(recordDate));
+      const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
       if (u?.length) result.newlyUnlockedMilestones = u;
     }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;

@@ -293,6 +293,7 @@ function createMockSheet(name, initialRows = []) {
   const setValueCalls = [];
   const setValuesCalls = [];
   const appendRowCalls = [];
+  const deleteRowsCalls = [];
   const getValuesCalls = [];
   const getRangeReadCalls = [];
   let getDataRangeCalls = 0;
@@ -385,6 +386,10 @@ function createMockSheet(name, initialRows = []) {
       appendRowCalls.push([...row]);
       rows.push([...row]);
     },
+    deleteRows: (rowPosition, howMany) => {
+      deleteRowsCalls.push({ rowPosition, howMany });
+      rows.splice(rowPosition - 1, howMany);
+    },
     clearContents: () => {
       clearContentsCalls += 1;
       rows.length = 0;
@@ -393,6 +398,7 @@ function createMockSheet(name, initialRows = []) {
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
     _appendRowCalls: appendRowCalls,
+    _deleteRowsCalls: deleteRowsCalls,
     _getValuesCalls: getValuesCalls,
     _getRangeReadCalls: getRangeReadCalls,
     get _getDataRangeCalls() {
@@ -426,6 +432,7 @@ function loadAnalyticsGas(
     sheets[k] = createMockSheet(k, v);
   }
   const urlFetchCalls = [];
+  const sleepCalls = [];
   const menuItems = [];
   const lockEvents = [];
   const cacheStore = new Map(Object.entries(initialCache || {}));
@@ -538,6 +545,11 @@ function loadAnalyticsGas(
         return { getResponseCode: () => 200, getContentText: () => '{"status":"ok"}' };
       },
     },
+    Utilities: {
+      sleep: (ms) => {
+        sleepCalls.push(ms);
+      },
+    },
     Logger: { log: () => {} },
   };
   if (sheetsApi) {
@@ -551,6 +563,7 @@ function loadAnalyticsGas(
     ctx,
     sheets,
     urlFetchCalls,
+    sleepCalls,
     menuItems,
     lockEvents,
     cacheStore,
@@ -2190,6 +2203,339 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     `  ✓ 10,000-row x ${fullHeaders.length}-col benchmark read ${coldCells} cells cold (vs ${NUM_ROWS * fullHeaders.length} full-scan) and 0 cells warm with exact parity`
+  );
+}
+
+// Test 19: Lossless daily compaction of Outreach_Referrals under lock + projected column reads + idempotent no-op
+{
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const initialReferrals = [
+    refHeaders,
+    // Duplicate tuple #1 (3 rows, out-of-order timestamps, Date cell variant)
+    [
+      '2026-12-22',
+      'The Athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      1,
+      '2026-12-22T09:00:00.000Z',
+    ],
+    [
+      new Date('2026-12-22T00:00:00.000Z'),
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      2,
+      '2026-12-22T14:30:00.000Z',
+    ],
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      1,
+      '2026-12-22T11:15:00.000Z',
+    ],
+    // Distinct path (must NOT merge with tuple #1)
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/games/top_transfers.html',
+      1,
+      '2026-12-22T10:00:00.000Z',
+    ],
+    // Duplicate tuple #2 (2 rows for panenka in es)
+    [
+      '2026-12-22',
+      'panenka',
+      'outreach_email',
+      'partner_outreach_es',
+      'press_kit',
+      'es',
+      '/es/',
+      3,
+      '2026-12-22T08:00:00.000Z',
+    ],
+    [
+      '2026-12-22',
+      'panenka',
+      'outreach_email',
+      'partner_outreach_es',
+      'press_kit',
+      'es',
+      '/es/',
+      4,
+      '2026-12-22T16:45:00.000Z',
+    ],
+    // Distinct date (must NOT merge with tuple #2)
+    [
+      '2026-12-23',
+      'panenka',
+      'outreach_email',
+      'partner_outreach_es',
+      'press_kit',
+      'es',
+      '/es/',
+      2,
+      '2026-12-23T07:00:00.000Z',
+    ],
+  ];
+
+  const { ctx, sheets } = loadAnalyticsGas({ Outreach_Referrals: initialReferrals });
+  const refSheet = sheets.Outreach_Referrals;
+
+  // Pre-compaction rollup reads only the 7 required Outreach_Referrals columns (0 getDataRange calls)
+  const rollupBefore = ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(
+    refSheet._getDataRangeCalls,
+    0,
+    'computeOutreachAttributionRollup must read only required Outreach_Referrals columns without getDataRange'
+  );
+  assert.strictEqual(
+    refSheet._getRangeReadCalls.filter((c) => c.row === 1 && c.numCols === 1 && c.numRows > 1)
+      .length,
+    7,
+    'computeOutreachAttributionRollup must read exactly the 7 required Outreach_Referrals columns'
+  );
+  assert.strictEqual(rollupBefore.totals.cookieless_landings, 14);
+  assert.strictEqual(rollupBefore.byPartner.the_athletic.cookieless_landings, 5);
+  assert.strictEqual(rollupBefore.byPartner.panenka.cookieless_landings, 9);
+
+  // Run daily rollup -> compacts 7 data rows down to 4 unique daily tuples via 1 setValues + 1 deleteRows
+  const run1 = ctx.runOutreachAttributionRollup();
+  assert.strictEqual(run1.compaction.compacted, true);
+  assert.strictEqual(run1.compaction.rowsBefore, 7);
+  assert.strictEqual(run1.compaction.rowsAfter, 4);
+  assert.strictEqual(run1.compaction.rowsRemoved, 3);
+  assert.strictEqual(refSheet._rows.length, 5, 'Header + 4 unique compacted rows');
+  assert.deepStrictEqual(refSheet._rows[0], refHeaders, '9-column header schema preserved');
+  assert.strictEqual(refSheet._setValuesCalls.length, 1, 'Exactly 1 batched setValues call');
+  assert.deepStrictEqual(refSheet._setValuesCalls[0], { row: 2, col: 1, numRows: 4, numCols: 9 });
+  assert.strictEqual(refSheet._deleteRowsCalls.length, 1, 'Exactly 1 deleteRows call');
+  assert.deepStrictEqual(refSheet._deleteRowsCalls[0], { rowPosition: 6, howMany: 3 });
+
+  // Verify summed landings and latest ISO lastUpdated per compacted row
+  assert.deepStrictEqual(refSheet._rows[1], [
+    '2026-12-22',
+    'the_athletic',
+    'outreach_email',
+    'partner_outreach_en',
+    'hero_cta',
+    'en',
+    '/',
+    4,
+    '2026-12-22T14:30:00.000Z',
+  ]);
+  assert.deepStrictEqual(refSheet._rows[2], [
+    '2026-12-22',
+    'the_athletic',
+    'outreach_email',
+    'partner_outreach_en',
+    'hero_cta',
+    'en',
+    '/games/top_transfers.html',
+    1,
+    '2026-12-22T10:00:00.000Z',
+  ]);
+  assert.deepStrictEqual(refSheet._rows[3], [
+    '2026-12-22',
+    'panenka',
+    'outreach_email',
+    'partner_outreach_es',
+    'press_kit',
+    'es',
+    '/es/',
+    7,
+    '2026-12-22T16:45:00.000Z',
+  ]);
+  assert.deepStrictEqual(refSheet._rows[4], [
+    '2026-12-23',
+    'panenka',
+    'outreach_email',
+    'partner_outreach_es',
+    'press_kit',
+    'es',
+    '/es/',
+    2,
+    '2026-12-23T07:00:00.000Z',
+  ]);
+
+  // Post-compaction rollup totals, byPartner, and bySegment must match pre-compaction identically
+  const rollupAfter = ctx.computeOutreachAttributionRollup();
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(rollupAfter.totals)),
+    JSON.parse(JSON.stringify(rollupBefore.totals))
+  );
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(rollupAfter.byPartner)),
+    JSON.parse(JSON.stringify(rollupBefore.byPartner))
+  );
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(rollupAfter.bySegment)),
+    JSON.parse(JSON.stringify(rollupBefore.bySegment))
+  );
+
+  // Second rollup on already-compacted sheet must be a no-op (0 additional setValues / deleteRows)
+  const run2 = ctx.runOutreachAttributionRollup();
+  assert.strictEqual(run2.compaction.compacted, false);
+  assert.strictEqual(run2.compaction.rowsBefore, 4);
+  assert.strictEqual(run2.compaction.rowsAfter, 4);
+  assert.strictEqual(run2.compaction.rowsRemoved, 0);
+  assert.strictEqual(refSheet._setValuesCalls.length, 1, 'No-op run must not rewrite sheet');
+  assert.strictEqual(refSheet._deleteRowsCalls.length, 1, 'No-op run must not delete rows');
+
+  console.log(
+    '  ✓ Lossless daily compaction reduces duplicate Outreach_Referrals rows with exact rollup parity and skips rewrite when unique'
+  );
+}
+
+// Test 20: Bounded jittered retries, exhaustion, fail-fast non-retryables, and doPost lock_timeout metadata
+{
+  const baseProps = {
+    ADMIN_API_TOKEN: 'admin-secret',
+    OUTREACH_WEBHOOK_URL: 'https://script.google.com/macros/s/outreach/exec',
+    OUTREACH_API_TOKEN: 'outreach-secret',
+  };
+
+  // 20a: Retries locked, HTTP 429, HTTP 503, and transient fetch exception, succeeding on attempt 5
+  {
+    let callIdx = 0;
+    const sequence = [
+      () => ({
+        getResponseCode: () => 200,
+        getContentText: () =>
+          JSON.stringify({ status: 'error', code: 'locked', retryable: true, message: 'Busy' }),
+      }),
+      () => ({
+        getResponseCode: () => 429,
+        getContentText: () => 'Rate limited',
+      }),
+      () => ({
+        getResponseCode: () => 503,
+        getContentText: () => 'Service unavailable',
+      }),
+      () => {
+        throw new Error('Transient DNS failure');
+      },
+      () => ({
+        getResponseCode: () => 200,
+        getContentText: () => JSON.stringify({ status: 'ok' }),
+      }),
+    ];
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => sequence[callIdx++](),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, true);
+    assert.strictEqual(res.sync.attempts, 5);
+    assert.strictEqual(res.sync.retryable, false);
+    assert.strictEqual(urlFetchCalls.length, 5);
+    assert.ok(
+      urlFetchCalls.every((c) => c.lockHeldDuringFetch === false),
+      'Lock must never be held during sync retries'
+    );
+    assert.strictEqual(sleepCalls.length, 4, 'Must sleep between each failed attempt');
+    const totalSleepMs = sleepCalls.reduce((a, b) => a + b, 0);
+    assert.ok(totalSleepMs > 0 && totalSleepMs <= 45000, `Total sleep bounded: ${totalSleepMs}ms`);
+  }
+
+  // 20b: Retry exhaustion on persistent { status: 'error', code: 'busy' } returns retryable metadata
+  {
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => ({
+        getResponseCode: () => 200,
+        getContentText: () => JSON.stringify({ status: 'error', code: 'busy', message: 'Locked' }),
+      }),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.code, 'busy');
+    assert.strictEqual(res.sync.retryable, true);
+    assert.strictEqual(res.sync.attempts, 5);
+    assert.strictEqual(urlFetchCalls.length, 5);
+    assert.strictEqual(sleepCalls.length, 4);
+    const totalSleepMs = sleepCalls.reduce((a, b) => a + b, 0);
+    assert.ok(totalSleepMs <= 45000, `Exhaustion total sleep bounded: ${totalSleepMs}ms`);
+  }
+
+  // 20c: Fail-fast (1 attempt, 0 sleeps) on Unauthorized, HTTP 400/401/403, and HTTP 200 invalid JSON
+  {
+    const nonRetryableCases = [
+      {
+        label: 'JSON error Unauthorized',
+        code: 200,
+        body: JSON.stringify({ status: 'error', message: 'Unauthorized' }),
+      },
+      { label: 'HTTP 400', code: 400, body: JSON.stringify({ status: 'error', retryable: true }) },
+      { label: 'HTTP 401', code: 401, body: JSON.stringify({ status: 'unauthorized' }) },
+      { label: 'HTTP 403', code: 403, body: 'Forbidden' },
+      { label: 'HTTP 200 invalid JSON', code: 200, body: '<html>error</html>' },
+    ];
+    for (const tc of nonRetryableCases) {
+      const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+        fetchResponder: () => ({
+          getResponseCode: () => tc.code,
+          getContentText: () => tc.body,
+        }),
+      });
+      const res = ctx.runOutreachAttributionRollup();
+      assert.strictEqual(res.sync.synced, false, `${tc.label} must fail`);
+      assert.strictEqual(res.sync.retryable, false, `${tc.label} must be non-retryable`);
+      assert.strictEqual(res.sync.attempts, 1, `${tc.label} must not retry`);
+      assert.strictEqual(urlFetchCalls.length, 1, `${tc.label} must issue exactly 1 fetch`);
+      assert.strictEqual(sleepCalls.length, 0, `${tc.label} must not sleep`);
+    }
+  }
+
+  // 20d: doPost run_outreach_attribution_rollup returns code='lock_timeout' and retryable=true on contention
+  {
+    const { ctx } = loadAnalyticsGas({}, baseProps, { lockAvailable: false });
+    const postRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'run_outreach_attribution_rollup',
+              adminToken: 'admin-secret',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(postRes.status, 'error');
+    assert.strictEqual(postRes.code, 'lock_timeout');
+    assert.strictEqual(postRes.retryable, true);
+    assert.strictEqual(postRes.rollup.code, 'lock_timeout');
+    assert.strictEqual(postRes.rollup.retryable, true);
+    assert.strictEqual(postRes.rollup.sync.code, 'lock_timeout');
+    assert.strictEqual(postRes.rollup.sync.retryable, true);
+  }
+
+  console.log(
+    '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, fails fast on non-retryables, and exposes lock_timeout metadata'
   );
 }
 
