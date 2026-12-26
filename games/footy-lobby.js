@@ -444,12 +444,12 @@
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-LB3UJJKX.js',
-    'chunk-LO3DYHYW.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-QNPURRNW.js',
+    'chunk-R5JWGGAW.js',
     'chunk-WBZD5W2V.js',
-    'modal-Y7LKX7WJ.js',
+    'modal-CAIDL6PU.js',
     'onboarding-5SJ2EKQK.js',
     'settings-FS6NJYM6.js',
     'share-EDHGOQG2.js',
@@ -1486,12 +1486,20 @@
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
       const nextGame = snapshot.nextGame;
-      const playNextText = tr(
-        'play_next_game',
-        isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
-        { game: nextGame.title },
-        lang
-      );
+      const isResume = nextGame.status === 'in_progress';
+      const playNextText = isResume
+        ? tr(
+            'resume_next_game',
+            isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`,
+            { game: nextGame.title },
+            lang
+          )
+        : tr(
+            'play_next_game',
+            isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
+            { game: nextGame.title },
+            lang
+          );
       const leftText =
         snapshot.remaining === 1
           ? tr('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT', null, lang)
@@ -1502,7 +1510,7 @@
               lang
             );
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
-      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
       const sweepBadgeText = isEs
         ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
@@ -1967,8 +1975,11 @@
         }
       }
     }
-    const daysAgo = firstUnplayedDay || 1;
-    const href = String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
+    const daysAgo = firstUnplayedDay || (puzzleNum > 8 ? 8 : 1);
+    const href =
+      firstUnplayedDay === 0 && puzzleNum > 8
+        ? String(game.link).replace(/\.html$/i, `_p${puzzleNum - 8}.html`)
+        : String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
     return { completed, total, daysAgo, href };
   }
 

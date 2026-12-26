@@ -26,8 +26,8 @@ function cmpNewOrder(a, b) {
 export const FootyDailyProgress = (() => {
   const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
   const NEXT_PRIORITY = {
-    unplayed: 1,
-    in_progress: 2,
+    in_progress: 1,
+    unplayed: 2,
   };
 
   function getMsUntilUtcMidnight(nowInput) {
@@ -188,8 +188,8 @@ export const FootyDailyProgress = (() => {
     const remaining = Math.max(0, total - completed);
     const candidates = enriched
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-      .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
-      .sort((a, b) => (a.isNew === b.isNew && a.rank - b.rank) || cmpNewOrder(a, b));
+      .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 2 }))
+      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
 
     return {
       completed,
