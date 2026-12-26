@@ -457,7 +457,7 @@ BASE_CAREERS = {
             "LA Galaxy",
             "Galatasaray",
             "Mainz 05",
-            "Al-Ahli",
+            "Al-Ahli Doha",
             "Al-Shahaniya",
         ],
     },
@@ -621,7 +621,7 @@ BASE_CAREERS = {
     "Karim Benzema": {
         "nationality": "France",
         "position": "Attack",
-        "clubs": ["Lyon", "Real Madrid", "Al-Ittihad"],
+        "clubs": ["Lyon", "Real Madrid", "Al-Ittihad Jeddah"],
     },
     "Gareth Bale": {
         "nationality": "Wales",
@@ -832,7 +832,7 @@ BASE_CAREERS = {
     "Fabio Cannavaro": {
         "nationality": "Italy",
         "position": "Defender",
-        "clubs": ["Napoli", "Parma", "Inter", "Juventus", "Real Madrid", "Al-Ahli"],
+        "clubs": ["Napoli", "Parma", "Inter", "Juventus", "Real Madrid", "Al-Ahli (UAE)"],
     },
     "Steve McManaman": {
         "nationality": "England",
@@ -1245,7 +1245,7 @@ BASE_CAREERS = {
     "Pep Guardiola": {
         "nationality": "Spain",
         "position": "Midfield",
-        "clubs": ["Barcelona", "Brescia", "Roma", "Al-Ahli", "Dorados de Sinaloa"],
+        "clubs": ["Barcelona", "Brescia", "Roma", "Al-Ahli Doha", "Dorados de Sinaloa"],
     },
     "Sergi Barjuán": {
         "nationality": "Spain",
@@ -2796,12 +2796,12 @@ BASE_CAREERS = {
     "Riyad Mahrez": {
         "nationality": "Algeria",
         "position": "Attack",
-        "clubs": ["Quimper", "Le Havre", "Leicester City", "Manchester City", "Al-Ahli"],
+        "clubs": ["Quimper", "Le Havre", "Leicester City", "Manchester City", "Al-Ahli Saudi"],
     },
     "N'Golo Kanté": {
         "nationality": "France",
         "position": "Midfield",
-        "clubs": ["Boulogne", "Caen", "Leicester City", "Chelsea", "Al-Ittihad"],
+        "clubs": ["Boulogne", "Caen", "Leicester City", "Chelsea", "Al-Ittihad Jeddah"],
     },
     "Kasper Schmeichel": {
         "nationality": "Denmark",
@@ -3638,7 +3638,14 @@ BASE_CAREERS = {
     "Fabinho": {
         "nationality": "Brazil",
         "position": "Midfield",
-        "clubs": ["Fluminense", "Rio Ave", "Real Madrid", "Monaco", "Liverpool", "Al-Ittihad"],
+        "clubs": [
+            "Fluminense",
+            "Rio Ave",
+            "Real Madrid",
+            "Monaco",
+            "Liverpool",
+            "Al-Ittihad Jeddah",
+        ],
     },
     "João Moutinho": {
         "nationality": "Portugal",
@@ -3809,7 +3816,7 @@ BASE_CAREERS = {
             "Inter",
             "Chelsea",
             "Besiktas",
-            "Al-Ahli",
+            "Al-Ahli (UAE)",
             "Kasimpasa",
             "Vitória de Guimarães",
         ],
@@ -4282,7 +4289,7 @@ BASE_CAREERS = {
             "Ajax",
             "Gençlerbirliği",
             "Vitesse",
-            "Al-Ittihad",
+            "Al-Ittihad Jeddah",
             "Changchun Yatai",
         ],
     },
@@ -4347,7 +4354,7 @@ BASE_CAREERS = {
             "Inter",
             "Sunderland",
             "AC Milan",
-            "Al-Ittihad",
+            "Al-Ittihad Jeddah",
             "Pescara",
             "Deportivo La Coruña",
             "Hearts of Oak",
@@ -4731,6 +4738,105 @@ BASE_CAREERS = {
             "TSG Hoffenheim",
             "Bayern Munich",
         ],
+    },
+    "Allan Simonsen": {
+        "nationality": "Denmark",
+        "position": "Attack",
+        "clubs": [
+            "Vejle BK",
+            "Borussia Mönchengladbach",
+            "Barcelona",
+            "Charlton",
+        ],
+    },
+    "Denis Law": {
+        "nationality": "Scotland",
+        "position": "Attack",
+        "clubs": [
+            "Huddersfield Town",
+            "Manchester City",
+            "Torino",
+            "Manchester United",
+        ],
+    },
+    "Flórián Albert": {
+        "nationality": "Hungary",
+        "position": "Attack",
+        "clubs": ["Ferencváros"],
+    },
+    "Gianni Rivera": {
+        "nationality": "Italy",
+        "position": "Midfield",
+        "clubs": ["Alessandria", "AC Milan"],
+    },
+    "Igor Belanov": {
+        "nationality": "Russia",
+        "position": "Attack",
+        "clubs": [
+            "SKA Odesa",
+            "Chornomorets Odesa",
+            "Dynamo Kyiv",
+            "Borussia Mönchengladbach",
+            "Eintracht Braunschweig",
+        ],
+    },
+    "Josef Masopust": {
+        "nationality": "Czech Republic",
+        "position": "Midfield",
+        "clubs": ["Teplice", "Dukla Prague"],
+    },
+    "Kevin Keegan": {
+        "nationality": "England",
+        "position": "Attack",
+        "clubs": [
+            "Scunthorpe",
+            "Liverpool",
+            "Hamburger SV",
+            "Southampton",
+            "Newcastle United",
+        ],
+    },
+    "Luis Suárez Miramontes": {
+        "nationality": "Spain",
+        "position": "Midfield",
+        "clubs": [
+            "Deportivo La Coruña",
+            "Barcelona",
+            "Inter",
+            "Sampdoria",
+        ],
+    },
+    "Oleg Blokhin": {
+        "nationality": "Russia",
+        "position": "Attack",
+        "clubs": ["Dynamo Kyiv", "Vorwärts Steyr", "Aris Limassol"],
+    },
+    "Omar Sívori": {
+        "nationality": "Argentina",
+        "position": "Attack",
+        "clubs": ["River Plate", "Juventus", "Napoli"],
+    },
+    "Paolo Rossi": {
+        "nationality": "Italy",
+        "position": "Attack",
+        "clubs": [
+            "Juventus",
+            "Como",
+            "Vicenza",
+            "Perugia",
+            "AC Milan",
+            "Hellas Verona",
+        ],
+    },
+    "Raymond Kopa": {
+        "nationality": "France",
+        "position": "Midfield",
+        "clubs": ["Angers SCO", "Stade Reims", "Real Madrid"],
+    },
+    "Stanley Matthews": {
+        "nationality": "England",
+        "position": "Attack",
+        "clubs": ["Stoke City", "Blackpool"],
     },
 }
 
@@ -5659,6 +5765,58 @@ LEGEND_CROSSWALK = {
     "Tom Starke": {
         "player_id": "custom:player:tom-starke-germany-goalkeeper",
         "wikidata_qid": "Q312115",
+    },
+    "Allan Simonsen": {
+        "player_id": "custom:player:allan-simonsen-denmark-attack",
+        "wikidata_qid": "Q153463",
+    },
+    "Denis Law": {
+        "player_id": "custom:player:denis-law-scotland-attack",
+        "wikidata_qid": "Q233565",
+    },
+    "Flórián Albert": {
+        "player_id": "custom:player:florian-albert-hungary-attack",
+        "wikidata_qid": "Q201534",
+    },
+    "Gianni Rivera": {
+        "player_id": "custom:player:gianni-rivera-italy-midfield",
+        "wikidata_qid": "Q230046",
+    },
+    "Igor Belanov": {
+        "player_id": "custom:player:igor-belanov-russia-attack",
+        "wikidata_qid": "Q311410",
+    },
+    "Josef Masopust": {
+        "player_id": "custom:player:josef-masopust-czech-republic-midfield",
+        "wikidata_qid": "Q223158",
+    },
+    "Kevin Keegan": {
+        "player_id": "custom:player:kevin-keegan-england-attack",
+        "wikidata_qid": "Q152832",
+    },
+    "Luis Suárez Miramontes": {
+        "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
+        "wikidata_qid": "Q270367",
+    },
+    "Oleg Blokhin": {
+        "player_id": "custom:player:oleg-blokhin-russia-attack",
+        "wikidata_qid": "Q186691",
+    },
+    "Omar Sívori": {
+        "player_id": "custom:player:omar-sivori-argentina-attack",
+        "wikidata_qid": "Q220700",
+    },
+    "Paolo Rossi": {
+        "player_id": 116757,
+        "wikidata_qid": "Q178628",
+    },
+    "Raymond Kopa": {
+        "player_id": "custom:player:raymond-kopa-france-midfield",
+        "wikidata_qid": "Q123118",
+    },
+    "Stanley Matthews": {
+        "player_id": "custom:player:stanley-matthews-england-attack",
+        "wikidata_qid": "Q216140",
     },
 }
 
