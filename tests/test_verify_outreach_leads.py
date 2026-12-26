@@ -1414,6 +1414,247 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertIn("Football Game Directory", joined_warnings)
         self.assertNotIn("Daily Football Quiz Hub", joined_warnings)
 
+    def test_per_language_trivia_latam_fantasy_and_en_gaming_cap_quotas(self):
+        # 2 EN generic gaming blogs + 0 ES trivia + 0 LatAm fantasy -> fails all new quotas
+        gaming_1 = _make_valid_row("Wordle Blog One", "hello@wordleone.example")
+        gaming_1["Category"] = "Daily Trivia & Wordle Blog"
+        gaming_2 = _make_valid_row("Indie Puzzle Hub", "hello@indiepuzzle.example")
+        gaming_2["Category"] = "Daily Games & Puzzle Media"
+        es_spain = _make_valid_row("Medio España", "hola@medioespana.es", is_spanish=True)
+        es_spain["Category"] = "Medio Deportivo (España)"
+
+        fail_report = verifier.validate_offline_rows(
+            [gaming_1, gaming_2],
+            [es_spain],
+            min_en=1,
+            min_es=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=1,
+            min_en_trivia_directories=1,
+            min_es_trivia_directories=2,
+            min_en_us_na=0,
+            min_es_latam=0,
+            min_es_latam_podcasts=0,
+            min_es_latam_fantasy=2,
+            max_en_generic_gaming_blogs=1,
+            min_per_latam_country=0,
+        )
+        self.assertFalse(fail_report.ok)
+        joined = "\n".join(fail_report.errors)
+        self.assertIn("English football trivia or daily football game directories", joined)
+        self.assertIn("Spanish football trivia or daily football game directories", joined)
+        self.assertIn("English generic Wordle or gaming blogs", joined)
+        self.assertIn("LatAm Spanish fantasy football targets", joined)
+
+        # Balanced cohort meeting per-language trivia, LatAm fantasy, and EN gaming cap passes
+        en_trivia = _make_valid_row("Footy Quiz Hub", "hello@footyquizhub.example")
+        en_trivia["Category"] = "Football Trivia & Daily Football Game Directory"
+        es_trivia_1 = _make_valid_row(
+            "Juegos de Fútbol Uno",
+            "hola@juegosfutboluno.example",
+            fallback_url="https://juegosfutboluno.example/juegos/futbol",
+            is_spanish=True,
+        )
+        es_trivia_1["Category"] = "Directorio de Juegos de Fútbol y Trivia"
+        es_trivia_2 = _make_valid_row(
+            "Trivia Fútbol Dos",
+            "hola@triviafutboldos.example",
+            fallback_url="https://triviafutboldos.example/futbol",
+            is_spanish=True,
+        )
+        es_trivia_2["Category"] = "Directorio de Juegos de Fútbol y Trivia"
+        latam_fantasy_1 = _make_valid_row(
+            "Prode Argentina",
+            "hola@prodearg.com.ar",
+            fallback_url="https://prodearg.com.ar/contacto",
+            is_spanish=True,
+        )
+        latam_fantasy_1["Category"] = "Comunidad Fantasy y Prode (Argentina / LatAm)"
+        latam_fantasy_2 = _make_valid_row(
+            "Fantasy Liga MX",
+            "hola@fantasymx.com.mx",
+            fallback_url="https://fantasymx.com.mx/contacto",
+            is_spanish=True,
+        )
+        latam_fantasy_2["Category"] = "Plataforma Fantasy (México / LatAm)"
+
+        pass_report = verifier.validate_offline_rows(
+            [en_trivia, gaming_1],
+            [es_trivia_1, es_trivia_2, latam_fantasy_1, latam_fantasy_2],
+            min_en=1,
+            min_es=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=2,
+            min_en_trivia_directories=1,
+            min_es_trivia_directories=2,
+            min_en_us_na=0,
+            min_es_latam=2,
+            min_es_latam_podcasts=0,
+            min_es_latam_fantasy=2,
+            max_en_generic_gaming_blogs=1,
+            min_per_latam_country=0,
+        )
+        self.assertTrue(pass_report.ok, f"Expected pass, got: {pass_report.errors}")
+        self.assertEqual(pass_report.coverage["en_football_trivia_directories"], 1)
+        self.assertEqual(pass_report.coverage["es_football_trivia_directories"], 2)
+        self.assertEqual(pass_report.coverage["es_latam_fantasy_leads"], 2)
+        self.assertEqual(pass_report.coverage["en_generic_gaming_blogs"], 1)
+
+    def test_live_suppresses_bare_domain_http_when_mx_valid_and_podcast_or_contact_confirms(self):
+        import datetime
+
+        pod_row = _make_valid_row(
+            "Futvox Pod",
+            "trafico@futvox.example",
+            fallback_url="https://podcasts.apple.com/mx/podcast/futvox/id1580441432",
+            is_spanish=True,
+        )
+        media_row = _make_valid_row(
+            "Diario Libero",
+            "infolibero@glr.example",
+            fallback_url="https://libero.example/contacto",
+            is_spanish=True,
+        )
+        unconfirmed_row = _make_valid_row(
+            "Broken Web Media",
+            "desk@brokenweb.example",
+            fallback_url="https://x.com/brokenweb",
+        )
+        report = verifier.validate_offline_rows(
+            [unconfirmed_row], [pod_row, media_row], min_en=1, min_es=1
+        )
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768, **kwargs):
+            if url in (
+                "https://futvox.example",
+                "http://futvox.example",
+                "https://glr.example",
+                "http://glr.example",
+                "https://brokenweb.example",
+                "http://brokenweb.example",
+            ):
+                return None, url, "", "URLError: connection refused", {}
+            if "itunes.apple.com/lookup" in url:
+                return (
+                    200,
+                    url,
+                    json.dumps({"results": [{"feedUrl": "https://feeds.example/futvox.xml"}]}),
+                    None,
+                    {},
+                )
+            if url == "https://feeds.example/futvox.xml":
+                rss = (
+                    "<rss xmlns:itunes='http://www.itunes.com/dtds/podcast-1.0.dtd'><channel>"
+                    "<itunes:owner><itunes:email>trafico@futvox.example</itunes:email></itunes:owner>"
+                    "<item><pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate></item>"
+                    "</channel></rss>"
+                )
+                return 200, url, rss, None, {}
+            if url == "https://libero.example/contacto":
+                html = (
+                    '<script type="application/ld+json">'
+                    '{"contactPoint":[{"email":"infolibero@glr.example"}]}'
+                    "</script>"
+                )
+                return 200, url, html, None, {}
+            return 200, url, "<html><body>OK</body></html>", None, {}
+
+        ref_now = datetime.datetime(2026, 12, 26, tzinfo=datetime.UTC)
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(
+                [unconfirmed_row],
+                [pod_row, media_row],
+                report,
+                max_workers=2,
+                max_stale_days=180,
+                now=ref_now,
+            )
+
+        self.assertTrue(report.ok, f"Unexpected errors: {report.errors}")
+        joined_warnings = "\n".join(report.warnings)
+        self.assertNotIn("futvox.example", joined_warnings)
+        self.assertNotIn("glr.example", joined_warnings)
+        self.assertIn(
+            "[LIVE DOMAIN HTTP] Email domain web fetch failed for brokenweb.example",
+            joined_warnings,
+        )
+
+    def test_live_rss_freshness_warns_on_stale_feeds_and_ignores_fresh_feeds(self):
+        import datetime
+
+        stale_row = _make_valid_row(
+            "Dormant Blog",
+            "info@dormantblog.example",
+            fallback_url="https://dormantblog.example/contact",
+        )
+        fresh_row = _make_valid_row(
+            "Active Blog",
+            "info@activeblog.example",
+            fallback_url="https://activeblog.example/contact",
+            is_spanish=True,
+        )
+        report = verifier.validate_offline_rows([stale_row], [fresh_row], min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768, **kwargs):
+            if url == "https://dormantblog.example":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>info@dormantblog.example</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://dormantblog.example/contact":
+                return 200, url, "<html><body>info@dormantblog.example</body></html>", None, {}
+            if url == "https://dormantblog.example/feed/":
+                rss = "<rss><channel><item><pubDate>Mon, 23 May 2022 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://activeblog.example":
+                html = (
+                    '<html><head><link rel="alternate" type="application/atom+xml" '
+                    'href="/atom.xml"></head><body>info@activeblog.example</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://activeblog.example/contact":
+                return 200, url, "<html><body>info@activeblog.example</body></html>", None, {}
+            if url == "https://activeblog.example/atom.xml":
+                atom = (
+                    '<feed xmlns="http://www.w3.org/2005/Atom">'
+                    "<entry><updated>2026-12-20T10:00:00Z</updated></entry></feed>"
+                )
+                return 200, url, atom, None, {}
+            return 200, url, "<html><body>OK</body></html>", None, {}
+
+        ref_now = datetime.datetime(2026, 12, 26, tzinfo=datetime.UTC)
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(
+                [stale_row],
+                [fresh_row],
+                report,
+                max_workers=2,
+                max_stale_days=180,
+                now=ref_now,
+            )
+
+        self.assertTrue(
+            report.ok, f"Stale feed must stay non-blocking warning, got: {report.errors}"
+        )
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn("[LIVE FEED STALE]", joined_warnings)
+        self.assertIn("Dormant Blog", joined_warnings)
+        self.assertIn("2022-05-23", joined_warnings)
+        self.assertNotIn("Active Blog", joined_warnings)
+
 
 if __name__ == "__main__":
     unittest.main()
