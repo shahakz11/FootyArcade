@@ -1738,6 +1738,75 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             {"itunes-budget.example", "wiki-budget.example"},
         )
 
+    def test_discover_candidate_domains_caps_wikidata_and_outbound_and_keeps_curated(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+        clock = {"now": 100.0}
+        forwarded_budgets: dict[str, float | None] = {}
+
+        def fake_itunes(lang, _norm, **kwargs):
+            forwarded_budgets["itunes"] = kwargs.get("time_budget_seconds")
+            clock["now"] += 45.0
+            return [{"domain": "itunes-cap.example", "language": lang, "source": "itunes_podcasts"}]
+
+        def fake_wikidata(lang, _norm, **kwargs):
+            forwarded_budgets["wikidata"] = kwargs.get("time_budget_seconds")
+            clock["now"] += float(kwargs.get("time_budget_seconds") or 0.0)
+            return [{"domain": "wiki-cap.example", "language": lang, "source": "wikidata_sparql"}]
+
+        def fake_outbound(_seeds, lang, _norm, _fetch, **kwargs):
+            forwarded_budgets["outbound"] = kwargs.get("time_budget_seconds")
+            clock["now"] += 100.0  # Exceeds deadline before curated
+            return [{"domain": "outbound-cap.example", "language": lang, "source": "outbound:seed"}]
+
+        def fake_curated(lang, _norm):
+            return [{"domain": "curated-seed.example", "language": lang, "source": "curated"}]
+
+        with (
+            mock.patch.object(
+                outreach_discovery.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_itunes_podcast_domains", side_effect=fake_itunes
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_wikidata_football_domains", side_effect=fake_wikidata
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_outbound_links", side_effect=fake_outbound
+            ),
+            mock.patch.object(
+                outreach_discovery, "get_curated_directory_seeds", side_effect=fake_curated
+            ),
+        ):
+            selected = outreach_discovery.discover_candidate_domains(
+                "en",
+                norm,
+                outreach_prospector.fetch_url,
+                max_candidates=10,
+                verified_seed_domains=["seed.example"],
+                sources=("itunes", "wikidata", "outbound", "curated"),
+                deadline=250.0,  # 150s remaining
+            )
+
+        self.assertAlmostEqual(
+            forwarded_budgets["itunes"], outreach_discovery.DEFAULT_ITUNES_TIME_BUDGET_SECONDS
+        )
+        self.assertAlmostEqual(
+            forwarded_budgets["wikidata"], outreach_discovery.DEFAULT_WIKIDATA_TIME_BUDGET_SECONDS
+        )
+        self.assertAlmostEqual(
+            forwarded_budgets["outbound"], outreach_discovery.DEFAULT_OUTBOUND_TIME_BUDGET_SECONDS
+        )
+        self.assertEqual(
+            {c["domain"] for c in selected},
+            {
+                "itunes-cap.example",
+                "wiki-cap.example",
+                "outbound-cap.example",
+                "curated-seed.example",
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

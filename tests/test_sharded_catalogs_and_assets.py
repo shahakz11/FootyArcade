@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 
 import fetch_daily
@@ -254,6 +255,64 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     f"?v={expected_v}",
                     f"Mismatched version for {asset} in {rel}: got {qs!r}, expected '?v={expected_v}'",
                 )
+
+    def test_inject_asset_version_bumps_lobby_deferred_css_on_homepages(self):
+        next_v = str(int(fetch_daily.ASSET_VERSION) + 1)
+        asset_re = re.compile(
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+        )
+        homepages = [
+            os.path.join(ROOT_DIR, "index.html"),
+            os.path.join(ROOT_DIR, "es", "index.html"),
+        ]
+        for path in homepages:
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            rel = os.path.relpath(path, ROOT_DIR)
+            updated = fetch_daily.inject_asset_version(html, version=next_v)
+            matches = asset_re.findall(updated)
+            self.assertTrue(matches, f"No versioned assets found in {rel}")
+            lobby_css_matches = [
+                qs for asset, qs in matches if asset == "footy-lobby-deferred.min.css"
+            ]
+            self.assertEqual(
+                len(lobby_css_matches),
+                2,
+                f"Expected async and <noscript> footy-lobby-deferred.min.css links in {rel}",
+            )
+            for asset, qs in matches:
+                self.assertEqual(
+                    qs,
+                    f"?v={next_v}",
+                    f"Asset {asset} in {rel} was not bumped to ?v={next_v}: got {qs!r}",
+                )
+
+        # Edge cases: unversioned and stale query strings across relative and parent-relative paths
+        sample_html = (
+            '<link rel="stylesheet" href="games/footy-lobby-deferred.min.css" media="print" onload="this.media=\'all\'"/>'
+            '<link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=1"/>'
+        )
+        bumped_sample = fetch_daily.inject_asset_version(sample_html, version=next_v)
+        self.assertIn(f'href="games/footy-lobby-deferred.min.css?v={next_v}"', bumped_sample)
+        self.assertIn(f'href="../games/footy-lobby-deferred.min.css?v={next_v}"', bumped_sample)
+
+        # Service worker sync allowlist also keeps footy-lobby-deferred.min.css aligned
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sw_path = os.path.join(tmpdir, "sw.js")
+            with open(sw_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "const CACHE_NAME = 'playmaker-v1';\n"
+                    "const PRECACHE_ASSETS = [\n"
+                    "  './games/footy-lobby-deferred.min.css?v=1',\n"
+                    "  '/games/footy-lobby-deferred.min.css',\n"
+                    "];\n"
+                )
+            fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version=next_v)
+            with open(sw_path, encoding="utf-8") as f:
+                sw_updated = f.read()
+            self.assertIn(f"const CACHE_NAME = 'playmaker-v{next_v}';", sw_updated)
+            self.assertIn(f"'./games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
+            self.assertIn(f"'/games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
 
     def test_service_worker_and_firebase_caching(self):
         expected_v = fetch_daily.ASSET_VERSION
