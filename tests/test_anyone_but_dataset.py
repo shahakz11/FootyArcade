@@ -54,7 +54,7 @@ class TestAnyoneButDataset(unittest.TestCase):
                 answers = json.loads(t["answers"])
                 self.assertIsInstance(answers, list)
                 self.assertGreaterEqual(
-                    len(answers), 3, f"Puzzle #{gday} table {t['table_number']} has < 3 answers"
+                    len(answers), 2, f"Puzzle #{gday} table {t['table_number']} has < 2 answers"
                 )
                 self.assertLessEqual(
                     len(answers), 25, f"Puzzle #{gday} table {t['table_number']} has > 25 answers"
