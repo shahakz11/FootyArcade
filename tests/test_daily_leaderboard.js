@@ -3968,6 +3968,449 @@ async function run() {
     assert.ok(elMap['fa-lb-personal-bar'].innerHTML.includes('data-lb-action="share-png"'));
   });
 
+  await test('Client Private Leagues: invite copy, scope switch, deep-link/sync entrySource, scope extraDetails, and error telemetry (zero code/name PII)', async () => {
+    const { ctx, localStorage, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.pathname = '/';
+    ctx.location.href = 'https://playmaker.best/';
+
+    let failClipboard = false;
+    ctx.navigator = {
+      clipboard: {
+        writeText: async () => {
+          if (failClipboard) throw new Error('clipboard denied');
+        },
+      },
+    };
+
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({ status: 'success' }) });
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    vm.runInContext(FOOTY_I18N_CODE, ctx, { filename: 'games/footy-i18n.js' });
+    vm.runInContext(FOOTY_SHELL_CODE, ctx, { filename: 'games/footy-shell.js' });
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+    const today = ui.todayStr();
+    localStorage.setItem('fa_daily_lb_nickname', 'Striker9');
+    localStorage.setItem(
+      'fa_private_leagues_v1',
+      JSON.stringify([{ code: 'AB12CD', name: 'Secret Club FC' }])
+    );
+    // Completed game so syncOptedInDailyScores fires after create/join
+    localStorage.setItem(
+      'footy_v2_club_connect',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        maxStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 42,
+        history: { 42: { date: today, won: true, outcome: 'win', score: 1, maxScore: 5 } },
+      })
+    );
+
+    const section = ctx.document.createElement('section');
+    section.id = 'fa-daily-leaderboard-section';
+    elMap['fa-daily-leaderboard-section'] = section;
+    ctx.document.body.appendChild(section);
+
+    // 1. Deep-link modal open for already-joined league logs entry_source: 'private_league_deep_link' and scope: private_league
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      search: '?league=AB12CD',
+      apiUrl: 'https://script.google.com/macros/s/test/exec',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          status: 'success',
+          period: 'daily',
+          entries: [],
+          league: { code: 'AB12CD', name: 'Secret Club FC', memberCount: 3 },
+        }),
+      }),
+    });
+    const deepLinkOpen = trackedEvents.find((e) => e.eventName === 'daily_leaderboard_modal_open');
+    assert.ok(deepLinkOpen, 'Expected daily_leaderboard_modal_open on deep link');
+    assert.strictEqual(deepLinkOpen.params.entry_source, 'private_league_deep_link');
+    assert.ok(
+      String(deepLinkOpen.params.extra_details || '').includes('scope: private_league'),
+      'Expected scope: private_league in daily_leaderboard_modal_open extra_details'
+    );
+
+    const modalEl = ctx.document.getElementById('fa-daily-leaderboard-modal');
+    const clickListeners = modalEl.listeners.get('click') || [];
+    const modalClick = clickListeners[clickListeners.length - 1];
+
+    // 2. copy-code & copy-invite-link emit private_league_invite_shared (success & failed) with zero invite codes, names, or shareUrl
+    const makeActionTarget = (action, extra = {}) => ({
+      disabled: false,
+      getAttribute: (k) => (k === 'data-lb-action' ? action : (extra[k] ?? null)),
+      closest: () => makeActionTarget(action, extra),
+    });
+
+    const copyCodeTarget = makeActionTarget('copy-code', { 'data-lb-code': 'AB12CD' });
+    await modalClick({ target: copyCodeTarget });
+    const copyLinkTarget = makeActionTarget('copy-invite-link', { 'data-lb-code': 'AB12CD' });
+    await modalClick({ target: copyLinkTarget });
+
+    failClipboard = true;
+    await modalClick({ target: copyCodeTarget });
+    await modalClick({ target: copyLinkTarget });
+    failClipboard = false;
+
+    const inviteSharedEvs = trackedEvents.filter(
+      (e) => e.eventName === 'private_league_invite_shared'
+    );
+    assert.strictEqual(inviteSharedEvs.length, 4);
+    assert.deepStrictEqual(
+      inviteSharedEvs.map((e) => [e.params.method, e.params.outcome, e.params.surface]),
+      [
+        ['copy_code', 'success', 'full_modal'],
+        ['copy_invite_link', 'success', 'full_modal'],
+        ['copy_code', 'failed', 'full_modal'],
+        ['copy_invite_link', 'failed', 'full_modal'],
+      ]
+    );
+    for (const ev of inviteSharedEvs) {
+      const serialized = JSON.stringify(ev.params);
+      assert.ok(!serialized.includes('AB12CD'), 'Must never log invite code');
+      assert.ok(!serialized.includes('Secret Club FC'), 'Must never log league name');
+      assert.strictEqual(ev.params.share_url, undefined, 'Must never log share_url');
+    }
+
+    // 3. Scope switch emits private_league_scope_switch only on change with non-identifying values
+    const beforeScopeCount = trackedEvents.filter(
+      (e) => e.eventName === 'private_league_scope_switch'
+    ).length;
+    const sameScopeTarget = {
+      getAttribute: (k) => (k === 'data-lb-scope' ? 'AB12CD' : null),
+      closest: () => sameScopeTarget,
+    };
+    await modalClick({ target: sameScopeTarget });
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.eventName === 'private_league_scope_switch').length,
+      beforeScopeCount,
+      'Clicking already-active scope must not emit private_league_scope_switch'
+    );
+
+    const globalScopeTarget = {
+      getAttribute: (k) => (k === 'data-lb-scope' ? 'global' : null),
+      closest: () => globalScopeTarget,
+    };
+    await modalClick({ target: globalScopeTarget });
+    const switchToGlobal = trackedEvents
+      .filter((e) => e.eventName === 'private_league_scope_switch')
+      .pop();
+    assert.ok(switchToGlobal, 'Expected private_league_scope_switch when switching to global');
+    assert.strictEqual(switchToGlobal.params.value, 'global');
+    assert.strictEqual(switchToGlobal.params.surface, 'full_modal');
+    assert.ok(
+      String(switchToGlobal.params.extra_details || '').includes(
+        'from_scope: private_league | scope: global'
+      )
+    );
+    assert.ok(!JSON.stringify(switchToGlobal.params).includes('AB12CD'));
+
+    // 4. Tab switch & retry include scope: global in extra_details
+    const weeklyTabTarget = {
+      getAttribute: (k) => (k === 'data-lb-period' ? 'weekly' : null),
+      closest: () => weeklyTabTarget,
+    };
+    await modalClick({ target: weeklyTabTarget });
+    const tabEv = trackedEvents.filter((e) => e.eventName === 'daily_leaderboard_tab_switch').pop();
+    assert.ok(tabEv);
+    assert.ok(String(tabEv.params.extra_details || '').includes('scope: global'));
+
+    const retryTarget = makeActionTarget('retry');
+    await modalClick({ target: retryTarget });
+    const retryEv = trackedEvents.filter((e) => e.eventName === 'daily_leaderboard_retry').pop();
+    assert.ok(retryEv);
+    assert.ok(String(retryEv.params.extra_details || '').includes('scope: global'));
+
+    // 5. Create & Join validation + API error branches emit private_league_error with normalized reasons
+    const submitListeners = modalEl.listeners.get('submit') || [];
+    const modalSubmit = submitListeners[submitListeners.length - 1];
+
+    const makeMockForm = (id, values) => {
+      const fb = ctx.document.createElement('p');
+      const btn = ctx.document.createElement('button');
+      btn.textContent = 'Submit';
+      return {
+        id,
+        querySelector: (sel) => {
+          if (sel === 'button[type="submit"]') return btn;
+          if (sel.includes('feedback')) return fb;
+          if (sel in values) return { value: values[sel], focus: () => {} };
+          return null;
+        },
+      };
+    };
+
+    // Validation: invalid_league_name
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-create-league-form', {
+        '#fa-lb-create-name': 'A',
+        '#fa-lb-create-nick': 'Striker9',
+      }),
+    });
+    // Validation: invalid_nickname on create
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-create-league-form', {
+        '#fa-lb-create-name': 'Sunday XI',
+        '#fa-lb-create-nick': 'X',
+      }),
+    });
+    // Validation: invalid_league_code on join
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-join-league-form', {
+        '#fa-lb-join-code': 'BAD',
+        '#fa-lb-join-nick': 'Striker9',
+      }),
+    });
+    // Validation: invalid_nickname on join
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-join-league-form', {
+        '#fa-lb-join-code': 'ZX98CV',
+        '#fa-lb-join-nick': 'X',
+      }),
+    });
+
+    // API errors: max_leagues_reached, league_full, league_not_found on leave
+    let nextApiResponse = { status: 'error', code: 'max_leagues_reached' };
+    ui.openDailyLeaderboardModal({
+      lang: 'en',
+      apiUrl: 'https://script.google.com/macros/s/test/exec',
+      fetchImpl: async () => ({ ok: true, json: async () => nextApiResponse }),
+    });
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-create-league-form', {
+        '#fa-lb-create-name': 'Sunday XI',
+        '#fa-lb-create-nick': 'Striker9',
+      }),
+    });
+
+    nextApiResponse = { status: 'error', code: 'league_full' };
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-join-league-form', {
+        '#fa-lb-join-code': 'ZX98CV',
+        '#fa-lb-join-nick': 'Striker9',
+      }),
+    });
+
+    nextApiResponse = { status: 'error', code: 'league_not_found' };
+    const leaveTarget = makeActionTarget('confirm-leave-league', { 'data-lb-code': 'AB12CD' });
+    await modalClick({ target: leaveTarget });
+
+    const errorEvs = trackedEvents.filter((e) => e.eventName === 'private_league_error');
+    assert.deepStrictEqual(
+      errorEvs.map((e) => [e.params.method, e.params.reason]),
+      [
+        ['create', 'invalid_league_name'],
+        ['create', 'invalid_nickname'],
+        ['join', 'invalid_league_code'],
+        ['join', 'invalid_nickname'],
+        ['create', 'max_leagues_reached'],
+        ['join', 'league_full'],
+        ['leave', 'league_not_found'],
+      ]
+    );
+
+    // 6. Successful create & join pass entrySource: 'private_league_create' / 'private_league_join' to syncOptedInDailyScores
+    ui.openDailyLeaderboardModal({
+      lang: 'en',
+      apiUrl: 'https://script.google.com/macros/s/test/exec',
+      fetchImpl: async (_url, init) => {
+        const body = init?.body ? JSON.parse(init.body) : {};
+        if (body.type === 'create_private_league') {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              league: { code: 'CR1234', name: 'Created FC', memberCount: 1 },
+            }),
+          };
+        }
+        if (body.type === 'join_private_league') {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              league: { code: 'JN5678', name: 'Joined FC', memberCount: 2 },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', period: 'daily', entries: [] }),
+        };
+      },
+    });
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-create-league-form', {
+        '#fa-lb-create-name': 'Created FC',
+        '#fa-lb-create-nick': 'Striker9',
+      }),
+    });
+    await modalSubmit({
+      preventDefault: () => {},
+      target: makeMockForm('fa-lb-join-league-form', {
+        '#fa-lb-join-code': 'JN5678',
+        '#fa-lb-join-nick': 'Striker9',
+      }),
+    });
+    const syncSources = trackedEvents
+      .filter((e) => e.eventName === 'daily_leaderboard_sync')
+      .map((e) => e.params.entry_source);
+    assert.ok(
+      syncSources.includes('private_league_create'),
+      'Expected private_league_create entry_source on post-create sync'
+    );
+    assert.ok(
+      syncSources.includes('private_league_join'),
+      'Expected private_league_join entry_source on post-join sync'
+    );
+
+    // 7. Deep-link preview failure emits private_league_error with reason: 'league_not_found'
+    const trackedBeforePreview = trackedEvents.length;
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      search: '?league=ZZ99XX',
+      force: true,
+      apiUrl: 'https://script.google.com/macros/s/test/exec',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ status: 'error', code: 'league_not_found' }),
+      }),
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    const previewEvents = trackedEvents.slice(trackedBeforePreview);
+    const previewModalOpen = previewEvents.find(
+      (e) => e.eventName === 'daily_leaderboard_modal_open'
+    );
+    assert.strictEqual(previewModalOpen?.params.entry_source, 'private_league_deep_link');
+    const previewErr = previewEvents.find(
+      (e) => e.eventName === 'private_league_error' && e.params.method === 'deep_link_preview'
+    );
+    assert.ok(previewErr, 'Expected private_league_error on deep-link preview failure');
+    assert.strictEqual(previewErr.params.reason, 'league_not_found');
+    const fetchErr = previewEvents.find((e) => e.eventName === 'daily_leaderboard_error');
+    assert.ok(String(fetchErr?.params.extra_details || '').includes('scope:'));
+  });
+
+  await test('Client: modal.js showLoadFailure emits daily_leaderboard_error on undefined and rejected chunk load', async () => {
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const { ctx, document, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.pathname = '/games/passport_fc.html';
+    ctx.location.href = 'https://playmaker.best/games/passport_fc.html';
+    ctx.PUZZLE_NUMBER = 100;
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({}) });
+
+    const modalEl = document.createElement('div');
+    modalEl.id = 'result-modal';
+    modalEl.classList.add('hidden');
+    elMap['result-modal'] = modalEl;
+    const panel = document.createElement('div');
+    panel.className = 'fa-modal-card';
+    ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach((id) => {
+      const child = document.createElement('div');
+      child.id = id;
+      elMap[id] = child;
+      panel.appendChild(child);
+    });
+    modalEl.appendChild(panel);
+    document.body.appendChild(modalEl);
+
+    const lbContainer = document.createElement('div');
+    lbContainer.id = 'fa-modal-daily-lb';
+    const formEl = document.createElement('form');
+    formEl.className = 'fa-modal-lb-form';
+    const inputEl = document.createElement('input');
+    inputEl.className = 'fa-lb-nick-input';
+    inputEl.value = 'ChunkTester';
+    const btnEl = document.createElement('button');
+    btnEl.textContent = 'Save & Sync';
+    const fbEl = document.createElement('p');
+    fbEl.id = 'fa-modal-daily-lb-feedback';
+    fbEl.className = 'fa-lb-nick-feedback hidden';
+    lbContainer.querySelector = (sel) => {
+      if (sel === '.fa-modal-lb-form') return formEl;
+      if (sel === '.fa-lb-nick-input') return inputEl;
+      if (sel === 'button[type="submit"]') return btnEl;
+      if (sel === '.fa-lb-nick-feedback') return fbEl;
+      return null;
+    };
+    elMap['fa-modal-daily-lb'] = lbContainer;
+    panel.appendChild(lbContainer);
+
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+    vm.runInContext(FOOTY_UI_CODE, ctx, { filename: 'games/footy-ui.js' });
+    ctx.FootyConsent.setConsent('granted');
+
+    const modal = new ctx.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: false,
+    });
+
+    // Case 1: renderPostGameLeaderboardCard resolves to undefined
+    ctx.FootyUI.renderPostGameLeaderboardCard = () => Promise.resolve(undefined);
+    const submitListeners = formEl.listeners.get('submit') || [];
+    const submitHandler = submitListeners[submitListeners.length - 1];
+    assert.ok(submitHandler, 'Expected submit handler attached to post-game leaderboard form');
+    submitHandler({ preventDefault: () => {} });
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Case 2: renderPostGameLeaderboardCard rejects
+    ctx.FootyUI.renderPostGameLeaderboardCard = () => Promise.reject(new Error('ChunkLoadError'));
+    submitHandler({ preventDefault: () => {} });
+    await new Promise((r) => setTimeout(r, 15));
+
+    const chunkErrors = trackedEvents.filter(
+      (e) => e.eventName === 'daily_leaderboard_error' && e.params.method === 'chunk_load'
+    );
+    assert.strictEqual(
+      chunkErrors.length,
+      2,
+      'Expected daily_leaderboard_error on both undefined and rejected chunk loads'
+    );
+    for (const ev of chunkErrors) {
+      assert.strictEqual(ev.params.entry_source, 'post_game_modal');
+      assert.strictEqual(ev.params.surface, 'post_game_modal');
+      assert.strictEqual(ev.params.method, 'chunk_load');
+      assert.strictEqual(ev.params.reason, 'chunk_load_failed');
+      assert.strictEqual(ev.params.locale, 'en');
+    }
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 
