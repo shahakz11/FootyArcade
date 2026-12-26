@@ -2610,24 +2610,92 @@
 
     let hydrated = false;
     let observer = null;
+    let pointerInteracting = false;
+
+    const clearPointer = () => {
+      pointerInteracting = false;
+    };
 
     const cleanup = () => {
       if (observer) {
         observer.disconnect();
         observer = null;
       }
-      section.removeEventListener?.('click', trigger);
-      section.removeEventListener?.('focusin', trigger);
+      section.removeEventListener?.('pointerdown', onPointerDown);
+      section.removeEventListener?.('click', onSectionClick);
+      section.removeEventListener?.('focusin', onSectionFocusIn);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('hashchange', onHashChange);
+        window.removeEventListener('pointerup', clearPointer);
+        window.removeEventListener('pointercancel', clearPointer);
       }
     };
 
-    const trigger = () => {
+    const trigger = (onReady) => {
       if (hydrated) return;
       hydrated = true;
+      pointerInteracting = false;
       cleanup();
-      ui()?.initLobbyLeaderboard?.({ lang });
+      const opts = typeof onReady === 'function' ? { lang, onReady } : { lang };
+      return ui()?.initLobbyLeaderboard?.(opts);
+    };
+
+    const onPointerDown = () => {
+      pointerInteracting = true;
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pointerup', clearPointer, { once: true });
+        window.addEventListener('pointercancel', clearPointer, { once: true });
+      }
+    };
+
+    const onSectionFocusIn = () => {
+      if (pointerInteracting) return;
+      trigger();
+    };
+
+    const findReplayTarget = (meta) => {
+      const candidates = section.querySelectorAll?.(
+        '[data-lb-action],[data-lb-period],[data-lb-scope]'
+      );
+      if (!candidates) return null;
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i];
+        if (meta.action && el.getAttribute?.('data-lb-action') === meta.action) {
+          if (!meta.code || el.getAttribute?.('data-lb-code') === meta.code) return el;
+        } else if (meta.period && el.getAttribute?.('data-lb-period') === meta.period) {
+          return el;
+        } else if (meta.scope && el.getAttribute?.('data-lb-scope') === meta.scope) {
+          return el;
+        }
+      }
+      return null;
+    };
+
+    const onSectionClick = (e) => {
+      const replayTarget = e?.target?.closest
+        ? e.target.closest('[data-lb-action],[data-lb-period],[data-lb-scope]')
+        : null;
+      const meta = replayTarget
+        ? {
+            action: replayTarget.getAttribute?.('data-lb-action') || '',
+            period: replayTarget.getAttribute?.('data-lb-period') || '',
+            scope: replayTarget.getAttribute?.('data-lb-scope') || '',
+            code: replayTarget.getAttribute?.('data-lb-code') || '',
+          }
+        : null;
+      const wasHydrated = hydrated;
+      let replayed = false;
+      const replayClick = () => {
+        if (replayed || !replayTarget) return;
+        replayed = true;
+        const nextTarget =
+          replayTarget.isConnected !== false ? replayTarget : findReplayTarget(meta);
+        nextTarget?.click?.();
+      };
+      const initResult = trigger(replayTarget ? replayClick : null);
+      if (!wasHydrated && replayTarget && !replayed && typeof initResult?.then !== 'function') {
+        replayClick();
+      }
     };
 
     const onHashChange = () => {
@@ -2652,8 +2720,9 @@
       return;
     }
 
-    section.addEventListener?.('click', trigger, { passive: true });
-    section.addEventListener?.('focusin', trigger);
+    section.addEventListener?.('pointerdown', onPointerDown, { passive: true });
+    section.addEventListener?.('click', onSectionClick, { passive: true });
+    section.addEventListener?.('focusin', onSectionFocusIn);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('hashchange', onHashChange);
     }
