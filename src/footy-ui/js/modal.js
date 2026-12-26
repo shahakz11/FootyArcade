@@ -1336,6 +1336,21 @@ export function FootyModal(cfg, facade) {
                   opts.isLiveRarity = true;
                   opts.liveSampleCount = liveSummary.liveSampleCount;
                   kit.renderModalRarityRow(rarityRow, liveSummary);
+                  if (isChallengeRenderCurrent()) {
+                    if (window.FootyUI?._challengeApi) {
+                      renderH2HComparison(window.FootyUI._challengeApi);
+                    } else if (runtimeState.activeChallenge) {
+                      window.FootyUI?._loadChallenge?.()
+                        .then((api) => {
+                          if (api && isChallengeRenderCurrent()) renderH2HComparison(api);
+                        })
+                        .catch(() => {});
+                    }
+                    const openSheet = $id('fa-png-preview-sheet');
+                    if (openSheet && !openSheet.classList?.contains?.('hidden')) {
+                      openPngPreviewSheet(null, { refresh: true });
+                    }
+                  }
                 }
               }
             }
@@ -2528,11 +2543,20 @@ export function FootyModal(cfg, facade) {
         };
     };
 
+    let pngPreviewSeq = 0;
     let pngPreviewOpenedAt = 0;
     let pngPreviewEntrySource = '';
-    const openPngPreviewSheet = (triggerEl, entrySource) => {
+    const openPngPreviewSheet = (triggerEl, openOpts) => {
+      const refresh = Boolean(openOpts && typeof openOpts === 'object' && openOpts.refresh);
+      const explicitEntrySource =
+        typeof openOpts === 'string'
+          ? openOpts
+          : openOpts && typeof openOpts === 'object'
+            ? openOpts.entrySource || ''
+            : '';
       const resolvedEntrySource =
-        entrySource ||
+        explicitEntrySource ||
+        (refresh && pngPreviewEntrySource) ||
         (triggerEl === pngReadyBadgeBtn
           ? 'result_modal_png_ready_badge'
           : 'result_modal_image_btn');
@@ -2570,18 +2594,20 @@ export function FootyModal(cfg, facade) {
       };
 
       let sheet = $id('fa-png-preview-sheet');
-      if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
+      if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
         sheet.classList?.add?.('hidden');
         trackPngPreviewClose('toggle_btn');
         triggerEl?.focus?.();
         return;
       }
 
-      pngPreviewOpenedAt = Date.now();
-      pngPreviewEntrySource = resolvedEntrySource;
-      trackEvent('png_preview_open', {
-        entry_source: resolvedEntrySource,
-      });
+      if (!refresh) {
+        pngPreviewOpenedAt = Date.now();
+        pngPreviewEntrySource = resolvedEntrySource;
+        trackEvent('png_preview_open', {
+          entry_source: resolvedEntrySource,
+        });
+      }
 
       if (!sheet) {
         sheet = ensureBox(
@@ -2610,10 +2636,12 @@ export function FootyModal(cfg, facade) {
         `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
         `</div>` +
         `</div>`;
-      scrollToElement(sheet, {
-        behavior: suppressMotion ? 'auto' : 'smooth',
-        block: 'nearest',
-      });
+      if (!refresh) {
+        scrollToElement(sheet, {
+          behavior: suppressMotion ? 'auto' : 'smooth',
+          block: 'nearest',
+        });
+      }
 
       const closeBtn = qId(sheet, 'fa-png-close-btn');
       if (closeBtn) {
@@ -2639,6 +2667,7 @@ export function FootyModal(cfg, facade) {
         return;
       }
 
+      const myPreviewSeq = ++pngPreviewSeq;
       Promise.resolve(
         window.FootyUI.renderScorecardPreview({
           ...opts,
@@ -2647,6 +2676,7 @@ export function FootyModal(cfg, facade) {
         })
       )
         .then((preview) => {
+          if (myPreviewSeq !== pngPreviewSeq) return;
           sheet.setAttribute?.('aria-busy', 'false');
           const stage = qId(sheet, 'fa-png-preview-stage');
           const saveBtn = qId(sheet, 'fa-png-save-btn');
@@ -2693,6 +2723,7 @@ export function FootyModal(cfg, facade) {
           }
         })
         .catch(() => {
+          if (myPreviewSeq !== pngPreviewSeq) return;
           sheet.setAttribute?.('aria-busy', 'false');
           trackEvent('png_preview_error', {
             entry_source: resolvedEntrySource,
