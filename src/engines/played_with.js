@@ -475,15 +475,33 @@ FootyUI.bootGamePermalink(
       const normVal = FootyUI.normalizeStr(rawVal);
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      const boardTargets =
+        !selected && activeGameData.mystery_player
+          ? [
+              {
+                Name: activeGameData.mystery_player,
+                player_id: activeGameData.mystery_id,
+                Nationality: activeGameData.mystery_nationality || '',
+              },
+            ]
+          : [];
       const matchedPlayer =
         selected ||
-        allPlayersList.find((p) => FootyUI.normalizeStr(p.Name) === normVal) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(rawVal)
-          : null) ||
-        (dropdown && typeof dropdown.getTopMatch === 'function'
-          ? dropdown.getTopMatch(rawVal)
-          : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: rawVal,
+          selected,
+          targets: boardTargets,
+          secondaryTargets: wrongGuessesList,
+          pools: [allPlayersList],
+          fallback: async () =>
+            allPlayersList.find((p) => FootyUI.normalizeStr(p.Name) === normVal) ||
+            (dropdown && typeof dropdown.resolveMatch === 'function'
+              ? await dropdown.resolveMatch(rawVal)
+              : null) ||
+            (dropdown && typeof dropdown.getTopMatch === 'function'
+              ? dropdown.getTopMatch(rawVal)
+              : null),
+        }));
 
       if (!matchedPlayer) {
         FootyUI.reportCatalogError(dropdown, {
