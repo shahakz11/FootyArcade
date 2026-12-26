@@ -291,6 +291,8 @@
 .fa-daily-strip-badges-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 44px;
   gap: 0.3rem;
   padding: 0.125rem 0.55rem;
   border-radius: 9999px;

@@ -139,11 +139,117 @@ jobs:
             echo "force=${RESOLVED_FORCE}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Check Spanish Publishing Readiness
+        id: es-readiness
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+          ALLOW_ES_FALLBACK: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK == 'true' && 'true' || 'false' }}
+          YOUTUBE_TOKEN_JSON_ES: ${{ secrets.YOUTUBE_TOKEN_JSON_ES }}
+          YOUTUBE_TOKEN_BASE64_ES: ${{ secrets.YOUTUBE_TOKEN_BASE64_ES }}
+          INSTAGRAM_CONFIG_ES: ${{ secrets.INSTAGRAM_CONFIG_ES }}
+          TIKTOK_CONFIG_ES: ${{ secrets.TIKTOK_CONFIG_ES }}
+        run: |
+          set -euo pipefail
+          SKIP="false"
+
+          if [ "$INPUT_LANG" = "es" ] && [ "${INPUT_DRY_RUN:-false}" != "true" ] && [ "${ALLOW_ES_FALLBACK:-false}" != "true" ]; then
+            HAS_YT_ES="false"
+            if [ -n "${YOUTUBE_TOKEN_JSON_ES:-}" ] || [ -n "${YOUTUBE_TOKEN_BASE64_ES:-}" ]; then
+              HAS_YT_ES="true"
+            fi
+            HAS_IG_ES="false"
+            if [ -n "${INSTAGRAM_CONFIG_ES:-}" ]; then
+              HAS_IG_ES="true"
+            fi
+            HAS_TT_ES="false"
+            if [ -n "${TIKTOK_CONFIG_ES:-}" ]; then
+              HAS_TT_ES="true"
+            fi
+
+            MISSING_REQUIRED=()
+            if [ "$HAS_YT_ES" != "true" ]; then
+              MISSING_REQUIRED+=("YOUTUBE_TOKEN_JSON_ES/YOUTUBE_TOKEN_BASE64_ES")
+            fi
+            if [ "$HAS_IG_ES" != "true" ]; then
+              MISSING_REQUIRED+=("INSTAGRAM_CONFIG_ES")
+            fi
+
+            if [ "${#MISSING_REQUIRED[@]}" -gt 0 ]; then
+              MISSING_LIST=""
+              for secret_name in "${MISSING_REQUIRED[@]}"; do
+                if [ -n "$MISSING_LIST" ]; then
+                  MISSING_LIST="${MISSING_LIST}, ${secret_name}"
+                else
+                  MISSING_LIST="${secret_name}"
+                fi
+              done
+              YT_BOX="[ ]"
+              [ "$HAS_YT_ES" = "true" ] && YT_BOX="[x]"
+              IG_BOX="[ ]"
+              [ "$HAS_IG_ES" = "true" ] && IG_BOX="[x]"
+              TT_BOX="[ ]"
+              [ "$HAS_TT_ES" = "true" ] && TT_BOX="[x]"
+
+              if [ "$EVENT_NAME" = "schedule" ]; then
+                SKIP="true"
+                echo "::warning title=Spanish Publishing Skipped::Missing required Spanish secrets (${MISSING_LIST}) for scheduled slot '${INPUT_MODE}' (lang=es) with ALLOW_ES_CREDENTIAL_FALLBACK=false. Skipping setup and publishing."
+                echo "⏭️ Scheduled Spanish slot '${INPUT_MODE}' skipped: missing ${MISSING_LIST} (ALLOW_ES_CREDENTIAL_FALLBACK=false)."
+                if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                  {
+                    echo "## 🇪🇸 Spanish Publishing Readiness Check (Skipped)"
+                    echo ""
+                    echo "Scheduled slot \`${INPUT_MODE}\` (\`lang=es\`) was skipped before dependency installation because required Spanish secrets are not configured and \`ALLOW_ES_CREDENTIAL_FALLBACK\` is disabled."
+                    echo ""
+                    echo "### Secret Provisioning Checklist"
+                    echo "- ${YT_BOX} \`YOUTUBE_TOKEN_JSON_ES\` (or \`YOUTUBE_TOKEN_BASE64_ES\`) — Required"
+                    echo "- ${IG_BOX} \`INSTAGRAM_CONFIG_ES\` — Required"
+                    echo "- ${TT_BOX} \`TIKTOK_CONFIG_ES\` — Optional"
+                    echo ""
+                    echo "To activate live Spanish publishing, provision the missing \`*_ES\` repository secrets. For a controlled fallback test, explicitly set repository variable \`ALLOW_ES_CREDENTIAL_FALLBACK=true\`."
+                    echo ""
+                  } >> "$GITHUB_STEP_SUMMARY"
+                fi
+              else
+                echo "::error title=Missing Spanish Publishing Secrets::Cannot run live Spanish publish (${INPUT_MODE}, lang=es): missing required secrets (${MISSING_LIST}) and ALLOW_ES_CREDENTIAL_FALLBACK is disabled. Provision *_ES secrets, run with dry_run=true, or set ALLOW_ES_CREDENTIAL_FALLBACK=true."
+                echo "❌ Error: Missing required Spanish secrets (${MISSING_LIST}) for event '${EVENT_NAME}' (lang=es, dry_run=${INPUT_DRY_RUN:-false}, ALLOW_ES_CREDENTIAL_FALLBACK=false)." >&2
+                if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                  {
+                    echo "## ❌ Spanish Publishing Readiness Check (Failed)"
+                    echo ""
+                    echo "Manual run (\`${EVENT_NAME}\`, mode=\`${INPUT_MODE}\`, \`lang=es\`, \`dry_run=false\`) failed before dependency installation because required Spanish secrets are missing and \`ALLOW_ES_CREDENTIAL_FALLBACK\` is disabled."
+                    echo ""
+                    echo "### Secret Provisioning Checklist"
+                    echo "- ${YT_BOX} \`YOUTUBE_TOKEN_JSON_ES\` (or \`YOUTUBE_TOKEN_BASE64_ES\`) — Required"
+                    echo "- ${IG_BOX} \`INSTAGRAM_CONFIG_ES\` — Required"
+                    echo "- ${TT_BOX} \`TIKTOK_CONFIG_ES\` — Optional"
+                    echo ""
+                  } >> "$GITHUB_STEP_SUMMARY"
+                fi
+                exit 1
+              fi
+            else
+              echo "✅ Spanish publishing readiness check passed (required *_ES secrets configured)."
+            fi
+          elif [ "$INPUT_LANG" = "es" ] && [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+            echo "🧪 Spanish dry_run=true requested; bypassing *_ES secret requirement for preview rendering."
+          elif [ "$INPUT_LANG" = "es" ] && [ "${ALLOW_ES_FALLBACK:-false}" = "true" ]; then
+            echo "⚠️ Spanish run proceeding with explicit ALLOW_ES_CREDENTIAL_FALLBACK=true."
+          fi
+
+          if [ -n "${GITHUB_OUTPUT:-}" ]; then
+            echo "skip=${SKIP}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restore Automation State
+        if: steps.es-readiness.outputs.skip != 'true'
         run: |
           python3 scripts/ci_state_sync.py restore
 
       - name: Check Publishing Slot Ledger
+        if: steps.es-readiness.outputs.skip != 'true'
         id: slot-guard
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
@@ -160,11 +266,11 @@ jobs:
             --step-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Set up FFmpeg
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         uses: ./.github/actions/setup-ffmpeg
 
       - name: Prepare pipeline requirements (exclude playwright and greenlet)
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         id: pipeline-reqs
         run: |
           PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
@@ -174,7 +280,7 @@ jobs:
           echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Cache pip packages (pipeline)
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pip
@@ -184,7 +290,7 @@ jobs:
             ${{ runner.os }}-pip-pipeline-
 
       - name: Install Python dependencies
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         env:
           PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
         run: |
@@ -192,11 +298,11 @@ jobs:
           pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
 
       - name: Set up Playwright Chromium
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         uses: ./.github/actions/setup-playwright-chromium
 
       - name: Set up Node.js for Remotion Video Engine
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -204,19 +310,19 @@ jobs:
           cache-dependency-path: 'video_engine/package-lock.json'
 
       - name: Install Video Engine Dependencies
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         uses: ./.github/actions/setup-video-engine
         with:
           build: 'true'
 
       - name: Restore API Secrets & Credentials
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.es-readiness.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true' && !(steps.resolve-slot.outputs.lang == 'es' && steps.resolve-slot.outputs.dry_run == 'true')
         id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
           platform: 'all'
           lang: ${{ steps.resolve-slot.outputs.lang }}
-          allow-es-fallback: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK || 'true' }}
+          allow-es-fallback: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK == 'true' && 'true' || 'false' }}
           enable-tiktok: 'true'
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
@@ -229,7 +335,7 @@ jobs:
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.es-readiness.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true' && !(steps.resolve-slot.outputs.lang == 'es' && steps.resolve-slot.outputs.dry_run == 'true')
         run: |
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
@@ -286,13 +392,13 @@ jobs:
           fi
 
       - name: Verify B-Roll Library
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.es-readiness.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
         id: publish-shorts
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
@@ -357,7 +463,7 @@ jobs:
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
       - name: Record Completed Publishing Slot
-        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
+        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped' && steps.es-readiness.outputs.skip != 'true'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
@@ -377,9 +483,8 @@ jobs:
             --force "$INPUT_FORCE"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
-        run: |
-          python3 -u scripts/auto_reply_comments.py --limit 20
+        if: github.event.inputs.dry_run != 'true' && steps.es-readiness.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
+        run: python3 -u scripts/auto_reply_comments.py --limit 20
 
       - name: Prepare Sanitized Failure Diagnostics
         if: failure()
@@ -398,7 +503,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Sync Rotated TikTok Secret
-        if: always() && steps.slot-guard.outputs.skip != 'true'
+        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         env:
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -409,7 +514,7 @@ jobs:
             --secret-name "$TIKTOK_SECRET_NAME"
 
       - name: Save Automation State
-        if: always() && steps.slot-guard.outputs.skip != 'true'
+        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.es-readiness.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

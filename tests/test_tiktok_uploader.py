@@ -330,6 +330,30 @@ class TestTikTokUploader(unittest.TestCase):
         entry = saved_ledger["2026-10-13_career_flight"]
         self.assertEqual(entry["publish_id"], "pub_flight_555")
         self.assertEqual(entry["target_name"], "Messi")
+        self.assertNotIn("account_handle", entry)
+        self.assertNotIn("account_id", entry)
+
+    @patch("scripts.tiktok_uploader._save_ledger")
+    @patch("scripts.tiktok_uploader._load_ledger")
+    def test_mark_as_posted_records_account_attribution(self, mock_load, mock_save):
+        mock_load.return_value = {}
+        mark_as_posted(
+            "passport_fc",
+            "2026-12-25",
+            "pub_es_999",
+            target_name="Fenerbahçe & Serbia",
+            lang="es",
+            account_handle="playmaker_es",
+            account_id="open_id_es_123",
+        )
+
+        mock_save.assert_called_once()
+        saved_ledger = mock_save.call_args[0][0]
+        self.assertIn("2026-12-25_passport_fc_es", saved_ledger)
+        entry = saved_ledger["2026-12-25_passport_fc_es"]
+        self.assertEqual(entry["publish_id"], "pub_es_999")
+        self.assertEqual(entry["account_handle"], "playmaker_es")
+        self.assertEqual(entry["account_id"], "open_id_es_123")
 
     # ── Caption Helper ────────────────────────────────────────────────────────
 
