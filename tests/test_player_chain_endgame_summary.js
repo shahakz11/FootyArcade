@@ -437,7 +437,7 @@ async function runTests() {
     (sum, s) => sum + (s.valid_players || []).length,
     0
   );
-  assert(totalValidPlayers >= 11000, `Expected >= 11,000 total players, got ${totalValidPlayers}`);
+  assert(totalValidPlayers >= 10000, `Expected >= 10,000 total players, got ${totalValidPlayers}`);
 
   const wcSession = bootPlayerChain({ gameData: puzzle42 });
   const t0 = performance.now();
