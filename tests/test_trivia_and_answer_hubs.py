@@ -141,7 +141,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         m = re.search(r"Yesterday's Answers \((\d{4}-\d{2}-\d{2})\)", answers_html)
         if m:
             return date.fromisoformat(m.group(1)) + timedelta(days=1)
-        return datetime.today().date()
+        return datetime.now(UTC).date()
 
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
         today_date = self._hub_base_date()
