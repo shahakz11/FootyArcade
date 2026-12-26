@@ -11,6 +11,12 @@ on:
       - auto_merge_enabled
       - labeled
   workflow_dispatch:
+    inputs:
+      max_updates:
+        description: 'Maximum number of behind PRs to update in this run (default: 2)'
+        type: string
+        required: false
+        default: '2'
 
 # Least-privilege: GITHUB_TOKEN is not used for branch updates because updates
 # made with GITHUB_TOKEN do not trigger pull_request CI workflows.
@@ -43,12 +49,78 @@ jobs:
 
       - name: Update conflict-free behind PRs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MAX_UPDATES_PER_RUN: ${{ inputs.max_updates || vars.AUTO_UPDATE_MAX_PRS_PER_RUN || '2' }}
+          MAX_ACTIVE_WORKFLOW_RUNS: ${{ vars.AUTO_UPDATE_MAX_ACTIVE_RUNS || '4' }}
         with:
           github-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
           script: |
             const { owner, repo } = context.repo;
             const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             const WORKFLOW_PATH_PREFIX = '.github/workflows/';
+
+            const parsedMaxUpdates = Number.parseInt(process.env.MAX_UPDATES_PER_RUN || '2', 10);
+            const MAX_UPDATES_PER_RUN =
+              Number.isFinite(parsedMaxUpdates) && parsedMaxUpdates > 0 ? parsedMaxUpdates : 2;
+
+            const parsedMaxActiveRuns = Number.parseInt(
+              process.env.MAX_ACTIVE_WORKFLOW_RUNS || '4',
+              10
+            );
+            const MAX_ACTIVE_WORKFLOW_RUNS =
+              Number.isFinite(parsedMaxActiveRuns) && parsedMaxActiveRuns > 0
+                ? parsedMaxActiveRuns
+                : 4;
+
+            const isSinglePrTrigger = context.eventName === 'pull_request';
+
+            if (context.eventName === 'push' && github.rest.actions?.listWorkflowRunsForRepo) {
+              try {
+                const [queuedRes, inProgressRes] = await Promise.all([
+                  github.rest.actions.listWorkflowRunsForRepo({
+                    owner,
+                    repo,
+                    status: 'queued',
+                    per_page: 100,
+                  }),
+                  github.rest.actions.listWorkflowRunsForRepo({
+                    owner,
+                    repo,
+                    status: 'in_progress',
+                    per_page: 100,
+                  }),
+                ]);
+                const activeRunIds = new Set();
+                for (const run of [
+                  ...(queuedRes?.data?.workflow_runs || []),
+                  ...(inProgressRes?.data?.workflow_runs || []),
+                ]) {
+                  if (run?.id && run.id !== context.runId) {
+                    activeRunIds.add(run.id);
+                  }
+                }
+                core.info(
+                  `Active workflow runs (excluding current run): ${activeRunIds.size} (pool budget: ${MAX_ACTIVE_WORKFLOW_RUNS}).`
+                );
+                if (activeRunIds.size >= MAX_ACTIVE_WORKFLOW_RUNS) {
+                  core.info(
+                    `Skipping bulk PR auto-updates: ${activeRunIds.size} active queued/in-progress workflow run(s) meet or exceed pool budget (${MAX_ACTIVE_WORKFLOW_RUNS}).`
+                  );
+                  return;
+                }
+              } catch (runsError) {
+                const status = runsError?.status || 'unknown';
+                if (status === 401) {
+                  core.setFailed(
+                    `Authentication error (401) checking active workflow runs. Ensure PR_AUTO_UPDATE_TOKEN is valid and not expired.`
+                  );
+                  return;
+                }
+                core.warning(
+                  `Could not inspect active workflow runs [HTTP ${status}]: ${runsError?.message || runsError}. Proceeding with batch-capped PR updates (MAX_UPDATES_PER_RUN=${MAX_UPDATES_PER_RUN}).`
+                );
+              }
+            }
 
             const isWorkflowPermissionError = (error) => {
               const message = String(error?.message || '').toLowerCase();
@@ -115,14 +187,37 @@ jobs:
               return true;
             });
 
+            candidates.sort((a, b) => {
+              const aAutoMerge = a.auto_merge ? 1 : 0;
+              const bAutoMerge = b.auto_merge ? 1 : 0;
+              if (aAutoMerge !== bAutoMerge) {
+                return bAutoMerge - aAutoMerge;
+              }
+              const aUpdated = Date.parse(a.updated_at || a.created_at || '') || 0;
+              const bUpdated = Date.parse(b.updated_at || b.created_at || '') || 0;
+              if (aUpdated !== bUpdated) {
+                return aUpdated - bUpdated;
+              }
+              return (a.number || 0) - (b.number || 0);
+            });
+
             core.info(
-              `Found ${openPrs.length} open PR(s) targeting main; ${candidates.length} eligible candidate(s).`
+              `Found ${openPrs.length} open PR(s) targeting main; ${candidates.length} eligible candidate(s) (MAX_UPDATES_PER_RUN=${MAX_UPDATES_PER_RUN}).`
             );
 
             let updatedCount = 0;
             let skippedCount = 0;
+            let deferredCount = 0;
 
-            for (const candidate of candidates) {
+            for (let idx = 0; idx < candidates.length; idx++) {
+              if (!isSinglePrTrigger && updatedCount >= MAX_UPDATES_PER_RUN) {
+                deferredCount = candidates.length - idx;
+                core.info(
+                  `Reached MAX_UPDATES_PER_RUN (${MAX_UPDATES_PER_RUN}); deferring ${deferredCount} remaining candidate PR(s) to avoid saturating the runner pool.`
+                );
+                break;
+              }
+              const candidate = candidates[idx];
               let fullPr = null;
               const maxAttempts = 5;
 
@@ -239,4 +334,5 @@ jobs:
               }
             }
 
-            core.info(`Summary: updated=${updatedCount}, skipped=${skippedCount}.`);
+            const deferredSuffix = deferredCount > 0 ? `, deferred=${deferredCount}` : '';
+            core.info(`Summary: updated=${updatedCount}, skipped=${skippedCount}${deferredSuffix}.`);

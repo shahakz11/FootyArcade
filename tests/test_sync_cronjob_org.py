@@ -488,6 +488,7 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
                 inputs = spec["body"]["inputs"]
                 mode = inputs["mode"]
                 lang = inputs.get("lang", "en")
+                self.assertEqual(inputs.get("trigger_source"), "cronjob_org")
                 slot = (spec["schedule"]["hours"][0], spec["schedule"]["minutes"][0])
                 self.assertEqual(spec["schedule"]["timezone"], "UTC")
                 if lang == "es":

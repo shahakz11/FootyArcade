@@ -1090,8 +1090,9 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
                 self.assertNotIn("lang", outputs)
                 self.assertEqual(outputs["dry_run"], "false")
                 self.assertEqual(outputs["game"], "")
+                self.assertEqual(outputs["trigger_source"], "schedule")
 
-            # Manual workflow_dispatch with dry_run=true
+            # Manual workflow_dispatch with dry_run=true defaults trigger_source to manual
             gh_out_dispatch = os.path.join(tmpdir, "out_dispatch.txt")
             proc_dispatch = subprocess.run(
                 ["bash", "-c", run_script],
@@ -1117,6 +1118,30 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
             self.assertNotIn("lang", dispatch_outputs)
             self.assertEqual(dispatch_outputs["dry_run"], "true")
             self.assertEqual(dispatch_outputs["fast"], "true")
+            self.assertEqual(dispatch_outputs["trigger_source"], "manual")
+
+            # Automated cron-job.org workflow_dispatch preserves trigger_source=cronjob_org
+            gh_out_cron = os.path.join(tmpdir, "out_cron.txt")
+            proc_cron = subprocess.run(
+                ["bash", "-c", run_script],
+                cwd=BASE_DIR,
+                env={
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "EVENT_NAME": "workflow_dispatch",
+                    "INPUT_MODE": "short",
+                    "INPUT_TRIGGER_SOURCE": "cronjob_org",
+                    "GITHUB_OUTPUT": gh_out_cron,
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_cron.returncode, 0, proc_cron.stderr)
+            with open(gh_out_cron, encoding="utf-8") as f:
+                cron_outputs = dict(
+                    line.split("=", 1) for line in f.read().splitlines() if "=" in line
+                )
+            self.assertEqual(cron_outputs["mode"], "short")
+            self.assertEqual(cron_outputs["trigger_source"], "cronjob_org")
 
             # Unknown schedule fails fast
             gh_out_bad = os.path.join(tmpdir, "out_bad.txt")

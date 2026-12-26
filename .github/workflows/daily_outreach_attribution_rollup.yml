@@ -46,11 +46,24 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import random
           import sys
+          import time
           import urllib.error
           import urllib.request
 
           from scripts.fetch_analytics import DEFAULT_ANALYTICS_WEBHOOK_URL
+
+          MAX_RETRIES = max(0, int(os.environ.get("ROLLUP_MAX_RETRIES", "4") or "4"))
+          INITIAL_BACKOFF_SECONDS = max(
+              0.0, float(os.environ.get("ROLLUP_INITIAL_BACKOFF_SECONDS", "2.0") or "2.0")
+          )
+          MAX_BACKOFF_SECONDS = max(
+              0.0, float(os.environ.get("ROLLUP_MAX_BACKOFF_SECONDS", "30.0") or "30.0")
+          )
+          MAX_TOTAL_BACKOFF_SECONDS = max(
+              0.0, float(os.environ.get("ROLLUP_MAX_TOTAL_BACKOFF_SECONDS", "60.0") or "60.0")
+          )
 
           event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip()
           dry_run = os.environ.get("INPUT_DRY_RUN", "").strip().lower() == "true"
@@ -88,71 +101,190 @@ jobs:
                   "adminToken": admin_token,
               }
           ).encode("utf-8")
-          req = urllib.request.Request(
-              webhook_url,
-              data=body,
-              headers={"Content-Type": "application/json"},
-              method="POST",
-          )
 
-          try:
-              with urllib.request.urlopen(req, timeout=45) as resp:
-                  http_status = getattr(resp, "status", 200)
-                  raw = resp.read().decode("utf-8")
-          except urllib.error.HTTPError as err:
-              print(f"::error::Analytics webhook HTTP error: {err.code}", file=sys.stderr)
-              raise SystemExit(1) from err
-          except Exception as err:
-              print(f"::error::Failed to reach analytics webhook: {err}", file=sys.stderr)
-              raise SystemExit(1) from err
+          def is_retryable_http_status(code):
+              return isinstance(code, int) and (code == 429 or 500 <= code < 600)
 
-          try:
-              payload = json.loads(raw)
-          except json.JSONDecodeError as err:
-              print(
-                  f"::error::Analytics webhook returned non-JSON payload (HTTP {http_status}).",
-                  file=sys.stderr,
+          def compute_retry_delay(attempt_idx, remaining_budget):
+              if remaining_budget <= 0:
+                  return 0.0
+              base_delay = min(INITIAL_BACKOFF_SECONDS * (2**attempt_idx), MAX_BACKOFF_SECONDS)
+              jittered = base_delay * (0.5 + random.random() * 0.5)
+              return min(jittered, MAX_BACKOFF_SECONDS, remaining_budget)
+
+          total_backoff_spent = 0.0
+
+          for attempt in range(MAX_RETRIES + 1):
+              req = urllib.request.Request(
+                  webhook_url,
+                  data=body,
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
               )
-              raise SystemExit(1) from err
+              http_status = 200
+              raw = ""
+              retry_reason = ""
 
-          if not isinstance(payload, dict) or payload.get("status") != "success":
-              err_msg = payload.get("message") if isinstance(payload, dict) else "unexpected response"
-              print(
-                  f"::error::run_outreach_attribution_rollup failed: status={payload.get('status') if isinstance(payload, dict) else 'unknown'} ({err_msg})",
-                  file=sys.stderr,
-              )
-              raise SystemExit(1)
+              try:
+                  with urllib.request.urlopen(req, timeout=45) as resp:
+                      http_status = getattr(resp, "status", 200)
+                      raw = resp.read().decode("utf-8")
+              except urllib.error.HTTPError as err:
+                  if is_retryable_http_status(err.code):
+                      retry_reason = f"Analytics webhook HTTP error: {err.code}"
+                  else:
+                      print(f"::error::Analytics webhook HTTP error: {err.code}", file=sys.stderr)
+                      raise SystemExit(1) from err
+              except (urllib.error.URLError, TimeoutError, OSError) as err:
+                  retry_reason = f"Failed to reach analytics webhook: {err}"
+              except Exception as err:
+                  print(f"::error::Failed to reach analytics webhook: {err}", file=sys.stderr)
+                  raise SystemExit(1) from err
 
-          rollup = payload.get("rollup") or {}
-          sync = rollup.get("sync") or {}
-          totals = rollup.get("totals") or {}
+              if not retry_reason:
+                  try:
+                      payload = json.loads(raw)
+                  except json.JSONDecodeError as err:
+                      if is_retryable_http_status(http_status):
+                          retry_reason = f"Analytics webhook returned non-JSON payload (HTTP {http_status})."
+                      else:
+                          print(
+                              f"::error::Analytics webhook returned non-JSON payload (HTTP {http_status}).",
+                              file=sys.stderr,
+                          )
+                          raise SystemExit(1) from err
+                  else:
+                      if not isinstance(payload, dict) or payload.get("status") != "success":
+                          rollup_obj = (
+                              payload.get("rollup")
+                              if isinstance(payload, dict) and isinstance(payload.get("rollup"), dict)
+                              else {}
+                          )
+                          payload_code = (
+                              str(payload.get("code") or "").strip().lower()
+                              if isinstance(payload, dict)
+                              else ""
+                          )
+                          payload_reason = (
+                              str(payload.get("reason") or rollup_obj.get("reason") or "").strip().lower()
+                              if isinstance(payload, dict)
+                              else ""
+                          )
+                          is_retryable_top = isinstance(payload, dict) and (
+                              payload.get("retryable") is True
+                              or payload_code in ("lock_timeout", "locked", "busy")
+                              or payload_reason == "lock_timeout"
+                          )
+                          err_msg = (
+                              payload.get("message")
+                              if isinstance(payload, dict)
+                              else "unexpected response"
+                          )
+                          status_val = (
+                              payload.get("status") if isinstance(payload, dict) else "unknown"
+                          )
+                          if is_retryable_top:
+                              retry_reason = (
+                                  f"run_outreach_attribution_rollup transient error: "
+                                  f"status={status_val} code={payload_code or payload_reason} ({err_msg})"
+                              )
+                          else:
+                              print(
+                                  f"::error::run_outreach_attribution_rollup failed: status={status_val} ({err_msg})",
+                                  file=sys.stderr,
+                              )
+                              raise SystemExit(1)
+                      else:
+                          rollup = payload.get("rollup") or {}
+                          sync = rollup.get("sync") or {}
+                          totals = rollup.get("totals") or {}
 
-          print(
-              "Rollup completed: "
-              f"partners={rollup.get('partnerCount', 0)}, "
-              f"segments={rollup.get('segmentCount', 0)}, "
-              f"landings={totals.get('cookieless_landings', 0)}, "
-              f"visits={totals.get('consented_visits', 0)}, "
-              f"starts={totals.get('game_starts', 0)}, "
-              f"press_kit={totals.get('press_kit_downloads', 0)}, "
-              f"synced={sync.get('synced', False)}"
-          )
+                          if sync.get("synced"):
+                              print(
+                                  "Rollup completed: "
+                                  f"partners={rollup.get('partnerCount', 0)}, "
+                                  f"segments={rollup.get('segmentCount', 0)}, "
+                                  f"landings={totals.get('cookieless_landings', 0)}, "
+                                  f"visits={totals.get('consented_visits', 0)}, "
+                                  f"starts={totals.get('game_starts', 0)}, "
+                                  f"press_kit={totals.get('press_kit_downloads', 0)}, "
+                                  f"synced={sync.get('synced', False)}"
+                              )
+                              raise SystemExit(0)
 
-          if not sync.get("synced"):
-              if sync.get("reason") == "not_configured":
-                  if event_name == "schedule":
+                          if sync.get("reason") == "not_configured":
+                              print(
+                                  "Rollup completed: "
+                                  f"partners={rollup.get('partnerCount', 0)}, "
+                                  f"segments={rollup.get('segmentCount', 0)}, "
+                                  f"landings={totals.get('cookieless_landings', 0)}, "
+                                  f"visits={totals.get('consented_visits', 0)}, "
+                                  f"starts={totals.get('game_starts', 0)}, "
+                                  f"press_kit={totals.get('press_kit_downloads', 0)}, "
+                                  f"synced={sync.get('synced', False)}"
+                              )
+                              if event_name == "schedule":
+                                  print(
+                                      "::error::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); scheduled rollup requires live sheet sync.",
+                                      file=sys.stderr,
+                                  )
+                                  raise SystemExit(1)
+                              print(
+                                  "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); rollup tab updated without sheet sync."
+                              )
+                              raise SystemExit(0)
+
+                          sync_code = str(sync.get("code") or "").strip().lower()
+                          sync_reason = str(sync.get("reason") or "").strip().lower()
+                          sync_status_code = sync.get("statusCode")
+                          is_non_retryable_sync_http = sync_status_code in (400, 401, 403)
+                          is_retryable_sync = not is_non_retryable_sync_http and (
+                              sync.get("retryable") is True
+                              or sync_code in ("locked", "busy", "lock_timeout")
+                              or sync_reason == "lock_timeout"
+                              or is_retryable_http_status(sync_status_code)
+                          )
+                          sync_err = (
+                              sync.get("error")
+                              or sync.get("responseStatus")
+                              or sync.get("reason")
+                              or "unknown"
+                          )
+                          if is_retryable_sync:
+                              retry_reason = (
+                                  f"Outreach sheet attribution sync transient failure "
+                                  f"(statusCode={sync_status_code}, code={sync_code or sync_reason}): {sync_err}"
+                              )
+                          else:
+                              print(
+                                  "Rollup completed: "
+                                  f"partners={rollup.get('partnerCount', 0)}, "
+                                  f"segments={rollup.get('segmentCount', 0)}, "
+                                  f"landings={totals.get('cookieless_landings', 0)}, "
+                                  f"visits={totals.get('consented_visits', 0)}, "
+                                  f"starts={totals.get('game_starts', 0)}, "
+                                  f"press_kit={totals.get('press_kit_downloads', 0)}, "
+                                  f"synced={sync.get('synced', False)}"
+                              )
+                              print(
+                                  f"::error::Outreach sheet attribution sync failed (statusCode={sync_status_code}): {sync_err}",
+                                  file=sys.stderr,
+                              )
+                              raise SystemExit(1)
+
+              remaining_budget = MAX_TOTAL_BACKOFF_SECONDS - total_backoff_spent
+              if attempt < MAX_RETRIES and remaining_budget > 0:
+                  delay = compute_retry_delay(attempt, remaining_budget)
+                  if delay > 0:
+                      total_backoff_spent += delay
                       print(
-                          "::error::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); scheduled rollup requires live sheet sync.",
-                          file=sys.stderr,
+                          f"::warning::Transient outreach rollup failure (attempt {attempt + 1}/{MAX_RETRIES + 1}): {retry_reason}. Retrying in {delay:.2f}s..."
                       )
-                      raise SystemExit(1)
-                  print(
-                      "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); rollup tab updated without sheet sync."
-                  )
-                  raise SystemExit(0)
-              sync_err = sync.get("error") or sync.get("responseStatus") or sync.get("reason") or "unknown"
+                      time.sleep(delay)
+                      continue
+
               print(
-                  f"::error::Outreach sheet attribution sync failed (statusCode={sync.get('statusCode')}): {sync_err}",
+                  f"::error::Daily outreach attribution rollup failed after {attempt + 1} attempt(s): {retry_reason}",
                   file=sys.stderr,
               )
               raise SystemExit(1)
