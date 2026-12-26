@@ -1,4 +1,143 @@
 {
+  "1396": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
+  },
+  "1561": {
+    "Position": "Midfield"
+  },
+  "1776": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "3624": {
+    "Position": "Midfield"
+  },
+  "7725": {
+    "Nationality": "Spain",
+    "Position": "Defender"
+  },
+  "7818": {
+    "Disambiguator": "Real Zaragoza"
+  },
+  "7890": {
+    "Position": "Midfield"
+  },
+  "13179": {
+    "Position": "Midfield"
+  },
+  "13222": {
+    "Nationality": "Portugal",
+    "Position": "Defender"
+  },
+  "14127": {
+    "Position": "Midfield",
+    "Disambiguator": "Braga"
+  },
+  "14269": {
+    "Position": "Defender"
+  },
+  "15445": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "17373": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "18856": {
+    "Position": "Attack"
+  },
+  "20953": {
+    "Position": "Midfield"
+  },
+  "24847": {
+    "Position": "Midfield"
+  },
+  "28891": {
+    "Nationality": "Guinea-Bissau",
+    "Position": "Attack"
+  },
+  "32860": {
+    "Disambiguator": "FC Copenhagen"
+  },
+  "42352": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "52566": {
+    "Nationality": "Colombia",
+    "Position": "Midfield"
+  },
+  "52848": {
+    "Position": "Goalkeeper"
+  },
+  "52910": {
+    "Position": "Midfield"
+  },
+  "56777": {
+    "Position": "Defender"
+  },
+  "57295": {
+    "Position": "Midfield"
+  },
+  "73293": {
+    "Nationality": "Spain",
+    "Position": "Attack"
+  },
+  "84481": {
+    "Disambiguator": "Lille"
+  },
+  "95730": {
+    "Position": "Midfield"
+  },
+  "95927": {
+    "Nationality": "Spain",
+    "Position": "Midfield"
+  },
+  "98267": {
+    "Position": "Midfield"
+  },
+  "139607": {
+    "Position": "Midfield"
+  },
+  "187828": {
+    "Nationality": "Uruguay",
+    "Position": "Attack"
+  },
+  "190185": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "214104": {
+    "Nationality": "England",
+    "Position": "Attack"
+  },
+  "220722": {
+    "Position": "Midfield"
+  },
+  "283863": {
+    "Position": "Defender"
+  },
+  "298613": {
+    "Nationality": "Spain",
+    "Position": "Goalkeeper"
+  },
+  "330066": {
+    "Position": "Goalkeeper"
+  },
+  "345061": {
+    "Position": "Midfield"
+  },
+  "351738": {
+    "Position": "Midfield"
+  },
+  "471474": {
+    "Position": "Attack"
+  },
+  "1086479": {
+    "Disambiguator": "Mexico Youth"
+  },
   "custom:player:aaron-thomson-scotland": {
     "Position": "Defender"
   },
