@@ -540,7 +540,8 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
                     expected_label,
                     f"Expected {expected_label!r} for tt_res={tt_res!r}",
                 )
-            self.assertEqual(mock_mark_tt.call_count, len(cases))
+            # SEND_TO_USER_INBOX must NOT be marked as posted in tiktok_ledger.json
+            self.assertEqual(mock_mark_tt.call_count, len(cases) - 1)
         finally:
             if real_exists(fake_video):
                 os.remove(fake_video)
@@ -566,7 +567,7 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
         return_value={"mystery_player": "Test Player", "game_day": 1},
     )
     @patch("render_played_with_short.render_played_with_video")
-    async def test_tiktok_inbox_full_records_non_fatal_warning_while_genuine_error_fails(
+    async def test_tiktok_audit_required_and_inbox_full_record_failures(
         self,
         mock_render,
         _mock_load_puzzle,
@@ -580,11 +581,12 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
         import io
         from contextlib import redirect_stdout
 
-        from scripts.tiktok_uploader import TikTokInboxFullError
+        from scripts.tiktok_uploader import TikTokAuditRequiredError, TikTokInboxFullError
         from scripts.upload_daily_shorts import (
+            TIKTOK_AUDIT_REQUIRED_STATUS,
             TIKTOK_INBOX_FULL_STATUS,
+            classify_failure_status,
             has_pipeline_failures,
-            has_pipeline_warnings,
         )
 
         fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tt_inbox_full.mp4")
@@ -595,7 +597,40 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
 
         real_exists = os.path.exists
         try:
-            # 1. TikTokInboxFullError -> non-fatal warning status + CI ::warning:: annotation
+            # 1. TikTokAuditRequiredError -> fatal Audit Required status + CI ::error:: annotation
+            mock_upload_tt.side_effect = TikTokAuditRequiredError(
+                http_status=403, log_id="log_audit_1"
+            )
+            buf_audit = io.StringIO()
+            with (
+                patch.dict(os.environ, {"CI": "true", "GITHUB_ACTIONS": "true"}, clear=False),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+                redirect_stdout(buf_audit),
+            ):
+                results_audit = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(len(results_audit), 1)
+            self.assertEqual(results_audit[0]["tt_status"], TIKTOK_AUDIT_REQUIRED_STATUS)
+            self.assertTrue(has_pipeline_failures(results_audit))
+            self.assertEqual(
+                classify_failure_status(TIKTOK_AUDIT_REQUIRED_STATUS), "audit_required"
+            )
+            self.assertIn("::error title=TikTok Direct Post Audit Required::", buf_audit.getvalue())
+            mock_mark_tt.assert_not_called()
+
+            # 2. TikTokInboxFullError -> fatal Skipped (Inbox Full) status + CI ::error:: annotation
             mock_upload_tt.side_effect = TikTokInboxFullError(http_status=400, log_id="log_123")
             buf = io.StringIO()
             with (
@@ -619,12 +654,12 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0]["tt_status"], TIKTOK_INBOX_FULL_STATUS)
-            self.assertFalse(has_pipeline_failures(results))
-            self.assertTrue(has_pipeline_warnings(results))
-            self.assertIn("::warning title=TikTok Creator Inbox Full::", buf.getvalue())
+            self.assertTrue(has_pipeline_failures(results))
+            self.assertEqual(classify_failure_status(TIKTOK_INBOX_FULL_STATUS), "tiktok_inbox_full")
+            self.assertIn("::error title=TikTok Creator Inbox Full::", buf.getvalue())
             mock_mark_tt.assert_not_called()
 
-            # 2. Genuine TikTok RuntimeError -> fatal Upload Error
+            # 3. Genuine TikTok RuntimeError -> fatal Upload Error
             mock_upload_tt.side_effect = RuntimeError("TikTok inbox init HTTP 500: internal_error")
             with patch(
                 "os.path.exists",
@@ -643,7 +678,6 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(results_err[0]["tt_status"], "Upload Error")
             self.assertTrue(has_pipeline_failures(results_err))
-            self.assertFalse(has_pipeline_warnings(results_err))
             mock_mark_tt.assert_not_called()
         finally:
             if real_exists(fake_video):
