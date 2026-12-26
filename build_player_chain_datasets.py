@@ -16,7 +16,7 @@ import hashlib
 import argparse
 import tempfile
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 
 try:
@@ -968,7 +968,7 @@ def build_player_career_database(cache_path=None):
     }
 
     # 1. Davidcariboo transfers
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = datetime.now(UTC).strftime("%Y-%m-%d")
     dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
 
     dc_id_map = {}

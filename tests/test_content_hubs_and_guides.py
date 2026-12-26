@@ -722,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 388 + 2 * len(dated_dirs)
+        expected_total = 410 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -873,7 +873,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertIn("BreadcrumbList", types, f"{rel_path} missing BreadcrumbList JSON-LD")
 
             item_list = next(n for n in ld_nodes if n.get("@type") == "ItemList")
-            self.assertEqual(item_list.get("numberOfItems"), 7)
+            self.assertEqual(item_list.get("numberOfItems"), 8)
             for _en_rel, _es_rel, en_p, es_p, _comp in LEAGUE_HUB_PAIRS:
                 target_href = es_p if lang == "es" else en_p
                 self.assertIn(
@@ -1057,7 +1057,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     self._active_heading_id = None
                     self._active_heading_chunks = []
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         total_wrappers = 0
         required_records_classes = {
             "rounded-xl",
@@ -1127,8 +1127,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         self.assertEqual(
             total_wrappers,
-            332,
-            f"Expected 332 league mode table wrappers across 166 pages, verified {total_wrappers}",
+            376,
+            f"Expected 376 league mode table wrappers across 188 pages, verified {total_wrappers}",
         )
 
     def test_spanish_mundial_grammar_and_laliga_keyword_blending(self):
@@ -1914,7 +1914,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 83)
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 94)
         by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
 
         def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
@@ -2180,8 +2180,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
         ]
         self.assertEqual(
             len(selected),
-            14,
-            "Expected 14 EN/ES pairs (28 pages) for This & That + Player Chain",
+            16,
+            "Expected 16 EN/ES pairs (32 pages) for This & That + Player Chain",
         )
 
         def _extract_main_5grams(html: str) -> set[tuple[str, ...]]:
@@ -2216,7 +2216,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         for (lang, mode_slug), entries in by_lang_mode.items():
             self.assertEqual(
-                len(entries), 7, f"{lang}/{mode_slug} must cover all 7 flagship leagues"
+                len(entries), 8, f"{lang}/{mode_slug} must cover all 8 flagship leagues"
             )
             for i in range(len(entries)):
                 for j in range(i + 1, len(entries)):
@@ -2729,8 +2729,9 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
+        self.assertNotIn(("europa-league", "linem_up"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]
@@ -2985,7 +2986,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         """All 166 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]

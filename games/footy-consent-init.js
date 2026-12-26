@@ -39,7 +39,7 @@ window.gtag = gtag;
     }
   }
   if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-    var tc = theme === 'dark' ? '#0e0e0e' : '#f8fafc';
+    var tc = theme === 'dark' ? '#0f172a' : '#f8fafc';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta && document.head && typeof document.createElement === 'function') {
       meta = document.createElement('meta');

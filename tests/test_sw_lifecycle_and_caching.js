@@ -81,10 +81,16 @@ function createSwHarness(fetchImpl, options = {}) {
     },
     caches: {
       open: async (name) => {
+        if (typeof options.cachesOpenImpl === 'function') {
+          return options.cachesOpenImpl(name);
+        }
         const store = getCacheMap(name);
         return {
           match: async (req) => store.get(typeof req === 'string' ? req : req.url) || undefined,
           put: async (req, res) => {
+            if (typeof options.cachePutImpl === 'function') {
+              return options.cachePutImpl(req, res, store);
+            }
             store.set(typeof req === 'string' ? req : req.url, res);
           },
           addAll: async () => {},
@@ -168,21 +174,33 @@ function createSwHarness(fetchImpl, options = {}) {
     return { intercepted, response, waitUntilCount: waitUntilPromises.length };
   }
 
-  async function dispatchMessage(data) {
+  async function dispatchMessage(data, msgOptions = {}) {
     const replies = [];
     const waitUntilPromises = [];
-    if (typeof listeners.message === 'function') {
-      listeners.message({
-        data,
-        source: {
+    const event = {
+      data,
+      waitUntil(p) {
+        waitUntilPromises.push(p);
+      },
+    };
+    if (msgOptions.usePort) {
+      event.ports = [
+        {
           postMessage(msg) {
             replies.push(msg);
           },
         },
-        waitUntil(p) {
-          waitUntilPromises.push(p);
+      ];
+      event.source = null;
+    } else {
+      event.source = {
+        postMessage(msg) {
+          replies.push(msg);
         },
-      });
+      };
+    }
+    if (typeof listeners.message === 'function') {
+      listeners.message(event);
     }
     if (waitUntilPromises.length > 0) {
       await Promise.all(waitUntilPromises);
@@ -830,17 +848,21 @@ async function runTests() {
   {
     let inFlight = 0;
     let maxConcurrent = 0;
+    let dayTag = 'day1';
+    let failTopTransfers = false;
     const fetchedUrls = [];
-    const harness = createSwHarness(async (url) => {
+    const fetchedRequests = [];
+    const harness = createSwHarness(async (url, options) => {
       fetchedUrls.push(url);
+      fetchedRequests.push({ url, options });
       inFlight += 1;
       maxConcurrent = Math.max(maxConcurrent, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 5));
       inFlight -= 1;
-      if (url.includes('fail_game')) {
+      if (url.includes('fail_game') || (failTopTransfers && url.includes('top_transfers.html'))) {
         return createMockResponse('Error', { status: 500 });
       }
-      return createMockResponse(`body:${url}`, { status: 200 });
+      return createMockResponse(`body:${dayTag}:${url}`, { status: 200 });
     });
 
     const urls = [
@@ -879,6 +901,11 @@ async function runTests() {
       cacheMap.has('https://playmaker.best/games/top_transfers.html'),
       'HTML page must be stored under canonicalHtmlKey (stripping query string)'
     );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day1:https://playmaker.best/games/top_transfers.html?utm_source=test',
+      'Initial HTML cache entry must store Day 1 response body'
+    );
     assert.ok(
       cacheMap.has('https://playmaker.best/games/engines/top_transfers.min.js?v=41'),
       'Versioned engine JS must be stored under exact query key'
@@ -896,8 +923,10 @@ async function runTests() {
       'Header logo must be stored under exact URL in active CACHE_NAME'
     );
 
-    // Repeat CACHE_DAILY_PACK for already-cached HTML, header logo, versioned JS, and immutable chunks must skip network fetches within the active CACHE_NAME
-    const fetchedBeforeRepeat = fetchedUrls.length;
+    // Repeat CACHE_DAILY_PACK on Day D+1 must fetch HTML routes from network with cache: 'no-cache'
+    // and update CACHE_NAME, while making zero network fetches for already-cached non-HTML assets
+    dayTag = 'day2';
+    const fetchedBeforeRepeat = fetchedRequests.length;
     const repeatRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
       urls: [
@@ -916,31 +945,59 @@ async function runTests() {
       ready: true,
       dateKey: '2026-12-25',
     });
+    const repeatFetches = fetchedRequests.slice(fetchedBeforeRepeat);
+    assert.deepStrictEqual(
+      repeatFetches.map((r) => r.url).sort(),
+      [
+        'https://playmaker.best/games/club_connect.html',
+        'https://playmaker.best/games/top_transfers.html',
+      ],
+      'Repeat CACHE_DAILY_PACK must refresh HTML routes from network and make zero network fetches for already-cached ?v= assets, /games/chunks/*.js, and /assets/playmaker_header_logo.png'
+    );
+    for (const req of repeatFetches) {
+      assert.strictEqual(
+        req.options?.cache,
+        'no-cache',
+        `HTML refresh fetch for ${req.url} must use cache: 'no-cache'`
+      );
+    }
     assert.strictEqual(
-      fetchedUrls.length,
-      fetchedBeforeRepeat,
-      'Already-cached HTML pages, header logo, immutable /games/chunks/*.js, and ?v= assets inside active CACHE_NAME must not trigger redundant network fetches'
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day2:https://playmaker.best/games/top_transfers.html',
+      'Repeat CACHE_DAILY_PACK must overwrite cached HTML with Day D+1 response'
+    );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/club_connect.html')._body,
+      'body:day2:https://playmaker.best/games/club_connect.html',
+      'Repeat CACHE_DAILY_PACK must overwrite club_connect HTML with Day D+1 response'
     );
 
-    // Partial failure must not block caching remaining assets and reports ready: false
+    // Partial failure during HTML refresh must not overwrite existing cached HTML and reports ready: false
+    failTopTransfers = true;
     const partialRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
-      urls: ['/games/fail_game.html', '/games/played_with.html'],
-      dateKey: '2026-12-24',
+      urls: ['/games/top_transfers.html', '/games/fail_game.html', '/games/played_with.html'],
+      dateKey: '2026-12-26',
     });
+    failTopTransfers = false;
     assert.deepStrictEqual(JSON.parse(JSON.stringify(partialRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
       cachedCount: 1,
-      totalCount: 2,
+      totalCount: 3,
       ready: false,
-      dateKey: '2026-12-24',
+      dateKey: '2026-12-26',
     });
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day2:https://playmaker.best/games/top_transfers.html',
+      'Failed HTML refresh must preserve existing cached HTML instead of overwriting with an error response'
+    );
     assert.ok(
       cacheMap.has('https://playmaker.best/games/played_with.html'),
       'Partial failure must not prevent other games from being cached'
     );
     console.log(
-      '✓ 7. sw.js CACHE_DAILY_PACK batches <=4, uses canonical HTML & exact query keys, filters cross-origin, and tolerates partial failures'
+      '✓ 7. sw.js CACHE_DAILY_PACK refreshes HTML with cache: no-cache, reuses cached non-HTML assets, filters cross-origin, and preserves cached HTML on partial failure'
     );
   }
 
@@ -1023,7 +1080,7 @@ async function runTests() {
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
     );
 
-    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (52 URLs, including footy-gameplay-deferred.min.css)
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (53 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
       const lobbySandbox = {
@@ -1053,10 +1110,14 @@ async function runTests() {
         enPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: EN daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        enPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         enPack.length,
-        52,
-        `${relPath}: EN daily pack must contain 52 URLs, got ${enPack.length}`
+        53,
+        `${relPath}: EN daily pack must contain 53 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1064,15 +1125,413 @@ async function runTests() {
         esPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: ES daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        esPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         esPack.length,
-        52,
-        `${relPath}: ES daily pack must contain 52 URLs, got ${esPack.length}`
+        53,
+        `${relPath}: ES daily pack must contain 53 URLs, got ${esPack.length}`
       );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 52 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 53 localized URLs'
+    );
+  }
+
+  // 9. CACHE_DAILY_PACK catches caches.open (SecurityError) and cache.put (QuotaExceededError)
+  //    failures and always replies with DAILY_PACK_STATUS over event.source or event.ports[0]
+  {
+    const openErrHarness = createSwHarness(
+      async (url) => createMockResponse(`body:${url}`, { status: 200 }),
+      {
+        cachesOpenImpl: async () => {
+          const err = new Error('Storage access denied');
+          err.name = 'SecurityError';
+          throw err;
+        },
+      }
+    );
+
+    const openErrRes = await openErrHarness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/', '/games/top_transfers.html'],
+      dateKey: '2026-12-26',
+    });
+    assert.strictEqual(
+      openErrRes.replies.length,
+      1,
+      'caches.open SecurityError must still emit DAILY_PACK_STATUS'
+    );
+    const openErrPayload = JSON.parse(JSON.stringify(openErrRes.replies[0]));
+    assert.strictEqual(openErrPayload.type, 'DAILY_PACK_STATUS');
+    assert.strictEqual(openErrPayload.ready, false);
+    assert.strictEqual(openErrPayload.cachedCount, 0);
+    assert.strictEqual(openErrPayload.totalCount, 2);
+    assert.strictEqual(openErrPayload.dateKey, '2026-12-26');
+    assert.ok(
+      typeof openErrPayload.error === 'string' && openErrPayload.error.includes('SecurityError'),
+      `Expected SecurityError in payload.error, got ${openErrPayload.error}`
+    );
+
+    // Same SecurityError delivered via MessageChannel event.ports[0]
+    const portErrRes = await openErrHarness.dispatchMessage(
+      {
+        type: 'CACHE_DAILY_PACK',
+        urls: ['/'],
+        dateKey: '2026-12-26',
+      },
+      { usePort: true }
+    );
+    assert.strictEqual(
+      portErrRes.replies.length,
+      1,
+      'DAILY_PACK_STATUS error reply must be delivered via event.ports[0]'
+    );
+    assert.strictEqual(portErrRes.replies[0].ready, false);
+    assert.ok(
+      String(portErrRes.replies[0].error || '').includes('SecurityError'),
+      'Port reply must include SecurityError'
+    );
+
+    // cache.put QuotaExceededError must report ready: false and include QuotaExceededError
+    const putErrHarness = createSwHarness(
+      async (url) => createMockResponse(`body:${url}`, { status: 200 }),
+      {
+        cachePutImpl: async (req, res, store) => {
+          const key = typeof req === 'string' ? req : req.url;
+          if (key.includes('club_connect')) {
+            const err = new Error('Cache storage quota exceeded');
+            err.name = 'QuotaExceededError';
+            throw err;
+          }
+          store.set(key, res);
+        },
+      }
+    );
+
+    const putErrRes = await putErrHarness.dispatchMessage(
+      {
+        type: 'CACHE_DAILY_PACK',
+        urls: ['/games/top_transfers.html', '/games/club_connect.html'],
+        dateKey: '2026-12-26',
+      },
+      { usePort: true }
+    );
+    assert.strictEqual(
+      putErrRes.replies.length,
+      1,
+      'cache.put QuotaExceededError must still emit DAILY_PACK_STATUS via event.ports[0]'
+    );
+    const putErrPayload = JSON.parse(JSON.stringify(putErrRes.replies[0]));
+    assert.strictEqual(putErrPayload.type, 'DAILY_PACK_STATUS');
+    assert.strictEqual(putErrPayload.ready, false);
+    assert.strictEqual(putErrPayload.cachedCount, 1);
+    assert.strictEqual(putErrPayload.totalCount, 2);
+    assert.strictEqual(putErrPayload.dateKey, '2026-12-26');
+    assert.ok(
+      typeof putErrPayload.error === 'string' && putErrPayload.error.includes('QuotaExceededError'),
+      `Expected QuotaExceededError in payload.error, got ${putErrPayload.error}`
+    );
+
+    console.log(
+      '✓ 9. sw.js CACHE_DAILY_PACK handles SecurityError (caches.open), QuotaExceededError (cache.put), and event.ports[0] replies'
+    );
+  }
+
+  // 10. Lobby #fa-hub-offline-pill recovers to clickable idle state and shows bilingual error toasts
+  //     on DAILY_PACK_STATUS failure, safety timeout (without duplicate late toast), and sw.ready rejection
+  {
+    function createFakeEl(id) {
+      const attrs = {};
+      const classes = new Set();
+      const listeners = {};
+      const children = [];
+      return {
+        id: id || '',
+        disabled: false,
+        innerHTML: '',
+        textContent: '',
+        className: '',
+        href: '',
+        style: {},
+        dataset: {},
+        attrs,
+        children,
+        classList: {
+          add: (...names) => names.forEach((n) => classes.add(n)),
+          remove: (...names) => names.forEach((n) => classes.delete(n)),
+          toggle: (name, force) => {
+            if (force === undefined) {
+              if (classes.has(name)) classes.delete(name);
+              else classes.add(name);
+            } else if (force) {
+              classes.add(name);
+            } else {
+              classes.delete(name);
+            }
+          },
+          contains: (name) => classes.has(name),
+        },
+        setAttribute(k, v) {
+          attrs[k] = String(v);
+        },
+        getAttribute(k) {
+          return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+        },
+        removeAttribute(k) {
+          delete attrs[k];
+        },
+        appendChild(child) {
+          children.push(child);
+          return child;
+        },
+        addEventListener(type, fn) {
+          listeners[type] = listeners[type] || [];
+          listeners[type].push(fn);
+        },
+        removeEventListener() {},
+        click() {
+          for (const fn of listeners.click || []) fn({});
+        },
+        querySelector() {
+          return null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+      };
+    }
+
+    for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
+      const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+
+      for (const lang of ['en', 'es']) {
+        const expectedIdleLabel = lang === 'es' ? 'Guardar Offline' : 'Save Offline';
+        const expectedSavingLabel = lang === 'es' ? 'Guardando...' : 'Saving...';
+        const expectedStorageSubstr = lang === 'es' ? 'almacenamiento' : 'storage';
+        const expectedRetrySubstr = lang === 'es' ? 'Inténtalo de nuevo' : 'try again';
+
+        const pillEl = createFakeEl('fa-hub-offline-pill');
+        const stripEl = createFakeEl('fa-daily-progress-strip');
+        stripEl.querySelector = (sel) => (sel === '#fa-hub-offline-pill' ? pillEl : null);
+        const gridEl = createFakeEl('games-grid');
+
+        const toasts = [];
+        const trackedEvents = [];
+        const postedMessages = [];
+        const swMessageListeners = [];
+        let nextTimerId = 1;
+        const activeTimers = new Map();
+        let swReadyFactory = () =>
+          Promise.resolve({
+            active: {
+              postMessage(msg) {
+                postedMessages.push(msg);
+              },
+            },
+          });
+
+        const storage = new Map();
+        const lobbySandbox = {
+          window: {},
+          globalThis: {},
+          URL,
+          URLSearchParams,
+          console,
+          Date,
+          setTimeout(fn, ms) {
+            const id = nextTimerId++;
+            activeTimers.set(id, { id, fn, ms });
+            return id;
+          },
+          clearTimeout(id) {
+            activeTimers.delete(id);
+          },
+          localStorage: {
+            getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+            setItem: (k, v) => storage.set(k, String(v)),
+            removeItem: (k) => storage.delete(k),
+          },
+          document: {
+            scripts: [{ getAttribute: () => '/games/footy-ui.min.js?v=90' }],
+            createElement: (tag) => createFakeEl(tag),
+            createDocumentFragment: () => createFakeEl('fragment'),
+            getElementById: (id) => {
+              if (id === 'fa-hub-offline-pill') return pillEl;
+              if (id === 'fa-daily-progress-strip') return stripEl;
+              if (id === 'games-grid') return gridEl;
+              return null;
+            },
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener() {},
+            removeEventListener() {},
+          },
+          navigator: {
+            onLine: true,
+            serviceWorker: {
+              get ready() {
+                return swReadyFactory();
+              },
+              addEventListener(type, fn) {
+                if (type === 'message') swMessageListeners.push(fn);
+              },
+            },
+          },
+          FootyUI: {
+            toast(msg, type) {
+              toasts.push({ msg, type });
+            },
+            trackEvent(name, payload) {
+              trackedEvents.push({ name, payload });
+            },
+            FootyDailyProgress: {
+              getSnapshot() {
+                return {
+                  completed: 0,
+                  total: 12,
+                  remaining: 12,
+                  allCompleted: false,
+                  games: [],
+                  nextGame: null,
+                };
+              },
+              startUtcCountdown() {
+                return () => {};
+              },
+              formatUtcCountdown() {
+                return '02:00:00';
+              },
+            },
+          },
+        };
+        lobbySandbox.window = lobbySandbox;
+        lobbySandbox.globalThis = lobbySandbox;
+        lobbySandbox.window.addEventListener = () => {};
+        lobbySandbox.window.removeEventListener = () => {};
+
+        vm.runInNewContext(lobbyCode, lobbySandbox, { filename: relPath });
+
+        // Initialize lobby and render daily strip containing #fa-hub-offline-pill
+        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+        await Promise.resolve();
+        await Promise.resolve();
+
+        // 10a. Manual click -> DAILY_PACK_STATUS { ready: false, error: QuotaExceededError }
+        pillEl.click();
+        assert.strictEqual(pillEl.getAttribute('data-offline-state'), 'saving');
+        assert.strictEqual(pillEl.getAttribute('aria-busy'), 'true');
+        assert.strictEqual(pillEl.disabled, true);
+        assert.ok(pillEl.innerHTML.includes(expectedSavingLabel));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.strictEqual(postedMessages.length, 1);
+
+        for (const fn of swMessageListeners) {
+          fn({
+            data: {
+              type: 'DAILY_PACK_STATUS',
+              ready: false,
+              cachedCount: 0,
+              totalCount: 52,
+              dateKey: '2026-12-26',
+              error: 'QuotaExceededError: Storage full',
+            },
+          });
+        }
+
+        assert.strictEqual(
+          pillEl.getAttribute('data-offline-state'),
+          'save',
+          `${relPath} (${lang}): pill must reset to save on DAILY_PACK_STATUS failure`
+        );
+        assert.strictEqual(pillEl.getAttribute('aria-busy'), 'false');
+        assert.strictEqual(pillEl.disabled, false);
+        assert.ok(
+          pillEl.innerHTML.includes(expectedIdleLabel),
+          `${relPath} (${lang}): expected idle label ${expectedIdleLabel}, got ${pillEl.innerHTML}`
+        );
+        assert.strictEqual(toasts.length, 1, `${relPath} (${lang}): expected 1 error toast`);
+        assert.strictEqual(toasts[0].type, 'error');
+        assert.ok(
+          toasts[0].msg.toLowerCase().includes(expectedStorageSubstr),
+          `${relPath} (${lang}): expected storage error toast, got "${toasts[0].msg}"`
+        );
+        const getSafetyTimers = () => [...activeTimers.values()].filter((t) => t.ms >= 10000);
+        assert.strictEqual(
+          getSafetyTimers().length,
+          0,
+          `${relPath} (${lang}): safety timer must be cleared when DAILY_PACK_STATUS arrives`
+        );
+
+        // 10b. Manual click -> safety timeout fires -> pill resets & shows retry toast;
+        //      late DAILY_PACK_STATUS { ready: false } does NOT emit a duplicate toast
+        toasts.length = 0;
+        pillEl.click();
+        assert.strictEqual(pillEl.getAttribute('data-offline-state'), 'saving');
+        assert.strictEqual(pillEl.disabled, true);
+        const safetyTimers = getSafetyTimers();
+        assert.strictEqual(safetyTimers.length, 1, 'Expected one active safety timer');
+        const [timerEntry] = safetyTimers;
+        assert.ok(timerEntry.ms >= 10000, 'Safety timeout should be bounded (e.g. 30s)');
+        activeTimers.delete(timerEntry.id);
+        timerEntry.fn();
+
+        assert.strictEqual(pillEl.getAttribute('data-offline-state'), 'save');
+        assert.strictEqual(pillEl.getAttribute('aria-busy'), 'false');
+        assert.strictEqual(pillEl.disabled, false);
+        assert.ok(pillEl.innerHTML.includes(expectedIdleLabel));
+        assert.strictEqual(toasts.length, 1, `${relPath} (${lang}): expected 1 timeout toast`);
+        assert.strictEqual(toasts[0].type, 'error');
+        assert.ok(
+          toasts[0].msg.toLowerCase().includes(expectedRetrySubstr.toLowerCase()),
+          `${relPath} (${lang}): expected retry error toast, got "${toasts[0].msg}"`
+        );
+
+        // Stale DAILY_PACK_STATUS arriving after timeout must NOT show a duplicate error toast
+        for (const fn of swMessageListeners) {
+          fn({
+            data: {
+              type: 'DAILY_PACK_STATUS',
+              ready: false,
+              cachedCount: 0,
+              totalCount: 52,
+              dateKey: '2026-12-26',
+            },
+          });
+        }
+        assert.strictEqual(
+          toasts.length,
+          1,
+          `${relPath} (${lang}): stale DAILY_PACK_STATUS after timeout must not show a duplicate toast`
+        );
+
+        // 10c. sw.ready rejection during manual click resets pill and shows error toast
+        toasts.length = 0;
+        swReadyFactory = () => {
+          const err = new Error('Storage access blocked');
+          err.name = 'SecurityError';
+          return Promise.reject(err);
+        };
+        pillEl.click();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.strictEqual(pillEl.getAttribute('data-offline-state'), 'save');
+        assert.strictEqual(pillEl.getAttribute('aria-busy'), 'false');
+        assert.strictEqual(pillEl.disabled, false);
+        assert.strictEqual(
+          getSafetyTimers().length,
+          0,
+          'Safety timer must be cleared on sw.ready reject'
+        );
+        assert.strictEqual(toasts.length, 1, 'Manual sw.ready rejection must show error toast');
+        assert.strictEqual(toasts[0].type, 'error');
+      }
+    }
+
+    console.log(
+      '✓ 10. FootyLobby #fa-hub-offline-pill resets to clickable EN/ES idle state and emits error toasts on failure, timeout, and sw.ready rejection'
     );
   }
 

@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=90) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=98) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -283,13 +283,17 @@
     250,
     252;
   --fa-on-surface-variant-rgb:
-    148,
-    163,
-    184;
+    203,
+    213,
+    225;
   --fa-primary-rgb:
     248,
     250,
     252;
+  --fa-accent-rgb:
+    52,
+    211,
+    153;
   --fa-correct-rgb:
     16,
     185,
@@ -337,10 +341,10 @@
     129;
   --fa-cta-text: #020617;
   --fa-input-border-resting: #94a3b8;
-  --fa-text-muted: #94a3b8;
-  --fa-text-placeholder: #94a3b8;
-  --fa-text-locked: #94a3b8;
-  --fa-text-geo-meta: #94a3b8;
+  --fa-text-muted: #b0becf;
+  --fa-text-placeholder: #b0becf;
+  --fa-text-locked: #b0becf;
+  --fa-text-geo-meta: #b0becf;
   --fa-turf-dot: rgba(148, 163, 184, 0.08);
   --fa-shimmer-a: #1e293b;
   --fa-shimmer-b: #334155;
@@ -358,7 +362,7 @@
   --fa-text-secondary: #cbd5e1;
   --fa-accent-btn-text: #020617;
   --fa-focus-ring-inner: #0f172a;
-  --fa-lang-inactive-text: #94a3b8;
+  --fa-lang-inactive-text: #b0becf;
   --fa-badge-solved-bg: rgba(16, 185, 129, 0.16);
   --fa-badge-solved-border: rgba(52, 211, 153, 0.45);
   --fa-badge-solved-text: #6ee7b7;
@@ -413,11 +417,11 @@
     192,
     132,
     252;
-  --fa-accent-pink: #ff6699;
+  --fa-accent-pink: #ff94b8;
   --fa-accent-pink-rgb:
     255,
-    102,
-    153;
+    148,
+    184;
   --fa-accent-teal: #06b6d4;
   --fa-accent-teal-rgb:
     6,

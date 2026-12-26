@@ -65,6 +65,7 @@
       backup_export_json: 'Export JSON',
       backup_exported_json: 'Backup downloaded ({filename}).',
       backup_import_file: 'Import JSON',
+      backup_import_file_aria: 'Import JSON backup file',
       backup_paste_placeholder: 'Paste PM1... backup code or JSON here',
       backup_mode_merge: 'Merge by date',
       backup_mode_replace: 'Replace all',
@@ -740,6 +741,7 @@
       backup_export_json: 'Exportar JSON',
       backup_exported_json: 'Copia descargada ({filename}).',
       backup_import_file: 'Importar JSON',
+      backup_import_file_aria: 'Importar archivo JSON de copia de seguridad',
       backup_paste_placeholder: 'Pega aquí tu código PM1... o JSON de copia',
       backup_mode_merge: 'Combinar por fecha',
       backup_mode_replace: 'Reemplazar todo',
@@ -1465,11 +1467,14 @@
       'anyone-but;cualquiera-menos',
     (e, s) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
-      'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
+      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
         .split(',')
-        .forEach((l, j) => {
-          if (j < 6 || e !== 'club-connect')
-            addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${j > 5 ? 'mundial' : l}/${s}/`);
+        .forEach((l) => {
+          if (
+            (l !== 'world-cup' || e !== 'club-connect') &&
+            (l !== 'europa-league' || e !== 'linem-up')
+          )
+            addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l === 'world-cup' ? 'mundial' : l}/${s}/`);
         });
     }
   );

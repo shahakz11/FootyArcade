@@ -537,10 +537,6 @@ FootyUI.bootGamePermalink(
           updateActiveStepPanel();
         }
       },
-      validateResult: (result) =>
-        Boolean(
-          isBackInTime || !result.date || result.date === new Date().toISOString().slice(0, 10)
-        ),
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
         gameOver = true;
         didInstantWin = result.won && result.score === activeGameData.total_steps;
@@ -1162,7 +1158,7 @@ FootyUI.bootGamePermalink(
                     </div>
 
                     <div class="pt-2 border-t border-white/5">
-                        <div class="text-[10px] uppercase font-mono tracking-wider text-on-surface-variant/80 mb-1.5 flex items-center gap-1">
+                        <div class="text-[10px] uppercase font-mono tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-1">
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">link</span>
                             <span>${FootyI18n.t('pc_must_have_played', { count: step.active_clubs.length })}</span>
                         </div>

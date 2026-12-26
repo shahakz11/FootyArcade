@@ -140,6 +140,9 @@ function bootPlayerChain({
   savedSession = null,
   fetchImpl = null,
   varOverrides = null,
+  useRealStorage = false,
+  initialStorage = null,
+  fixedNow = null,
 }) {
   const elements = {};
   const getEl = (id) => {
@@ -149,6 +152,11 @@ function bootPlayerChain({
 
   let fragmentCount = 0;
   const storageMap = new Map();
+  if (initialStorage && typeof initialStorage === 'object') {
+    for (const [k, v] of Object.entries(initialStorage)) {
+      storageMap.set(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }
+  }
   if (savedSession) {
     const pNum = gameData.puzzle_num || 1;
     if (savedSession.stepRecords) {
@@ -240,6 +248,20 @@ function bootPlayerChain({
   sandbox.location = sandbox.window.location;
   sandbox.window.document = sandbox.document;
   sandbox.window.FootyI18n = sandbox.FootyI18n;
+  if (fixedNow) {
+    const fixedMs = Date.parse(fixedNow);
+    const RealDate = Date;
+    class MockDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(fixedMs);
+        else super(...args);
+      }
+      static now() {
+        return fixedMs;
+      }
+    }
+    sandbox.Date = MockDate;
+  }
 
   vm.createContext(sandbox);
   vm.runInContext(footyUiCode, sandbox);
@@ -295,30 +317,35 @@ function bootPlayerChain({
     this.getAll = () => items.slice();
     this.restore = () => {};
   };
+  const modalCalls = [];
   FootyUI.FootyModal = function () {
-    this.show = () => {};
+    this.show = (payload) => {
+      modalCalls.push(payload);
+    };
     this.hide = () => {};
   };
-  FootyUI.FootyStorage = function () {
-    return new Proxy(
-      {
-        isPlayedToday: () => Boolean(alreadyPlayed),
-        getResult: () => alreadyPlayed,
-        getPuzzleResult: () => alreadyPlayed,
-        recordResult: () => {},
-        getStats: () => ({ streak: 1, bestStreak: 1 }),
-        loadInProgress: () => null,
-        saveInProgress: () => {},
-        clearInProgress: () => {},
-      },
-      {
-        get(target, prop) {
-          if (prop in target) return target[prop];
-          return () => null;
+  if (!useRealStorage) {
+    FootyUI.FootyStorage = function () {
+      return new Proxy(
+        {
+          isPlayedToday: () => Boolean(alreadyPlayed),
+          getResult: () => alreadyPlayed,
+          getPuzzleResult: () => alreadyPlayed,
+          recordResult: () => {},
+          getStats: () => ({ streak: 1, bestStreak: 1 }),
+          loadInProgress: () => null,
+          saveInProgress: () => {},
+          clearInProgress: () => {},
         },
-      }
-    );
-  };
+        {
+          get(target, prop) {
+            if (prop in target) return target[prop];
+            return () => null;
+          },
+        }
+      );
+    };
+  }
   FootyUI.showFeedback = () => {};
   FootyUI.toast = () => {};
   FootyUI.reportCatalogError = () => {};
@@ -360,6 +387,7 @@ function bootPlayerChain({
     giveUp: () => giveUpConfirm(),
     getStepPanels,
     getFragmentCount: () => fragmentCount,
+    getModalCalls: () => modalCalls.slice(),
   };
 }
 
@@ -827,6 +855,113 @@ async function runTests() {
   console.log(
     '✓ Compact delta-ID lazy name pool fetch, caching, offline fallback, and VAR override verified'
   );
+
+  // ── Test 8: Reload persistence when canonical puzzle date lags live UTC by 1–3 days ──
+  console.log('Test 8: Reload persistence restores completed board when canonical date lags UTC');
+  const persistenceGame = {
+    puzzle_num: 106, // Canonical UTC release date: 2026-09-11 + 105 days = 2026-12-25
+    target_player: 'Michael Owen',
+    target_nationality: 'England',
+    target_position: 'Attack',
+    total_steps: 2,
+    steps: [
+      {
+        step_number: 1,
+        club: 'Newcastle United',
+        active_clubs: ['Newcastle United'],
+        valid_players: ['Michael Owen', 'Alan Shearer'],
+      },
+      {
+        step_number: 2,
+        club: 'Real Madrid',
+        active_clubs: ['Newcastle United', 'Real Madrid'],
+        valid_players: ['Michael Owen'],
+      },
+    ],
+  };
+
+  // 8a. Canonical puzzle date (2026-12-25) lags live UTC (2026-12-27) by 2 days -> must restore
+  const laggingSession = bootPlayerChain({
+    gameData: persistenceGame,
+    useRealStorage: true,
+    fixedNow: '2026-12-27T12:00:00Z',
+    initialStorage: {
+      footy_v2_player_chain: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-12-25',
+        lastPuzzleNum: 106,
+        history: {
+          106: {
+            won: true,
+            outcome: 'win',
+            score: 2,
+            maxScore: 2,
+            date: '2026-12-25',
+          },
+        },
+      },
+    },
+  });
+
+  assert.strictEqual(
+    laggingSession.getEl('fa-guess-panel').style.display,
+    'none',
+    'onAlreadyPlayed must hide #fa-guess-panel when stored canonical date lags live UTC'
+  );
+  const laggingModalCalls = laggingSession.getModalCalls();
+  assert.strictEqual(
+    laggingModalCalls.length,
+    1,
+    'onAlreadyPlayed must open the result modal when stored canonical date lags live UTC'
+  );
+  assert.strictEqual(laggingModalCalls[0].won, true);
+
+  // 8b. Companion case: FootyStorage.getPuzzleResult still rejects stale unrelated puzzle dates
+  const staleSession = bootPlayerChain({
+    gameData: persistenceGame,
+    useRealStorage: true,
+    fixedNow: '2026-12-27T12:00:00Z',
+    initialStorage: {
+      footy_v2_player_chain: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-11-01',
+        lastPuzzleNum: 106,
+        history: {
+          106: {
+            won: true,
+            outcome: 'win',
+            score: 2,
+            maxScore: 2,
+            date: '2026-11-01',
+          },
+        },
+      },
+    },
+  });
+
+  const staleStore = new staleSession.FootyUI.FootyStorage('player_chain');
+  assert.strictEqual(
+    staleStore.getPuzzleResult(106, false),
+    null,
+    'FootyStorage.getPuzzleResult must reject stale results from unrelated puzzle dates'
+  );
+  assert.notStrictEqual(
+    staleSession.getEl('fa-guess-panel').style.display,
+    'none',
+    'Stale unrelated puzzle date must not hide #fa-guess-panel'
+  );
+  assert.strictEqual(
+    staleSession.getModalCalls().length,
+    0,
+    'Stale unrelated puzzle date must not open the result modal'
+  );
+  console.log('✓ Reload persistence with lagging canonical date and stale-date rejection verified');
 
   console.log('\n✅ ALL PLAYER CHAIN END-GAME SUMMARY TESTS PASSED!');
 }
