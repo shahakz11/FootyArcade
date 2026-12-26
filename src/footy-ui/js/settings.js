@@ -1,5 +1,6 @@
 // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
 // and persisted Light Mode / High Contrast Mode preferences.
+import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/settings.css';
 import {

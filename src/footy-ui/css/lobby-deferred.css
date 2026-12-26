@@ -1,0 +1,11 @@
+/*
+ * footy-lobby-deferred.css — Playmaker Lobby Hub Deferred Stylesheet Entrypoint
+ *
+ * Loaded asynchronously only on lobby hub routes (index.html and es/index.html)
+ * via media="print" onload="this.media='all'" (with a <noscript> fallback).
+ * Bundled into games/footy-lobby-deferred.css and games/footy-lobby-deferred.min.css
+ * by `npm run build:runtime`.
+ */
+
+@import './daily-progress.css';
+@import './lobby-secondary.css';

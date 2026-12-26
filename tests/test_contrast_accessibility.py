@@ -3767,9 +3767,9 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby-deferred.min.css"), encoding="utf-8"
         ) as f:
-            deferred_min_css = f.read()
+            lobby_deferred_min_css = f.read()
 
         self.assertRegex(
             min_css,
@@ -3802,9 +3802,9 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             ("in_progress", "--fa-in-progress-text"),
         ):
             self.assertRegex(
-                deferred_min_css,
+                lobby_deferred_min_css,
                 rf"\.fa-bit-status--{cls_name}\{{[^}}]*color:var\({token_name}(?:,|\))",
-                f"games/footy-ui-deferred.min.css .fa-bit-status--{cls_name} must use {token_name}",
+                f"games/footy-lobby-deferred.min.css .fa-bit-status--{cls_name} must use {token_name}",
             )
 
         with open(
