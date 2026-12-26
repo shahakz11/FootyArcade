@@ -543,6 +543,21 @@ function getAllText(el) {
   });
   const enBreakdown = enDoc.getElementById('modal-rarity-breakdown');
   assert.ok(enBreakdown, 'Expected #modal-rarity-breakdown to be rendered');
+  assert.strictEqual(
+    enBreakdown.tagName,
+    'DETAILS',
+    'Expected #modal-rarity-breakdown to be a native <details> disclosure element'
+  );
+  assert.ok(
+    !enBreakdown.hasAttribute('open'),
+    'Expected #modal-rarity-breakdown <details> to be collapsed by default'
+  );
+  const enSummaries = findAllByTag(enBreakdown, 'summary');
+  assert.strictEqual(enSummaries.length, 1, 'Expected native <summary> inside breakdown <details>');
+  assert.ok(
+    getAllText(enSummaries[0]).includes('View pick breakdown'),
+    'Expected English disclosure summary label'
+  );
 
   // Keyboard-focusable scroll region (WCAG 2.2 SC 2.1.1 / ARIA20)
   const enScrollRegion = findByClass(enBreakdown, 'fa-rarity-breakdown-scroll');

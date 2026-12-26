@@ -241,15 +241,106 @@ class TestOutreachAttributionReporting(unittest.TestCase):
 
     def test_extract_low_ctr_pages_filters_and_sorts_by_impressions(self):
         pages = [
-            {"page": "https://playmaker.best/a", "impressions": 500, "ctr": 0.012},
-            {"page": "https://playmaker.best/b", "impressions": 1200, "ctr": 0.021},
-            {"page": "https://playmaker.best/c", "impressions": 900, "ctr": 0.085},
-            {"page": "https://playmaker.best/d", "impressions": 40, "ctr": 0.005},
+            {"page": "https://playmaker.best/es/", "impressions": 348, "ctr": 0.0},
+            {
+                "page": "https://playmaker.best/games/played_with.html",
+                "impressions": 48,
+                "ctr": 0.0,
+            },
+            {
+                "page": "https://playmaker.best/games/club_connect.html",
+                "impressions": 30,
+                "ctr": 0.0,
+            },
+            {
+                "page": "https://playmaker.best/games/top_scorers.html",
+                "impressions": 24,
+                "ctr": 0.0417,
+            },
+            {"page": "https://playmaker.best/", "impressions": 112, "ctr": 0.0625},
+            {"page": "https://playmaker.best/low_vol", "impressions": 19, "ctr": 0.0},
         ]
         candidates = send_stitch_loop_streams._extract_low_ctr_pages(pages)
         self.assertEqual(
             [c["page"] for c in candidates],
-            ["https://playmaker.best/b", "https://playmaker.best/a"],
+            [
+                "https://playmaker.best/es/",
+                "https://playmaker.best/games/played_with.html",
+                "https://playmaker.best/games/club_connect.html",
+                "https://playmaker.best/games/top_scorers.html",
+            ],
+        )
+
+    def test_format_ga4_error_distinguishes_service_disabled_from_iam_403(self):
+        class _FakeHttpError(Exception):
+            def __init__(self, message: str, status: int = 403):
+                super().__init__(message)
+                self.resp = mock.MagicMock(status=status)
+
+        live_disabled_exc = _FakeHttpError(
+            "<HttpError 403 when requesting "
+            "https://analyticsdata.googleapis.com/v1beta/properties/400986784:runReport?alt=json "
+            'returned "Google Analytics Data API has not been used in project 446167069798 '
+            "before or it is disabled. Enable it by visiting "
+            "https://console.developers.google.com/apis/api/analyticsdata.googleapis.com/"
+            'overview?project=446167069798 then retry.". Details: '
+            "\"[{'reason': 'SERVICE_DISABLED', 'metadata': {'consumer': 'projects/446167069798', "
+            "'service': 'analyticsdata.googleapis.com'}}]\">"
+        )
+        formatted_disabled = send_stitch_loop_streams._format_ga4_error(live_disabled_exc)
+        self.assertIn("SERVICE_DISABLED", formatted_disabled)
+        self.assertIn(
+            "https://console.developers.google.com/apis/api/analyticsdata.googleapis.com/overview?project=446167069798",
+            formatted_disabled,
+        )
+        self.assertNotIn("grant Viewer access", formatted_disabled)
+
+        proj_only_exc = _FakeHttpError(
+            "HttpError 403 SERVICE_DISABLED: analyticsdata.googleapis.com is disabled in project 446167069798"
+        )
+        formatted_proj_only = send_stitch_loop_streams._format_ga4_error(proj_only_exc)
+        self.assertIn(
+            "https://console.developers.google.com/apis/api/analyticsdata.googleapis.com/overview?project=446167069798",
+            formatted_proj_only,
+        )
+
+        iam_exc = _FakeHttpError(
+            "HttpError 403 PERMISSION_DENIED: User does not have sufficient permissions for this property."
+        )
+        formatted_iam = send_stitch_loop_streams._format_ga4_error(iam_exc)
+        self.assertIn("grant Viewer access", formatted_iam)
+        self.assertIn("403", formatted_iam)
+
+        other_exc = RuntimeError("transient network timeout")
+        self.assertEqual(
+            send_stitch_loop_streams._format_ga4_error(other_exc),
+            "transient network timeout",
+        )
+
+    def test_compute_organic_funnel_math_and_zero_session_edge_cases(self):
+        self.assertEqual(
+            send_stitch_loop_streams._compute_organic_funnel(150, 50),
+            {
+                "organic_landing_sessions": 150,
+                "organic_sessions_with_guess": 50,
+                "organic_landing_to_first_guess_rate": 0.3333,
+            },
+        )
+        self.assertEqual(
+            send_stitch_loop_streams._compute_organic_funnel(0, 0),
+            {
+                "organic_landing_sessions": 0,
+                "organic_sessions_with_guess": 0,
+                "organic_landing_to_first_guess_rate": 0.0,
+            },
+        )
+        self.assertEqual(
+            send_stitch_loop_streams._compute_organic_funnel(0, 5),
+            {
+                "organic_landing_sessions": 0,
+                "organic_sessions_with_guess": 5,
+                "organic_landing_to_first_guess_rate": 0.0,
+            },
         )
 
     def test_ga4_property_normalization_and_funnel_report(self):
@@ -307,6 +398,10 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                     }
                 ]
             },
+            # Organic Search total sessions
+            {"rows": [{"metricValues": [{"value": "120"}]}]},
+            # Organic Search sessions with game_start or guess
+            {"rows": [{"metricValues": [{"value": "45"}]}]},
         ]
 
         fake_service = mock.MagicMock()
@@ -328,7 +423,30 @@ class TestOutreachAttributionReporting(unittest.TestCase):
         self.assertEqual(report["funnel"]["multi_game_sessions_per_visit"], 0.8)
         self.assertEqual(report["funnel"]["completion_rate"], 0.5)
         self.assertEqual(report["funnel"]["shares_per_completion"], 0.2)
+        self.assertEqual(report["organic_funnel"]["organic_landing_sessions"], 120)
+        self.assertEqual(report["organic_funnel"]["organic_sessions_with_guess"], 45)
+        self.assertEqual(report["organic_funnel"]["organic_landing_to_first_guess_rate"], 0.375)
         self.assertEqual(report["top_pages"][0]["path"], "/games/top_transfers.html")
+
+        run_report_calls = fake_service.properties.return_value.runReport.call_args_list
+        self.assertEqual(len(run_report_calls), 5)
+        organic_sessions_body = run_report_calls[3].kwargs["body"]
+        self.assertEqual(
+            organic_sessions_body["dimensionFilter"]["filter"]["fieldName"],
+            "sessionDefaultChannelGroup",
+        )
+        self.assertEqual(
+            organic_sessions_body["dimensionFilter"]["filter"]["stringFilter"]["value"],
+            "Organic Search",
+        )
+        organic_guess_body = run_report_calls[4].kwargs["body"]
+        expressions = organic_guess_body["dimensionFilter"]["andGroup"]["expressions"]
+        self.assertEqual(expressions[0]["filter"]["fieldName"], "sessionDefaultChannelGroup")
+        self.assertEqual(expressions[1]["filter"]["fieldName"], "eventName")
+        self.assertEqual(
+            expressions[1]["filter"]["inListFilter"]["values"],
+            ["game_start", "guess"],
+        )
 
     def test_collect_gsc_and_ga4_performance_7d_and_28d_windows_and_retention(self):
         import tempfile
@@ -389,6 +507,10 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                     },
                 ]
             },
+            # 28d organic sessions
+            {"rows": [{"metricValues": [{"value": "200"}]}]},
+            # 28d organic sessions with game_start/guess
+            {"rows": [{"metricValues": [{"value": "85"}]}]},
             # 7d overview
             {
                 "rows": [
@@ -430,6 +552,10 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                     },
                 ]
             },
+            # 7d organic sessions (zero-session edge case)
+            {"rows": []},
+            # 7d organic sessions with game_start/guess
+            {"rows": []},
         ]
 
         fake_gsc_service = mock.MagicMock()
@@ -437,6 +563,7 @@ class TestOutreachAttributionReporting(unittest.TestCase):
             "siteEntry": [{"siteUrl": "sc-domain:playmaker.best"}]
         }
         fake_gsc_service.searchanalytics.return_value.query.return_value.execute.side_effect = [
+            # 1. top_queries
             {
                 "rows": [
                     {
@@ -448,6 +575,7 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                     }
                 ]
             },
+            # 2. top_pages
             {
                 "rows": [
                     {
@@ -456,7 +584,51 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                         "impressions": 500,
                         "ctr": 0.08,
                         "position": 4.2,
+                    },
+                    {
+                        "keys": ["https://playmaker.best/es/"],
+                        "clicks": 0,
+                        "impressions": 348,
+                        "ctr": 0.0,
+                        "position": 8.89,
+                    },
+                    {
+                        "keys": ["https://playmaker.best/games/played_with.html"],
+                        "clicks": 0,
+                        "impressions": 48,
+                        "ctr": 0.0,
+                        "position": 10.08,
+                    },
+                ]
+            },
+            # 3. sitewide_totals (dimensions: [])
+            {
+                "rows": [
+                    {
+                        "clicks": 40,
+                        "impressions": 896,
+                        "ctr": 0.04464,
+                        "position": 7.123,
                     }
+                ]
+            },
+            # 4. page_query_pairs (dimensions: ["page", "query"], rowLimit: 100)
+            {
+                "rows": [
+                    {
+                        "keys": ["https://playmaker.best/", "football trivia"],
+                        "clicks": 40,
+                        "impressions": 500,
+                        "ctr": 0.08,
+                        "position": 4.2,
+                    },
+                    {
+                        "keys": ["https://playmaker.best/es/", "juegos de futbol"],
+                        "clicks": 0,
+                        "impressions": 210,
+                        "ctr": 0.0,
+                        "position": 8.5,
+                    },
                 ]
             },
         ]
@@ -503,18 +675,150 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                 stream = send_stitch_loop_streams.collect_gsc_and_ga4_performance()
 
         self.assertEqual(stream["dataSource"], "football-gsc-ga4-performance")
-        self.assertTrue(stream["data"]["gsc"]["available"])
+        gsc = stream["data"]["gsc"]
+        self.assertTrue(gsc["available"])
+        self.assertEqual(
+            gsc["sitewide_totals"],
+            {"clicks": 40, "impressions": 896, "ctr": 0.0446, "position": 7.12},
+        )
+        self.assertEqual(len(gsc["page_query_pairs"]), 2)
+        self.assertEqual(gsc["page_query_pairs"][0]["page"], "https://playmaker.best/")
+        self.assertEqual(gsc["page_query_pairs"][0]["query"], "football trivia")
+        self.assertEqual(gsc["page_query_pairs"][1]["page"], "https://playmaker.best/es/")
+        self.assertEqual(gsc["page_query_pairs"][1]["query"], "juegos de futbol")
+        self.assertEqual(
+            [p["page"] for p in gsc["high_impression_low_ctr_pages"]],
+            [
+                "https://playmaker.best/es/",
+                "https://playmaker.best/games/played_with.html",
+            ],
+        )
+
+        gsc_query_calls = fake_gsc_service.searchanalytics.return_value.query.call_args_list
+        self.assertEqual(len(gsc_query_calls), 4)
+        self.assertEqual(gsc_query_calls[2].kwargs["body"]["dimensions"], [])
+        self.assertEqual(gsc_query_calls[3].kwargs["body"]["dimensions"], ["page", "query"])
+        self.assertEqual(gsc_query_calls[3].kwargs["body"]["rowLimit"], 100)
+
         ga4 = stream["data"]["ga4"]
         self.assertTrue(ga4["available"])
         self.assertEqual(ga4["property_id"], "400986784")
+        self.assertEqual(ga4["organic_funnel"]["organic_landing_sessions"], 200)
+        self.assertEqual(ga4["organic_funnel"]["organic_sessions_with_guess"], 85)
+        self.assertEqual(ga4["organic_funnel"]["organic_landing_to_first_guess_rate"], 0.425)
         self.assertEqual(ga4["windows"]["28d"]["sessions"], 1000)
         self.assertEqual(ga4["windows"]["28d"]["game_starts"], 1800)
         self.assertEqual(ga4["windows"]["28d"]["multi_game_sessions_per_visit"], 1.8)
         self.assertEqual(ga4["windows"]["28d"]["returning_user_rate"], 0.3)
+        self.assertEqual(ga4["windows"]["28d"]["organic_landing_sessions"], 200)
+        self.assertEqual(ga4["windows"]["28d"]["organic_sessions_with_guess"], 85)
+        self.assertEqual(ga4["windows"]["28d"]["organic_landing_to_first_guess_rate"], 0.425)
         self.assertEqual(ga4["windows"]["7d"]["sessions"], 250)
         self.assertEqual(ga4["windows"]["7d"]["game_starts"], 500)
         self.assertEqual(ga4["windows"]["7d"]["multi_game_sessions_per_visit"], 2.0)
         self.assertEqual(ga4["windows"]["7d"]["returning_user_rate"], 0.375)
+        self.assertEqual(ga4["windows"]["7d"]["organic_landing_sessions"], 0)
+        self.assertEqual(ga4["windows"]["7d"]["organic_sessions_with_guess"], 0)
+        self.assertEqual(ga4["windows"]["7d"]["organic_landing_to_first_guess_rate"], 0.0)
+
+    def test_collect_gsc_page_query_pairs_backfills_es_page_when_omitted_from_top_100(self):
+        import tempfile
+
+        fake_gsc_service = mock.MagicMock()
+        fake_gsc_service.sites.return_value.list.return_value.execute.return_value = {
+            "siteEntry": [{"siteUrl": "sc-domain:playmaker.best"}]
+        }
+        fake_gsc_service.searchanalytics.return_value.query.return_value.execute.side_effect = [
+            # 1. top_queries
+            {"rows": []},
+            # 2. top_pages includes /es/
+            {
+                "rows": [
+                    {
+                        "keys": ["https://playmaker.best/es/"],
+                        "clicks": 0,
+                        "impressions": 348,
+                        "ctr": 0.0,
+                        "position": 8.89,
+                    }
+                ]
+            },
+            # 3. sitewide_totals
+            {"rows": [{"clicks": 0, "impressions": 348, "ctr": 0.0, "position": 8.89}]},
+            # 4. page_query_pairs misses /es/
+            {
+                "rows": [
+                    {
+                        "keys": ["https://playmaker.best/", "playmaker"],
+                        "clicks": 5,
+                        "impressions": 40,
+                        "ctr": 0.125,
+                        "position": 3.0,
+                    }
+                ]
+            },
+            # 5. targeted /es/ fallback query
+            {
+                "rows": [
+                    {
+                        "keys": ["https://playmaker.best/es/", "wordle futbol"],
+                        "clicks": 0,
+                        "impressions": 180,
+                        "ctr": 0.0,
+                        "position": 9.1,
+                    }
+                ]
+            },
+        ]
+
+        fake_ga4_service = mock.MagicMock()
+        fake_ga4_service.properties.return_value.runReport.return_value.execute.side_effect = (
+            Exception(
+                "HttpError 403 SERVICE_DISABLED: Google Analytics Data API has not been used "
+                "in project 446167069798 before or it is disabled."
+            )
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sa_file = Path(tmpdir) / "sa.json"
+            sa_file.write_text("{}", encoding="utf-8")
+
+            fake_sa_mod = mock.MagicMock()
+            fake_sa_mod.Credentials.from_service_account_file.return_value = object()
+            fake_disc_mod = mock.MagicMock()
+            fake_disc_mod.build.side_effect = lambda api, ver, credentials=None: (
+                fake_gsc_service if api == "searchconsole" else fake_ga4_service
+            )
+
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {"GA4_SA_PATH": str(sa_file), "GA4_PROPERTY_ID": "400986784"},
+                    clear=False,
+                ),
+                mock.patch.dict(
+                    sys.modules,
+                    {
+                        "google": mock.MagicMock(),
+                        "google.oauth2": mock.MagicMock(service_account=fake_sa_mod),
+                        "google.oauth2.service_account": fake_sa_mod,
+                        "googleapiclient": mock.MagicMock(),
+                        "googleapiclient.discovery": fake_disc_mod,
+                    },
+                ),
+            ):
+                stream = send_stitch_loop_streams.collect_gsc_and_ga4_performance()
+
+        gsc = stream["data"]["gsc"]
+        self.assertTrue(gsc["available"])
+        self.assertEqual(len(gsc["page_query_pairs"]), 2)
+        self.assertEqual(gsc["page_query_pairs"][1]["page"], "https://playmaker.best/es/")
+        self.assertEqual(gsc["page_query_pairs"][1]["query"], "wordle futbol")
+        self.assertFalse(stream["data"]["ga4"]["available"])
+        self.assertIn(
+            "https://console.developers.google.com/apis/api/analyticsdata.googleapis.com/overview?project=446167069798",
+            stream["data"]["ga4"]["error"],
+        )
 
     def test_collect_gsc_and_ga4_performance_graceful_degradation(self):
         import tempfile
@@ -554,6 +858,8 @@ class TestOutreachAttributionReporting(unittest.TestCase):
             "siteEntry": [{"siteUrl": "sc-domain:playmaker.best"}]
         }
         fake_gsc_service.searchanalytics.return_value.query.return_value.execute.side_effect = [
+            {"rows": []},
+            {"rows": []},
             {"rows": []},
             {"rows": []},
         ]
@@ -605,6 +911,220 @@ class TestOutreachAttributionReporting(unittest.TestCase):
             big_blob = "x" * 200_000
             csv_path.write_text(f"id,payload\n1,{big_blob}\n2,small\n", encoding="utf-8")
             self.assertEqual(send_stitch_loop_streams.count_csv_rows(csv_path), 2)
+
+    def test_compute_ga4_funnel_rates_uses_explicit_share_event_set(self):
+        event_counts = {
+            "game_start": 200,
+            "game_end": 100,
+            "share": 10,
+            "daily_scorecard_share": 15,
+            "open_challenge_shared": 5,
+            "share_sheet_dismissed": 80,
+            "unshare_action": 40,
+        }
+        funnel = send_stitch_loop_streams._compute_ga4_funnel_rates(event_counts, sessions=100)
+        self.assertEqual(funnel["game_starts"], 200)
+        self.assertEqual(funnel["game_ends"], 100)
+        self.assertEqual(funnel["share_events"], 30)
+        self.assertEqual(funnel["completion_rate"], 0.5)
+        self.assertEqual(funnel["shares_per_completion"], 0.3)
+
+    def test_ga4_funnel_captures_events_beyond_rank_25_and_caps_top_events(self):
+        event_rows = [
+            {
+                "dimensionValues": [{"value": f"custom_event_{idx:02d}"}],
+                "metricValues": [{"value": str(1000 - idx)}, {"value": "100"}],
+            }
+            for idx in range(1, 26)
+        ] + [
+            {
+                "dimensionValues": [{"value": "game_start"}],
+                "metricValues": [{"value": "300"}, {"value": "180"}],
+            },
+            {
+                "dimensionValues": [{"value": "game_end"}],
+                "metricValues": [{"value": "150"}, {"value": "110"}],
+            },
+            {
+                "dimensionValues": [{"value": "daily_scorecard_share"}],
+                "metricValues": [{"value": "20"}, {"value": "18"}],
+            },
+            {
+                "dimensionValues": [{"value": "open_challenge_shared"}],
+                "metricValues": [{"value": "10"}, {"value": "9"}],
+            },
+            {
+                "dimensionValues": [{"value": "share_sheet_dismissed"}],
+                "metricValues": [{"value": "99"}, {"value": "90"}],
+            },
+        ]
+
+        fake_responses = [
+            {
+                "rows": [
+                    {
+                        "metricValues": [
+                            {"value": "200"},
+                            {"value": "150"},
+                            {"value": "600"},
+                            {"value": "0.65"},
+                            {"value": "120.0"},
+                            {"value": "5000"},
+                        ]
+                    }
+                ]
+            },
+            {"rows": event_rows},
+            {"rows": []},
+            {"rows": []},
+            {"rows": []},
+        ]
+
+        fake_service = mock.MagicMock()
+        fake_service.properties.return_value.runReport.return_value.execute.side_effect = (
+            fake_responses
+        )
+
+        report = send_stitch_loop_streams._collect_ga4_report(
+            sa_path=None,
+            raw_property_id="412345678",
+            start_date_iso="2026-11-26",
+            end_date_iso="2026-12-24",
+            analytics_service=fake_service,
+            configured_via_env=False,
+        )
+        self.assertTrue(report["available"])
+        self.assertFalse(report["configured_via_env"])
+        self.assertEqual(len(report["top_events"]), 25)
+        self.assertEqual(report["funnel"]["game_starts"], 300)
+        self.assertEqual(report["funnel"]["game_ends"], 150)
+        self.assertEqual(report["funnel"]["share_events"], 30)
+        self.assertEqual(report["funnel"]["completion_rate"], 0.5)
+        self.assertEqual(report["funnel"]["shares_per_completion"], 0.2)
+
+        run_report_calls = fake_service.properties.return_value.runReport.call_args_list
+        events_call_body = run_report_calls[1].kwargs["body"]
+        self.assertEqual(events_call_body["dimensions"], [{"name": "eventName"}])
+        self.assertEqual(events_call_body["limit"], 100)
+
+    def test_collect_gsc_and_ga4_performance_250_page_limit_and_configured_via_env(self):
+        import tempfile
+
+        gsc_page_rows = [
+            {
+                "keys": [f"https://playmaker.best/top-{idx}"],
+                "clicks": 100 - idx,
+                "impressions": 500,
+                "ctr": 0.12,
+                "position": 3.0,
+            }
+            for idx in range(1, 26)
+        ] + [
+            {
+                "keys": ["https://playmaker.best/low-ctr-rank-26"],
+                "clicks": 5,
+                "impressions": 800,
+                "ctr": 0.00625,
+                "position": 14.5,
+            },
+            {
+                "keys": ["https://playmaker.best/low-ctr-rank-27"],
+                "clicks": 12,
+                "impressions": 1500,
+                "ctr": 0.008,
+                "position": 11.2,
+            },
+        ]
+
+        def _make_fake_services():
+            fake_gsc_service = mock.MagicMock()
+            fake_gsc_service.sites.return_value.list.return_value.execute.return_value = {
+                "siteEntry": [{"siteUrl": "sc-domain:playmaker.best"}]
+            }
+            fake_gsc_service.searchanalytics.return_value.query.return_value.execute.side_effect = [
+                {"rows": []},
+                {"rows": gsc_page_rows},
+                {"rows": []},
+                {"rows": []},
+            ]
+            fake_ga4_service = mock.MagicMock()
+            fake_ga4_service.properties.return_value.runReport.return_value.execute.side_effect = [
+                {"rows": []} for _ in range(11)
+            ]
+            return fake_gsc_service, fake_ga4_service
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sa_file = Path(tmpdir) / "sa.json"
+            sa_file.write_text("{}", encoding="utf-8")
+            fake_sa_mod = mock.MagicMock()
+            fake_sa_mod.Credentials.from_service_account_file.return_value = object()
+
+            # Case 1: GA4_PROPERTY_ID unset -> fallback property ID with configured_via_env=False
+            gsc_svc_1, ga4_svc_1 = _make_fake_services()
+            fake_disc_1 = mock.MagicMock()
+            fake_disc_1.build.side_effect = lambda api, ver, credentials=None: (
+                gsc_svc_1 if api == "searchconsole" else ga4_svc_1
+            )
+            env_without_ga4 = {k: v for k, v in os.environ.items() if k != "GA4_PROPERTY_ID"}
+            env_without_ga4["GA4_SA_PATH"] = str(sa_file)
+            with (
+                mock.patch.dict(os.environ, env_without_ga4, clear=True),
+                mock.patch.dict(
+                    sys.modules,
+                    {
+                        "google": mock.MagicMock(),
+                        "google.oauth2": mock.MagicMock(service_account=fake_sa_mod),
+                        "google.oauth2.service_account": fake_sa_mod,
+                        "googleapiclient": mock.MagicMock(),
+                        "googleapiclient.discovery": fake_disc_1,
+                    },
+                ),
+            ):
+                stream_unset = send_stitch_loop_streams.collect_gsc_and_ga4_performance()
+
+            gsc_calls = gsc_svc_1.searchanalytics.return_value.query.call_args_list
+            self.assertEqual(gsc_calls[1].kwargs["body"]["rowLimit"], 250)
+            gsc_data = stream_unset["data"]["gsc"]
+            self.assertEqual(len(gsc_data["top_pages"]), 25)
+            self.assertEqual(
+                [p["page"] for p in gsc_data["high_impression_low_ctr_pages"]],
+                [
+                    "https://playmaker.best/low-ctr-rank-27",
+                    "https://playmaker.best/low-ctr-rank-26",
+                ],
+            )
+            ga4_unset = stream_unset["data"]["ga4"]
+            self.assertEqual(
+                ga4_unset["property_id"], send_stitch_loop_streams.DEFAULT_GA4_PROPERTY_ID
+            )
+            self.assertFalse(ga4_unset["configured_via_env"])
+
+            # Case 2: GA4_PROPERTY_ID explicitly set -> configured_via_env=True
+            gsc_svc_2, ga4_svc_2 = _make_fake_services()
+            fake_disc_2 = mock.MagicMock()
+            fake_disc_2.build.side_effect = lambda api, ver, credentials=None: (
+                gsc_svc_2 if api == "searchconsole" else ga4_svc_2
+            )
+            env_with_ga4 = dict(env_without_ga4)
+            env_with_ga4["GA4_PROPERTY_ID"] = "412345678"
+            with (
+                mock.patch.dict(os.environ, env_with_ga4, clear=True),
+                mock.patch.dict(
+                    sys.modules,
+                    {
+                        "google": mock.MagicMock(),
+                        "google.oauth2": mock.MagicMock(service_account=fake_sa_mod),
+                        "google.oauth2.service_account": fake_sa_mod,
+                        "googleapiclient": mock.MagicMock(),
+                        "googleapiclient.discovery": fake_disc_2,
+                    },
+                ),
+            ):
+                stream_set = send_stitch_loop_streams.collect_gsc_and_ga4_performance()
+
+            ga4_set = stream_set["data"]["ga4"]
+            self.assertEqual(ga4_set["property_id"], "412345678")
+            self.assertTrue(ga4_set["configured_via_env"])
 
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):

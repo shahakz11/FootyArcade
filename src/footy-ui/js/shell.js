@@ -31,6 +31,7 @@ if (import.meta.url) {
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
+const _isOnline = () => globalThis.navigator?.onLine !== false;
 const _open = (load, fn) => load().then(fn, notifyLoadError);
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
@@ -109,5 +110,8 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
+    if (_isOnline()) {
+      import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+    }
   }
 );

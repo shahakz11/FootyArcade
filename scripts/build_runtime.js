@@ -30,6 +30,7 @@ const FOOTY_UI_JS_MODULES = [
   'milestones.js',
   'consent.js',
   'analytics.js',
+  'delegated-analytics.js',
   'outreach-referral.js',
   'feedback.js',
   'pwa-prompt-buffer.js',
@@ -66,6 +67,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'milestones.js',
   'consent.js',
   'analytics.js',
+  'delegated-analytics.js',
   'outreach-referral.js',
   'feedback.js',
   'pwa-prompt-buffer.js',
@@ -188,6 +190,7 @@ function compactMinJsInlineStyles(code) {
 function stripModuleSyntax(source) {
   // Remove single-line and multi-line static import and re-export declarations.
   let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\n?/gm, '');
+  out = out.replace(/^import\s+['"][^'"]+\.css['"];\n?/gm, '');
   out = out.replace(/^export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];\n?/gm, '');
   // Remove leading `export ` keyword on top-level declarations.
   out = out.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
@@ -408,6 +411,9 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     ['club brugge', 'cercle brugge'],
     ['atletico madrid', 'atletico madrid b'],
     ['dinamo zagreb', 'dynamo moscow'],
+    ['atletico cp', 'atletico madrid'],
+    ['fc inter', 'inter milan'],
+    ['sporting fc', 'sporting cp'],
   ];
   for (const [a, b] of mustDiffer) {
     if (termToGroupIdx.get(a) !== undefined && termToGroupIdx.get(a) === termToGroupIdx.get(b)) {
@@ -480,7 +486,7 @@ function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody,
   );
 }
 
-async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
+async function syncClubAliasesInNormalizationSource(rawSource, clubSpec, natSpec) {
   const beginMarker =
     '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
   const endMarker = '// END GENERATED: CLUB_ALIASES';
@@ -488,13 +494,29 @@ async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
     .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
     .join(' +\n');
   const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
-  const updated = replaceBoundedBlock(
+  let updated = replaceBoundedBlock(
     rawSource,
     beginMarker,
     endMarker,
     body,
     'src/footy-ui/js/normalization.js'
   );
+  if (typeof natSpec === 'string' && natSpec.length > 0) {
+    const natBegin =
+      '// BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)';
+    const natEnd = '// END GENERATED: NATIONALITY_MAP';
+    const natChunks = formatSpecChunks(natSpec, 88)
+      .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+      .join(' +\n');
+    const natBody = `export const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(\n${natChunks}\n);`;
+    updated = replaceBoundedBlock(
+      updated,
+      natBegin,
+      natEnd,
+      natBody,
+      'src/footy-ui/js/normalization.js'
+    );
+  }
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
     parser: 'babel',
@@ -963,7 +985,10 @@ function compactPlayersManifestExpr(manifestObj) {
   return `({split2:${encode(split2, 2)},split3:${encode(split3, 3)}})`;
 }
 
-async function buildFootyUiJs(bilingualKeys) {
+async function buildFootyUiJs(
+  bilingualKeys,
+  cssContext = { sharedRootVars: new Set(), activeCssAliases: [] }
+) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const gamesDir = path.join(ROOT, 'games');
   const devOutfile = path.join(gamesDir, 'footy-ui.js');
@@ -1021,6 +1046,37 @@ async function buildFootyUiJs(bilingualKeys) {
       {
         name: 'compact-runtime-tables',
         setup(build) {
+          build.onResolve({ filter: /\.css$/ }, (args) => {
+            const absPath = path.resolve(args.resolveDir, args.path);
+            return {
+              path: path.relative(ROOT, absPath).split(path.sep).join('/'),
+              namespace: 'fa-lazy-css',
+            };
+          });
+          build.onLoad({ filter: /.*/, namespace: 'fa-lazy-css' }, (args) => {
+            const absPath = path.resolve(ROOT, args.path);
+            const cssMinResult = esbuild.buildSync({
+              entryPoints: [absPath],
+              bundle: true,
+              minify: true,
+              external: ['./fonts/*'],
+              legalComments: 'none',
+              write: false,
+            });
+            let css = compactMinifiedCss(
+              cssMinResult.outputFiles[0].text,
+              cssContext.sharedRootVars
+            );
+            for (const [varName, literal] of cssContext.activeCssAliases || []) {
+              css = css.replaceAll(literal, `var(${varName})`);
+            }
+            const id = path.basename(absPath, '.css');
+            return {
+              contents: `import { injectCss } from './inject-css.js';\ninjectCss(${JSON.stringify(id)}, ${JSON.stringify(css)});\n`,
+              resolveDir: jsDir,
+              loader: 'js',
+            };
+          });
           // Inline runtime-bootstrap.js into each ESM entrypoint (footy-ui.min.js and
           // footy-shell.min.js) instead of emitting a tiny 3rd static chunk + extra
           // modulepreload HTTP request on every page.
@@ -1169,6 +1225,10 @@ function buildFootyUiCss() {
   const deferredDevOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.css');
   const deferredMinOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.min.css');
 
+  const lobbyDeferredEntry = path.join(ROOT, 'src', 'footy-ui', 'css', 'lobby-deferred.css');
+  const lobbyDeferredDevOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.css');
+  const lobbyDeferredMinOutfile = path.join(ROOT, 'games', 'footy-lobby-deferred.min.css');
+
   const banner =
     '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n';
 
@@ -1212,6 +1272,26 @@ function buildFootyUiCss() {
     outfile: deferredMinOutfile,
   });
 
+  const lobbyDeferredDevResult = esbuild.buildSync({
+    entryPoints: [lobbyDeferredEntry],
+    bundle: true,
+    minify: false,
+    external: ['./fonts/*'],
+    write: false,
+    outfile: lobbyDeferredDevOutfile,
+  });
+  const lobbyDeferredDevContent = banner + lobbyDeferredDevResult.outputFiles[0].text;
+
+  const lobbyDeferredMinResult = esbuild.buildSync({
+    entryPoints: [lobbyDeferredEntry],
+    bundle: true,
+    minify: true,
+    external: ['./fonts/*'],
+    legalComments: 'none',
+    write: false,
+    outfile: lobbyDeferredMinOutfile,
+  });
+
   const criticalRawMin = criticalMinResult.outputFiles[0].text;
   const criticalRootMatch = criticalRawMin.match(/:root\{([^}]+)\}/);
   const sharedRootVars = new Set(
@@ -1225,6 +1305,10 @@ function buildFootyUiCss() {
     deferredMinResult.outputFiles[0].text,
     sharedRootVars
   );
+  let lobbyDeferredMinContent = compactMinifiedCss(
+    lobbyDeferredMinResult.outputFiles[0].text,
+    sharedRootVars
+  );
 
   const cssAliases = [
     ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
@@ -1232,34 +1316,78 @@ function buildFootyUiCss() {
     ['--_e1', 'cubic-bezier(.4,0,.2,1)'],
     ['--_e2', 'cubic-bezier(.34,1.56,.64,1)'],
   ];
+  const cssDir = path.join(ROOT, 'src', 'footy-ui', 'css');
+  const lazyCssRawCorpus = fs
+    .readdirSync(cssDir)
+    .filter(
+      (name) =>
+        name.endsWith('.css') &&
+        name !== 'index.css' &&
+        name !== 'deferred.css' &&
+        name !== 'lobby-deferred.css'
+    )
+    .map((name) => {
+      const res = esbuild.buildSync({
+        entryPoints: [path.join(cssDir, name)],
+        bundle: true,
+        minify: true,
+        external: ['./fonts/*'],
+        legalComments: 'none',
+        write: false,
+      });
+      return compactMinifiedCss(res.outputFiles[0].text, sharedRootVars);
+    })
+    .join('\n');
+
   const rootDefs = [];
+  const activeCssAliases = [];
   for (const [varName, literal] of cssAliases) {
     const totalOccurrences =
-      criticalMinContent.split(literal).length - 1 + (deferredMinContent.split(literal).length - 1);
+      criticalMinContent.split(literal).length -
+      1 +
+      (deferredMinContent.split(literal).length - 1) +
+      (lobbyDeferredMinContent.split(literal).length - 1) +
+      (lazyCssRawCorpus.split(literal).length - 1);
     if (totalOccurrences > 3) {
       rootDefs.push(`${varName}:${literal}`);
+      activeCssAliases.push([varName, literal]);
       criticalMinContent = criticalMinContent.replaceAll(literal, `var(${varName})`);
       deferredMinContent = deferredMinContent.replaceAll(literal, `var(${varName})`);
+      lobbyDeferredMinContent = lobbyDeferredMinContent.replaceAll(literal, `var(${varName})`);
     }
   }
   if (rootDefs.length > 0) {
     criticalMinContent = `:root{${rootDefs.join(';')}}` + criticalMinContent;
   }
 
-  return [
-    { relOut: 'games/footy-ui.css', absOut: criticalDevOutfile, content: criticalDevContent },
-    { relOut: 'games/footy-ui.min.css', absOut: criticalMinOutfile, content: criticalMinContent },
-    {
-      relOut: 'games/footy-ui-deferred.css',
-      absOut: deferredDevOutfile,
-      content: deferredDevContent,
-    },
-    {
-      relOut: 'games/footy-ui-deferred.min.css',
-      absOut: deferredMinOutfile,
-      content: deferredMinContent,
-    },
-  ];
+  return {
+    sharedRootVars,
+    activeCssAliases,
+    outputs: [
+      { relOut: 'games/footy-ui.css', absOut: criticalDevOutfile, content: criticalDevContent },
+      { relOut: 'games/footy-ui.min.css', absOut: criticalMinOutfile, content: criticalMinContent },
+      {
+        relOut: 'games/footy-ui-deferred.css',
+        absOut: deferredDevOutfile,
+        content: deferredDevContent,
+      },
+      {
+        relOut: 'games/footy-ui-deferred.min.css',
+        absOut: deferredMinOutfile,
+        content: deferredMinContent,
+      },
+      {
+        relOut: 'games/footy-lobby-deferred.css',
+        absOut: lobbyDeferredDevOutfile,
+        content: lobbyDeferredDevContent,
+      },
+      {
+        relOut: 'games/footy-lobby-deferred.min.css',
+        absOut: lobbyDeferredMinOutfile,
+        content: lobbyDeferredMinContent,
+      },
+    ],
+  };
 }
 
 function loadEsGlossary(rootDir = ROOT) {
@@ -1804,6 +1932,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-shell.min.js',
   'games/footy-ui.min.css',
   'games/footy-ui-deferred.min.css',
+  'games/footy-lobby-deferred.min.css',
   'games/footy-i18n.en.min.js',
   'games/footy-i18n.es.min.js',
   'games/footy-lobby.min.js',
@@ -1902,7 +2031,7 @@ async function main() {
   const gasExisting = fs.readFileSync(gasPath, 'utf8');
   const aliasUtilsExisting = fs.readFileSync(aliasUtilsPath, 'utf8');
   const i18nExisting = fs.readFileSync(i18nPath, 'utf8');
-  const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec);
+  const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec, natSpec);
   const gasSynced = await syncTaxonomiesInGasSource(gasExisting, clubSpec, natSpec);
   const aliasUtilsSynced = syncClubAliasesInAliasUtilsSource(aliasUtilsExisting, clubSpec);
   const i18nSynced = await syncEsGlossaryInI18nSource(i18nExisting, esGlossary);
@@ -1948,10 +2077,11 @@ async function main() {
   }
 
   const bilingualKeys = getBilingualI18nKeys();
+  const cssBuild = buildFootyUiCss();
   const outputs = [
-    ...(await buildFootyUiJs(bilingualKeys)),
+    ...(await buildFootyUiJs(bilingualKeys, cssBuild)),
     ...(await buildFootyShellJs(bilingualKeys)),
-    ...buildFootyUiCss(),
+    ...cssBuild.outputs,
   ];
 
   const dailyPackLazyChunks = extractDailyPackLazyChunks(outputs);

@@ -822,102 +822,36 @@ async function runTests() {
     );
   }
 
-  // 9. renderPWABanner() waits for footy-ui-deferred.min.css to switch from media="print" to media="all"
+  // 9. renderPWABanner() mounts immediately even while footy-ui-deferred.min.css has media="print"
+  //    because pwa.css is co-located synchronously inside the lazy pwa.js chunk.
   {
-    // 9a: Stylesheet loads and switches to media="all"
-    const hLoad = createPwaVmHarness({
+    const hImmediate = createPwaVmHarness({
       readyState: 'complete',
       deferredCssMedia: 'print',
     });
-    hLoad.exports.initPWAInstall(true);
-    hLoad.dispatchWindowEvent('beforeinstallprompt', {
+    hImmediate.exports.initPWAInstall(true);
+    hImmediate.dispatchWindowEvent('beforeinstallprompt', {
       preventDefault() {},
       prompt() {},
       userChoice: Promise.resolve({ outcome: 'accepted' }),
     });
+    assert.ok(
+      hImmediate.doc.getElementById('fa-pwa-banner-wrap'),
+      'Banner must mount immediately without waiting on footy-ui-deferred.min.css'
+    );
     assert.strictEqual(
-      hLoad.doc.getElementById('fa-pwa-banner-wrap'),
+      hImmediate.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      1,
+      'pwa_banner_shown must fire immediately when banner mounts'
+    );
+    hImmediate.dispatchWindowEvent('appinstalled');
+    assert.strictEqual(
+      hImmediate.doc.getElementById('fa-pwa-banner-wrap'),
       null,
-      'Banner must not append while footy-ui-deferred.min.css still has media="print"'
-    );
-    assert.strictEqual(
-      hLoad.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
-      0,
-      'pwa_banner_shown must not fire before banner mounts'
-    );
-    const fallbackTimer = hLoad.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
-    assert.ok(
-      fallbackTimer,
-      'Must schedule bounded fallback timeout while waiting for deferred CSS'
-    );
-
-    // Simulate stylesheet finishing load (onload="this.media='all'")
-    hLoad.deferredCssLink.media = 'all';
-    await hLoad.deferredCssLink.dispatch('load');
-    assert.ok(
-      hLoad.doc.getElementById('fa-pwa-banner-wrap'),
-      'Banner must mount immediately when deferred CSS load event fires'
-    );
-    assert.strictEqual(
-      hLoad.clearedTimeouts.has(fallbackTimer.id),
-      true,
-      'Fallback timeout must be cleared when deferred CSS finishes loading'
-    );
-    assert.strictEqual(hLoad.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length, 1);
-
-    // 9b: Stylesheet fails to load -> fallback timeout mounts banner cleanly
-    const hTimeout = createPwaVmHarness({
-      readyState: 'complete',
-      deferredCssMedia: 'print',
-    });
-    hTimeout.exports.initPWAInstall(true);
-    hTimeout.dispatchWindowEvent('beforeinstallprompt', {
-      preventDefault() {},
-      prompt() {},
-      userChoice: Promise.resolve({ outcome: 'accepted' }),
-    });
-    assert.strictEqual(hTimeout.doc.getElementById('fa-pwa-banner-wrap'), null);
-    const fb = hTimeout.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
-    assert.ok(fb, 'Fallback timeout must be scheduled');
-    fb.fn();
-    assert.ok(
-      hTimeout.doc.getElementById('fa-pwa-banner-wrap'),
-      'Banner must mount after fallback timeout if deferred CSS fails to load'
-    );
-    assert.strictEqual(
-      hTimeout.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
-      1
-    );
-
-    // 9c: appinstalled fires while waiting for deferred CSS -> cancels pending mount
-    const hCancel = createPwaVmHarness({
-      readyState: 'complete',
-      deferredCssMedia: 'print',
-    });
-    hCancel.exports.initPWAInstall(true);
-    hCancel.dispatchWindowEvent('beforeinstallprompt', {
-      preventDefault() {},
-      prompt() {},
-      userChoice: Promise.resolve({ outcome: 'accepted' }),
-    });
-    assert.strictEqual(hCancel.doc.getElementById('fa-pwa-banner-wrap'), null);
-    const cancelTimer = hCancel.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
-    hCancel.dispatchWindowEvent('appinstalled');
-    assert.strictEqual(
-      hCancel.clearedTimeouts.has(cancelTimer.id),
-      true,
-      'appinstalled must cancel pending deferred-CSS banner timer'
-    );
-    hCancel.deferredCssLink.media = 'all';
-    await hCancel.deferredCssLink.dispatch('load');
-    cancelTimer.fn();
-    assert.strictEqual(
-      hCancel.doc.getElementById('fa-pwa-banner-wrap'),
-      null,
-      'Cancelled pending banner must not mount after appinstalled'
+      'appinstalled must remove mounted PWA banner'
     );
     console.log(
-      '✓ 9. renderPWABanner() waits for footy-ui-deferred.min.css activation with fallback timeout and cancellation'
+      '✓ 9. renderPWABanner() mounts immediately with co-located pwa.css (no wait on footy-ui-deferred.min.css)'
     );
   }
 

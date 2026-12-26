@@ -12,6 +12,7 @@ Validates:
 8. sitemap.xml validity, existence of referenced paths on disk, and crawlability.
 """
 
+import fnmatch
 import glob
 import html as html_lib
 import json
@@ -592,7 +593,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         for discovery_source in (
             "/games.json",
-            "/sitemap.xml",
+            "/sitemap*.xml",
             "/robots.txt",
             "/llms.txt",
             "/llms-full.txt",
@@ -603,6 +604,15 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 header_map.get(discovery_source, {}).get("Cache-Control"),
                 "public, max-age=300, stale-while-revalidate=86400",
                 f"Discovery file {discovery_source} must send Cache-Control: public, max-age=300, stale-while-revalidate=86400",
+            )
+        for sitemap_path in ("/sitemap.xml", "/sitemap-core.xml", "/sitemap-archive.xml"):
+            self.assertTrue(
+                fnmatch.fnmatch(sitemap_path, "/sitemap*.xml"),
+                f"{sitemap_path} must match /sitemap*.xml cache header glob",
+            )
+            self.assertTrue(
+                os.path.isfile(os.path.join(self.root_dir, sitemap_path.lstrip("/"))),
+                f"Expected sitemap file {sitemap_path} to exist on disk",
             )
 
         # Verify 301 clean-URL, subdirectory index.html regex, and template redirects
@@ -653,11 +663,19 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/about",
             "/privacy",
             "/terms",
+            "/marketing",
             "/es/report-bug",
             "/es/contact",
             "/es/about",
             "/es/privacy",
             "/es/terms",
+            "/es/marketing",
+        )
+        play_root_routes = (
+            "/play",
+            "/play/",
+            "/es/jugar",
+            "/es/jugar/",
         )
         game_extless_routes = tuple(
             path for slug in self.live_slugs for path in (f"/games/{slug}", f"/es/games/{slug}")
@@ -672,11 +690,17 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/about": "/about.html",
             "/privacy": "/privacy.html",
             "/terms": "/terms.html",
+            "/marketing": "/marketing.html",
             "/es/report-bug": "/es/report-bug.html",
             "/es/contact": "/es/contact.html",
             "/es/about": "/es/about.html",
             "/es/privacy": "/es/privacy.html",
             "/es/terms": "/es/terms.html",
+            "/es/marketing": "/es/marketing.html",
+            "/play": "/play/pass-and-play/",
+            "/play/": "/play/pass-and-play/",
+            "/es/jugar": "/es/jugar/pasa-y-juega/",
+            "/es/jugar/": "/es/jugar/pasa-y-juega/",
             "/templates/played_with_template.html": "/games/played_with.html",
             "/templates/this_and_that_template.html": "/games/this_and_that.html",
             "/templates/linem_up_template.html": "/games/linem_up.html",
@@ -753,12 +777,26 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             if (
                 source.startswith("/templates/")
                 or source in trust_extless_routes
+                or source in play_root_routes
                 or source in game_extless_routes
             ):
                 self.assertLess(
                     idx,
                     catch_all_idx,
                     f"Redirect {source} must appear before /templates/** catch-all",
+                )
+
+        # Ensure /play and /es/jugar root redirects do not intercept child routes
+        for child_route in ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/"):
+            self.assertNotIn(
+                child_route,
+                redirect_by_source,
+                f"Child route {child_route} must not be redirected by /play or /es/jugar rules",
+            )
+            for play_src in play_root_routes:
+                self.assertFalse(
+                    fnmatch.fnmatch(child_route, play_src),
+                    f"Redirect source {play_src} must not match child route {child_route}",
                 )
 
         # Ensure zero redirects (exact or regex) intercept any retained dated archive directory on disk
@@ -1180,9 +1218,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 336)
+            self.assertEqual(len(core_nodes), 388)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 336 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 388 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1459,7 +1497,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 336 + 2 * len(dated_dirs)
+        expected_canonical_count = 388 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1912,7 +1950,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 336 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 388 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2340,13 +2378,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            308,
-            f"Expected exactly 308 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            360,
+            f"Expected exactly 360 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
             set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
-            "NON_DAILY_MANIFEST_ROUTES must match all 308 routes in data/lastmod_manifest.json",
+            "NON_DAILY_MANIFEST_ROUTES must match all 360 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2405,7 +2443,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 350)
+            self.assertEqual(len(future_locs), 402)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2656,7 +2694,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 336 + 2 * len(dated_dirs)
+        expected_canonical_count = 388 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,
