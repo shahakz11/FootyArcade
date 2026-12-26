@@ -6403,10 +6403,10 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             "answer_details",
         ]
 
-        def _make_row(day, plist):
+        def _make_row(day, plist, category="club_club"):
             return {
                 "game_day": str(day),
-                "category": "club_club",
+                "category": category,
                 "statement_a": "Played for Barcelona",
                 "statement_b": "Played for Paris Saint-Germain",
                 "statement_a_es": "Jugó en el Barcelona",
@@ -6435,8 +6435,12 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
         with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerow(_make_row(1, base_players))  # 8 answers -> can add 9th
-            writer.writerow(_make_row(2, base_players[:2]))  # 2 answers -> adding 3rd fails [4, 9]
+            writer.writerow(
+                _make_row(1, base_players, category="club_league")
+            )  # 8 answers -> can add 9th, 10th rejected (club_league cap=9)
+            writer.writerow(
+                _make_row(2, base_players[:2], category="club_club")
+            )  # 2 answers -> adding 3rd fails [4, 11]
 
         def fake_load_tat(pnum):
             with open(tmp_csv, encoding="utf-8") as f:
@@ -8364,6 +8368,8 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             by_name["Luka Modrić"],
             by_name["Toni Kroos"],
             by_name["Robert Lewandowski"],
+            by_name["Sergio Ramos"],
+            by_name["Andrés Iniesta"],
         ]
         base_five = chosen[:5]
         replacement = chosen[5]
@@ -8505,7 +8511,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 self.assertEqual(details_full[0]["detail_a"], "Custom kept detail")
                 self.assertEqual(details_full[3]["player_id"], new_full_list_player["player_id"])
 
-                # 3) Full-list edit exceeding 9-answer cap is rejected
+                # 3) Full-list edit exceeding club_club 11-answer cap (12 players) is rejected
                 ok_cap, msg_cap = apply_approved_review_to_csv(
                     {
                         "gameId": "this_and_that",
@@ -8517,7 +8523,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                     recompile=False,
                 )
                 self.assertFalse(ok_cap)
-                self.assertIn("maximum size (9)", msg_cap)
+                self.assertIn("maximum size (11)", msg_cap)
 
     def test_execute_tier2_tasks_gates_expand_pool_fixes_under_no_fix_and_dry_run(self):
         """execute_tier2_tasks records zero expand_pool fixes when fix_mode=False or dry_run=True across all 4 pool modes."""
@@ -8575,14 +8581,18 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 "TAT summary",
                 {
                     "type": "this_and_that",
+                    "category": "club_club",
                     "statement_a": "Played for FC Barcelona",
                     "statement_b": "Played for Paris Saint-Germain",
-                    "answer_names": ["Lionel Messi", "Neymar", "Kylian Mbappé", "Ronaldinho"],
+                    "answers": ["Lionel Messi", "Neymar", "Kylian Mbappé", "Ronaldinho"],
                 },
             ),
         }
 
-        def _fake_pool_ai(game_id, puzzle_num, criteria_desc, existing_players, **kwargs):
+        called_games = []
+
+        def _fake_pool_ai(game_id, puzzle_num, sub_num, criteria_desc, existing_players, **kwargs):
+            called_games.append(game_id)
             return {
                 "status": "success",
                 "consensus": True,
@@ -8592,6 +8602,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             }
 
         for dry_run_flag, fix_mode_flag in ((False, False), (True, True), (True, False)):
+            called_games.clear()
             v = PuzzleVerifier(fix_mode=fix_mode_flag, dry_run=dry_run_flag)
             v.all_players = [
                 {"Name": "Joe Cole", "player_id": 12345, "MarketValue": 20_000_000},
@@ -8613,6 +8624,23 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                     dry_run=dry_run_flag,
                     fix_mode=fix_mode_flag,
                 )
+            self.assertEqual(
+                set(called_games),
+                {"player_chain", "passport_fc", "anyone_but", "this_and_that"},
+                f"Expected _fake_pool_ai invoked for all 4 pool games, got {called_games}",
+            )
+            error_checks = [
+                c
+                for c in v.ai_checks
+                if isinstance(c, dict)
+                and isinstance(c.get("result"), dict)
+                and c["result"].get("status") == "error"
+            ]
+            self.assertEqual(
+                error_checks,
+                [],
+                f"Expected zero error statuses in v.ai_checks, got {error_checks}",
+            )
             expand_fixes = [f for f in v.fixes if f["action"] == "expand_pool"]
             self.assertEqual(
                 expand_fixes,
@@ -8623,6 +8651,436 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             m_pfc.assert_not_called()
             m_ab.assert_not_called()
             m_tat.assert_not_called()
+
+    def test_this_and_that_category_caps_in_audit_tier2_and_reviews(self):
+        """audit_this_and_that, build_tier2_tasks, execute_tier2_tasks, and apply_approved_review_to_csv enforce category-aware caps."""
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_review_to_csv,
+            build_tier2_tasks,
+            execute_tier2_tasks,
+        )
+
+        # 1) audit_this_and_that includes category in meta
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        sample_tat = {
+            "category": "club_club",
+            "statement_a": "Played for Barcelona",
+            "statement_b": "Played for Paris Saint-Germain",
+            "answer_names": ["Lionel Messi", "Neymar", "Kylian Mbappé", "Ronaldinho"],
+            "valid_player_ids": [28003, 68290, 342229, 3373],
+            "answer_details": [],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_this_and_that", return_value=(sample_tat, {})
+        ):
+            _q, _s, meta = v.audit_this_and_that(1)
+        self.assertEqual(meta.get("category"), "club_club")
+
+        # 2) build_tier2_tasks & execute_tier2_tasks respect category caps (10 for trophy_club/club_nation, 11 for club_club, 9 default)
+        nine_players = [f"Existing {i}" for i in range(1, 10)]
+        ten_players = [f"Existing {i}" for i in range(1, 11)]
+        eleven_players = [f"Existing {i}" for i in range(1, 12)]
+
+        # At 9 answers: club_league is skipped, trophy_club/club_nation/club_club are scheduled
+        for cat, should_schedule, expected_cap in (
+            ("club_league", False, 9),
+            ("trophy_club", True, 10),
+            ("club_nation", True, 10),
+            ("club_club", True, 11),
+        ):
+            tasks = build_tier2_tasks(
+                {
+                    "this_and_that": (
+                        1,
+                        "Q",
+                        "S",
+                        {
+                            "type": "this_and_that",
+                            "category": cat,
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "answers": list(nine_players),
+                        },
+                    )
+                }
+            )
+            if should_schedule:
+                self.assertEqual(len(tasks), 1, f"Expected task for {cat} at 9 answers")
+                self.assertEqual(tasks[0]["max_pool_size"], expected_cap)
+            else:
+                self.assertEqual(tasks, [], f"Expected skip for {cat} at 9 answers")
+
+        # At 10 answers: trophy_club & club_nation skipped, club_club still scheduled; at 11: club_club skipped
+        self.assertEqual(
+            build_tier2_tasks(
+                {
+                    "this_and_that": (
+                        1,
+                        "Q",
+                        "S",
+                        {
+                            "type": "this_and_that",
+                            "category": "trophy_club",
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "answers": list(ten_players),
+                        },
+                    )
+                }
+            ),
+            [],
+        )
+        self.assertEqual(
+            len(
+                build_tier2_tasks(
+                    {
+                        "this_and_that": (
+                            1,
+                            "Q",
+                            "S",
+                            {
+                                "type": "this_and_that",
+                                "category": "club_club",
+                                "statement_a": "A",
+                                "statement_b": "B",
+                                "answers": list(ten_players),
+                            },
+                        )
+                    }
+                )
+            ),
+            1,
+        )
+        self.assertEqual(
+            build_tier2_tasks(
+                {
+                    "this_and_that": (
+                        1,
+                        "Q",
+                        "S",
+                        {
+                            "type": "this_and_that",
+                            "category": "club_club",
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "answers": list(eleven_players),
+                        },
+                    )
+                }
+            ),
+            [],
+        )
+
+        # execute_tier2_tasks allows 2 additions (9 -> 11) for club_club, truncating 3rd candidate
+        v_exec = PuzzleVerifier(fix_mode=True, dry_run=False)
+        v_exec.all_players = [
+            {"Name": "Cand One", "player_id": 9001, "MarketValue": 10_000_000},
+            {"Name": "Cand Two", "player_id": 9002, "MarketValue": 10_000_000},
+            {"Name": "Cand Three", "player_id": 9003, "MarketValue": 10_000_000},
+        ]
+        captured_tat_updates = []
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_pool_with_ai",
+                return_value={
+                    "status": "success",
+                    "consensus": True,
+                    "confirmed_discrepancy": True,
+                    "missing_added": ["Cand One", "Cand Two", "Cand Three"],
+                    "suggested_corrections": [],
+                },
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.update_this_and_that_pools",
+                side_effect=lambda updates, **_kw: captured_tat_updates.extend(updates) or True,
+            ),
+        ):
+            execute_tier2_tasks(
+                v_exec,
+                {
+                    "this_and_that": (
+                        7,
+                        "Q",
+                        "S",
+                        {
+                            "type": "this_and_that",
+                            "category": "club_club",
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "answers": list(nine_players),
+                        },
+                    )
+                },
+                max_workers=1,
+                dry_run=False,
+                fix_mode=True,
+            )
+        self.assertEqual(captured_tat_updates, [(7, ["Cand One", "Cand Two"])])
+
+        # 3) apply_approved_review_to_csv allows 9 -> 10 for trophy_club/club_nation and 10 -> 11 for club_club, rejecting above cap
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), encoding="utf-8") as f:
+            all_players = json.load(f)
+        by_name = {p["Name"]: p for p in all_players if p.get("Name") and p.get("player_id")}
+        pool_12 = [
+            by_name[n]
+            for n in (
+                "Lionel Messi",
+                "Neymar",
+                "Kylian Mbappé",
+                "Zlatan Ibrahimović",
+                "Ronaldinho",
+                "Thierry Henry",
+                "Karim Benzema",
+                "Luka Modrić",
+                "Toni Kroos",
+                "Robert Lewandowski",
+                "Sergio Ramos",
+                "Andrés Iniesta",
+            )
+        ]
+
+        def _make_detail(p):
+            return {
+                "name": p["Name"],
+                "player_id": p["player_id"],
+                "nationality": p["Nationality"],
+                "position": p["Position"],
+                "market_value": p.get("MarketValue", 0),
+                "detail_a": "A",
+                "detail_b": "B",
+                "detail_a_es": "A_es",
+                "detail_b_es": "B_es",
+            }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+            fieldnames = [
+                "game_day",
+                "category",
+                "statement_a",
+                "statement_b",
+                "statement_a_es",
+                "statement_b_es",
+                "total_answers",
+                "answer_names",
+                "valid_player_ids",
+                "answer_details",
+            ]
+            with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fieldnames)
+                w.writeheader()
+                for day, cat, count in (
+                    (1, "trophy_club", 9),
+                    (2, "club_nation", 9),
+                    (3, "club_club", 10),
+                ):
+                    subset = pool_12[:count]
+                    w.writerow(
+                        {
+                            "game_day": str(day),
+                            "category": cat,
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "statement_a_es": "A_es",
+                            "statement_b_es": "B_es",
+                            "total_answers": str(count),
+                            "answer_names": json.dumps([p["Name"] for p in subset]),
+                            "valid_player_ids": json.dumps([p["player_id"] for p in subset]),
+                            "answer_details": json.dumps([_make_detail(p) for p in subset]),
+                        }
+                    )
+
+            def _fake_load(pnum):
+                with open(tmp_csv, encoding="utf-8") as f:
+                    for r in csv.DictReader(f):
+                        if int(r["game_day"]) == pnum:
+                            names = json.loads(r["answer_names"])
+                            return {
+                                "category": r["category"],
+                                "statement_a": r["statement_a"],
+                                "statement_b": r["statement_b"],
+                                "total_answers": len(names),
+                                "answer_names": names,
+                                "valid_player_ids": json.loads(r["valid_player_ids"]),
+                                "answer_details": json.loads(r["answer_details"]),
+                            }, {}
+                return None, None
+
+            patched_schemas = dict(GAME_CSV_SCHEMAS)
+            patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
+            patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
+            with (
+                patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+                patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=_fake_load),
+            ):
+                # trophy_club: 9 -> 10 succeeds, 10 -> 11 fails
+                ok_tc10, msg_tc10 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 1,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[9]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertTrue(ok_tc10, msg_tc10)
+                ok_tc11, msg_tc11 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 1,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[10]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertFalse(ok_tc11)
+                self.assertIn("maximum size (10)", msg_tc11)
+
+                # club_nation: 9 -> 10 succeeds, 10 -> 11 fails
+                ok_cn10, msg_cn10 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 2,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[9]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertTrue(ok_cn10, msg_cn10)
+                ok_cn11, msg_cn11 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 2,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[10]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertFalse(ok_cn11)
+                self.assertIn("maximum size (10)", msg_cn11)
+
+                # club_club: 10 -> 11 succeeds, 11 -> 12 fails
+                ok_cc11, msg_cc11 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 3,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[10]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertTrue(ok_cc11, msg_cc11)
+                ok_cc12, msg_cc12 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 3,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[11]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertFalse(ok_cc12)
+                self.assertIn("maximum size (11)", msg_cc12)
+
+    def test_main_emits_ai_outage_and_exits_nonzero_with_fail_on_ai_outage(self):
+        """verify_daily_puzzles.main() emits AI_OUTAGE (never PASS) on missing key or 100% AI errors/skips."""
+        import io
+        from contextlib import redirect_stdout
+        import scripts.verify_daily_puzzles as vdp
+
+        def _run_main(argv, gemini_key="", fake_ai_checks=None):
+            buf = io.StringIO()
+            exited_code = None
+
+            def _fake_tier2(verifier, _game_meta, **_kwargs):
+                for item in fake_ai_checks or []:
+                    verifier.ai_checks.append(item)
+
+            with (
+                patch.object(sys, "argv", ["verify_daily_puzzles.py"] + argv),
+                patch.object(vdp, "get_gemini_api_key", return_value=gemini_key),
+                patch.object(
+                    vdp.PuzzleVerifier,
+                    "run_deterministic_audit",
+                    return_value=("Q", "S", {"type": "top_transfers"}),
+                ),
+                patch.object(vdp.PuzzleVerifier, "save_fixes", return_value=0),
+                patch.object(vdp, "execute_tier2_tasks", side_effect=_fake_tier2),
+                redirect_stdout(buf),
+            ):
+                try:
+                    vdp.main()
+                except SystemExit as exc:
+                    exited_code = exc.code
+            return buf.getvalue(), exited_code
+
+        # Case 1: Missing GEMINI_API_KEY + --fail-on-ai-outage -> AI_OUTAGE + exit 1
+        out_missing, code_missing = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="",
+        )
+        self.assertIn("VERIFICATION SUMMARY: AI_OUTAGE", out_missing)
+        self.assertNotIn("VERIFICATION SUMMARY: PASS", out_missing)
+        self.assertEqual(code_missing, 1)
+
+        # Case 2: 100% of ai_checks return error/skipped + --fail-on-ai-outage -> AI_OUTAGE + exit 1
+        out_all_err, code_all_err = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=[
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}},
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "skipped"}},
+            ],
+        )
+        self.assertIn("VERIFICATION SUMMARY: AI_OUTAGE", out_all_err)
+        self.assertNotIn("VERIFICATION SUMMARY: PASS", out_all_err)
+        self.assertEqual(code_all_err, 1)
+
+        # Case 3: Partial transient AI error (1 error + 1 success) -> PASS + exit None (0)
+        out_partial, code_partial = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=[
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}},
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
+            ],
+        )
+        self.assertIn("VERIFICATION SUMMARY: PASS", out_partial)
+        self.assertIsNone(code_partial)
 
     def test_top_transfers_tied_cutoff_override_survives_and_protected_cutoff_rejects_cleanly(self):
         from fetch_daily import load_top_transfers

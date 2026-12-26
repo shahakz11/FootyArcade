@@ -72,6 +72,7 @@ jobs:
             tests/test_outreach_domain_checks.py \
             tests/test_outreach_prospector.py \
             tests/test_passport_fc_add_life.py \
+            tests/test_club_id_collision_guard.py \
             tests/test_passport_fc_disambiguation.py \
             tests/test_passport_fc_frontend.py \
             tests/test_passport_fc_pool_visibility.py \
