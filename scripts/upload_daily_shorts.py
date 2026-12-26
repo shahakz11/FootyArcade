@@ -536,8 +536,10 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
                 return f"WHO AM I? #{display_day}"
             steps = p_data.get("steps", [])
             if len(steps) >= 5:
-                s4 = steps[3]["teammate_name"].split()[-1]
-                s5 = steps[4]["teammate_name"].split()[-1]
+                from scripts.video_copy_i18n import extract_player_surname
+
+                s4 = extract_player_surname(steps[3]["teammate_name"])
+                s5 = extract_player_surname(steps[4]["teammate_name"])
                 return f"{s4} & {s5}"
             return "WHO AM I?"
         except Exception:
@@ -1216,7 +1218,11 @@ async def process_all_games(
                         game_id="this_and_that",
                         lang=norm_lang,
                     )
-                    custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
+                    from scripts.video_copy_i18n import format_this_and_that_youtube_title
+
+                    custom_yt_title = format_this_and_that_youtube_title(
+                        str(row["statement_a"]), str(row["statement_b"]), lang="en"
+                    )
                     custom_yt_desc = (
                         f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
                         f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"

@@ -39,7 +39,7 @@ from scripts.video_copy_i18n import (
     format_ugc_youtube_title,
     get_cta_display_url,
     get_ugc_country_flag,
-    is_ugc_country_entity,
+    normalize_player_chain_entities,
 )
 from scripts.render_helpers import (
     FFMPEG_EXE,
@@ -100,14 +100,13 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
 
         seed_player = custom_seed if custom_seed else random.choice(candidates)
 
-        entity_2 = clubs[1] if len(clubs) > 1 else clubs[0]
-        is_country = len(clubs) > 1 and is_ugc_country_entity(entity_2)
+        normalized = normalize_player_chain_entities(clubs)
         return {
             "mode": "player_chain",
-            "entity_1": clubs[0],
-            "entity_2": entity_2,
-            "is_country": is_country,
-            "flag": get_country_flag(entity_2) if is_country else "",
+            "entity_1": normalized["entity_1"],
+            "entity_2": normalized["entity_2"],
+            "is_country": normalized["is_country"],
+            "flag": normalized["flag"],
             "seed_player": seed_player,
             "pool_size": len(valid_players),
             "game_day": int(day),

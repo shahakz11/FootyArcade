@@ -161,6 +161,127 @@ def get_ugc_country_flag(country: str, *, strict: bool = False) -> str:
     return flag
 
 
+def normalize_player_chain_entities(
+    clubs: list[str] | tuple[str, ...],
+) -> dict[str, str | bool]:
+    """
+    Normalizes a Player Chain entity pair so that whenever one slot is a known
+    country and the other is a club, the club is returned as ``entity_1`` and
+    the country as ``entity_2`` with ``is_country=True`` and its Unicode flag.
+    """
+    cleaned = [str(c or "").strip() for c in (clubs or ())]
+    if not cleaned:
+        return {"entity_1": "", "entity_2": "", "is_country": False, "flag": ""}
+
+    raw_0 = cleaned[0]
+    if len(cleaned) == 1:
+        return {"entity_1": raw_0, "entity_2": raw_0, "is_country": False, "flag": ""}
+
+    raw_1 = cleaned[1]
+    is_c0 = is_ugc_country_entity(raw_0)
+    is_c1 = is_ugc_country_entity(raw_1)
+
+    if is_c0 and not is_c1:
+        return {
+            "entity_1": raw_1,
+            "entity_2": raw_0,
+            "is_country": True,
+            "flag": get_ugc_country_flag(raw_0),
+        }
+    if is_c1 and not is_c0:
+        return {
+            "entity_1": raw_0,
+            "entity_2": raw_1,
+            "is_country": True,
+            "flag": get_ugc_country_flag(raw_1),
+        }
+    return {"entity_1": raw_0, "entity_2": raw_1, "is_country": False, "flag": ""}
+
+
+def _lowercase_leading_verb(clause: str) -> str:
+    """Lowercases the leading verb of a trivia statement while preserving acronyms."""
+    text = str(clause or "").strip()
+    if not text:
+        return ""
+    first_word = text.split(None, 1)[0]
+    if len(first_word) > 1 and first_word.isupper():
+        return text
+    return text[0].lower() + text[1:]
+
+
+def format_this_and_that_youtube_title(
+    statement_a: str,
+    statement_b: str,
+    lang: str = "en",
+    *,
+    max_length: int = 100,
+) -> str:
+    """
+    Formats a bilingual YouTube Shorts title for This & That using natural
+    relative-clause grammar with lowercased leading verbs, falling back to a
+    concise interrogative template whenever the primary title exceeds
+    ``max_length`` (default: YouTube's 100-character limit).
+    """
+    norm_lang = normalize_lang(lang)
+    clause_a = _lowercase_leading_verb(statement_a)
+    clause_b = _lowercase_leading_verb(statement_b)
+
+    if norm_lang == "es":
+        primary = f"Nombra UN jugador que {clause_a} y {clause_b} ⚽️ #Shorts"
+        if len(primary) <= max_length:
+            return primary
+        return f"¿Quién {clause_a} y {clause_b}? ⚽️ #Shorts"
+
+    primary = f"Name ONE player who {clause_a} & {clause_b} ⚽️ #Shorts"
+    if len(primary) <= max_length:
+        return primary
+    return f"Who {clause_a} & {clause_b}? ⚽️ #Shorts"
+
+
+SURNAME_PARTICLES: frozenset[str] = frozenset(
+    {
+        "de",
+        "del",
+        "da",
+        "di",
+        "van",
+        "der",
+        "den",
+        "ter",
+        "ten",
+        "ben",
+        "le",
+        "la",
+        "el",
+        "mac",
+        "mc",
+        "st.",
+        "ait",
+        "al",
+        "dos",
+        "das",
+    }
+)
+
+
+def extract_player_surname(full_name: str) -> str:
+    """
+    Extracts a player's surname from a full name, walking backwards from the
+    final token to include contiguous compound-surname particles (e.g. 'de Gea',
+    'van Dijk', 'van de Beek', 'Van der Brempt') while never consuming the
+    first-name token at index 0.
+    """
+    tokens = str(full_name or "").strip().split()
+    if not tokens:
+        return ""
+    if len(tokens) == 1:
+        return tokens[0]
+    start_idx = len(tokens) - 1
+    while start_idx > 1 and tokens[start_idx - 1].lower() in SURNAME_PARTICLES:
+        start_idx -= 1
+    return " ".join(tokens[start_idx:])
+
+
 def format_ugc_nationality_prompt_lines(
     club: str,
     nationality: str,

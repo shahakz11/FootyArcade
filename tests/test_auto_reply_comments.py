@@ -1354,6 +1354,85 @@ class TestBilingualSpanishAutoReply(unittest.TestCase):
         unrelated_de = "Lo mejor de Atlético de Madrid y Real Madrid en la historia #Shorts"
         self.assertIsNone(extract_pool_from_caption(unrelated_de, pools))
 
+    def test_this_and_that_legacy_and_relative_clause_titles(self):
+        """Verifies both legacy and updated EN/ES This & That titles match their answer pool."""
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 10,
+                "statement_a": "Played for Liverpool",
+                "statement_b": "Represented Brazil internationally",
+                "statement_a_es": "Jugó en el Liverpool",
+                "statement_b_es": "Representó a Brasil a nivel internacional",
+                "players": ["Roberto Firmino", "Alisson", "Fabinho"],
+            }
+        ]
+        titles = [
+            # Legacy
+            "Name ONE player for Played for Liverpool & Represented Brazil internationally ⚽️ #Shorts",
+            "Nombra UN jugador de Jugó en el Liverpool y Representó a Brasil a nivel internacional ⚽️ #Shorts",
+            # New relative-clause primary
+            "Name ONE player who played for Liverpool & represented Brazil internationally ⚽️ #Shorts",
+            "Nombra UN jugador que jugó en el Liverpool y representó a Brasil a nivel internacional ⚽️ #Shorts",
+            # Concise fallback
+            "Who played for Liverpool & represented Brazil internationally? ⚽️ #Shorts",
+            "¿Quién jugó en el Liverpool y representó a Brasil a nivel internacional? ⚽️ #Shorts",
+        ]
+        for title in titles:
+            with self.subTest(title=title):
+                self.assertEqual(
+                    extract_pool_from_caption(title, pools),
+                    ["Roberto Firmino", "Alisson", "Fabinho"],
+                )
+
+    def test_nationality_formatted_player_chain_captions_and_titles_match_pool(self):
+        """Verifies normalized country-first Player Chain captions/titles match player_chain pools when no passport_fc pool matches."""
+        pools = [
+            {
+                "type": "passport_fc",
+                "entity_1": "Chelsea",
+                "entity_2": "France",
+                "players": ["N'Golo Kanté"],
+            },
+            {
+                "type": "player_chain",
+                "entity_1": "Brazil",
+                "entity_2": "Manchester City",
+                "players": ["Ederson", "Fernandinho", "Gabriel Jesus"],
+            },
+            {
+                "type": "player_chain",
+                "entity_1": "Shakhtar Donetsk",
+                "entity_2": "Brazil",
+                "players": ["Willian", "Douglas Costa"],
+            },
+        ]
+        cases = [
+            (
+                "🇧🇷 Name ONE Brazilian player to play for Manchester City that NO ONE ELSE in the comments will say.",
+                ["Ederson", "Fernandinho", "Gabriel Jesus"],
+            ),
+            (
+                "Name ONE Brazilian player for Manchester City (No one else will say) ⚽️ #Shorts",
+                ["Ederson", "Fernandinho", "Gabriel Jesus"],
+            ),
+            (
+                "🇧🇷 Nombra UN jugador de Brasil que jugó en Manchester City que NADIE MÁS dirá en los comentarios.",
+                ["Ederson", "Fernandinho", "Gabriel Jesus"],
+            ),
+            (
+                "Nombra UN jugador de Brasil en Manchester City (Nadie más lo dirá) ⚽️ #Shorts",
+                ["Ederson", "Fernandinho", "Gabriel Jesus"],
+            ),
+            (
+                "Name ONE Brazilian player for Shakhtar Donetsk (No one else will say) ⚽️ #Shorts",
+                ["Willian", "Douglas Costa"],
+            ),
+        ]
+        for caption, expected in cases:
+            with self.subTest(caption=caption):
+                self.assertEqual(extract_pool_from_caption(caption, pools), expected)
+
 
 class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
     """Tests for all 5 daily video mode pool loaders, Passport FC exact nationality
