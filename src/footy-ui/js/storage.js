@@ -2,6 +2,11 @@
 import { todayStr } from './core.js';
 import { runtimeState, getBootBit } from './state.js';
 import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
+import {
+  recordArcadeDailyPlay,
+  isYesterdayArchivePlay,
+  recordYesterdayRepair,
+} from './streak-core.js';
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
@@ -11,11 +16,11 @@ const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
 let storageScopeResolver = null;
 const cache = new Map();
 
-const runStreakHook = (fn) => {
+const runMilestoneHook = (fn) => {
   const st = runtimeState._st;
-  if (st?.h) return fn(st.h, st.m);
+  if (st?.m) return fn(st.m);
   st?.l?.().then(
-    () => st.h && fn(st.h, st.m),
+    () => st.m && fn(st.m),
     () => {}
   );
   return null;
@@ -475,7 +480,7 @@ export function FootyStorage(gameId, opts) {
 
     if (!archiveMode) {
       if (!isPersistentPack) {
-        arcadeStreakUpdate = runStreakHook((m) => m.p(recordDate));
+        arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
       }
       const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
       const isConsecutiveDay =
@@ -508,13 +513,17 @@ export function FootyStorage(gameId, opts) {
     };
     d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
     save(d);
+    if (
+      !isPersistentPack &&
+      archiveMode &&
+      isYesterdayArchivePlay(gameId, puzzleNum, today, extra)
+    ) {
+      arcadeStreakUpdate = recordYesterdayRepair(today);
+    }
     const result = withActiveStreak(d);
-    if (!isPersistentPack) {
-      const u = runStreakHook((h, m) =>
-        archiveMode ? h.y(gameId, puzzleNum, today, extra) && h.r(today) : m?.e?.(recordDate)
-      );
-      if (archiveMode) arcadeStreakUpdate = u;
-      else if (u?.length) result.newlyUnlockedMilestones = u;
+    if (!isPersistentPack && !archiveMode) {
+      const u = runMilestoneHook((m) => m.e?.(recordDate));
+      if (u?.length) result.newlyUnlockedMilestones = u;
     }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
     return result;
