@@ -3728,7 +3728,8 @@
         typeof opts.loadRenderer === 'function'
           ? await opts.loadRenderer()
           : await _loadMilestoneRenderer();
-      const shareUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const baseUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const shareUrl = `${baseUrl}?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=${encodeURIComponent(resolved.id)}`;
       const shareText = isEs
         ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
         : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
@@ -3742,7 +3743,11 @@
         downloadImpl: opts.downloadImpl,
       });
       if (result.method === 'web_share_image' || result.downloaded !== false) {
-        if (result.method !== 'cancelled') {
+        if (
+          result.method !== 'web_share_image' &&
+          result.method !== 'cancelled' &&
+          result.downloaded !== false
+        ) {
           toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
         }
         trackEvent('milestone_badge_share', {
