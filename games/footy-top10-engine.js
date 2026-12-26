@@ -1215,12 +1215,19 @@
           });
         },
         resetBoardForMatch: (newData, meta) => {
-          resetBoardState(
-            newData || initialSoloGameData,
-            meta?.puzzleNum ?? initialSoloPuzzleNum,
-            meta?.puzzleId ?? initialSoloPuzzleId,
-            meta?.livesPerPlayer ?? INITIAL_LIVES
-          );
+          const lives = meta?.livesPerPlayer ?? INITIAL_LIVES;
+          if (newData) {
+            resetBoardState(
+              newData,
+              meta?.puzzleNum ?? newData.puzzle_num ?? puzzleNum,
+              meta?.puzzleId ?? newData.puzzle_id ?? puzzleId,
+              lives
+            );
+          } else if (meta?.restoreInitial) {
+            resetBoardState(initialSoloGameData, initialSoloPuzzleNum, initialSoloPuzzleId, lives);
+          } else {
+            resetBoardState(activeGameData, puzzleNum, puzzleId, lives);
+          }
         },
         exitToSolo: () => {
           resetBoardState(
