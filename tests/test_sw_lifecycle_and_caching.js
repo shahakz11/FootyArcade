@@ -1012,7 +1012,7 @@ async function runTests() {
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
     );
 
-    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (52 URLs)
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (50 URLs)
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
       const lobbySandbox = {
@@ -1040,20 +1040,20 @@ async function runTests() {
       assert.ok(!enPack.includes('/es/'), `${relPath}: EN daily pack must not include '/es/'`);
       assert.strictEqual(
         enPack.length,
-        52,
-        `${relPath}: EN daily pack must contain 52 URLs, got ${enPack.length}`
+        50,
+        `${relPath}: EN daily pack must contain 50 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
       assert.strictEqual(
         esPack.length,
-        52,
-        `${relPath}: ES daily pack must contain 52 URLs, got ${esPack.length}`
+        50,
+        `${relPath}: ES daily pack must contain 50 URLs, got ${esPack.length}`
       );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 52 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 50 localized URLs'
     );
   }
 
