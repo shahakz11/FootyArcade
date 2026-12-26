@@ -964,9 +964,26 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     shell_i18n_text,
                     f"games/{shell_i18n_name} must omit glossary map {forbidden_glossary}",
                 )
-        for lobby_selector in (
+        for critical_strip_selector in (
             ".fa-daily-strip{",
-            ".fa-daily-strip-seg{",
+            ".fa-daily-strip-main{",
+        ):
+            self.assertIn(
+                critical_strip_selector,
+                min_css,
+                f"Above-the-fold strip selector {critical_strip_selector} missing from critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                critical_strip_selector,
+                deferred_min_css,
+                f"Strip selector {critical_strip_selector} must not duplicate into games/footy-ui-deferred.min.css",
+            )
+            self.assertNotIn(
+                critical_strip_selector,
+                lobby_deferred_min_css,
+                f"Strip selector {critical_strip_selector} must not duplicate into games/footy-lobby-deferred.min.css",
+            )
+        for lobby_selector in (
             ".fa-lobby-game-card{",
             ".fa-bit-status--won{",
         ):

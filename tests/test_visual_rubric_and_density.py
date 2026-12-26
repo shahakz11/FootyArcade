@@ -81,6 +81,51 @@ _DISMISS_HTP_JS = """() => {
     }
 }"""
 
+_INSTALL_CLS_OBSERVER_JS = """() => {
+    window.__faClsTotal = 0;
+    window.__faClsSources = [];
+    if (typeof PerformanceObserver === 'undefined') return;
+    try {
+        new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+                if (entry.hadRecentInput) continue;
+                window.__faClsTotal += entry.value;
+                const srcs = (entry.sources || [])
+                    .map((s) => {
+                        const n = s && s.node;
+                        if (!n || !n.tagName) return '';
+                        const tag = n.tagName.toLowerCase();
+                        return n.id ? `${tag}#${n.id}` : tag;
+                    })
+                    .filter(Boolean);
+                if (srcs.length) {
+                    window.__faClsSources.push({
+                        value: Math.round(entry.value * 10000) / 10000,
+                        sources: srcs.slice(0, 3),
+                    });
+                }
+            }
+        }).observe({ type: 'layout-shift', buffered: true });
+    } catch (_) {}
+}"""
+
+_READ_CLS_JS = """() => new Promise((resolve) => {
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            const total = Number(window.__faClsTotal || 0);
+            const entries = Array.isArray(window.__faClsSources) ? window.__faClsSources : [];
+            const topSources = entries
+                .slice()
+                .sort((a, b) => b.value - a.value)
+                .slice(0, 3);
+            resolve({
+                cls: Math.round(total * 10000) / 10000,
+                sources: topSources,
+            });
+        });
+    });
+})"""
+
 _MEASURE_MOBILE_JS = """(params) => {
     const { isLobby, foldHeight, minTouchPx } = params;
     const scrollWidth = document.documentElement.scrollWidth;
@@ -862,6 +907,32 @@ def evaluate_editorial_design(
     return failures
 
 
+def evaluate_cls_budget(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for any route exceeding the CLS budget on mobile or desktop."""
+    max_cls = float(baseline.get("cls", {}).get("max_cls", 0.10))
+    failures: list[str] = []
+    for route, metrics in routes_data.items():
+        for vp_label, key, src_key in (
+            ("390x844", "cls_mobile", "cls_mobile_sources"),
+            ("1280x800", "cls_desktop", "cls_desktop_sources"),
+        ):
+            val = float(metrics.get(key, 0.0))
+            if val >= max_cls:
+                top_sources = metrics.get(src_key, [])
+                src_desc = ", ".join(
+                    f"{'+'.join(item.get('sources', []))} ({item.get('value')})"
+                    for item in top_sources[:3]
+                )
+                suffix = f"; top shifts: {src_desc}" if src_desc else ""
+                failures.append(
+                    f"{route} [{vp_label}]: CLS={val:.4f} >= budget {max_cls:.2f}{suffix}"
+                )
+    return failures
+
+
 def _capture_route_screenshots(
     page: Page,
     route: str,
@@ -936,6 +1007,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
                     )
+                    ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                     page, guard = open_guarded_page(ctx)
 
                     for route in ALL_ROUTES:
@@ -943,6 +1015,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         page.set_viewport_size(MOBILE_VIEWPORT)
                         page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
                         page.wait_for_load_state("networkidle")
+                        mobile_cls = page.evaluate(_READ_CLS_JS)
                         page.evaluate(_DISMISS_HTP_JS)
 
                         mobile_metrics = page.evaluate(
@@ -987,6 +1060,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             "hitbox_overlaps_390": mobile_metrics["hitboxOverlaps"],
                             "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
                             "clipped_320_controls": narrow_metrics["clippedControls"],
+                            "cls_mobile": mobile_cls["cls"],
+                            "cls_mobile_sources": mobile_cls["sources"],
+                            "cls_desktop": 0.0,
+                            "cls_desktop_sources": [],
                         }
 
                     # Pass 3: Interactive overlays (#fa-settings-modal & Club Connect dropdown)
@@ -1039,6 +1116,33 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.assert_no_errors(f"overlay:club_connect_dropdown:{vp_label}")
                 finally:
                     ctx.close()
+
+                # Pass 4: Desktop (1280x800) CLS budget sweep across all 26 routes
+                desktop_ctx = browser.new_context(
+                    viewport=DESKTOP_VIEWPORT,
+                    service_workers="block",
+                    reduced_motion="reduce",
+                )
+                try:
+                    install_external_route_blocker(desktop_ctx)
+                    desktop_ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        "localStorage.setItem('footy_consent', 'accepted');"
+                    )
+                    desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
+                    desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
+                    for route in ALL_ROUTES:
+                        desktop_guard.clear()
+                        desktop_page.goto(
+                            f"{server.base_url}{route}", wait_until="domcontentloaded"
+                        )
+                        desktop_page.wait_for_load_state("networkidle")
+                        desktop_cls = desktop_page.evaluate(_READ_CLS_JS)
+                        routes_data[route]["cls_desktop"] = desktop_cls["cls"]
+                        routes_data[route]["cls_desktop_sources"] = desktop_cls["sources"]
+                        desktop_guard.assert_no_errors(f"desktop_cls:{route}")
+                finally:
+                    desktop_ctx.close()
 
                 # Pass 2: Dark-mode parity check on 5 representative routes
                 dark_ctx = browser.new_context(
@@ -1094,6 +1198,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "total_undersized_touch_targets": sum(
                     int(m["undersized_count"]) for m in routes_data.values()
                 ),
+                "max_cls_mobile": max(
+                    (float(m["cls_mobile"]) for m in routes_data.values()),
+                    default=0.0,
+                ),
+                "max_cls_desktop": max(
+                    (float(m["cls_desktop"]) for m in routes_data.values()),
+                    default=0.0,
+                ),
             },
         }
 
@@ -1134,6 +1246,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_editorial_design_tokens_and_typography(self) -> None:
         failures = evaluate_editorial_design(self.audit_report["editorial"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_cls_budget_all_26_routes(self) -> None:
+        failures = evaluate_cls_budget(self.audit_report["routes"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_visual_rubric_artifacts_and_ratchet_failure_guards(self) -> None:
@@ -1206,8 +1322,33 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         "viewportWidth": 320,
                     }
                 ],
+                "cls_mobile": 0.2412,
+                "cls_mobile_sources": [{"value": 0.2412, "sources": ["section#fa-lives-bar"]}],
+                "cls_desktop": 0.1534,
+                "cls_desktop_sources": [
+                    {"value": 0.1534, "sources": ["div#fa-daily-progress-strip"]}
+                ],
             }
         }
+        cls_failures = evaluate_cls_budget(synthetic_routes, self.baseline)
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg
+                and "390x844" in msg
+                and "0.2412" in msg
+                and "section#fa-lives-bar" in msg
+                for msg in cls_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg
+                and "1280x800" in msg
+                and "0.1534" in msg
+                and "div#fa-daily-progress-strip" in msg
+                for msg in cls_failures
+            )
+        )
         ov_failures = evaluate_horizontal_overflow(synthetic_routes, self.baseline)
         self.assertTrue(
             any(

@@ -52,20 +52,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=98"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=98"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-HUGWEGD2.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-NARMCHAI.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-R7XYZHYP.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=98" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=100"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=100"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-2FRWNAWK.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-6KCLPACW.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-XNEPRUQ3.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=98"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=100"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=98" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=100" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=98"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=100"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=98",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=bf8866f2a2bc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=100",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=bf8866f2a2bc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -348,7 +348,7 @@
 
 <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
 <section class="text-center space-y-1.5">
-<div class="fa-game-header-title flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
+<div class="fa-game-header-title flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 min-h-[76px] sm:min-h-[44px]">
 <h1 class="font-headline text-xl sm:text-3xl text-accent uppercase tracking-wider italic"><span>LA LIGA</span> <span class="fa-h1-mod">· Lin&#x27;em Up</span></h1>
 <div class="flex items-center gap-1.5">
 <a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play previous puzzle">
@@ -367,7 +367,7 @@ PUZZLE #1
 <p class="text-center text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Missing 11 Football &amp; Soccer Lineup Quiz</p>
 </section>
 
-<section id="fa-lives-bar" class="flex items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
+<section id="fa-lives-bar" class="flex items-start sm:items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg min-h-[136px] sm:min-h-0">
 <div class="flex items-center gap-2 sm:gap-3">
 <div class="flex items-center gap-1.5 text-error" data-fa-heart>
 <svg id="fa-heart-icon" class="w-5 h-5 sm:w-6 sm:h-6 text-error shrink-0 transition-transform" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -393,7 +393,7 @@ PUZZLE #1
 </div>
 </section>
 
-<section id="match-header-card" class="bg-surface-container border border-white/10 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl relative overflow-hidden">
+<section id="match-header-card" class="bg-surface-container border border-white/10 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl relative overflow-hidden min-h-[112px] sm:min-h-[136px]">
 <div class="absolute -right-6 -bottom-6 opacity-5 pointer-events-none">
 <span class="material-symbols-outlined text-[120px] sm:text-[160px]" aria-hidden="true">scoreboard</span>
 </div>
@@ -515,7 +515,7 @@ REAL MADRID
 </span>
 </div>
 
-<div id="home-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[380px] sm:min-h-[420px] flex flex-col justify-between relative shadow-inner">
+<div id="home-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[440px] sm:min-h-[480px] flex flex-col justify-between relative shadow-inner">
 </div>
 </div>
 
@@ -532,7 +532,7 @@ ATLÉTICO DE MADRID
 </span>
 </div>
 
-<div id="away-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[380px] sm:min-h-[420px] flex flex-col justify-between relative shadow-inner">
+<div id="away-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[440px] sm:min-h-[480px] flex flex-col justify-between relative shadow-inner">
 </div>
 </div>
 </section>
@@ -567,7 +567,7 @@ ATLÉTICO DE MADRID
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
                         Verified La Liga Historic Match Lineups (Transfermarkt)
                     </h3>
-                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                    <div class="overflow-x-auto fa-scroll-region rounded-xl border border-white/10 bg-black/20 px-3 py-2" tabindex="0" role="region" aria-labelledby="transfermarkt-records-heading">
                         <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
                             <thead class="border-b border-white/10">
                                 <tr>
@@ -660,7 +660,7 @@ ATLÉTICO DE MADRID
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Quick Facts · La Liga Lin&#x27;em Up
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
                     <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                         <tbody class="divide-y divide-white/5">
                             <tr>
@@ -1177,10 +1177,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=98"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=98"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=98"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=98"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=100"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=100"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=100"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=100"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Official starting lineups from UEFA, FIFA, and domestic league match records.";
@@ -1190,7 +1190,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=98"></script>
-<script defer src="../../../games/engines/linem_up.min.js?v=98"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=100"></script>
+<script defer src="../../../games/engines/linem_up.min.js?v=100"></script>
 </body>
 </html>
