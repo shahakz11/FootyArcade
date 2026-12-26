@@ -6878,6 +6878,57 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 f"Expected coverage window mismatch error, got: {errors}",
             )
 
+    def test_audit_master_entities_flags_missing_verified_ballon_dor_winners_on_full_catalog(self):
+        """audit_master_entities logs a Tier 1 ERROR when any verified Ballon d'Or QID is missing on a full catalog."""
+        from scripts.verify_daily_puzzles import VERIFIED_BALLON_DOR_WINNER_QIDS
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            with open(
+                os.path.join(PROJECT_ROOT, "data", "honours_registry.json"), encoding="utf-8"
+            ) as f:
+                live_hr = json.load(f)
+
+            # Drop one verified winner (Stanley Matthews, Q216140) from ballon_dor
+            omitted_qid = "Q216140"
+            for h_obj in live_hr.get("honours", []):
+                if h_obj.get("id") == "ballon_dor":
+                    h_obj["entries"] = [
+                        e for e in h_obj.get("entries", []) if e.get("wikidata_qid") != omitted_qid
+                    ]
+                    h_obj["players"] = [
+                        p for p in h_obj.get("players", []) if p != "Stanley Matthews"
+                    ]
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump(live_hr, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            # Populate >= 1000 players so the full-catalog completeness gate triggers
+            verifier.all_players = [
+                {
+                    "player_id": 1000000 + i,
+                    "Name": f"Synthetic Player {i}",
+                    "Nationality": "England",
+                    "Position": "Midfield",
+                    "MarketValue": 1000000,
+                }
+                for i in range(1000)
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier._career_db_entities_cache = ({}, {}, {})
+            verifier.audit_master_entities()
+
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    f"missing 1 of {len(VERIFIED_BALLON_DOR_WINNER_QIDS)}" in msg
+                    and omitted_qid in msg
+                    for msg in errors
+                ),
+                f"Expected missing Ballon d'Or winner completeness error for {omitted_qid}, got: {errors}",
+            )
+
     def test_audit_master_entities_fails_when_stats_summary_player_has_empty_senior_clubs(self):
         """audit_master_entities fails Tier 1 when a verified senior player in player_career_stats_summary.json has empty senior clubs."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -8679,7 +8730,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             _q, _s, meta = v.audit_this_and_that(1)
         self.assertEqual(meta.get("category"), "club_club")
 
-        # 2) build_tier2_tasks & execute_tier2_tasks respect category caps (10 for trophy_club/club_nation, 11 for club_club, 9 default)
+        # 2) build_tier2_tasks & execute_tier2_tasks respect category caps (11 for trophy_club/club_club, 10 for club_nation, 9 default)
         nine_players = [f"Existing {i}" for i in range(1, 10)]
         ten_players = [f"Existing {i}" for i in range(1, 11)]
         eleven_players = [f"Existing {i}" for i in range(1, 12)]
@@ -8687,7 +8738,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
         # At 9 answers: club_league is skipped, trophy_club/club_nation/club_club are scheduled
         for cat, should_schedule, expected_cap in (
             ("club_league", False, 9),
-            ("trophy_club", True, 10),
+            ("trophy_club", True, 11),
             ("club_nation", True, 10),
             ("club_club", True, 11),
         ):
@@ -8713,7 +8764,47 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             else:
                 self.assertEqual(tasks, [], f"Expected skip for {cat} at 9 answers")
 
-        # At 10 answers: trophy_club & club_nation skipped, club_club still scheduled; at 11: club_club skipped
+        # At 10 answers: club_nation skipped, trophy_club & club_club still scheduled; at 11: trophy_club & club_club skipped
+        self.assertEqual(
+            build_tier2_tasks(
+                {
+                    "this_and_that": (
+                        1,
+                        "Q",
+                        "S",
+                        {
+                            "type": "this_and_that",
+                            "category": "club_nation",
+                            "statement_a": "A",
+                            "statement_b": "B",
+                            "answers": list(ten_players),
+                        },
+                    )
+                }
+            ),
+            [],
+        )
+        self.assertEqual(
+            len(
+                build_tier2_tasks(
+                    {
+                        "this_and_that": (
+                            1,
+                            "Q",
+                            "S",
+                            {
+                                "type": "this_and_that",
+                                "category": "trophy_club",
+                                "statement_a": "A",
+                                "statement_b": "B",
+                                "answers": list(ten_players),
+                            },
+                        )
+                    }
+                )
+            ),
+            1,
+        )
         self.assertEqual(
             build_tier2_tasks(
                 {
@@ -8726,7 +8817,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                             "category": "trophy_club",
                             "statement_a": "A",
                             "statement_b": "B",
-                            "answers": list(ten_players),
+                            "answers": list(eleven_players),
                         },
                     )
                 }
@@ -8916,7 +9007,7 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
                 patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=_fake_load),
             ):
-                # trophy_club: 9 -> 10 succeeds, 10 -> 11 fails
+                # trophy_club: 9 -> 10 -> 11 succeeds, 11 -> 12 fails
                 ok_tc10, msg_tc10 = apply_approved_review_to_csv(
                     {
                         "gameId": "this_and_that",
@@ -8938,8 +9029,19 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                     },
                     recompile=False,
                 )
-                self.assertFalse(ok_tc11)
-                self.assertIn("maximum size (10)", msg_tc11)
+                self.assertTrue(ok_tc11, msg_tc11)
+                ok_tc12, msg_tc12 = apply_approved_review_to_csv(
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 1,
+                        "field": "answer_names",
+                        "current": "",
+                        "correct": pool_12[11]["Name"],
+                    },
+                    recompile=False,
+                )
+                self.assertFalse(ok_tc12)
+                self.assertIn("maximum size (11)", msg_tc12)
 
                 # club_nation: 9 -> 10 succeeds, 10 -> 11 fails
                 ok_cn10, msg_cn10 = apply_approved_review_to_csv(

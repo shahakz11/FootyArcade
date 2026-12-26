@@ -2966,6 +2966,24 @@ class PuzzleVerifier:
                                     "player",
                                     str(pname),
                                 )
+                        resolved_qids = {
+                            str(e.get("wikidata_qid") or "").strip()
+                            for e in entries
+                            if isinstance(e, dict) and str(e.get("wikidata_qid") or "").strip()
+                        }
+                        if len(self.all_players) >= 1000:
+                            missing_qids = sorted(VERIFIED_BALLON_DOR_WINNER_QIDS - resolved_qids)
+                            if missing_qids:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json (ballon_dor): missing {len(missing_qids)} "
+                                    f"of {len(VERIFIED_BALLON_DOR_WINNER_QIDS)} verified Ballon d'Or winners "
+                                    f"({', '.join(missing_qids)})",
+                                    "player",
+                                    "honours_registry.json",
+                                )
                     for entry in entries:
                         epid = entry.get("player_id")
                         method = entry.get("match_method", "")

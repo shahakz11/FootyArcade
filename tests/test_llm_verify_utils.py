@@ -772,7 +772,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertIs(max_answers_for_category, vdp_max_answers_for_category)
         self.assertIs(max_answers_for_category, standalone_max_answers_for_category)
 
-        self.assertEqual(max_answers_for_category("trophy_club"), 10)
+        self.assertEqual(max_answers_for_category("trophy_club"), 11)
         self.assertEqual(max_answers_for_category("club_nation"), 10)
         self.assertEqual(max_answers_for_category("club_club"), 11)
         self.assertEqual(max_answers_for_category("club_league"), 9)
@@ -828,14 +828,14 @@ class TestLlmVerifyUtils(unittest.TestCase):
         )
         self.assertTrue(updated)
         self.assertEqual(len(added_by_day[1]), 1)  # club_league: 8 -> 9
-        self.assertEqual(len(added_by_day[2]), 2)  # trophy_club: 8 -> 10
+        self.assertEqual(len(added_by_day[2]), 3)  # trophy_club: 8 -> 11
         self.assertEqual(len(added_by_day[3]), 2)  # club_nation: 8 -> 10
         self.assertEqual(len(added_by_day[4]), 3)  # club_club: 8 -> 11
 
         with open(tat_csv, encoding="utf-8") as f:
             by_day = {int(r["game_day"]): r for r in csv.DictReader(f)}
         self.assertEqual(by_day[1]["total_answers"], "9")
-        self.assertEqual(by_day[2]["total_answers"], "10")
+        self.assertEqual(by_day[2]["total_answers"], "11")
         self.assertEqual(by_day[3]["total_answers"], "10")
         self.assertEqual(by_day[4]["total_answers"], "11")
 
