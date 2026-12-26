@@ -33,7 +33,7 @@ def _synthetic_html_page(
     return (
         "<!DOCTYPE html><html><head>"
         f'<link rel="manifest" href="{manifest_href}"/>'
-        '<meta name="theme-color" content="#0e0e0e"/>'
+        '<meta name="theme-color" content="#f8fafc"/>'
         f'<link rel="apple-touch-icon" sizes="180x180" href="{icon_href}"/>'
         f"{head_extra}"
         f"</head><body>{body}</body></html>"
@@ -616,7 +616,7 @@ class TestStageHostingDist(unittest.TestCase):
                     (fake_root / fname).write_text(
                         "<!DOCTYPE html><html><head>"
                         '<link rel="manifest" href="manifest.json"/>'
-                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<meta name="theme-color" content="#f8fafc"/>'
                         '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
                         "</head><body>ok</body></html>",
                         encoding="utf-8",
@@ -642,7 +642,7 @@ class TestStageHostingDist(unittest.TestCase):
                     (d / "sample.html").write_text(
                         "<!DOCTYPE html><html><head>"
                         '<link rel="manifest" href="../manifest.json"/>'
-                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<meta name="theme-color" content="#f8fafc"/>'
                         '<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>'
                         "</head><body>ok</body></html>",
                         encoding="utf-8",
@@ -1444,7 +1444,7 @@ class TestStageHostingDist(unittest.TestCase):
                     (dist_dir / fname).write_text(
                         "<!DOCTYPE html><html><head>"
                         '<link rel="manifest" href="manifest.json"/>'
-                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<meta name="theme-color" content="#f8fafc"/>'
                         '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
                         "</head><body>ok</body></html>",
                         encoding="utf-8",
@@ -1455,7 +1455,7 @@ class TestStageHostingDist(unittest.TestCase):
             pwa_head = (
                 "<!DOCTYPE html><html><head>"
                 '<link rel="manifest" href="/manifest.json"/>'
-                '<meta name="theme-color" content="#0e0e0e"/>'
+                '<meta name="theme-color" content="#f8fafc"/>'
                 '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>'
                 "</head><body>"
             )

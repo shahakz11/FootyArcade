@@ -35,7 +35,8 @@ SPECIAL_LATIN_MAP = {
     "ß": "ss",
     "ẞ": "ss",
 }
-_SPECIAL_LATIN_TRANS = str.maketrans(SPECIAL_LATIN_MAP)
+SPECIAL_LATIN_TRANS = str.maketrans(SPECIAL_LATIN_MAP)
+_SPECIAL_LATIN_TRANS = SPECIAL_LATIN_TRANS
 
 
 def strip_invisible_chars(text):

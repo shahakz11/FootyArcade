@@ -399,7 +399,7 @@
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
     return n;
   }
@@ -1583,66 +1583,72 @@
    */
   // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
-    '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
-      'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
-      'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
-      'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
-      'apol limassol|apollon limassol;' +
+    '08 homburg|fc 08 homburg;1 fc koln|cologne|fc koln|koln;' +
+      '1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;ac milan|milan;' +
+      'acf fiorentina|fiorentina;aek athens|pae aek;afc ajax|ajax|ajax amsterdam;' +
+      'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
+      'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
+      'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
+      'alaves|deportivo alaves;anderlecht|rsc anderlecht;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-      'arsenal de sarandi|arsenal sarandi;arsenal|arsenal fc;' +
-      'as monaco|association sportive de monaco|monaco;as roma|associazione sportiva roma|roma;' +
-      'asteras tripolis|a g s asteras tripolis;aston villa;atalanta|atalanta bc;' +
-      'athletic bilbao|athletic|athletic club|bilbao;' +
-      'athletico pr|athletico paranaense|atletico paranaense|clube atletico paranaense;' +
+      'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
+      'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
+      'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
+      'athletico pr|athletico paranaense|atletico paranaense|atletico pr|clube atletico paranaense;' +
       'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
       'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
-      'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
+      'barcelona sc|barcelona guayaquil|barcelona sporting club|guayaquil|guayaquil city|ldu guayaquil;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
       'bayern munich|bayern|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
       'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
-      'birmingham|birmingham city;bologna|bologna fc 1909;' +
+      'benevento|benevento calcio;birmingham|birmingham city;bologna|bologna fc 1909;' +
       'borussia dortmund|b dortmund|bor dortmund|dortmund;' +
-      'borussia monchengladbach|borussia m gladbach|m gladbach;bournemouth|afc bournemouth;' +
+      'borussia monchengladbach|borussia m gladbach|m gladbach;' +
       'brighton and hove albion|brighton|brighton hove albion;' +
-      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
-      'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
-      'chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
+      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cagliari|cagliari calcio;' +
+      'cardiff city|cardiff;celta vigo|celta|celta de vigo|real celta de vigo s a d;' +
+      'cercle brugge;chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
       'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
-      'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
+      'coventry|coventry city;cruz azul|cd cruz azul;cska moscow|pfk cska moskva;' +
+      'darmstadt 98|darmstadt;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
       'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
       'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
+      'emirates|emirates club;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
-      'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-      'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
+      'eto gyor|eto fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
+      'feyenoord rotterdam|feyenoord;frosinone|frosinone calcio;' +
       'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-      'galatasaray|galatasaray sk;genoa|genoa cfc;gz r and f|guangzhou r and f;' +
-      'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;' +
-      'hannover 96|hannover;hertha berlin|hertha bsc;hull city|hull;' +
+      'galatasaray|galatasaray sk;glykon neron|ao glykon neron;gz r and f|guangzhou r and f;' +
+      'hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;hannover 96|hannover;' +
+      'heidenheim 1846|fussballclub heidenheim 1846;hertha berlin|hertha bsc;hull city|hull;' +
       'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
       'inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;lask|lask linz;' +
-      'leeds united|leeds;leicester city|leicester|leicester sa;lens|racing club de lens;' +
-      'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
-      'livorno|livorno 1915;lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;' +
-      'luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
-      'lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;' +
+      'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
+      'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
+      'leicester city|leicester|leicester sa;lens|racing club de lens;' +
+      'lille osc|lille|losc lille;liverpool montevideo;livorno|livorno 1915;' +
+      'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;lommel|lommel sk;' +
+      'los angeles|los angeles fc;luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
+      'lyon|lyon decines|ol|ol lyon|olymp lyon|olympique lyon|olympique lyonnais;' +
       'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
       'manchester city|man city;manchester united|man united|man utd;' +
       'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
-      'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
+      'molde|molde fk;neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
+      'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
-      'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
-      'paderborn 07|paderborn|sc paderborn;paris saint germain|paris sg|psg;' +
-      'pescara|delfino pescara 1936;peterborough|peterborough united;pisa|pisa sporting;' +
+      'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
+      'orlando|orlando city;paderborn 07|paderborn|sc paderborn;' +
+      'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
+      'peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-      'queens park rangers;' +
+      'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
       'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -1650,20 +1656,23 @@
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'recr huelva|recreativo de huelva|recreativo huelva;' +
       'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-      'royal charleroi sporting|charleroi;rsc anderlecht|anderlecht;sabah|sabah fk;' +
-      'salernitana|salernitana 1919;sampdoria|uc sampdoria;' +
-      'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
-      'sheffield united|sheff utd;shrewsbury|shrewsbury town;sl benfica|benfica;' +
-      'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
-      'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
-      'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
-      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;' +
+      'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
+      'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
+      'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
+      'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
+      'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
+      'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
+      'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
+      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'stade brestois 29|stade brestois;stade reims|stade de reims;' +
+      'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
+      'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
+      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
       'tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
-      'u catolica|universidad catolica;union sg|union saint gilloise;' +
-      'valencia|valencia cf|valencia s a d;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;' +
+      'u catolica|universidad catolica;u craiova|univ craiova;udinese|udinese calcio;' +
+      'union sg|union saint gilloise;valencia|valencia cf|valencia s a d;verona|hellas verona;' +
+      'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;vicenza|lr vicenza;' +
       'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
       'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
       'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
@@ -1679,7 +1688,7 @@
   const _stripClubAffixBase = (norm) =>
     norm
       .replace(
-        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv)\s+/,
+        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
         ''
       )
       .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$/, '')
@@ -12338,45 +12347,33 @@
   function _renderShareControlsHtml(snapshot, lang, surface, opts = {}) {
     const showInvite = opts.includeInvite !== false;
     const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
-    const shareRankAria = _t(
-      'lb_share_rank_aria',
-      'Share or copy your leaderboard rank',
-      'Compartir o copiar tu puesto en la clasificación',
-      null,
-      lang
-    );
     const waAria = _t(
       'lb_share_wa_aria',
-      'Share your rank on WhatsApp',
-      'Compartir tu puesto por WhatsApp',
+      'WhatsApp: Share your rank',
+      'WhatsApp: Compartir tu puesto',
       null,
       lang
     );
     const pngLabel = _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang);
-    const pngAria = _t(
+    const pngDesc = _t(
       'lb_share_png_aria',
-      'Download or share 1080x1080 rank PNG card',
-      'Descargar o compartir tarjeta PNG 1080x1080 de tu puesto',
+      'Download or share 1080x1080 rank image',
+      'Descargar o compartir imagen 1080x1080 de tu puesto',
       null,
       lang
     );
+    const pngDescId = `fa-lb-png-desc-${escapeStatsHtml(surface)}`;
     const inviteLabel = _t('lb_invite_friends', 'Invite Friends', 'Invitar Amigos', null, lang);
-    const inviteAria = _t(
-      'lb_invite_friends_aria',
-      'Copy or share Playmaker invite link for friends',
-      'Copiar o compartir enlace de invitación a Playmaker',
-      null,
-      lang
-    );
 
     const rankBtns = snapshot?.me
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(shareRankAria)}">${escapeStatsHtml(shareRankLabel)}</button>` +
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(shareRankLabel)}</button>` +
         `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--wa" data-lb-action="share-wa" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(waAria)}">WhatsApp</button>` +
-        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(pngAria)}">${escapeStatsHtml(pngLabel)}</button>`
+        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-describedby="${pngDescId}">${escapeStatsHtml(pngLabel)}</button>` +
+        `<span id="${pngDescId}" class="fa-sr-only">${escapeStatsHtml(pngDesc)}</span>`
       : '';
 
     const inviteBtn = showInvite
-      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}">${escapeStatsHtml(inviteLabel)}</button>`
       : '';
 
     if (!rankBtns && !inviteBtn) return '';
@@ -17615,6 +17612,10 @@
     const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
     const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
     const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+    const importFileAriaLbl = _tKey(
+      'backup_import_file_aria',
+      isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
+    );
     const pastePlaceholder = _tKey(
       'backup_paste_placeholder',
       isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
@@ -17687,7 +17688,7 @@
       `<div class="fa-reminder-actions fa-backup-restore-actions">` +
       `<button type="button" id="fa-backup-restore-btn" class="fa-reminder-btn fa-reminder-btn--primary"><span>${esc(restoreBtnLbl)}</span></button>` +
       `<button type="button" id="fa-backup-import-file-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_UPLOAD, 15, 'shrink-0')}<span>${esc(importFileLbl)}</span></button>` +
-      `<input type="file" id="fa-backup-file-input" class="fa-sr-only" accept=".json,application/json" />` +
+      `<input type="file" id="fa-backup-file-input" hidden tabindex="-1" aria-hidden="true" aria-label="${esc(importFileAriaLbl)}" accept=".json,application/json" />` +
       `</div>` +
       `<p id="fa-backup-status" class="fa-backup-status hidden" role="status" aria-live="polite"></p>` +
       `</div></div></div>`;

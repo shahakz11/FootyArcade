@@ -116,7 +116,7 @@
     "clash_name": "Bayern Munich vs VfB Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Bayern Munich",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#BayernMunich",
       "#VfBStuttgart",
@@ -256,7 +256,7 @@
     "clash_name": "Roma vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Roma",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Roma",
       "#AtalantaBC",
@@ -299,7 +299,7 @@
     "clash_name": "Milan vs Juventus",
     "competition": "Serie A",
     "home_club": "Juventus",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#MilanJuve",
       "#SerieA",
@@ -433,7 +433,7 @@
     "clash_name": "Lazio vs Milan",
     "competition": "Serie A",
     "home_club": "Lazio",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#Lazio",
       "#Milan",
@@ -489,7 +489,7 @@
     "date": "2026-09-16",
     "clash_name": "Milan vs Benfica",
     "competition": "Europa League",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Benfica",
     "hashtags": [
       "#UEL",
@@ -504,7 +504,7 @@
     "date": "2026-09-19",
     "clash_name": "VfB Stuttgart vs Borussia Dortmund",
     "competition": "Bundesliga",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Borussia Dortmund",
     "hashtags": [
       "#VfBStuttgart",
@@ -591,7 +591,7 @@
     "clash_name": "Bayer Leverkusen vs Leipzig",
     "competition": "Bundesliga",
     "home_club": "Bayer Leverkusen",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#BayerLeverkusen",
       "#Leipzig",
@@ -633,7 +633,7 @@
     "clash_name": "Juventus vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Juventus",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Juventus",
       "#AtalantaBC",
@@ -646,7 +646,7 @@
     "date": "2026-10-10",
     "clash_name": "Leipzig vs Eintracht Frankfurt",
     "competition": "Bundesliga",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "Eintracht Frankfurt",
     "hashtags": [
       "#Leipzig",
@@ -734,7 +734,7 @@
     "date": "2026-10-13",
     "clash_name": "Leipzig vs PSV Eindhoven",
     "competition": "Champions League",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "PSV Eindhoven",
     "hashtags": [
       "#UCL",
@@ -810,7 +810,7 @@
     "clash_name": "Bayern Munich vs Leipzig",
     "competition": "Bundesliga",
     "home_club": "Bayern Munich",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#BayernMunich",
       "#Leipzig",
@@ -893,8 +893,8 @@
     "date": "2026-10-18",
     "clash_name": "Milan vs Atalanta BC",
     "competition": "Serie A",
-    "home_club": "Milan",
-    "away_club": "Atalanta BC",
+    "home_club": "AC Milan",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Milan",
       "#AtalantaBC",
@@ -952,7 +952,7 @@
     "date": "2026-10-20",
     "clash_name": "VfB Stuttgart vs Atletico Madrid",
     "competition": "Champions League",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Atletico Madrid",
     "hashtags": [
       "#UCL",
@@ -998,7 +998,7 @@
     "clash_name": "Real Madrid vs Leipzig",
     "competition": "Champions League",
     "home_club": "Real Madrid",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -1013,7 +1013,7 @@
     "clash_name": "Ajax vs Atalanta BC",
     "competition": "Conference League",
     "home_club": "Ajax",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#UECL",
       "#ConferenceLeague",
@@ -1157,7 +1157,7 @@
     "clash_name": "Fiorentina vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Fiorentina",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Fiorentina",
       "#AtalantaBC",
@@ -1186,7 +1186,7 @@
     "date": "2026-10-31",
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Inter",
     "hashtags": [
       "#InterMilan",
@@ -1203,7 +1203,7 @@
     "clash_name": "Bayer Leverkusen vs VfB Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Bayer Leverkusen",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#BayerLeverkusen",
       "#VfBStuttgart",
@@ -1366,7 +1366,7 @@
     "date": "2026-11-04",
     "clash_name": "Leipzig vs Manchester City",
     "competition": "Champions League",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "Manchester City",
     "hashtags": [
       "#UCL",
@@ -1600,7 +1600,7 @@
     "date": "2026-11-22",
     "clash_name": "Atalanta BC vs Inter",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Inter",
     "hashtags": [
       "#AtalantaBC",
@@ -1675,7 +1675,7 @@
     "clash_name": "Inter vs VfB Stuttgart",
     "competition": "Champions League",
     "home_club": "Inter",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -1734,7 +1734,7 @@
     "date": "2026-11-28",
     "clash_name": "VfB Stuttgart vs Eintracht Frankfurt",
     "competition": "Bundesliga",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Eintracht Frankfurt",
     "hashtags": [
       "#VfBStuttgart",
@@ -1921,7 +1921,7 @@
     "clash_name": "Lazio vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Lazio",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Lazio",
       "#AtalantaBC",
@@ -1965,7 +1965,7 @@
     "clash_name": "Manchester United vs Leipzig",
     "competition": "Champions League",
     "home_club": "Manchester United",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -2054,7 +2054,7 @@
     "date": "2026-12-09",
     "clash_name": "VfB Stuttgart vs Lille",
     "competition": "Champions League",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Lille",
     "hashtags": [
       "#UCL",
@@ -2128,7 +2128,7 @@
     "clash_name": "Napoli vs Milan",
     "competition": "Serie A",
     "home_club": "Napoli",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#Napoli",
       "#Milan",
@@ -2155,7 +2155,7 @@
     "date": "2026-12-19",
     "clash_name": "Leipzig vs Borussia Dortmund",
     "competition": "Bundesliga",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "Borussia Dortmund",
     "hashtags": [
       "#Leipzig",
@@ -2227,7 +2227,7 @@
     "date": "2026-12-20",
     "clash_name": "Atalanta BC vs Napoli",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Napoli",
     "hashtags": [
       "#AtalantaBC",
@@ -2354,7 +2354,7 @@
     "date": "2027-01-05",
     "clash_name": "Milan vs Fiorentina",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Fiorentina",
     "hashtags": [
       "#Milan",
@@ -2397,7 +2397,7 @@
     "clash_name": "Roma vs Milan",
     "competition": "Serie A",
     "home_club": "Roma",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#Roma",
       "#Milan",
@@ -2440,8 +2440,8 @@
     "date": "2027-01-12",
     "clash_name": "Leipzig vs VfB Stuttgart",
     "competition": "Bundesliga",
-    "home_club": "Leipzig",
-    "away_club": "VfB Stuttgart",
+    "home_club": "RB Leipzig",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#Leipzig",
       "#VfBStuttgart",
@@ -2482,7 +2482,7 @@
     "date": "2027-01-15",
     "clash_name": "Atalanta BC vs Roma",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Roma",
     "hashtags": [
       "#AtalantaBC",
@@ -2627,7 +2627,7 @@
     "date": "2027-01-23",
     "clash_name": "VfB Stuttgart vs Bayern Munich",
     "competition": "Bundesliga",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Bayern Munich",
     "hashtags": [
       "#VfBStuttgart",
@@ -2714,7 +2714,7 @@
     "clash_name": "Feyenoord vs Leipzig",
     "competition": "Champions League",
     "home_club": "Feyenoord",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -2744,7 +2744,7 @@
     "clash_name": "PSV Eindhoven vs VfB Stuttgart",
     "competition": "Champions League",
     "home_club": "PSV Eindhoven",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -2889,7 +2889,7 @@
     "date": "2027-01-31",
     "clash_name": "Atalanta BC vs Fiorentina",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Fiorentina",
     "hashtags": [
       "#AtalantaBC",
@@ -2903,7 +2903,7 @@
     "date": "2027-01-31",
     "clash_name": "Milan vs Juventus",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Juventus",
     "hashtags": [
       "#MilanJuve",
@@ -2993,7 +2993,7 @@
     "date": "2027-02-07",
     "clash_name": "Atalanta BC vs Lazio",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Lazio",
     "hashtags": [
       "#AtalantaBC",
@@ -3037,7 +3037,7 @@
     "clash_name": "Borussia Dortmund vs VfB Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Borussia Dortmund",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#BorussiaDortmund",
       "#VfBStuttgart",
@@ -3050,7 +3050,7 @@
     "date": "2027-02-13",
     "clash_name": "Leipzig vs Bayer Leverkusen",
     "competition": "Bundesliga",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "Bayer Leverkusen",
     "hashtags": [
       "#Leipzig",
@@ -3065,7 +3065,7 @@
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
     "home_club": "Inter",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#InterMilan",
       "#DerbyMilano",
@@ -3137,7 +3137,7 @@
     "clash_name": "Eintracht Frankfurt vs Leipzig",
     "competition": "Bundesliga",
     "home_club": "Eintracht Frankfurt",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#EintrachtFrankfurt",
       "#Leipzig",
@@ -3221,7 +3221,7 @@
     "date": "2027-02-27",
     "clash_name": "Leipzig vs Bayern Munich",
     "competition": "Bundesliga",
-    "home_club": "Leipzig",
+    "home_club": "RB Leipzig",
     "away_club": "Bayern Munich",
     "hashtags": [
       "#Leipzig",
@@ -3322,7 +3322,7 @@
     "clash_name": "Inter vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Inter",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Inter",
       "#AtalantaBC",
@@ -3379,7 +3379,7 @@
     "date": "2027-03-06",
     "clash_name": "VfB Stuttgart vs Bayer Leverkusen",
     "competition": "Bundesliga",
-    "home_club": "VfB Stuttgart",
+    "home_club": "Stuttgart",
     "away_club": "Bayer Leverkusen",
     "hashtags": [
       "#VfBStuttgart",
@@ -3563,8 +3563,8 @@
     "date": "2027-03-21",
     "clash_name": "Atalanta BC vs Milan",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
-    "away_club": "Milan",
+    "home_club": "Atalanta",
+    "away_club": "AC Milan",
     "hashtags": [
       "#AtalantaBC",
       "#Milan",
@@ -3622,7 +3622,7 @@
     "clash_name": "Eintracht Frankfurt vs VfB Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Eintracht Frankfurt",
-    "away_club": "VfB Stuttgart",
+    "away_club": "Stuttgart",
     "hashtags": [
       "#EintrachtFrankfurt",
       "#VfBStuttgart",
@@ -3707,7 +3707,7 @@
     "clash_name": "Fiorentina vs Milan",
     "competition": "Serie A",
     "home_club": "Fiorentina",
-    "away_club": "Milan",
+    "away_club": "AC Milan",
     "hashtags": [
       "#Fiorentina",
       "#Milan",
@@ -3819,7 +3819,7 @@
     "date": "2027-04-18",
     "clash_name": "Milan vs Napoli",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Napoli",
     "hashtags": [
       "#Milan",
@@ -3848,7 +3848,7 @@
     "clash_name": "Borussia Dortmund vs Leipzig",
     "competition": "Bundesliga",
     "home_club": "Borussia Dortmund",
-    "away_club": "Leipzig",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#BorussiaDortmund",
       "#Leipzig",
@@ -3978,7 +3978,7 @@
     "date": "2027-05-02",
     "clash_name": "Atalanta BC vs Juventus",
     "competition": "Serie A",
-    "home_club": "Atalanta BC",
+    "home_club": "Atalanta",
     "away_club": "Juventus",
     "hashtags": [
       "#AtalantaBC",
@@ -3992,7 +3992,7 @@
     "date": "2027-05-02",
     "clash_name": "Milan vs Lazio",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Lazio",
     "hashtags": [
       "#Milan",
@@ -4121,8 +4121,8 @@
     "date": "2027-05-15",
     "clash_name": "VfB Stuttgart vs Leipzig",
     "competition": "Bundesliga",
-    "home_club": "VfB Stuttgart",
-    "away_club": "Leipzig",
+    "home_club": "Stuttgart",
+    "away_club": "RB Leipzig",
     "hashtags": [
       "#VfBStuttgart",
       "#Leipzig",
@@ -4193,7 +4193,7 @@
     "date": "2027-05-16",
     "clash_name": "Milan vs Roma",
     "competition": "Serie A",
-    "home_club": "Milan",
+    "home_club": "AC Milan",
     "away_club": "Roma",
     "hashtags": [
       "#Milan",
@@ -4335,7 +4335,7 @@
     "clash_name": "Napoli vs Atalanta BC",
     "competition": "Serie A",
     "home_club": "Napoli",
-    "away_club": "Atalanta BC",
+    "away_club": "Atalanta",
     "hashtags": [
       "#Napoli",
       "#AtalantaBC",
