@@ -57,7 +57,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=95a88648161f",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1511cef5d682",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 0,240,255; --fa-accent-glow: rgba(0,240,255,0.2); }
@@ -143,7 +143,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-top_transfers-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -209,7 +209,7 @@
           "name": "¿Cuántos clubes alemanes participan en Top Fichajes de la Bundesliga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Esta colección alemana ofrece 15 clubes —entre ellos Bayern Munich, Leipzig, Wolfsburg y Borussia Mönchengladbach— con 10 fichajes definitivos verificados por club."
+            "text": "Esta colección alemana ofrece 15 clubes —entre ellos Bayern Munich, RB Leipzig, Wolfsburg y Borussia Mönchengladbach— con 10 fichajes definitivos verificados por club."
           }
         },
         {
@@ -217,7 +217,7 @@
           "name": "¿Cuál es la compra más cara en el archivo de la Bundesliga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Harry Kane lidera Alemania con €95M para Bayern Munich (2023), seguido por récords de club como Xavi Simons (€50M, Leipzig)."
+            "text": "Harry Kane lidera Alemania con €95M para Bayern Munich (2023), seguido por récords de club como Xavi Simons (€50M, RB Leipzig)."
           }
         },
         {
@@ -419,7 +419,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">2023</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Leipzig</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">RB Leipzig</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Xavi Simons</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€50M</td>
@@ -428,7 +428,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wolfsburg</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Julian Draxler</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">FC Schalke 04</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Schalke</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€43M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2015</td>
                             </tr>
@@ -442,7 +442,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Borussia Dortmund</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ousmane Dembélé</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Stade Rennais</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rennes</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€35M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2016</td>
                             </tr>
@@ -454,14 +454,14 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">2024</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">VfB Stuttgart</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stuttgart</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Deniz Undav</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brighton</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€26.7M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2024</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">FC Schalke 04</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Schalke</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Breel Embolo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Basel</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€26.5M</td>
@@ -490,7 +490,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         Marcas Verificadas de Fichajes en Alemania
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Fichajes cumbre en Alemania: Harry Kane (€95M, Bayern Munich, 2023) y Xavi Simons (€50M, Leipzig, 2025) lideran los techos de inversión.</li>
+                        <li class="leading-relaxed">Fichajes cumbre en Alemania: Harry Kane (€95M, Bayern Munich, 2023) y Xavi Simons (€50M, RB Leipzig, 2025) lideran los techos de inversión.</li>
                         <li class="leading-relaxed">Referencias adicionales de la Bundesliga: Julian Draxler (€43M, Wolfsburg, 2015) y Jarell Quansah (€35M, Bayer Leverkusen, 2025) completan el grupo líder.</li>
                         <li class="leading-relaxed">Exigencia #10 germana: en Bayern Munich, la décima plaza (Corentin Tolisso, 2017) exige €41.5M.</li>
                         <li class="leading-relaxed">Clubes de origen más repetidos en Bundesliga: Salzburg aporta 8 fichajes junto a Hoffenheim (6).</li>
@@ -577,14 +577,14 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <span>¿Cuántos clubes alemanes participan en Top Fichajes de la Bundesliga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Esta colección alemana ofrece 15 clubes —entre ellos Bayern Munich, Leipzig, Wolfsburg y Borussia Mönchengladbach— con 10 fichajes definitivos verificados por club.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Esta colección alemana ofrece 15 clubes —entre ellos Bayern Munich, RB Leipzig, Wolfsburg y Borussia Mönchengladbach— con 10 fichajes definitivos verificados por club.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Cuál es la compra más cara en el archivo de la Bundesliga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Harry Kane lidera Alemania con €95M para Bayern Munich (2023), seguido por récords de club como Xavi Simons (€50M, Leipzig).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Harry Kane lidera Alemania con €95M para Bayern Munich (2023), seguido por récords de club como Xavi Simons (€50M, RB Leipzig).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -818,9 +818,13 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
-<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 40 Clubes</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/premios/balon-de-oro/" class="hover:underline hover:text-accent transition-colors">Balón de Oro</a>
 <span aria-hidden="true">·</span>
 <a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
 <span aria-hidden="true">·</span>
@@ -977,7 +981,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

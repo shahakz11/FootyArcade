@@ -57,7 +57,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=faca35bd7966",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1cdd5f1d1847",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 232,121,249; --fa-accent-glow: rgba(232,121,249,0.25); }
@@ -170,9 +170,9 @@
 
         /* Answer reveal on win/loss */
         .answer-revealed {
-            background: linear-gradient(135deg, #0a2010 0%, #0e2a18 50%, #0a2010 100%) !important;
-            border-color: rgba(57,255,20,0.4) !important;
-            box-shadow: 0 0 20px rgba(57,255,20,0.12) !important;
+            background: linear-gradient(135deg, #0f2922 0%, #13382e 50%, #0f2922 100%) !important;
+            border-color: rgba(16,185,129,0.45) !important;
+            box-shadow: 0 0 20px rgba(16,185,129,0.14) !important;
         }
         .answer-missed {
             background: linear-gradient(135deg, #200a0a 0%, #2a1010 50%, #200a0a 100%) !important;
@@ -297,7 +297,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-club_connect-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -558,7 +558,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">2002–2020</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Milan</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ardon Jashari (€36M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Mattia Caldara (€37.7M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2001–2025</td>
@@ -570,7 +570,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">1999–2025</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Atalanta BC</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Atalanta</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Luis Muriel (€21.2M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Charles De Ketelaere (€23.7M)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2019–2026</td>
@@ -609,9 +609,9 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Widest Clue #1-to-#5 jump in Serie A: Juventus climbs from Pavel Nedved (€45M) to Teun Koopmeiners (€58.4M).</li>
-                        <li class="leading-relaxed">Priciest Clue #5 anchor in Serie A: Teun Koopmeiners moved from Atalanta BC to Juventus in 2024 for €58.4M.</li>
+                        <li class="leading-relaxed">Priciest Clue #5 anchor in Serie A: Teun Koopmeiners moved from Atalanta to Juventus in 2024 for €58.4M.</li>
                         <li class="leading-relaxed">Longest calendar spread on one Serie A board: Roma connects signings across 26 years (1999–2025).</li>
-                        <li class="leading-relaxed">Sharpest opening clue in Serie A: Marco Amelia (€6M, 2008) kicks off US Palermo&#x27;s five-player chain.</li>
+                        <li class="leading-relaxed">Sharpest opening clue in Serie A: Marco Amelia (€6M, 2008) kicks off Palermo&#x27;s five-player chain.</li>
                         <li class="leading-relaxed">Recurring selling clubs in Serie A: Juventus (10) and Genoa (5) appear most across 90 verified clues covering 18 clubs.</li>
                     </ul>
                 </div>
@@ -933,9 +933,13 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <div class="fa-footer-links mt-2">
 <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
 <span aria-hidden="true">·</span>
-<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 16 Clubs</a>
+<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 40 Clubs</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/" class="hover:underline hover:text-accent transition-colors">All 16 Nations</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/awards/ballon-dor/" class="hover:underline hover:text-accent transition-colors">Ballon d'Or Winners</a>
 <span aria-hidden="true">·</span>
 <a href="/play/pass-and-play/" class="hover:underline hover:text-accent transition-colors">Pass &amp; Play (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1095,7 +1099,7 @@ GOT IT
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

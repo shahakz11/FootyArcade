@@ -61,7 +61,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=fe5f3cf8c8f0",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=4e859b063442",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -166,7 +166,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-this_and_that-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -232,7 +232,7 @@
           "name": "¿Cuántos tableros reúne Esto y Aquello de la Bundesliga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "La edición alemana dispone de 62 retos verificados —desde Jugó en el Bayern Munich × Jugó en el RB Leipzig (4 respuestas) hasta Jugó en el Bayer Leverkusen × Jugó en el Monaco (5 respuestas)— respaldados por Transfermarkt."
+            "text": "La edición alemana dispone de 62 retos verificados —desde Jugó en el Bayern Munich × Jugó en el RB Leipzig (4 respuestas) hasta Jugó en el Manchester United × Jugó en el Bayern Munich (7 respuestas)— respaldados por Transfermarkt."
           }
         },
         {
@@ -479,9 +479,9 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el RB Leipzig</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el VfB Stuttgart</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Kimmich, Timo Werner, Rani Khedira, Fabian Bredlow</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Stuttgart</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Kimmich, Timo Werner, Rani Khedira, Fabian Bredlow, Nico Frommer, Timo Rost</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Chelsea</td>
@@ -534,8 +534,8 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Kai Havertz, Granit Xhaka, Piero Hincapié, Bernd Leno</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kai Havertz, Granit Xhaka, Piero Hincapié, Bernd Leno, Michal Papadopulos</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ganó el Balón de Oro</td>
@@ -598,7 +598,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">Ousmane Dembélé, Robert Lewandowski, İlkay Gündoğan, Pierre-Emerick Aubameyang, Paco Alcácer, Kevin-Prince Boateng, Marc Bartra</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Tottenham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayern Munich</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Harry Kane, Jürgen Klinsmann, João Palhinha, Mathys Tel, Pierre-Emile Højbjerg, Ivan Perišić, Eric Dier</td>
@@ -618,26 +618,20 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Juventus</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Arturo Vidal, Emerson, Lúcio, Arkadiusz Milik, Emre Can, Athirson, Robert Kovac</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Real Madrid</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Eintracht Frankfurt</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Arturo Vidal, Lúcio, Emerson, Emre Can, Arkadiusz Milik</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ganó la UEFA Champions League</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Kai Havertz, Lúcio, Zé Roberto, Toni Kroos, Daniel Carvajal, Sami Hyypiä, Callum Hudson-Odoi, Lucas Vázquez, Tom Starke</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Brasil a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Emerson, Lúcio, Zé Roberto, Cris, Wendell, Paulinho, Renato Augusto, Arthur, André Ramalho</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Luka Jović, Jesús Vallejo, Omar Mascarell, Joselu, Lucas Torró</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ganó la Copa del Mundo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lúcio, Toni Kroos, Exequiel Palacios, Alejandro Grimaldo, André Schürrle, Borja Iglesias, Christoph Kramer</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lúcio, Toni Kroos, Alejandro Grimaldo, Exequiel Palacios, André Schürrle, Borja Iglesias, Christoph Kramer, Roque Júnior</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayern Munich</td>
@@ -648,8 +642,8 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Florian Wirtz, Sami Hyypiä, Jeremie Frimpong, Jarell Quansah, Emre Can</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Florian Wirtz, Sami Hyypiä, Jeremie Frimpong, Jarell Quansah, Emre Can, Andriy Voronin, Samed Yesil</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Liverpool</td>
@@ -696,8 +690,8 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Eintracht Frankfurt</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Francia a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Hugo Ekitiké, Randal Kolo Muani, Arnaud Kalimuendo, Jean-Mattéo Bahoya, Niels Nkounkou, Smail Morabit, David Ulm</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hugo Ekitiké, Randal Kolo Muani, Arnaud Kalimuendo, Jean-Mattéo Bahoya, Niels Nkounkou</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Borussia Dortmund</td>
@@ -725,15 +719,15 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Borussia Dortmund</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Monaco</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el AS Monaco</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jan Koller, Pierre-Emerick Aubameyang, Abdou Diallo, Guillaume Warmuz</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el PSV Eindhoven</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Andrés Guardado, Malik Tillman, Santiago Arias, Matej Kovar, André Ramalho</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Andrés Guardado, Malik Tillman, Santiago Arias, Matej Kovar, Daniel Schwaab, André Ramalho</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Borussia Dortmund</td>
@@ -750,14 +744,20 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a España a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Daniel Carvajal, Alejandro Grimaldo, Mario Hermoso, Borja Iglesias, Aleix García, Lucas Vázquez, Iker Bravo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Daniel Carvajal, Alejandro Grimaldo, Mario Hermoso, Borja Iglesias, Aleix García, Lucas Vázquez, Andrés Palop, Iker Bravo</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Monaco</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el AS Monaco</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Dimitar Berbatov, Kevin Volland, Eliesse Ben Seghir, Benjamin Henrichs, Lukas Hradecky</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayern Munich</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Daley Blind, Matthijs de Ligt, Bastian Schweinsteiger, Joshua Zirkzee, Marcel Sabitzer, Noussair Mazraoui, Owen Hargreaves</td>
                             </tr>
                             </tbody>
                         </table>
@@ -771,7 +771,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                         <li class="leading-relaxed">Cruce más amplio de la Bundesliga: «Jugó en el Manchester City» + «Jugó en el Bayern Munich» suma 9 futbolistas válidos (ej. Leroy Sané, Jérôme Boateng).</li>
                         <li class="leading-relaxed">Intersección más exigente en Bundesliga: «Jugó en el Bayern Munich» + «Jugó en el RB Leipzig» admite 4 respuestas verificadas (Joshua Kimmich, Dayot Upamecano).</li>
                         <li class="leading-relaxed">Criterios más repetidos en Bundesliga: «Jugó en el Bayern Munich» (21 tableros) y «Jugó en el Borussia Dortmund» (20).</li>
-                        <li class="leading-relaxed">Cobertura de la Bundesliga: 62 cuadrículas verificadas que enlazan 246 futbolistas distintos.</li>
+                        <li class="leading-relaxed">Cobertura de la Bundesliga: 62 cuadrículas verificadas que enlazan 254 futbolistas distintos.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -853,7 +853,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <span>¿Cuántos tableros reúne Esto y Aquello de la Bundesliga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">La edición alemana dispone de 62 retos verificados —desde Jugó en el Bayern Munich × Jugó en el RB Leipzig (4 respuestas) hasta Jugó en el Bayer Leverkusen × Jugó en el Monaco (5 respuestas)— respaldados por Transfermarkt.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">La edición alemana dispone de 62 retos verificados —desde Jugó en el Bayern Munich × Jugó en el RB Leipzig (4 respuestas) hasta Jugó en el Manchester United × Jugó en el Bayern Munich (7 respuestas)— respaldados por Transfermarkt.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1094,9 +1094,13 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
-<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 40 Clubes</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/premios/balon-de-oro/" class="hover:underline hover:text-accent transition-colors">Balón de Oro</a>
 <span aria-hidden="true">·</span>
 <a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1271,7 +1275,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

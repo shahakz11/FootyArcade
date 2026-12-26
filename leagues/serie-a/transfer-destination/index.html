@@ -57,10 +57,10 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=4ed93b16f72b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=a0b14c5eaf1a",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
-        :root { --fa-accent-rgb: 5,150,105; --fa-accent-glow: rgba(5,150,105,0.2); } :root[data-theme="dark"] { --fa-accent-rgb: 57,255,20; --fa-accent-glow: rgba(57,255,20,0.2); }
+        :root { --fa-accent-rgb: 5,150,105; --fa-accent-glow: rgba(5,150,105,0.2); } :root[data-theme="dark"] { --fa-accent-rgb: 16,185,129; --fa-accent-glow: rgba(16,185,129,0.2); }
 
         /* Destination tree step indicator line */
         .step-line {
@@ -155,7 +155,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-transfer_destination-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -221,7 +221,7 @@
           "name": "How many Serie A Transfer Destination paths can I play here?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "This Italy's Calcio top division collection packs 80 career timelines—featuring Patrick Vieira (Arsenal → Juventus (€20.0M, 2005)), Alessandro Matri (Cagliari → Juventus (€15.5M, 2011)), and Diego Laxalt (Genoa → Milan (€19.0M, 2018))—playable free on demand with instant search autocomplete."
+            "text": "This Italy's Calcio top division collection packs 80 career timelines—featuring Patrick Vieira (Arsenal → Juventus (€20.0M, 2005)), Alessandro Matri (Cagliari → Juventus (€15.5M, 2011)), and Diego Laxalt (Genoa → AC Milan (€19.0M, 2018))—playable free on demand with instant search autocomplete."
           }
         },
         {
@@ -237,7 +237,7 @@
           "name": "What helps solve tough Serie A transfer chains within 5 Lives?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Trace Turin, Milan, and Rome rivalry switches across each decade: reading Bryan Cristante (Atalanta BC → Roma (€30.6M, 2019)) alongside Juventus, Inter, AC Milan, Napoli, and Roma narrows the era fast before spending a hint on Stephan El Shaarawy."
+            "text": "Trace Turin, Milan, and Rome rivalry switches across each decade: reading Bryan Cristante (Atalanta → Roma (€30.6M, 2019)) alongside Juventus, Inter, AC Milan, Napoli, and Roma narrows the era fast before spending a hint on Stephan El Shaarawy."
           }
         },
         {
@@ -433,19 +433,19 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Diego Laxalt</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Genoa → Milan (€19.0M, 2018)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Genoa → AC Milan (€19.0M, 2018)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bryan Cristante</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Atalanta BC → Roma (€30.6M, 2019)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Atalanta → Roma (€30.6M, 2019)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stephan El Shaarawy</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Genoa → Milan (€20.3M, 2011)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Genoa → AC Milan (€20.3M, 2011)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manuel Locatelli</td>
@@ -499,19 +499,19 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Amauri</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">US Palermo → Juventus (€22.8M, 2008)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Palermo → Juventus (€22.8M, 2008)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nikola Kalinic</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Croatia · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Fiorentina → Milan (€22.5M, 2018)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Fiorentina → AC Milan (€22.5M, 2018)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Merih Demiral</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Turkey · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atalanta BC (€21.0M, 2022)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atalanta (€21.0M, 2022)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Andrea Pinamonti</td>
@@ -630,7 +630,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <span>How many Serie A Transfer Destination paths can I play here?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">This Italy&#x27;s Calcio top division collection packs 80 career timelines—featuring Patrick Vieira (Arsenal → Juventus (€20.0M, 2005)), Alessandro Matri (Cagliari → Juventus (€15.5M, 2011)), and Diego Laxalt (Genoa → Milan (€19.0M, 2018))—playable free on demand with instant search autocomplete.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">This Italy&#x27;s Calcio top division collection packs 80 career timelines—featuring Patrick Vieira (Arsenal → Juventus (€20.0M, 2005)), Alessandro Matri (Cagliari → Juventus (€15.5M, 2011)), and Diego Laxalt (Genoa → AC Milan (€19.0M, 2018))—playable free on demand with instant search autocomplete.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -644,7 +644,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <span>What helps solve tough Serie A transfer chains within 5 Lives?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Trace Turin, Milan, and Rome rivalry switches across each decade: reading Bryan Cristante (Atalanta BC → Roma (€30.6M, 2019)) alongside Juventus, Inter, AC Milan, Napoli, and Roma narrows the era fast before spending a hint on Stephan El Shaarawy.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Trace Turin, Milan, and Rome rivalry switches across each decade: reading Bryan Cristante (Atalanta → Roma (€30.6M, 2019)) alongside Juventus, Inter, AC Milan, Napoli, and Roma narrows the era fast before spending a hint on Stephan El Shaarawy.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -871,9 +871,13 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <div class="fa-footer-links mt-2">
 <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
 <span aria-hidden="true">·</span>
-<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 16 Clubs</a>
+<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 40 Clubs</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/" class="hover:underline hover:text-accent transition-colors">All 16 Nations</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/awards/ballon-dor/" class="hover:underline hover:text-accent transition-colors">Ballon d'Or Winners</a>
 <span aria-hidden="true">·</span>
 <a href="/play/pass-and-play/" class="hover:underline hover:text-accent transition-colors">Pass &amp; Play (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1033,7 +1037,7 @@ GOT IT
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

@@ -61,7 +61,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b66164e1a9ba",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=658970fb5d46",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 16, 185, 129;
@@ -239,7 +239,7 @@
           "name": "¿Cómo avanza la escalera de Pasaporte FC de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "En los 60 retos de el Calcio italiano —como Juventus (Unicornio: Venezuela) y Milan (Unicornio: Guinea-Bisáu)— pasas de Fácil hasta una nacionalidad única."
+            "text": "En los 60 retos de el Calcio italiano —como Juventus (Unicornio: Venezuela) y AC Milan (Unicornio: Guinea-Bisáu)— pasas de Fácil hasta una nacionalidad única."
           }
         },
         {
@@ -489,7 +489,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Venezuela</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Milan</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Croacia (10)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Suiza · Costa de Marfil</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Guinea-Bisáu</td>
@@ -513,7 +513,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Georgia</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Milan</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brasil (26)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Portugal · Gabón</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Turquía</td>
@@ -561,7 +561,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Lituania</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Milan</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Francia (20)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Estados Unidos</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paraguay</td>
@@ -579,7 +579,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Kosovo</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Milan</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">España (12)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ghana · Serbia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">México</td>
@@ -611,7 +611,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                         Datos Verificados del Paquete de la Serie A (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Clubes principales en Pasaporte FC de la Serie A: Juventus (6), Milan (6), Inter (6).</li>
+                        <li class="leading-relaxed">Clubes principales en Pasaporte FC de la Serie A: Juventus (6), AC Milan (6), Inter (6).</li>
                         <li class="leading-relaxed">Diversidad de El Unicornio en Serie A: 37 nacionalidades FIFA únicas de 1 solo jugador en 60 tableros.</li>
                     </ul>
                 </div>
@@ -694,7 +694,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Cómo avanza la escalera de Pasaporte FC de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 60 retos de el Calcio italiano —como Juventus (Unicornio: Venezuela) y Milan (Unicornio: Guinea-Bisáu)— pasas de Fácil hasta una nacionalidad única.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 60 retos de el Calcio italiano —como Juventus (Unicornio: Venezuela) y AC Milan (Unicornio: Guinea-Bisáu)— pasas de Fácil hasta una nacionalidad única.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -939,9 +939,13 @@ Por favor selecciona un futbolista de la lista desplegable.
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
-<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 40 Clubes</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/premios/balon-de-oro/" class="hover:underline hover:text-accent transition-colors">Balón de Oro</a>
 <span aria-hidden="true">·</span>
 <a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1099,7 +1103,7 @@ Por favor selecciona un futbolista de la lista desplegable.
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

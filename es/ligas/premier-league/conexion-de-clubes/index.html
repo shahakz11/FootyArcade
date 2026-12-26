@@ -57,7 +57,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=6ba7cc7fb025",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3ba91d6a1a8c",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 232,121,249; --fa-accent-glow: rgba(232,121,249,0.25); }
@@ -170,9 +170,9 @@
 
         /* Answer reveal on win/loss */
         .answer-revealed {
-            background: linear-gradient(135deg, #0a2010 0%, #0e2a18 50%, #0a2010 100%) !important;
-            border-color: rgba(57,255,20,0.4) !important;
-            box-shadow: 0 0 20px rgba(57,255,20,0.12) !important;
+            background: linear-gradient(135deg, #0f2922 0%, #13382e 50%, #0f2922 100%) !important;
+            border-color: rgba(16,185,129,0.45) !important;
+            box-shadow: 0 0 20px rgba(16,185,129,0.14) !important;
         }
         .answer-missed {
             background: linear-gradient(135deg, #200a0a 0%, #2a1010 50%, #200a0a 100%) !important;
@@ -296,7 +296,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-club_connect-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -611,7 +611,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         <li class="leading-relaxed">Pista #5 más alta de Premier League: Kepa Arrizabalaga llegó a Chelsea desde Athletic Club en 2018 por €80M.</li>
                         <li class="leading-relaxed">Amplitud histórica más larga: el tablero de West Brom enlaza fichajes repartidos en 18 años (2002–2020).</li>
                         <li class="leading-relaxed">Pista inicial más contenida del paquete: Fabrice Muamba (€6M, 2007) abre el reto de Birmingham.</li>
-                        <li class="leading-relaxed">Clubes proveedores clave en Premier League: Leicester City (5) y Stade Rennais (5) alimentan las 160 pistas repartidas en 32 equipos.</li>
+                        <li class="leading-relaxed">Clubes proveedores clave en Premier League: Leicester City (5) y Rennes (5) alimentan las 160 pistas repartidas en 32 equipos.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -932,9 +932,13 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
-<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 40 Clubes</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/premios/balon-de-oro/" class="hover:underline hover:text-accent transition-colors">Balón de Oro</a>
 <span aria-hidden="true">·</span>
 <a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1092,7 +1096,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>

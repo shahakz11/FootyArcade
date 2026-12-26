@@ -61,7 +61,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b3a5b8727f59",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=80",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=88effff83f29",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -167,7 +167,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-this_and_that-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -233,7 +233,7 @@
           "name": "How many English dual-criteria puzzles are in Premier League This & That?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "England's Football Grid edition packs 70 verified intersections—starting with Played for Manchester United plus Played for Tottenham Hotspur (8 valid players including Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell, Zeki Fryers)—built from senior appearances since 1990."
+            "text": "England's Football Grid edition packs 70 verified intersections—starting with Played for Manchester United plus Played for Tottenham (7 valid players including Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell)—built from senior appearances since 1990."
           }
         },
         {
@@ -249,7 +249,7 @@
           "name": "Which English rivalry pairings offer the deepest player pools?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "London crossings (Chelsea, Arsenal, Tottenham) and Manchester-to-Merseyside switches regularly produce 6–15 valid answers, whereas Played for Arsenal with Played for Tottenham Hotspur rewards recalling specialist squad players."
+            "text": "London crossings (Chelsea, Arsenal, Tottenham) and Manchester-to-Merseyside switches regularly produce 6–15 valid answers, whereas Played for Arsenal with Played for Tottenham rewards recalling specialist squad players."
           }
         },
         {
@@ -478,9 +478,9 @@ Review all matching players and their verified career credentials above.
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell, Zeki Fryers</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
@@ -490,39 +490,39 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sol Campbell, Emmanuel Adebayor, William Gallas, David Bentley, Anton Blackwood, Rohan Ricketts</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Emmanuel Adebayor, Sol Campbell, William Gallas, David Bentley, Rohan Ricketts</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">9</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Eiður Guðjohnsen, Timo Werner, Conor Gallagher, Dominic Solanke, William Gallas, Scott Parker, Carlo Cudicini, Gustavo Poyet, Neil Sullivan</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">8</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Emmanuel Adebayor, Joe Hart, Kyle Walker, Pedro Porro, Kieran Trippier, Vedran Corluka, Márton Fülöp, Michael Brown</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Aston Villa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Martin Keown, Robert Pires, Emiliano Martínez, Calum Chambers, Philippe Senderos, Steve Sidwell, Henri Lansbury, Paul Merson</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Martin Keown, Robert Pires, Emiliano Martínez, Calum Chambers, Philippe Senderos, Henri Lansbury, Paul Merson</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Leicester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Martin Keown, Stephy Mavididi, Matthew Upson, Ignasi Miquel, Ryan Smith, Kerrea Gilbert, Paul Dickov, Kevin Campbell</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Martin Keown, Stephy Mavididi, Matthew Upson, Ignasi Miquel, Kerrea Gilbert, Kevin Campbell, Paul Dickov</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Newcastle United</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Andy Cole, Sol Campbell, Mikel Merino, Aaron Ramsdale, Joe Willock, Mathieu Debuchy, Isaac Hayden, Carl Jenkinson</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Andy Cole, Sol Campbell, Mikel Merino, Aaron Ramsdale, Joe Willock, Mathieu Debuchy, Isaac Hayden</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
@@ -532,7 +532,7 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Won the FIFA World Cup</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jürgen Klinsmann, Cristian Romero, Pedro Porro, Hugo Lloris, Fernando Llorente, Juan Foyth</td>
                             </tr>
@@ -581,8 +581,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Sampdoria</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bruno Fernandes, Juan Sebastián Verón, Sergio Romero, Federico Macheda, Michele Fornasier</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bruno Fernandes, Juan Sebastián Verón, Sergio Romero, Federico Macheda</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
@@ -605,14 +605,14 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Represented Germany internationally</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Florian Wirtz, Karl-Heinz Riedle, Emre Can, Loris Karius, Samed Yesil, Stephen Sama, Markus Babbel, Christopher Buchtmann, Dietmar Hamann</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Florian Wirtz, Karl-Heinz Riedle, Emre Can, Loris Karius, Samed Yesil, Dietmar Hamann, Markus Babbel</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Kai Havertz, Granit Xhaka, Piero Hincapié, Bernd Leno</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kai Havertz, Granit Xhaka, Piero Hincapié, Bernd Leno, Michal Papadopulos</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
@@ -634,7 +634,7 @@ Review all matching players and their verified career credentials above.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Played for Tottenham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Gareth Bale, Emmanuel Adebayor, Luka Modrić, Rafael van der Vaart, Roberto Soldado, Sergio Reguilón, Jonathan Woodgate</td>
                             </tr>
@@ -653,14 +653,14 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Porto</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Luis Díaz, Diogo Jota, Marko Grujić, Raúl Meireles, Aly Cissokho, Jorge Fucile, Luis Aguiar, João Carlos Teixeira, Iván Moreno y Fabianesi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Luis Díaz, Diogo Jota, Marko Grujić, Raúl Meireles, Aly Cissokho</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Represented Wales internationally</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ryan Giggs, Daniel James, James Chester, Daniel Nardiello, James Wilson, Mark Crossley, Robbie Savage</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ryan Giggs, Daniel James, Daniel Nardiello, James Wilson, Mark Crossley, Robbie Savage</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
@@ -677,8 +677,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Chelsea</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Represented Germany internationally</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Michael Ballack, Kai Havertz, Timo Werner, Antonio Rüdiger, André Schürrle, Robert Huth, Niclas Heimann, Sebastian Kneißl</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Michael Ballack, Kai Havertz, Timo Werner, Antonio Rüdiger, André Schürrle, Robert Huth, Sebastian Kneißl</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
@@ -689,14 +689,14 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Villarreal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Manchester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Rodri, Aleix García, Enes Ünal, Denis Suárez, Gerónimo Rulli, Florian Lejeune, Joan Román</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rodri, Aleix García, Enes Ünal, Denis Suárez, Gerónimo Rulli, Florian Lejeune</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Galatasaray</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, Nigel de Jong, İlkay Gündoğan, Angeliño, Jason Denayer, Fernando, Albert Riera, Omar Elabdellaoui</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, Nigel de Jong, İlkay Gündoğan, Angeliño, Jason Denayer, Fernando, Albert Riera</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
@@ -707,8 +707,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Represented Germany internationally</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">10</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, İlkay Gündoğan, Jérôme Boateng, Felix Nmecha, Lukas Nmecha, Loris Karius, Stefan Ortega, Michael Tarnat, Dietmar Hamann, Uwe Rösler</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, Jérôme Boateng, İlkay Gündoğan, Felix Nmecha, Lukas Nmecha, Stefan Ortega, Dietmar Hamann, Michael Tarnat, Uwe Rösler</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
@@ -725,8 +725,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Liverpool</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played for Feyenoord</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, Dirk Kuyt, Jerzy Dudek, Nuri Sahin, Georginio Wijnaldum, Brad Jones, João Carlos Teixeira</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, Dirk Kuyt, Jerzy Dudek, Nuri Sahin, Georginio Wijnaldum, Brad Jones</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Manchester United</td>
@@ -773,10 +773,10 @@ Review all matching players and their verified career credentials above.
                         Premier League Grid Overlap Highlights
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Broadest Premier League overlap: &#x27;Played for Manchester City&#x27; + &#x27;Represented Germany internationally&#x27; unlocks 10 verified players (e.g., Leroy Sané, İlkay Gündoğan).</li>
+                        <li class="leading-relaxed">Broadest Premier League overlap: &#x27;Played for Chelsea&#x27; + &#x27;Played for Tottenham&#x27; unlocks 9 verified players (e.g., Eiður Guðjohnsen, Timo Werner).</li>
                         <li class="leading-relaxed">Tightest Premier League intersection: &#x27;Played for Sevilla&#x27; + &#x27;Played for Chelsea&#x27; yields 4 valid answers (Saúl Ñíguez, César Azpilicueta).</li>
-                        <li class="leading-relaxed">Most recurring Premier League criteria: &#x27;Played for Manchester United&#x27; (16 grids) and &#x27;Played for Arsenal&#x27; (13).</li>
-                        <li class="leading-relaxed">Premier League grid depth: 70 verified prompts spanning 368 distinct players.</li>
+                        <li class="leading-relaxed">Most recurring Premier League criteria: &#x27;Played for Manchester United&#x27; (17 grids) and &#x27;Played for Arsenal&#x27; (13).</li>
+                        <li class="leading-relaxed">Premier League grid depth: 70 verified prompts spanning 351 distinct players.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -858,7 +858,7 @@ Review all matching players and their verified career credentials above.
                             <span>How many English dual-criteria puzzles are in Premier League This &amp; That?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">England&#x27;s Football Grid edition packs 70 verified intersections—starting with Played for Manchester United plus Played for Tottenham Hotspur (8 valid players including Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell, Zeki Fryers)—built from senior appearances since 1990.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">England&#x27;s Football Grid edition packs 70 verified intersections—starting with Played for Manchester United plus Played for Tottenham (7 valid players including Christian Eriksen, Dimitar Berbatov, Michael Carrick, Teddy Sheringham, Sergio Reguilón, Louis Saha, Fraizer Campbell)—built from senior appearances since 1990.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -872,7 +872,7 @@ Review all matching players and their verified career credentials above.
                             <span>Which English rivalry pairings offer the deepest player pools?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">London crossings (Chelsea, Arsenal, Tottenham) and Manchester-to-Merseyside switches regularly produce 6–15 valid answers, whereas Played for Arsenal with Played for Tottenham Hotspur rewards recalling specialist squad players.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">London crossings (Chelsea, Arsenal, Tottenham) and Manchester-to-Merseyside switches regularly produce 6–15 valid answers, whereas Played for Arsenal with Played for Tottenham rewards recalling specialist squad players.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1099,9 +1099,13 @@ Review all matching players and their verified career credentials above.
 <div class="fa-footer-links mt-2">
 <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
 <span aria-hidden="true">·</span>
-<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 16 Clubs</a>
+<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 40 Clubs</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/" class="hover:underline hover:text-accent transition-colors">All 16 Nations</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/europa-league/" class="hover:underline hover:text-accent transition-colors">Europa League Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/awards/ballon-dor/" class="hover:underline hover:text-accent transition-colors">Ballon d'Or Winners</a>
 <span aria-hidden="true">·</span>
 <a href="/play/pass-and-play/" class="hover:underline hover:text-accent transition-colors">Pass &amp; Play (2P)</a>
 <span aria-hidden="true">·</span>
@@ -1278,7 +1282,7 @@ GOT IT
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
 <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
