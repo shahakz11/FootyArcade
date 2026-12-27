@@ -362,6 +362,41 @@ class TestAudioManagerQuotaAndSourceAlternation(unittest.TestCase):
                 {"procedural_beat_1.wav", "procedural_beat_2.wav"},
             )
 
+    def test_audio_pool_health_separates_real_and_procedural_tracks(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            os.makedirs(audio_dir, exist_ok=True)
+            for i in range(4):
+                _write_wav(os.path.join(audio_dir, f"curated_anthem_{i}.wav"), duration_sec=6.0)
+            for i in range(8):
+                _write_wav(os.path.join(audio_dir, f"procedural_beat_{i}.wav"), duration_sec=6.0)
+
+            with patch.object(audio_manager, "AUDIO_DIR", audio_dir):
+                health = audio_manager.get_audio_pool_health()
+
+            self.assertFalse(health["healthy"])
+            self.assertEqual(health["total_valid"], 12)
+            self.assertEqual(health["real_count"], 4)
+            self.assertEqual(health["procedural_count"], 8)
+            self.assertEqual(health["by_source"], {"curated": 4, "procedural": 8})
+
+            # Adding 8 more real tracks brings real_count to 12 -> healthy
+            for i in range(8):
+                _write_wav(os.path.join(audio_dir, f"wikimedia_track_{i}.wav"), duration_sec=6.0)
+
+            with patch.object(audio_manager, "AUDIO_DIR", audio_dir):
+                healthy_after = audio_manager.get_audio_pool_health()
+
+            self.assertTrue(healthy_after["healthy"])
+            self.assertEqual(healthy_after["real_count"], 12)
+            self.assertEqual(healthy_after["procedural_count"], 8)
+            self.assertEqual(healthy_after["total_valid"], 20)
+
+    def test_real_repo_audio_pool_meets_healthy_real_track_floor(self):
+        health = audio_manager.get_audio_pool_health()
+        self.assertTrue(health["healthy"], f"Expected healthy real audio pool, got: {health}")
+        self.assertGreaterEqual(health["real_count"], audio_manager.MIN_HEALTHY_AUDIO_POOL)
+
 
 if __name__ == "__main__":
     unittest.main()

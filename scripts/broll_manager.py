@@ -69,7 +69,7 @@ MAX_ASPECT_RATIO = TARGET_ASPECT_RATIO + ASPECT_RATIO_TOLERANCE  # 0.6125
 BROLL_CATEGORY_FOOTBALLER = "footballer"
 BROLL_CATEGORY_GENERIC_PITCH = "generic_pitch"
 MIN_HEALTHY_HD_BROLL_POOL = 20
-DEFAULT_PROCEDURAL_SOURCE_QUOTA = 0.50
+DEFAULT_PROCEDURAL_SOURCE_QUOTA = 0.25
 
 # Denylist for off-brand sports/venues (beach soccer, sand, table foosball).
 # Uses non-letter boundaries so player names like "Sandro" or "Alessandro" are never matched.
@@ -197,31 +197,58 @@ def classify_broll_source(path_or_name):
     return "generic_stock"
 
 
+def is_procedural_broll(path_or_name):
+    """Returns True if the B-roll clip is a synthetic procedural fallback clip."""
+    return classify_broll_source(path_or_name) == "procedural"
+
+
 def get_broll_pool_health(broll_dir=None, min_hd_clips=MIN_HEALTHY_HD_BROLL_POOL):
     """
-    Audits the active B-roll pool, returning counts by resolution tier and source.
-    Logs a clear warning when active preferred HD (>=720x1280) clips drop below `min_hd_clips`.
+    Audits the active B-roll pool, returning counts by resolution tier and source
+    with an explicit real-vs-procedural breakdown.
+    Computes `healthy` strictly from real preferred HD (>=720x1280) clips and logs
+    a clear warning whenever real preferred HD clips drop below `min_hd_clips`.
     """
     clips = get_all_available_broll(broll_dir=broll_dir)
     preferred_hd_count = 0
+    real_total_count = 0
+    procedural_total_count = 0
+    real_preferred_hd_count = 0
+    procedural_preferred_hd_count = 0
     by_source = {}
     for clip in clips:
+        src = classify_broll_source(clip)
+        is_proc = src == "procedural"
+        if is_proc:
+            procedural_total_count += 1
+        else:
+            real_total_count += 1
+
         dims = _get_video_dimensions(clip)
         if _is_preferred_hd_clip(dims):
             preferred_hd_count += 1
-        src = classify_broll_source(clip)
+            if is_proc:
+                procedural_preferred_hd_count += 1
+            else:
+                real_preferred_hd_count += 1
+
         by_source[src] = by_source.get(src, 0) + 1
 
-    healthy = preferred_hd_count >= min_hd_clips
+    healthy = real_preferred_hd_count >= min_hd_clips
     if not healthy:
         print(
-            f"⚠️ [B-Roll Pool Health] Only {preferred_hd_count} preferred HD "
+            f"⚠️ [B-Roll Pool Health] Only {real_preferred_hd_count} real preferred HD "
             f"(>={PREFERRED_BROLL_WIDTH}x{PREFERRED_BROLL_HEIGHT}) clips available "
-            f"(recommended >= {min_hd_clips}). Sources: {by_source}"
+            f"(procedural HD: {procedural_preferred_hd_count}, total HD: {preferred_hd_count}, "
+            f"recommended real >= {min_hd_clips}). Sources: {by_source}"
         )
     return {
         "total_valid": len(clips),
         "preferred_hd_count": preferred_hd_count,
+        "real_total_count": real_total_count,
+        "procedural_total_count": procedural_total_count,
+        "real_preferred_hd_count": real_preferred_hd_count,
+        "procedural_preferred_hd_count": procedural_preferred_hd_count,
         "min_hd_clips": min_hd_clips,
         "healthy": healthy,
         "by_source": by_source,
@@ -605,6 +632,66 @@ def _resolve_cycle_state(history, available_names):
     return (cycle_number, used, last_selected, last_selected_at)
 
 
+def _resolve_procedural_cycle_state(history, proc_names):
+    """
+    Resolves (proc_cycle_number, proc_used) independently from the real clip cycle.
+    Migrates legacy `_cycle.used` entries that mixed real and procedural clips.
+    """
+    proc_set = set(proc_names)
+    if not proc_set:
+        return (1, [])
+
+    meta = history.get(CYCLE_META_KEY)
+    if isinstance(meta, dict):
+        proc_cycle_number = max(1, _sanitize_use_count(meta.get("procedural_cycle_number", 1)) or 1)
+        raw_proc_used = meta.get("procedural_used")
+        if isinstance(raw_proc_used, list):
+            proc_used = [
+                name
+                for name in dict.fromkeys(raw_proc_used)
+                if isinstance(name, str) and name in proc_set
+            ]
+        else:
+            raw_used = meta.get("used")
+            if isinstance(raw_used, list):
+                proc_used = [
+                    name
+                    for name in dict.fromkeys(raw_used)
+                    if isinstance(name, str) and name in proc_set
+                ]
+            else:
+                proc_used = []
+        return (proc_cycle_number, proc_used)
+
+    counts = {name: _get_clip_record(history, name)[0] for name in proc_names}
+    min_count = min(counts.values()) if counts else 0
+    max_count = max(counts.values()) if counts else 0
+    if min_count == max_count:
+        return (min_count + 1, [])
+    return (max(1, max_count), [name for name in proc_names if counts[name] > min_count])
+
+
+def _get_pick_counts_on_date(history, available_names, date_prefix):
+    """Returns (total_picks, procedural_picks) recorded on `date_prefix` (YYYY-MM-DD)."""
+    total_picks = 0
+    proc_picks = 0
+    for name in available_names:
+        use_count, last_used, entries = _get_clip_record(history, name)
+        if use_count <= 0:
+            continue
+        day_hits = 0
+        for entry in entries:
+            if isinstance(entry, dict) and str(entry.get("date", "")).startswith(date_prefix):
+                day_hits += 1
+        if day_hits == 0 and isinstance(last_used, str) and last_used.startswith(date_prefix):
+            day_hits = 1
+        if day_hits > 0:
+            total_picks += day_hits
+            if is_procedural_broll(name):
+                proc_picks += day_hits
+    return (total_picks, proc_picks)
+
+
 def _get_clips_used_on_date(history, available_names, date_prefix):
     """Returns set of clip basenames already used on `date_prefix` (YYYY-MM-DD)."""
     used_today = set()
@@ -682,12 +769,21 @@ def select_broll_clip(
             print("⚠️ No clips found in assets/broll/. Using fallback.")
             return None
 
-    # Emit pool health warning when active preferred HD clips drop below threshold
-    hd_total = sum(1 for c in all_clips if _is_preferred_hd_clip(_get_video_dimensions(c)))
-    if hd_total < MIN_HEALTHY_HD_BROLL_POOL:
+    # Emit pool health warning when active real preferred HD clips drop below threshold
+    real_hd_total = sum(
+        1
+        for c in all_clips
+        if not is_procedural_broll(c) and _is_preferred_hd_clip(_get_video_dimensions(c))
+    )
+    proc_hd_total = sum(
+        1
+        for c in all_clips
+        if is_procedural_broll(c) and _is_preferred_hd_clip(_get_video_dimensions(c))
+    )
+    if real_hd_total < MIN_HEALTHY_HD_BROLL_POOL:
         print(
-            f"⚠️ [B-Roll Pool Health] Active preferred HD clips ({hd_total}) below "
-            f"recommended threshold ({MIN_HEALTHY_HD_BROLL_POOL})."
+            f"⚠️ [B-Roll Pool Health] Active real preferred HD clips ({real_hd_total}) below "
+            f"recommended threshold ({MIN_HEALTHY_HD_BROLL_POOL}; procedural HD: {proc_hd_total})."
         )
 
     # Filter out excluded clips
@@ -703,28 +799,73 @@ def select_broll_clip(
     now_iso = datetime.datetime.now(datetime.UTC).isoformat()
     today_utc = now_iso[:10]
     available_names = [os.path.basename(c) for c in all_clips]
-    cycle_number, cycle_used, last_selected, last_selected_at = _resolve_cycle_state(
-        history, available_names
-    )
+    real_all_names = [name for name in available_names if not is_procedural_broll(name)]
+    proc_all_names = [name for name in available_names if is_procedural_broll(name)]
 
-    # Start a new cycle only once every available clip has been used in the current cycle
+    # Track real clip cycle progress independently from procedural fallback clips
+    primary_cycle_names = real_all_names if real_all_names else available_names
+    cycle_number, cycle_used, last_selected, last_selected_at = _resolve_cycle_state(
+        history, primary_cycle_names
+    )
+    if not last_selected:
+        last_selected, last_selected_at = _infer_last_selected(history, available_names)
+
     used_set = set(cycle_used)
-    if all(name in used_set for name in available_names):
+    if primary_cycle_names and all(name in used_set for name in primary_cycle_names):
         cycle_number += 1
         cycle_used = []
         used_set = set()
 
-    # Restrict to clips not yet used in the current cycle (fall back to candidates only if
-    # exclude_paths hides every remaining unused clip, without resetting the global cycle)
-    unused_candidates = [c for c in candidates if os.path.basename(c) not in used_set]
-    pool = unused_candidates if unused_candidates else candidates
+    proc_cycle_number, proc_cycle_used = _resolve_procedural_cycle_state(history, proc_all_names)
+    proc_used_set = set(proc_cycle_used)
+    if proc_all_names and all(name in proc_used_set for name in proc_all_names):
+        proc_cycle_number += 1
+        proc_cycle_used = []
+        proc_used_set = set()
 
-    # Prevent same-day repeats whenever clips unused today remain in the pool
+    # Partition candidates into real and procedural pools and enforce procedural quota
+    # + anti-streak guardrails BEFORE cycle-unused filtering.
+    real_candidates = [c for c in candidates if not is_procedural_broll(c)]
+    proc_candidates = [c for c in candidates if is_procedural_broll(c)]
     used_today = _get_clips_used_on_date(history, available_names, today_utc)
-    if used_today:
-        not_used_today = [c for c in pool if os.path.basename(c) not in used_today]
-        if not_used_today:
-            pool = not_used_today
+    total_picks_today, proc_picks_today = _get_pick_counts_on_date(
+        history, available_names, today_utc
+    )
+
+    procedural_allowed = False
+    if proc_candidates:
+        if not real_candidates:
+            procedural_allowed = True
+        else:
+            last_was_procedural = bool(last_selected and is_procedural_broll(last_selected))
+            projected_proc_share = (proc_picks_today + 1) / (total_picks_today + 1)
+            if not last_was_procedural and projected_proc_share <= max_procedural_quota:
+                procedural_allowed = True
+
+    def _apply_cycle_and_day_filters(pool_candidates, cycle_used_names):
+        if not pool_candidates:
+            return []
+        unused = [c for c in pool_candidates if os.path.basename(c) not in cycle_used_names]
+        filtered = unused if unused else list(pool_candidates)
+        if used_today:
+            not_used_today = [c for c in filtered if os.path.basename(c) not in used_today]
+            if not_used_today:
+                filtered = not_used_today
+        return filtered
+
+    real_pool = _apply_cycle_and_day_filters(real_candidates, used_set)
+    proc_pool = (
+        _apply_cycle_and_day_filters(proc_candidates, proc_used_set) if procedural_allowed else []
+    )
+
+    if real_pool and proc_pool:
+        pool = real_pool + proc_pool
+    elif real_pool:
+        pool = real_pool
+    elif proc_pool:
+        pool = proc_pool
+    else:
+        pool = list(candidates)
 
     # Avoid immediate back-to-back repeat across cycle boundaries when alternatives exist
     if last_selected and len(pool) > 1:
@@ -750,23 +891,12 @@ def select_broll_clip(
     else:
         candidate_pool = pool
 
-    # Per-source quota & diversity balancing within the chosen resolution/category tier
-    if len(candidate_pool) > 1:
-        # Enforce procedural source quota today when non-procedural clips exist in this tier
-        non_procedural = [c for c in candidate_pool if classify_broll_source(c) != "procedural"]
-        if non_procedural and used_today:
-            proc_used_today = sum(
-                1 for name in used_today if classify_broll_source(name) == "procedural"
-            )
-            if (proc_used_today / max(1, len(used_today))) >= max_procedural_quota:
-                candidate_pool = non_procedural
-
-        # Prefer a different source than the immediately preceding clip when available
-        if last_selected and len(candidate_pool) > 1:
-            last_source = classify_broll_source(last_selected)
-            diff_source = [c for c in candidate_pool if classify_broll_source(c) != last_source]
-            if diff_source:
-                candidate_pool = diff_source
+    # Prefer a different source than the immediately preceding clip when available
+    if last_selected and len(candidate_pool) > 1:
+        last_source = classify_broll_source(last_selected)
+        diff_source = [c for c in candidate_pool if classify_broll_source(c) != last_source]
+        if diff_source:
+            candidate_pool = diff_source
 
     # Score eligible clips: lowest usage count & oldest last_used timestamp
     scored_clips = []
@@ -794,14 +924,24 @@ def select_broll_clip(
             "history": updated_entries,
         }
 
-        if sel_name not in used_set:
+        if is_procedural_broll(sel_name) and real_all_names:
+            if sel_name not in proc_used_set:
+                proc_cycle_used.append(sel_name)
+        elif sel_name not in used_set:
             cycle_used.append(sel_name)
-        history[CYCLE_META_KEY] = {
+        if is_procedural_broll(sel_name) and not real_all_names and sel_name not in proc_used_set:
+            proc_cycle_used.append(sel_name)
+
+        cycle_meta = {
             "cycle_number": cycle_number,
             "used": cycle_used,
             "last_selected": sel_name,
             "last_selected_at": now_iso,
         }
+        if proc_all_names or proc_cycle_used:
+            cycle_meta["procedural_cycle_number"] = proc_cycle_number
+            cycle_meta["procedural_used"] = proc_cycle_used
+        history[CYCLE_META_KEY] = cycle_meta
         save_broll_history(history)
         use_count_display = history[sel_name]["use_count"]
     else:

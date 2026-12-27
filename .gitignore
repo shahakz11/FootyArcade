@@ -22,6 +22,7 @@ config.json
 # Media generator outputs & frame captures
 *.mp4
 !assets/broll/*.mp4
+!assets/broll/archive/*.mp4
 !assets/broll/*.mov
 !assets/broll/*.webm
 !assets/avatar_clips/*.mp4
