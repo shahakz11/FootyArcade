@@ -210,6 +210,36 @@ def _apply_local_storage(page: Page, base_url: str, items: dict[str, str]) -> No
     )
 
 
+def _wait_for_modal_card_settled(
+    page: Page, selector: str = ".fa-stats-card--lobby", modal_id: str = "stats-modal"
+) -> None:
+    """Wait for a modal and its card CSS entrance animations to finish."""
+    # Flush two animation frames so any newly injected modal stylesheet/animation starts before polling.
+    page.evaluate(
+        "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+    )
+    page.wait_for_function(
+        """({ sel, mid }) => {
+            const m = document.getElementById(mid);
+            const c = document.querySelector(sel);
+            if (!m || !c) return false;
+            const modalAnims = typeof m.getAnimations === 'function' ? m.getAnimations({ subtree: true }) : [];
+            const cardAnims = typeof c.getAnimations === 'function' ? c.getAnimations() : [];
+            const active = [...modalAnims, ...cardAnims].some(
+                (a) => a.playState === 'running' || a.playState === 'pending'
+            );
+            if (active) return false;
+            const settled = (el) => {
+                const tf = getComputedStyle(el).transform;
+                return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
+            };
+            return settled(m) && settled(c);
+        }""",
+        arg={"sel": selector, "mid": modal_id},
+        timeout=5000,
+    )
+
+
 def _dismiss_htp_if_visible(page: Page) -> None:
     htp = page.locator("#how-to-play-modal")
     if htp.count() > 0 and htp.is_visible():
@@ -333,7 +363,7 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 _apply_local_storage(
                     page, self.base_url, _seed_records_payload(include_9_wins=False)
                 )
-                page.goto(self.url_for(lobby_route), wait_until="domcontentloaded")
+                page.goto(self.url_for(lobby_route), wait_until="load")
 
                 chip = page.locator("#fa-hub-badges-chip")
                 expect(chip).to_be_visible(timeout=10000)
@@ -350,16 +380,7 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 expect(modal).to_be_visible(timeout=5000)
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
-                page.wait_for_function(
-                    """() => {
-                        const m = document.getElementById('stats-modal');
-                        const c = document.querySelector('.fa-stats-card--lobby');
-                        if (!m || !c) return false;
-                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
-                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
-                    }""",
-                    timeout=5000,
-                )
+                _wait_for_modal_card_settled(page, ".fa-stats-card--lobby")
 
                 z_index = modal.evaluate("el => getComputedStyle(el).zIndex")
                 self.assertEqual(z_index, "100", f"[{lang}] #stats-modal z-index must be 100")
@@ -433,23 +454,14 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                     self.base_url,
                     _seed_records_payload(include_9_wins=True, include_milestones=seeded_ms),
                 )
-                page.goto(self.url_for(lobby_route), wait_until="domcontentloaded")
+                page.goto(self.url_for(lobby_route), wait_until="load")
 
                 chip = page.locator("#fa-hub-badges-chip")
                 expect(chip.locator(".fa-badges-chip-count")).to_have_text(returning_chip_text)
                 chip.click()
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
-                page.wait_for_function(
-                    """() => {
-                        const m = document.getElementById('stats-modal');
-                        const c = document.querySelector('.fa-stats-card--lobby');
-                        if (!m || !c) return false;
-                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
-                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
-                    }""",
-                    timeout=5000,
-                )
+                _wait_for_modal_card_settled(page, ".fa-stats-card--lobby")
 
                 unlocked_cards = shelf.locator(".fa-trophy-card.is-unlocked")
                 self.assertEqual(unlocked_cards.count(), 3)
