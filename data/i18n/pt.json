@@ -614,7 +614,18 @@
     "rarity_col_pick": "Sua Escolha",
     "rarity_col_popular": "Mais Pop.",
     "rarity_col_rarest": "Mais Raro",
-    "rarity_missed_label": "Perdido"
+    "rarity_missed_label": "Perdido",
+    "bit_today": "Desafio de Hoje",
+    "bit_yest": "Ontem",
+    "bit_days": "Há {d} dias",
+    "fee_loan": "Empréstimo",
+    "fee_ret": "Fim de Empréstimo",
+    "fee_free": "Transferência Livre",
+    "fee_fl": "Livre / Empréstimo",
+    "ho_more": "Mais opções",
+    "ho_data": "Info de dados",
+    "ho_puz": "Desafio",
+    "ho_past": "Anterior"
   },
   "glossary": {
     "positions": {

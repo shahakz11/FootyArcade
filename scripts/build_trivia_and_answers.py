@@ -24,6 +24,7 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
+from scripts.build_geo_surfaces import accent_hue_from_hex
 from scripts.i18n_es import (
     localize_anyone_but_label_es,
     translate_clue_tier_es,
@@ -33,15 +34,7 @@ from scripts.i18n_es import (
     translate_passport_tier_es,
     translate_position_es,
 )
-from scripts.jsonld_graph import (
-    build_breadcrumb_node,
-    build_collection_page_node,
-    build_dataset_node,
-    build_faq_node,
-    build_item_list_node,
-    build_organization_node,
-    build_website_node,
-)
+from scripts.jsonld_graph import build_collection_page_graph
 
 
 TRIVIA_ROUTE = {
@@ -53,29 +46,6 @@ ANSWERS_ROUTE = {
     "en_path": "/answers/",
     "es_path": "/es/respuestas/",
 }
-
-ACCENT_HEX_TO_HUE = {
-    "#00f0ff": "cyan",
-    "#39ff14": "green",
-    "#f59e0b": "amber",
-    "#a3e635": "lime",
-    "#e879f9": "fuchsia",
-    "#38bdf8": "sky",
-    "#f97316": "orange",
-    "#10b981": "emerald",
-    "#c084fc": "purple",
-    "#a855f7": "purple",
-    "#ff6699": "pink",
-    "#ff94b8": "pink",
-    "#ec4899": "pink",
-    "#06b6d4": "teal",
-    "#f43f5e": "rose",
-    "#fb7185": "rose",
-}
-
-
-def resolve_accent_hue(hex_color):
-    return ACCENT_HEX_TO_HUE.get(str(hex_color or "").strip().lower(), "green")
 
 
 def _norm(text):
@@ -1740,50 +1710,30 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             ),
         ]
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=live_games, lang=lang),
-            build_website_node(lang=lang),
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name="Modos de Juego Relacionados"
-                if is_es
-                else "Matching Daily Football Trivia Modes",
-                items=[
-                    (
-                        g["name_es"] if is_es else g["name"],
-                        f"{SITE_URL}{game_prefix}{g['id']}.html",
-                    )
-                    for g in live_games
-                ],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Trivia de Fútbol" if is_es else "Football Trivia", canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_faq_node(faqs),
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=(
+            "Modos de Juego Relacionados" if is_es else "Matching Daily Football Trivia Modes"
+        ),
+        itemlist_items=[
+            (
+                g["name_es"] if is_es else g["name"],
+                f"{SITE_URL}{game_prefix}{g['id']}.html",
+            )
+            for g in live_games
         ],
-    }
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_url),
+            ("Trivia de Fútbol" if is_es else "Football Trivia", canonical_url),
+        ],
+        faqs=faqs,
+        include_dataset=True,
+        games=live_games,
+    )
 
     diff_meta = [
         (
@@ -1845,7 +1795,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             )
             q_counter += 1
 
-        diff_hue = resolve_accent_hue(diff_color)
+        diff_hue = accent_hue_from_hex(diff_color)
         sections_html.append(
             f'<section id="tier-{diff_key}" class="space-y-5">\n'
             f'<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">\n'
@@ -2116,50 +2066,31 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             ),
         ]
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(lang=lang),
-            build_website_node(lang=lang),
-            build_dataset_node(
-                lang=lang,
-                date_modified=today_str,
-                canonical_url=canonical_url,
-            ),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=today_str,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=f"Respuestas de Playmaker ({yest_str})"
-                if is_es
-                else f"Playmaker Yesterday's Answers ({yest_str})",
-                items=[
-                    (
-                        f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
-                        f"{SITE_URL}{game_prefix}{c['id']}.html",
-                    )
-                    for c in cards
-                ],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Respuestas de Ayer" if is_es else "Yesterday's Answers", canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_faq_node(faqs),
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=today_str,
+        itemlist_name=(
+            f"Respuestas de Playmaker ({yest_str})"
+            if is_es
+            else f"Playmaker Yesterday's Answers ({yest_str})"
+        ),
+        itemlist_items=[
+            (
+                f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
+                f"{SITE_URL}{game_prefix}{c['id']}.html",
+            )
+            for c in cards
         ],
-    }
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_url),
+            ("Respuestas de Ayer" if is_es else "Yesterday's Answers", canonical_url),
+        ],
+        faqs=faqs,
+        include_dataset=True,
+    )
 
     cards_html = []
     puzzle_lbl = "RETO" if is_es else "PUZZLE"
@@ -2187,7 +2118,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         )
 
         bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
-        hue = resolve_accent_hue(col)
+        hue = accent_hue_from_hex(col)
         cards_html.append(
             f'<article class="fa-acard">'
             f'<div class="fa-ahead">'
@@ -2479,46 +2410,31 @@ def render_dated_answers_archive_page(
         prev_lbl = f"← {prev_date}" if prev_date else ""
         next_lbl = f"{next_date} →" if next_date else ""
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.split(" | ")[0],
-                description=description,
-                lang=lang,
-                date_modified=d_str,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-                date_published=d_str,
-            ),
-            build_item_list_node(
-                name=f"Respuestas de Playmaker ({d_str} UTC)"
-                if is_es
-                else f"Playmaker Answers ({d_str} UTC)",
-                items=[
-                    (
-                        f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
-                        f"{SITE_URL}{game_prefix}{e['id']}.html",
-                    )
-                    for e in entries
-                ],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Respuestas de Ayer" if is_es else "Yesterday's Answers", answers_index_url),
-                    (f"{d_str} UTC", canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.split(" | ")[0],
+        description=description,
+        lang=lang,
+        date_modified=d_str,
+        itemlist_name=(
+            f"Respuestas de Playmaker ({d_str} UTC)"
+            if is_es
+            else f"Playmaker Answers ({d_str} UTC)"
+        ),
+        itemlist_items=[
+            (
+                f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
+                f"{SITE_URL}{game_prefix}{e['id']}.html",
+            )
+            for e in entries
         ],
-    }
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_url),
+            ("Respuestas de Ayer" if is_es else "Yesterday's Answers", answers_index_url),
+            (f"{d_str} UTC", canonical_url),
+        ],
+        date_published=d_str,
+    )
 
     puzzle_lbl = "RETO" if is_es else "PUZZLE"
     play_arch_lbl = "Jugar archivo" if is_es else "Play archive board"
@@ -2547,7 +2463,7 @@ def render_dated_answers_archive_page(
             f"<span>{esc(no_archive_lbl)}</span></span>"
         )
         bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
-        hue = resolve_accent_hue(col)
+        hue = accent_hue_from_hex(col)
         cards_html.append(
             f'<article class="fa-acard">'
             f"<div>"

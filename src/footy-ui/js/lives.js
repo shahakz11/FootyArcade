@@ -1,5 +1,5 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
-import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, playSfx } from './core.js';
+import { $id, $el, FEEDBACK_WEBHOOK_URL, getLocale, uiT, _tKey, playSfx } from './core.js';
 import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';
@@ -13,6 +13,7 @@ import {
   trackEvent,
   flushAnalyticsBatch,
   safeTry,
+  trimLow,
 } from './analytics.js';
 import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
@@ -66,17 +67,12 @@ export function FootyLives(cfg, onDeadCb) {
     }
 
     if (updateOpts?.announce && lives !== prevLives) {
-      const isEs = isSpanishLocale();
       FootyAnnouncer.announce(
         isDead()
-          ? _tKey('a11y_lives_none', isEs ? 'No quedan vidas' : 'No lives remaining')
+          ? _tKey('a11y_lives_none', 'No lives remaining')
           : lives === 1
-            ? _tKey('a11y_lives_remaining_one', isEs ? 'Queda 1 vida' : '1 life remaining')
-            : _tKey(
-                'a11y_lives_remaining_many',
-                isEs ? `Quedan ${lives} vidas` : `${lives} lives remaining`,
-                { count: lives }
-              ),
+            ? _tKey('a11y_lives_remaining_one', '1 life remaining')
+            : _tKey('a11y_lives_remaining_many', `${lives} lives remaining`, { count: lives }),
         'polite'
       );
     }
@@ -107,10 +103,7 @@ export function FootyLives(cfg, onDeadCb) {
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      toast(
-        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
-        'success'
-      );
+      toast(_tKey('toast_life_added', '+1 Life! ❤️'), 'success');
     }
   };
   this.get = () => lives;
@@ -494,16 +487,11 @@ export function upsertOverridePlayer(pool, ov, defaults) {
 }
 
 // ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
-const trimLowOverride = (v) =>
-  String(v || '')
-    .trim()
-    .toLowerCase();
-
 const toInt = (v) => parseInt(v, 10) || 0;
 
 export function resolveOverrideSteps(steps, ov, opts) {
   if (!isArr(steps) || !isAObj(ov)) return [];
-  const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
+  const nat = opts?.matchNationality && trimLow(ov.nationality);
   const num =
     toInt(ov.step_number) ||
     +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
@@ -515,7 +503,7 @@ export function resolveOverrideSteps(steps, ov, opts) {
         : [];
   return nat
     ? list.filter((s) => {
-        const sn = trimLowOverride(s.nationality);
+        const sn = trimLow(s.nationality);
         return sn === nat || (num > 0 && !sn);
       })
     : list;
@@ -534,7 +522,7 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
 }
 
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const win = W();
   const pathname = win?.location?.pathname || '';
   const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
@@ -574,7 +562,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
   const links = isArchive
     ? [
         {
-          label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+          label: _tKey('bit_today', "Today's Puzzle"),
           href: `${gameId}.html`,
           gameId,
           daysAgo: 0,
@@ -596,13 +584,9 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     links.push({
       label: isDay
         ? d === 1
-          ? isEs
-            ? 'Ayer'
-            : 'Yesterday'
-          : isEs
-            ? `Hace ${d} días`
-            : `${d} days ago`
-        : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, isEs ? 'es' : 'en'),
+          ? _tKey('bit_yest', 'Yesterday')
+          : _tKey('bit_days', `${d} days ago`, { d })
+        : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
       href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
       gameId,
       daysAgo: d,
@@ -614,10 +598,9 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
 }
 
 export function formatFee(val, transferType) {
-  const es = isSpanishLocale();
   const fee = parseFloat(val);
-  const t = trimLowOverride(transferType);
-  const loan = es ? 'Cesión' : 'Loan';
+  const t = trimLow(transferType);
+  const loan = _tKey('fee_loan', 'Loan');
   if (fee > 0) {
     const f =
       '€' +
@@ -627,31 +610,25 @@ export function formatFee(val, transferType) {
   return t === 'loan'
     ? loan
     : t === 'return from loan' || t === 'loan return'
-      ? es
-        ? 'Fin de Cesión'
-        : 'Loan Return'
+      ? _tKey('fee_ret', 'Loan Return')
       : t === 'transfer' || t === 'free' || t === 'free transfer'
-        ? es
-          ? 'Traspaso Libre'
-          : 'Free Transfer'
+        ? _tKey('fee_free', 'Free Transfer')
         : t === 'draft'
           ? 'Draft'
-          : es
-            ? 'Libre / Cesión'
-            : 'Free / Loan';
+          : _tKey('fee_fl', 'Free / Loan');
 }
 
 export function renderOutcomeBadge(status, opts = {}) {
-  const key = typeof status === 'string' ? trimLowOverride(status) : '';
+  const key = typeof status === 'string' ? trimLow(status) : '';
   const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
   if (!outcomeIcon) return '';
   const p = 'fa-outcome-badge';
   const label =
     key === 'solved'
-      ? _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved')
+      ? _tKey('outcome_solved', 'Solved')
       : key === 'missed'
-        ? _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')
-        : _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed');
+        ? _tKey('outcome_missed', 'Missed')
+        : _tKey('outcome_revealed', 'Revealed');
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
   return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
 }
@@ -663,7 +640,7 @@ const COMPETITION_LABELS = {
 };
 
 export function formatCompetition(slug) {
-  const raw = trimLowOverride(slug);
+  const raw = trimLow(slug);
   const hit = raw && COMPETITION_LABELS[raw];
   return typeof hit === 'string'
     ? hit
@@ -679,14 +656,15 @@ export function formatMatchDate(isoDate, lang) {
   if (!m) return raw;
   const [, y, mo, d] = m.map(Number);
   if (new Date(Date.UTC(y, mo - 1, d)).toISOString().slice(0, 10) !== raw) return raw;
-  const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
-  const isEs = l ? l.startsWith('es') : isSpanishLocale();
+  const loc = getLocale(lang);
   const mName = (
-    isEs
-      ? 'ene feb mar abr may jun jul ago sep oct nov dic'
-      : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
+    loc === 'pt'
+      ? 'jan fev mar abr mai jun jul ago set out nov dez'
+      : loc === 'es'
+        ? 'ene feb mar abr may jun jul ago sep oct nov dic'
+        : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
   ).split(' ')[mo - 1];
-  return isEs ? `${d} ${mName} ${y}` : `${mName} ${d}, ${y}`;
+  return loc === 'en' ? `${mName} ${d}, ${y}` : `${d} ${mName} ${y}`;
 }
 
 export function initGameNote(note, opts) {

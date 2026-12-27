@@ -1,6 +1,10 @@
 // Accessible live-region announcer, focus primitives, and bypass landmarks
-import { $id, $el, isSpanishLocale, uiT, scrollToElement } from './core.js';
+import { $id, $el, getLocale, _tKey, uiT, scrollToElement } from './core.js';
 import { runtimeState } from './state.js';
+
+const _doc = () => (typeof document < 'u' ? document : null);
+const _attr = (el, k) => el?.getAttribute?.(k);
+const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
 
 const _dlg = () => runtimeState._footyDialog;
 export const FootyDialogProxy = {
@@ -28,13 +32,10 @@ export const FootyAnnouncer = (function () {
   const pendingTimers = { polite: null, assertive: null };
   const pendingQueue = { polite: [], assertive: [] };
 
-  const canAccessDom = () =>
-    Boolean(
-      typeof document !== 'undefined' &&
-      document.getElementById &&
-      document.createElement &&
-      document.body?.appendChild
-    );
+  const canAccessDom = () => {
+    const d = _doc();
+    return Boolean(d?.getElementById && d.createElement && d.body?.appendChild);
+  };
 
   function ensureRegion(id, role, politeness) {
     if (!canAccessDom()) return null;
@@ -44,15 +45,11 @@ export const FootyAnnouncer = (function () {
       el = $el('div');
       el.id = id;
       el.className = 'fa-sr-only';
-    } else {
-      el.classList?.add?.('fa-sr-only');
-    }
-    if (el.setAttribute) {
-      el.setAttribute('role', role);
-      el.setAttribute('aria-live', politeness);
-      el.setAttribute('aria-atomic', 'true');
-    }
-    if (created) document.body.appendChild(el);
+    } else el.classList?.add?.('fa-sr-only');
+    _setAttr(el, 'role', role);
+    _setAttr(el, 'aria-live', politeness);
+    _setAttr(el, 'aria-atomic', 'true');
+    if (created) _doc().body.appendChild(el);
     return el;
   }
 
@@ -128,38 +125,23 @@ export const FootyAnnouncer = (function () {
     return stripEmojis(details);
   }
 
-  function announceHint(details, opts = {}) {
-    const cleanDetails = formatDetails(details);
-    if (!cleanDetails) return '';
+  const _a11yReveal = (key, en, es, details, opts) => {
+    const d = formatDetails(details);
+    if (!d) return '';
+    const l = getLocale();
     return announce(
-      uiT(
-        'a11y_hint_revealed',
-        { details: cleanDetails },
-        isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
-      ),
+      _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
       opts?.politeness || 'polite'
     );
-  }
+  };
 
-  function announceReveal(details, opts = {}) {
-    const cleanDetails = formatDetails(details);
-    if (!cleanDetails) return '';
-    const msg =
-      opts?.type === 'step'
-        ? uiT(
-            'a11y_step_revealed',
-            { name: cleanDetails, details: cleanDetails },
-            isSpanishLocale() ? `Paso revelado: ${cleanDetails}` : `Step revealed: ${cleanDetails}`
-          )
-        : uiT(
-            'a11y_player_revealed',
-            { name: cleanDetails, details: cleanDetails },
-            isSpanishLocale()
-              ? `Jugador revelado: ${cleanDetails}`
-              : `Player revealed: ${cleanDetails}`
-          );
-    return announce(msg, opts?.politeness || 'polite');
-  }
+  const announceHint = (details, opts) =>
+    _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+
+  const announceReveal = (details, opts) =>
+    opts?.type === 'step'
+      ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
+      : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
 
   function clear() {
     ['polite', 'assertive'].forEach((level) => {
@@ -216,33 +198,25 @@ export function showGuessError(msg, elOrId = 'error-message') {
 // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
 // ────────────────────────────────────────────────────────
 export function initBypassAndLandmarks() {
-  const doc = typeof document !== 'undefined' && document.body ? document : null;
-  if (!doc) return { skipLink: null, main: null, nav: null };
+  const doc = _doc();
+  if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-  const skipLabel = uiT(
-    'skip_to_main',
-    isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
-  );
-  const navLabel = uiT(
-    'nav_primary_aria',
-    isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
-  );
+  const skipLabel = uiT('skip_to_main', 'Skip to main content');
+  const navLabel = uiT('nav_primary_aria', 'Primary navigation');
   const ensureTab = (el) => {
-    if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
-      el.setAttribute?.('tabindex', '-1');
+    if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
+      _setAttr(el, 'tabindex', '-1');
   };
 
-  // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
   const main = doc.querySelector?.('main') || null;
   const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
   if (main) ensureTab(main);
 
-  // 2. Prepend a single focus-only skip link as the first child of <body>
   let skipLink = doc.querySelector?.('.fa-skip-link') || null;
   if (main && !skipLink && typeof doc.createElement === 'function') {
     skipLink = $el('a');
     skipLink.className = 'fa-skip-link';
-    skipLink.setAttribute?.('href', `#${targetId}`);
+    _setAttr(skipLink, 'href', `#${targetId}`);
     skipLink.textContent = skipLabel;
     skipLink.addEventListener?.('click', (e) => {
       const target = $id(targetId) || doc.querySelector?.('main');
@@ -256,12 +230,11 @@ export function initBypassAndLandmarks() {
     else doc.body.prepend?.(skipLink);
   }
 
-  // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
   let nav = null;
   const header = doc.querySelector?.('header') || null;
   if (header) {
     nav =
-      header.getAttribute?.('role') === 'navigation'
+      _attr(header, 'role') === 'navigation'
         ? header
         : header.querySelector?.('nav, [role="navigation"]') || null;
     if (!nav) {
@@ -280,8 +253,8 @@ export function initBypassAndLandmarks() {
         if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
       }
       if (navTarget?.setAttribute) {
-        navTarget.setAttribute('role', 'navigation');
-        navTarget.setAttribute('aria-label', navLabel);
+        _setAttr(navTarget, 'role', 'navigation');
+        _setAttr(navTarget, 'aria-label', navLabel);
         nav = navTarget;
       }
     }

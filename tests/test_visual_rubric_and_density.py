@@ -218,6 +218,47 @@ _READ_CLS_JS = """() => new Promise((resolve) => {
     });
 })"""
 
+_INSTALL_FETCH_TRACKER_JS = """() => {
+    window.__faPendingFetches = 0;
+    const origFetch = window.fetch;
+    if (typeof origFetch !== 'function') return;
+    window.fetch = function(...args) {
+        window.__faPendingFetches += 1;
+        let result;
+        try {
+            result = origFetch.apply(this, args);
+        } catch (err) {
+            window.__faPendingFetches = Math.max(0, window.__faPendingFetches - 1);
+            throw err;
+        }
+        return Promise.resolve(result).finally(() => {
+            window.__faPendingFetches = Math.max(0, window.__faPendingFetches - 1);
+        });
+    };
+}"""
+
+_WAIT_FETCHES_SETTLED_JS = """() => new Promise((resolve) => {
+    const deadline = performance.now() + 10000;
+    let idleFrames = 0;
+    const step = () => {
+        if ((window.__faPendingFetches || 0) === 0) {
+            idleFrames += 1;
+            if (idleFrames >= 2) {
+                resolve(true);
+                return;
+            }
+        } else {
+            idleFrames = 0;
+        }
+        if (performance.now() >= deadline) {
+            resolve(false);
+            return;
+        }
+        requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+})"""
+
 _MEASURE_MOBILE_JS = """(params) => {
     const { isLobby, routeKind: rawKind, foldHeight, minTouchPx } = params;
     const routeKind = rawKind || (isLobby ? 'lobby' : 'game');
@@ -1393,31 +1434,38 @@ def _flush_layout_after_resize(page: Page) -> None:
     )
 
 
+def _capture_viewport_screenshot(
+    page: Page,
+    route: str,
+    artifact_dir: Path,
+    subdir: str,
+) -> str:
+    """Capture a viewport-clipped PNG screenshot at the page's current viewport size."""
+    slug = route_to_slug(route)
+    target_dir = artifact_dir / subdir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target_path = target_dir / f"{slug}.png"
+    page.screenshot(path=str(target_path), full_page=False)
+    return str(target_path.relative_to(artifact_dir))
+
+
 def _capture_route_screenshots(
     page: Page,
     route: str,
     artifact_dir: Path,
 ) -> dict[str, str]:
     """Capture viewport-clipped mobile (390x844) and desktop (1280x800) PNG screenshots."""
-    slug = route_to_slug(route)
-    mobile_dir = artifact_dir / "mobile_390x844"
-    desktop_dir = artifact_dir / "desktop_1280x800"
-    mobile_dir.mkdir(parents=True, exist_ok=True)
-    desktop_dir.mkdir(parents=True, exist_ok=True)
-
-    mobile_path = mobile_dir / f"{slug}.png"
     page.set_viewport_size(MOBILE_VIEWPORT)
     _flush_layout_after_resize(page)
-    page.screenshot(path=str(mobile_path), full_page=False)
+    mobile_rel = _capture_viewport_screenshot(page, route, artifact_dir, "mobile_390x844")
 
-    desktop_path = desktop_dir / f"{slug}.png"
     page.set_viewport_size(DESKTOP_VIEWPORT)
     _flush_layout_after_resize(page)
-    page.screenshot(path=str(desktop_path), full_page=False)
+    desktop_rel = _capture_viewport_screenshot(page, route, artifact_dir, "desktop_1280x800")
 
     return {
-        "mobile": str(mobile_path.relative_to(artifact_dir)),
-        "desktop": str(desktop_path.relative_to(artifact_dir)),
+        "mobile": mobile_rel,
+        "desktop": desktop_rel,
     }
 
 
@@ -1562,16 +1610,16 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         "localStorage.setItem('footy_consent', 'accepted');"
                     )
                     ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
+                    ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                     page, guard = open_guarded_page(ctx)
 
                     for route in ALL_ROUTES:
                         guard.clear()
                         rkind = route_fold_kind(route)
                         page.set_viewport_size(MOBILE_VIEWPORT)
-                        wait_until = "load" if rkind == "content" else "domcontentloaded"
-                        page.goto(f"{server.base_url}{route}", wait_until=wait_until)
+                        page.goto(f"{server.base_url}{route}", wait_until="load")
                         if rkind != "content":
-                            page.wait_for_load_state("networkidle")
+                            page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         mobile_cls = page.evaluate(_READ_CLS_JS)
                         page.evaluate(_DISMISS_HTP_JS)
 
@@ -1589,6 +1637,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 _MEASURE_EDITORIAL_JS, "default"
                             )
 
+                        if cls.artifact_dir is not None:
+                            screenshot_manifest[route] = {
+                                "mobile": _capture_viewport_screenshot(
+                                    page, route, cls.artifact_dir, "mobile_390x844"
+                                ),
+                            }
+
                         page.set_viewport_size(NARROW_VIEWPORT)
                         _flush_layout_after_resize(page)
                         narrow_metrics = page.evaluate(
@@ -1599,11 +1654,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "minTouchPx": min_touch_px,
                             },
                         )
-
-                        if cls.artifact_dir is not None:
-                            screenshot_manifest[route] = _capture_route_screenshots(
-                                page, route, cls.artifact_dir
-                            )
 
                         guard.assert_no_errors(route)
 
@@ -1841,17 +1891,24 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         "localStorage.setItem('footy_consent', 'accepted');"
                     )
                     desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
+                    desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                     desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
                     for route in ALL_ROUTES:
                         desktop_guard.clear()
                         rkind = route_fold_kind(route)
-                        wait_until = "load" if rkind == "content" else "domcontentloaded"
-                        desktop_page.goto(f"{server.base_url}{route}", wait_until=wait_until)
+                        desktop_page.goto(f"{server.base_url}{route}", wait_until="load")
                         if rkind != "content":
-                            desktop_page.wait_for_load_state("networkidle")
+                            desktop_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         desktop_cls = desktop_page.evaluate(_READ_CLS_JS)
                         routes_data[route]["cls_desktop"] = desktop_cls["cls"]
                         routes_data[route]["cls_desktop_sources"] = desktop_cls["sources"]
+                        if cls.artifact_dir is not None:
+                            desktop_page.evaluate(_DISMISS_HTP_JS)
+                            screenshot_manifest.setdefault(route, {})["desktop"] = (
+                                _capture_viewport_screenshot(
+                                    desktop_page, route, cls.artifact_dir, "desktop_1280x800"
+                                )
+                            )
                         desktop_guard.assert_no_errors(f"desktop_cls:{route}")
                 finally:
                     desktop_ctx.close()
@@ -1867,14 +1924,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     dark_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
                         "localStorage.setItem('footy_v2_display_prefs', "
                         "JSON.stringify({ theme: 'dark', contrast: 'default' }));"
                     )
+                    dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                     dark_page, dark_guard = open_guarded_page(dark_ctx)
                     for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                         dark_guard.clear()
-                        dark_page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
-                        dark_page.wait_for_load_state("networkidle")
+                        dark_page.goto(f"{server.base_url}{route}", wait_until="load")
+                        dark_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         dark_page.evaluate(_DISMISS_HTP_JS)
                         editorial_data["dark"][route] = dark_page.evaluate(
                             _MEASURE_EDITORIAL_JS, "dark"
@@ -1894,14 +1955,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     hc_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
                         "localStorage.setItem('footy_v2_display_prefs', "
                         "JSON.stringify({ theme: 'light', contrast: 'high' }));"
                     )
+                    hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                     hc_page, hc_guard = open_guarded_page(hc_ctx)
                     for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                         hc_guard.clear()
-                        hc_page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
-                        hc_page.wait_for_load_state("networkidle")
+                        hc_page.goto(f"{server.base_url}{route}", wait_until="load")
+                        hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         hc_page.evaluate(_DISMISS_HTP_JS)
                         high_contrast_data[route] = hc_page.evaluate(_MEASURE_HIGH_CONTRAST_JS)
                         hc_guard.assert_no_errors(f"high_contrast:{route}")

@@ -20,7 +20,7 @@ import {
 // 10. GDPR Cookie Consent & Google Consent Mode v2
 // ────────────────────────────────────────────────────────
 function updateGtagConsent(status) {
-  if (typeof window !== 'undefined') {
+  if (typeof window < 'u') {
     window.gtag?.('consent', 'update', {
       ad_storage: status,
       ad_user_data: status,
@@ -36,17 +36,16 @@ export const FootyConsent = {
 
   getConsent() {
     try {
-      const stored = localStorage.getItem(this.STORAGE_KEY);
-      if (stored === 'granted' || stored === 'denied') {
-        return stored;
-      }
-      const legacy = localStorage.getItem(this.LEGACY_KEY);
+      const s = localStorage,
+        stored = s.getItem(this.STORAGE_KEY);
+      if (stored === 'granted' || stored === 'denied') return stored;
+      const legacy = s.getItem(this.LEGACY_KEY);
       if (legacy === 'accepted' || legacy === 'declined') {
         const mapped = legacy === 'accepted' ? 'granted' : 'denied';
-        localStorage.setItem(this.STORAGE_KEY, mapped);
+        s.setItem(this.STORAGE_KEY, mapped);
         return mapped;
       }
-    } catch (e) {}
+    } catch {}
     return null;
   },
 
@@ -54,15 +53,16 @@ export const FootyConsent = {
     const isGranted = status === 'granted';
     const normalized = isGranted ? 'granted' : 'denied';
     try {
-      localStorage.setItem(this.STORAGE_KEY, normalized);
-      localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
-      if (!isGranted) localStorage.removeItem('footy_visitor_id');
-    } catch (e) {}
+      const s = localStorage;
+      s.setItem(this.STORAGE_KEY, normalized);
+      s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+      if (!isGranted) s.removeItem('footy_visitor_id');
+    } catch {}
 
     if (!isGranted) {
       try {
         sessionStorage.removeItem('footy_session_id');
-      } catch (e) {}
+      } catch {}
       clearAttributionStorage();
       clearPreConsentEvents();
       clearAnalyticsBatchQueue();
@@ -112,7 +112,7 @@ export const FootyConsent = {
   },
 
   bindSettingsTriggers() {
-    if (typeof document === 'undefined') return;
+    if (typeof document > 'u') return;
     document.querySelectorAll('[data-action="open-cookie-settings"]').forEach((btn) => {
       btn.removeEventListener('click', this._onTriggerClick);
       btn.addEventListener('click', this._onTriggerClick);
@@ -122,7 +122,7 @@ export const FootyConsent = {
   _onTriggerClick(e) {
     e?.preventDefault?.();
     FootyConsent._lastTriggerEl =
-      e?.currentTarget || (typeof document !== 'undefined' ? document.activeElement : null);
+      e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
     FootyConsent.showBanner({ focus: true, scrollIntoView: true });
   },
 };
@@ -131,21 +131,18 @@ export function initAnalyticsAndConsent() {
   bindAnalyticsFlushListeners();
   const consent = FootyConsent.getConsent();
   if (consent !== 'denied') captureLandingAttribution();
-  if (!consent) {
-    FootyConsent.showBanner();
-  } else {
+  if (!consent) FootyConsent.showBanner();
+  else {
     updateGtagConsent(consent);
     replayOfflineTelemetryQueue();
   }
   FootyConsent.bindSettingsTriggers();
 
-  // Error tracking catcher (anonymous exception logging)
-  if (typeof window !== 'undefined') {
+  if (typeof window < 'u') {
     window.addEventListener?.('online', replayOfflineTelemetryQueue);
     const logErr = (description, fatal) => {
-      if (FootyConsent.getConsent() === 'granted') {
+      if (FootyConsent.getConsent() === 'granted')
         window.gtag?.('event', 'exception', { description, fatal });
-      }
     };
     window.addEventListener('error', (e) =>
       logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)

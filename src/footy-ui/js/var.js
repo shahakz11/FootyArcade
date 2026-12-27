@@ -3,7 +3,7 @@ import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/var.css';
-import { $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, faIconSvg } from './core.js';
+import { $el, FEEDBACK_WEBHOOK_URL, uiT, _tKey, faIconSvg } from './core.js';
 import { fetchGasJson } from './gas-client.js';
 import { fetchGiphyGif, ICON_ROTATE_RIGHT } from './lazy-utils.js';
 
@@ -112,18 +112,8 @@ export function showFeedback(opts) {
   let announceMsg = toastMsg;
   if (canShowVar) {
     const varNote = isFinalLifeVarPrompt
-      ? _tKey(
-          'a11y_var_final',
-          isSpanishLocale()
-            ? 'Última vida. Revisar VAR o Terminar partido.'
-            : 'Final life. Check VAR or End Match.'
-        )
-      : _tKey(
-          'a11y_var_available',
-          isSpanishLocale()
-            ? 'Botón de apelación al VAR disponible.'
-            : 'VAR appeal button available.'
-        );
+      ? _tKey('a11y_var_final', 'Final life. Check VAR or End Match.')
+      : _tKey('a11y_var_available', 'VAR appeal button available.');
     announceMsg = /[.!?]$/.test(toastMsg.trim())
       ? `${toastMsg.trim()} ${varNote}`
       : `${toastMsg.trim()}. ${varNote}`;
@@ -155,11 +145,8 @@ export function showFeedback(opts) {
   card.className = `fa-feedback-card fa-feedback-card--${opts.isCorrect ? 'correct' : 'error'}`;
 
   const canShowReportIssue = !opts.isCorrect && !canShowVar;
-  const reportIssueLabel = _tKey(
-    'feedback_report_issue_link',
-    isSpanishLocale() ? 'Reportar problema' : 'Report Issue'
-  );
-  const endMatchLabel = _tKey('var_end_btn', isSpanishLocale() ? 'Terminar partido' : 'End Match');
+  const reportIssueLabel = _tKey('feedback_report_issue_link', 'Report Issue');
+  const endMatchLabel = _tKey('var_end_btn', 'End Match');
 
   card.innerHTML =
     `${faIconSvg(opts.isCorrect ? _VAR_ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +

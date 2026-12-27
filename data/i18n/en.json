@@ -614,7 +614,18 @@
     "rarity_col_pick": "Your Pick",
     "rarity_col_popular": "Most Pop.",
     "rarity_col_rarest": "Rarest",
-    "rarity_missed_label": "Missed"
+    "rarity_missed_label": "Missed",
+    "bit_today": "Today's Puzzle",
+    "bit_yest": "Yesterday",
+    "bit_days": "{d} days ago",
+    "fee_loan": "Loan",
+    "fee_ret": "Loan Return",
+    "fee_free": "Free Transfer",
+    "fee_fl": "Free / Loan",
+    "ho_more": "More options",
+    "ho_data": "Data info",
+    "ho_puz": "Puzzle",
+    "ho_past": "Past"
   },
   "glossary": {
     "nationalities": {

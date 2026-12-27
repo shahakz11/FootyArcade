@@ -9,11 +9,11 @@
   try {
     const loc = window.location;
     const pathname = loc.pathname || '';
-    const m = pathname.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);
+    const m = pathname.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);
     if (!m) return;
     const gameId = m[1];
     const mode = m[2] ? m[2].toLowerCase() : '';
-    const prefix = `${pathname.includes('/es/games/') ? '../..' : '..'}/games/`;
+    const prefix = `${/\/[a-z]{2}\/games\//i.test(pathname) ? '../..' : '..'}/games/`;
     const noop = () => {};
     const enc = encodeURIComponent;
     const qv = (v) => (v ? `?v=${enc(v)}` : '');

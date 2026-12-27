@@ -94,13 +94,13 @@
       }));
   };
 
-  function bootLazyModules(tasks, target = typeof window !== 'undefined' ? window : null) {
-    const pending = new Set(tasks.map(([load, init]) => ({ load, init, active: false })));
-    let bound = false;
+  function bootLazyModules(tasks, target = typeof window < 'u' ? window : null) {
+    const pending = new Set(tasks.map(([load, init]) => ({ load, init })));
+    let bound = 0;
 
     const cleanup = () => {
-      if (bound && pending.size === 0) {
-        bound = false;
+      if (bound && !pending.size) {
+        bound = 0;
         target?.removeEventListener?.('online', run);
       }
     };
@@ -108,21 +108,20 @@
     const run = () => {
       for (const task of pending) {
         if (task.active) continue;
-        task.active = true;
+        task.active = 1;
         Promise.resolve()
           .then(task.load)
           .then(
             (mod) => {
-              task.active = false;
-              if (!pending.has(task)) return;
-              pending.delete(task);
+              task.active = 0;
+              if (!pending.delete(task)) return;
               cleanup();
               task.init(mod);
             },
             () => {
-              task.active = false;
-              if (!bound && pending.size > 0 && target?.addEventListener) {
-                bound = true;
+              task.active = 0;
+              if (!bound && pending.size && target?.addEventListener) {
+                bound = 1;
                 target.addEventListener('online', run);
               }
             }
@@ -146,7 +145,7 @@
 
   // ── Canonical Domain & Route Enforcement ─────────────────
   function enforceCanonicalDomain() {
-    const loc = typeof window !== 'undefined' && window.location;
+    const loc = typeof window < 'u' && window.location;
     if (!loc) return false;
     const { hostname: h, pathname: p } = loc;
     if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
@@ -160,32 +159,31 @@
     return false;
   }
 
-  const resolveActiveLocale = () => {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-      const lang = String(FootyI18n.getLang() || '')
-        .trim()
-        .toLowerCase();
-      if (lang) return lang.split('-')[0];
+  const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
+  const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+
+  const getLocale = (l) => {
+    if ((l = _nl(l))) return l;
+    const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
+    if (g && g !== 'en') return g;
+    const p =
+      (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
+      (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
+      g;
+    if (p) return p;
+    try {
+      return (typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'))) || 'en';
+    } catch {
+      return 'en';
     }
-    const htmlLang =
-      typeof document !== 'undefined'
-        ? String(document.documentElement?.lang || '')
-            .trim()
-            .toLowerCase()
-        : '';
-    if (htmlLang && htmlLang !== 'en') return htmlLang.split('-')[0];
-    const pathname = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
-    const m = pathname.match(/^\/([a-z]{2})(?:\/|$)/i);
-    if (m) return m[1].toLowerCase();
-    return 'en';
   };
 
-  const isSpanishLocale = () => {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
-      return FootyI18n.isSpanish();
-    }
-    return resolveActiveLocale() === 'es';
-  };
+  const resolveActiveLocale = getLocale;
+
+  const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
+  const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
+  const isSpanishLocale = () =>
+    typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
 
   function escapeStatsHtml(str) {
     return `${str ?? ''}`.replace(
@@ -206,11 +204,9 @@
     );
 
   function _tKey(key, fallback, vars, lang) {
-    if (typeof FootyI18n !== 'undefined') {
-      if (typeof FootyI18n.tr === 'function') {
-        return FootyI18n.tr(key, fallback, vars, lang);
-      }
-      if (typeof FootyI18n.t === 'function') {
+    if (typeof FootyI18n < 'u') {
+      if (FootyI18n.tr) return FootyI18n.tr(key, fallback, vars, lang);
+      if (FootyI18n.t) {
         const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
         if (val && val !== key) return val;
       }
@@ -263,8 +259,7 @@
    */
   const prefersReducedMotion = () =>
     Boolean(
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     );
 
   /**
@@ -318,14 +313,13 @@
   }
 
   function mountStatsTrigger(gameId, onOpenStats) {
-    if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
+    if (typeof document > 'u' || !gameId || $id('stats-btn')) return;
 
-    const isEs = isSpanishLocale();
     const statsBtn = createHeaderIconBtn(
       'stats-btn',
       'fa-header-stats-btn',
-      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      _tKey('stats_btn_aria', 'View statistics'),
+      _tKey('stats_title', 'Statistics'),
       'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
       onOpenStats
     );
@@ -344,19 +338,18 @@
   }
 
   function mountSettingsTrigger(onOpenSettings) {
-    if (typeof document === 'undefined') return;
+    if (typeof document > 'u') return;
     applyDisplayPrefs(getDisplayPrefs());
     if ($id('fa-settings-btn')) return;
 
     const header = document.querySelector?.('header');
     if (!header) return;
 
-    const isEs = isSpanishLocale();
     const btn = createHeaderIconBtn(
       'fa-settings-btn',
       'fa-header-settings-btn',
-      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-      _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+      _tKey('settings_btn_aria', 'Display settings'),
+      _tKey('settings_title', 'Settings'),
       'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
       onOpenSettings
     );
@@ -374,14 +367,12 @@
   }
 
   function mountFeedbackTrigger() {
-    if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
-      return;
-    }
+    if (typeof document > 'u' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
     const trigger = $el('button');
     trigger.type = 'button';
     trigger.className = 'fa-feedback-trigger';
     trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
+    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`;
     const dock = $el('div');
     dock.className = 'fa-feedback-dock';
     dock.appendChild(trigger);
@@ -412,13 +403,13 @@
     try {
       const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
       if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
-    } catch (_) {}
+    } catch {}
     return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
   }
 
   function applyDisplayPrefs(prefs) {
     const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
-    const root = typeof document !== 'undefined' && document.documentElement;
+    const root = typeof document < 'u' && document.documentElement;
     if (root) {
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
@@ -446,9 +437,8 @@
   let _sfxS;
   function playSfx(cue) {
     if (getDisplayPrefs().sound === 'off') return;
-    if (typeof window !== 'undefined' && window.FootySfx?.play)
-      return cue && window.FootySfx.play(cue);
-    if (typeof document === 'undefined') return;
+    if (typeof window < 'u' && window.FootySfx?.play) return cue && window.FootySfx.play(cue);
+    if (typeof document > 'u') return;
     if (!_sfxS) {
       _sfxS = $el('script');
       const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
@@ -463,7 +453,7 @@
     const next = (_memoryDisplayPrefs = _normalizePrefs({ ...getDisplayPrefs(), ...partial }));
     try {
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-    } catch (_) {}
+    } catch {}
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
     try {
@@ -472,12 +462,12 @@
       window?.dispatchEvent?.(
         typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
       );
-    } catch (_) {}
+    } catch {}
     return next;
   }
 
   const isPendingLeagueLoad = (gameId) => {
-    if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
+    if (typeof window > 'u' || window.FootyLeagueMode?.active) return false;
     const { search, pathname } = window.location || {};
     const lm = window.FootyLeagueMode;
     return Boolean(
@@ -488,7 +478,7 @@
   };
 
   const isLeagueLoadInFlight = (gameId) =>
-    typeof window !== 'undefined' &&
+    typeof window < 'u' &&
     (window.FootyLeagueMode
       ? Boolean(window.FootyLeagueMode.pendingLoad)
       : isPendingLeagueLoad(gameId));
@@ -523,7 +513,7 @@
         document.referrer?.includes?.('android-app://')
       )
         return 'standalone';
-    } catch (_) {}
+    } catch {}
     return 'browser';
   }
 
@@ -989,7 +979,7 @@
           puzzleNum: pNum,
           reason,
           ...(surface ? { surface } : {}),
-          locale: isSpanishLocale() ? 'es' : 'en',
+          locale: getLocale(),
         });
       } catch (_) {}
     };
@@ -1015,10 +1005,9 @@
 
   function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
     if (!benchmark || typeof benchmark !== 'object') return '';
-    const isEs = isSpanishLocale();
     const puzzleNum = Number(benchmark.puzzleNum) || Number(opts.puzzleNum) || 0;
 
-    const communityTitle = uiT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community");
+    const communityTitle = uiT('b_t', "Today's Community");
 
     if (!benchmark.ready) {
       const minSample = Number(benchmark.minSample) || DAILY_BENCHMARK_MIN_SAMPLE;
@@ -1026,9 +1015,7 @@
       const lowMsg = uiT(
         'b_ls',
         { min: minSample },
-        isEs
-          ? `Las estadísticas globales se activan tras ${minSample} partidas hoy.`
-          : `Community stats unlock after ${minSample} daily plays.`
+        `Community stats unlock after ${minSample} daily plays.`
       );
       return (
         `<p class="fa-community-bench-header">${escapeStatsHtml(shortHeader)}</p>` +
@@ -1052,15 +1039,11 @@
       : null;
 
     const puzzleLabel = uiT('puzzle_pill', { num: puzzleNum }, `Puzzle #${puzzleNum}`);
-    const playersLabel = uiT(
-      'b_p',
-      { count: sampleCount },
-      isEs ? `${sampleCount} jugadores` : `${sampleCount} players`
-    );
+    const playersLabel = uiT('b_p', { count: sampleCount }, `${sampleCount} players`);
     const headerText = `${communityTitle} · ${puzzleLabel} (${playersLabel})`;
-    const winRateLabel = uiT('b_wr', isEs ? '% Victoria Global' : 'Community Win Rate');
-    const avgScoreLabel = uiT('b_as', isEs ? 'Media' : 'Avg Score');
-    const rankLabel = uiT('b_rk', isEs ? 'Tu Posición' : 'Your Rank');
+    const winRateLabel = uiT('b_wr', 'Community Win Rate');
+    const avgScoreLabel = uiT('b_as', 'Avg Score');
+    const rankLabel = uiT('b_rk', 'Your Rank');
     const rankText = topPct !== null ? `Top ${topPct}%` : '';
 
     const cols = [
@@ -1199,9 +1182,8 @@
   }
 
   function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
-    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
-    const isEs = resolvedLang === 'es';
-    const fallback = isEs ? fallbackEs : fallbackEn;
+    const resolvedLang = getLocale(lang);
+    const fallback = resolvedLang === 'es' ? fallbackEs : fallbackEn;
     let text =
       typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
         ? FootyI18n.tr(key, fallback, vars, resolvedLang)
@@ -1215,9 +1197,8 @@
   }
 
   function renderPostGameLeaderboardSyncedView(container, savedNick, lang) {
-    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
-    const isEs = resolvedLang === 'es';
-    const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
+    const resolvedLang = getLocale(lang);
+    const homeHref = `${getLocalePrefix(resolvedLang)}/#fa-daily-leaderboard-section`;
     const syncedText = trLeaderboard(
       'lb_post_game_synced',
       'Synced to Daily Leaderboard as {name}',
@@ -1244,7 +1225,7 @@
   }
 
   function renderPostGameLeaderboardFormView(container, lang) {
-    const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
+    const resolvedLang = getLocale(lang);
     const title = trLeaderboard(
       'lb_post_game_title',
       'JOIN DAILY LEADERBOARD',
@@ -1450,8 +1431,10 @@
     g.file = `${g.id}.html`;
   });
 
+  const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+
   function isVarSupportedGame(gameId) {
-    return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
+    return Boolean(findGame(gameId)?.supportsVar);
   }
 
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1470,8 +1453,9 @@
         : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
           ? new Date(`${targetDate}T00:00:00Z`)
           : new Date();
-    const targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-    return Math.floor((targetUtc - launchUtc) / 864e5);
+    return Math.floor(
+      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
+    );
   }
 
   /**
@@ -1481,7 +1465,7 @@
   function getGamePuzzleNum(game, targetDate) {
     if (!game) return 0;
     if (typeof game === 'string') {
-      const found = GAMES_REGISTRY.find((g) => g.id === game);
+      const found = findGame(game);
       return found ? getGamePuzzleNum(found, targetDate) : 0;
     }
     if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) return game.puzzleNum;
@@ -1501,9 +1485,9 @@
     const n = Number(puzzleNum);
     const hasValidNum = Number.isFinite(n) && n >= 1;
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window < 'u' ? window : null;
     const winDate =
-      (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+      (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
     if (winDate && ISO_DATE_RE.test(winDate)) {
       const winGameId = win?.GAME_ID || '';
@@ -1519,7 +1503,7 @@
     }
 
     if (!game || !hasValidNum) return null;
-    const entry = typeof game === 'string' ? GAMES_REGISTRY.find((g) => g.id === game) : game;
+    const entry = typeof game === 'string' ? findGame(game) : game;
     const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
     return parts
       ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
@@ -1533,33 +1517,22 @@
    */
   function isNewGame(game, targetDate, windowDays = 30) {
     if (!game) return false;
-    if (typeof game === 'string') {
-      return isNewGame(
-        GAMES_REGISTRY.find((g) => g.id === game),
-        targetDate,
-        windowDays
-      );
-    }
+    if (typeof game === 'string') return isNewGame(findGame(game), targetDate, windowDays);
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
-    if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+    if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
       return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
-    }
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
     return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
 
   function getGameDisplayName(gameId) {
     if (!gameId || gameId === 'lobby') return '';
-    const entry = Array.isArray(GAMES_REGISTRY)
-      ? GAMES_REGISTRY.find((g) => g.id === gameId)
-      : null;
-    if (entry) {
-      if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
-        return FootyI18n.t(entry.nameKey, entry.defaultName);
-      }
-      return entry.defaultName;
-    }
+    const entry = findGame(gameId);
+    if (entry)
+      return typeof FootyI18n < 'u' && FootyI18n.t
+        ? FootyI18n.t(entry.nameKey, entry.defaultName)
+        : entry.defaultName;
     return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
@@ -1571,7 +1544,7 @@
    * - Live non-archive routes return `false`.
    */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
-    path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+    path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
     const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
     if (!pm) return false;
@@ -1593,6 +1566,10 @@
 
   // ── Module: src/footy-ui/js/accessibility.js ──
   // Accessible live-region announcer, focus primitives, and bypass landmarks
+
+  const _doc = () => (typeof document < 'u' ? document : null);
+  const _attr = (el, k) => el?.getAttribute?.(k);
+  const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
 
   const _dlg = () => runtimeState._footyDialog;
   const FootyDialogProxy = {
@@ -1620,13 +1597,10 @@
     const pendingTimers = { polite: null, assertive: null };
     const pendingQueue = { polite: [], assertive: [] };
 
-    const canAccessDom = () =>
-      Boolean(
-        typeof document !== 'undefined' &&
-        document.getElementById &&
-        document.createElement &&
-        document.body?.appendChild
-      );
+    const canAccessDom = () => {
+      const d = _doc();
+      return Boolean(d?.getElementById && d.createElement && d.body?.appendChild);
+    };
 
     function ensureRegion(id, role, politeness) {
       if (!canAccessDom()) return null;
@@ -1636,15 +1610,11 @@
         el = $el('div');
         el.id = id;
         el.className = 'fa-sr-only';
-      } else {
-        el.classList?.add?.('fa-sr-only');
-      }
-      if (el.setAttribute) {
-        el.setAttribute('role', role);
-        el.setAttribute('aria-live', politeness);
-        el.setAttribute('aria-atomic', 'true');
-      }
-      if (created) document.body.appendChild(el);
+      } else el.classList?.add?.('fa-sr-only');
+      _setAttr(el, 'role', role);
+      _setAttr(el, 'aria-live', politeness);
+      _setAttr(el, 'aria-atomic', 'true');
+      if (created) _doc().body.appendChild(el);
       return el;
     }
 
@@ -1720,40 +1690,23 @@
       return stripEmojis(details);
     }
 
-    function announceHint(details, opts = {}) {
-      const cleanDetails = formatDetails(details);
-      if (!cleanDetails) return '';
+    const _a11yReveal = (key, en, es, details, opts) => {
+      const d = formatDetails(details);
+      if (!d) return '';
+      const l = getLocale();
       return announce(
-        uiT(
-          'a11y_hint_revealed',
-          { details: cleanDetails },
-          isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
-        ),
+        _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
         opts?.politeness || 'polite'
       );
-    }
+    };
 
-    function announceReveal(details, opts = {}) {
-      const cleanDetails = formatDetails(details);
-      if (!cleanDetails) return '';
-      const msg =
-        opts?.type === 'step'
-          ? uiT(
-              'a11y_step_revealed',
-              { name: cleanDetails, details: cleanDetails },
-              isSpanishLocale()
-                ? `Paso revelado: ${cleanDetails}`
-                : `Step revealed: ${cleanDetails}`
-            )
-          : uiT(
-              'a11y_player_revealed',
-              { name: cleanDetails, details: cleanDetails },
-              isSpanishLocale()
-                ? `Jugador revelado: ${cleanDetails}`
-                : `Player revealed: ${cleanDetails}`
-            );
-      return announce(msg, opts?.politeness || 'polite');
-    }
+    const announceHint = (details, opts) =>
+      _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+
+    const announceReveal = (details, opts) =>
+      opts?.type === 'step'
+        ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
+        : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
 
     function clear() {
       ['polite', 'assertive'].forEach((level) => {
@@ -1810,33 +1763,25 @@
   // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
   // ────────────────────────────────────────────────────────
   function initBypassAndLandmarks() {
-    const doc = typeof document !== 'undefined' && document.body ? document : null;
-    if (!doc) return { skipLink: null, main: null, nav: null };
+    const doc = _doc();
+    if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-    const skipLabel = uiT(
-      'skip_to_main',
-      isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
-    );
-    const navLabel = uiT(
-      'nav_primary_aria',
-      isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
-    );
+    const skipLabel = uiT('skip_to_main', 'Skip to main content');
+    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
     const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
-        el.setAttribute?.('tabindex', '-1');
+      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
+        _setAttr(el, 'tabindex', '-1');
     };
 
-    // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
     const main = doc.querySelector?.('main') || null;
     const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
     if (main) ensureTab(main);
 
-    // 2. Prepend a single focus-only skip link as the first child of <body>
     let skipLink = doc.querySelector?.('.fa-skip-link') || null;
     if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
-      skipLink.setAttribute?.('href', `#${targetId}`);
+      _setAttr(skipLink, 'href', `#${targetId}`);
       skipLink.textContent = skipLabel;
       skipLink.addEventListener?.('click', (e) => {
         const target = $id(targetId) || doc.querySelector?.('main');
@@ -1850,12 +1795,11 @@
       else doc.body.prepend?.(skipLink);
     }
 
-    // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
     let nav = null;
     const header = doc.querySelector?.('header') || null;
     if (header) {
       nav =
-        header.getAttribute?.('role') === 'navigation'
+        _attr(header, 'role') === 'navigation'
           ? header
           : header.querySelector?.('nav, [role="navigation"]') || null;
       if (!nav) {
@@ -1874,8 +1818,8 @@
           if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
         }
         if (navTarget?.setAttribute) {
-          navTarget.setAttribute('role', 'navigation');
-          navTarget.setAttribute('aria-label', navLabel);
+          _setAttr(navTarget, 'role', 'navigation');
+          _setAttr(navTarget, 'aria-label', navLabel);
           nav = navTarget;
         }
       }
@@ -3396,7 +3340,6 @@
   function resolveComebackCtaTarget(comebackStatus, opts) {
     if (!comebackStatus || comebackStatus === 'none') return null;
     const cfg = opts || {};
-    const isEs = cfg.lang === 'es';
     const { readCached: rc, normalizeMain: nm, shiftUtcDateStr: shift } = runtimeState._st || {};
     const today =
       typeof cfg.referenceDate === 'string' && _RISK_UTC_RE.test(cfg.referenceDate)
@@ -3414,7 +3357,7 @@
       return rc ? rc(`footy_v2_${gameId}`, nm)?.d || null : null;
     };
 
-    const prefix = isEs ? '/es/games/' : '/games/';
+    const prefix = `${getLocalePrefix(cfg.lang)}/games/`;
 
     if (comebackStatus === 'repair_available') {
       for (const g of games) {
@@ -4002,70 +3945,94 @@
     'Dic',
   ];
 
-  function formatMilestoneDate(dateStr, isEs) {
+  const _MONTHS_PT = [
+    'Jan',
+    'Fev',
+    'Mar',
+    'Abr',
+    'Mai',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Set',
+    'Out',
+    'Nov',
+    'Dez',
+  ];
+
+  function formatMilestoneDate(dateStr, langOrIsEs) {
     if (typeof dateStr !== 'string' || !_MS_UTC_DATE_RE.test(dateStr)) return '';
     const m = Number(dateStr.slice(5, 7)) - 1;
     const d = Number(dateStr.slice(8, 10));
-    const months = isEs ? _MONTHS_ES : _MONTHS_EN;
-    return isEs ? `${d} ${months[m] || ''}` : `${months[m] || ''} ${d}`;
+    const lang =
+      typeof langOrIsEs === 'boolean' ? (langOrIsEs ? 'es' : 'en') : getLocale(langOrIsEs);
+    const months = lang === 'pt' ? _MONTHS_PT : lang === 'es' ? _MONTHS_ES : _MONTHS_EN;
+    return lang === 'en' ? `${months[m] || ''} ${d}` : `${d} ${months[m] || ''}`;
   }
 
   function getMilestoneCopy(badge, opts = {}) {
-    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+    const lang = getLocale(opts.lang);
+    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const def = badge.target == null ? MILESTONE_CATALOG.find((d) => d.id === badge.id) : null;
     const t = badge.target ?? badge.threshold ?? badge.tier ?? def?.target;
     const sweepCount = opts.cleanSweepCount ?? badge.cleanSweepCount ?? 0;
 
     if (badge.category === 'streak') {
       return {
-        title: uiT('m_s', { count: t }, isEs ? `Racha de ${t} Días` : `${t}-Day Streak`),
-        criteria: isEs ? `${t} días seguidos` : `${t} consecutive days`,
-        unit: isEs ? 'días' : 'days',
+        title: uiT('m_s', { count: t }, `${t}-Day Streak`),
+        criteria: pick(`${t} consecutive days`, `${t} días seguidos`, `${t} dias seguidos`),
+        unit: pick('days', 'días', 'dias'),
       };
     }
     if (badge.category === 'wins') {
       return {
-        title: uiT('m_w', { count: t }, isEs ? `${t} Victorias` : `${t} Wins`),
-        criteria: isEs ? `${t} victorias diarias` : `${t} daily wins`,
-        unit: isEs ? 'victorias' : 'wins',
+        title: uiT('m_w', { count: t }, `${t} Wins`),
+        criteria: pick(`${t} daily wins`, `${t} victorias diarias`, `${t} vitórias diárias`),
+        unit: pick('wins', 'victorias', 'vitórias'),
       };
     }
     if (badge.category === 'sweep') {
       const title =
-        t === 1
-          ? uiT('m_sw', isEs ? 'Pleno Diario' : 'Clean Sweep')
-          : uiT('m_swn', { count: t }, isEs ? `Pleno Diario ×${t}` : `Clean Sweep ×${t}`);
+        t === 1 ? uiT('m_sw', 'Clean Sweep') : uiT('m_swn', { count: t }, `Clean Sweep ×${t}`);
       const baseDesc =
         t === 1
-          ? isEs
-            ? 'Los 12 modos en 1 día'
-            : 'All 12 modes in 1 day'
-          : isEs
-            ? `Los 12 modos en ${t} días`
-            : `All 12 modes on ${t} days`;
+          ? pick('All 12 modes in 1 day', 'Los 12 modos en 1 día', 'Todos os 12 modos em 1 dia')
+          : pick(
+              `All 12 modes on ${t} days`,
+              `Los 12 modos en ${t} días`,
+              `Todos os 12 modos em ${t} dias`
+            );
       const criteria = t === 1 && sweepCount > 1 ? `${baseDesc} · ${sweepCount}x` : baseDesc;
       return {
         title,
         criteria,
-        unit: isEs ? 'plenos' : 'sweeps',
+        unit: pick('sweeps', 'plenos', 'gabaritos'),
       };
     }
     if (badge.category === 'precision') {
       return {
-        title: uiT('m_p', { count: t }, isEs ? `Precisión ×${t}` : `Precision ×${t}`),
-        criteria: isEs ? `${t} perfectos o en 1 pista` : `${t} perfect or 1-clue wins`,
-        unit: isEs ? 'perfectos' : 'perfect',
+        title: uiT('m_p', { count: t }, `Precision ×${t}`),
+        criteria: pick(
+          `${t} perfect or 1-clue wins`,
+          `${t} perfectos o en 1 pista`,
+          `${t} perfeitos ou em 1 dica`
+        ),
+        unit: pick('perfect', 'perfectos', 'perfeitos'),
       };
     }
     return {
-      title: uiT('m_ex', isEs ? 'Explorador Total' : 'Mode Explorer'),
-      criteria: isEs ? 'Ganaste los 12 modos diarios' : 'Won all 12 daily modes',
-      unit: isEs ? 'modos' : 'modes',
+      title: uiT('m_ex', 'Mode Explorer'),
+      criteria: pick(
+        'Won all 12 daily modes',
+        'Ganaste los 12 modos diarios',
+        'Venceu todos os 12 modos diários'
+      ),
+      unit: pick('modes', 'modos', 'modos'),
     };
   }
 
   function getTrophyShelfData(opts = {}) {
-    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+    const lang = getLocale(opts.lang);
     const state = ensureMilestonesBackfilled(opts.referenceDate);
     const metrics = computeMilestoneMetrics(opts.referenceDate);
     const sweepCount = state.cleanSweepDates.length;
@@ -4081,7 +4048,7 @@
         const record = state.unlocked[badge.id];
         const current = _categoryValue(cat, metrics, sweepCount);
         const copy = getMilestoneCopy(badge, {
-          lang: isEs ? 'es' : 'en',
+          lang,
           cleanSweepCount: sweepCount,
         });
         const percent = Math.min(
@@ -4095,10 +4062,8 @@
           earnedLabel: record
             ? uiT(
                 'm_er',
-                { date: formatMilestoneDate(record.unlockedAt, isEs) },
-                isEs
-                  ? `Logrado el ${formatMilestoneDate(record.unlockedAt, isEs)}`
-                  : `Earned ${formatMilestoneDate(record.unlockedAt, isEs)}`
+                { date: formatMilestoneDate(record.unlockedAt, lang) },
+                `Earned ${formatMilestoneDate(record.unlockedAt, lang)}`
               )
             : '',
           title: copy.title,
@@ -4152,8 +4117,7 @@
   }
 
   async function shareMilestoneCard(badgeOrId, opts = {}) {
-    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
+    const lang = getLocale(opts.lang);
     const shelf = getTrophyShelfData({ lang });
     const badgeId = typeof badgeOrId === 'string' ? badgeOrId : badgeOrId?.id;
     const resolved =
@@ -4174,10 +4138,8 @@
         (resolved.unlockedAt
           ? uiT(
               'm_er',
-              { date: formatMilestoneDate(resolved.unlockedAt, isEs) },
-              isEs
-                ? `Logrado el ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
-                : `Earned ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
+              { date: formatMilestoneDate(resolved.unlockedAt, lang) },
+              `Earned ${formatMilestoneDate(resolved.unlockedAt, lang)}`
             )
           : ''),
       unlockedCount: shelf.unlockedCount,
@@ -4192,11 +4154,15 @@
         typeof opts.loadRenderer === 'function'
           ? await opts.loadRenderer()
           : await _loadMilestoneRenderer();
-      const baseUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const baseUrl = `https://playmaker.best${getLocalePrefix(lang)}/`;
       const shareUrl = `${baseUrl}?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=${encodeURIComponent(resolved.id)}`;
-      const shareText = isEs
-        ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
-        : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
+      const shareText = `🏆 ${
+        lang === 'pt'
+          ? `Desbloqueei "${cardData.title}" no Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} conquistas)`
+          : lang === 'es'
+            ? `¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)`
+            : `I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)`
+      }\n${shareUrl}`;
       const result = await renderer.renderAndShareMilestoneCard(cardData, {
         filename: `playmaker-badge-${resolved.id}.png`,
         title: `Playmaker · ${cardData.title}`,
@@ -4220,14 +4186,14 @@
         });
       } else if (result.method === 'web_share_image' || result.downloaded !== false) {
         if (result.method !== 'web_share_image') {
-          toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
+          toast(uiT('img_ok', 'PNG saved!'), 'success');
         }
         trackEvent('milestone_badge_share', {
           ...baseTelemetry,
           method: result.method || 'image_download',
         });
       } else {
-        toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+        toast(uiT('img_err', 'PNG error.'), 'error');
         trackEvent('image_download_failed', {
           ...baseTelemetry,
           method: result.method || 'image_download',
@@ -4240,7 +4206,7 @@
         String(err?.name || 'unknown_error')
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 48) || 'unknown_error';
-      toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      toast(uiT('img_err', 'PNG error.'), 'error');
       trackEvent('image_error', {
         target: resolved.id,
         extraDetails: `category: ${resolved.category}`,
@@ -4329,7 +4295,7 @@
     banner.setAttribute('role', 'region');
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-    const prefix = isSpanishLocale() ? '/es' : '';
+    const prefix = getLocalePrefix();
     const link = (p, label) =>
       `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
     const btnCls =
@@ -4420,7 +4386,7 @@
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
   function updateGtagConsent(status) {
-    if (typeof window !== 'undefined') {
+    if (typeof window < 'u') {
       window.gtag?.('consent', 'update', {
         ad_storage: status,
         ad_user_data: status,
@@ -4436,17 +4402,16 @@
 
     getConsent() {
       try {
-        const stored = localStorage.getItem(this.STORAGE_KEY);
-        if (stored === 'granted' || stored === 'denied') {
-          return stored;
-        }
-        const legacy = localStorage.getItem(this.LEGACY_KEY);
+        const s = localStorage,
+          stored = s.getItem(this.STORAGE_KEY);
+        if (stored === 'granted' || stored === 'denied') return stored;
+        const legacy = s.getItem(this.LEGACY_KEY);
         if (legacy === 'accepted' || legacy === 'declined') {
           const mapped = legacy === 'accepted' ? 'granted' : 'denied';
-          localStorage.setItem(this.STORAGE_KEY, mapped);
+          s.setItem(this.STORAGE_KEY, mapped);
           return mapped;
         }
-      } catch (e) {}
+      } catch {}
       return null;
     },
 
@@ -4454,15 +4419,16 @@
       const isGranted = status === 'granted';
       const normalized = isGranted ? 'granted' : 'denied';
       try {
-        localStorage.setItem(this.STORAGE_KEY, normalized);
-        localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
-        if (!isGranted) localStorage.removeItem('footy_visitor_id');
-      } catch (e) {}
+        const s = localStorage;
+        s.setItem(this.STORAGE_KEY, normalized);
+        s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+        if (!isGranted) s.removeItem('footy_visitor_id');
+      } catch {}
 
       if (!isGranted) {
         try {
           sessionStorage.removeItem('footy_session_id');
-        } catch (e) {}
+        } catch {}
         clearAttributionStorage();
         clearPreConsentEvents();
         clearAnalyticsBatchQueue();
@@ -4512,7 +4478,7 @@
     },
 
     bindSettingsTriggers() {
-      if (typeof document === 'undefined') return;
+      if (typeof document > 'u') return;
       document.querySelectorAll('[data-action="open-cookie-settings"]').forEach((btn) => {
         btn.removeEventListener('click', this._onTriggerClick);
         btn.addEventListener('click', this._onTriggerClick);
@@ -4522,7 +4488,7 @@
     _onTriggerClick(e) {
       e?.preventDefault?.();
       FootyConsent._lastTriggerEl =
-        e?.currentTarget || (typeof document !== 'undefined' ? document.activeElement : null);
+        e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
       FootyConsent.showBanner({ focus: true, scrollIntoView: true });
     },
   };
@@ -4531,21 +4497,18 @@
     bindAnalyticsFlushListeners();
     const consent = FootyConsent.getConsent();
     if (consent !== 'denied') captureLandingAttribution();
-    if (!consent) {
-      FootyConsent.showBanner();
-    } else {
+    if (!consent) FootyConsent.showBanner();
+    else {
       updateGtagConsent(consent);
       replayOfflineTelemetryQueue();
     }
     FootyConsent.bindSettingsTriggers();
 
-    // Error tracking catcher (anonymous exception logging)
-    if (typeof window !== 'undefined') {
+    if (typeof window < 'u') {
       window.addEventListener?.('online', replayOfflineTelemetryQueue);
       const logErr = (description, fatal) => {
-        if (FootyConsent.getConsent() === 'granted') {
+        if (FootyConsent.getConsent() === 'granted')
           window.gtag?.('event', 'exception', { description, fatal });
-        }
       };
       window.addEventListener('error', (e) =>
         logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
@@ -4724,22 +4687,21 @@
   const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id', 's_');
 
   // ── Feedback System ──────────────────────────────────────
-  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,trivia');
-  const ES_ROUTE_PREFIXES = csv('guias,jugar,ligas,respuestas,clubes,selecciones');
+  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,awards,trivia');
+  const LOCALE_ROUTE_MAP = kv(
+    'guias:0,jugar:1,jogar:1,ligas:2,respuestas:3,respostas:3,clubes:4,selecciones:5,selecoes:5,premios:6'
+  );
   const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
   function classifyNonGameRoute(pathname) {
-    let normalized = isAStr(pathname) ? trimLow(pathname) : '';
-    if (!normalized) return 'lobby';
-    normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
-    if (/^\/(?:(?:es\/)?index\.html|es\/?)?$/.test(normalized)) return 'lobby';
-
-    const stripped = normalized.replace(/^\/es(?=\/)/, '');
-    const seg = stripped.split('/')[1] || '';
-    const mapped = ROUTE_PREFIXES[ES_ROUTE_PREFIXES.indexOf(seg)] || seg;
+    const s = isAStr(pathname)
+      ? stripLocalePrefix(`/${trimLow(pathname)}`.replace(/\/{2,}/g, '/'))
+      : '';
+    if (!s || s === '/' || s === '/index.html') return 'lobby';
+    const seg = s.split('/')[1] || '';
+    const mapped = ROUTE_PREFIXES[LOCALE_ROUTE_MAP[seg]] || seg;
     if (ROUTE_PREFIXES.includes(mapped)) return mapped;
-
-    const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+    const key = s.replace(/^\/|\/+$|\.html$/g, '');
     return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
   }
 
@@ -4748,12 +4710,9 @@
     return isAStr(p) ? p : '';
   };
 
-  const ARCHIVE_DATE_RE = /(?:^|\/)(?:respuestas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
+  const ARCHIVE_DATE_RE = /(?:^|\/)(?:resp(?:ue|o)stas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
   const pathSeg2 = (p) => {
-    const s =
-      trimLow(p)
-        .replace(/^\/es(?=\/)/, '')
-        .split('/')[2] || '';
+    const s = stripLocalePrefix(trimLow(p)).split('/')[2] || '';
     return /^[a-z0-9-]+$/.test(s) && s !== 'index' ? s : '';
   };
   const resolveArchiveDateSlug = (p) => trimLow(p).match(ARCHIVE_DATE_RE)?.[1] || '';
@@ -4806,13 +4765,11 @@
     }, rawUrl);
   }
 
-  const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
-
   function getActiveGameMetadata() {
     const path = getPathname();
     const win = W();
     const gameIdMatch = path.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
-    const locale = isEsPath(path) ? 'es' : 'en';
+    const locale = trimLow(path).match(/^\/([a-z]{2})(?:\/|$)/)?.[1] || 'en';
 
     let gameId = gameIdMatch ? gameIdMatch[1] : '';
     let leagueId = '';
@@ -4870,9 +4827,7 @@
   }
 
   const getActiveLocale = (params = {}) =>
-    (isAStr(params?.locale) && trimLow(params.locale)) ||
-    trimLow(safeTry(() => typeof FootyI18n < 'u' && FootyI18n.getLang?.())) ||
-    (isEsPath(getPathname()) ? 'es' : trimLow(D()?.documentElement?.lang).slice(0, 2) || 'en');
+    (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
   const GAME_START_TRIGGER_EVENTS = new Set([
     'guess',
@@ -5150,7 +5105,8 @@
               puzzleId: n0(it.puzzleId),
               isBackInTime: !!it.isBackInTime,
               ...((it.url || origin) && {
-                url: it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`,
+                url:
+                  it.url || `${origin}${it.locale ? getLocalePrefix(it.locale) : ''}/offline.html`,
               }),
             },
             it.timestamp
@@ -5452,13 +5408,15 @@
     if (typeof FootyI18n > 'u') return;
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
-    const cur = getActiveLocale();
-    container.innerHTML = csv(`en,es${FootyI18n.hasPortugueseCounterpart?.() ? ',pt' : ''}`)
-      .map((c) => {
-        const up = c.toUpperCase();
-        return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;
-      })
-      .join('<span class="text-white/20 text-[10px] select-none">|</span>');
+    const i = FootyI18n;
+    container.innerHTML = i.renderLanguageSwitcher
+      ? i
+          .renderLanguageSwitcher()
+          .replace(/^<div[^>]*>|<\/div>$/g, '')
+          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+      : csv('en,es')
+          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+          .join('');
     for (const link of container.querySelectorAll?.('a') || []) {
       link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
     }
@@ -5950,18 +5908,25 @@
   // User feedback modal and webhook submission
 
   let openFeedbackModalHandler = null;
-  const getFeedbackPreviewNotice = (isEs) =>
+  const _fbPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+  const getFeedbackPreviewNotice = (lang = getLocale()) =>
     _tKey(
       'feedback_preview_notice',
-      isEs
-        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+      _fbPick(
+        lang,
+        'Preview mode: reports are only sent to the live sheet from playmaker.best.',
+        'Modo vista previa: los reportes solo se envían desde playmaker.best.',
+        'Modo de pré-visualização: os relatos só são enviados a partir de playmaker.best.'
+      )
     );
 
-  const getEmptySupportMessage = (isEs) =>
-    isEs
-      ? 'Por favor escribe tu mensaje antes de enviar.'
-      : 'Please enter your message before submitting.';
+  const getEmptySupportMessage = (lang) =>
+    _fbPick(
+      lang,
+      'Please enter your message before submitting.',
+      'Por favor escribe tu mensaje antes de enviar.',
+      'Por favor, escreva sua mensagem antes de enviar.'
+    );
 
   function bindSupportMessageValidation({
     form,
@@ -6005,14 +5970,17 @@
   }
 
   async function submitFeedbackPayload(rawPayload) {
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const host = window.location.hostname;
     const path = window.location.pathname;
     if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
       toast(
-        isEs
-          ? 'Los comentarios solo se envían en el sitio oficial.'
-          : 'Feedback is only submitted on the live site.',
+        _fbPick(
+          lang,
+          'Feedback is only submitted on the live site.',
+          'Los comentarios solo se envían en el sitio oficial.',
+          'Os comentários só são enviados no site oficial.'
+        ),
         'info'
       );
       return { skipped: true, reason: 'non_production_host' };
@@ -6087,7 +6055,7 @@
     if ($id('fa-feedback-modal')) {
       return;
     }
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const t = _tKey;
 
     // Reuse pre-mounted feedback trigger if present, otherwise create it
@@ -6099,7 +6067,7 @@
       trigger.id = 'fa-feedback-btn';
       trigger.innerHTML = `
           ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
-          <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
+          <span>${t('feedback', 'Feedback')}</span>
       `;
       const dock = $el('div');
       dock.className = 'fa-feedback-dock';
@@ -6114,16 +6082,19 @@
       }
     }
 
-    const localePrefix = isEs ? '/es' : '';
+    const localePrefix = getLocalePrefix(lang);
     const reportBugPath = `${localePrefix}/report-bug`;
     const contactPath = `${localePrefix}/contact`;
     const reportBugLinkText = t(
       'feedback_report_bug_link',
-      isEs ? 'Reportar un error' : 'Report a Bug'
+      _fbPick(lang, 'Report a Bug', 'Reportar un error', 'Relatar um erro')
     );
-    const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
-    const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
-    const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
+    const contactLinkText = t(
+      'feedback_contact_link',
+      _fbPick(lang, 'Contact Us', 'Contacto', 'Contato')
+    );
+    const submitLabel = t('feedback_submit_btn', 'SUBMIT REPORT');
+    const submittingLabel = t('feedback_submitting_btn', 'SUBMITTING...');
 
     // Create modal
     const modal = $el('div');
@@ -6154,7 +6125,7 @@
       `<textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', '')}" required></textarea></div>` +
       `<div><label for="fa-feedback-email" class="${lblCls}">${t('feedback_email_label', 'Email')}</label>` +
       `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
-      `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
+      `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${_fbPick(lang, 'RETRY', 'REINTENTAR', 'TENTAR NOVAMENTE')}</button></div>` +
       `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
       `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
     document.body.appendChild(modal);
@@ -6212,7 +6183,7 @@
       form,
       messageEl,
       statusId: 'fa-feedback-error',
-      emptyMsg: getEmptySupportMessage(isEs),
+      emptyMsg: getEmptySupportMessage(lang),
       showError: (msg) => showFeedbackError(msg, false, true),
       hideError: () => showFeedbackError('', false),
     });
@@ -6231,20 +6202,17 @@
       const isGamePage = Boolean(gameId && gameId !== 'lobby');
       if (titleEl) {
         titleEl.textContent = isGamePage
-          ? t(
-              'feedback_modal_title_puzzle',
-              isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE'
-            )
-          : t('feedback_modal_title_general', isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK');
+          ? t('feedback_modal_title_puzzle', 'REPORT PUZZLE ISSUE')
+          : t('feedback_modal_title_general', 'SEND FEEDBACK');
       }
 
       if (contextPillEl) {
         contextPillEl.textContent = isGamePage
           ? [
               getGameDisplayName(gameId),
-              puzzleNum && `Puzzle #${puzzleNum}`,
-              isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
-              guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+              puzzleNum && t('puzzle_pill', `Puzzle #${puzzleNum}`, { num: puzzleNum }),
+              isBackInTime && t('feedback_archive_badge', 'Archive'),
+              guess && `${t('feedback_guess_label', 'Guess')}: ${guess}`,
             ]
               .filter(Boolean)
               .join(' · ')
@@ -6362,13 +6330,18 @@
           guess,
         });
         if (result?.skipped) {
-          showFeedbackError(getFeedbackPreviewNotice(isEs), true);
+          showFeedbackError(getFeedbackPreviewNotice(), true);
           return;
         }
 
         showFeedbackError('', false);
         toast(
-          isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.',
+          _fbPick(
+            lang,
+            'Report submitted! Thank you.',
+            '¡Reporte enviado! Muchas gracias.',
+            'Relato enviado! Muito obrigado.'
+          ),
           'success'
         );
         trackEvent('feedback_submit', { extraDetails: category });
@@ -6378,15 +6351,21 @@
       } catch (err) {
         console.error('Feedback:', err);
         showFeedbackError(
-          isEs
-            ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
-            : 'Could not send feedback. Your message was preserved — please try again.',
+          _fbPick(
+            lang,
+            'Could not send feedback. Your message was preserved — please try again.',
+            'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.',
+            'Não foi possível enviar seu relato. Sua mensagem foi mantida — tente novamente.'
+          ),
           false
         );
         toast(
-          isEs
-            ? 'Error al enviar comentarios. Por favor intenta de nuevo.'
-            : 'Error submitting feedback. Please try again.',
+          _fbPick(
+            lang,
+            'Error submitting feedback. Please try again.',
+            'Error al enviar comentarios. Por favor intenta de nuevo.',
+            'Erro ao enviar relato. Por favor, tente novamente.'
+          ),
           'error'
         );
       } finally {
@@ -6446,7 +6425,7 @@
     const form = bindSupportFormOnce('contact-form');
     if (!form) return;
 
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const [categoryEl, emailEl, messageEl, statusEl, submitBtn] = [
       'category',
       'email',
@@ -6482,26 +6461,30 @@
       form,
       messageEl,
       statusId: 'contact-status',
-      emptyMsg: getEmptySupportMessage(isEs),
+      emptyMsg: getEmptySupportMessage(lang),
       showError: (msg) => showStatus(msg, true),
       hideError: hideStatus,
     });
 
     const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
     const defaultSubmitLabel =
-      submitLabelEl?.textContent || (isEs ? 'Enviar Mensaje' : 'Send Message');
-    const submittingLabel = _tKey(
-      'feedback_submitting_btn',
-      isEs ? 'ENVIANDO...' : 'SUBMITTING...'
-    );
-    const previewNotice = getFeedbackPreviewNotice(isEs);
+      submitLabelEl?.textContent ||
+      _fbPick(lang, 'Send Message', 'Enviar Mensaje', 'Enviar Mensagem');
+    const submittingLabel = _tKey('feedback_submitting_btn', 'SUBMITTING...');
+    const previewNotice = getFeedbackPreviewNotice();
 
-    const successMsg = isEs
-      ? '¡Mensaje recibido! Gracias por contactar con Playmaker.'
-      : 'Message received! Thank you for contacting Playmaker.';
-    const errorMsg = isEs
-      ? 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.'
-      : 'Could not send your message right now. Please try again shortly.';
+    const successMsg = _fbPick(
+      lang,
+      'Message received! Thank you for contacting Playmaker.',
+      '¡Mensaje recibido! Gracias por contactar con Playmaker.',
+      'Mensagem recebida! Obrigado por entrar em contato com o Playmaker.'
+    );
+    const errorMsg = _fbPick(
+      lang,
+      'Could not send your message right now. Please try again shortly.',
+      'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.',
+      'Não foi possível enviar sua mensagem agora. Tente novamente em instantes.'
+    );
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -6542,7 +6525,7 @@
     const form = bindSupportFormOnce('report-bug-form');
     if (!form) return;
 
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const t = _tKey;
     const params = getLocationSearchParams();
     const [gameEl, puzzleEl, categoryEl, guessEl, messageEl, emailEl, pillEl, statusEl, submitBtn] =
@@ -6570,17 +6553,23 @@
     if (qGuess && guessEl) guessEl.value = qGuess;
     selectIfValid(categoryEl, gp('category'));
 
-    const archiveBadge = t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive');
-    const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
-    const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
-    const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
-    const previewNotice = getFeedbackPreviewNotice(isEs);
-    const successMsg = isEs
-      ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
-      : 'Report submitted! Thank you for helping keep Playmaker accurate.';
-    const errorMsg = isEs
-      ? 'No se pudo enviar el reporte. Conservamos tu mensaje — intenta de nuevo.'
-      : 'Could not send your report right now. Your message was preserved — please try again.';
+    const archiveBadge = t('feedback_archive_badge', 'Archive');
+    const guessLabel = t('feedback_guess_label', 'Guess');
+    const submitLabel = t('feedback_submit_btn', 'SUBMIT REPORT');
+    const submittingLabel = t('feedback_submitting_btn', 'SUBMITTING...');
+    const previewNotice = getFeedbackPreviewNotice();
+    const successMsg = _fbPick(
+      lang,
+      'Report submitted! Thank you for helping keep Playmaker accurate.',
+      '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.',
+      'Relato enviado! Muito obrigado por ajudar a manter o Playmaker preciso.'
+    );
+    const errorMsg = _fbPick(
+      lang,
+      'Could not send your report right now. Your message was preserved — please try again.',
+      'No se pudo enviar el reporte. Conservamos tu mensaje — intenta de nuevo.',
+      'Não foi possível enviar seu relato agora. Sua mensagem foi mantida — tente novamente.'
+    );
 
     const refreshContextPill = () => {
       if (!pillEl || !gameEl) return;
@@ -6622,7 +6611,7 @@
       form,
       messageEl,
       statusId: 'rb-status',
-      emptyMsg: getEmptySupportMessage(isEs),
+      emptyMsg: getEmptySupportMessage(lang),
       showError: (msg) => showStatus(msg, false),
       hideError: hideStatus,
     });
@@ -6960,17 +6949,19 @@
           ? opts.entry_source.trim()
           : '';
     const iosBrowser = getIOSBrowser();
-    const isEs = typeof isSpanishLocale === 'function' && isSpanishLocale();
+    const lang = getLocale();
     const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
     const step1PostHtml =
       iosBrowser === 'chrome'
-        ? isEs
-          ? `${shareIconHtml} en la barra de Chrome`
-          : `button ${shareIconHtml} in Chrome's address bar`
+        ? {
+            es: `${shareIconHtml} en la barra de Chrome`,
+            pt: `${shareIconHtml} na barra do Chrome`,
+          }[lang] || `button ${shareIconHtml} in Chrome's address bar`
         : iosBrowser === 'firefox'
-          ? isEs
-            ? `${shareIconHtml} en la barra de Firefox`
-            : `button ${shareIconHtml} in Firefox's toolbar`
+          ? {
+              es: `${shareIconHtml} en la barra de Firefox`,
+              pt: `${shareIconHtml} na barra do Firefox`,
+            }[lang] || `button ${shareIconHtml} in Firefox's toolbar`
           : uiT(
               'pwa_ios_step1_post',
               { icon: shareIconHtml },
@@ -7313,10 +7304,7 @@
       return () => clearInterval?.(timerId);
     }
 
-    const resolveLocale = (opts = {}) => {
-      const l = opts.lang || opts.locale;
-      return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
-    };
+    const resolveLocale = (opts = {}) => getLocale(opts.lang || opts.locale);
 
     const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
 
@@ -7325,7 +7313,7 @@
       const p = winPath();
       return p.includes('/games/')
         ? 'game'
-        : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
+        : /^\/(?:index\.html|[a-z]{2}(?:\/(?:index\.html)?)?)?$/i.test(p)
           ? 'hub'
           : 'root';
     }
@@ -7341,24 +7329,24 @@
       const file = extractGameFile(gameOrFile);
       if (!file) return '#';
       const lang = resolveLocale(opts);
+      const prefix = getLocalePrefix(lang);
       const context = inferContext(opts);
       const leagueSlug =
         opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
+        return `${/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath()) ? `${prefix}/games/` : ''}${file}${suffix}`;
       }
-      return `${context === 'hub' ? 'games/' : `${lang === 'es' ? '/es' : '..'}/games/`}${file}${suffix}`;
+      return `${context === 'hub' ? 'games/' : `${prefix || '..'}/games/`}${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
       const lang = resolveLocale(opts);
+      const prefix = getLocalePrefix(lang);
       return inferContext(opts) === 'game'
-        ? getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/')
-        : lang === 'es'
-          ? '/es/'
-          : '/';
+        ? getActiveLeagueContext()?.hubUrl || (prefix ? `../..${prefix}/` : '/')
+        : `${prefix}/`;
     }
 
     function getSnapshot(opts = {}) {
@@ -7459,7 +7447,7 @@
       container.getAttribute?.('data-current-game') ||
       (typeof window < 'u' ? window.GAME_ID : '') ||
       '';
-    const lang = isSpanishLocale() ? 'es' : 'en';
+    const lang = getLocale();
     const ctxOpts = { context: 'game', lang };
     const snap = opts.snapshot || FootyDailyProgress.getSnapshot(ctxOpts);
     const homeUrl = FootyDailyProgress.resolveHubUrl(ctxOpts);
@@ -7669,15 +7657,10 @@
       : fallback;
 
   const _scTitle = (lang) =>
-    _scTr(
-      'daily_scorecard_title',
-      lang === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard',
-      null,
-      lang
-    );
+    _scTr('daily_scorecard_title', 'Playmaker Daily Scorecard', null, lang);
 
   function _resolveScorecardContext(cfg) {
-    const lang = cfg.lang === 'es' ? 'es' : 'en';
+    const lang = getLocale(cfg.lang);
     const dp = _ui()?.FootyDailyProgress || FootyDailyProgress;
     const snapshot = cfg.snapshot ||
       dp?.getSnapshot?.({ context: cfg.context || 'hub', lang }) || {
@@ -7721,7 +7704,7 @@
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
-    const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const base = `https://playmaker.best${getLocalePrefix(lang)}/`;
     return appendSocialUtm(base, {
       utmSource: utmSource || 'clipboard',
       utmMedium: 'social_share',
@@ -7732,7 +7715,6 @@
   function buildDailyScorecardText(opts) {
     const cfg = opts || {};
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
     const dateStr =
       typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
         ? cfg.dateStr
@@ -7740,9 +7722,7 @@
     const title = _scTitle(lang);
     const completedLine = _scTr(
       'daily_scorecard_completed',
-      isEs
-        ? `${snapshot.completed}/${snapshot.total} Completados`
-        : `${snapshot.completed}/${snapshot.total} Completed`,
+      `${snapshot.completed}/${snapshot.total} Completed`,
       { completed: snapshot.completed, total: snapshot.total },
       lang
     );
@@ -7757,15 +7737,10 @@
     if (arcadeStreak > 0) {
       const streakLine =
         arcadeStreak === 1
-          ? _scTr(
-              'daily_scorecard_streak_one',
-              isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak',
-              null,
-              lang
-            )
+          ? _scTr('daily_scorecard_streak_one', '1-day Arcade Streak', null, lang)
           : _scTr(
               'daily_scorecard_streak',
-              isEs ? `Racha Arcade de ${arcadeStreak} días` : `${arcadeStreak}-day Arcade Streak`,
+              `${arcadeStreak}-day Arcade Streak`,
               { count: arcadeStreak },
               lang
             );
@@ -7784,23 +7759,22 @@
   async function shareDailyScorecard(opts) {
     const cfg = opts || {};
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
     const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard';
     const trackShare = (method, ch, url, extra) =>
       _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang, extra);
     const copiedMsg = _scTr(
       'daily_scorecard_copied',
-      isEs
-        ? '¡Resumen diario copiado al portapapeles! 📋'
-        : 'Daily scorecard copied to clipboard! 📋',
+      'Daily scorecard copied to clipboard! 📋',
       null,
       lang
     );
     const failedMsg = _scTr(
       'daily_scorecard_copy_failed',
-      isEs
-        ? 'No se pudo copiar ahora mismo. Inténtalo de nuevo.'
-        : 'Could not copy right now. Please try again.',
+      lang === 'pt'
+        ? 'Não foi possível copiar agora. Tente novamente.'
+        : lang === 'es'
+          ? 'No se pudo copiar ahora mismo. Inténtalo de nuevo.'
+          : 'Could not copy right now. Please try again.',
       null,
       lang
     );
@@ -7885,11 +7859,11 @@
       }
     }
     const pathname = String(loc?.pathname || '');
-    const rel = pathname.includes('/es/games/')
+    const rel = /\/[a-z]{2}\/games\//i.test(pathname)
       ? '../../games/footy-scorecard-image.min.js'
       : pathname.includes('/games/')
         ? './footy-scorecard-image.min.js'
-        : pathname.includes('/es/')
+        : /^\/[a-z]{2}(?:\/|$)/i.test(pathname)
           ? '../games/footy-scorecard-image.min.js'
           : 'games/footy-scorecard-image.min.js';
     if (loc?.href) {
@@ -8143,9 +8117,9 @@
   }
 
   function _getLang(explicitLang) {
-    if (explicitLang === 'es' || explicitLang === 'en') return explicitLang;
-    if (_state.lastLang === 'es' || _state.lastLang === 'en') return _state.lastLang;
-    return isSpanishLocale() ? 'es' : 'en';
+    if (explicitLang) return getLocale(explicitLang);
+    if (_state.lastLang) return getLocale(_state.lastLang);
+    return getLocale();
   }
 
   function _t(key, fallbackEn, fallbackEs, vars, lang) {
@@ -8155,7 +8129,8 @@
   function _fmtNum(n, lang) {
     const num = Number(n) || 0;
     try {
-      return num.toLocaleString(_getLang(lang) === 'es' ? 'es-ES' : 'en-US');
+      const l = _getLang(lang);
+      return num.toLocaleString(l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-ES' : 'en-US');
     } catch (_) {
       return String(num);
     }
@@ -8168,7 +8143,7 @@
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '');
-    const base = resolvedLang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const base = `https://playmaker.best${getLocalePrefix(resolvedLang)}/`;
     const campaign =
       safeSource === 'invite' ? 'global_leaderboard_invite' : `global_leaderboard_${safePeriod}`;
     return `${base}?utm_source=${encodeURIComponent(safeSource || 'share')}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}#fa-daily-leaderboard-section`;
@@ -8972,12 +8947,12 @@
   function buildPrivateLeagueInviteUrl(code, lang, utmSource = 'invite', period = 'invite') {
     const norm = normalizePrivateLeagueCode(code);
     if (!norm) return '';
-    const isEs = _getLang(lang) === 'es';
+    const resolvedLang = _getLang(lang);
     const origin =
       typeof window !== 'undefined' && window.location && window.location.origin
         ? window.location.origin
         : 'https://playmaker.best';
-    const basePath = isEs ? '/es/' : '/';
+    const basePath = `${getLocalePrefix(resolvedLang)}/`;
     const safeSource =
       String(utmSource || 'invite')
         .trim()
@@ -11905,8 +11880,7 @@
     const bestStreak = Number(stats.bestStreak) || 0;
 
     const isClueGame = CLUE_STATS_GAMES.has(gameId);
-    const isEs = isSpanishLocale();
-    const missedLabel = statsT('stats_missed', isEs ? 'Fallado' : 'Missed');
+    const missedLabel = statsT('stats_missed', 'Missed');
 
     const bucketDefs = (
       isClueGame ? ['1', '2', '3', '4', '5'] : ['100%', '75-99%', '50-74%', '1-49%']
@@ -12007,8 +11981,7 @@
   }
 
   function computeLobbyStatsData(referenceDate) {
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
+    const lang = getLocale();
     let totalPlayed = 0;
     let totalWon = 0;
     let bestGameStreak = 0;
@@ -12153,9 +12126,17 @@
       .join('')}</div>`;
   }
 
-  function renderSpeedRowHtml(data, isEs, idPrefix = 'stats') {
-    const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
-    const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+  const _stPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+
+  function renderSpeedRowHtml(data, lang, idPrefix = 'stats') {
+    const bestTimeLabel = statsT(
+      'stats_best_time',
+      _stPick(lang, 'Best Time', 'Mejor Tiempo', 'Melhor Tempo')
+    );
+    const avgTimeLabel = statsT(
+      'stats_avg_time',
+      _stPick(lang, 'Avg Time', 'Tiempo Medio', 'Tempo Médio')
+    );
     const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
     const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
     const stopwatchIcon = statsSvg(
@@ -12172,47 +12153,60 @@
     );
   }
 
-  function getLobbyStatusMeta(status, isEs) {
+  function getLobbyStatusMeta(status, lang) {
     if (status === 'won') {
       return {
-        label: isEs ? 'Ganado' : 'Won',
+        label: _stPick(lang, 'Won', 'Ganado', 'Vencido'),
         cls: 'fa-status-badge-won',
       };
     }
     if (status === 'partial') {
       return {
-        label: isEs ? 'Parcial' : 'Partial',
+        label: _stPick(lang, 'Partial', 'Parcial', 'Parcial'),
         cls: 'fa-status-badge-partial',
       };
     }
     if (status === 'loss') {
       return {
-        label: statsT('stats_missed', isEs ? 'Fallado' : 'Missed'),
+        label: statsT('stats_missed', 'Missed'),
         cls: 'fa-status-badge-loss',
       };
     }
     if (status === 'in_progress') {
       return {
-        label: statsT('pf_in_progress', isEs ? 'En curso' : 'In Progress'),
+        label: statsT('pf_in_progress', 'In Progress'),
         cls: 'fa-status-badge-in-progress',
       };
     }
     return {
-      label: isEs ? 'Sin jugar' : 'Unplayed',
+      label: _stPick(lang, 'Unplayed', 'Sin jugar', 'Não jogado'),
       cls: 'fa-lobby-status-unplayed',
     };
   }
 
-  function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
-    const backLabel = statsT('all_games', isEs ? 'Todos los Juegos' : 'All Games');
-    const playNowLabel = isEs ? 'Jugar' : 'Play';
+  function renderLobbyDetailHtml(lobbyData, selectedGameId, lang) {
+    const backLabel = statsT('all_games', 'All Games');
+    const playNowLabel = _stPick(lang, 'Play', 'Jugar', 'Jogar');
 
     if (!selectedGameId && lobbyData.totalPlayed === 0) {
-      const emptyTitle = isEs ? 'Aún no has completado puzzles' : 'No puzzles completed yet';
-      const emptyDesc = isEs
-        ? 'Juega cualquier reto diario para seguir tus victorias, rachas y puntuaciones.'
-        : 'Play any daily challenge to track your win rates, streaks, and score distributions.';
-      const startFirstLabel = isEs ? 'Jugar Primer Reto' : 'Start First Challenge';
+      const emptyTitle = _stPick(
+        lang,
+        'No puzzles completed yet',
+        'Aún no has completado puzzles',
+        'Nenhum desafio concluído ainda'
+      );
+      const emptyDesc = _stPick(
+        lang,
+        'Play any daily challenge to track your win rates, streaks, and score distributions.',
+        'Juega cualquier reto diario para seguir tus victorias, rachas y puntuaciones.',
+        'Jogue qualquer desafio diário para acompanhar vitórias, sequências e pontuações.'
+      );
+      const startFirstLabel = _stPick(
+        lang,
+        'Start First Challenge',
+        'Jugar Primer Reto',
+        'Jogar Primeiro Desafio'
+      );
       const firstGame = lobbyData.games[0];
       return (
         `<div class="fa-lobby-stats-empty-panel" id="stats-lobby-empty-state">` +
@@ -12233,27 +12227,19 @@
     if (!game) return '';
 
     const d = game.data;
-    const statusMeta = getLobbyStatusMeta(game.status, isEs);
-    const todayPrefix = isEs ? 'Hoy' : 'Today';
-    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
-    const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-    const bestShortLabel = isEs ? 'Mejor' : 'Best';
+    const statusMeta = getLobbyStatusMeta(game.status, lang);
+    const todayPrefix = _stPick(lang, 'Today', 'Hoy', 'Hoje');
+    const playedLabel = statsT('played', 'Played');
+    const winPctLabel = statsT('win_pct', 'Win %');
+    const streakLabel = statsT('streak', 'Streak');
+    const bestShortLabel = _stPick(lang, 'Best', 'Mejor', 'Melhor');
     const distTitle = statsT(
       d.isClueGame ? 'stats_clue_distribution' : 'stats_score_distribution',
-      d.isClueGame
-        ? isEs
-          ? 'Distribución de Pistas'
-          : 'Clue Distribution'
-        : isEs
-          ? 'Distribución de Puntuación'
-          : 'Score Distribution'
+      d.isClueGame ? 'Clue Distribution' : 'Score Distribution'
     );
     const emptyStateText = statsT(
       'stats_empty_state',
-      isEs
-        ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
-        : "Complete today's puzzle to see your score distribution."
+      "Complete today's puzzle to see your score distribution."
     );
 
     let todayDetailText = `${todayPrefix}: ${statusMeta.label}`;
@@ -12288,7 +12274,7 @@
       `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-streak">${d.streak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(streakLabel)}</span></div>` +
       `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-accent">${d.bestStreak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(bestShortLabel)}</span></div>` +
       `</div>` +
-      renderSpeedRowHtml(d, isEs, 'stats-lobby') +
+      renderSpeedRowHtml(d, lang, 'stats-lobby') +
       `<div class="fa-lobby-detail-dist">` +
       `<h4 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h4>` +
       renderDistributionBarsHtml(d, emptyStateText, 'stats-lobby') +
@@ -12296,10 +12282,10 @@
     );
   }
 
-  function renderTrophyShelfHtml(shelf, isEs) {
-    const unlockedLabel = statsT('m_un', isEs ? 'DESBLOQUEADO' : 'UNLOCKED');
-    const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
-    const shareAriaPrefix = statsT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+  function renderTrophyShelfHtml(shelf) {
+    const unlockedLabel = statsT('m_un', 'UNLOCKED');
+    const shareLabel = statsT('share', 'Share');
+    const shareAriaPrefix = statsT('m_sb', 'Share Badge');
 
     const cardsHtml = shelf.shelfCards
       .map((badge) => {
@@ -12344,16 +12330,14 @@
   }
 
   function openLobbyStatsModal(triggerEl, opts = {}) {
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const lobbyData = computeLobbyStatsData();
-    const trophyData = getTrophyShelfData({ lang: isEs ? 'es' : 'en' });
+    const trophyData = getTrophyShelfData({ lang });
     const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
     if (chipVal) {
-      chipVal.textContent = statsT(
-        'm_ch',
-        isEs ? `${trophyData.unlockedCount} Logros` : `${trophyData.unlockedCount} Badges`,
-        { count: trophyData.unlockedCount }
-      );
+      chipVal.textContent = statsT('m_ch', `${trophyData.unlockedCount} Badges`, {
+        count: trophyData.unlockedCount,
+      });
     }
     const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
     const defaultSelectedId =
@@ -12367,37 +12351,30 @@
       activeView: initialView,
       selectedGameId: defaultSelectedId,
       isDrillDown: false,
-      isEs,
+      lang,
     };
 
-    const title = isEs ? 'Estadísticas Arcade' : 'Arcade Statistics';
-    const subtitle = isEs ? 'Los 12 Modos Diarios' : 'All 12 Daily Modes';
-    const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
-    const closeText = statsT('pwa_close_label', isEs ? 'Cerrar' : 'Close');
-    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
-    const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-    const arcadeStreakLabel = statsT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
-    const bestArcadeStreakLabel = statsT(
-      'best_played_streak',
-      isEs ? 'Mejor Racha Jugada' : 'Best Played Streak'
+    const title = _stPick(lang, 'Arcade Statistics', 'Estadísticas Arcade', 'Estatísticas Arcade');
+    const subtitle = _stPick(
+      lang,
+      'All 12 Daily Modes',
+      'Los 12 Modos Diarios',
+      'Todos os 12 Modos Diários'
     );
-    const bestGameStreakLabel = statsT(
-      'best_win_streak',
-      isEs ? 'Mejor Racha Ganada' : 'Best Win Streak'
-    );
-    const backupBtnLabel = statsT(
-      'stats_backup_btn',
-      isEs ? 'Copia / Restaurar' : 'Backup / Restore'
-    );
-    const detailFallbackLabel = statsT(
-      'stats_title',
-      isEs ? 'Estadísticas del juego' : 'Game statistics'
-    );
-    const playedShort = isEs ? 'jug.' : 'played';
-    const bestShort = isEs ? 'Mejor' : 'Best';
-    const playNowLabel = isEs ? 'Jugar' : 'Play';
-    const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
+    const closeAria = statsT('stats_close_aria', 'Close statistics');
+    const closeText = statsT('pwa_close_label', 'Close');
+    const playedLabel = statsT('played', 'Played');
+    const winPctLabel = statsT('win_pct', 'Win %');
+    const streakLabel = statsT('streak', 'Streak');
+    const arcadeStreakLabel = statsT('played_streak', 'Played Streak');
+    const bestArcadeStreakLabel = statsT('best_played_streak', 'Best Played Streak');
+    const bestGameStreakLabel = statsT('best_win_streak', 'Best Win Streak');
+    const backupBtnLabel = statsT('stats_backup_btn', 'Backup / Restore');
+    const detailFallbackLabel = statsT('stats_title', 'Game statistics');
+    const playedShort = _stPick(lang, 'played', 'jug.', 'jog.');
+    const bestShort = _stPick(lang, 'Best', 'Mejor', 'Melhor');
+    const playNowLabel = _stPick(lang, 'Play', 'Jugar', 'Jogar');
+    const nextPuzzleLabel = statsT('next_puzzle_in', 'Next puzzle in');
 
     const comebackStatus = lobbyData.comebackStatus || 'none';
     const isRepairComeback = comebackStatus === 'repair_available';
@@ -12412,11 +12389,11 @@
       displayedArcadeStreak > 0;
 
     const comebackTagText = isRepairComeback
-      ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
+      ? statsT('streak_tag_repairable', 'Repairable')
       : comebackStatus === 'freeze_ready'
-        ? statsT('streak_tag_freeze_ready', isEs ? 'Escudo Listo' : 'Freeze Ready')
+        ? statsT('streak_tag_freeze_ready', 'Freeze Ready')
         : comebackStatus === 'frozen_grace'
-          ? statsT('streak_tag_frozen_grace', isEs ? 'Protegida' : 'Protected')
+          ? statsT('streak_tag_frozen_grace', 'Protected')
           : '';
     const comebackTagHtml =
       isComebackActive && comebackTagText
@@ -12426,7 +12403,12 @@
     const freezeBadgeHtml =
       lobbyData.streakFreezes > 0
         ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
-            isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
+            _stPick(
+              lang,
+              'Streak Freezes available',
+              'Escudos de Racha disponibles',
+              'Escudos de Sequência disponíveis'
+            )
           )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
         : '';
     const streakMetricExtras = comebackTagHtml + freezeBadgeHtml;
@@ -12454,7 +12436,7 @@
     const bannerVariant = isComebackActive ? comebackStatus : 'at_risk';
     const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
     const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
-    const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
+    const resetInfo = showBanner ? formatLocalUtcResetTime({ lang }) : null;
     let riskBannerHtml = '';
     if (showBanner) {
       const todayKey = todayStr();
@@ -12475,10 +12457,7 @@
           date_key: todayKey,
         });
       }
-      const dismissAria = statsT(
-        'streak_risk_dismiss_aria',
-        isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
-      );
+      const dismissAria = statsT('streak_risk_dismiss_aria', 'Dismiss streak alert');
       if (isComebackActive) {
         const count = displayedArcadeStreak;
         const variantCls = isRepairComeback
@@ -12489,53 +12468,36 @@
           ? statsT(
               'streak_comeback_repair_title',
               { count },
-              isEs
-                ? `¡Tu Racha Jugada de ${count} días se puede reparar!`
-                : `Your ${count}-day Played Streak can be repaired!`
+              `Your ${count}-day Played Streak can be repaired!`
             )
           : statsT(
               'streak_comeback_freeze_title',
               { count },
-              isEs
-                ? `¡Tu Racha Jugada de ${count} días está protegida!`
-                : `Your ${count}-day Played Streak is protected!`
+              `Your ${count}-day Played Streak is protected!`
             );
         const bannerDesc = isRepairComeback
           ? statsT(
               'streak_comeback_repair_desc',
               { resetTime: resetInfo.label },
-              isEs
-                ? `Completa 1 puzzle del archivo de ayer antes de ${resetInfo.label} para restaurar tu racha.`
-                : `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
+              `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
             )
           : comebackStatus === 'frozen_grace'
             ? statsT(
                 'streak_comeback_frozen_desc',
                 { resetTime: resetInfo.label },
-                isEs
-                  ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetInfo.label} para extender tu racha.`
-                  : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
+                `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
               )
             : statsT(
                 'streak_comeback_freeze_desc',
                 { resetTime: resetInfo.label },
-                isEs
-                  ? `Juega 1 partida hoy antes de ${resetInfo.label} para aplicar tu Escudo de Racha y mantenerla viva.`
-                  : `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
+                `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
               );
         const ctaLabel = isRepairComeback
-          ? statsT(
-              'streak_comeback_repair_cta',
-              isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle"
-            )
-          : statsT(
-              'streak_comeback_play_cta',
-              isEs ? 'Jugar hoy para salvar' : 'Play Today to Save'
-            );
+          ? statsT('streak_comeback_repair_cta', "Repair Yesterday's Puzzle")
+          : statsT('streak_comeback_play_cta', 'Play Today to Save');
         const ctaGameId = lobbyData.comebackCta?.gameId || 'top_transfers';
         const ctaHref =
-          lobbyData.comebackCta?.href ||
-          (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+          lobbyData.comebackCta?.href || `${getLocalePrefix(lang)}/games/top_transfers.html`;
         const ctaCls = isRepairComeback
           ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
           : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
@@ -12553,25 +12515,19 @@
         const riskTitle = statsT(
           'streak_risk_title',
           { count: lobbyData.arcadeStreak },
-          isEs
-            ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
-            : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
+          `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
         );
         const riskDesc = statsT(
           'streak_risk_desc',
           { resetTime: resetInfo.label },
-          isEs
-            ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
-            : `Complete 1 game today before ${resetInfo.label}.`
+          `Complete 1 game today before ${resetInfo.label}.`
         );
         const riskFreezeNote =
           lobbyData.streakFreezes > 0
             ? ` · ❄️ ${statsT(
                 'streak_risk_freeze_note',
                 { count: lobbyData.streakFreezes },
-                isEs
-                  ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
-                  : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+                `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
               )}`
             : '';
         const nextRiskGame =
@@ -12579,17 +12535,13 @@
           lobbyData.games.find((g) => g.status === 'in_progress') ||
           null;
         const playCtaLabel = nextRiskGame?.name
-          ? statsT(
-              'streak_risk_play_cta',
-              { game: nextRiskGame.name },
-              isEs ? `Jugar ${nextRiskGame.name}` : `Play ${nextRiskGame.name}`
-            )
-          : statsT('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game');
+          ? statsT('streak_risk_play_cta', { game: nextRiskGame.name }, `Play ${nextRiskGame.name}`)
+          : statsT('streak_risk_play_fallback', 'Play Next Game');
         const playCtaHtml =
           nextRiskGame && nextRiskGame.href
             ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner" data-banner-variant="at_risk">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
             : '';
-        const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
+        const remindCtaLabel = statsT('streak_risk_cta', 'Remind Me');
         const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
         const statsRemindBtnHtml = hasActiveReminder
           ? ''
@@ -12612,7 +12564,7 @@
       .map((game) => {
         const d = game.data;
         const isSelected = lobbyModalState.selectedGameId === game.id;
-        const statusMeta = getLobbyStatusMeta(game.status, isEs);
+        const statusMeta = getLobbyStatusMeta(game.status, lang);
         const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
         const rightActionHtml =
           game.status === 'unplayed'
@@ -12642,23 +12594,21 @@
     const initialDetailHtml = renderLobbyDetailHtml(
       lobbyData,
       lobbyModalState.selectedGameId,
-      isEs
+      lang
     );
     const initialDetailNameAttr = initialDetailHtml.includes('id="stats-lobby-detail-title"')
       ? 'aria-labelledby="stats-lobby-detail-title"'
       : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
-    const overviewTabLabel = statsT('m_ov', isEs ? 'Resumen' : 'Overview');
-    const trophyTabLabel = statsT('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf');
-    const tabsAria = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+    const overviewTabLabel = statsT('m_ov', 'Overview');
+    const trophyTabLabel = statsT('m_tr', 'Trophy Shelf');
+    const tabsAria = statsT('stats_title', 'Statistics');
     const badgesCountLabel = statsT(
       'm_ct',
       { unlocked: trophyData.unlockedCount, total: trophyData.totalCount },
-      isEs
-        ? `${trophyData.unlockedCount} / ${trophyData.totalCount} Logros Desbloqueados`
-        : `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
+      `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
     );
     const isTrophyInitial = initialView === 'trophies';
-    const trophyShelfHtml = renderTrophyShelfHtml(trophyData, isEs);
+    const trophyShelfHtml = renderTrophyShelfHtml(trophyData);
 
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
@@ -12709,7 +12659,7 @@
 
       const detailEl = $id('stats-lobby-detail') || modal.querySelector?.('#stats-lobby-detail');
       if (detailEl) {
-        const detailHtml = renderLobbyDetailHtml(lobbyData, gameId, isEs);
+        const detailHtml = renderLobbyDetailHtml(lobbyData, gameId, lang);
         detailEl.innerHTML = detailHtml;
         if (detailHtml.includes('id="stats-lobby-detail-title"')) {
           detailEl.setAttribute?.('aria-labelledby', 'stats-lobby-detail-title');
@@ -12729,10 +12679,13 @@
         const selectedGame = lobbyData.games.find((g) => g.id === gameId);
         if (selectedGame) {
           const d = selectedGame.data;
-          const statusMeta = getLobbyStatusMeta(selectedGame.status, isEs);
-          const announcement = isEs
-            ? `Estadísticas de ${selectedGame.name}: ${d.played} jugadas, ${d.winPct}% victoria, ${statusMeta.label}`
-            : `${selectedGame.name} statistics: ${d.played} played, ${d.winPct}% win rate, ${statusMeta.label}`;
+          const statusMeta = getLobbyStatusMeta(selectedGame.status, lang);
+          const announcement = _stPick(
+            lang,
+            `${selectedGame.name} statistics: ${d.played} played, ${d.winPct}% win rate, ${statusMeta.label}`,
+            `Estadísticas de ${selectedGame.name}: ${d.played} jugadas, ${d.winPct}% victoria, ${statusMeta.label}`,
+            `Estatísticas de ${selectedGame.name}: ${d.played} jogadas, ${d.winPct}% vitórias, ${statusMeta.label}`
+          );
           FootyAnnouncer.announce(announcement, 'polite');
         }
       }
@@ -12774,7 +12727,7 @@
       trackEvent('reminder_cta_click', {
         from_game: 'lobby',
         daily_completed: lobbyData.playedTodayCount,
-        locale: isEs ? 'es' : 'en',
+        locale: lang,
         entry_source: 'stats_streak_risk_banner',
       });
       closeStatsModal();
@@ -12860,13 +12813,11 @@
       if (!badgeId) return;
       const prevText = shareBtn.textContent;
       shareBtn.disabled = true;
-      shareBtn.textContent = statsT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-      Promise.resolve(
-        shareMilestoneCard(badgeId, { lang: isEs ? 'es' : 'en', shareSurface: 'trophy_shelf' })
-      )
+      shareBtn.textContent = statsT('img_wait', 'CREATING...');
+      Promise.resolve(shareMilestoneCard(badgeId, { lang, shareSurface: 'trophy_shelf' }))
         .then((res) => {
           if (res && res.method !== 'error' && res.method !== 'cancelled') {
-            shareBtn.textContent = statsT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+            shareBtn.textContent = statsT('img_saved', 'SAVED!');
             setTimeout(() => {
               shareBtn.textContent = prevText;
               shareBtn.disabled = false;
@@ -12935,15 +12886,15 @@
     const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
     const data = buildGameStatsData(gameId, stats, todayStatus);
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const gameTitle = regEntry
       ? statsT(regEntry.nameKey, regEntry.defaultName)
       : gameId.replace(/_/g, ' ');
 
-    const statsTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+    const statsTitle = statsT('stats_title', 'Statistics');
     const closeAria = statsT('stats_close_aria', 'Close');
     const playedLabel = statsT('played', 'Played');
-    const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+    const winPctLabel = statsT('win_pct', 'Win %');
     const streakLabel = statsT('streak', 'Streak');
     const bestStreakLabel = statsT('best_streak', '');
     const distTitle = statsT(
@@ -12984,9 +12935,9 @@
       )
       .join('');
 
-    const speedRowHtml = renderSpeedRowHtml(data, isEs, 'stats');
-    const benchTitle = statsT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community");
-    const communityAvgLabel = statsT('b_ca', isEs ? 'Media Global' : 'Community Avg');
+    const speedRowHtml = renderSpeedRowHtml(data, lang, 'stats');
+    const benchTitle = statsT('b_t', "Today's Community");
+    const communityAvgLabel = statsT('b_ca', 'Community Avg');
 
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
@@ -13088,7 +13039,7 @@
             surface: 'stats_modal',
             reason: bench.ready ? 'ready' : 'low_sample',
             method: bench._fromCache ? 'cache_hit' : 'network',
-            locale: isEs ? 'es' : 'en',
+            locale: lang,
           });
 
           if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
@@ -13119,9 +13070,8 @@
     const gameId = resolveStatsGameId();
     if (!gameId || $id('stats-btn')) return;
 
-    const isEs = isSpanishLocale();
-    const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
-    const btnTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+    const btnAria = statsT('stats_btn_aria', 'View statistics');
+    const btnTitle = statsT('stats_title', 'Statistics');
 
     const statsBtn = $el('button');
     statsBtn.id = 'stats-btn';
@@ -13222,8 +13172,26 @@
     return { ...next };
   }
 
-  function getReminderSiteUrl(isEs = isSpanishLocale(), opts = {}) {
-    const base = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+  const _remLang = (o) =>
+    typeof o === 'boolean'
+      ? o
+        ? 'es'
+        : 'en'
+      : typeof o === 'string' && o
+        ? getLocale(o)
+        : o?.lang
+          ? getLocale(o.lang)
+          : typeof o?.isEs === 'boolean'
+            ? o.isEs
+              ? 'es'
+              : 'en'
+            : getLocale();
+
+  const _pickRem = (l, en, es, pt) => (l === 'es' ? es : l === 'pt' ? pt : en);
+
+  function getReminderSiteUrl(langOrIsEs = getLocale(), opts = {}) {
+    const lang = _remLang(langOrIsEs);
+    const base = `https://playmaker.best${getLocalePrefix(lang)}/`;
     const raw = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
     const content = typeof raw === 'string' ? raw.trim() : '';
     return `${base}?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder${content ? `&utm_content=${encodeURIComponent(content)}` : ''}`;
@@ -13277,7 +13245,7 @@
   }
 
   function formatLocalUtcResetTime(opts = {}) {
-    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const lang = _remLang(opts);
     const tz = resolveLocalTimeZone(opts.timeZone);
     const now =
       opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
@@ -13289,17 +13257,14 @@
       if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
         const fmtOpts = { hour: '2-digit', minute: '2-digit' };
         if (tz) fmtOpts.timeZone = tz;
-        localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', fmtOpts).format(
-          nextUtcMidnight
-        );
+        const fmtLocale = lang === 'pt' ? 'pt-BR' : lang === 'es' ? 'es-ES' : 'en-US';
+        localTime = new Intl.DateTimeFormat(fmtLocale, fmtOpts).format(nextUtcMidnight);
       }
     } catch (_) {
       localTime = `${_p2(nextUtcMidnight.getHours())}:${_p2(nextUtcMidnight.getMinutes())}`;
     }
     const label = localTime
-      ? isEs
-        ? `00:00 UTC (${localTime} hora local)`
-        : `00:00 UTC (${localTime} local)`
+      ? `00:00 UTC (${localTime} ${_pickRem(lang, 'local', 'hora local', 'horário local')})`
       : '00:00 UTC';
     return { localTime, timeZone: tz, label };
   }
@@ -13329,27 +13294,31 @@
   }
 
   function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
-    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const lang = _remLang(opts);
     const url =
       opts.url ||
-      getReminderSiteUrl(isEs, {
+      getReminderSiteUrl(lang, {
         utm_content: opts.utm_content ?? opts.utmContent ?? defaultUtmContent,
       });
     const title =
       opts.title ||
-      (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
-    const resetInfo = formatLocalUtcResetTime({
-      isEs,
-      timeZone: opts.timeZone,
-      now: opts.now,
-    });
+      _pickRem(
+        lang,
+        'Playmaker Daily Football Trivia',
+        'Playmaker Trivia Diario de Fútbol',
+        'Playmaker Quiz Diário de Futebol'
+      );
+    const resetInfo = formatLocalUtcResetTime({ lang, timeZone: opts.timeZone, now: opts.now });
     const description =
       opts.description ||
-      (isEs
-        ? `Juega los 12 retos diarios antes de ${resetInfo.label}: ${url}`
-        : `Play today's 12 daily games before ${resetInfo.label}: ${url}`);
+      `${_pickRem(
+        lang,
+        "Play today's 12 daily games before",
+        'Juega los 12 retos diarios antes de',
+        'Jogue os 12 desafios diários antes de'
+      )} ${resetInfo.label}: ${url}`;
     return {
-      isEs,
+      lang,
       url,
       title,
       description,
@@ -13359,7 +13328,7 @@
   }
 
   function buildDailyReminderIcs(opts = {}) {
-    const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
+    const { lang, url, title, description } = _resolveReminderCopy(opts, 'ics');
     const { base, start, end } = _resolveReminderDates(
       opts.time ?? getReminderPrefs().time,
       opts.now
@@ -13373,7 +13342,7 @@
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
-      `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
+      `UID:playmaker-daily-reminder-${lang}@playmaker.best`,
       `DTSTAMP:${_fmtDt(base, 1)}`,
       dtStartLine,
       dtEndLine,
@@ -13401,25 +13370,36 @@
   }
 
   function _resolveEntrySource(opts) {
-    const snake = typeof opts?.entry_source === 'string' ? opts.entry_source.trim() : '';
-    if (snake) return snake;
-    const camel = typeof opts?.entrySource === 'string' ? opts.entrySource.trim() : '';
-    return camel;
+    return (
+      (typeof opts?.entry_source === 'string' && opts.entry_source.trim()) ||
+      (typeof opts?.entrySource === 'string' && opts.entrySource.trim()) ||
+      ''
+    );
+  }
+
+  function _finishReminderAction(opts, lang, time, method, evName, msg) {
+    setReminderPrefs({ time, addedAt: new Date().toISOString() });
+    FootyAnnouncer.announce(msg, 'polite');
+    const entrySource = _resolveEntrySource(opts);
+    trackEvent(
+      evName,
+      entrySource ? { method, value: time, entry_source: entrySource } : { method, value: time }
+    );
   }
 
   function downloadDailyReminderIcs(opts = {}) {
-    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const lang = _remLang(opts);
     const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
-    const ics = buildDailyReminderIcs({ ...opts, time, isEs });
-    setReminderPrefs({ time, addedAt: new Date().toISOString() });
+    const ics = buildDailyReminderIcs({ ...opts, time, lang });
 
     if (
       typeof document !== 'undefined' &&
       typeof Blob === 'function' &&
       typeof URL !== 'undefined'
     ) {
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const objectUrl = URL.createObjectURL?.(blob);
+      const objectUrl = URL.createObjectURL?.(
+        new Blob([ics], { type: 'text/calendar;charset=utf-8' })
+      );
       if (objectUrl) {
         const link = document.createElement('a');
         link.href = objectUrl;
@@ -13428,52 +13408,60 @@
         document.body?.appendChild?.(link);
         link.click?.();
         link.remove?.();
-        if (typeof setTimeout === 'function') {
+        if (typeof setTimeout === 'function')
           setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
-        } else {
-          URL.revokeObjectURL?.(objectUrl);
-        }
+        else URL.revokeObjectURL?.(objectUrl);
       }
     }
 
-    FootyAnnouncer.announce(
-      isEs ? 'Recordatorio diario descargado.' : 'Daily reminder downloaded.',
-      'polite'
+    _finishReminderAction(
+      opts,
+      lang,
+      time,
+      'ics',
+      'daily_reminder_ics_download',
+      _pickRem(
+        lang,
+        'Daily reminder downloaded.',
+        'Recordatorio diario descargado.',
+        'Lembrete diário baixado.'
+      )
     );
-    const entrySource = _resolveEntrySource(opts);
-    const eventParams = { method: 'ics', value: time };
-    if (entrySource) eventParams.entry_source = entrySource;
-    trackEvent('daily_reminder_ics_download', eventParams);
     return ics;
   }
 
   function openGoogleCalendarReminder(opts = {}) {
-    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const lang = _remLang(opts);
     const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
-    const gcalUrl = buildGoogleCalendarUrl({ ...opts, time, isEs });
-    setReminderPrefs({ time, addedAt: new Date().toISOString() });
+    const gcalUrl = buildGoogleCalendarUrl({ ...opts, time, lang });
 
     if (!opts.skipOpen && typeof window !== 'undefined' && typeof window.open === 'function') {
       window.open(gcalUrl, '_blank', 'noopener,noreferrer');
     }
 
-    FootyAnnouncer.announce(
-      isEs ? 'Abriendo Google Calendar.' : 'Opening Google Calendar.',
-      'polite'
+    _finishReminderAction(
+      opts,
+      lang,
+      time,
+      'gcal',
+      'daily_reminder_gcal_click',
+      _pickRem(
+        lang,
+        'Opening Google Calendar.',
+        'Abriendo Google Calendar.',
+        'Abrindo o Google Agenda.'
+      )
     );
-    const entrySource = _resolveEntrySource(opts);
-    const eventParams = { method: 'gcal', value: time };
-    if (entrySource) eventParams.entry_source = entrySource;
-    trackEvent('daily_reminder_gcal_click', eventParams);
     return gcalUrl;
   }
 
   // ── Web Push Daily Reminders (VAPID, zero-account) ────────────────────────────
 
-  function formatReminderDisplayTime(hhmm, isEs = isSpanishLocale()) {
+  function formatReminderDisplayTime(hhmm, langOrIsEs = getLocale()) {
     const normalized = normalizeReminderTime(hhmm);
     const [h, m] = normalized.split(':').map(Number);
-    if (isEs) return `${_p2(h)}:${_p2(m)}`;
+    const lang = _remLang(langOrIsEs);
+    if (lang === 'es' || lang === 'pt') return `${_p2(h)}:${_p2(m)}`;
     const suffix = h >= 12 ? 'PM' : 'AM';
     const h12 = h % 12 || 12;
     return `${_p2(h12)}:${_p2(m)} ${suffix}`;
@@ -13590,7 +13578,7 @@
 
   function enablePushReminders(opts = {}) {
     return (async () => {
-      const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+      const lang = _remLang(opts);
       const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
       const entrySource = _resolveEntrySource(opts);
       const support = getPushSupportState();
@@ -13654,7 +13642,7 @@
         }
 
         const timeZone = resolveLocalTimeZone(opts.timeZone) || 'UTC';
-        const locale = isEs ? 'es' : 'en';
+        const locale = lang;
         const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
         const fetchFn =
           typeof opts.fetchImpl === 'function'
@@ -13688,11 +13676,14 @@
           timeZone,
         });
 
-        const displayTime = formatReminderDisplayTime(time, isEs);
+        const displayTime = formatReminderDisplayTime(time, lang);
         FootyAnnouncer.announce(
-          isEs
-            ? `Notificaciones push diarias activadas para las ${displayTime}.`
-            : `Daily push notifications enabled for ${displayTime}.`,
+          _pickRem(
+            lang,
+            `Daily push notifications enabled for ${displayTime}.`,
+            `Notificaciones push diarias activadas para las ${displayTime}.`,
+            `Notificações push diárias ativadas para ${displayTime}.`
+          ),
           'polite'
         );
 
@@ -13712,10 +13703,10 @@
       const current = getReminderPrefs();
       if (!current.pushEnabled) return { ok: false, reason: 'not_enabled' };
 
-      const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+      const lang = _remLang(opts);
       const time = normalizeReminderTime(opts.time ?? current.time);
       const timeZone = resolveLocalTimeZone(opts.timeZone) || current.timeZone || 'UTC';
-      const locale = isEs ? 'es' : 'en';
+      const locale = lang;
       const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
       const fetchFn =
         typeof opts.fetchImpl === 'function'
@@ -13772,7 +13763,7 @@
 
   function disablePushReminders(opts = {}) {
     return (async () => {
-      const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+      const lang = _remLang(opts);
       const current = getReminderPrefs();
       const time = normalizeReminderTime(opts.time ?? current.time);
       const entrySource = _resolveEntrySource(opts);
@@ -13812,7 +13803,12 @@
       });
 
       FootyAnnouncer.announce(
-        isEs ? 'Notificaciones push diarias desactivadas.' : 'Daily push notifications disabled.',
+        _pickRem(
+          lang,
+          'Daily push notifications disabled.',
+          'Notificaciones push diarias desactivadas.',
+          'Notificações push diárias desativadas.'
+        ),
         'polite'
       );
 
@@ -14404,15 +14400,14 @@
     const modal = _ensureSettingsModal();
     const prefs = getDisplayPrefs();
     const reminderPrefs = getReminderPrefs();
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
+    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const esc = escapeStatsHtml;
-    const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
-    const resetInfo = formatLocalUtcResetTime({ isEs });
+    const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, lang });
+    const resetInfo = formatLocalUtcResetTime({ lang });
     const reminderDesc = _sKey(
       'rem_desc_local',
-      isEs
-        ? `Elige cuándo recibir aviso antes del reinicio ${resetInfo.label}`
-        : `Choose when to get reminded before the ${resetInfo.label} reset`,
+      `Choose when to get reminded before the ${resetInfo.label} reset`,
       { resetTime: resetInfo.label }
     );
 
@@ -14422,72 +14417,73 @@
       `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
       `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
 
-    const backupTitle = _sKey(
-      'backup_section_title',
-      isEs ? 'COPIA DE SEGURIDAD Y RESTAURACIÓN' : 'BACKUP & RESTORE'
-    );
+    const backupTitle = _sKey('backup_section_title', 'BACKUP & RESTORE');
     const backupDesc = _sKey(
       'backup_desc',
-      isEs
-        ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
-        : 'Save or move your game history and streaks across devices with no account.'
+      'Save or move your game history and streaks across devices with no account.'
     );
-    const copyCodeLbl = _sKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
-    const exportJsonLbl = _sKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
-    const importFileLbl = _sKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
-    const importFileAriaLbl = _sKey(
-      'backup_import_file_aria',
-      isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
+    const copyCodeLbl = _sKey(
+      'backup_copy_code',
+      pick('Copy Backup Code', 'Copiar Código', 'Copiar Código')
     );
+    const exportJsonLbl = _sKey('backup_export_json', 'Export JSON');
+    const importFileLbl = _sKey('backup_import_file', 'Import JSON');
+    const importFileAriaLbl = _sKey('backup_import_file_aria', 'Import JSON backup file');
     const pastePlaceholder = _sKey(
       'backup_paste_placeholder',
-      isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
+      'Paste PM1... backup code or JSON here'
     );
-    const mergeModeLbl = _sKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
-    const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
-    const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
+    const mergeModeLbl = _sKey('backup_mode_merge', 'Merge by date');
+    const replaceModeLbl = _sKey('backup_mode_replace', 'Replace all');
+    const restoreBtnLbl = _sKey('backup_restore_btn', 'Restore Data');
 
     const isInstalled = getDisplayMode() === 'standalone' || Boolean(runtimeState._pi);
-    const installAppLabel = isEs ? 'Instalar App' : 'Install App';
+    const installAppLabel = pick('Install App', 'Instalar App', 'Instalar App');
     const installAppDesc = isInstalled
-      ? isEs
-        ? 'Instalada en tu pantalla de inicio.'
-        : 'Installed on your home screen.'
-      : isEs
-        ? 'Añade Playmaker a tu pantalla de inicio.'
-        : 'Add Playmaker to your home screen for offline play.';
-    const installAppBtnLabel = _sKey('pwa_install_btn', isEs ? 'Instalar' : 'Install');
-    const installedBadgeLabel = isEs ? 'Instalada' : 'Installed';
+      ? pick(
+          'Installed on your home screen.',
+          'Instalada en tu pantalla de inicio.',
+          'Instalado na sua tela inicial.'
+        )
+      : pick(
+          'Add Playmaker to your home screen for offline play.',
+          'Añade Playmaker a tu pantalla de inicio.',
+          'Adicione o Playmaker à sua tela inicial para jogar offline.'
+        );
+    const installAppBtnLabel = _sKey('pwa_install_btn', 'Install');
+    const installedBadgeLabel = pick('Installed', 'Instalada', 'Instalado');
     const renderInstallControl = (installed) =>
       installed
         ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
         : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
 
-    const formatActiveReminderBadge = (time) => (isEs ? `Activo · ${time}` : `Active · ${time}`);
+    const formatActiveReminderBadge = (time) =>
+      pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
     const pushSupport = getPushSupportState();
     const isPushActive = Boolean(reminderPrefs.pushEnabled && pushSupport.permission !== 'denied');
     const hasActiveReminder = Boolean(reminderPrefs.addedAt || isPushActive);
     const activeReminderBadgeText = hasActiveReminder
       ? formatActiveReminderBadge(reminderPrefs.time)
       : '';
-    const isPt = Boolean(window?.FootyI18n?.isPortuguese?.());
-    const pickLoc = (en, es, pt) => (isEs ? es : isPt ? pt : en);
-    const pushLabel = _sKey('rem_push_lbl', isEs ? 'Notificaciones Push' : 'Push Notifications');
-    const pushDesc = pickLoc(
+    const pushLabel = _sKey(
+      'rem_push_lbl',
+      pick('Push Notifications', 'Notificaciones Push', 'Notificações Push')
+    );
+    const pushDesc = pick(
       'Get a daily alert on this device. No account needed.',
       'Recibe un aviso diario en este dispositivo. Sin cuenta.',
       'Receba um alerta diário neste dispositivo. Sem conta.'
     );
     const calendarOrLabel = _sKey(
       'rem_cal_or',
-      isEs ? 'O añade al calendario:' : 'Or add to calendar:'
+      pick('Or add to calendar:', 'O añade al calendario:', 'Ou adicione à agenda:')
     );
-    const iosGuideCta = pickLoc(
+    const iosGuideCta = pick(
       'Show Install Steps',
       'Ver pasos de instalación',
       'Ver passos de instalação'
     );
-    const pushBlockedMsg = pickLoc(
+    const pushBlockedMsg = pick(
       'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.',
       'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.',
       'As notificações estão bloqueadas no navegador. Ative-as para este site ou use a agenda abaixo.'
@@ -14500,7 +14496,7 @@
       if (supportObj.isIOSNonStandalone) {
         return {
           tone: 'warn',
-          text: pickLoc(
+          text: pick(
             'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.',
             'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.',
             'No iPhone/iPad, adicione o Playmaker à Tela Inicial primeiro para ativar alertas push.'
@@ -14511,7 +14507,7 @@
       if (!supportObj.supported) {
         return {
           tone: 'warn',
-          text: pickLoc(
+          text: pick(
             'Push alerts are not supported in this browser. Use the calendar links below.',
             'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.',
             'Este navegador não suporta alertas push. Use os links de calendário abaixo.'
@@ -14527,10 +14523,10 @@
         };
       }
       if (prefsObj?.pushEnabled) {
-        const displayTime = formatReminderDisplayTime(prefsObj.time, isEs);
+        const displayTime = formatReminderDisplayTime(prefsObj.time, lang);
         return {
           tone: 'active',
-          text: pickLoc(
+          text: pick(
             `Daily push active for ${displayTime} (before 00:00 UTC reset)`,
             `Aviso diario activo a las ${displayTime} (antes del reinicio 00:00 UTC)`,
             `Push diário ativo às ${displayTime} (antes do reinício 00:00 UTC)`
@@ -14556,41 +14552,34 @@
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
-      `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
-      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
+      `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
         'fa-toggle-dark-theme',
         prefs.theme === 'dark',
-        _sKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
-        _sKey(
-          'settings_dark_theme_desc',
-          isEs
-            ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
-            : 'Use a dark stadium surface. Turn off for Light Mode.'
-        )
+        _sKey('settings_dark_theme_label', 'Dark Theme'),
+        _sKey('settings_dark_theme_desc', 'Use a dark stadium surface. Turn off for Light Mode.')
       ) +
       renderRow(
         'hc',
         'fa-toggle-high-contrast',
         prefs.contrast === 'high',
-        _sKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+        _sKey('settings_high_contrast_label', 'High Contrast Mode'),
         _sKey(
           'settings_high_contrast_desc',
-          isEs
-            ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
-            : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
+          'For improved color vision. Uses orange and sky blue for states and shared grids.'
         )
       ) +
       renderRow(
         'sfx',
         'fa-toggle-sound-effects',
         prefs.sound !== 'off',
-        _sKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
-        _sKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
+        _sKey('sfx_label', 'Sound Effects'),
+        _sKey('sfx_desc', 'Audio cues & haptics.')
       ) +
       `<div id="fa-settings-install-row" class="fa-settings-row fa-settings-install-row" data-install-state="${isInstalled ? 'installed' : 'installable'}"><div class="fa-settings-copy">` +
       `<span id="fa-setting-install-label" class="fa-settings-row-label">${esc(installAppLabel)}</span>` +
@@ -14598,7 +14587,7 @@
       `</div><div id="fa-settings-install-control" class="fa-settings-install-control">${renderInstallControl(isInstalled)}</div></div>` +
       `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
       `<div class="fa-settings-section-head">` +
-      `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+      `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', 'DAILY REMINDERS'))}</h3>` +
       `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
       `</div>` +
       `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
@@ -14607,13 +14596,13 @@
       `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
       `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
-      `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
+      `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', 'Daily Reminder Time'))}</label>` +
       `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
       `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
       `<div class="fa-reminder-calendar-row">` +
       `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
       `<div class="fa-reminder-calendar-actions">` +
-      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(_sKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
+      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(_sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics')))}</span></button>` +
       `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>Google Calendar</span></a>` +
       `</div></div>` +
       `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
@@ -14648,15 +14637,20 @@
       runtimeState._pi = true;
       installRowEl?.setAttribute?.('data-install-state', 'installed');
       if (installDescEl) {
-        installDescEl.textContent = isEs
-          ? 'Instalada en tu pantalla de inicio.'
-          : 'Installed on your home screen.';
+        installDescEl.textContent = pick(
+          'Installed on your home screen.',
+          'Instalada en tu pantalla de inicio.',
+          'Instalado na sua tela inicial.'
+        );
       }
       if (installCtrlEl) {
         installCtrlEl.innerHTML = renderInstallControl(true);
       }
       if (announce) {
-        FootyAnnouncer.announce(isEs ? 'Playmaker instalada.' : 'Playmaker installed.', 'polite');
+        FootyAnnouncer.announce(
+          pick('Playmaker installed.', 'Playmaker instalada.', 'Playmaker instalado.'),
+          'polite'
+        );
       }
     };
 
@@ -14769,7 +14763,7 @@
       pushToggleBtn.setAttribute('aria-busy', 'true');
 
       if (latest.pushEnabled) {
-        Promise.resolve(disablePushReminders({ time: selectedTime, isEs, entry_source }))
+        Promise.resolve(disablePushReminders({ time: selectedTime, lang, entry_source }))
           .then(() => {
             refreshReminderStatus();
           })
@@ -14780,7 +14774,7 @@
         return;
       }
 
-      Promise.resolve(enablePushReminders({ time: selectedTime, isEs, entry_source }))
+      Promise.resolve(enablePushReminders({ time: selectedTime, lang, entry_source }))
         .then((res) => {
           if (res?.ok) {
             refreshReminderStatus();
@@ -14800,7 +14794,7 @@
               FootyAnnouncer.announce(pushBlockedMsg, 'polite');
             }
           } else {
-            const errText = pickLoc(
+            const errText = pick(
               'Could not save push reminder. Please try again.',
               'No se pudo guardar el aviso push. Inténtalo de nuevo.',
               'Não foi possível salvar o alerta push. Tente novamente.'
@@ -14819,18 +14813,22 @@
       const nextTime = normalizeReminderTime(timeInput?.value);
       if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
       setReminderPrefs({ time: nextTime });
-      if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, isEs }));
+      if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, lang }));
       refreshReminderStatus();
       if (announce) {
         FootyAnnouncer.announce(
-          isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
+          pick(
+            `Reminder time set to ${nextTime}.`,
+            `Hora fijada a las ${nextTime}.`,
+            `Horário do lembrete definido para ${nextTime}.`
+          ),
           'polite'
         );
         if (nextTime !== lastCommittedTime) {
           lastCommittedTime = nextTime;
           trackEvent('daily_reminder_time_change', { value: nextTime, entry_source });
           if (getReminderPrefs().pushEnabled) {
-            Promise.resolve(updatePushReminderSchedule({ time: nextTime, isEs, entry_source }))
+            Promise.resolve(updatePushReminderSchedule({ time: nextTime, lang, entry_source }))
               .then(() => refreshReminderStatus())
               .catch(() => {});
           }
@@ -14844,13 +14842,13 @@
 
     icsBtn?.addEventListener('click', () => {
       const selectedTime = syncReminderTime(false);
-      downloadDailyReminderIcs({ time: selectedTime, isEs, entry_source });
+      downloadDailyReminderIcs({ time: selectedTime, lang, entry_source });
       refreshReminderStatus();
     });
 
     gcalBtn?.addEventListener('click', () => {
       const selectedTime = syncReminderTime(false);
-      openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+      openGoogleCalendarReminder({ time: selectedTime, lang, skipOpen: true, entry_source });
       refreshReminderStatus();
     });
 
@@ -14883,13 +14881,7 @@
       try {
         const code = encodeBackupCode(exportBackupPayload());
         const onCopied = () => {
-          showBackupStatus(
-            _tKey(
-              'backup_copied',
-              isEs ? '¡Código de copia de seguridad copiado!' : 'Backup code copied to clipboard!'
-            ),
-            'success'
-          );
+          showBackupStatus(_tKey('backup_copied', 'Backup code copied to clipboard!'), 'success');
           trackEvent('backup_export', { method: 'code', entry_source });
         };
         if (navigator?.clipboard?.writeText) {
@@ -14910,7 +14902,11 @@
       } catch (err) {
         showBackupStatus(
           err?.message ||
-            (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
+            pick(
+              'Could not generate backup code.',
+              'Error al generar el código.',
+              'Não foi possível gerar o código de backup.'
+            ),
           'error'
         );
         trackEvent('backup_export_error', {
@@ -14925,17 +14921,18 @@
       try {
         const { filename } = downloadBackupJson(exportBackupPayload());
         showBackupStatus(
-          _tKey(
-            'backup_exported_json',
-            isEs ? `Copia descargada (${filename}).` : `Backup downloaded (${filename}).`,
-            { filename }
-          ),
+          _tKey('backup_exported_json', `Backup downloaded (${filename}).`, { filename }),
           'success'
         );
         trackEvent('backup_export', { method: 'json', entry_source });
       } catch (err) {
         showBackupStatus(
-          err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
+          err?.message ||
+            pick(
+              'Could not export JSON backup.',
+              'Error al exportar JSON.',
+              'Não foi possível exportar o backup JSON.'
+            ),
           'error'
         );
         trackEvent('backup_export_error', {
@@ -14950,12 +14947,7 @@
       const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
       if (!String(rawText || '').trim()) {
         showBackupStatus(
-          _tKey(
-            'backup_error_empty',
-            isEs
-              ? 'Pega un código de copia o selecciona un archivo JSON.'
-              : 'Paste a backup code or import a JSON file first.'
-          ),
+          _tKey('backup_error_empty', 'Paste a backup code or import a JSON file first.'),
           'error'
         );
         trackEvent('backup_restore_error', {
@@ -14971,9 +14963,7 @@
         showBackupStatus(
           _tKey(
             'backup_confirm_replace',
-            isEs
-              ? 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.'
-              : 'Click "Restore Data" again to confirm replacing all local data.'
+            'Click "Restore Data" again to confirm replacing all local data.'
           ),
           'warn'
         );
@@ -14983,7 +14973,8 @@
       const res = restoreBackup(rawText, { mode });
       if (!res.ok) {
         showBackupStatus(
-          res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
+          res.error ||
+            pick('Invalid backup payload.', 'Copia de seguridad no válida.', 'Backup inválido.'),
           'error'
         );
         trackEvent('backup_restore_error', {
@@ -14998,16 +14989,12 @@
       applyDisplayPrefs(getDisplayPrefs());
       if (typeof window !== 'undefined' && window.FootyLobby) {
         window.FootyLobby.calculateGlobalStats?.();
-        window.FootyLobby.renderDailyProgressStrip?.({ lang: isEs ? 'es' : 'en' });
+        window.FootyLobby.renderDailyProgressStrip?.({ lang });
       }
       showBackupStatus(
-        _tKey(
-          'backup_success',
-          isEs
-            ? `¡Datos restaurados (${res.keyCount} registros)!`
-            : `Data restored (${res.keyCount} records)!`,
-          { count: res.keyCount }
-        ),
+        _tKey('backup_success', `Data restored (${res.keyCount} records)!`, {
+          count: res.keyCount,
+        }),
         'success'
       );
       trackEvent('backup_restore', {
@@ -15039,7 +15026,11 @@
         reader.onerror = () => {
           const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
           showBackupStatus(
-            isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
+            pick(
+              'Could not read the selected JSON file.',
+              'No se pudo leer el archivo JSON.',
+              'Não foi possível ler o arquivo JSON selecionado.'
+            ),
             'error'
           );
           trackEvent('backup_restore_error', {
@@ -15066,40 +15057,24 @@
       'theme',
       'dark',
       'light',
-      () =>
-        _tKey(
-          'settings_dark_theme_on_announce',
-          isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
-        ),
-      () =>
-        _tKey(
-          'settings_dark_theme_off_announce',
-          isEs ? 'Modo claro activado.' : 'Light mode enabled.'
-        )
+      () => _tKey('settings_dark_theme_on_announce', 'Dark theme enabled.'),
+      () => _tKey('settings_dark_theme_off_announce', 'Light mode enabled.')
     );
     bindToggle(
       '#fa-toggle-high-contrast',
       'contrast',
       'high',
       'default',
-      () =>
-        _tKey(
-          'settings_high_contrast_on_announce',
-          isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
-        ),
-      () =>
-        _tKey(
-          'settings_high_contrast_off_announce',
-          isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
-        )
+      () => _tKey('settings_high_contrast_on_announce', 'High contrast mode enabled.'),
+      () => _tKey('settings_high_contrast_off_announce', 'High contrast mode disabled.')
     );
     bindToggle(
       '#fa-toggle-sound-effects',
       'sound',
       'on',
       'off',
-      () => _tKey('sfx_on', isEs ? 'Sonido activado.' : 'Sound on.'),
-      () => _tKey('sfx_off', isEs ? 'Sonido desactivado.' : 'Sound off.')
+      () => _tKey('sfx_on', 'Sound on.'),
+      () => _tKey('sfx_off', 'Sound off.')
     );
 
     modal.classList.remove('hidden');
@@ -15121,17 +15096,13 @@
   }
 
   function _createSettingsButton() {
-    const isEs = isSpanishLocale();
     const btn = $el('button');
     btn.id = 'fa-settings-btn';
     btn.type = 'button';
     btn.className =
       'fa-header-settings-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-    btn.setAttribute(
-      'aria-label',
-      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
-    );
-    btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
+    btn.setAttribute('aria-label', _tKey('settings_btn_aria', 'Display settings'));
+    btn.setAttribute('title', _tKey('settings_title', 'Settings'));
     btn.innerHTML = faIconSvg(
       'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
       20
@@ -15237,6 +15208,9 @@
         initBypassAndLandmarks,
         FootyStorage,
         initAccentColor,
+        getLocale,
+        getLocalePrefix,
+        stripLocalePrefix,
         isSpanishLocale,
         getUrlSource,
         getDisplayMode,
@@ -15274,6 +15248,7 @@
 
     global.FootyConsent = FootyConsent;
 
+    const d = document;
     const boot = () => {
       initBypassAndLandmarks();
       FootyAnnouncer.init();
@@ -15293,7 +15268,7 @@
       const sw = typeof navigator < 'u' && navigator.serviceWorker;
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
-        if (document.readyState === 'complete') regSW();
+        if (d.readyState === 'complete') regSW();
         else global.addEventListener('load', regSW, { once: true });
       }
       onPwaInstall?.();
@@ -15301,9 +15276,9 @@
       runtimeState._initDelegatedAnalytics?.();
       onAfterBoot?.(daily);
     };
-    const rs = document.readyState;
+    const rs = d.readyState;
     if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
-      document.addEventListener('DOMContentLoaded', boot);
+      d.addEventListener('DOMContentLoaded', boot);
     } else boot();
   }
 

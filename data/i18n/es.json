@@ -614,7 +614,18 @@
     "rarity_col_pick": "Tu Elección",
     "rarity_col_popular": "Más Pop.",
     "rarity_col_rarest": "Más Raro",
-    "rarity_missed_label": "Fallado"
+    "rarity_missed_label": "Fallado",
+    "bit_today": "Puzzle de Hoy",
+    "bit_yest": "Ayer",
+    "bit_days": "Hace {d} días",
+    "fee_loan": "Cesión",
+    "fee_ret": "Fin de Cesión",
+    "fee_free": "Traspaso Libre",
+    "fee_fl": "Libre / Cesión",
+    "ho_more": "Más opciones",
+    "ho_data": "Info de datos",
+    "ho_puz": "Reto",
+    "ho_past": "Anterior"
   },
   "glossary": {
     "positions": {

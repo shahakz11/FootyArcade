@@ -1,5 +1,5 @@
 // Secondary GDPR Cookie Consent Banner UI — loaded lazily when banner is shown
-import { $id, $el, isSpanishLocale, uiT, faIconSvg, ICON_COOKIE } from './core.js';
+import { $id, $el, getLocalePrefix, uiT, faIconSvg, ICON_COOKIE } from './core.js';
 import { runtimeState } from './state.js';
 
 const BANNER_ID = 'fa-cookie-consent-banner';
@@ -68,7 +68,7 @@ export function showConsentBanner(ctx, options = {}) {
   banner.setAttribute('role', 'region');
   banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-  const prefix = isSpanishLocale() ? '/es' : '';
+  const prefix = getLocalePrefix();
   const link = (p, label) =>
     `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
   const btnCls =
