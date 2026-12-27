@@ -181,10 +181,10 @@ class TestRemotionComposition(unittest.TestCase):
             )
 
     def test_05_render_intro_and_outro_frames(self):
-        """Verify intro hook (frame 15) and outro CTA (frame 910) render successfully."""
+        """Verify intro hook (frame 15) and outro CTA (frame 650) render successfully."""
         env = {**os.environ, "CI": "true"}
 
-        for frame_idx, filename in [(15, "test_intro_frame.png"), (910, "test_outro_frame.png")]:
+        for frame_idx, filename in [(15, "test_intro_frame.png"), (650, "test_outro_frame.png")]:
             target_path = OUTPUT_DIR / filename
             if target_path.exists():
                 target_path.unlink()

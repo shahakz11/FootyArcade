@@ -325,11 +325,11 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                 self.assertEqual(winner_name, winner_player["name"])
 
     def test_timeline_contracts(self):
-        """Ensures monotonic timeline spacing and ~34.2s duration."""
+        """Ensures monotonic timeline spacing and ~23.2s duration."""
         for day in range(1, 6):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
             duration = payload["duration_sec"]
-            self.assertAlmostEqual(duration, 33.8, delta=0.5)
+            self.assertAlmostEqual(duration, 23.2, delta=0.5)
 
             prev_end = 0.0
             for r in payload["rounds"]:
@@ -620,7 +620,7 @@ class TestOutputMP4ValidationHelper(unittest.TestCase):
             self.assertEqual(summary["audio_channels"], 2)
 
     def test_day_1_rendered_short_stream_specs_if_present(self):
-        """Validates the live full 1014-frame Day 1 rendered short in output_shorts/linemup_day_1.mp4."""
+        """Validates the live full 696-frame Day 1 rendered short in output_shorts/linemup_day_1.mp4."""
         day1_path = WORKSPACE_ROOT / "output_shorts" / "linemup_day_1.mp4"
         if day1_path.exists():
             summary = validate_rendered_short_stream(
@@ -628,8 +628,8 @@ class TestOutputMP4ValidationHelper(unittest.TestCase):
                 expected_width=1080,
                 expected_height=1920,
                 expected_fps=30.0,
-                expected_duration_min=33.0,
-                expected_duration_max=34.5,
+                expected_duration_min=22.5,
+                expected_duration_max=24.0,
             )
             self.assertEqual(summary["resolution"], "1080x1920")
             self.assertEqual(summary["video_codec"], "h264")
@@ -637,7 +637,7 @@ class TestOutputMP4ValidationHelper(unittest.TestCase):
             self.assertEqual(summary["audio_codec"], "aac")
             self.assertEqual(summary["sample_rate"], 48000)
             self.assertEqual(summary["audio_channels"], 2)
-            self.assertAlmostEqual(summary["duration"], 33.8, delta=0.5)
+            self.assertAlmostEqual(summary["duration"], 23.2, delta=0.5)
 
 
 if __name__ == "__main__":
