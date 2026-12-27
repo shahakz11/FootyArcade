@@ -2160,6 +2160,67 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 self.assert_no_page_errors(guard, f"gameplay deferred CSS tokens ({route})")
 
+    def test_settings_modal_sits_above_cookie_consent_banner_on_mobile(self):
+        """On 390x844 mobile with #fa-cookie-consent-banner visible, #fa-settings-modal stacks above it and #fa-backup-restore-btn is clickable without force."""
+        page, guard = self.open_isolated_page(
+            viewport=MOBILE_VIEWPORT,
+            accept_downloads=True,
+        )
+        page.goto(self.url_for("/index.html"), wait_until="networkidle")
+
+        consent_banner = page.locator("#fa-cookie-consent-banner")
+        consent_banner.wait_for(state="visible", timeout=10000)
+
+        settings_btn = page.locator("#fa-settings-btn")
+        settings_btn.wait_for(state="visible", timeout=5000)
+        settings_btn.click()
+
+        settings_modal = page.locator("#fa-settings-modal")
+        settings_modal.wait_for(state="visible", timeout=5000)
+
+        backup_restore_btn = page.locator("#fa-backup-restore-btn")
+        backup_restore_btn.wait_for(state="visible", timeout=5000)
+        backup_restore_btn.scroll_into_view_if_needed()
+
+        hit_info = page.evaluate(
+            """() => {
+                const btn = document.getElementById('fa-backup-restore-btn');
+                const modal = document.getElementById('fa-settings-modal');
+                const banner = document.getElementById('fa-cookie-consent-banner');
+                const rect = btn.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const hit = document.elementFromPoint(cx, cy);
+                return {
+                    insideModal: Boolean(hit && modal && modal.contains(hit)),
+                    insideBanner: Boolean(hit && banner && banner.contains(hit)),
+                    modalZ: Number.parseInt(getComputedStyle(modal).zIndex, 10),
+                    bannerZ: Number.parseInt(getComputedStyle(banner).zIndex, 10),
+                    hitTag: hit ? hit.tagName : null,
+                    hitId: hit ? hit.id : null,
+                    hitClass: hit ? String(hit.className || '') : null,
+                };
+            }"""
+        )
+        self.assertGreater(
+            hit_info["modalZ"],
+            hit_info["bannerZ"],
+            f"#fa-settings-modal z-index ({hit_info['modalZ']}) must exceed #fa-cookie-consent-banner ({hit_info['bannerZ']})",
+        )
+        self.assertTrue(
+            hit_info["insideModal"],
+            f"elementFromPoint at #fa-backup-restore-btn center should resolve inside #fa-settings-modal, got {hit_info!r}",
+        )
+        self.assertFalse(
+            hit_info["insideBanner"],
+            f"elementFromPoint at #fa-backup-restore-btn center must not be intercepted by #fa-cookie-consent-banner, got {hit_info!r}",
+        )
+
+        # Standard Playwright click (no force=True) must succeed without interception.
+        backup_restore_btn.click(timeout=5000)
+
+        self.assert_no_page_errors(guard, "settings modal above cookie consent banner (mobile)")
+
 
 if __name__ == "__main__":
     unittest.main()
