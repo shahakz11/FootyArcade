@@ -163,6 +163,38 @@
   border-color: rgba(245, 158, 11, 0.62);
   color: #fde68a;
 }
+/* ── Comeback & Streak Risk Alert Banner ─────────────────── */
+.fa-streak-risk-banner {
+  --sr-t: #92400e;
+  --sr-cb: rgba(245, 158, 11, 0.18);
+  --sr-cbr: rgba(180, 83, 9, 0.55);
+  --sr-cf: #92400e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.11);
+  color: var(--fa-text-strong);
+}
+.fa-streak-risk-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sr-cbr);
+  background: var(--sr-cb);
+  color: var(--sr-cf);
+  font: 700 0.74rem var(--fa-font-mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .fa-streak-risk-banner--comeback .fa-streak-risk-cta {
   border-color: var(--sr-cb);
 }
@@ -350,64 +382,17 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   color: #581c87;
   background: rgba(126, 34, 206, 0.14);
 }
-
-/* ── Back-in-time pill links ──────────────────────────────── */
-.fa-bit-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+.fa-filter-chip-oc {
   gap: 6px;
-  padding: 8px 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--fa-border-default);
-  background: var(--fa-surface-subtle-bg);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--fa-text-secondary);
-  text-decoration: none;
-  transition:
-    border-color 0.2s,
-    color 0.2s,
-    background 0.2s;
 }
-.fa-bit-link:hover {
-  border-color: rgba(var(--fa-accent-rgb), 0.4);
-  color: rgb(var(--fa-accent-rgb));
-  background: rgba(var(--fa-accent-rgb), 0.06);
+.fa-oc-ico {
+  font-size: 15px;
+  line-height: 1;
 }
-.fa-bit-link--today {
-  border-color: rgba(var(--fa-accent-rgb), 0.5);
-  background: rgba(var(--fa-accent-rgb), 0.1);
-  color: var(--fa-text-strong);
-}
-.fa-bit-status {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: 9999px;
-  font-family: var(--fa-font-mono);
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.04em;
-}
-.fa-bit-status--won {
-  background: rgba(var(--fa-correct-rgb), 0.14);
-  color: var(--fa-positive-text, #065f46);
-}
-.fa-bit-status--partial {
-  background: rgba(245, 158, 11, 0.16);
-  color: var(--fa-partial-text, #92400e);
-}
-.fa-bit-status--loss {
-  background: rgba(255, 77, 77, 0.16);
-  color: var(--fa-error-text, #991b1b);
-}
-.fa-bit-status--in_progress {
-  background: rgba(249, 115, 22, 0.16);
-  color: var(--fa-in-progress-text, #9a3412);
+.fa-filter-chip-oc.is-active {
+  color: var(--fa-partial-text);
+  border: 1px solid var(--fa-partial-text);
+  background: rgba(var(--fa-partial-rgb), 0.14);
 }
 
 /* ── Lobby Card Primary + Archive Sibling Layout ─────────── */

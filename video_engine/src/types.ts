@@ -95,59 +95,77 @@ export function normalizeLang(lang?: string): 'en' | 'es' {
     : 'en';
 }
 
+const DEFAULT_OUTRO_CTA_EN: OutroCTA = {
+  headline: 'WHO TAKES THIS H2H CLASH?',
+  subheadline: 'Drop your controversial pick in the comments 👇',
+  url: 'https://playmaker.best',
+  badge_label: 'PLAYMAKER',
+};
+
+const DEFAULT_OUTRO_CTA_ES: OutroCTA = {
+  headline: '¿QUIÉN GANA ESTE DUELO H2H?',
+  subheadline: 'Deja tu opinión más polémica en los comentarios 👇',
+  url: 'https://playmaker.best/es',
+  badge_label: 'PLAYMAKER',
+};
+
+export function cleanOutroUrl(url?: string, lang?: string): string {
+  const isEs = normalizeLang(lang) === 'es';
+  const defaultDomain = isEs ? 'playmaker.best/es' : 'playmaker.best';
+  const raw = (url || '').trim();
+  if (!raw) {
+    return defaultDomain;
+  }
+  const stripped = raw
+    .replace(/^https?:\/\//i, '')
+    .split(/[?#]/)[0]
+    .replace(/\/games\/.*$/i, '')
+    .replace(/\/[^/]+\.html$/i, '')
+    .replace(/\/+$/, '');
+  return stripped || defaultDomain;
+}
+
 export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
   const isEs = normalizeLang(payload.lang) === 'es';
   const raw = payload.outro_cta;
   if (!raw) {
-    return isEs
-      ? {
-          headline: '¿ADIVINAS LOS 6 TITULARES OCULTOS?',
-          subheadline: 'Juega el duelo histórico de hoy en Playmaker',
-          url: 'https://playmaker.best/es/games/linem_up.html',
-          badge_label: 'PLAYMAKER',
-        }
-      : {
-          headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
-          subheadline: "Play Today's Historic Clash on Playmaker",
-          url: 'https://playmaker.best/games/linem_up.html',
-          badge_label: 'PLAYMAKER',
-        };
+    return isEs ? { ...DEFAULT_OUTRO_CTA_ES } : { ...DEFAULT_OUTRO_CTA_EN };
   }
+  const normalizedUrl = `https://${cleanOutroUrl(raw.url, payload.lang)}`;
   if (!isEs) {
-    return raw;
+    return {
+      ...raw,
+      headline:
+        raw.headline === 'CAN YOU GUESS ALL 6 MISSING STARTERS?'
+          ? DEFAULT_OUTRO_CTA_EN.headline
+          : raw.headline,
+      subheadline:
+        raw.subheadline === "Play Today's Historic Clash on Playmaker"
+          ? DEFAULT_OUTRO_CTA_EN.subheadline
+          : raw.subheadline,
+      url: normalizedUrl,
+    };
   }
+  const isLegacyEnHeadline =
+    raw.headline === 'CAN YOU GUESS ALL 6 MISSING STARTERS?' ||
+    raw.headline === DEFAULT_OUTRO_CTA_EN.headline ||
+    raw.headline === '¿ADIVINAS LOS 6 TITULARES OCULTOS?';
+  const isLegacyEnSubheadline =
+    raw.subheadline === "Play Today's Historic Clash on Playmaker" ||
+    raw.subheadline === DEFAULT_OUTRO_CTA_EN.subheadline ||
+    raw.subheadline === 'Juega el duelo histórico de hoy en Playmaker';
   return {
     ...raw,
-    headline:
-      raw.headline === 'CAN YOU GUESS ALL 6 MISSING STARTERS?'
-        ? '¿ADIVINAS LOS 6 TITULARES OCULTOS?'
-        : raw.headline,
-    subheadline:
-      raw.subheadline === "Play Today's Historic Clash on Playmaker"
-        ? 'Juega el duelo histórico de hoy en Playmaker'
-        : raw.subheadline,
-    url:
-      raw.url === 'https://playmaker.best/games/linem_up.html'
-        ? 'https://playmaker.best/es/games/linem_up.html'
-        : raw.url,
+    headline: isLegacyEnHeadline ? DEFAULT_OUTRO_CTA_ES.headline : raw.headline,
+    subheadline: isLegacyEnSubheadline ? DEFAULT_OUTRO_CTA_ES.subheadline : raw.subheadline,
+    url: normalizedUrl === 'https://playmaker.best' ? DEFAULT_OUTRO_CTA_ES.url : normalizedUrl,
   };
 }
 
 export function formatOutroCtaLabel(url?: string, lang?: string): string {
   const isEs = normalizeLang(lang) === 'es';
   const prefix = isEs ? 'JUEGA EN' : 'PLAY ON';
-  const defaultDomain = isEs ? 'PLAYMAKER.BEST/ES' : 'PLAYMAKER.BEST';
-  const raw = (url || '').trim();
-  if (!raw) {
-    return `${prefix} ${defaultDomain}`;
-  }
-  const display = raw
-    .replace(/^https?:\/\//i, '')
-    .split(/[?#]/)[0]
-    .replace(/\/+$/, '');
-  if (!display) {
-    return `${prefix} ${defaultDomain}`;
-  }
+  const display = cleanOutroUrl(url, lang);
   return `${prefix} ${display.toUpperCase()}`;
 }
 
@@ -170,6 +188,7 @@ export const ROUND_LABEL_ES_MAP: Record<string, string> = {
   'PLAYMAKER DUEL': 'DUELO DE ENGANCHES',
   'WING WIZARD SHOWDOWN': 'DUELO DE EXTREMOS',
   'STRIKE FORCE CLASH': 'CHOQUE DE DELANTEROS',
+  'FORWARD FIREPOWER CLASH': 'DUELO DE ATACANTES',
   'CLASH OF TITANS': 'CHOQUE DE TITANES',
   'FLANK BATTLE': 'DUELO POR LA BANDA',
   'TACTICAL SHOWDOWN': 'DUELO TÁCTICO',

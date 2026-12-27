@@ -741,6 +741,7 @@ class LineUpVideoExtractor:
         "MIDFIELD BATTLE": "DUELO EN EL MEDIOCAMPO",
         "WING WIZARD SHOWDOWN": "DUELO DE EXTREMOS",
         "STRIKE FORCE CLASH": "CHOQUE DE DELANTEROS",
+        "FORWARD FIREPOWER CLASH": "DUELO DE ATACANTES",
         "CLASH OF TITANS": "CHOQUE DE TITANES",
         "FLANK BATTLE": "DUELO POR LA BANDA",
         "TACTICAL SHOWDOWN": "DUELO TÁCTICO",
@@ -795,12 +796,20 @@ class LineUpVideoExtractor:
             return _localize(label), "MID"
 
         if h_zone == "FWD" and a_zone == "FWD":
-            if "Winger" in h_pos or "Winger" in a_pos:
+            h_is_winger = "Winger" in h_pos
+            a_is_winger = "Winger" in a_pos
+            h_is_striker = (
+                "Centre-Forward" in h_pos or "Center-Forward" in h_pos or "Second Striker" in h_pos
+            )
+            a_is_striker = (
+                "Centre-Forward" in a_pos or "Center-Forward" in a_pos or "Second Striker" in a_pos
+            )
+            if h_is_winger and a_is_winger:
                 label = "WING WIZARD SHOWDOWN"
-            elif (
-                "Centre-Forward" in h_pos or "Second Striker" in h_pos or "Centre-Forward" in a_pos
-            ):
+            elif h_is_striker and a_is_striker:
                 label = "STRIKE FORCE CLASH"
+            elif (h_is_winger and a_is_striker) or (h_is_striker and a_is_winger):
+                label = "FORWARD FIREPOWER CLASH"
             else:
                 label = "CLASH OF TITANS"
             return _localize(label), "FWD"
@@ -939,13 +948,13 @@ class LineUpVideoExtractor:
         # Pair visible starters 1-on-1 (typically 8 pairs)
         paired_starters = self._pair_lineups(enriched_home, enriched_away)
 
-        # Build rounds with timing schedule
-        # Intro: 0.0s to 2.0s
-        # 8 rounds * 3.6s = 28.8s (2.0s to 30.8s)
-        # Outro CTA: 30.8s to 34.0s (3.2s)
-        intro_duration = 2.0
-        round_duration = 3.6
-        decision_offset = 1.2
+        # Build rounds with tightened H2H pacing schedule
+        # Intro: 0.0s to 1.2s
+        # 8 rounds * 2.4s = 19.2s (1.2s to 20.4s), decision at +1.1s
+        # Outro CTA: 20.4s to 23.2s (2.8s)
+        intro_duration = 1.2
+        round_duration = 2.4
+        decision_offset = 1.1
 
         rounds_list = []
         for idx, (p_left, p_right) in enumerate(paired_starters, 1):
@@ -980,7 +989,7 @@ class LineUpVideoExtractor:
             rounds_list.append(round_obj)
 
         outro_start = rounds_list[-1]["end_sec"]
-        outro_duration = 3.4
+        outro_duration = 2.8
         total_duration = round(outro_start + outro_duration, 2)
 
         # Club info objects
@@ -1004,18 +1013,18 @@ class LineUpVideoExtractor:
             outro_cta_obj = {
                 "start_sec": outro_start,
                 "duration_sec": outro_duration,
-                "headline": "¿ADIVINAS LOS 6 TITULARES OCULTOS?",
-                "subheadline": "Juega el duelo histórico de hoy en Playmaker",
-                "url": "https://playmaker.best/es/games/linem_up.html",
+                "headline": "¿QUIÉN GANA ESTE DUELO H2H?",
+                "subheadline": "Deja tu opinión más polémica en los comentarios 👇",
+                "url": "https://playmaker.best/es",
                 "badge_label": "PLAYMAKER",
             }
         else:
             outro_cta_obj = {
                 "start_sec": outro_start,
                 "duration_sec": outro_duration,
-                "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
-                "subheadline": "Play Today's Historic Clash on Playmaker",
-                "url": "https://playmaker.best/games/linem_up.html",
+                "headline": "WHO TAKES THIS H2H CLASH?",
+                "subheadline": "Drop your controversial pick in the comments 👇",
+                "url": "https://playmaker.best",
                 "badge_label": "PLAYMAKER",
             }
 

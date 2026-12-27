@@ -321,25 +321,9 @@ footer div:has(> .fa-social-link) {
     font-size: 11px;
     line-height: 1.2;
   }
-
-  #hint-pos-btn,
-  #skip-step-btn,
-  #skip-clue-btn,
-  .reveal-matches-btn {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-    box-sizing: border-box;
-  }
 }
 
-/* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
-.fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
+/* Lock fixed table layout, column widths, and 44px row button geometry pre-paint on narrow mobile to prevent CLS when gameplay deferred CSS loads */
 @media (max-width: 400px) {
   table.fa-leaderboard-table {
     table-layout: fixed;
@@ -382,22 +366,6 @@ footer div:has(> .fa-social-link) {
     width: 104px;
     padding-left: 4px;
     padding-right: 4px;
-  }
-
-  .fa-leaderboard-table .fa-outcome-badge {
-    padding: 2px 5px;
-    gap: 2.5px;
-    font-size: 0.55rem;
-    letter-spacing: 0.03em;
-  }
-
-  .fa-leaderboard-table .fa-outcome-badge__icon {
-    font-size: 11px !important;
-  }
-
-  .fa-leaderboard-table .redacted-box {
-    width: 100%;
-    max-width: 7rem;
   }
 
   .fa-leaderboard-table td:last-child > div {

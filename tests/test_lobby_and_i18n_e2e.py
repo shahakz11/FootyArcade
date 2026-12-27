@@ -1299,8 +1299,204 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertIn("BEGIN:VCALENDAR", ics_text)
                 self.assertIn("RRULE:FREQ=DAILY", ics_text)
                 self.assertIn("T194500", ics_text)
+                self.assertNotIn(
+                    "TZID=",
+                    ics_text,
+                    f"{route}: RFC 5545 floating reminder .ics must not emit TZID=",
+                )
+                self.assertRegex(
+                    ics_text,
+                    r"(?m)^DTSTART:\d{8}T194500\r?$",
+                    f"{route}: expected floating DTSTART line at 19:45:00 in .ics",
+                )
+                self.assertRegex(
+                    ics_text,
+                    r"(?m)^DTEND:\d{8}T\d{6}\r?$",
+                    f"{route}: expected floating DTEND line in .ics",
+                )
 
                 guard.assert_no_errors(f"lobby settings daily reminders {route}")
+
+    def test_lobby_comeback_states_and_streak_risk_play_ctas_en_and_es(self):
+        """Comeback pill/tag labels (repair_available, freeze_ready, frozen_grace) and streak-at-risk Play CTAs work in EN and ES."""
+        comeback_cases = (
+            (
+                "repair_available",
+                0,
+                [],
+                "fa-daily-strip-streak--repair",
+                {
+                    "en": ("3-DAY STREAK · REPAIRABLE", "Repairable"),
+                    "es": ("RACHA DE 3 DÍAS · REPARABLE", "Reparable"),
+                },
+            ),
+            (
+                "freeze_ready",
+                1,
+                [],
+                "fa-daily-strip-streak--frost",
+                {
+                    "en": ("3-DAY STREAK · FREEZE READY", "Freeze Ready"),
+                    "es": ("RACHA DE 3 DÍAS · ESCUDO LISTO", "Escudo Listo"),
+                },
+            ),
+            (
+                "frozen_grace",
+                0,
+                ["2026-12-22"],
+                "fa-daily-strip-streak--frost",
+                {
+                    "en": ("3-DAY STREAK · PROTECTED", "Protected"),
+                    "es": ("RACHA DE 3 DÍAS · PROTEGIDA", "Protegida"),
+                },
+            ),
+        )
+        locales = (("en", "/index.html", "/games/"), ("es", "/es/index.html", "/es/games/"))
+
+        for lang, route, expected_game_prefix in locales:
+            for status, freezes, frozen_dates, expected_cls, expected_copy in comeback_cases:
+                with self.subTest(case="comeback", lang=lang, status=status):
+                    page, guard = self._new_guarded_page()
+                    page.clock.install(time="2026-12-23T12:00:00Z")
+                    page.add_init_script(
+                        f"""
+                        localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({{
+                            version: 1,
+                            current: 3,
+                            best: 5,
+                            lastPlayedDate: '2026-12-21',
+                            freezes: {freezes},
+                            maxFreezes: 2,
+                            lastEarnedAtStreak: 0,
+                            frozenDates: {json.dumps(frozen_dates)},
+                            repairedDates: []
+                        }}));
+                        localStorage.setItem('footy_v2_top_transfers', JSON.stringify({{
+                            played: 3,
+                            won: 3,
+                            streak: 3,
+                            bestStreak: 3,
+                            lastPlayedDate: '2026-12-21',
+                            lastPuzzleNum: 100,
+                            history: {{
+                                '98': {{ won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-19' }},
+                                '99': {{ won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' }},
+                                '100': {{ won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' }}
+                            }}
+                        }}));
+                        """
+                    )
+                    page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                    self._wait_for_lobby_cards(page, 12)
+
+                    expected_pill_text, expected_tag_text = expected_copy[lang]
+                    pill = page.locator("#fa-hub-arcade-streak-pill")
+                    pill.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        pill.get_attribute("data-comeback-status"),
+                        status,
+                        f"{route} ({status}): pill data-comeback-status mismatch",
+                    )
+                    self.assertIn(
+                        expected_cls,
+                        pill.get_attribute("class") or "",
+                        f"{route} ({status}): pill CSS modifier class missing",
+                    )
+                    self.assertEqual(
+                        pill.inner_text().strip(),
+                        expected_pill_text,
+                        f"{route} ({status}): lobby streak pill copy mismatch",
+                    )
+
+                    page.locator("#lobby-stats-btn").click()
+                    tag = page.locator("#stats-val-comeback-tag")
+                    tag.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        tag.get_attribute("data-comeback-status"),
+                        status,
+                        f"{route} ({status}): #stats-val-comeback-tag data-comeback-status mismatch",
+                    )
+                    self.assertEqual(
+                        tag.inner_text().strip(),
+                        expected_tag_text,
+                        f"{route} ({status}): #stats-val-comeback-tag copy mismatch",
+                    )
+
+                    guard.assert_no_errors(f"lobby comeback state {status} {route}")
+
+            # Streak-at-risk Play CTAs: lobby banner (#fa-streak-risk-play-btn) and Stats modal (#stats-streak-risk-play-btn)
+            risk_seed = """
+            localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+                version: 1,
+                current: 3,
+                best: 5,
+                lastPlayedDate: '2026-12-22',
+                freezes: 0,
+                maxFreezes: 2,
+                lastEarnedAtStreak: 0,
+                frozenDates: [],
+                repairedDates: []
+            }));
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 3,
+                won: 3,
+                streak: 3,
+                bestStreak: 3,
+                lastPlayedDate: '2026-12-22',
+                lastPuzzleNum: 100,
+                history: {
+                    '98': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+                    '99': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' },
+                    '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+                }
+            }));
+            """
+            with self.subTest(case="streak_risk_lobby_play_cta", lang=lang):
+                page, guard = self._new_guarded_page()
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.add_init_script(risk_seed)
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                play_btn = page.locator("#fa-streak-risk-play-btn")
+                play_btn.wait_for(state="visible", timeout=5000)
+                href = play_btn.get_attribute("href") or ""
+                self.assertIn(
+                    "games/",
+                    href,
+                    f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
+                )
+                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                    play_btn.click()
+                self.assertTrue(
+                    urlsplit(page.url).path.startswith(expected_game_prefix),
+                    f"{route}: clicking #fa-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
+                )
+                guard.assert_no_errors(f"lobby streak-risk play CTA {route}")
+
+            with self.subTest(case="streak_risk_stats_play_cta", lang=lang):
+                page, guard = self._new_guarded_page()
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.add_init_script(risk_seed)
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                page.locator("#lobby-stats-btn").click()
+                stats_play_btn = page.locator("#stats-streak-risk-play-btn")
+                stats_play_btn.wait_for(state="visible", timeout=5000)
+                href = stats_play_btn.get_attribute("href") or ""
+                self.assertIn(
+                    "games/",
+                    href,
+                    f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
+                )
+                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                    stats_play_btn.click()
+                self.assertTrue(
+                    urlsplit(page.url).path.startswith(expected_game_prefix),
+                    f"{route}: clicking #stats-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
+                )
+                guard.assert_no_errors(f"stats streak-risk play CTA {route}")
 
     def test_lobby_utc_midnight_rollover_and_live_sync(self):
         """Open Lobby refreshes strip, cards, stats, and games.json across 00:00 UTC, storage, and pageshow."""
