@@ -44,10 +44,10 @@ from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
     SITE_URL,
-    WEBSITE_ID,
     build_breadcrumb_node,
     build_organization_node,
     build_website_node,
+    get_website_id,
     resolve_date_modified,
 )
 from scripts.league_mode_expansion_data import (
@@ -4982,7 +4982,7 @@ def _render_jsonld(
                 "availability": "https://schema.org/InStock",
             },
             "publisher": {"@id": ORG_ID},
-            "isPartOf": {"@id": WEBSITE_ID},
+            "isPartOf": {"@id": get_website_id(lang)},
             "image": f"{SITE_URL}/assets/og/game-{mode['game_id']}-{'es' if is_es else 'en'}.png",
             "datePublished": DATE_PUBLISHED,
             "dateModified": date_modified,
@@ -6605,6 +6605,36 @@ def render_league_mode_page(
     html_text = _strip_self_league_suggestion_link(
         html_text, current_path=es_path if is_es else en_path
     )
+    league_display = html_lib.escape(lmeta["name_es"] if is_es else lmeta["name_en"])
+    league_label = (
+        f"{league_display} fútbol"
+        if is_es and len(league_display.split()) == 1
+        else (
+            f"{league_display} football"
+            if not is_es and len(league_display.split()) == 1
+            else league_display
+        )
+    )
+
+    def _localize_suggestion_card(match):
+        card_html = match.group(0)
+        title_m = re.search(r'<span class="fa-suggestion-title[^"]*">(.*?)</span>', card_html)
+        card_title = title_m.group(1) if title_m else ""
+        sugg_tagline = (
+            f"{card_title} · {league_label}." if is_es else f"{league_label} · {card_title} daily."
+        )
+        return re.sub(
+            r'<p class="fa-suggestion-tagline">.*?</p>',
+            lambda _: f'<p class="fa-suggestion-tagline">{sugg_tagline}</p>',
+            card_html,
+            flags=re.DOTALL,
+        )
+
+    html_text = re.sub(
+        r'<a[^>]*class="fa-suggestion-card"[\s\S]*?</a>',
+        _localize_suggestion_card,
+        html_text,
+    )
     html_text = _replace_route_prefetch_script(
         html_text,
         league_slug=league_slug,
@@ -6832,20 +6862,6 @@ def render_league_mode_page(
             count=1,
             flags=re.DOTALL,
         )
-        if entry["game_id"] in ("anyone_but", "passport_fc", "player_chain"):
-            sugg_m = re.search(
-                r'(<div\s+id="fa-game-suggestions"[^>]*>[\s\S]*?<!-- GEO:SUGGESTIONS_END -->\s*</div>)',
-                html_text,
-            )
-            if sugg_m and sugg_m.start() < html_text.find("</main>"):
-                sugg_block = sugg_m.group(1)
-                html_text = html_text[: sugg_m.start()] + html_text[sugg_m.end() :]
-                aside_label = "Más desafíos diarios" if is_es else "More Daily Challenges"
-                html_text = html_text.replace(
-                    "</main>",
-                    f'</main>\n\n    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="{aside_label}">\n        {sugg_block}\n    </aside>',
-                    1,
-                )
 
     return html_text
 

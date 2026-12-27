@@ -1901,14 +1901,61 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
         geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
-        self.assertIn("516 canonical URLs", geo_md)
-        self.assertIn("516-URL", geo_md)
+        self.assertIn("612 canonical URLs", geo_md)
+        self.assertIn("612-URL", geo_md)
+        self.assertNotIn("516 canonical URLs", geo_md)
+        self.assertNotIn("516-URL", geo_md)
         self.assertNotIn("222 canonical URLs", geo_md)
         self.assertNotIn("222-URL", geo_md)
         self.assertNotIn("160 canonical URLs", geo_md)
         self.assertNotIn("160-URL", geo_md)
         self.assertNotIn("62 canonical URLs", geo_md)
         self.assertNotIn("62-URL", geo_md)
+
+    def test_spanish_league_quiz_jsonld_localized_and_suggestions_inside_main(self) -> None:
+        """Verify zero English 'Football Trivia' in /es/ligas/*/ Quiz JSON-LD and #fa-game-suggestions inside <main> on all curated league x mode pages."""
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
+
+        es_league_slugs = (
+            "premier-league",
+            "la-liga",
+            "champions-league",
+            "europa-league",
+            "serie-a",
+            "bundesliga",
+            "ligue-1",
+            "mundial",
+        )
+        for slug in es_league_slugs:
+            rel_path = f"es/ligas/{slug}/index.html"
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            graph = extract_json_ld_blocks(html)
+            quiz_nodes = [n for n in graph if isinstance(n, dict) and n.get("@type") == "Quiz"]
+            self.assertEqual(len(quiz_nodes), 1, f"{rel_path} must emit exactly 1 Quiz node")
+            target_name = quiz_nodes[0].get("educationalAlignment", {}).get("targetName", "")
+            self.assertNotIn(
+                "Football Trivia",
+                target_name,
+                f"{rel_path} Quiz JSON-LD leaks English 'Football Trivia': {target_name}",
+            )
+            self.assertTrue(
+                target_name.startswith("Trivia de Fútbol de "),
+                f"{rel_path} Quiz JSON-LD targetName not localized: {target_name}",
+            )
+
+        for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+            for route_path in (en_path, es_path):
+                rel = route_path.lstrip("/") + "index.html"
+                html = (REPO_ROOT / rel).read_text(encoding="utf-8")
+                main_close = html.find("</main>")
+                sugg_idx = html.find('id="fa-game-suggestions"')
+                self.assertNotEqual(main_close, -1, f"{rel} missing </main>")
+                self.assertNotEqual(sugg_idx, -1, f"{rel} missing #fa-game-suggestions")
+                self.assertLess(
+                    sugg_idx,
+                    main_close,
+                    f"{rel} renders #fa-game-suggestions outside </main>",
+                )
 
     def test_league_mode_54_pages_uniqueness_below_40_percent(self) -> None:
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
