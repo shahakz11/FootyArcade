@@ -330,7 +330,7 @@ BASE_CAREERS = {
             "Roma",
             "Tottenham Hotspur",
             "Middlesbrough",
-            "Wigan Athletic",
+            "Wigan",
             "West Ham United",
             "Barnsley",
         ],
@@ -4324,7 +4324,7 @@ BASE_CAREERS = {
         "position": "Attack",
         "clubs": [
             "Crystal Palace",
-            "Wigan Athletic",
+            "Wigan",
             "Chelsea",
             "Liverpool",
             "Stoke City",
@@ -4887,7 +4887,7 @@ BASE_CAREERS = {
     "Pierre Littbarski": {
         "nationality": "Germany",
         "position": "Midfield",
-        "clubs": ["Köln", "Paris", "JEF Utd. Chiba", "Vegalta Sendai"],
+        "clubs": ["Köln", "Racing Paris", "JEF Utd. Chiba", "Vegalta Sendai"],
     },
     "Raimond Aumann": {
         "nationality": "Germany",
@@ -6412,12 +6412,22 @@ LEGEND_CROSSWALK = {
 
 
 def build_careers_with_crosswalk(root_dir=None):
+    from build_player_chain_datasets import clean_club_name
     from scripts.enrich_player_market_values import to_macro_pos
 
     resolver = get_canonical_player_resolver(root_dir=root_dir or _REPO_ROOT)
     careers = {}
     for name, data in BASE_CAREERS.items():
         entry = dict(data)
+        if entry.get("clubs"):
+            canon_clubs = []
+            seen_clubs = set()
+            for raw_club in entry["clubs"]:
+                cleaned = clean_club_name(raw_club) or raw_club
+                if cleaned and cleaned not in seen_clubs:
+                    seen_clubs.add(cleaned)
+                    canon_clubs.append(cleaned)
+            entry["clubs"] = canon_clubs
         if entry.get("position"):
             entry["position"] = to_macro_pos(entry["position"])
         cw_entry = LEGEND_CROSSWALK.get(name)
@@ -6426,6 +6436,10 @@ def build_careers_with_crosswalk(root_dir=None):
             if cw_entry.get("wikidata_qid"):
                 entry["wikidata_qid"] = cw_entry["wikidata_qid"]
         pid = entry.get("player_id")
+        if pid is not None:
+            cat_rec = resolver.get_record_by_id(pid)
+            if isinstance(cat_rec, dict) and cat_rec.get("Position"):
+                entry["position"] = to_macro_pos(cat_rec["Position"])
         canonical_key = resolver.canonical_name_for_id(pid) if pid is not None else None
         final_key = canonical_key or name
         if final_key in careers and careers[final_key].get("player_id") != pid:

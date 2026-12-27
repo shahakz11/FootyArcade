@@ -844,6 +844,9 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertLess(resolve_slot_idx, window_guard_idx)
         self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
+        python_setup_block = content[python_idx:resolve_slot_idx]
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", python_setup_block)
+        self.assertIn("install: 'false'", python_setup_block)
         for heavy_idx in (
             ffmpeg_idx,
             install_py_idx,
