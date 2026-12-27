@@ -1138,7 +1138,6 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             else f"Top 10 record signings for {target}"
         )
         bullets = []
-        target_norm = _norm(target)
         for idx, t in enumerate(gd.get("transfers", []), start=1):
             fee = (
                 _format_fee_es(t.get("transfer_fee"))
@@ -1146,10 +1145,9 @@ def _summarize_yesterday_mode(gid, gd, is_es):
                 else _format_fee(t.get("transfer_fee"))
             )
             yr = _year_from_date(t.get("transfer_date"))
-            from_club = t.get("from_club_name", "")
-            to_club = t.get("to_club_name", "")
-            route = from_club if _norm(to_club) == target_norm else f"{from_club} → {to_club}"
-            bullets.append(f"#{idx} {t.get('player_name', '')} — {route} ({fee}, {yr})")
+            bullets.append(
+                f"#{idx} {t.get('player_name', '')} — {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({fee}, {yr})"
+            )
         return prompt, bullets
 
     if gid == "transfer_destination":
@@ -1184,14 +1182,11 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             else f"Top 10 single-season scorers in {target}"
         )
         bullets = []
-        target_norm = _norm(target)
         for idx, s in enumerate(gd.get("scorers", []), start=1):
             g_lbl = "goles" if is_es else "goals"
             a_lbl = "partidos" if is_es else "apps"
-            club_name = s.get("club_name", "")
-            club_suffix = "" if club_name and _norm(club_name) in target_norm else f" ({club_name})"
             bullets.append(
-                f"#{idx} {s.get('player_name', '')}{club_suffix} — {s.get('goals', 0)} {g_lbl} / {s.get('appearances', 0)} {a_lbl}"
+                f"#{idx} {s.get('player_name', '')} ({s.get('club_name', '')}) — {s.get('goals', 0)} {g_lbl} / {s.get('appearances', 0)} {a_lbl}"
             )
         return prompt, bullets
 
@@ -2294,28 +2289,30 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    head_html = re.sub(r">\n+<(meta|title|script|noscript|/noscript|style)", r"><\1", head_html)
     head_html = re.sub(
         r"<style>(.*?)</style>",
         lambda m: (
             "<style>"
-            + re.sub(r"\s*([{:;,}])\s*", r"\1", re.sub(r"\s+", " ", m.group(1)).strip()).replace(
-                ";}", "}"
-            )
+            + re.sub(r"\s*([{:;,}])\s*", r"\1", re.sub(r"\s*\n\s*", "", m.group(1)))
             + "</style>"
         ),
         head_html,
         flags=re.S,
     )
-    head_html = re.sub(r">\n+<", "><", head_html)
     header_html = re.sub(
         r">\n+<",
         "><",
         re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
     )
     footer_html = re.sub(
-        r">\n+<",
-        "><",
-        re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
+        r' <span aria-hidden="true">·</span> ',
+        '<span aria-hidden="true">·</span>',
+        re.sub(
+            r">\n+<",
+            "><",
+            re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
+        ),
     )
 
     main_html = re.sub(
@@ -2377,10 +2374,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>""",
     )
 
-    body_html = re.sub(
-        r">\n+<",
-        "><",
-        f"""<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
 {main_html}
 <section id="faq" class="space-y-4">
@@ -2391,9 +2386,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>
 </main>
 {footer_html}
-""",
-    )
-    return f"{head_html}\n{body_html}"
+"""
 
 
 def render_dated_answers_archive_page(

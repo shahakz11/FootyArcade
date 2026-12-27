@@ -13,16 +13,19 @@ const _st = () => runtimeState._st || {};
 const _UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
 const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
 const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
-const _trackStreakEvent = (name, saved, dateKey, src) => {
+const _trackStreakEvent = (name, saved, date_key, trigger_source) => {
   try {
     trackEvent(name, {
       arcade_streak: saved.current,
       streak_freezes_remaining: saved.freezes,
-      date_key: dateKey,
-      trigger_source: src,
+      date_key,
+      trigger_source,
     });
   } catch (_) {}
 };
+const _addFreeze = (s) =>
+  s.freezes < MAX_STREAK_FREEZES &&
+  ((s.freezes = Math.min(MAX_STREAK_FREEZES, s.freezes + 1)), true);
 const _isUtc = (v) => typeof v === 'string' && _UTC_RE.test(v);
 const _refDate = (d) => (_isUtc(d) ? d : todayStr());
 const _int = (v) => Math.max(0, Math.floor(Number(v) || 0));
@@ -93,10 +96,9 @@ export function readAllDailyGameRecords() {
   if (typeof localStorage === 'undefined' || !rc) return records;
   const seen = new Set([
     _ARCADE_KEY,
-    'footy_v2_streak_risk_dismissed',
-    'footy_v2_display_prefs',
-    'footy_v2_reminder_prefs',
-    'footy_v2_milestones',
+    ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
+      .split(',')
+      .map((k) => `footy_v2_${k}`),
   ]);
   for (const id of _GAME_IDS) {
     const key = `footy_v2_${id}`;
@@ -235,10 +237,7 @@ function _awardFreeze(state, useStep) {
       : step % FREEZE_EARN_INTERVAL === 0 && state.lastEarnedAtStreak !== step)
   ) {
     state.lastEarnedAtStreak = step;
-    if (state.freezes < MAX_STREAK_FREEZES) {
-      state.freezes++;
-      return true;
-    }
+    return _addFreeze(state);
   }
   return false;
 }
@@ -349,10 +348,7 @@ export function recordYesterdayRepair(referenceDate) {
   let freezeRefunded = false;
   if (wasFrozen) {
     state.frozenDates = state.frozenDates.filter((d) => d !== yesterday);
-    if (state.freezes < MAX_STREAK_FREEZES) {
-      state.freezes++;
-      freezeRefunded = true;
-    }
+    freezeRefunded = _addFreeze(state);
   }
 
   state.repairedDates = _dates([...state.repairedDates, yesterday]);

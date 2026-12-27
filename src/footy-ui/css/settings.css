@@ -184,11 +184,67 @@
   background: var(--fa-focus-ring-inner);
 }
 
+/* ── Install App Row inside #fa-settings-modal ───────────── */
+.fa-settings-install-control {
+  flex-shrink: 0;
+}
+
+.fa-settings-install-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+}
+
+.fa-settings-installed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-badge-solved-border);
+  background: var(--fa-badge-solved-bg);
+  color: var(--fa-badge-solved-text);
+  font-family: var(--fa-font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 /* ── Daily Reminders Section inside #fa-settings-modal ────── */
 .fa-reminders-section {
   margin-top: 0.75rem;
   padding-top: 0.95rem;
   border-top: 1px solid var(--fa-border-subtle);
+}
+
+.fa-settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.fa-reminder-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-badge-solved-border);
+  background: var(--fa-badge-solved-bg);
+  color: var(--fa-badge-solved-text);
+  font-family: var(--fa-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.fa-reminder-status-badge.hidden {
+  display: none !important;
 }
 
 .fa-settings-section-title {
