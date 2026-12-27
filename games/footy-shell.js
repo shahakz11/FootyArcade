@@ -2593,22 +2593,29 @@
     let missedDate = null;
     let isRecoverable = false;
 
-    if (!playedToday && !playedYesterday && yesterday) {
+    if (!playedYesterday && yesterday) {
       let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
-      if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+      if (!playedToday && gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
         const diff = udiff(state.lastPlayedDate, today);
         if (diff === 2) gapStreak = state.current;
       }
       if (gapStreak > 0) {
-        missedDate = yesterday;
-        recoverableStreak = gapStreak;
-        isRecoverable = true;
-        if (frozenYesterday) {
-          currentArcadeStreak = gapStreak;
-          comebackStatus = 'frozen_grace';
-        } else if (state.freezes > 0) {
-          comebackStatus = 'freeze_ready';
-        } else {
+        if (!playedToday) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
+          if (frozenYesterday) {
+            currentArcadeStreak = gapStreak;
+            comebackStatus = 'frozen_grace';
+          } else if (state.freezes > 0) {
+            comebackStatus = 'freeze_ready';
+          } else {
+            comebackStatus = 'repair_available';
+          }
+        } else if (!frozenYesterday && state.freezes === 0) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
           comebackStatus = 'repair_available';
         }
       }
@@ -2688,11 +2695,16 @@
         (state.repairedDates.includes(yesterday) || state.frozenDates.includes(yesterday)))
     ) {
       state.current = Math.max(1, state.current + 1);
+      if (diff === 1 && state.current < state.lastEarnedAtStreak) {
+        state.lastEarnedAtStreak = 0;
+      }
     } else if (diff === 2 && state.freezes > 0 && yesterday) {
       state.freezes = Math.max(0, state.freezes - 1);
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
       state.current = Math.max(1, state.current + 1);
       freezeUsed = true;
+    } else if (diff === 2 && yesterday) {
+      state.current = 1;
     } else {
       state.current = 1;
       state.lastEarnedAtStreak = 0;
@@ -2780,7 +2792,8 @@
     const retain = Boolean(
       prevLast &&
       (udiff(prevLast, yesterday) === 1 ||
-        (prevLast === today && (wasFrozen || alreadyRepaired)) ||
+        (prevLast === today &&
+          (wasFrozen || alreadyRepaired || metrics.currentArcadeStreak > prevCur)) ||
         (prevLast === yesterday && alreadyRepaired))
     );
     if (retain) {
@@ -3318,14 +3331,17 @@
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
+      const isYesterdayRepairCandidate =
+        !isPersistentPack && archiveMode && isYesterdayArchivePlay(gameId, puzzleNum, today, extra);
       const preSaveMilestoneOpts =
-        !isPersistentPack && !archiveMode
+        !isPersistentPack && (!archiveMode || isYesterdayRepairCandidate)
           ? {
               preSaveRecord: {
                 gameId: scopedGameId,
                 record: cloneMain(d),
                 arcadeStreak: getArcadeStreakState(),
               },
+              ...(isYesterdayRepairCandidate ? { archiveMode: true, repairedYesterday: true } : {}),
             }
           : null;
 
@@ -3373,16 +3389,19 @@
         : null;
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
-      if (
-        !isPersistentPack &&
-        archiveMode &&
-        isYesterdayArchivePlay(gameId, puzzleNum, today, extra)
-      ) {
+      if (isYesterdayRepairCandidate) {
         arcadeStreakUpdate = recordYesterdayRepair(today);
       }
       const result = withActiveStreak(d);
       if (!isPersistentPack && !archiveMode) {
         const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
+        if (u?.length) result.newlyUnlockedMilestones = u;
+      } else if (
+        isYesterdayRepairCandidate &&
+        arcadeStreakUpdate?.repaired &&
+        !arcadeStreakUpdate.alreadyCounted
+      ) {
+        const u = runMilestoneHook((m) => m.e?.(today, preSaveMilestoneOpts));
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
@@ -3910,8 +3929,9 @@
   }
 
   function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
+    const isYesterdayRepairArchive = Boolean(opts?.archiveMode && opts?.repairedYesterday);
     if (
-      opts?.archiveMode ||
+      (opts?.archiveMode && !isYesterdayRepairArchive) ||
       opts?.isPersistentPack ||
       opts?.passAndPlay ||
       _isPassAndPlayUrl() ||
@@ -3936,6 +3956,7 @@
     const newlyUnlocked = [];
     for (const badge of MILESTONE_CATALOG) {
       if (state.unlocked[badge.id]) continue;
+      if (isYesterdayRepairArchive && badge.category !== 'streak') continue;
       const val = _categoryValue(badge.category, metrics, sweepCount);
       if (val >= badge.target) {
         state.unlocked[badge.id] = { unlockedAt: today };
@@ -11783,14 +11804,19 @@
     const recoverableStreak = streakMetrics.recoverableStreak || 0;
     const missedDate = streakMetrics.missedDate || null;
     const isRecoverable = Boolean(streakMetrics.isRecoverable);
-    const displayArcadeStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayArcadeStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
     const recordsByGameId = {};
     games.forEach((g, idx) => {
       recordsByGameId[g.id] = rawRecords[idx];
     });
     const comebackCta =
-      comebackStatus !== 'none' && playedTodayCount === 0
+      comebackStatus !== 'none' && (playedTodayCount === 0 || isRepairAvailable)
         ? resolveComebackCtaTarget(comebackStatus, {
             lang,
             referenceDate,
@@ -12132,12 +12158,16 @@
     const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
     const comebackStatus = lobbyData.comebackStatus || 'none';
-    const isComebackActive =
-      comebackStatus !== 'none' &&
-      lobbyData.playedTodayCount === 0 &&
-      lobbyData.displayArcadeStreak > 0;
     const isRepairComeback = comebackStatus === 'repair_available';
     const isFrostComeback = comebackStatus === 'freeze_ready' || comebackStatus === 'frozen_grace';
+    const displayedArcadeStreak =
+      isRepairComeback && lobbyData.recoverableStreak > 0
+        ? lobbyData.recoverableStreak
+        : lobbyData.displayArcadeStreak;
+    const isComebackActive =
+      comebackStatus !== 'none' &&
+      (lobbyData.playedTodayCount === 0 || isRepairComeback) &&
+      displayedArcadeStreak > 0;
 
     const comebackTagText = isRepairComeback
       ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
@@ -12167,13 +12197,7 @@
     const summaryHtml = [
       ['played', lobbyData.totalPlayed, playedLabel, '', ''],
       ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
-      [
-        'arcadestreak',
-        lobbyData.displayArcadeStreak,
-        arcadeStreakLabel,
-        streakValCls,
-        streakMetricExtras,
-      ],
+      ['arcadestreak', displayedArcadeStreak, arcadeStreakLabel, streakValCls, streakMetricExtras],
       ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
       ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
     ]
@@ -12185,7 +12209,7 @@
 
     const showBanner =
       (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
-    const bannerStreak = isComebackActive ? lobbyData.displayArcadeStreak : lobbyData.arcadeStreak;
+    const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
     const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
     const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
     let riskBannerHtml = '';
@@ -12212,7 +12236,7 @@
         isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
       );
       if (isComebackActive) {
-        const count = lobbyData.displayArcadeStreak;
+        const count = displayedArcadeStreak;
         const variantCls = isRepairComeback
           ? 'fa-streak-risk-banner--repair'
           : 'fa-streak-risk-banner--frost';

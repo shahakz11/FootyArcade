@@ -757,6 +757,91 @@ async function runTests() {
     );
   }
 
+  // -------------------------------------------------------------------------
+  // 7. Yesterday-archive repair unlocks newly crossed Trophy Shelf streak milestones
+  // -------------------------------------------------------------------------
+  {
+    memStorage.clear();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const shiftIso = (iso, delta) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+    };
+    const d1Iso = shiftIso(todayIso, -1);
+    const priorDays = [-6, -5, -4, -3, -2].map((delta) => shiftIso(todayIso, delta));
+
+    // Seed a 5-day streak ending 2 days ago + today's first play (current=1, missed d1)
+    memStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 6,
+        won: 6,
+        streak: 1,
+        bestStreak: 5,
+        lastPlayedDate: todayIso,
+        lastPuzzleNum: 110,
+        history: {
+          ...Object.fromEntries(
+            priorDays.map((date, i) => [
+              String(100 + i),
+              { won: true, outcome: 'win', score: 10, maxScore: 10, date },
+            ])
+          ),
+          110: { won: true, outcome: 'win', score: 10, maxScore: 10, date: todayIso },
+        },
+      })
+    );
+    memStorage.setItem(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: 1,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: todayIso,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      })
+    );
+
+    // Completing yesterday's _d1 archive bridges 5 + d1 + today = 7 days -> unlocks streak_7
+    globalThis.location.pathname = '/games/top_transfers_d1.html';
+    const repairStorage = new storageMod.FootyStorage('top_transfers');
+    const repairResult = repairStorage.recordResult(109, true, 10, 10, true, 'win', {
+      puzzleDate: d1Iso,
+    });
+    assert.strictEqual(repairResult.arcadeStreakUpdate?.repaired, true);
+    assert.strictEqual(repairResult.arcadeStreakUpdate?.current, 7);
+    assert.ok(
+      Array.isArray(repairResult.newlyUnlockedMilestones) &&
+        repairResult.newlyUnlockedMilestones.some((b) => b.id === 'streak_7'),
+      'Successful yesterday-archive repair crossing 7 days must unlock streak_7 milestone'
+    );
+
+    // Duplicate _d1 repair on another game must NOT re-emit unlocks
+    globalThis.location.pathname = '/games/club_connect_d1.html';
+    const dupStorage = new storageMod.FootyStorage('club_connect');
+    const dupResult = dupStorage.recordResult(109, true, 5, 5, true, 'win', {
+      puzzleDate: d1Iso,
+    });
+    assert.strictEqual(dupResult.arcadeStreakUpdate?.alreadyCounted, true);
+    assert.strictEqual(
+      dupResult.newlyUnlockedMilestones,
+      undefined,
+      'Duplicate yesterday repair must not trigger new milestone unlocks'
+    );
+
+    // Non-yesterday archive (_d2) must NOT trigger milestone evaluation
+    globalThis.location.pathname = '/games/top_scorers_d2.html';
+    const olderRes = milestonesMod.evaluateMilestonesAfterPlay(todayIso, { archiveMode: true });
+    assert.deepStrictEqual(olderRes, []);
+    globalThis.location.pathname = '/';
+    console.log(
+      '✓ 7. Yesterday-archive repair unlocks newly crossed Trophy Shelf streak milestones'
+    );
+  }
+
   console.log('\n✅ ALL MILESTONE BADGES & TROPHY SHELF TESTS PASSED!');
 }
 

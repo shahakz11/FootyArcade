@@ -351,8 +351,9 @@ export function ensureMilestonesBackfilled(referenceDate, opts = {}) {
 }
 
 export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
+  const isYesterdayRepairArchive = Boolean(opts?.archiveMode && opts?.repairedYesterday);
   if (
-    opts?.archiveMode ||
+    (opts?.archiveMode && !isYesterdayRepairArchive) ||
     opts?.isPersistentPack ||
     opts?.passAndPlay ||
     _isPassAndPlayUrl() ||
@@ -377,6 +378,7 @@ export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
   const newlyUnlocked = [];
   for (const badge of MILESTONE_CATALOG) {
     if (state.unlocked[badge.id]) continue;
+    if (isYesterdayRepairArchive && badge.category !== 'streak') continue;
     const val = _categoryValue(badge.category, metrics, sweepCount);
     if (val >= badge.target) {
       state.unlocked[badge.id] = { unlockedAt: today };

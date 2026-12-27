@@ -493,6 +493,8 @@ import {
   computeArcadeStreakMetrics,
   readAllDailyGameRecords,
   getLastArcadeStreakUpdate,
+  resolveComebackCtaTarget,
+  isStreakRiskDismissedToday,
 } from './arcade-streak.js';
 import {
   consumeLastMilestoneUnlocks,
@@ -846,6 +848,13 @@ export function FootyModal(cfg, facade) {
       (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
         ? leagueApi.active
         : null;
+    const isLeagueSession = Boolean(activeLeague || meta.leagueSlug || leagueApi?.active?.slug);
+    const isPassAndPlaySession = Boolean(
+      opts.isPassAndPlay ||
+      opts.passAndPlay ||
+      (typeof window !== 'undefined' &&
+        (window.FootyPassAndPlay?.isActive?.() || window.FootyPassAndPlay?.active))
+    );
     const resolvedPuzzleNum =
       typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
     const posSec = (v) => {
@@ -1082,12 +1091,6 @@ export function FootyModal(cfg, facade) {
         ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
       });
 
-      const isPassAndPlaySession = Boolean(
-        opts.isPassAndPlay ||
-        opts.passAndPlay ||
-        (typeof window !== 'undefined' &&
-          (window.FootyPassAndPlay?.isActive?.() || window.FootyPassAndPlay?.active))
-      );
       const canTrackDailyCelebration =
         !isArchivePath &&
         !activeLeague &&
@@ -1360,8 +1363,27 @@ export function FootyModal(cfg, facade) {
               ? curArcade
               : null;
 
+      const showModalRepairStrip = Boolean(
+        metrics.comebackStatus === 'repair_available' &&
+        metrics.recoverableStreak > 0 &&
+        !isArchivePath &&
+        !isLeagueSession &&
+        !isPassAndPlaySession &&
+        !lastUpdate?.repaired &&
+        !isStreakRiskDismissedToday()
+      );
+      const repairTarget = showModalRepairStrip
+        ? resolveComebackCtaTarget('repair_available', { lang: isEs ? 'es' : 'en' })
+        : null;
+
       let arcadeRow = $id('modal-arcade-streak-row');
-      if (curArcade > 0 || freezes > 0 || lastUpdate?.repaired || lastUpdate?.freezeUsed) {
+      if (
+        curArcade > 0 ||
+        freezes > 0 ||
+        lastUpdate?.repaired ||
+        lastUpdate?.freezeUsed ||
+        showModalRepairStrip
+      ) {
         if (!arcadeRow && typeof document.createElement === 'function') {
           arcadeRow = $el('div');
           arcadeRow.id = 'modal-arcade-streak-row';
@@ -1397,6 +1419,25 @@ export function FootyModal(cfg, facade) {
               )}</span>`
             );
           }
+          let repairStripHtml = '';
+          if (showModalRepairStrip && repairTarget?.href) {
+            const repairPrompt = uiT(
+              'streak_modal_repair_prompt',
+              { count: metrics.recoverableStreak },
+              isEs
+                ? `Restaura tu racha de ${metrics.recoverableStreak} días`
+                : `Restore your ${metrics.recoverableStreak}-day streak`
+            );
+            const repairCtaLabel = uiT(
+              'streak_modal_repair_cta',
+              isEs ? 'Reparar ayer' : 'Repair Yesterday'
+            );
+            repairStripHtml =
+              `<div id="modal-arcade-repair-strip" class="fa-modal-repair-strip" data-comeback-status="repair_available" role="status">` +
+              `<span class="fa-modal-repair-copy"><span aria-hidden="true">🛠️</span> ${escapeStatsHtml(repairPrompt)}</span>` +
+              `<a id="modal-arcade-repair-cta" href="${escapeStatsHtml(repairTarget.href)}" class="fa-modal-repair-cta" data-comeback-action="repair" data-repair-game="${escapeStatsHtml(repairTarget.gameId || '')}">${escapeStatsHtml(repairCtaLabel)} <span aria-hidden="true">→</span></a>` +
+              `</div>`;
+          }
           arcadeRow.innerHTML =
             `<div class="fa-modal-arcade-streak-main">` +
             `<span class="fa-modal-arcade-streak-stat">🔥 <span class="fa-modal-arcade-streak-lbl">${escapeStatsHtml(playedStreakLbl)}</span> <strong id="modal-arcade-streak-val" class="font-headline">${curArcade}</strong> <span class="fa-modal-arcade-streak-best">(${escapeStatsHtml(bestShortLbl)} ${bestArcade})</span></span>` +
@@ -1404,7 +1445,44 @@ export function FootyModal(cfg, facade) {
             `</div>` +
             (statusTags.length
               ? `<div class="fa-modal-streak-pills">${statusTags.join('')}</div>`
-              : '');
+              : '') +
+            repairStripHtml;
+
+          if (showModalRepairStrip && repairTarget?.href) {
+            const todayKey = todayStr();
+            const modalRepairViewKey = 'fa_streak_risk_banner_viewed_end_modal';
+            let alreadyViewedToday = false;
+            try {
+              if (typeof sessionStorage !== 'undefined') {
+                alreadyViewedToday = sessionStorage.getItem(modalRepairViewKey) === todayKey;
+                if (!alreadyViewedToday) sessionStorage.setItem(modalRepairViewKey, todayKey);
+              }
+            } catch (_) {}
+            if (!alreadyViewedToday) {
+              trackEvent('streak_risk_banner_view', {
+                surface: 'end_modal',
+                comeback_status: 'repair_available',
+                arcade_streak: metrics.recoverableStreak,
+                streak_freezes_remaining: freezes,
+                date_key: todayKey,
+                ...(activeGameId ? { gameId: activeGameId } : {}),
+              });
+            }
+            const repairCtaEl = arcadeRow.querySelector?.('#modal-arcade-repair-cta');
+            if (repairCtaEl) {
+              repairCtaEl.addEventListener?.('click', () => {
+                trackEvent('streak_repair_cta_click', {
+                  surface: 'end_modal',
+                  comeback_status: 'repair_available',
+                  arcade_streak: metrics.recoverableStreak,
+                  to_game: repairTarget.gameId || '',
+                  locale: isEs ? 'es' : 'en',
+                  date_key: todayKey,
+                  ...(activeGameId ? { gameId: activeGameId } : {}),
+                });
+              });
+            }
+          }
         }
       } else if (arcadeRow) {
         arcadeRow.classList?.add('hidden');
@@ -3066,21 +3144,30 @@ export function FootyModal(cfg, facade) {
         }
 
         let milestoneEl = $id('fa-modal-milestone-banner');
+        const isYesterdayRepairUnlock = Boolean(
+          isArchivePath &&
+          getLastArcadeStreakUpdate()?.repaired &&
+          !getLastArcadeStreakUpdate()?.alreadyCounted
+        );
+        const allowMilestoneBanner = !activeLeague && (!isArchivePath || isYesterdayRepairUnlock);
         const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
           ? opts.newlyUnlockedMilestones
           : null;
         const pendingUnlocks = explicitUnlocks
           ? [...explicitUnlocks]
-          : !activeLeague && !isArchivePath && !isRestore
+          : allowMilestoneBanner && !isRestore
             ? consumeLastMilestoneUnlocks()
             : [];
-        if (pendingUnlocks.length === 0 && !activeLeague && !isArchivePath) {
+        if (pendingUnlocks.length === 0 && allowMilestoneBanner) {
           const exactStreakMilestone =
             arcadeStreakMilestone &&
             STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
             (explicitUnlocks === null || Number.isFinite(opts.arcadeStreakMilestone))
               ? arcadeStreakMilestone
-              : explicitUnlocks === null && isWin && STREAK_MILESTONES.includes(resolvedStreak)
+              : explicitUnlocks === null &&
+                  !isArchivePath &&
+                  isWin &&
+                  STREAK_MILESTONES.includes(resolvedStreak)
                 ? resolvedStreak
                 : null;
           if (exactStreakMilestone) {
@@ -3093,7 +3180,7 @@ export function FootyModal(cfg, facade) {
             });
           }
         }
-        if (pendingUnlocks.length > 0 && !activeLeague && !isArchivePath) {
+        if (pendingUnlocks.length > 0 && allowMilestoneBanner) {
           const primary = pendingUnlocks[0];
           const copy = getMilestoneCopy(primary, {
             lang: isEs ? 'es' : 'en',

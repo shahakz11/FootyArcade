@@ -185,22 +185,29 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
   let missedDate = null;
   let isRecoverable = false;
 
-  if (!playedToday && !playedYesterday && yesterday) {
+  if (!playedYesterday && yesterday) {
     let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
-    if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+    if (!playedToday && gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
       const diff = udiff(state.lastPlayedDate, today);
       if (diff === 2) gapStreak = state.current;
     }
     if (gapStreak > 0) {
-      missedDate = yesterday;
-      recoverableStreak = gapStreak;
-      isRecoverable = true;
-      if (frozenYesterday) {
-        currentArcadeStreak = gapStreak;
-        comebackStatus = 'frozen_grace';
-      } else if (state.freezes > 0) {
-        comebackStatus = 'freeze_ready';
-      } else {
+      if (!playedToday) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
+        if (frozenYesterday) {
+          currentArcadeStreak = gapStreak;
+          comebackStatus = 'frozen_grace';
+        } else if (state.freezes > 0) {
+          comebackStatus = 'freeze_ready';
+        } else {
+          comebackStatus = 'repair_available';
+        }
+      } else if (!frozenYesterday && state.freezes === 0) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
         comebackStatus = 'repair_available';
       }
     }
@@ -280,11 +287,16 @@ export function recordArcadeDailyPlay(referenceDate) {
       (state.repairedDates.includes(yesterday) || state.frozenDates.includes(yesterday)))
   ) {
     state.current = Math.max(1, state.current + 1);
+    if (diff === 1 && state.current < state.lastEarnedAtStreak) {
+      state.lastEarnedAtStreak = 0;
+    }
   } else if (diff === 2 && state.freezes > 0 && yesterday) {
     state.freezes = Math.max(0, state.freezes - 1);
     state.frozenDates = _dates([...state.frozenDates, yesterday]);
     state.current = Math.max(1, state.current + 1);
     freezeUsed = true;
+  } else if (diff === 2 && yesterday) {
+    state.current = 1;
   } else {
     state.current = 1;
     state.lastEarnedAtStreak = 0;
@@ -372,7 +384,8 @@ export function recordYesterdayRepair(referenceDate) {
   const retain = Boolean(
     prevLast &&
     (udiff(prevLast, yesterday) === 1 ||
-      (prevLast === today && (wasFrozen || alreadyRepaired)) ||
+      (prevLast === today &&
+        (wasFrozen || alreadyRepaired || metrics.currentArcadeStreak > prevCur)) ||
       (prevLast === yesterday && alreadyRepaired))
   );
   if (retain) {
