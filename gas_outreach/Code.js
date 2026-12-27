@@ -2932,7 +2932,7 @@ function getLeadIdentityKey(email, fallbackUrl, company) {
  * - Preserves all columns on terminal/non-refreshable rows (SENT, BOUNCED, UNSUBSCRIBED,
  *   FALLBACK_SENT, SKIP, NEEDS_FALLBACK, ERROR).
  */
-function setupSheetTab(tabName, leads) {
+function setupSheetTab(tabName, leads, options) {
   const ss = getTargetSpreadsheet();
   let sheet = ss.getSheetByName(tabName);
 
@@ -3103,17 +3103,18 @@ function setupSheetTab(tabName, leads) {
     ').';
   Logger.log(summaryLine);
 
-  showUiAlertIfAvailable(
-    'Sync Complete — ' + tabName,
-    'Added: ' +
-      added +
-      '\nUpdated (READY/PENDING_REVIEW): ' +
-      updated +
-      '\nPreserved: ' +
-      preserved +
-      '\nTotal leads in catalog: ' +
-      leads.length
-  );
+  const suppressAlert = Boolean(options && options.suppressAlert === true);
+  if (!suppressAlert) {
+    showUiAlertIfAvailable(
+      'Sync Complete — ' + tabName,
+      formatSetupTabAlertBody_({
+        totalLeads: leads.length,
+        added: added,
+        updated: updated,
+        preserved: preserved,
+      })
+    );
+  }
 
   return {
     tabName: tabName,
@@ -3124,12 +3125,33 @@ function setupSheetTab(tabName, leads) {
   };
 }
 
+function formatSetupTabAlertBody_(result) {
+  return (
+    'Added: ' +
+    result.added +
+    '\nUpdated (READY/PENDING_REVIEW): ' +
+    result.updated +
+    '\nPreserved: ' +
+    result.preserved +
+    '\nTotal leads in catalog: ' +
+    result.totalLeads
+  );
+}
+
 function setupSpanishOutreachTab() {
-  return setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS);
+  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
+    setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true })
+  );
+  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  return result;
 }
 
 function setupEnglishOutreachTab() {
-  return setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS);
+  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
+    setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
+  );
+  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  return result;
 }
 
 /**
@@ -3451,8 +3473,8 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
 
     let sheet = ss.getSheetByName(tabName);
     if (!sheet) {
-      if (isSpanish) setupSpanishOutreachTab();
-      else setupEnglishOutreachTab();
+      if (isSpanish) setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
+      else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
       sheet = ss.getSheetByName(tabName);
       const conflictAfterSetup = checkWriteConflicts();
       if (conflictAfterSetup) {
@@ -3949,7 +3971,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
   }
 
   let delayMs;
-  if (stoppedReason === 'time_limit') {
+  if (stoppedReason === 'time_limit' || stoppedReason === 'locked') {
     if (!getConfiguredBoolProperty(AUTO_RESUME_ENABLED_PROPERTY, true)) {
       return { scheduled: false, reason: 'disabled' };
     }
@@ -4011,12 +4033,17 @@ function resumeBatchSendOutreach() {
   } catch (err) {
     targetTabName = '';
   }
-  try {
-    clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
-  } catch (err) {
-    Logger.log('Warning: could not clear fired resume trigger: ' + err);
+  const result = batchSendActiveTabOutreach(targetTabName || undefined, {
+    fromResumeTrigger: true,
+  });
+  if (result && result.stoppedReason === 'locked') {
+    const retryTabName = targetTabName || OUTREACH_TAB_ES;
+    const retryInfo = scheduleResumeTrigger(retryTabName, 'locked');
+    if (retryInfo && retryInfo.scheduled) {
+      return { ...result, resumeScheduled: true };
+    }
   }
-  return batchSendActiveTabOutreach(targetTabName || undefined);
+  return result;
 }
 
 const DEFAULT_SCRIPT_TIMEZONE = 'Asia/Jerusalem';
@@ -4180,17 +4207,31 @@ function withOutreachSendLock_(options, callback) {
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
     if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
-    if (opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody) {
-      showUiAlertIfAvailable(opts.lockedAlertTitle, opts.lockedAlertBody);
+    const lockedAlertTitle =
+      opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody
+        ? opts.lockedAlertTitle
+        : null;
+    const lockedAlertBody = lockedAlertTitle ? opts.lockedAlertBody : null;
+    if (opts.returnOutcome) {
+      return {
+        result: opts.lockedResult,
+        alertTitle: lockedAlertTitle,
+        alertBody: lockedAlertBody,
+      };
+    }
+    if (lockedAlertTitle && lockedAlertBody) {
+      showUiAlertIfAvailable(lockedAlertTitle, lockedAlertBody);
     }
     return opts.lockedResult;
   }
 
+  let outcome;
   try {
-    return callback();
+    outcome = callback();
   } finally {
     lock.releaseLock();
   }
+  return outcome;
 }
 
 /**
@@ -4670,11 +4711,13 @@ function validateOutreachSendPreflight_(options) {
   if (!complianceConfig.isValid) {
     const configErrorMsg = `${opts.compliancePrefix}: missing or invalid required Script Properties (${complianceConfig.missing.join(', ')}). Configure OUTREACH_SENDER_NAME and OUTREACH_REPLY_TO in Project Settings -> Script Properties.`;
     Logger.log(configErrorMsg);
-    if (opts.showAlert && opts.complianceAlertTitle) {
-      showUiAlertIfAvailable(opts.complianceAlertTitle, configErrorMsg);
-    }
+    const alertTitle =
+      opts.showAlert && opts.complianceAlertTitle ? opts.complianceAlertTitle : null;
+    const alertBody = alertTitle ? configErrorMsg : null;
     return {
       ok: false,
+      alertTitle,
+      alertBody,
       result: buildResult({
         errors: 1,
         stoppedReason: 'missing_compliance_config',
@@ -4701,16 +4744,16 @@ function validateOutreachSendPreflight_(options) {
       ` run bounces: ${circuitBreaker.runHardBounces}.${cooldownDetail}` +
       ' Review bounced addresses and run clearBounceCircuitBreakerCooldown() (or use the Playmaker Outreach menu) to clear an active cooldown after remediation.';
     Logger.log(breakerMsg);
-    if (opts.showAlert) {
-      showUiAlertIfAvailable(
-        opts.bounceAlertTitle ||
-          opts.quotaAlertTitle ||
-          'Outreach Send Paused — Bounce Circuit Breaker',
-        breakerMsg
-      );
-    }
+    const alertTitle = opts.showAlert
+      ? opts.bounceAlertTitle ||
+        opts.quotaAlertTitle ||
+        'Outreach Send Paused — Bounce Circuit Breaker'
+      : null;
+    const alertBody = alertTitle ? breakerMsg : null;
     return {
       ok: false,
+      alertTitle,
+      alertBody,
       result: buildResult({
         stoppedReason: 'bounce_circuit_breaker',
         circuitBreaker: circuitBreaker,
@@ -4723,20 +4766,29 @@ function validateOutreachSendPreflight_(options) {
   const remainingQuota = MailApp.getRemainingDailyQuota();
 
   if (typeof opts.maxSends === 'number' && opts.maxSends <= 0) {
-    return { ok: false, result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }) };
+    return {
+      ok: false,
+      alertTitle: null,
+      alertBody: null,
+      result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }),
+    };
   }
 
   if (remainingQuota <= quotaReserve) {
     if (typeof opts.formatQuotaLog === 'function') {
       Logger.log(opts.formatQuotaLog(remainingQuota, quotaReserve));
     }
-    if (opts.showAlert && opts.quotaAlertTitle && typeof opts.formatQuotaAlertBody === 'function') {
-      showUiAlertIfAvailable(
-        opts.quotaAlertTitle,
-        opts.formatQuotaAlertBody(remainingQuota, quotaReserve)
-      );
-    }
-    return { ok: false, result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }) };
+    const alertTitle =
+      opts.showAlert && opts.quotaAlertTitle && typeof opts.formatQuotaAlertBody === 'function'
+        ? opts.quotaAlertTitle
+        : null;
+    const alertBody = alertTitle ? opts.formatQuotaAlertBody(remainingQuota, quotaReserve) : null;
+    return {
+      ok: false,
+      alertTitle,
+      alertBody,
+      result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }),
+    };
   }
 
   return { ok: true, complianceConfig, quotaReserve, remainingQuota, circuitBreaker };
@@ -5073,10 +5125,12 @@ function paceOutreachSend_(startTimeMs) {
  * cross-tab/same-run deduplication, jittered pacing, execution-time budgeting,
  * operator UI alerts, and deduplicated ScriptApp auto-resume triggers.
  */
-function batchSendActiveTabOutreach(targetTabName) {
+function batchSendActiveTabOutreach(targetTabName, options) {
+  const fromResumeTrigger = Boolean(options && options.fromResumeTrigger === true);
   const baseResult = { sent: 0, skipped: 0, errors: 0 };
-  return withOutreachSendLock_(
+  const outcome = withOutreachSendLock_(
     {
+      returnOutcome: true,
       lockedLogMessage:
         'Batch send skipped: another send run is already active (script lock unavailable).',
       showAlert: true,
@@ -5091,6 +5145,13 @@ function batchSendActiveTabOutreach(targetTabName) {
       },
     },
     () => {
+      if (fromResumeTrigger) {
+        try {
+          clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
+        } catch (err) {
+          Logger.log('Warning: could not clear fired resume trigger: ' + err);
+        }
+      }
       const startTimeMs = Date.now();
       const ss = getTargetSpreadsheet();
       let sheet = null;
@@ -5126,7 +5187,13 @@ function batchSendActiveTabOutreach(targetTabName) {
           baseResult,
           extraResultFields: { resumeScheduled: false },
         });
-        if (!preflight.ok) return preflight.result;
+        if (!preflight.ok) {
+          return {
+            result: preflight.result,
+            alertTitle: preflight.alertTitle,
+            alertBody: preflight.alertBody,
+          };
+        }
 
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
@@ -5140,15 +5207,15 @@ function batchSendActiveTabOutreach(targetTabName) {
         const data = sheet.getDataRange().getValues();
         if (data.length <= 1) {
           scheduleResumeTrigger(tabName, 'completed');
-          showUiAlertIfAvailable(
-            `Outreach Batch Complete — ${tabName}`,
-            `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`
-          );
           return {
-            ...baseResult,
-            stoppedReason: 'completed',
-            remainingQuota,
-            resumeScheduled: false,
+            result: {
+              ...baseResult,
+              stoppedReason: 'completed',
+              remainingQuota,
+              resumeScheduled: false,
+            },
+            alertTitle: `Outreach Batch Complete — ${tabName}`,
+            alertBody: `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`,
           };
         }
 
@@ -5244,21 +5311,29 @@ function batchSendActiveTabOutreach(targetTabName) {
         if (resumeScheduled) {
           alertSummary += `\nAuto-resume scheduled in ${Math.round(resumeInfo.delayMs / 60000)} min via ${resumeInfo.handler}.`;
         }
-        showUiAlertIfAvailable(`Outreach Batch Summary — ${tabName}`, alertSummary);
 
         return {
-          sent: sentCount,
-          skipped: skippedCount,
-          errors: errorCount,
-          stoppedReason,
-          remainingQuota,
-          resumeScheduled,
+          result: {
+            sent: sentCount,
+            skipped: skippedCount,
+            errors: errorCount,
+            stoppedReason,
+            remainingQuota,
+            resumeScheduled,
+          },
+          alertTitle: `Outreach Batch Summary — ${tabName}`,
+          alertBody: alertSummary,
         };
       } finally {
         clearOutreachPipelineSnapshot_(batchSnapshot);
       }
     }
   );
+
+  if (outcome && outcome.alertTitle && outcome.alertBody) {
+    showUiAlertIfAvailable(outcome.alertTitle, outcome.alertBody);
+  }
+  return outcome ? outcome.result : null;
 }
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
@@ -6528,8 +6603,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       const isSpanishTab = tabName === OUTREACH_TAB_ES;
       let sheet = ss.getSheetByName(tabName);
       if (!sheet) {
-        if (isSpanishTab) setupSpanishOutreachTab();
-        else setupEnglishOutreachTab();
+        if (isSpanishTab) setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
+        else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
         sheet = ss.getSheetByName(tabName);
       }
 
@@ -7392,8 +7467,9 @@ function sendDueFollowUps(options) {
   }
 
   const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
-  return withOutreachSendLock_(
+  const outcome = withOutreachSendLock_(
     {
+      returnOutcome: true,
       lockedLogMessage: 'Follow-up pass skipped: script lock unavailable.',
       showAlert,
       lockedAlertTitle: 'Follow-Up Pass Skipped',
@@ -7439,7 +7515,13 @@ function sendDueFollowUps(options) {
             `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
           baseResult,
         });
-        if (!preflight.ok) return preflight.result;
+        if (!preflight.ok) {
+          return {
+            result: preflight.result,
+            alertTitle: preflight.alertTitle,
+            alertBody: preflight.alertBody,
+          };
+        }
 
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
@@ -7851,40 +7933,47 @@ function sendDueFollowUps(options) {
           safeSpreadsheetFlush();
         }
 
-        if (showAlert) {
-          showUiAlertIfAvailable(
-            'Follow-Up Pass Complete',
-            'Sent: ' +
-              totalSent +
-              ' (EN: ' +
-              sentEn +
-              ', ES: ' +
-              sentEs +
-              ')\nSkipped: ' +
-              skippedCount +
-              '\nErrors: ' +
-              errorCount +
-              '\nStopped: ' +
-              stoppedReason +
-              '\nRemaining Gmail quota: ' +
-              remainingQuota
-          );
-        }
+        const alertTitle = showAlert ? 'Follow-Up Pass Complete' : null;
+        const alertBody = showAlert
+          ? 'Sent: ' +
+            totalSent +
+            ' (EN: ' +
+            sentEn +
+            ', ES: ' +
+            sentEs +
+            ')\nSkipped: ' +
+            skippedCount +
+            '\nErrors: ' +
+            errorCount +
+            '\nStopped: ' +
+            stoppedReason +
+            '\nRemaining Gmail quota: ' +
+            remainingQuota
+          : null;
 
         return {
-          sent: totalSent,
-          sentEn: sentEn,
-          sentEs: sentEs,
-          skipped: skippedCount,
-          errors: errorCount,
-          stoppedReason: stoppedReason,
-          remainingQuota: remainingQuota,
+          result: {
+            sent: totalSent,
+            sentEn: sentEn,
+            sentEs: sentEs,
+            skipped: skippedCount,
+            errors: errorCount,
+            stoppedReason: stoppedReason,
+            remainingQuota: remainingQuota,
+          },
+          alertTitle,
+          alertBody,
         };
       } finally {
         clearOutreachPipelineSnapshot_(effectiveSnapshot);
       }
     }
   );
+
+  if (outcome && outcome.alertTitle && outcome.alertBody) {
+    showUiAlertIfAvailable(outcome.alertTitle, outcome.alertBody);
+  }
+  return outcome ? outcome.result : null;
 }
 
 /**
@@ -8141,48 +8230,55 @@ function collectFallbackLeads(ss) {
  * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy, then displays a summary.
  */
 function openFallbackCopySummary() {
-  const ss = getTargetSpreadsheet();
-  const collected = collectFallbackLeads(ss);
+  const collected = withOutreachWriteLock_(
+    INGEST_LOCK_WAIT_MS,
+    'open fallback copy summary',
+    () => {
+      const ss = getTargetSpreadsheet();
+      const collectedLeads = collectFallbackLeads(ss);
 
-  let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
-  if (!queueSheet) {
-    queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
-  } else if (typeof queueSheet.clearContents === 'function') {
-    queueSheet.clearContents();
-  }
+      let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
+      if (!queueSheet) {
+        queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
+      } else if (typeof queueSheet.clearContents === 'function') {
+        queueSheet.clearContents();
+      }
 
-  const queueHeaders = [
-    'Tab',
-    'Row',
-    'Status',
-    'Company / Entity',
-    'Category',
-    'Fallback Channel',
-    'Fallback URL / Handle',
-    'Channel Type',
-    'Playmaker UTM URL',
-    'Ready-to-Paste Copy',
-  ];
-  const rows = [queueHeaders];
-  for (let i = 0; i < collected.items.length; i++) {
-    const item = collected.items[i];
-    rows.push(
-      sanitizeRow([
-        item.tabName,
-        item.rowIndex,
-        item.status,
-        item.company,
-        item.category,
-        item.fallbackChannel,
-        item.fallbackUrl,
-        item.channelType,
-        item.playmakerUrl,
-        item.copyText,
-      ])
-    );
-  }
-  queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
-  safeSpreadsheetFlush();
+      const queueHeaders = [
+        'Tab',
+        'Row',
+        'Status',
+        'Company / Entity',
+        'Category',
+        'Fallback Channel',
+        'Fallback URL / Handle',
+        'Channel Type',
+        'Playmaker UTM URL',
+        'Ready-to-Paste Copy',
+      ];
+      const rows = [queueHeaders];
+      for (let i = 0; i < collectedLeads.items.length; i++) {
+        const item = collectedLeads.items[i];
+        rows.push(
+          sanitizeRow([
+            item.tabName,
+            item.rowIndex,
+            item.status,
+            item.company,
+            item.category,
+            item.fallbackChannel,
+            item.fallbackUrl,
+            item.channelType,
+            item.playmakerUrl,
+            item.copyText,
+          ])
+        );
+      }
+      queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
+      safeSpreadsheetFlush();
+      return collectedLeads;
+    }
+  );
 
   showUiAlertIfAvailable(
     'Fallback Copy Summary Ready',
@@ -8632,27 +8728,58 @@ function resetErrorsToReady() {
     }
   }
 
-  let resetCount = 0;
-  const lastRow = sheet.getLastRow();
-  if (lastRow > 1) {
-    const statusRange = sheet.getRange(2, 1, lastRow - 1, 1);
-    const statusValues = statusRange.getValues();
-    for (let i = 0; i < statusValues.length; i++) {
-      const current = String(statusValues[i][0] || '')
-        .trim()
-        .toUpperCase();
-      if (current === 'ERROR') {
-        statusValues[i][0] = 'READY';
-        resetCount++;
+  const tabName = sheet.getName();
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reset ERROR rows to READY', () => {
+    const lockedSheet = ss.getSheetByName(tabName) || sheet;
+    let resetCount = 0;
+    const lastRow = lockedSheet.getLastRow();
+    if (lastRow > 1) {
+      const statusRange = lockedSheet.getRange(2, 1, lastRow - 1, 1);
+      const statusValues = statusRange.getValues();
+      const errorRuns = [];
+      let currentRun = null;
+      for (let i = 0; i < statusValues.length; i++) {
+        const current = String(statusValues[i][0] || '')
+          .trim()
+          .toUpperCase();
+        if (current === 'ERROR') {
+          const rowIndex = i + 2;
+          resetCount++;
+          if (currentRun && currentRun.start + currentRun.length === rowIndex) {
+            currentRun.length++;
+          } else {
+            currentRun = { start: rowIndex, length: 1 };
+            errorRuns.push(currentRun);
+          }
+        } else {
+          currentRun = null;
+        }
+      }
+      if (resetCount > 0) {
+        if (typeof lockedSheet.getRangeList === 'function') {
+          const a1Ranges = errorRuns.map((run) =>
+            run.length === 1
+              ? 'A' + run.start
+              : 'A' + run.start + ':A' + (run.start + run.length - 1)
+          );
+          lockedSheet.getRangeList(a1Ranges).setValue('READY');
+        } else {
+          for (let r = 0; r < errorRuns.length; r++) {
+            const run = errorRuns[r];
+            const readyValues = [];
+            for (let k = 0; k < run.length; k++) {
+              readyValues.push(['READY']);
+            }
+            lockedSheet.getRange(run.start, 1, run.length, 1).setValues(readyValues);
+          }
+        }
+        safeSpreadsheetFlush();
       }
     }
-    if (resetCount > 0) {
-      statusRange.setValues(statusValues);
-    }
-  }
 
-  Logger.log('resetErrorsToReady complete on ' + sheet.getName() + '. Reset: ' + resetCount);
-  return { reset: resetCount, cancelled: false };
+    Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
+    return { reset: resetCount, cancelled: false };
+  });
 }
 
 /**
@@ -8675,7 +8802,7 @@ function dispatchGetAction(action) {
 
   if (action === 'setup_es') {
     const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
-      setupSpanishOutreachTab()
+      setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_es', result: res })
@@ -8684,7 +8811,7 @@ function dispatchGetAction(action) {
 
   if (action === 'setup_en') {
     const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
-      setupEnglishOutreachTab()
+      setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_en', result: res })
