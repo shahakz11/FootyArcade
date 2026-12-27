@@ -538,28 +538,24 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
   const bit = win?.IS_BACK_IN_TIME;
-  const isArchive = m?.[1]
-    ? true
-    : typeof bit === 'boolean'
-      ? bit
-      : m
-        ? resolveIsBackInTime(pathname, gameId, curNum)
-        : !!bit;
+  const isArchive = !!(
+    m?.[1] ||
+    (typeof bit === 'boolean' ? bit : m ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+  );
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {
     try {
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const gp = (a) => storage?.getPuzzleResult?.(n, a);
-        const r = gp(arch) || (arch && gp(false));
-        if (r) {
+        const r =
+          storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+        if (r)
           return r.won || r.outcome === 'win'
             ? 'won'
             : r.outcome === 'partial'
               ? 'partial'
               : 'loss';
-        }
         if (storage?.getInProgress?.(n, arch)) return 'in_progress';
       }
     } catch (_) {}
@@ -584,7 +580,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       ]
     : [];
 
-  const deep = !isDay && isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+  const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
   for (
     let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
     deep ? links.length <= maxDays : d <= maxDays;

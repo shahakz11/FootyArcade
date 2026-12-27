@@ -1937,7 +1937,7 @@
       'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
       'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
       'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
-      'alaves|deportivo alaves;anderlecht|rsc anderlecht;apol limassol|apollon limassol;' +
+      'alaves|deportivo alaves;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -1977,7 +1977,7 @@
       'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
       'inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;' +
+      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;' +
       'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
       'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
       'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -1988,7 +1988,7 @@
       'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
       'manchester city|man city;manchester united|man united|man utd;' +
       'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
-      'molde|molde fk;neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
+      'neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
       'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
       'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
@@ -2004,15 +2004,14 @@
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'recr huelva|recreativo de huelva|recreativo huelva;' +
       'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-      'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
-      'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
-      'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
-      'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
-      'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
-      'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
-      'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
-      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
-      'stade brestois 29|stade brestois;stade reims|stade de reims;' +
+      'royal charleroi sporting|charleroi;salernitana|salernitana 1919;' +
+      'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
+      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+      'sheffield united|sheff utd;sheriff tiraspol|fc sheriff tiraspol;' +
+      'shrewsbury|shrewsbury town;sl benfica|benfica;slavia prague|slavia praha;' +
+      'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
+      'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
+      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
       'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
       'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
       'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
@@ -2031,20 +2030,25 @@
   // END GENERATED: CLUB_ALIASES
 
   const _brState = /-[A-Z]{2}$/;
+  const _stripDisbandmentSuffix = (str) =>
+    String(str || '')
+      .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  // BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)
+  const _clubAffixPrefixRe =
+    /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/;
+  const _clubAffixSuffixRe = /\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/;
   const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic', 'vitoria']);
+  // END GENERATED: CLUB_AFFIX_RULES
 
   const _stripClubAffixBase = (norm) =>
-    norm
-      .replace(
-        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
-        ''
-      )
-      .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$/, '')
-      .trim() || norm;
+    norm.replace(_clubAffixPrefixRe, '').replace(_clubAffixSuffixRe, '').trim() || norm;
 
   function canonicalClub(str) {
     if (!str) return '';
-    const raw = String(str).trim();
+    const raw = _stripDisbandmentSuffix(str);
     const norm = normalizeStr(raw);
     if (!norm) return '';
     if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
@@ -2064,9 +2068,11 @@
   }
 
   function stripClubAffixes(str) {
-    return normalizeStr(str || '')
+    const norm = normalizeStr(_stripDisbandmentSuffix(str));
+    if (!norm) return '';
+    return _stripClubAffixBase(norm)
       .replace(
-        /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+        /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
         ' '
       )
       .replace(/\s+/g, ' ')
@@ -2075,14 +2081,15 @@
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
     const clean = (s) =>
-      normalizeStr(s)
+      normalizeStr(_stripDisbandmentSuffix(s))
         .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    const rawClub = _stripDisbandmentSuffix(requiredClub);
     const e = clean(evidenceText);
-    const c = clean(requiredClub);
+    const c = clean(rawClub);
     if (!e || !c) return false;
-    const target = canonicalClub(requiredClub);
+    const target = canonicalClub(rawClub);
     let pad = ` ${e} `;
     const abbrevMatch = !CLUB_ALIASES[c]
       ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
@@ -2096,10 +2103,16 @@
         if (CLUB_ALIASES[k] === target && !cands.includes(k)) cands.push(k);
       }
     }
-    if (!CLUB_ALIASES[c]) {
+    if (!CLUB_ALIASES[c] && !_brState.test(rawClub)) {
       const core = stripClubAffixes(c);
       if (
         core.length > 2 &&
+        !(
+          core !== c &&
+          _ambiguousAffixStems.has(core) &&
+          CLUB_ALIASES[core] &&
+          CLUB_ALIASES[core] !== target
+        ) &&
         (!CLUB_ALIASES[core] || CLUB_ALIASES[core] === target) &&
         !cands.includes(core)
       ) {
@@ -6026,28 +6039,24 @@
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
     const bit = win?.IS_BACK_IN_TIME;
-    const isArchive = m?.[1]
-      ? true
-      : typeof bit === 'boolean'
-        ? bit
-        : m
-          ? resolveIsBackInTime(pathname, gameId, curNum)
-          : !!bit;
+    const isArchive = !!(
+      m?.[1] ||
+      (typeof bit === 'boolean' ? bit : m ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+    );
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) => {
       try {
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
-          const gp = (a) => storage?.getPuzzleResult?.(n, a);
-          const r = gp(arch) || (arch && gp(false));
-          if (r) {
+          const r =
+            storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+          if (r)
             return r.won || r.outcome === 'win'
               ? 'won'
               : r.outcome === 'partial'
                 ? 'partial'
                 : 'loss';
-          }
           if (storage?.getInProgress?.(n, arch)) return 'in_progress';
         }
       } catch (_) {}
@@ -6072,7 +6081,7 @@
         ]
       : [];
 
-    const deep = !isDay && isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+    const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
     for (
       let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
       deep ? links.length <= maxDays : d <= maxDays;
