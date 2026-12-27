@@ -223,6 +223,12 @@
             {
               "@type": "ListItem",
               "position": 2,
+              "name": "Awards",
+              "item": "https://playmaker.best/awards/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
               "name": "Ballon d'Or",
               "item": "https://playmaker.best/awards/ballon-dor/"
             }
@@ -309,6 +315,99 @@
               }
             }
           ]
+        },
+        {
+          "@type": "Quiz",
+          "@id": "https://playmaker.best/awards/ballon-dor/#quiz",
+          "name": "Quick Player-Naming Trivia Challenge: Ballon d'Or (Verified)",
+          "about": {
+            "@type": "Thing",
+            "name": "Ballon d'Or"
+          },
+          "inLanguage": "en",
+          "numberOfQuestions": 5,
+          "isAccessibleForFree": true,
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "description": "Name 5 verified Ballon d'Or winners — Bobby Charlton, Franz Beckenbauer, Gerd Müller, Kaká, Lionel Messi.",
+          "hasPart": [
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 1,
+              "name": "Name 5 verified Ballon d'Or winners (#1)",
+              "text": "Name 5 verified Ballon d'Or winners",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Bobby Charlton",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "England"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 2,
+              "name": "Name 5 verified Ballon d'Or winners (#2)",
+              "text": "Name 5 verified Ballon d'Or winners",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Franz Beckenbauer",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "Germany"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 3,
+              "name": "Name 5 verified Ballon d'Or winners (#3)",
+              "text": "Name 5 verified Ballon d'Or winners",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Gerd Müller",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "Germany"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 4,
+              "name": "Name 5 verified Ballon d'Or winners (#4)",
+              "text": "Name 5 verified Ballon d'Or winners",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Kaká",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "Brazil"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 5,
+              "name": "Name 5 verified Ballon d'Or winners (#5)",
+              "text": "Name 5 verified Ballon d'Or winners",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Lionel Messi",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "Argentina"
+                }
+              }
+            }
+          ]
         }
       ]
     }
@@ -339,10 +438,12 @@
             <a href="/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">DAILY ARCADE</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Home</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/awards/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Awards</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">Ballon d'Or</span>
             </nav>
@@ -352,6 +453,74 @@
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">BALLON D'OR <span class="text-primary-container neon-text-glow">WINNERS HUB</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Verified registry of 47 Ballon d&#x27;Or legends (1956–2025) grounded in Wikidata and Transfermarkt: career clubs, UCL/World Cup honours, and daily trivia.</p>
+        </section>
+
+        <section id="fa-entity-micro-trivia" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border border-accent/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">INSTANT MICRO-TRIVIA · 47 VERIFIED PLAYERS</span>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background leading-tight">Name 5 verified Ballon d&#x27;Or winners</h2>
+                </div>
+                <span data-mt-progress-label class="font-mono text-xs uppercase tracking-wider text-accent font-bold shrink-0">0 / 5 named</span>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <div data-mt-progress-fill class="h-full bg-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="relative flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <label for="fa-mt-input" class="sr-only">Name a verified player</label>
+                    <input id="fa-mt-input" data-mt-input type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fa-mt-list" placeholder="Type a player name (typos &amp; accents supported)..." class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-background placeholder:text-on-surface-variant text-sm focus:outline-none focus:border-accent" />
+                    <div id="fa-mt-list" data-mt-list role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-white/15 bg-surface-container shadow-xl max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-mt-submit class="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all cursor-pointer">Guess</button>
+                    <button type="button" data-mt-reveal class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/30 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Reveal answers</button>
+                    <button type="button" data-mt-reset class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Play again</button>
+                </div>
+            </div>
+
+            <div data-mt-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+            <div data-mt-slots class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#1</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#2</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#3</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#4</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#5</div>
+            </div>
+
+            <div data-mt-completion class="hidden rounded-xl p-4 border border-accent/35 bg-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div data-mt-completion-title class="font-headline text-2xl italic uppercase text-accent"></div>
+                    <p data-mt-completion-sub class="text-xs sm:text-sm text-on-surface-variant mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="/games/this_and_that.html" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">Daily This &amp; That</a>
+                    <a href="/awards/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Browse All Honours Hubs</a>
+                </div>
+            </div>
+
+            <noscript data-mt-crawlable="true">
+                <div class="rounded-xl border border-white/10 bg-surface-container/70 px-3.5 py-2.5">
+                    <p class="font-mono text-xs uppercase tracking-wider text-on-surface-variant mb-2">Browse 10 verified sample answers</p>
+                    <ul class="text-xs">
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Bobby Charlton</span><span class="font-mono text-[11px] text-on-surface-variant">England</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Franz Beckenbauer</span><span class="font-mono text-[11px] text-on-surface-variant">Germany</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Gerd Müller</span><span class="font-mono text-[11px] text-on-surface-variant">Germany</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Kaká</span><span class="font-mono text-[11px] text-on-surface-variant">Brazil</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Lionel Messi</span><span class="font-mono text-[11px] text-on-surface-variant">Argentina</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Ousmane Dembélé</span><span class="font-mono text-[11px] text-on-surface-variant">France</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Paolo Rossi</span><span class="font-mono text-[11px] text-on-surface-variant">Italy</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Rivaldo</span><span class="font-mono text-[11px] text-on-surface-variant">Brazil</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Rodri</span><span class="font-mono text-[11px] text-on-surface-variant">Spain</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Ronaldinho</span><span class="font-mono text-[11px] text-on-surface-variant">Brazil</span></li>
+                    </ul>
+                </div>
+            </noscript>
+
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"award","entitySlug":"ballon-dor","entityName":"Ballon d'Or","prompt":"Name 5 verified Ballon d'Or winners","targetCount":5,"totalPool":47,"ctaHref":"/games/this_and_that.html","ctaLabel":"Daily This & That","secondaryCtaHref":"/awards/","secondaryCtaLabel":"Browse All Honours Hubs","answers":[{"n":"Bobby Charlton","h":"England"},{"n":"Franz Beckenbauer","h":"Germany"},{"n":"Gerd Müller","h":"Germany"},{"n":"Kaká","h":"Brazil"},{"n":"Lionel Messi","h":"Argentina"},{"n":"Ousmane Dembélé","h":"France"},{"n":"Paolo Rossi","h":"Italy"},{"n":"Rivaldo","h":"Brazil"},{"n":"Rodri","h":"Spain"},{"n":"Ronaldinho","h":"Brazil"},{"n":"Zinedine Zidane","h":"France"},{"n":"Fabio Cannavaro","h":"Italy"},{"n":"Lothar Matthäus","h":"Germany"},{"n":"Ronaldo","h":"Brazil"},{"n":"Alfredo Di Stéfano","h":"Argentina"},{"n":"Andriy Shevchenko","h":"Ukraine"},{"n":"Cristiano Ronaldo","h":"Portugal"},{"n":"Denis Law","h":"Scotland"},{"n":"Eusébio","h":"Portugal"},{"n":"George Best","h":"Northern Ireland"},{"n":"Gianni Rivera","h":"Italy"},{"n":"Hristo Stoichkov","h":"Bulgaria"},{"n":"Jean-Pierre Papin","h":"France"},{"n":"Johan Cruyff","h":"Netherlands"},{"n":"Karim Benzema","h":"France"},{"n":"Karl-Heinz Rummenigge","h":"Germany"},{"n":"Kevin Keegan","h":"England"},{"n":"Luis Figo","h":"Portugal"},{"n":"Luis Suárez Miramontes","h":"Spain"},{"n":"Luka Modrić","h":"Croatia"},{"n":"Marco van Basten","h":"Netherlands"},{"n":"Matthias Sammer","h":"Germany"},{"n":"Michel Platini","h":"France"},{"n":"Raymond Kopa","h":"France"},{"n":"Ruud Gullit","h":"Netherlands"},{"n":"Allan Simonsen","h":"Denmark"},{"n":"Flórián Albert","h":"Hungary"},{"n":"George Weah","h":"Liberia"},{"n":"Igor Belanov","h":"Russia"},{"n":"Josef Masopust","h":"Czech Republic"},{"n":"Lev Yashin","h":"Russia"},{"n":"Michael Owen","h":"England"},{"n":"Oleg Blokhin","h":"Russia"},{"n":"Omar Sívori","h":"Argentina"},{"n":"Pavel Nedved","h":"Czech Republic"},{"n":"Roberto Baggio","h":"Italy"},{"n":"Stanley Matthews","h":"England"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -854,17 +1023,25 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MORE VERIFIED HUBS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/clubs/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">All 40 Club Hubs</span>
+                <a href="/awards/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">All Awards & Honours Hubs</span>
                     <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/awards/champions-league-winners/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Champions League Winners (521)</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/awards/world-cup-winners/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">FIFA World Cup Winners (206)</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/clubs/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">All 40 Club Hubs</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/nations/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-cyan">16 National Teams</span>
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
-                </a>
-                <a href="/leagues/europa-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">UEFA Europa League Hub</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/guides/football-trivia-mistakes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-purple">Trivia Mistakes & VAR Traps</span>
@@ -881,5 +1058,6 @@
     </footer>
     <script defer src="../../games/footy-i18n-shell.en.min.js?v=126"></script>
     <script type="module" src="../../games/footy-shell.min.js?v=126"></script>
+    <script defer src="../../games/entity-micro-trivia.js?v=126"></script>
 </body>
 </html>

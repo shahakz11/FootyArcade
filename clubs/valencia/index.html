@@ -320,6 +320,99 @@
               }
             }
           ]
+        },
+        {
+          "@type": "Quiz",
+          "@id": "https://playmaker.best/clubs/valencia/#quiz",
+          "name": "Quick Player-Naming Trivia Challenge: Valencia (Verified)",
+          "about": {
+            "@type": "SportsTeam",
+            "name": "Valencia"
+          },
+          "inLanguage": "en",
+          "numberOfQuestions": 5,
+          "isAccessibleForFree": true,
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "description": "Name 5 verified Valencia record signings or club legends — Gonçalo Guedes, Jasper Cillessen, Rodrigo, Álvaro Negredo, Enzo Pérez.",
+          "hasPart": [
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 1,
+              "name": "Name 5 verified Valencia record signings or club legends (#1)",
+              "text": "Name 5 verified Valencia record signings or club legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Gonçalo Guedes",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€40.0M · 2018"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 2,
+              "name": "Name 5 verified Valencia record signings or club legends (#2)",
+              "text": "Name 5 verified Valencia record signings or club legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Jasper Cillessen",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€35.0M · 2019"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 3,
+              "name": "Name 5 verified Valencia record signings or club legends (#3)",
+              "text": "Name 5 verified Valencia record signings or club legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Rodrigo",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€30.0M · 2015"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 4,
+              "name": "Name 5 verified Valencia record signings or club legends (#4)",
+              "text": "Name 5 verified Valencia record signings or club legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Álvaro Negredo",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€28.0M · 2015"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 5,
+              "name": "Name 5 verified Valencia record signings or club legends (#5)",
+              "text": "Name 5 verified Valencia record signings or club legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Enzo Pérez",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€25.0M · 2015"
+                }
+              }
+            }
+          ]
         }
       ]
     }
@@ -350,8 +443,8 @@
             <a href="/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">DAILY ARCADE</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -367,6 +460,74 @@
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">VALENCIA <span class="text-primary-container neon-text-glow">TRIVIA HUB</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Explore Valencia CF&#x27;s verified Transfermarkt signings, Passport FC stamps, classic La Liga &amp; Champions League lineups, and 15 archived Mestalla legends.</p>
+        </section>
+
+        <section id="fa-entity-micro-trivia" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border border-accent/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">INSTANT MICRO-TRIVIA · 31 VERIFIED PLAYERS</span>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background leading-tight">Name 5 verified Valencia record signings or club legends</h2>
+                </div>
+                <span data-mt-progress-label class="font-mono text-xs uppercase tracking-wider text-accent font-bold shrink-0">0 / 5 named</span>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <div data-mt-progress-fill class="h-full bg-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="relative flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <label for="fa-mt-input" class="sr-only">Name a verified player</label>
+                    <input id="fa-mt-input" data-mt-input type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fa-mt-list" placeholder="Type a player name (typos &amp; accents supported)..." class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-background placeholder:text-on-surface-variant text-sm focus:outline-none focus:border-accent" />
+                    <div id="fa-mt-list" data-mt-list role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-white/15 bg-surface-container shadow-xl max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-mt-submit class="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all cursor-pointer">Guess</button>
+                    <button type="button" data-mt-reveal class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/30 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Reveal answers</button>
+                    <button type="button" data-mt-reset class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Play again</button>
+                </div>
+            </div>
+
+            <div data-mt-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+            <div data-mt-slots class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#1</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#2</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#3</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#4</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#5</div>
+            </div>
+
+            <div data-mt-completion class="hidden rounded-xl p-4 border border-accent/35 bg-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div data-mt-completion-title class="font-headline text-2xl italic uppercase text-accent"></div>
+                    <p data-mt-completion-sub class="text-xs sm:text-sm text-on-surface-variant mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">La Liga Top Transfers</a>
+                    <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explore All 12 Daily Modes</a>
+                </div>
+            </div>
+
+            <noscript data-mt-crawlable="true">
+                <div class="rounded-xl border border-white/10 bg-surface-container/70 px-3.5 py-2.5">
+                    <p class="font-mono text-xs uppercase tracking-wider text-on-surface-variant mb-2">Browse 10 verified sample answers</p>
+                    <ul class="text-xs">
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Gonçalo Guedes</span><span class="font-mono text-[11px] text-on-surface-variant">€40.0M · 2018</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Jasper Cillessen</span><span class="font-mono text-[11px] text-on-surface-variant">€35.0M · 2019</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Rodrigo</span><span class="font-mono text-[11px] text-on-surface-variant">€30.0M · 2015</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Álvaro Negredo</span><span class="font-mono text-[11px] text-on-surface-variant">€28.0M · 2015</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Enzo Pérez</span><span class="font-mono text-[11px] text-on-surface-variant">€25.0M · 2015</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Joaquín</span><span class="font-mono text-[11px] text-on-surface-variant">€25.0M · 2006</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Ezequiel Garay</span><span class="font-mono text-[11px] text-on-surface-variant">€24.0M · 2016</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Aymen Abdennour</span><span class="font-mono text-[11px] text-on-surface-variant">€22.0M · 2015</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Geoffrey Kondogbia</span><span class="font-mono text-[11px] text-on-surface-variant">€22.0M · 2018</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Pablo Aimar</span><span class="font-mono text-[11px] text-on-surface-variant">€21.2M · 2001</span></li>
+                    </ul>
+                </div>
+            </noscript>
+
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"club","entitySlug":"valencia","entityName":"Valencia","prompt":"Name 5 verified Valencia record signings or club legends","targetCount":5,"totalPool":31,"ctaHref":"/leagues/la-liga/top-transfers/","ctaLabel":"La Liga Top Transfers","secondaryCtaHref":"/","secondaryCtaLabel":"Explore All 12 Daily Modes","answers":[{"n":"Gonçalo Guedes","h":"€40.0M · 2018"},{"n":"Jasper Cillessen","h":"€35.0M · 2019"},{"n":"Rodrigo","h":"€30.0M · 2015"},{"n":"Álvaro Negredo","h":"€28.0M · 2015"},{"n":"Enzo Pérez","h":"€25.0M · 2015"},{"n":"Joaquín","h":"€25.0M · 2006"},{"n":"Ezequiel Garay","h":"€24.0M · 2016"},{"n":"Aymen Abdennour","h":"€22.0M · 2015"},{"n":"Geoffrey Kondogbia","h":"€22.0M · 2018"},{"n":"Pablo Aimar","h":"€21.2M · 2001"},{"n":"David Villa","h":"World Cup · UCL"},{"n":"Didier Deschamps","h":"World Cup · UCL"},{"n":"Romário","h":"World Cup"},{"n":"David Silva","h":"World Cup"},{"n":"Nani","h":"UCL"},{"n":"Seydou Keita","h":"UCL"},{"n":"Fernando Morientes","h":"UCL"},{"n":"Patrick Kluivert","h":"UCL"},{"n":"Eliaquim Mangala","h":"France"},{"n":"Kévin Gameiro","h":"France"},{"n":"João Cancelo","h":"Portugal"},{"n":"Jeison Murillo","h":"Colombia"},{"n":"Dorlan Pabón","h":"Colombia"},{"n":"Víctor Aristizábal","h":"Colombia"},{"n":"Mohamed Sissoko","h":"Mali"},{"n":"Ibrahim Diallo","h":"Mali"},{"n":"Rabah Madjer","h":"Algeria"},{"n":"Sofiane Feghouli","h":"Algeria"},{"n":"Eduardo Vargas","h":"Chile"},{"n":"Fabián Orellana","h":"Chile"},{"n":"Mathew Ryan","h":"Australia"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -744,5 +905,6 @@
     </footer>
     <script defer src="../../games/footy-i18n-shell.en.min.js?v=126"></script>
     <script type="module" src="../../games/footy-shell.min.js?v=126"></script>
+    <script defer src="../../games/entity-micro-trivia.js?v=126"></script>
 </body>
 </html>

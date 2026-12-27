@@ -550,7 +550,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Report Bug / Privacy / Terms (EN / ES):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
         f"- **Leagues Index & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} Curated League x Mode Pages (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
         f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
-        f"- **Club & Nation Entity Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Curated Hubs, EN / ES):** {curated_entity_dir_urls}",
+        f"- **Club, Nation & Awards Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Curated Hubs, EN / ES):** {curated_entity_dir_urls}",
+        f"- **Honours & Awards Hubs (EN / ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
         f"- **Playable Modifier Hubs — Pass & Play, Online Challenge, Practice ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN / {len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
         f"- **Guides Index & Strategy Playbooks (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
         f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
@@ -1106,6 +1107,12 @@ LLMS_FULL_ENTITY_DIRECTORY_HUBS = [
         "/es/selecciones/",
         "Bilingual parent directory of all 16 national team hubs (8 World Cup champions + 8 World Cup 2026 contenders).",
     ),
+    (
+        "Football Awards & Honours Directory / Directorio de Premios y Honores",
+        "/awards/",
+        "/es/premios/",
+        "Bilingual parent directory of Playmaker's Wikidata-verified honours hubs: Ballon d'Or, UEFA Champions League Winners (521), and FIFA World Cup Winners (206).",
+    ),
 ]
 
 LLMS_FULL_PLAY_MODIFIER_HUBS = [
@@ -1476,7 +1483,19 @@ LLMS_FULL_ENTITY_HUBS = [
         "Ballon d'Or Winners Hub / Ganadores del Balón de Oro",
         "/awards/ballon-dor/",
         "/es/premios/balon-de-oro/",
-        "Verified 1956–2025 Ballon d'Or winners hub backed by 34 resolved legends in Playmaker's honours registry with nationality and career timelines.",
+        "Verified 1956–2025 Ballon d'Or winners hub backed by 47 resolved legends in Playmaker's honours registry with inline micro-trivia, nationality, and career timelines.",
+    ),
+    (
+        "UEFA Champions League Winners Hub / Ganadores de la Champions League",
+        "/awards/champions-league-winners/",
+        "/es/premios/ganadores-champions-league/",
+        "Verified UEFA Champions League winners hub backed by 521 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.",
+    ),
+    (
+        "FIFA World Cup Winners Hub / Campeones del Mundial",
+        "/awards/world-cup-winners/",
+        "/es/premios/ganadores-mundial/",
+        "Verified FIFA World Cup winners hub backed by 206 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.",
     ),
 ]
 
@@ -2826,7 +2845,10 @@ FOOTER_HUB_LINKS = {
         ("/clubs/", "All 40 Clubs"),
         ("/nations/", "All 16 Nations"),
         ("/leagues/europa-league/", "Europa League Trivia"),
+        ("/awards/", "Awards & Honours"),
         ("/awards/ballon-dor/", "Ballon d'Or Winners"),
+        ("/awards/champions-league-winners/", "Champions League Winners"),
+        ("/awards/world-cup-winners/", "World Cup Winners"),
         ("/play/pass-and-play/", "Pass & Play (2P)"),
         ("/play/online-challenge/", "Online Challenge"),
         ("/play/practice/", "Practice Packs"),
@@ -2880,7 +2902,10 @@ FOOTER_HUB_LINKS = {
         ("/es/clubes/", "Los 40 Clubes"),
         ("/es/selecciones/", "Las 16 Selecciones"),
         ("/es/ligas/europa-league/", "Europa League"),
+        ("/es/premios/", "Premios y Honores"),
         ("/es/premios/balon-de-oro/", "Balón de Oro"),
+        ("/es/premios/ganadores-champions-league/", "Ganadores Champions"),
+        ("/es/premios/ganadores-mundial/", "Campeones del Mundial"),
         ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
         ("/es/jugar/reto-online/", "Reto Online"),
         ("/es/jugar/practica/", "Práctica (95 Packs)"),

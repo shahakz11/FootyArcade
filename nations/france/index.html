@@ -331,6 +331,99 @@
               }
             }
           ]
+        },
+        {
+          "@type": "Quiz",
+          "@id": "https://playmaker.best/nations/france/#quiz",
+          "name": "Quick Player-Naming Trivia Challenge: France (Verified)",
+          "about": {
+            "@type": "SportsTeam",
+            "name": "France"
+          },
+          "inLanguage": "en",
+          "numberOfQuestions": 5,
+          "isAccessibleForFree": true,
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "description": "Name 5 verified France record transfers or World Cup legends — Kylian Mbappé, Ousmane Dembélé, Antoine Griezmann, Paul Pogba, Hugo Ekitiké.",
+          "hasPart": [
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 1,
+              "name": "Name 5 verified France record transfers or World Cup legends (#1)",
+              "text": "Name 5 verified France record transfers or World Cup legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Kylian Mbappé",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€180.0M · Paris Saint-Germain (2018)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 2,
+              "name": "Name 5 verified France record transfers or World Cup legends (#2)",
+              "text": "Name 5 verified France record transfers or World Cup legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Ousmane Dembélé",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€148.0M · Barcelona (2017)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 3,
+              "name": "Name 5 verified France record transfers or World Cup legends (#3)",
+              "text": "Name 5 verified France record transfers or World Cup legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Antoine Griezmann",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€120.0M · Barcelona (2019)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 4,
+              "name": "Name 5 verified France record transfers or World Cup legends (#4)",
+              "text": "Name 5 verified France record transfers or World Cup legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Paul Pogba",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€105.0M · Manchester United (2016)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 5,
+              "name": "Name 5 verified France record transfers or World Cup legends (#5)",
+              "text": "Name 5 verified France record transfers or World Cup legends",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Hugo Ekitiké",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€95.0M · Liverpool (2025)"
+                }
+              }
+            }
+          ]
         }
       ]
     }
@@ -361,8 +454,8 @@
             <a href="/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">DAILY ARCADE</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -378,6 +471,74 @@
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">FRANCE <span class="text-primary-container neon-text-glow">WORLD CUP HUB</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Two-time World Cup champions France: verified Transfermarkt transfer records, Les Bleus World Cup icons, and direct links to World Cup trivia modes.</p>
+        </section>
+
+        <section id="fa-entity-micro-trivia" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border border-accent/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">INSTANT MICRO-TRIVIA · 19 VERIFIED PLAYERS</span>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background leading-tight">Name 5 verified France record transfers or World Cup legends</h2>
+                </div>
+                <span data-mt-progress-label class="font-mono text-xs uppercase tracking-wider text-accent font-bold shrink-0">0 / 5 named</span>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <div data-mt-progress-fill class="h-full bg-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="relative flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <label for="fa-mt-input" class="sr-only">Name a verified player</label>
+                    <input id="fa-mt-input" data-mt-input type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fa-mt-list" placeholder="Type a player name (typos &amp; accents supported)..." class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-background placeholder:text-on-surface-variant text-sm focus:outline-none focus:border-accent" />
+                    <div id="fa-mt-list" data-mt-list role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-white/15 bg-surface-container shadow-xl max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-mt-submit class="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all cursor-pointer">Guess</button>
+                    <button type="button" data-mt-reveal class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/30 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Reveal answers</button>
+                    <button type="button" data-mt-reset class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Play again</button>
+                </div>
+            </div>
+
+            <div data-mt-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+            <div data-mt-slots class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#1</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#2</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#3</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#4</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#5</div>
+            </div>
+
+            <div data-mt-completion class="hidden rounded-xl p-4 border border-accent/35 bg-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div data-mt-completion-title class="font-headline text-2xl italic uppercase text-accent"></div>
+                    <p data-mt-completion-sub class="text-xs sm:text-sm text-on-surface-variant mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">World Cup Top Transfers</a>
+                    <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explore All 12 Daily Modes</a>
+                </div>
+            </div>
+
+            <noscript data-mt-crawlable="true">
+                <div class="rounded-xl border border-white/10 bg-surface-container/70 px-3.5 py-2.5">
+                    <p class="font-mono text-xs uppercase tracking-wider text-on-surface-variant mb-2">Browse 10 verified sample answers</p>
+                    <ul class="text-xs">
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Kylian Mbappé</span><span class="font-mono text-[11px] text-on-surface-variant">€180.0M · Paris Saint-Germain (2018)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Ousmane Dembélé</span><span class="font-mono text-[11px] text-on-surface-variant">€148.0M · Barcelona (2017)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Antoine Griezmann</span><span class="font-mono text-[11px] text-on-surface-variant">€120.0M · Barcelona (2019)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Paul Pogba</span><span class="font-mono text-[11px] text-on-surface-variant">€105.0M · Manchester United (2016)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Hugo Ekitiké</span><span class="font-mono text-[11px] text-on-surface-variant">€95.0M · Liverpool (2025)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Randal Kolo Muani</span><span class="font-mono text-[11px] text-on-surface-variant">€95.0M · Paris Saint-Germain (2023)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Wesley Fofana</span><span class="font-mono text-[11px] text-on-surface-variant">€80.4M · Chelsea (2022)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Aurélien Tchouaméni</span><span class="font-mono text-[11px] text-on-surface-variant">€80.0M · Real Madrid (2022)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Lucas Hernández</span><span class="font-mono text-[11px] text-on-surface-variant">€80.0M · Bayern Munich (2019)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Zinedine Zidane</span><span class="font-mono text-[11px] text-on-surface-variant">€77.5M · Real Madrid (2001)</span></li>
+                    </ul>
+                </div>
+            </noscript>
+
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"nation","entitySlug":"france","entityName":"France","prompt":"Name 5 verified France record transfers or World Cup legends","targetCount":5,"totalPool":19,"ctaHref":"/leagues/world-cup/top-transfers/","ctaLabel":"World Cup Top Transfers","secondaryCtaHref":"/","secondaryCtaLabel":"Explore All 12 Daily Modes","answers":[{"n":"Kylian Mbappé","h":"€180.0M · Paris Saint-Germain (2018)"},{"n":"Ousmane Dembélé","h":"€148.0M · Barcelona (2017)"},{"n":"Antoine Griezmann","h":"€120.0M · Barcelona (2019)"},{"n":"Paul Pogba","h":"€105.0M · Manchester United (2016)"},{"n":"Hugo Ekitiké","h":"€95.0M · Liverpool (2025)"},{"n":"Randal Kolo Muani","h":"€95.0M · Paris Saint-Germain (2023)"},{"n":"Wesley Fofana","h":"€80.4M · Chelsea (2022)"},{"n":"Aurélien Tchouaméni","h":"€80.0M · Real Madrid (2022)"},{"n":"Lucas Hernández","h":"€80.0M · Bayern Munich (2019)"},{"n":"Zinedine Zidane","h":"€77.5M · Real Madrid (2001)"},{"n":"Didier Deschamps","h":"World Cup · UCL"},{"n":"Marcel Desailly","h":"World Cup · UCL"},{"n":"Fabien Barthez","h":"World Cup · UCL"},{"n":"N'Golo Kanté","h":"World Cup · UCL"},{"n":"Thierry Henry","h":"World Cup · UCL"},{"n":"Bixente Lizarazu","h":"World Cup · UCL"},{"n":"Raphaël Varane","h":"World Cup · UCL"},{"n":"Jean-Pierre Papin","h":"UCL · Ballon d'Or"},{"n":"Karim Benzema","h":"UCL · Ballon d'Or"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -657,5 +818,6 @@
     </footer>
     <script defer src="../../games/footy-i18n-shell.en.min.js?v=126"></script>
     <script type="module" src="../../games/footy-shell.min.js?v=126"></script>
+    <script defer src="../../games/entity-micro-trivia.js?v=126"></script>
 </body>
 </html>

@@ -321,6 +321,99 @@
               }
             }
           ]
+        },
+        {
+          "@type": "Quiz",
+          "@id": "https://playmaker.best/pt/selecoes/portugal/#quiz",
+          "name": "Desafio Rápido de Trivia: Portugal (Transfermarkt + Wikidata)",
+          "about": {
+            "@type": "SportsTeam",
+            "name": "Portugal"
+          },
+          "inLanguage": "pt",
+          "numberOfQuestions": 5,
+          "isAccessibleForFree": true,
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "description": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal — João Félix, Cristiano Ronaldo, Rúben Dias, João Neves, Bruno Fernandes.",
+          "hasPart": [
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 1,
+              "name": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal (#1)",
+              "text": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "João Félix",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€127.2M · Atletico Madrid (2019)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 2,
+              "name": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal (#2)",
+              "text": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Cristiano Ronaldo",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€117.0M · Juventus (2018)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 3,
+              "name": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal (#3)",
+              "text": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Rúben Dias",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€71.6M · Manchester City (2020)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 4,
+              "name": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal (#4)",
+              "text": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "João Neves",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€65.9M · Paris Saint-Germain (2024)"
+                }
+              }
+            },
+            {
+              "@type": "Question",
+              "eduQuestionType": "Short answer",
+              "position": 5,
+              "name": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal (#5)",
+              "text": "Cite 5 estrelas ou lendas verificadas da Seleção de Portugal",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Bruno Fernandes",
+                "comment": {
+                  "@type": "Comment",
+                  "text": "€65.0M · Manchester United (2020)"
+                }
+              }
+            }
+          ]
         }
       ]
     }
@@ -353,8 +446,8 @@
             <a href="/pt/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIÁRIO</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="Trilha de navegação" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/pt/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -366,6 +459,74 @@
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">SELEÇÃO DE <span class="text-primary-container neon-text-glow">PORTUGAL</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Explore a Seleção de Portugal no Transfermarkt: maiores transferências em euros (€), lendas verificadas da Liga dos Campeões e modos diários de trivia em português.</p>
+        </section>
+
+        <section id="fa-entity-micro-trivia" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border border-accent/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">DESAFIO RÁPIDO · 19 JOGADORES VERIFICADOS</span>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background leading-tight">Cite 5 estrelas ou lendas verificadas da Seleção de Portugal</h2>
+                </div>
+                <span data-mt-progress-label class="font-mono text-xs uppercase tracking-wider text-accent font-bold shrink-0">0 / 5 acertados</span>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <div data-mt-progress-fill class="h-full bg-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="relative flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <label for="fa-mt-input" class="sr-only">Nomeie um jogador verificado</label>
+                    <input id="fa-mt-input" data-mt-input type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fa-mt-list" placeholder="Digite um jogador (ex.: acentos ou erros leves aceitos)..." class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-background placeholder:text-on-surface-variant text-sm focus:outline-none focus:border-accent" />
+                    <div id="fa-mt-list" data-mt-list role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-white/15 bg-surface-container shadow-xl max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-mt-submit class="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all cursor-pointer">Enviar</button>
+                    <button type="button" data-mt-reveal class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/30 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Revelar respostas</button>
+                    <button type="button" data-mt-reset class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Jogar novamente</button>
+                </div>
+            </div>
+
+            <div data-mt-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+            <div data-mt-slots class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#1</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#2</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#3</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#4</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#5</div>
+            </div>
+
+            <div data-mt-completion class="hidden rounded-xl p-4 border border-accent/35 bg-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div data-mt-completion-title class="font-headline text-2xl italic uppercase text-accent"></div>
+                    <p data-mt-completion-sub class="text-xs sm:text-sm text-on-surface-variant mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="/pt/games/top_transfers.html" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">Top Transferências Diário</a>
+                    <a href="/pt/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explorar Arcade Diário</a>
+                </div>
+            </div>
+
+            <noscript data-mt-crawlable="true">
+                <div class="rounded-xl border border-white/10 bg-surface-container/70 px-3.5 py-2.5">
+                    <p class="font-mono text-xs uppercase tracking-wider text-on-surface-variant mb-2">Ver amostra de 10 respostas verificadas</p>
+                    <ul class="text-xs">
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">João Félix</span><span class="font-mono text-[11px] text-on-surface-variant">€127.2M · Atletico Madrid (2019)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Cristiano Ronaldo</span><span class="font-mono text-[11px] text-on-surface-variant">€117.0M · Juventus (2018)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Rúben Dias</span><span class="font-mono text-[11px] text-on-surface-variant">€71.6M · Manchester City (2020)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">João Neves</span><span class="font-mono text-[11px] text-on-surface-variant">€65.9M · Paris Saint-Germain (2024)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Bruno Fernandes</span><span class="font-mono text-[11px] text-on-surface-variant">€65.0M · Manchester United (2020)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Gonçalo Ramos</span><span class="font-mono text-[11px] text-on-surface-variant">€65.0M · Paris Saint-Germain (2024)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">João Cancelo</span><span class="font-mono text-[11px] text-on-surface-variant">€65.0M · Manchester City (2019)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Matheus Nunes</span><span class="font-mono text-[11px] text-on-surface-variant">€62.0M · Manchester City (2023)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Otávio</span><span class="font-mono text-[11px] text-on-surface-variant">€60.0M · Al-Nassr (2023)</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Pedro Neto</span><span class="font-mono text-[11px] text-on-surface-variant">€60.0M · Chelsea (2024)</span></li>
+                    </ul>
+                </div>
+            </noscript>
+
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"pt","entityType":"nation","entitySlug":"portugal","entityName":"Portugal","prompt":"Cite 5 estrelas ou lendas verificadas da Seleção de Portugal","targetCount":5,"totalPool":19,"ctaHref":"/pt/games/top_transfers.html","ctaLabel":"Top Transferências Diário","secondaryCtaHref":"/pt/","secondaryCtaLabel":"Explorar Arcade Diário","answers":[{"n":"João Félix","h":"€127.2M · Atletico Madrid (2019)"},{"n":"Cristiano Ronaldo","h":"€117.0M · Juventus (2018)"},{"n":"Rúben Dias","h":"€71.6M · Manchester City (2020)"},{"n":"João Neves","h":"€65.9M · Paris Saint-Germain (2024)"},{"n":"Bruno Fernandes","h":"€65.0M · Manchester United (2020)"},{"n":"Gonçalo Ramos","h":"€65.0M · Paris Saint-Germain (2024)"},{"n":"João Cancelo","h":"€65.0M · Manchester City (2019)"},{"n":"Matheus Nunes","h":"€62.0M · Manchester City (2023)"},{"n":"Otávio","h":"€60.0M · Al-Nassr (2023)"},{"n":"Pedro Neto","h":"€60.0M · Chelsea (2024)"},{"n":"Eusébio","h":"UCL · Bola de Ouro"},{"n":"Luis Figo","h":"UCL · Bola de Ouro"},{"n":"Nani","h":"UCL"},{"n":"Maniche","h":"UCL"},{"n":"Ricardo Quaresma","h":"UCL"},{"n":"Costinha","h":"UCL"},{"n":"Ricardo Carvalho","h":"UCL"},{"n":"Deco","h":"UCL"},{"n":"Paulo Ferreira","h":"UCL"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -667,5 +828,6 @@
     </footer>
     <script defer src="../../../games/footy-i18n-shell.pt.min.js?v=126"></script>
     <script type="module" src="../../../games/footy-shell.min.js?v=126"></script>
+    <script defer src="../../../games/entity-micro-trivia.js?v=126"></script>
 </body>
 </html>

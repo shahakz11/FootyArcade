@@ -85,11 +85,13 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     # 2 Bilingual League Directory Indexes (EN + ES)
     "leagues/index.html",
     "es/ligas/index.html",
-    # 4 Bilingual Entity Directory Indexes (EN + ES)
+    # 6 Bilingual Entity Directory Indexes (EN + ES)
     "clubs/index.html",
     "es/clubes/index.html",
     "nations/index.html",
     "es/selecciones/index.html",
+    "awards/index.html",
+    "es/premios/index.html",
     # 6 Bilingual Playable Modifier Hubs (3 EN + 3 ES)
     "play/pass-and-play/index.html",
     "play/online-challenge/index.html",
@@ -129,9 +131,13 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "pt/clubes/benfica/index.html",
     "pt/clubes/porto/index.html",
     "pt/clubes/sporting-cp/index.html",
-    # 2 Award Hubs (EN + ES)
+    # 6 Award & Honours Hubs (3 EN + 3 ES)
     "awards/ballon-dor/index.html",
     "es/premios/balon-de-oro/index.html",
+    "awards/champions-league-winners/index.html",
+    "es/premios/ganadores-champions-league/index.html",
+    "awards/world-cup-winners/index.html",
+    "es/premios/ganadores-mundial/index.html",
     # 166 Curated Playable League x Mode Pages (83 EN + 83 ES)
     *(f"{en_path.strip('/')}/index.html" for _, en_path, _ in CURATED_LEAGUE_MODE_ROUTES),
     *(f"{es_path.strip('/')}/index.html" for _, _, es_path in CURATED_LEAGUE_MODE_ROUTES),
