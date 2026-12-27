@@ -1974,7 +1974,7 @@ function _renderCreateView(
               _ocT(
                 'oc_rematch_coalesced_same_puzzle',
                 'A friend already started Round 2 — joined their leaderboard!',
-                'Un amigo inició la Ronda 2 — ¡te uniste a su clasificación!'
+                'Ronda 2 ya iniciada — ¡te uniste a su tabla!'
               )
             );
             renderOpenChallengeBanner(res.challenge);
@@ -1995,7 +1995,7 @@ function _renderCreateView(
               _ocT(
                 'oc_rematch_coalesced_other_puzzle',
                 'A friend started Round 2 on another puzzle — opening it!',
-                'Un amigo inició la Ronda 2 en otro reto — ¡abriéndolo!'
+                'Ronda 2 en otro reto — ¡abriéndolo!'
               )
             );
             if (typeof onNavigate === 'function') {
@@ -2731,12 +2731,12 @@ function _renderDashboardView(card, challenge, opts = {}) {
             ? _ocT(
                 'oc_next_round_not_found',
                 'Next round challenge is no longer available.',
-                'El reto de la siguiente ronda ya no está disponible.'
+                'La siguiente ronda ya no está disponible.'
               )
             : _ocT(
                 'oc_next_round_network_error',
                 "Couldn't load the next round. Check your connection and try again.",
-                'No se pudo cargar la siguiente ronda. Comprueba tu conexión e inténtalo de nuevo.'
+                'Error al cargar. Comprueba tu conexión.'
               );
         toast(errMsg, 'error');
         return;
