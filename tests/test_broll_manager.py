@@ -452,6 +452,107 @@ class TestBrollFullCycleEvenUsage(unittest.TestCase):
                 self.assertEqual(cycle2[4], "clip_totti.mp4")
                 self.assertNotEqual(cycle2[0], cycle1[-1])
 
+    def test_real_hd_cycle_decoupled_from_procedural_with_zero_synthetic_streaks_over_30_picks(
+        self,
+    ):
+        """
+        Acceptance test: 11 real HD clips + 9 procedural clips over 30 consecutive picks
+        never selects more than 1 procedural clip in a row, respects max_procedural_quota
+        across cycle boundaries, and resets the real HD cycle independently of unused
+        procedural clips.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            priv_dir = os.path.join(tmpdir, "private")
+            real_names = [f"clip_hd_match_{i}.mp4" for i in range(8)] + [
+                f"clip_wikimedia_player_{i}.mp4" for i in range(3)
+            ]
+            proc_names = [f"clip_procedural_preset_{i}.mp4" for i in range(9)]
+            specs = {name: (720, 1280) for name in real_names + proc_names}
+            _create_clips(broll_dir, specs)
+
+            p1, p2, p3, p4 = self._patch_env(broll_dir, priv_dir)
+            with p1, p2, p3, p4:
+                picks = [
+                    os.path.basename(broll_manager.select_broll_clip(game_id=f"slot_{i}"))
+                    for i in range(30)
+                ]
+
+                proc_flags = [broll_manager.is_procedural_broll(name) for name in picks]
+                # Zero consecutive procedural streaks
+                for idx in range(1, len(proc_flags)):
+                    self.assertFalse(
+                        proc_flags[idx] and proc_flags[idx - 1],
+                        f"Consecutive procedural clips at step {idx}: {picks}",
+                    )
+
+                # Quota respected across all 30 picks (spanning multiple real cycles)
+                proc_count = sum(1 for flag in proc_flags if flag)
+                self.assertLessEqual(
+                    proc_count / len(picks),
+                    broll_manager.DEFAULT_PROCEDURAL_SOURCE_QUOTA,
+                    f"Procedural share {proc_count}/{len(picks)} exceeded quota "
+                    f"{broll_manager.DEFAULT_PROCEDURAL_SOURCE_QUOTA}: {picks}",
+                )
+
+                # Real HD clips cycled independently across cycle boundaries
+                real_picks = [name for name in picks if not broll_manager.is_procedural_broll(name)]
+                self.assertGreaterEqual(len(real_picks), 22)
+                self.assertEqual(
+                    set(real_picks[:11]),
+                    set(real_names),
+                    f"First 11 real picks should cover all 11 real HD clips: {real_picks[:11]}",
+                )
+                self.assertEqual(
+                    set(real_picks[11:22]),
+                    set(real_names),
+                    f"Next 11 real picks should complete real Cycle 2: {real_picks[11:22]}",
+                )
+
+                history = broll_manager.load_broll_history()
+                self.assertGreaterEqual(history["_cycle"]["cycle_number"], 2)
+
+    def test_broll_pool_health_separates_real_and_procedural_counts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            real_specs = {f"clip_hd_match_{i}.mp4": (720, 1280) for i in range(11)}
+            proc_specs = {f"clip_procedural_preset_{i}.mp4": (720, 1280) for i in range(9)}
+            _create_clips(broll_dir, {**real_specs, **proc_specs})
+
+            with patch.dict(sys.modules, {"cv2": None}):
+                health = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+
+            self.assertFalse(health["healthy"])
+            self.assertEqual(health["total_valid"], 20)
+            self.assertEqual(health["preferred_hd_count"], 20)
+            self.assertEqual(health["real_total_count"], 11)
+            self.assertEqual(health["procedural_total_count"], 9)
+            self.assertEqual(health["real_preferred_hd_count"], 11)
+            self.assertEqual(health["procedural_preferred_hd_count"], 9)
+            self.assertEqual(health["by_source"]["procedural"], 9)
+
+            # Adding 9 more real HD clips brings real preferred HD to 20 -> healthy
+            extra_real = {f"clip_wikimedia_extra_{i}.mp4": (720, 1280) for i in range(9)}
+            _create_clips(broll_dir, extra_real)
+            with patch.dict(sys.modules, {"cv2": None}):
+                healthy_after = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+
+            self.assertTrue(healthy_after["healthy"])
+            self.assertEqual(healthy_after["real_preferred_hd_count"], 20)
+            self.assertEqual(healthy_after["procedural_preferred_hd_count"], 9)
+
+    def test_real_repo_broll_pool_excludes_quarantined_clip_totti_and_is_healthy(self):
+        with patch.dict(sys.modules, {"cv2": None}):
+            clips = broll_manager.get_all_available_broll()
+            basenames = {os.path.basename(c) for c in clips}
+            health = broll_manager.get_broll_pool_health()
+
+        self.assertNotIn("clip_totti.mp4", basenames)
+        self.assertTrue(health["healthy"], f"Expected healthy real B-roll pool, got: {health}")
+        self.assertGreaterEqual(
+            health["real_preferred_hd_count"], broll_manager.MIN_HEALTHY_HD_BROLL_POOL
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

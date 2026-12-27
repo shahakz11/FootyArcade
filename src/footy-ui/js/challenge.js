@@ -16,6 +16,7 @@ import {
   isPendingLeagueLoad,
 } from './core.js';
 import { ICON_DOWNLOAD, ICON_WARNING, ICON_ROTATE_RIGHT, ICON_LEADERBOARD } from './lazy-utils.js';
+import { fetchGasJson } from './gas-client.js';
 
 const _CH_ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
 const _CH_ICON_LINK =
@@ -698,10 +699,45 @@ function _readJoinedOpenChallenge(challengeId) {
   }
 }
 
+function _pruneJoinedOpenChallenges(keepKey, maxEntries = 25) {
+  try {
+    const keys = [];
+    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (typeof k === 'string' && k.startsWith(OPEN_CHALLENGE_JOINED_PREFIX)) keys.push(k);
+      }
+    } else {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith(OPEN_CHALLENGE_JOINED_PREFIX)) keys.push(k);
+      }
+    }
+    if (keys.length <= maxEntries) return;
+    const evictable = [];
+    for (const k of keys) {
+      if (k === keepKey) continue;
+      let parsed = null;
+      try {
+        const raw = localStorage.getItem(k);
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch (_) {}
+      if (parsed && parsed.syncStatus === 'pending_sync') continue;
+      evictable.push({ key: k, ts: String(parsed?.joinedAt || '') });
+    }
+    evictable.sort((a, b) => a.ts.localeCompare(b.ts));
+    const excess = keys.length - maxEntries;
+    for (let i = 0; i < excess && i < evictable.length; i++) {
+      localStorage.removeItem(evictable[i].key);
+    }
+  } catch (_) {}
+}
+
 function _writeJoinedOpenChallenge(challengeId, data) {
   if (!challengeId || !data) return;
   try {
-    localStorage.setItem(OPEN_CHALLENGE_JOINED_PREFIX + challengeId, JSON.stringify(data));
+    const key = OPEN_CHALLENGE_JOINED_PREFIX + challengeId;
+    localStorage.setItem(key, JSON.stringify(data));
+    _pruneJoinedOpenChallenges(key, 25);
   } catch (_) {}
 }
 
@@ -935,21 +971,17 @@ function _ocCopyAndShare(challenge, shareUrl, shareSurface) {
 async function _ocPost(body) {
   const apiUrl = _getOpenChallengeApiUrl();
   if (typeof fetch !== 'function' || !apiUrl || apiUrl.includes('XXXX')) return null;
-  try {
-    const res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(body),
-    });
-    if (!res?.ok && res?.status !== 429) return null;
-    const data = await res.json();
-    if (res.status === 429 && data && typeof data === 'object' && !data.status) {
-      return Object.assign({ status: 'rate_limited' }, data);
-    }
-    return data;
-  } catch (_) {
-    return null;
+  const res = await fetchGasJson(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body),
+    timeoutMs: 12000,
+  });
+  if (res.ok) return res.data;
+  if (res.status === 429 && res.data && typeof res.data === 'object') {
+    return res.data.status ? res.data : Object.assign({ status: 'rate_limited' }, res.data);
   }
+  return null;
 }
 
 export async function createOpenChallenge(opts = {}) {
@@ -1126,35 +1158,41 @@ export async function fetchOpenChallenge(challengeId) {
 
   const apiUrl = _getOpenChallengeApiUrl();
   if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-    try {
-      const sep = apiUrl.includes('?') ? '&' : '?';
-      const participantId = getOpenChallengeParticipantId();
-      const pidParam = participantId ? `&participantId=${encodeURIComponent(participantId)}` : '';
-      const res = await fetch(
-        `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`
-      );
-      if (res?.ok || res?.status === 429) {
-        const data = await res.json();
-        if (res.ok && data?.status === 'success' && data.challenge?.id) {
-          _writeOpenChallengeCache(data.challenge);
-          if (runtimeState.activeOpenChallenge?.id === id) {
-            runtimeState.activeOpenChallenge = data.challenge;
-          }
-          return { status: 'success', challenge: data.challenge };
+    const sep = apiUrl.includes('?') ? '&' : '?';
+    const participantId = getOpenChallengeParticipantId();
+    const pidParam = participantId ? `&participantId=${encodeURIComponent(participantId)}` : '';
+    const res = await fetchGasJson(
+      `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`,
+      { method: 'GET', timeoutMs: 10000 }
+    );
+    const data = res.data;
+    if (res.ok && data) {
+      if (data.status === 'success' && data.challenge?.id) {
+        _writeOpenChallengeCache(data.challenge);
+        if (runtimeState.activeOpenChallenge?.id === id) {
+          runtimeState.activeOpenChallenge = data.challenge;
         }
-        if (data?.status === 'rate_limited' || res.status === 429) {
-          const retryAfterSec = _ocNormalizeRetryAfterSec(data?.retryAfterSec) || 60;
-          return {
-            status: 'rate_limited',
-            retryAfterSec,
-            message: _ocRateLimitMsg(retryAfterSec, 'load'),
-          };
-        }
-        if (res.ok && data?.status === 'not_found') {
-          return { status: 'not_found', message: data.message || 'Challenge not found' };
-        }
+        return { status: 'success', challenge: data.challenge };
       }
-    } catch (_) {}
+      if (data.status === 'rate_limited') {
+        const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+        return {
+          status: 'rate_limited',
+          retryAfterSec,
+          message: _ocRateLimitMsg(retryAfterSec, 'load'),
+        };
+      }
+      if (data.status === 'not_found') {
+        return { status: 'not_found', message: data.message || 'Challenge not found' };
+      }
+    } else if (res.status === 429 && data && typeof data === 'object') {
+      const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+      return {
+        status: 'rate_limited',
+        retryAfterSec,
+        message: _ocRateLimitMsg(retryAfterSec, 'load'),
+      };
+    }
   }
 
   const cached = _readOpenChallengeCache()[id];
@@ -1264,6 +1302,9 @@ function _classifyOcSubmitFailure(data) {
   }
   if (data.status === 'not_found') {
     return { terminal: true, errorCode: 'not_found' };
+  }
+  if (data.code === 'lock_timeout' || data.code === 'timeout' || data.retryable === true) {
+    return { terminal: false, errorCode: 'transient' };
   }
   const msg = String(data.message || '');
   if (/participant limit/i.test(msg)) {

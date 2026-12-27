@@ -16,7 +16,6 @@ exclude: |
     games/catalog/|
     games/chunks/|
     data/|
-    supabase/|
     games/footy-ui\.css$|
     games/footy-ui-deferred\.css$|
     .*\.min\.(js|css)$|

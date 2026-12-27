@@ -1386,6 +1386,13 @@ def evaluate_cls_budget(
     return failures
 
 
+def _flush_layout_after_resize(page: Page) -> None:
+    """Wait two animation frames so Chromium flushes @media style recalculations after resize."""
+    page.evaluate(
+        "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+    )
+
+
 def _capture_route_screenshots(
     page: Page,
     route: str,
@@ -1400,10 +1407,12 @@ def _capture_route_screenshots(
 
     mobile_path = mobile_dir / f"{slug}.png"
     page.set_viewport_size(MOBILE_VIEWPORT)
+    _flush_layout_after_resize(page)
     page.screenshot(path=str(mobile_path), full_page=False)
 
     desktop_path = desktop_dir / f"{slug}.png"
     page.set_viewport_size(DESKTOP_VIEWPORT)
+    _flush_layout_after_resize(page)
     page.screenshot(path=str(desktop_path), full_page=False)
 
     return {
@@ -1580,12 +1589,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 _MEASURE_EDITORIAL_JS, "default"
                             )
 
-                        if cls.artifact_dir is not None:
-                            screenshot_manifest[route] = _capture_route_screenshots(
-                                page, route, cls.artifact_dir
-                            )
-
                         page.set_viewport_size(NARROW_VIEWPORT)
+                        _flush_layout_after_resize(page)
                         narrow_metrics = page.evaluate(
                             _MEASURE_MOBILE_JS,
                             {
@@ -1594,6 +1599,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "minTouchPx": min_touch_px,
                             },
                         )
+
+                        if cls.artifact_dir is not None:
+                            screenshot_manifest[route] = _capture_route_screenshots(
+                                page, route, cls.artifact_dir
+                            )
+
                         guard.assert_no_errors(route)
 
                         routes_data[route] = {

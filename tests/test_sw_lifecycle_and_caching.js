@@ -1116,8 +1116,8 @@ async function runTests() {
       );
       assert.strictEqual(
         enPack.length,
-        53,
-        `${relPath}: EN daily pack must contain 53 URLs, got ${enPack.length}`
+        54,
+        `${relPath}: EN daily pack must contain 54 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1131,13 +1131,13 @@ async function runTests() {
       );
       assert.strictEqual(
         esPack.length,
-        53,
-        `${relPath}: ES daily pack must contain 53 URLs, got ${esPack.length}`
+        54,
+        `${relPath}: ES daily pack must contain 54 URLs, got ${esPack.length}`
       );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 53 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 54 localized URLs'
     );
   }
 

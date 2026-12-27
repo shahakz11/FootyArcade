@@ -2797,18 +2797,20 @@ function runTests() {
       0,
       'ingestVerifiedProspects must use setValues, not appendRow'
     );
+    const enDataWrites = enSheet._setValuesCalls.filter((c) => c.startRow > 1);
+    const esDataWrites = esSheet._setValuesCalls.filter((c) => c.startRow > 1);
     assert.strictEqual(
-      enSheet._setValuesCalls.length,
+      enDataWrites.length,
       1,
-      'EN tab should receive one batched setValues call'
+      'EN tab should receive one batched data setValues call'
     );
     assert.strictEqual(
-      esSheet._setValuesCalls.length,
+      esDataWrites.length,
       1,
-      'ES tab should receive one batched setValues call'
+      'ES tab should receive one batched data setValues call'
     );
-    assert.strictEqual(enSheet._setValuesCalls[0].values.length, 3);
-    assert.strictEqual(esSheet._setValuesCalls[0].values.length, 1);
+    assert.strictEqual(enDataWrites[0].values.length, 3);
+    assert.strictEqual(esDataWrites[0].values.length, 1);
     assert.strictEqual(
       enSheet._setDataValidationCalls.length,
       1,
@@ -2892,10 +2894,12 @@ function runTests() {
       assert.strictEqual(batchSummary.insertedReady, 100);
       assert.strictEqual(batchSummary.truncatedCount, 5);
       assert.strictEqual(batchSummary.truncated, true);
-      assert.strictEqual(enBatchSheet._setValuesCalls.length, 1);
-      assert.strictEqual(esBatchSheet._setValuesCalls.length, 1);
-      assert.strictEqual(enBatchSheet._setValuesCalls[0].values.length, 50);
-      assert.strictEqual(esBatchSheet._setValuesCalls[0].values.length, 50);
+      const enBatchDataWrites = enBatchSheet._setValuesCalls.filter((c) => c.startRow > 1);
+      const esBatchDataWrites = esBatchSheet._setValuesCalls.filter((c) => c.startRow > 1);
+      assert.strictEqual(enBatchDataWrites.length, 1);
+      assert.strictEqual(esBatchDataWrites.length, 1);
+      assert.strictEqual(enBatchDataWrites[0].values.length, 50);
+      assert.strictEqual(esBatchDataWrites[0].values.length, 50);
       assert.strictEqual(enBatchSheet._setDataValidationCalls.length, 1);
       assert.strictEqual(enBatchSheet._setDataValidationCalls[0].numRows, 50);
       assert.strictEqual(esBatchSheet._setDataValidationCalls.length, 1);

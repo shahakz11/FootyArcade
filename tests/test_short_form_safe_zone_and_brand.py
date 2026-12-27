@@ -184,6 +184,34 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         for family in ("Barlow Condensed", "Plus Jakarta Sans"):
             self.assertIn(family, html)
 
+        header_block_match = re.search(r"\.broadcast-header\s*\{([^}]*)\}", html, flags=re.DOTALL)
+        self.assertIsNotNone(
+            header_block_match, "Expected .broadcast-header rule in tight_header_stadium.html"
+        )
+        header_css = header_block_match.group(1)
+        header_top_match = re.search(r"top:\s*(\d+)px", header_css)
+        header_left_match = re.search(r"left:\s*(\d+)px", header_css)
+        header_width_match = re.search(r"width:\s*(\d+)px", header_css)
+        self.assertIsNotNone(header_top_match, "Expected top offset in .broadcast-header")
+        self.assertIsNotNone(header_left_match, "Expected left offset in .broadcast-header")
+        self.assertIsNotNone(header_width_match, "Expected width in .broadcast-header")
+
+        header_top = int(header_top_match.group(1))
+        header_left = int(header_left_match.group(1))
+        header_width = int(header_width_match.group(1))
+        self.assertGreaterEqual(header_top, SAFE_TOP)
+        self.assertGreaterEqual(header_left, SAFE_LEFT)
+        self.assertEqual(header_width, SAFE_RIGHT - SAFE_LEFT)
+        self.assertLessEqual(header_left + header_width, SAFE_RIGHT)
+        self.assertTrue(
+            is_rect_in_safe_zone(
+                header_left,
+                header_top,
+                header_left + header_width,
+                header_top + 220,
+            )
+        )
+
         footer_block_match = re.search(r"\.broadcast-footer\s*\{([^}]*)\}", html, flags=re.DOTALL)
         self.assertIsNotNone(
             footer_block_match, "Expected .broadcast-footer rule in tight_header_stadium.html"
