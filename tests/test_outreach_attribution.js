@@ -801,7 +801,7 @@ function loadAnalyticsGas(
         'partner_outreach_en',
         'hero_cta',
       ],
-      ['2026-12-22T10:10:00.000Z', 'page_view', 'instagram', 'social', 'daily_short', 'bio'],
+      ['2026-12-22T10:10:00.000Z', 'page_view', 'google', 'organic', 'daily_short', 'bio'],
     ],
   };
 

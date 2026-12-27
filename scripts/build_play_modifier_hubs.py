@@ -24,12 +24,7 @@ from scripts.build_geo_surfaces import (
 )
 from scripts.jsonld_graph import (
     SITE_URL,
-    build_breadcrumb_node,
-    build_collection_page_node,
-    build_faq_node,
-    build_item_list_node,
-    build_organization_node,
-    build_website_node,
+    build_collection_page_graph,
     resolve_date_modified,
 )
 
@@ -706,57 +701,24 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         for href, lbl, col in cross_links
     )
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    (name, canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=title.replace(" | Playmaker", ""),
-                items=[(item[0], f"{SITE_URL}{item[2]}") for item in launcher_items],
-                node_id=itemlist_id,
-            ),
-            build_faq_node(faqs),
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=title.replace(" | Playmaker", ""),
+        itemlist_items=[(item[0], f"{SITE_URL}{item[2]}") for item in launcher_items],
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_url),
+            (name, canonical_url),
         ],
-    }
-
-    head_html = hubs_mod.render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
+        faqs=faqs,
+        games=games,
+        breadcrumb_first=True,
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-3">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -804,10 +766,21 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 {cross_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return hubs_mod.render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+        main_class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-12 space-y-12",
+    )
 
 
 def generate_all_play_modifier_hubs(hubs_mod, root_dir, games, date_modified=None):
