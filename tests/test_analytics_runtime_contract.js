@@ -1181,6 +1181,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Parent Challenge ID',
     'Retry After Sec',
     'Retry Count',
+    'CTA Slot',
+    'Pick Rank',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
@@ -8623,7 +8625,9 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Is Live Rarity'));
     assert.ok(fullHeaders.includes('Parent Challenge ID'));
     assert.ok(fullHeaders.includes('Retry After Sec'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Retry Count');
+    assert.ok(fullHeaders.includes('Retry Count'));
+    assert.ok(fullHeaders.includes('CTA Slot'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Pick Rank');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8673,6 +8677,8 @@ async function runSupportFormTests() {
         'Parent Challenge ID',
         'Retry After Sec',
         'Retry Count',
+        'CTA Slot',
+        'Pick Rank',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );

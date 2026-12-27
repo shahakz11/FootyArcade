@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "117"
+ASSET_VERSION = "119"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -261,7 +261,7 @@ def compact_compiled_game_html(html_text):
             out.append(part)
         else:
             cleaned = re.sub(
-                r"<!--(?!\s*(?:GEO:|Micro-interaction Script)).*?-->",
+                r"<!--(?!\s*GEO:).*?-->",
                 "",
                 part,
                 flags=re.DOTALL,
