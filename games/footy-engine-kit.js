@@ -1077,6 +1077,7 @@
     onGuessResult: (p) => pnp('onGuessResult', p) ?? null,
     onReveal: (p) => pnp('onReveal', p) ?? null,
     onTurnAdvance: () => pnp('onTurnAdvance') ?? null,
+    startTurnTimer: () => pnp('startTurnTimer'),
     onMatchEnd: (i) => pnp('onMatchEnd', i) ?? null,
     applySlotOwnerClass: (el, owner) => pnp('applySlotOwnerClass', el, owner),
     getLeagueScope,

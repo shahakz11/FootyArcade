@@ -266,7 +266,8 @@
     const file = `${game.id}.html`;
     const pageBase = isEs() ? `${rootBase}es/games/${file}` : `${gamesBase}${file}`;
     const params = ['mode=pass-and-play'];
-    if (packSlug) params.push(`league=${encodeURIComponent(packSlug)}`);
+    const safePackSlug = sanitizePackForGame(packSlug, gameId);
+    if (safePackSlug) params.push(`league=${encodeURIComponent(safePackSlug)}`);
     return `${pageBase}?${params.join('&')}`;
   }
 
@@ -1388,6 +1389,33 @@
         font-size: 0.72rem;
         font-weight: 600;
         color: var(--fa-pnp-text-secondary);
+      }
+      .fa-pnp-result-answer {
+        margin-top: 0.35rem;
+        padding: 0.45rem 0.75rem;
+        border-radius: 0.75rem;
+        background: var(--fa-pnp-control-bg);
+        border: 1px solid var(--fa-pnp-border);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.125rem;
+      }
+      .fa-pnp-result-answer-label {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--fa-pnp-text-muted);
+      }
+      .fa-pnp-result-answer-value {
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 1.05rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--fa-pnp-text-strong);
       }
       .fa-pnp-dialog.is-pnp-win {
         border-top: 3px solid #059669;
@@ -2870,6 +2898,17 @@
     });
   }
 
+  function isPackCompatibleWithGame(packSlug, gameId) {
+    const slug = String(packSlug || '').trim();
+    if (!slug || !gameId) return true;
+    return getAvailableLeaguePacks(gameId).some((p) => p.slug === slug);
+  }
+
+  function sanitizePackForGame(packSlug, gameId) {
+    const slug = String(packSlug || '').trim();
+    return slug && isPackCompatibleWithGame(slug, gameId) ? slug : '';
+  }
+
   function buildPackOptionsHtml(selectedSlug, gameId) {
     return getAvailableLeaguePacks(gameId)
       .map(
@@ -3205,13 +3244,13 @@
     return { index: p.index, name: p.name, accent: PLAYER_STYLES[p.index].accent };
   }
 
-  function finishTurn(boardExhausted, owner) {
+  function finishTurn(boardExhausted, owner, opts) {
     const bothOut = matchState.players.every((p) => p.lives <= 0);
     if (boardExhausted || bothOut) {
       onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
       return { ended: true, owner, activePlayer: getActivePlayer() };
     }
-    onTurnAdvance();
+    onTurnAdvance(opts);
     return { ended: false, owner, activePlayer: getActivePlayer() };
   }
 
@@ -3240,7 +3279,9 @@
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
-    return finishTurn(info.boardExhausted, owner);
+    return finishTurn(info.boardExhausted, owner, {
+      deferTurnTimer: Boolean(info.deferTurnTimer),
+    });
   }
 
   function onReveal(payload) {
@@ -3253,10 +3294,12 @@
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
-    return finishTurn(info.boardExhausted, owner);
+    return finishTurn(info.boardExhausted, owner, {
+      deferTurnTimer: Boolean(info.deferTurnTimer),
+    });
   }
 
-  function onTurnAdvance() {
+  function onTurnAdvance(opts) {
     clearTurnTimer(false);
     if (!isActive() || matchState.ended) return null;
     const otherIdx = matchState.activeIndex === 0 ? 1 : 0;
@@ -3268,7 +3311,9 @@
     }
     matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
     renderHud();
-    startTurnTimer();
+    if (!opts?.deferTurnTimer) {
+      startTurnTimer();
+    }
     const active = getActivePlayer();
     if (active && global.FootyUI?.announce) {
       global.FootyUI.announce(t('turnAnnounce', { name: active.name }));
@@ -3459,8 +3504,9 @@
     };
     const seriesText = t(series.draws > 0 ? 'seriesModalDraws' : 'seriesModal', seriesVars);
 
-    const currentPackSlug = matchState.packSlug || '';
-    const resultPackOptionsHtml = buildPackOptionsHtml(currentPackSlug);
+    const activeGameId = matchState.gameId || activeAdapter?.gameId || '';
+    const currentPackSlug = sanitizePackForGame(matchState.packSlug || '', activeGameId);
+    const resultPackOptionsHtml = buildPackOptionsHtml(currentPackSlug, activeGameId);
 
     const otherGames = SUPPORTED_GAMES.filter((g) => g.id !== matchState.gameId);
     const gameOptionsHtml = (otherGames.length ? otherGames : SUPPORTED_GAMES)
@@ -3490,6 +3536,26 @@
       ? `<div class="fa-pnp-trophy-crest" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg></div>`
       : '';
 
+    const revealedRaw =
+      typeof activeAdapter?.getRevealedAnswer === 'function'
+        ? activeAdapter.getRevealedAnswer()
+        : null;
+    const revealedLabel =
+      revealedRaw && typeof revealedRaw === 'object' ? String(revealedRaw.label || '').trim() : '';
+    const revealedValue =
+      typeof revealedRaw === 'string'
+        ? revealedRaw.trim()
+        : revealedRaw && typeof revealedRaw === 'object'
+          ? String(revealedRaw.value || '').trim()
+          : '';
+    const revealedAnswerHtml = revealedValue
+      ? `<div id="fa-pnp-result-answer" class="fa-pnp-result-answer" role="status">${
+          revealedLabel
+            ? `<span class="fa-pnp-result-answer-label">${escapeHtml(revealedLabel)}</span>`
+            : ''
+        }<strong class="fa-pnp-result-answer-value">${escapeHtml(revealedValue)}</strong></div>`
+      : '';
+
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog${dialogWinClass}">
         <div class="fa-pnp-dialog-header">
@@ -3498,6 +3564,7 @@
           <h2 id="fa-pnp-result-title" class="fa-pnp-result-title ${titleVariant}">${escapeHtml(titleText)}</h2>
           ${tiebreakerText ? `<span id="fa-pnp-tiebreaker-badge" class="fa-pnp-tiebreaker-pill">${escapeHtml(tiebreakerText)}</span>` : ''}
           <span class="fa-pnp-result-sub">${escapeHtml(matchState.puzzleLabel)}</span>
+          ${revealedAnswerHtml}
         </div>
         <div class="fa-pnp-series-bar" id="fa-pnp-result-series">${escapeHtml(seriesText)}</div>
         <div class="fa-pnp-res-grid">${resCardsHtml}</div>
@@ -3587,8 +3654,9 @@
     });
     switchGameBtn?.addEventListener('click', () => {
       const targetGameId = gameSelect?.value || otherGames[0]?.id;
-      const chosenPack = (resultPackSelect?.value || '').trim();
+      const rawChosenPack = (resultPackSelect?.value || '').trim();
       if (!targetGameId) return;
+      const chosenPack = sanitizePackForGame(rawChosenPack, targetGameId);
       saveCurrentSessionPrefs(chosenPack);
       clearTurnTimer(true);
       const targetUrl = resolveGamePageUrl(targetGameId, chosenPack);
@@ -3640,8 +3708,10 @@
     };
 
     try {
+      const activeGameId = matchState.gameId || activeAdapter.gameId || '';
       const hasExplicitPack = typeof opts?.packSlug === 'string';
-      const requestedPack = hasExplicitPack ? opts.packSlug.trim() : '';
+      const rawRequestedPack = hasExplicitPack ? opts.packSlug.trim() : '';
+      const requestedPack = sanitizePackForGame(rawRequestedPack, activeGameId);
       let next = null;
       let restoreInitial = false;
       if (hasExplicitPack && requestedPack === '' && matchState.packSlug) {
@@ -3776,6 +3846,7 @@
           }
         : null,
     isTimerRunning: () => shotClockInterval !== null,
+    startTurnTimer,
     onGuessResult,
     onReveal,
     onTurnAdvance,
