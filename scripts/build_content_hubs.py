@@ -5293,6 +5293,20 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
 """
 
 
+def _truncate_toc_label(text: str, max_len: int = 34) -> str:
+    """Word-boundary fallback truncation for TOC pill labels when an explicit label is omitted."""
+    cleaned = " ".join(str(text or "").split())
+    if len(cleaned) <= max_len:
+        return cleaned
+    window = cleaned[:max_len]
+    if not cleaned[max_len].isspace() and " " in window:
+        window = window.rsplit(" ", 1)[0]
+    window = window.rstrip(" ,;:-·(–—")
+    if not window:
+        window = cleaned[:max_len].rstrip()
+    return f"{window}…"
+
+
 def render_var_mistakes_pillar(games, lang, date_modified=None):
     """
     Renders the VAR-grounded Football Trivia Mistakes & Traps pillar page
@@ -5481,6 +5495,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/paris-saint-germain/", "Hub de PSG"),
                     ("/es/clubes/as-monaco/", "Hub de AS Monaco"),
                 ],
+                "Cesiones vs. Traspasos Permanentes",
             ),
             (
                 "euro-vs-pound",
@@ -5514,6 +5529,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/arsenal/", "Hub de Arsenal"),
                     ("/es/clubes/chelsea/", "Hub de Chelsea"),
                 ],
+                "Euros (€) vs. Libras Esterlinas (£)",
             ),
             (
                 "academy-vs-senior",
@@ -5546,6 +5562,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/real-madrid/", "Hub de Real Madrid"),
                     ("/es/clubes/barcelona/", "Hub de Barcelona"),
                 ],
+                "Cantera vs. Partidos Sénior",
             ),
             (
                 "dual-nationality",
@@ -5579,6 +5596,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/selecciones/espana/", "Hub de España"),
                     ("/es/selecciones/marruecos/", "Hub de Marruecos"),
                 ],
+                "Doble Nacionalidad y Pasaportes",
             ),
             (
                 "era-cutoffs",
@@ -5610,6 +5628,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     (f"{game_prefix}top_scorers.html", "Jugar Máximos Goleadores"),
                     ("/es/ligas/champions-league/", "Hub Champions League"),
                 ],
+                "Cortes de Época y Rondas Previas",
             ),
             (
                 "buyback-and-swaps",
@@ -5642,6 +5661,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/juventus/", "Hub de Juventus"),
                     ("/es/clubes/barcelona/", "Hub de Barcelona"),
                 ],
+                "Cláusulas de Recompra y Trueques",
             ),
             (
                 "free-bosman-transfers",
@@ -5673,6 +5693,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/bayern-munich/", "Hub de Bayern Munich"),
                     ("/es/clubes/real-madrid/", "Hub de Real Madrid"),
                 ],
+                "Agentes Libres y Ley Bosman (€0)",
             ),
             (
                 "ucl-vs-europa-league",
@@ -5704,6 +5725,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/roma/", "Hub de AS Roma"),
                     (f"{game_prefix}top_scorers.html", "Jugar Máximos Goleadores"),
                 ],
+                "Champions vs. UEFA Europa League",
             ),
             (
                 "ballon-dor-eligibility",
@@ -5735,6 +5757,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/selecciones/brasil/", "Hub de Brasil"),
                     (f"{game_prefix}played_with.html", "Jugar Jugó Con"),
                 ],
+                "Eras del Balón de Oro (1956–2025)",
             ),
             (
                 "latam-to-europe-bridges",
@@ -5765,6 +5788,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/flamengo/", "Hub de Flamengo"),
                     (f"{game_prefix}club_connect.html", "Jugar Conexión de Clubes"),
                 ],
+                "Puentes Sudamérica–Europa (CONMEBOL)",
             ),
             (
                 "winter-window-transfers",
@@ -5795,6 +5819,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/ligas/bundesliga/", "Hub Bundesliga"),
                     ("/es/ligas/serie-a/", "Hub Serie A"),
                 ],
+                "Mercado de Invierno y Goles Divididos",
             ),
             (
                 "shared-appearances-vs-squad",
@@ -5824,6 +5849,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     (f"{game_prefix}teammates.html", "Jugar Compañeros"),
                     ("/es/guias/estrategia-jugo-con/", "Guía de Jugó Con"),
                 ],
+                "Minutos Compartidos vs. Mismo Vestuario",
             ),
             (
                 "club-name-aliases",
@@ -5854,6 +5880,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/benfica/", "Hub de Benfica"),
                     ("/es/clubes/lazio/", "Hub de SS Lazio"),
                 ],
+                "Alias de Clubes y Nombres Oficiales",
             ),
             (
                 "international-caps-vs-club",
@@ -5884,6 +5911,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/clubes/psv-eindhoven/", "Hub de PSV Eindhoven"),
                     ("/es/clubes/fiorentina/", "Hub de Fiorentina"),
                 ],
+                "Internacionalidades vs. Clubes",
             ),
             (
                 "market-value-vs-transfer-fee",
@@ -5913,6 +5941,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/guias/estrategia-mas-o-menos/", "Guía de Más o Menos"),
                     ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
                 ],
+                "Valor de Mercado vs. Precio de Traspaso",
             ),
             (
                 "inverse-trivia-anyone-but",
@@ -5942,6 +5971,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/es/guias/estrategia-cualquiera-menos/", "Guía de Cualquiera Menos"),
                     ("/es/clubes/bayer-leverkusen/", "Hub de Bayer Leverkusen"),
                 ],
+                "Trivia Inversa en Cualquiera Menos",
             ),
         ]
         faqs = [
@@ -6158,6 +6188,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/paris-saint-germain/", "PSG Club Hub"),
                     ("/clubs/as-monaco/", "AS Monaco Hub"),
                 ],
+                "Loan vs. Permanent Fees",
             ),
             (
                 "euro-vs-pound",
@@ -6191,6 +6222,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/arsenal/", "Arsenal Club Hub"),
                     ("/clubs/chelsea/", "Chelsea Club Hub"),
                 ],
+                "Euro (€) vs. Pound (£) Conversions",
             ),
             (
                 "academy-vs-senior",
@@ -6223,6 +6255,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/real-madrid/", "Real Madrid Hub"),
                     ("/clubs/barcelona/", "Barcelona Hub"),
                 ],
+                "Academy vs. Senior Appearances",
             ),
             (
                 "dual-nationality",
@@ -6256,6 +6289,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/nations/spain/", "Spain Nation Hub"),
                     ("/nations/morocco/", "Morocco Nation Hub"),
                 ],
+                "Dual-Nationality Caps",
             ),
             (
                 "era-cutoffs",
@@ -6288,6 +6322,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     (f"{game_prefix}top_scorers.html", "Play Top Scorers"),
                     ("/leagues/champions-league/", "Champions League Hub"),
                 ],
+                "Competition-Era Cutoffs",
             ),
             (
                 "buyback-and-swaps",
@@ -6319,6 +6354,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/juventus/", "Juventus Club Hub"),
                     ("/clubs/barcelona/", "Barcelona Club Hub"),
                 ],
+                "Buy-Back Clauses & Swap Deals",
             ),
             (
                 "free-bosman-transfers",
@@ -6351,6 +6387,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/bayern-munich/", "Bayern Munich Hub"),
                     ("/clubs/real-madrid/", "Real Madrid Hub"),
                 ],
+                "Free & Bosman Transfers (€0)",
             ),
             (
                 "ucl-vs-europa-league",
@@ -6383,6 +6420,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/roma/", "AS Roma Hub"),
                     (f"{game_prefix}top_scorers.html", "Play Top Scorers"),
                 ],
+                "Champions League vs. Europa League",
             ),
             (
                 "ballon-dor-eligibility",
@@ -6414,6 +6452,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/nations/brazil/", "Brazil Nation Hub"),
                     (f"{game_prefix}played_with.html", "Play Played With"),
                 ],
+                "Ballon d'Or Eligibility Eras",
             ),
             (
                 "latam-to-europe-bridges",
@@ -6446,6 +6485,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/flamengo/", "Flamengo Club Hub"),
                     (f"{game_prefix}club_connect.html", "Play Club Connect"),
                 ],
+                "South America–Europe Bridges",
             ),
             (
                 "winter-window-transfers",
@@ -6477,6 +6517,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/leagues/bundesliga/", "Bundesliga Hub"),
                     ("/leagues/serie-a/", "Serie A Hub"),
                 ],
+                "January Transfers & Split Goals",
             ),
             (
                 "shared-appearances-vs-squad",
@@ -6506,6 +6547,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     (f"{game_prefix}teammates.html", "Play Teammates"),
                     ("/guides/played-with-strategy/", "Played With Strategy"),
                 ],
+                "Shared Minutes vs. Same Squad",
             ),
             (
                 "club-name-aliases",
@@ -6537,6 +6579,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/benfica/", "Benfica Club Hub"),
                     ("/clubs/lazio/", "SS Lazio Hub"),
                 ],
+                "Club Name Aliases & City Rivals",
             ),
             (
                 "international-caps-vs-club",
@@ -6568,6 +6611,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/clubs/psv-eindhoven/", "PSV Eindhoven Hub"),
                     ("/clubs/fiorentina/", "Fiorentina Hub"),
                 ],
+                "International Caps vs. Club Apps",
             ),
             (
                 "market-value-vs-transfer-fee",
@@ -6598,6 +6642,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/guides/more-or-less-strategy/", "More or Less Strategy"),
                     ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
                 ],
+                "Market Value vs. Transfer Fee",
             ),
             (
                 "inverse-trivia-anyone-but",
@@ -6629,6 +6674,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     ("/guides/anyone-but-strategy/", "Anyone But Strategy"),
                     ("/clubs/bayer-leverkusen/", "Bayer Leverkusen Hub"),
                 ],
+                "Inverse Trivia in Anyone But",
             ),
         ]
         faqs = [
@@ -6743,13 +6789,16 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    toc_pills_html = "\n".join(
-        f'                <a href="#{esc(bid)}" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 font-mono text-xs text-on-background hover:text-accent transition-colors">{esc(badge.split("·")[0].strip())} · {esc(heading[:34])}{"…" if len(heading) > 34 else ""}</a>'
-        for bid, badge, heading, _col, _body, _applied, _links in var_blocks
-    )
+    toc_pills_parts = []
+    for bid, badge, heading, _col, _body, _applied, _links, *rest in var_blocks:
+        toc_label = (rest[0] if rest else "") or _truncate_toc_label(heading)
+        toc_pills_parts.append(
+            f'                <a href="#{esc(bid)}" data-var-toc-pill="true" class="max-w-full break-words leading-snug px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 font-mono text-xs text-on-background hover:text-accent transition-colors">{esc(badge.split("·")[0].strip())} · {esc(toc_label)}</a>'
+        )
+    toc_pills_html = "\n".join(toc_pills_parts)
 
     blocks_parts = []
-    for bid, badge, heading, col, body, applied, links in var_blocks:
+    for bid, badge, heading, col, body, applied, links, *_rest in var_blocks:
         hue = accent_hue_from_hex(col)
         links_html = " ".join(
             f'<a href="{href}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 font-mono text-xs text-on-background hover:text-accent transition-colors">{esc(lbl)}<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
