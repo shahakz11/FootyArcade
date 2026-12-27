@@ -5,7 +5,8 @@ import '../css/leaderboard.css';
 import {
   $id,
   $el,
-  isSpanishLocale,
+  getLocale,
+  getLocalePrefix,
   escapeStatsHtml,
   todayStr,
   getDisplayPrefs,
@@ -190,9 +191,9 @@ function _classifyLeaderboardError(res) {
 }
 
 function _getLang(explicitLang) {
-  if (explicitLang === 'es' || explicitLang === 'en') return explicitLang;
-  if (_state.lastLang === 'es' || _state.lastLang === 'en') return _state.lastLang;
-  return isSpanishLocale() ? 'es' : 'en';
+  if (explicitLang) return getLocale(explicitLang);
+  if (_state.lastLang) return getLocale(_state.lastLang);
+  return getLocale();
 }
 
 function _t(key, fallbackEn, fallbackEs, vars, lang) {
@@ -202,7 +203,8 @@ function _t(key, fallbackEn, fallbackEs, vars, lang) {
 function _fmtNum(n, lang) {
   const num = Number(n) || 0;
   try {
-    return num.toLocaleString(_getLang(lang) === 'es' ? 'es-ES' : 'en-US');
+    const l = _getLang(lang);
+    return num.toLocaleString(l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-ES' : 'en-US');
   } catch (_) {
     return String(num);
   }
@@ -215,7 +217,7 @@ export function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'd
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '');
-  const base = resolvedLang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+  const base = `https://playmaker.best${getLocalePrefix(resolvedLang)}/`;
   const campaign =
     safeSource === 'invite' ? 'global_leaderboard_invite' : `global_leaderboard_${safePeriod}`;
   return `${base}?utm_source=${encodeURIComponent(safeSource || 'share')}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}#fa-daily-leaderboard-section`;
@@ -1015,12 +1017,12 @@ export function setSelectedLeaderboardScope(scope) {
 export function buildPrivateLeagueInviteUrl(code, lang, utmSource = 'invite', period = 'invite') {
   const norm = normalizePrivateLeagueCode(code);
   if (!norm) return '';
-  const isEs = _getLang(lang) === 'es';
+  const resolvedLang = _getLang(lang);
   const origin =
     typeof window !== 'undefined' && window.location && window.location.origin
       ? window.location.origin
       : 'https://playmaker.best';
-  const basePath = isEs ? '/es/' : '/';
+  const basePath = `${getLocalePrefix(resolvedLang)}/`;
   const safeSource =
     String(utmSource || 'invite')
       .trim()

@@ -286,6 +286,8 @@ function createPwaVmHarness(options = {}) {
     ICON_CLOSE: 'close',
     ICON_ADD_BOX: 'add_box',
     ICON_DOWNLOAD: 'download',
+    getLocale: () =>
+      typeof document !== 'undefined' && document.documentElement?.lang === 'es' ? 'es' : 'en',
     getDisplayMode: () =>
       standaloneMedia || navigatorStandalone || String(referrer).includes('android-app://')
         ? 'standalone'
