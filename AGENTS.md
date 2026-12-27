@@ -200,7 +200,7 @@ Notes:
    ```
    See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-6. **Playwright E2E Tests (`playwright-e2e-shard`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 4 parallel matrix runners (`fail-fast: false`) and aggregated directly under `CI Gate (All Tests & Builds)` (`ci-gate`, which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Shard 3 (`gameplay-e2e`) includes `tests/test_visual_rubric_and_density.py` and uploads the visual rubric screenshots and report artifact (`retention-days: 14`). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
+6. **Playwright E2E Tests (`playwright-e2e-shard`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 4 parallel matrix runners (`fail-fast: false`) and aggregated directly under `CI Gate (All Tests & Builds)` (`ci-gate`, which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Shard 3 (`gameplay-e2e`) includes `tests/test_visual_rubric_and_density.py` and uploads the visual rubric screenshots and report artifact (`retention-days: 2`) only on failure or when a pull request carries the `visual-artifacts` label (to capture screenshots locally on a developer machine, run `VISUAL_RUBRIC_ARTIFACT_DIR=/tmp/visual-rubric python3 scripts/run_unittest.py --fail-on-skip tests/test_visual_rubric_and_density.py`). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
    ```bash
    # Required only for Shard 1 (contrast-a11y-1), Shard 2 (contrast-a11y-2), and Shard 4 (focus-layout-e2e)
    npm ci --no-audit --no-fund
@@ -217,7 +217,7 @@ Notes:
      tests/test_interactive_ui_flows_e2e.py \
      tests/test_challenge_links_e2e.py
 
-   # Shard 3 (gameplay-e2e — no npm ci / axe-core required; uploads visual rubric PNG artifacts in CI)
+   # Shard 3 (gameplay-e2e — no npm ci / axe-core required; uploads visual rubric PNG artifacts on failure or visual-artifacts PR label in CI)
    python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
      tests/test_all_arcade_modes_e2e.py \
      tests/test_played_with_e2e.py \
