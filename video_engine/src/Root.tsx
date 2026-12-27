@@ -6,7 +6,7 @@ import defaultPayloadRaw from '../../data/video_payloads/linemup_day_1.json';
 import './style.css';
 
 const FPS = 30;
-const DEFAULT_DURATION_SEC = 32.0;
+const DEFAULT_DURATION_SEC = 23.2;
 
 const defaultPayload = defaultPayloadRaw as unknown as LineUpVideoPayload;
 
@@ -25,7 +25,7 @@ export const computeDurationInFrames = (
 
   const outro = payload ? getOutroCta(payload as LineUpVideoPayload) : undefined;
   const outroStart = outro?.start_sec;
-  const outroDuration = outro?.duration_sec ?? 3.0;
+  const outroDuration = outro?.duration_sec ?? 2.8;
   if (typeof outroStart === 'number' && Number.isFinite(outroStart) && outroStart >= 0) {
     return Math.max(1, Math.round((outroStart + outroDuration) * fps));
   }

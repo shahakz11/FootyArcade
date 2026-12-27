@@ -1136,8 +1136,208 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 }
 
 // ---------------------------------------------------------------------------
-// 8. Decoupled modals: lock.releaseLock() executes strictly before showUiAlertIfAvailable()
-//    across all 5 send/preflight alert paths + openFallbackCopySummary + setup*OutreachTab
+// 8. Write-ahead SENDING claim, PropertiesService ledger & startup reconciliation
+// ---------------------------------------------------------------------------
+{
+  const FULL_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  const enSheet = createMockSheet('Outreach - English', [
+    FULL_HEADERS,
+    [
+      'READY',
+      'Ledger FC',
+      'Media',
+      'ledger-fc@example.com',
+      '',
+      '',
+      'Pitch 1',
+      'Body 1',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+    [
+      'READY',
+      'Ledger FC Dup',
+      'Media',
+      'ledger-fc@example.com',
+      '',
+      '',
+      'Pitch 2',
+      'Body 2',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+  ]);
+  const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+  let failPostSendWrite = true;
+  const origGetRange = enSheet.getRange;
+  enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+    const range = origGetRange(r, c, nr, nc);
+    return Object.assign({}, range, {
+      setValues: (matrix) => {
+        // Allow pre-send SENDING claim; fail post-send SENT writeback while failPostSendWrite is true
+        if (failPostSendWrite && r === 2 && c === 1 && matrix[0] && matrix[0][0] === 'SENT') {
+          throw new Error('Simulated Sheets writeback outage after Gmail delivery');
+        }
+        return range.setValues(matrix);
+      },
+    });
+  };
+
+  const sentEmails = [];
+  const propsStore = {
+    OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+    OUTREACH_REPLY_TO: 'alex@playmaker.best',
+  };
+  const outreachCode = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+  const sheetsMap = { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet };
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Logger: { log: () => {} },
+    Utilities: { sleep: () => {} },
+    MailApp: { getRemainingDailyQuota: () => 100 },
+    GmailApp: {
+      createDraft: (to, subject, body, opts) => ({
+        send: () => {
+          sentEmails.push({ to, subject, body, opts });
+          return { getThread: () => ({ getId: () => 'thr_ledger_1' }) };
+        },
+      }),
+      sendEmail: (to, subject, body, opts) => {
+        sentEmails.push({ to, subject, body, opts });
+      },
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+        setProperty: (k, v) => {
+          propsStore[k] = String(v);
+        },
+        deleteProperty: (k) => {
+          delete propsStore[k];
+        },
+      }),
+    },
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (name) => sheetsMap[name] || null,
+        getActiveSheet: () => enSheet,
+      }),
+      getActiveSpreadsheet: () => ({
+        getSheetByName: (name) => sheetsMap[name] || null,
+        getActiveSheet: () => enSheet,
+      }),
+      flush: () => {},
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(outreachCode, sandbox);
+
+  // Run 1: post-send writeback throws -> row stays SENDING, ledger records entry, duplicate row 3 skipped
+  const run1 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+  assert.strictEqual(run1.sent, 1);
+  assert.strictEqual(run1.skipped, 1);
+  assert.strictEqual(run1.errors, 0);
+  assert.strictEqual(sentEmails.length, 1);
+  assert.strictEqual(
+    enSheet._rows[1][0],
+    'SENDING',
+    'Row 2 must remain SENDING when post-send SENT writeback fails'
+  );
+  assert.strictEqual(enSheet._rows[2][0], 'SKIP', 'Duplicate row 3 must be skipped');
+  assert.ok(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER,
+    'OUTREACH_PENDING_SENT_LEDGER must record the unreconciled initial send'
+  );
+  const ledger1 = JSON.parse(propsStore.OUTREACH_PENDING_SENT_LEDGER);
+  assert.strictEqual(ledger1.length, 1);
+  assert.strictEqual(ledger1[0].k, 'i');
+  assert.strictEqual(ledger1[0].e, 'ledger-fc@example.com');
+  assert.strictEqual(ledger1[0].tid, 'thr_ledger_1');
+
+  // Verify buildSuppressedRecipientsMap includes ledger entry even if row were reverted to READY
+  const suppressedMap = sandbox.buildSuppressedRecipientsMap();
+  assert.ok(
+    suppressedMap.has('ledger-fc@example.com'),
+    'buildSuppressedRecipientsMap must suppress pending ledger recipients'
+  );
+
+  // Run 2 (Sheets recovers): startup reconciliation restores row 2 to SENT and clears Script Property
+  failPostSendWrite = false;
+  const run2 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+  assert.strictEqual(run2.sent, 0, 'Reconciled row must not be emailed a second time');
+  assert.strictEqual(sentEmails.length, 1);
+  assert.strictEqual(
+    enSheet._rows[1][0],
+    'SENT',
+    'Startup reconciliation must restore row 2 to SENT'
+  );
+  assert.strictEqual(enSheet._rows[1][10], 'thr_ledger_1', 'Reconciliation must restore Thread ID');
+  assert.strictEqual(enSheet._rows[1][11], 1, 'Reconciliation must restore Follow-Up Stage = 1');
+  assert.ok(enSheet._rows[1][12], 'Reconciliation must restore Next Action Date');
+  assert.strictEqual(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER,
+    undefined,
+    'Reconciled entry must be removed from OUTREACH_PENDING_SENT_LEDGER'
+  );
+
+  // Verify ledger payload stays strictly bounded well below GAS 9 KB property limit
+  const nowMs = Date.now();
+  const manyEntries = [];
+  for (let i = 0; i < 120; i++) {
+    manyEntries.push({
+      k: 'i',
+      t: 'e',
+      r: i + 2,
+      e: `partner-${i}@long-domain-example.com`,
+      ts: nowMs - (120 - i) * 1000,
+      tid: `thr_very_long_id_${i}`,
+      na: '2026-12-30',
+      n: 'b',
+    });
+  }
+  sandbox.savePendingSentLedger_(manyEntries, nowMs);
+  assert.ok(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER.length <= 7500,
+    `Ledger payload (${propsStore.OUTREACH_PENDING_SENT_LEDGER.length} bytes) must stay <= 7500 bytes (well below GAS 9 KB limit)`
+  );
+
+  console.log(
+    '  ✓ Write-ahead SENDING claim, post-send ledger fallback, 9 KB payload bound, and startup reconciliation verified'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 9. Decoupled modals: lock.releaseLock() executes strictly before showUiAlertIfAvailable()
+//    across all send/preflight alert paths (including bounce breaker) + openFallbackCopySummary
 // ---------------------------------------------------------------------------
 {
   const BASE_HEADERS = [
@@ -1169,7 +1369,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.ok(alertIdx > releaseIdx, `${label}: releaseLock must happen strictly before alert`);
   };
 
-  // 8a: validateOutreachSendPreflight_ compliance config error alert (via batchSendActiveTabOutreach)
+  // 9a: validateOutreachSendPreflight_ compliance config error alert (via batchSendActiveTabOutreach)
   {
     const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
     const env = loadOutreachSandbox({
@@ -1184,7 +1384,27 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(env, 'preflight compliance error');
   }
 
-  // 8b: validateOutreachSendPreflight_ quota reserve alert (via batchSendActiveTabOutreach)
+  // 9b: validateOutreachSendPreflight_ bounce circuit breaker alert (via batchSendActiveTabOutreach)
+  {
+    const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: futureIso,
+      },
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
+    assertReleaseBeforeAlert(env, 'preflight bounce circuit breaker');
+  }
+
+  // 9c: validateOutreachSendPreflight_ quota reserve alert (via batchSendActiveTabOutreach)
   {
     const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
     const env = loadOutreachSandbox({
@@ -1203,7 +1423,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(env, 'preflight quota reserve');
   }
 
-  // 8c: batchSendActiveTabOutreach empty tab alert
+  // 9d: batchSendActiveTabOutreach empty tab alert
   {
     const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
     const env = loadOutreachSandbox({
@@ -1222,7 +1442,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(env, 'batchSend empty tab');
   }
 
-  // 8d: batchSendActiveTabOutreach normal summary alert
+  // 9e: batchSendActiveTabOutreach normal summary alert
   {
     const sheet = createMockSheet('Outreach - English', [
       BASE_HEADERS,
@@ -1258,7 +1478,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(env, 'batchSend summary');
   }
 
-  // 8e: sendDueFollowUps summary alert + preflight alert paths
+  // 9f: sendDueFollowUps summary alert + preflight alert paths
   {
     const enSheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
     const esSheet = createMockSheet('Outreach - Spanish', [BASE_HEADERS]);
@@ -1288,7 +1508,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(badCfgEnv, 'sendDueFollowUps preflight compliance');
   }
 
-  // 8f: openFallbackCopySummary alert runs strictly after ScriptLock release
+  // 9g: openFallbackCopySummary alert runs strictly after ScriptLock release
   {
     const enSheet = createMockSheet('Outreach - English', [
       BASE_HEADERS,
@@ -1335,12 +1555,12 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   }
 
   console.log(
-    '  ✓ All 5 send/preflight alert paths and openFallbackCopySummary release ScriptLock before showUiAlertIfAvailable()'
+    '  ✓ All send/preflight alert paths (including bounce breaker) and openFallbackCopySummary release ScriptLock before showUiAlertIfAvailable()'
   );
 }
 
 // ---------------------------------------------------------------------------
-// 9. Locked auto-resume recovery in resumeBatchSendOutreach()
+// 10. Locked auto-resume recovery in resumeBatchSendOutreach()
 // ---------------------------------------------------------------------------
 {
   const BASE_HEADERS = [
@@ -1390,7 +1610,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     initialTriggers: [{ id: 'fired-resume-1', handler: 'resumeBatchSendOutreach' }],
   });
 
-  // 9a: When ScriptLock is busy, RESUME_TAB_PROPERTY is preserved and a retry trigger is scheduled
+  // 10a: When ScriptLock is busy, RESUME_TAB_PROPERTY is preserved and a retry trigger is scheduled
   const lockedRes = env.sandbox.resumeBatchSendOutreach();
   assert.strictEqual(lockedRes.stoppedReason, 'locked');
   assert.strictEqual(lockedRes.resumeScheduled, true);
@@ -1411,7 +1631,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'resumeBatchSendOutreach must not delete pending resume triggers before attempting ScriptLock'
   );
 
-  // 9b: Once ScriptLock is free, resumeBatchSendOutreach clears trigger inside lock, sends row, and cleans up
+  // 10b: Once ScriptLock is free, resumeBatchSendOutreach clears trigger inside lock, sends row, and cleans up
   env.setForceLockContention(false);
   const resumedRes = env.sandbox.resumeBatchSendOutreach();
   assert.strictEqual(resumedRes.stoppedReason, 'completed');
@@ -1434,7 +1654,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 }
 
 // ---------------------------------------------------------------------------
-// 10. Sparse, locked resetErrorsToReady() after operator confirmation
+// 11. Sparse, locked resetErrorsToReady() after operator confirmation
 // ---------------------------------------------------------------------------
 {
   const BASE_HEADERS = [
@@ -1450,7 +1670,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'Notes / Log',
   ];
 
-  // 10a: Cancelled confirmation acquires 0 locks and mutates 0 rows
+  // 11a: Cancelled confirmation acquires 0 locks and mutates 0 rows
   {
     const sheet = createMockSheet('Outreach - English', [
       BASE_HEADERS,
@@ -1469,7 +1689,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(sheet._rows[1][0], 'ERROR');
   }
 
-  // 10b: Confirmed reset acquires ScriptLock ONLY after alert, writes ONLY ERROR rows (RangeList path),
+  // 11b: Confirmed reset acquires ScriptLock ONLY after alert, writes ONLY ERROR rows (RangeList path),
   //      flushes before release, and preserves concurrent SENT / UNSUBSCRIBED rows
   {
     const sheet = createMockSheet('Outreach - English', [
@@ -1512,7 +1732,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(sheet._rows[5][0], 'UNSUBSCRIBED', 'UNSUBSCRIBED row must remain untouched');
   }
 
-  // 10c: Fallback path (without getRangeList) writes only contiguous ERROR runs, never touching SENT/UNSUBSCRIBED
+  // 11c: Fallback path (without getRangeList) writes only contiguous ERROR runs, never touching SENT/UNSUBSCRIBED
   {
     const sheet = createMockSheet(
       'Outreach - English',
@@ -1552,10 +1772,10 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 }
 
 // ---------------------------------------------------------------------------
-// 11. Locked setupSpanishOutreachTab / setupEnglishOutreachTab without nested deadlock
+// 12. Locked setupSpanishOutreachTab / setupEnglishOutreachTab without nested deadlock
 // ---------------------------------------------------------------------------
 {
-  // 11a: Direct menu calls acquire & release ScriptLock and show alert strictly after release
+  // 12a: Direct menu calls acquire & release ScriptLock and show alert strictly after release
   for (const [fnName, expectedTab] of [
     ['setupSpanishOutreachTab', 'Outreach - Spanish'],
     ['setupEnglishOutreachTab', 'Outreach - English'],
@@ -1578,7 +1798,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     );
   }
 
-  // 11b: ingestVerifiedProspects initializes missing tabs inside its single ScriptLock without double-locking
+  // 12b: ingestVerifiedProspects initializes missing tabs inside its single ScriptLock without double-locking
   {
     const env = loadOutreachSandbox({ uiAvailable: true });
     const summary = env.sandbox.ingestVerifiedProspects(
