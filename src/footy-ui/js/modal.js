@@ -3591,13 +3591,14 @@ export function FootyModal(cfg, facade) {
               window.FootyUI?.openSettingsModal?.(reminderBtn, { focusSection: 'reminders' });
             });
 
-            const bindDailyCta = (id, ev, to) =>
+            const bindDailyCta = (id, ev, to, extraParams = {}) =>
               qId(ctaWrap, id)?.addEventListener?.('click', () =>
                 trackEvent(ev, {
                   from_game: activeGameId || 'unknown',
                   to_game: to,
                   daily_completed: snapshot.completed,
                   locale: snapshot.locale,
+                  ...extraParams,
                 })
               );
 
@@ -3616,15 +3617,56 @@ export function FootyModal(cfg, facade) {
                     isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`
                   );
               const leftText = formatLeft(snapshot.remaining);
+              const primaryStatus = nextGame.status || 'unplayed';
+              const quickPicks = Array.isArray(snapshot.nextCandidates)
+                ? snapshot.nextCandidates.slice(1, 3)
+                : [];
+              const inProgressTag = isEs ? 'EN CURSO' : 'IN PROGRESS';
+              const quickPicksAriaLabel = isEs
+                ? 'Más juegos diarios rápidos'
+                : 'More daily quick picks';
+              const quickPicksHtml = quickPicks.length
+                ? `<div id="fa-modal-quick-picks" class="fa-modal-quick-picks${quickPicks.length === 1 ? ' fa-modal-quick-picks--single' : ''}" role="group" aria-label="${escapeStatsHtml(quickPicksAriaLabel)}">` +
+                  quickPicks
+                    .map((chip, idx) => {
+                      const pickRank = idx + 2;
+                      const chipStatus = chip.status || 'unplayed';
+                      const chipIsResume = chipStatus === 'in_progress';
+                      const statusHtml = chipIsResume
+                        ? `<span class="fa-modal-quick-pick-status">${escapeStatsHtml(inProgressTag)}</span>`
+                        : '';
+                      return (
+                        `<a id="fa-modal-quick-pick-${pickRank}" href="${chip.url}" class="fa-modal-quick-pick${chipIsResume ? ' is-resume' : ''}" ` +
+                        `data-game-id="${chip.id}" data-cta-slot="quick_pick" data-pick-rank="${pickRank}" data-target-status="${chipStatus}">` +
+                        `<span class="fa-modal-quick-pick-title">${escapeStatsHtml(chip.title)}</span>` +
+                        `${statusHtml}</a>`
+                      );
+                    })
+                    .join('') +
+                  `</div>`
+                : '';
 
-              ctaWrap.innerHTML = renderCta(
-                'fa-modal-next-game-cta',
-                nextGame.url,
-                `data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}`,
-                playNextText,
-                leftText
-              );
-              bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
+              ctaWrap.innerHTML =
+                renderCta(
+                  'fa-modal-next-game-cta',
+                  nextGame.url,
+                  `data-game-id="${nextGame.id}" data-cta-slot="primary" data-pick-rank="1" data-target-status="${primaryStatus}"${isResume ? ' data-cta-mode="resume"' : ''}`,
+                  playNextText,
+                  leftText
+                ) + quickPicksHtml;
+              bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id, {
+                cta_slot: 'primary',
+                pick_rank: 1,
+                target_status: primaryStatus,
+              });
+              quickPicks.forEach((chip, idx) => {
+                const pickRank = idx + 2;
+                bindDailyCta(`fa-modal-quick-pick-${pickRank}`, 'next_game_cta_click', chip.id, {
+                  cta_slot: 'quick_pick',
+                  pick_rank: pickRank,
+                  target_status: chip.status || 'unplayed',
+                });
+              });
             } else if (snapshot.allCompleted) {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
               if (showSweepShareCtas) {
