@@ -721,3 +721,109 @@ details[open] > summary .fa-chev {
   border-color: rgba(var(--fa-partial-rgb), 0.55);
   color: var(--fa-partial-text);
 }
+
+/* ── Compact Rolling Answers Hub Section Wrappers ────────────────── */
+
+.fa-ahero {
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fa-ahero > * + * {
+  margin-top: 1.25rem;
+}
+
+.fa-abadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.15);
+  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+  font-family: var(
+    --fa-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace
+  );
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.fa-ah1 {
+  font-family: var(--fa-font-headline, 'Barlow Condensed', system-ui, sans-serif);
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  color: var(--fa-text-strong, #ffffff);
+}
+
+.fa-alock {
+  border-radius: 0.75rem;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.fa-abox,
+.fa-abox-ok {
+  border-radius: 1rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fa-abox-ok {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.fa-abox > * + *,
+.fa-abox-ok > * + * {
+  margin-top: 0.75rem;
+}
+
+.fa-afaq-hd {
+  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fa-text-muted, #adaaaa);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .fa-ahero {
+    padding: 2.5rem;
+  }
+
+  .fa-ah1 {
+    font-size: 3rem;
+    line-height: 1;
+  }
+
+  .fa-abox {
+    padding: 2rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .fa-ah1 {
+    font-size: 3.75rem;
+    line-height: 1;
+  }
+}

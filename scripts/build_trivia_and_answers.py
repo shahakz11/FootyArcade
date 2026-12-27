@@ -2288,7 +2288,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    head_html = re.sub(r">\n+<", "><", re.sub(r"\n[ \t]+", "\n", head_html))
     header_html = re.sub(
         r">\n+<",
         "><",
@@ -2309,14 +2309,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
 </nav>
-<section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+<section class="hub-hero-glow glass-card fa-ahero">
+<div class="fa-abadge">
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
 <span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
 </div>
-<h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+<h1 class="fa-ah1 neon-text-glow">{esc(h1)}</h1>
 <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-<div class="rounded-xl bg-[#10b981]/10 border border-[#10b981]/40 px-4 py-3 flex items-start gap-3">
+<div class="fa-alock">
 <span class="material-symbols-outlined text-[#10b981] text-[20px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
 <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
 </div>
@@ -2326,7 +2326,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <a href="{trivia_href}" class="fa-cta-mut"><span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>{esc(trivia_lbl)}</a>
 </div>
 </section>
-<section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+<section id="geo-direct-answer" class="glass-card fa-abox">
 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
 </section>
@@ -2349,7 +2349,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </div>
 {monthly_archive_html}
 </section>
-<section id="today-answers-policy" class="glass-card rounded-2xl p-6 border border-[#10b981]/30 space-y-3">
+<section id="today-answers-policy" class="glass-card fa-abox-ok">
 <h2 class="fa-h2">{esc(today_policy_h2)}</h2>
 <p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(today_policy_body)}</p>
 <div class="flex flex-wrap gap-3">
@@ -2364,7 +2364,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 {header_html}
 {main_html}
 <section id="faq" class="space-y-4">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+<h2 class="fa-afaq-hd">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
 <div class="space-y-3">
 {faq_html}
 </div>
