@@ -5704,7 +5704,7 @@
         "is_hidden": false
       },
       {
-        "player_id": 401931,
+        "player_id": 34156,
         "player_name": "Jô",
         "autocomplete_name": "Jô",
         "number": 21,
@@ -6870,7 +6870,7 @@
         "is_hidden": false
       },
       {
-        "player_id": 662332,
+        "player_id": 1599,
         "player_name": "Juan",
         "autocomplete_name": "Juan",
         "number": 4,
@@ -6880,14 +6880,14 @@
         "nationality": "Brazil",
         "flag": "🇧🇷",
         "age_at_match": 31,
-        "market_value": 12000000.0,
+        "market_value": null,
         "in_autocomplete": true,
         "is_hidden": false
       },
       {
-        "player_id": 22382,
-        "player_name": "Moussa Sow",
-        "autocomplete_name": "Moussa Sow",
+        "player_id": 12142,
+        "player_name": "Michel Bastos",
+        "autocomplete_name": "Michel Bastos",
         "number": 6,
         "position": "Left-Back",
         "zone": "DEF",
@@ -6900,9 +6900,9 @@
         "is_hidden": false
       },
       {
-        "player_id": 3195,
-        "player_name": "Jermaine Pennant",
-        "autocomplete_name": "Jermaine Pennant",
+        "player_id": 3194,
+        "player_name": "Gilberto Silva",
+        "autocomplete_name": "Gilberto Silva",
         "number": 8,
         "position": "Defensive Midfield",
         "zone": "MID",
@@ -6910,7 +6910,7 @@
         "nationality": "Brazil",
         "flag": "🇧🇷",
         "age_at_match": 33,
-        "market_value": 10500000.0,
+        "market_value": null,
         "in_autocomplete": true,
         "is_hidden": false
       },

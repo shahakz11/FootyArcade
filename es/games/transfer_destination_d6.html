@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=117"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=117"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=118"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=118"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-AKZR73LR.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-RSCXV7AN.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-YIEDGNKR.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=117"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=118"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=117"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=118"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -790,9 +790,9 @@ Ediciones por Liga · Destino de Fichaje
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=117"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=117"></script>
-<script defer src="../../games/footy-permalink.min.js?v=117"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=118"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=118"></script>
+<script defer src="../../games/footy-permalink.min.js?v=118"></script>
 <script id="daily-game-data">
         const DAILY_DESTINATION_GAME = {"player_id": 552955, "player_name": "Santiago Gimenez", "nationality": "Mexico", "position": "Attack", "transfers": [{"transfer_date": "2025-02-03 00:00:00", "from_club_name": "Feyenoord", "from_club_id": 234, "to_club_name": "AC Milan", "to_club_id": 5, "transfer_fee": 32000000.0, "market_value_in_eur": 37000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2022-07-29 00:00:00", "from_club_name": "Cruz Azul", "from_club_id": 3711, "to_club_name": "Feyenoord", "to_club_id": 234, "transfer_fee": 6000000.0, "market_value_in_eur": 4000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Cubre traspasos sénior permanentes con coste verificado (excluye cesiones y agentes libres).";
@@ -804,7 +804,7 @@ Ediciones por Liga · Destino de Fichaje
         const DAY_OFFSET       = 6;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=117"></script>
-<script defer src="../../games/engines/transfer_destination.min.js?v=117"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=118"></script>
+<script defer src="../../games/engines/transfer_destination.min.js?v=118"></script>
 </body>
 </html>
