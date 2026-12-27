@@ -2030,9 +2030,7 @@ def render_game_article(game_cfg, lang="en", indent="            "):
         cov_label = "Cobertura da Base de Dados:"
         cov_text = pt_meta.get("coverage", "Dados verificados do Transfermarkt até junho de 2026.")
         var_label = "Verificação VAR:" if supports_var else "Reportar Erro:"
-        var_text = (
-            "Encontrou alguma divergência? Use o botão Revisar VAR ou reporte em /pt/report-bug.html."
-        )
+        var_text = "Encontrou alguma divergência? Use o botão Revisar VAR ou reporte em /pt/report-bug.html."
     elif is_es:
         heading = f"¿Qué es {game_cfg['name_es']}?"
         body = game_cfg["articleBody_es"]
