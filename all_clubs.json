@@ -6322,11 +6322,6 @@
     "market_value": 282000
   },
   {
-    "club_id": "custom:club:atl-malagueno",
-    "name": "Atl. Malagueño",
-    "market_value": 280000
-  },
-  {
     "club_id": "custom:club:rwdm-brussels",
     "name": "RWDM Brussels",
     "market_value": 280000
@@ -8007,11 +8002,6 @@
     "market_value": 60000
   },
   {
-    "club_id": "custom:club:san-marino",
-    "name": "San Marino",
-    "market_value": 60000
-  },
-  {
     "club_id": "custom:club:super-nova",
     "name": "Super Nova",
     "market_value": 60000
@@ -9340,11 +9330,6 @@
     "market_value": 20000
   },
   {
-    "club_id": "custom:club:fus-espoirs",
-    "name": "FUS Espoirs",
-    "market_value": 20000
-  },
-  {
     "club_id": "custom:club:grorud",
     "name": "Grorud",
     "market_value": 20000
@@ -9393,11 +9378,6 @@
   {
     "club_id": "custom:club:quevilly-rouen",
     "name": "Quevilly Rouen",
-    "market_value": 20000
-  },
-  {
-    "club_id": "custom:club:rb-juniors",
-    "name": "RB Juniors",
     "market_value": 20000
   },
   {
@@ -10860,11 +10840,6 @@
     "market_value": 4000
   },
   {
-    "club_id": 12963,
-    "name": "Boavista Y19",
-    "market_value": 4000
-  },
-  {
     "club_id": "custom:club:eginiakos",
     "name": "Eginiakos",
     "market_value": 4000
@@ -11514,11 +11489,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:1-dezembro-y15",
-    "name": "1 Dezembro Y15",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:1-jfs-koln",
     "name": "1 JFS Köln",
     "aliases": [
@@ -11979,11 +11949,6 @@
   {
     "club_id": "custom:club:1-dezembro",
     "name": "1º Dezembro",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:1-dezembro-y17",
-    "name": "1º Dezembro Y17",
     "market_value": 0
   },
   {
@@ -12464,11 +12429,6 @@
   {
     "club_id": "custom:club:a-lustenau",
     "name": "A. Lustenau",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:a-malagueno",
-    "name": "A. Malagueño",
     "market_value": 0
   },
   {
@@ -13158,31 +13118,6 @@
   {
     "club_id": "custom:club:acacia-ridge",
     "name": "Acacia Ridge",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:acad-for-stars",
-    "name": "Acad. for Stars",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:acad-quintana",
-    "name": "Acad. Quintana",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:acad-soverato",
-    "name": "Acad. Soverato",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:acad-tolimense",
-    "name": "Acad. Tolimense",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:acad-uboldo",
-    "name": "Acad. Uboldo",
     "market_value": 0
   },
   {
@@ -14732,11 +14667,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:aetos-skydr-u19",
-    "name": "Aetos Skydr.U19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:aetos-skydras",
     "name": "Aetos Skydras",
     "market_value": 0
@@ -16279,11 +16209,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:al-duhail-acad",
-    "name": "Al-Duhail Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:al-emirates",
     "name": "Al-Emirates",
     "market_value": 0
@@ -16656,11 +16581,6 @@
   {
     "club_id": "custom:club:al-sadaqa",
     "name": "Al-Sadaqa",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:al-sadd-acad",
-    "name": "Al-Sadd Acad",
     "market_value": 0
   },
   {
@@ -17064,11 +16984,6 @@
   {
     "club_id": "custom:club:albalonga",
     "name": "Albalonga",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:albania",
-    "name": "Albania",
     "market_value": 0
   },
   {
@@ -18287,11 +18202,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:altach-juniors",
-    "name": "Altach Juniors",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:altair",
     "name": "Altair",
     "market_value": 0
@@ -18812,16 +18722,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:amateur-jp",
-    "name": "Amateur (JP)",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:amateur-sk",
-    "name": "Amateur (SK)",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:amator-golce",
     "name": "Amator Golce",
     "market_value": 0
@@ -19062,11 +18962,6 @@
   {
     "club_id": "custom:club:amora",
     "name": "Amora",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:amora-y17",
-    "name": "Amora Y17",
     "market_value": 0
   },
   {
@@ -19549,11 +19444,6 @@
   {
     "club_id": "custom:club:andornaktalya",
     "name": "Andornaktálya",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:andorra",
-    "name": "Andorra",
     "market_value": 0
   },
   {
@@ -21248,11 +21138,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:argentina",
-    "name": "Argentina",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:argentino-mm",
     "name": "Argentino (MM)",
     "market_value": 0
@@ -21740,11 +21625,6 @@
   {
     "club_id": "custom:club:arosa",
     "name": "Arosa",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:arouca-y17",
-    "name": "Arouca Y17",
     "market_value": 0
   },
   {
@@ -23348,11 +23228,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:ast-u19-2022",
-    "name": "Ast.U19 (-2022)",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:asta-taverne",
     "name": "Asta Taverne",
     "market_value": 0
@@ -24610,11 +24485,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:atlas-m-acad",
-    "name": "Atlas M. Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:atlas-paillade",
     "name": "Atlas Paillade",
     "market_value": 0
@@ -25657,11 +25527,6 @@
   {
     "club_id": "custom:club:austin-aztex",
     "name": "Austin Aztex",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:austria",
-    "name": "Austria",
     "market_value": 0
   },
   {
@@ -27213,11 +27078,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:bad-kreuzn-u19",
-    "name": "Bad Kreuzn.U19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:bad-kreuznach",
     "name": "Bad Kreuznach",
     "market_value": 0
@@ -27605,11 +27465,6 @@
   {
     "club_id": "custom:club:bahon",
     "name": "Bahon",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:bahrain",
-    "name": "Bahrain",
     "market_value": 0
   },
   {
@@ -32886,11 +32741,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:blackburn-acad",
-    "name": "Blackburn Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:blackburn-rovers",
     "name": "Blackburn Rovers",
     "market_value": 0
@@ -33303,11 +33153,6 @@
   {
     "club_id": "custom:club:bluefield-rams",
     "name": "Bluefield Rams",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:bluewings-acad",
-    "name": "Bluewings Acad",
     "market_value": 0
   },
   {
@@ -36697,11 +36542,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:bsv-juniors",
-    "name": "BSV Juniors",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:bsv-lendringsen",
     "name": "BSV Lendringsen",
     "market_value": 0
@@ -37490,11 +37330,6 @@
   {
     "club_id": "custom:club:buriram-utd",
     "name": "Buriram Utd",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:buriram-utd-u21",
-    "name": "Buriram Utd.U21",
     "market_value": 0
   },
   {
@@ -43581,11 +43416,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:chaboom-acad",
-    "name": "Chaboom Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:chacarita",
     "name": "Chacarita",
     "market_value": 0
@@ -44091,11 +43921,6 @@
   {
     "club_id": "custom:club:chatou",
     "name": "Chatou",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:chatta-acad",
-    "name": "Chatta. Acad",
     "market_value": 0
   },
   {
@@ -47102,11 +46927,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:combine-acad",
-    "name": "Combine Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:comblain-sport",
     "name": "Comblain Sport",
     "market_value": 0
@@ -47435,11 +47255,6 @@
   {
     "club_id": "custom:club:conquense",
     "name": "Conquense",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:conquest-acad",
-    "name": "Conquest Acad",
     "market_value": 0
   },
   {
@@ -48053,11 +47868,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:costa-rica",
-    "name": "Costa Rica",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:costa-verde",
     "name": "Costa Verde",
     "market_value": 0
@@ -48245,11 +48055,6 @@
   {
     "club_id": "custom:club:covilha-f",
     "name": "Covilhã F",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:covilha-y19",
-    "name": "Covilhã Y19",
     "market_value": 0
   },
   {
@@ -48641,14 +48446,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:croatia",
-    "name": "Croatia",
-    "aliases": [
-      "HNK Croatia"
-    ],
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:croatia-berlin",
     "name": "Croatia Berlin",
     "market_value": 0
@@ -48749,11 +48546,6 @@
   {
     "club_id": "custom:club:crossfire",
     "name": "Crossfire",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:crossfire-acad",
-    "name": "Crossfire Acad",
     "market_value": 0
   },
   {
@@ -50253,11 +50045,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:dabo-bab-acad",
-    "name": "Dabo Bab. Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:dac-1912",
     "name": "DAC 1912",
     "market_value": 0
@@ -51195,11 +50982,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-visser-acad",
-    "name": "De Visser Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:de-volewijckers",
     "name": "De Volewijckers",
     "market_value": 0
@@ -51452,11 +51234,6 @@
   {
     "club_id": "custom:club:delbrucker",
     "name": "Delbrücker",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:delco-acad",
-    "name": "Delco Acad",
     "market_value": 0
   },
   {
@@ -52057,11 +51834,6 @@
   {
     "club_id": "custom:club:depro",
     "name": "DEPRO",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:derby-acad",
-    "name": "Derby Acad",
     "market_value": 0
   },
   {
@@ -53556,11 +53328,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:djk-ingols-jgd",
-    "name": "DJK Ingols.Jgd",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:djk-mauritz",
     "name": "DJK Mauritz",
     "market_value": 0
@@ -53813,11 +53580,6 @@
   {
     "club_id": "custom:club:dlouha-lhota",
     "name": "Dlouha Lhota",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:dltredwolf-acad",
-    "name": "DltRedWolf Acad",
     "market_value": 0
   },
   {
@@ -58490,11 +58252,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:el-kadme-acad",
-    "name": "El-Kadme Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:el-mansour",
     "name": "El-Mansour",
     "market_value": 0
@@ -62309,11 +62066,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:famalicao-y19",
-    "name": "Famalicão Y19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:family",
     "name": "Family",
     "market_value": 0
@@ -62436,16 +62188,6 @@
   {
     "club_id": "custom:club:farense-1910",
     "name": "Farense 1910",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:farense-y15",
-    "name": "Farense Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:farense-y17",
-    "name": "Farense Y17",
     "market_value": 0
   },
   {
@@ -63172,16 +62914,6 @@
   {
     "club_id": "custom:club:feldmoching",
     "name": "Feldmoching",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:felgueiras-y15",
-    "name": "Felgueiras Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:felgueiras-y17",
-    "name": "Felgueiras Y17",
     "market_value": 0
   },
   {
@@ -64936,11 +64668,6 @@
   {
     "club_id": "custom:club:football-kingz",
     "name": "Football Kingz",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:football-school",
-    "name": "Football School",
     "market_value": 0
   },
   {
@@ -67700,11 +67427,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:gagra-acad",
-    "name": "Gagra Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:gahar",
     "name": "Gahar",
     "market_value": 0
@@ -69908,11 +69630,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:gil-vicente-y19",
-    "name": "Gil Vicente Y19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:gilgenberg",
     "name": "Gilgenberg",
     "market_value": 0
@@ -71447,11 +71164,6 @@
   {
     "club_id": "custom:club:gouveia",
     "name": "Gouveia",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:gouveia-y19",
-    "name": "Gouveia Y19",
     "market_value": 0
   },
   {
@@ -76155,11 +75867,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:hartford-acad",
-    "name": "Hartford Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:hartford-city",
     "name": "Hartford City",
     "market_value": 0
@@ -76715,11 +76422,6 @@
   {
     "club_id": "custom:club:heanor",
     "name": "Heanor",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:heart-acad",
-    "name": "Heart Acad",
     "market_value": 0
   },
   {
@@ -80825,11 +80527,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:i-soccer-acad",
-    "name": "I. Soccer Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:i-vladikavkaz",
     "name": "I. Vladikavkaz",
     "market_value": 0
@@ -81865,11 +81562,6 @@
   {
     "club_id": "custom:club:imperial",
     "name": "Imperial",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:imperial-acad",
-    "name": "Imperial Acad",
     "market_value": 0
   },
   {
@@ -82948,11 +82640,6 @@
   {
     "club_id": "custom:club:ira-thermaikou",
     "name": "Ira. Thermaikou",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:irak-psachn-u19",
-    "name": "Irak.Psachn.U19",
     "market_value": 0
   },
   {
@@ -85566,11 +85253,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:johnson-acad",
-    "name": "Johnson Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:johnstone-burgh",
     "name": "Johnstone Burgh",
     "market_value": 0
@@ -86111,11 +85793,6 @@
   {
     "club_id": "custom:club:junior-teplice",
     "name": "Junior Teplice",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:juniors-oo",
-    "name": "Juniors OÖ",
     "market_value": 0
   },
   {
@@ -95333,11 +95010,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:la-galaxy-acad",
-    "name": "LA Galaxy Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:la-garde",
     "name": "La Garde",
     "market_value": 0
@@ -96393,11 +96065,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:langney-wfc",
-    "name": "Langney WFC",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:langon",
     "name": "Langon",
     "market_value": 0
@@ -96665,11 +96332,6 @@
   {
     "club_id": "custom:club:lascaris",
     "name": "Lascaris",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:lask-juniors-oo",
-    "name": "LASK Juniors OÖ",
     "market_value": 0
   },
   {
@@ -98241,11 +97903,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:lexington-acad",
-    "name": "Lexington Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:leyton",
     "name": "Leyton",
     "market_value": 0
@@ -98338,16 +97995,6 @@
   {
     "club_id": "custom:club:lfcv",
     "name": "LFCV",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:lfcv-y17",
-    "name": "LFCV Y17",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:lfcv-y19",
-    "name": "LFCV Y19",
     "market_value": 0
   },
   {
@@ -98471,11 +98118,6 @@
     "aliases": [
       "Sl. Liberec"
     ],
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:liberia",
-    "name": "Liberia",
     "market_value": 0
   },
   {
@@ -99002,11 +98644,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:limianos-y19",
-    "name": "Limianos Y19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:limoeirense-pe",
     "name": "Limoeirense-PE",
     "market_value": 0
@@ -99082,11 +98719,6 @@
   {
     "club_id": "custom:club:linda-velha-f",
     "name": "Linda Velha F",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:linda-velha-y19",
-    "name": "Linda Velha Y19",
     "market_value": 0
   },
   {
@@ -103256,11 +102888,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:mahd-s-acad",
-    "name": "Mahd S. Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:mahindra-united",
     "name": "Mahindra United",
     "market_value": 0
@@ -103516,11 +103143,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:malagueno",
-    "name": "Malagueño",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:malahide-united",
     "name": "Malahide United",
     "market_value": 0
@@ -103723,11 +103345,6 @@
   {
     "club_id": "custom:club:malsice",
     "name": "Malsice",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:malta",
-    "name": "Malta",
     "market_value": 0
   },
   {
@@ -106938,11 +106555,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:merelinense-y19",
-    "name": "Merelinense Y19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:meridian-cc",
     "name": "Meridian CC",
     "market_value": 0
@@ -107892,11 +107504,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:miami-acad",
-    "name": "Miami Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:miami-beach",
     "name": "Miami Beach",
     "market_value": 0
@@ -108279,11 +107886,6 @@
   {
     "club_id": "custom:club:milicionar-belgrad",
     "name": "Milicionar Belgrad",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:military",
-    "name": "Military",
     "market_value": 0
   },
   {
@@ -110240,11 +109842,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:montenegro",
-    "name": "Montenegro",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:montenero",
     "name": "Montenero",
     "market_value": 0
@@ -110565,11 +110162,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:montreal-acad",
-    "name": "Montréal Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:montreal-cluse",
     "name": "Montréal-Cluse",
     "market_value": 0
@@ -110582,11 +110174,6 @@
   {
     "club_id": "custom:club:monts-d-or-azergues",
     "name": "Monts d'Or Azergues",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:montserrat",
-    "name": "Montserrat",
     "market_value": 0
   },
   {
@@ -112390,11 +111977,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:mutunchi-acad",
-    "name": "Mutunchi Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:muxes",
     "name": "Muxes",
     "market_value": 0
@@ -112533,11 +112115,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:malaga-acad",
-    "name": "Málaga Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:mandok",
     "name": "Mándok",
     "market_value": 0
@@ -112640,11 +112217,6 @@
   {
     "club_id": "custom:club:merignac",
     "name": "Mérignac",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:mexico",
-    "name": "México",
     "market_value": 0
   },
   {
@@ -119660,11 +119232,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:o-hospital-y17",
-    "name": "O. Hospital Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:o-huta-stara",
     "name": "O. Huta Stara",
     "market_value": 0
@@ -121478,11 +121045,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:olhanense-y17",
-    "name": "Olhanense Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:olhodaguense",
     "name": "Olhodaguense",
     "market_value": 0
@@ -122110,11 +121672,6 @@
   {
     "club_id": "custom:club:omaha-mavericks",
     "name": "Omaha Mavericks",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:oman",
-    "name": "Oman",
     "market_value": 0
   },
   {
@@ -124933,11 +124490,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:palau",
-    "name": "Palau",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:palava-mikulov",
     "name": "Palava Mikulov",
     "market_value": 0
@@ -125243,11 +124795,6 @@
   {
     "club_id": "custom:club:panamvrakikos",
     "name": "Panamvrakikos",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:panama",
-    "name": "Panamá",
     "market_value": 0
   },
   {
@@ -125716,21 +125263,6 @@
   {
     "club_id": "custom:club:paredes",
     "name": "Paredes",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:paredes-y15",
-    "name": "Paredes Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:paredes-y17",
-    "name": "Paredes Y17",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:paredes-y19",
-    "name": "Paredes Y19",
     "market_value": 0
   },
   {
@@ -126925,16 +126457,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:peniche-y15",
-    "name": "Peniche Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:peniche-y17",
-    "name": "Peniche Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:penicuik",
     "name": "Penicuik",
     "market_value": 0
@@ -127843,16 +127365,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:pevidem-y15",
-    "name": "Pevidém Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:pevidem-y17",
-    "name": "Pevidém Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:pezinok",
     "name": "Pezinok",
     "market_value": 0
@@ -128053,11 +127565,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:ph-union-acad",
-    "name": "Ph. Union Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:phanthong",
     "name": "Phanthong",
     "market_value": 0
@@ -128110,11 +127617,6 @@
   {
     "club_id": "custom:club:phoenix",
     "name": "Phoenix",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:phoenix-acad",
-    "name": "Phoenix Acad",
     "market_value": 0
   },
   {
@@ -131139,11 +130641,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:portugal",
-    "name": "Portugal",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:portugal-tours",
     "name": "Portugal Tours",
     "market_value": 0
@@ -133027,11 +132524,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:puerto-rico",
-    "name": "Puerto Rico",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:puerto-rico-sol",
     "name": "Puerto Rico Sol",
     "market_value": 0
@@ -133372,11 +132864,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:pvf-f-acad",
-    "name": "PVF F. Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:pvf-cand",
     "name": "PVF-CAND",
     "market_value": 0
@@ -133590,11 +133077,6 @@
   {
     "club_id": "custom:club:peti-mte",
     "name": "Péti MTE",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:pero-pinh-y19",
-    "name": "Pêro Pinh. Y19",
     "market_value": 0
   },
   {
@@ -134954,11 +134436,6 @@
   {
     "club_id": "custom:club:raiders",
     "name": "Raiders",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:raiders-acad",
-    "name": "Raiders Acad",
     "market_value": 0
   },
   {
@@ -138604,11 +138081,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:rising-acad",
-    "name": "Rising Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:rising-stars",
     "name": "Rising Stars",
     "market_value": 0
@@ -139684,11 +139156,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:romania",
-    "name": "Romania",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:romano-calcio",
     "name": "Romano Calcio",
     "market_value": 0
@@ -140074,11 +139541,6 @@
   {
     "club_id": "custom:club:ross-cou",
     "name": "Ross Cou",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:ross-cou-u18",
-    "name": "Ross Cou.U18",
     "market_value": 0
   },
   {
@@ -142149,11 +141611,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:s-florida-acad",
-    "name": "S. Florida Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:s-franc-loano",
     "name": "S. Franc. Loano",
     "market_value": 0
@@ -142306,16 +141763,6 @@
   {
     "club_id": "custom:club:s-marinella",
     "name": "S. Marinella",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:s-martinho-y15",
-    "name": "S. Martinho Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:s-martinho-y17",
-    "name": "S. Martinho Y17",
     "market_value": 0
   },
   {
@@ -142911,11 +142358,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:saburtalo-acad",
-    "name": "Saburtalo Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:sabe",
     "name": "Sabé",
     "market_value": 0
@@ -143043,11 +142485,6 @@
   {
     "club_id": "custom:club:safa-san-luis",
     "name": "Safa San Luis",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:safc-acad",
-    "name": "SAFC Acad",
     "market_value": 0
   },
   {
@@ -143766,16 +143203,6 @@
   {
     "club_id": "custom:club:salgueiros",
     "name": "Salgueiros",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:salgueiros-y15",
-    "name": "Salgueiros Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:salgueiros-y17",
-    "name": "Salgueiros Y17",
     "market_value": 0
   },
   {
@@ -144857,16 +144284,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sandinenses-y15",
-    "name": "Sandinenses Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sandinenses-y17",
-    "name": "Sandinenses Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:sandnessjoen-il",
     "name": "Sandnessjøen IL",
     "market_value": 0
@@ -145309,11 +144726,6 @@
   {
     "club_id": "custom:club:santa-catarina",
     "name": "Santa Catarina",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:santa-clara-y17",
-    "name": "Santa Clara Y17",
     "market_value": 0
   },
   {
@@ -150840,11 +150252,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:shuttle-acad",
-    "name": "Shuttle Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:shuvalan",
     "name": "Shuvalan",
     "market_value": 0
@@ -151673,21 +151080,6 @@
   {
     "club_id": "custom:club:sintra-football",
     "name": "Sintra Football",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sintrense-y15",
-    "name": "Sintrense Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sintrense-y17",
-    "name": "Sintrense Y17",
-    "market_value": 0
-  },
-  {
-    "club_id": 20314,
-    "name": "Sintrense Y19",
     "market_value": 0
   },
   {
@@ -155135,11 +154527,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sousense-y19",
-    "name": "Sousense Y19",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:south-bay",
     "name": "South Bay",
     "market_value": 0
@@ -156826,11 +156213,6 @@
   {
     "club_id": "custom:club:sportroero",
     "name": "Sportroero",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sports-school",
-    "name": "Sports School",
     "market_value": 0
   },
   {
@@ -162000,11 +161382,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sz-juniors",
-    "name": "SZ Juniors",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:sz-lechang",
     "name": "SZ Lechang",
     "market_value": 0
@@ -163047,11 +162424,6 @@
   {
     "club_id": "custom:club:taboeira-form",
     "name": "Taboeira Form",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:taboeira-y19",
-    "name": "Taboeira Y19",
     "market_value": 0
   },
   {
@@ -167165,11 +166537,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:tondela-y15",
-    "name": "Tondela Y15",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:tongeren",
     "name": "Tongeren",
     "market_value": 0
@@ -167402,11 +166769,6 @@
   {
     "club_id": "custom:club:tormenta",
     "name": "Tormenta",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:tormenta-acad",
-    "name": "Tormenta Acad",
     "market_value": 0
   },
   {
@@ -168265,11 +167627,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:transnet-school-of-excellence",
-    "name": "Transnet School of Excellence",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:tranzits",
     "name": "Tranzits",
     "market_value": 0
@@ -168698,11 +168055,6 @@
   {
     "club_id": "custom:club:tri-suarez",
     "name": "Tri. Suarez",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:triangle-acad",
-    "name": "Triangle Acad",
     "market_value": 0
   },
   {
@@ -170589,11 +169941,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:tucson-acad",
-    "name": "Tucson Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:tucuman",
     "name": "Tucumán",
     "market_value": 0
@@ -172165,11 +171512,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:turkiye",
-    "name": "Türkiye",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:turkiye-hagen",
     "name": "Türkiye. Hagen",
     "market_value": 0
@@ -172307,11 +171649,6 @@
   {
     "club_id": "custom:club:u-coimbra-fr",
     "name": "U. Coimbra Fr",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:u-coimbra-y19",
-    "name": "U. Coimbra Y19",
     "market_value": 0
   },
   {
@@ -175003,11 +174340,6 @@
   {
     "club_id": "custom:club:uruacu",
     "name": "Uruaçu",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:uruguay",
-    "name": "Uruguay",
     "market_value": 0
   },
   {
@@ -179447,16 +178779,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:vila-real-y15",
-    "name": "Vila Real Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vila-real-y17",
-    "name": "Vila Real Y17",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:vila-real-ce",
     "name": "Vila Real-CE",
     "market_value": 0
@@ -180865,21 +180187,6 @@
   {
     "club_id": "custom:club:vize-spor",
     "name": "Vize Spor",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vizela-y15",
-    "name": "Vizela Y15",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vizela-y17",
-    "name": "Vizela Y17",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vizela-y19",
-    "name": "Vizela Y19",
     "market_value": 0
   },
   {
@@ -184412,11 +183719,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:wfc",
-    "name": "WFC",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:wh",
     "name": "WH",
     "market_value": 0
@@ -184542,11 +183844,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:whitecaps-acad",
-    "name": "Whitecaps Acad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:whitehawk",
     "name": "Whitehawk",
     "market_value": 0
@@ -184624,11 +183921,6 @@
   {
     "club_id": "custom:club:wick",
     "name": "Wick",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:wick-acad",
-    "name": "Wick Acad",
     "market_value": 0
   },
   {
