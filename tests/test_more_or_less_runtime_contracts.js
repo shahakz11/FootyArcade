@@ -283,7 +283,24 @@ function createHarness(opts = {}) {
     const tag = id.includes('btn') ? 'button' : 'div';
     register(createMockElement(id, tag, focusState));
   }
-  elementsById.get('inline-summary-card').classList.add('hidden');
+  const inlineSummaryCard = elementsById.get('inline-summary-card');
+  inlineSummaryCard.classList.add('hidden');
+  const inlineSummaryHeader = createMockElement('inline-summary-header', 'div');
+  const inlineSummaryActions = createMockElement('inline-summary-actions', 'div');
+  const origInlineActionsInsert = inlineSummaryActions.insertBefore.bind(inlineSummaryActions);
+  inlineSummaryActions.insertBefore = (node, ref) => {
+    register(node);
+    return origInlineActionsInsert(node, ref);
+  };
+  const origInlineActionsAppend = inlineSummaryActions.appendChild.bind(inlineSummaryActions);
+  inlineSummaryActions.appendChild = (node) => {
+    register(node);
+    return origInlineActionsAppend(node);
+  };
+  inlineSummaryActions.appendChild(elementsById.get('inline-share-btn'));
+  inlineSummaryActions.appendChild(elementsById.get('inline-modal-btn'));
+  inlineSummaryHeader.appendChild(inlineSummaryActions);
+  inlineSummaryCard.appendChild(inlineSummaryHeader);
 
   // Modal structure with #bit-wrapper -> #back-in-time-container
   const resultModal = register(createMockElement('result-modal', 'div'));
@@ -1118,6 +1135,68 @@ async function runTests() {
 
     console.log(
       '  ✓ Keyboard focus restores to active guess button across rounds without stealing focus or overriding game-over modal'
+    );
+  }
+
+  // ── Test 8: Inline summary card Next Game CTA injection, idempotency, and analytics ──
+  {
+    for (const lang of ['en', 'es']) {
+      const env = createHarness({
+        lang,
+        puzzleNum: 42,
+        isoDate: '2026-12-19T12:00:00Z',
+      });
+      const chain = env.mockWin.DAILY_MOREORLESS_GAME.chain;
+      const btnMore = env.elementsById.get('btn-more');
+      const btnLess = env.elementsById.get('btn-less');
+      for (let i = 0; i < 10; i++) {
+        const isMore = chain[i + 1].stat_value > chain[i].stat_value;
+        (isMore ? btnMore : btnLess).click();
+        env.flushTimeouts();
+      }
+
+      const inlineCard = env.elementsById.get('inline-summary-card');
+      assert.strictEqual(
+        inlineCard.classList.contains('hidden'),
+        false,
+        `${lang}: #inline-summary-card must be visible after completion`
+      );
+      const inlineCta = env.elementsById.get('fa-inline-next-game-cta');
+      assert.ok(inlineCta, `${lang}: #fa-inline-next-game-cta must be injected on completion`);
+      assert.strictEqual(
+        inlineCta.getAttribute('data-surface'),
+        'inline_summary_card',
+        `${lang}: inline CTA must tag surface as inline_summary_card`
+      );
+      assert.ok(
+        inlineCta.innerHTML.includes(lang === 'es' ? 'SIGUIENTE:' : 'PLAY NEXT:'),
+        `${lang}: inline CTA must display localized Play Next text`
+      );
+
+      // Reopening modal via #inline-modal-btn must keep exactly 1 inline CTA (idempotent)
+      env.elementsById.get('inline-modal-btn').click();
+      const actionRow = env.elementsById.get('inline-share-btn').parentElement;
+      const ctaCount = actionRow.children.filter((c) => c.id === 'fa-inline-next-game-cta').length;
+      assert.strictEqual(
+        ctaCount,
+        1,
+        `${lang}: reopening modal must not duplicate #fa-inline-next-game-cta`
+      );
+
+      // Clicking the inline Next Game CTA must emit next_game_cta_click with surface: inline_summary_card
+      const latestCta = actionRow.children.find((c) => c.id === 'fa-inline-next-game-cta');
+      latestCta.dispatchEvent('click');
+      const clickEv = env.trackedEvents.find((e) => e.eventName === 'next_game_cta_click');
+      assert.ok(
+        clickEv,
+        `${lang}: clicking #fa-inline-next-game-cta must emit next_game_cta_click`
+      );
+      assert.strictEqual(clickEv.surface, 'inline_summary_card');
+      assert.strictEqual(clickEv.from_game, 'more_or_less');
+    }
+
+    console.log(
+      '  ✓ Inline summary card injects idempotent localized Next Game CTA and tracks surface: inline_summary_card'
     );
   }
 
