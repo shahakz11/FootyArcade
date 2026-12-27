@@ -148,15 +148,14 @@
     const loc = typeof window < 'u' && window.location;
     if (!loc) return false;
     const { hostname: h, pathname: p } = loc;
-    if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
-      loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
-      return true;
-    }
-    if (p.startsWith('/templates/') || p.includes('_template.html')) {
-      loc.replace('https://playmaker.best/');
-      return true;
-    }
-    return false;
+    const dest =
+      h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com'
+        ? `${p}${loc.search}${loc.hash}`
+        : p.startsWith('/templates/') || p.includes('_template.html')
+          ? '/'
+          : '';
+    if (dest) loc.replace(`https://playmaker.best${dest}`);
+    return Boolean(dest);
   }
 
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
@@ -225,17 +224,17 @@
     '#059669': '#34d399',
     '#10b981': '#34d399',
     '#ff6699': '#ff94b8',
+    '#f97316': '#fb923c',
+    '#c084fc': '#d8b4fe',
+    '#fb7185': '#fda4af',
   };
 
   function initAccentColor(hex) {
-    const normalized = String(hex || '')
-      .trim()
-      .toLowerCase();
-    const resolved = DARK_ACCESSIBLE_ACCENT_HEX[normalized] || hex;
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16));
+    const resolved = DARK_ACCESSIBLE_ACCENT_HEX[`${hex || ''}`.trim().toLowerCase()] || hex;
+    const rgb = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16)).join(',');
     const st = document.documentElement.style;
-    st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
-    st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
+    st.setProperty('--fa-accent-rgb', rgb);
+    st.setProperty('--fa-accent-glow', `rgba(${rgb},0.25)`);
   }
 
   // ────────────────────────────────────────────────────────
@@ -246,10 +245,8 @@
   }
 
   function formatSolveTime(sec) {
-    const s = Math.round(Number(sec));
-    return Number.isFinite(s) && s > 0
-      ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-      : '';
+    const s = Math.round(+sec);
+    return s > 0 && Number.isFinite(s) ? `${(s / 60) | 0}:${`${s % 60}`.padStart(2, '0')}` : '';
   }
 
   /**
@@ -279,9 +276,7 @@
   const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
 
   function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
-    const c = className ? ` class="${className}"` : '';
-    const s = style ? ` style="${style}"` : '';
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${className ? ` class="${className}"` : ''}${style ? ` style="${style}"` : ''} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
@@ -423,15 +418,6 @@
     return n;
   }
 
-  function _syncSettingsSwitchStates(prefs) {
-    const c = _normalizePrefs(prefs);
-    [
-      ['dark-theme', c.theme === 'dark'],
-      ['high-contrast', c.contrast === 'high'],
-      ['sound-effects', c.sound !== 'off'],
-    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
-  }
-
   let _sfxS;
   function playSfx(cue) {
     if (getDisplayPrefs().sound === 'off') return;
@@ -453,7 +439,11 @@
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch {}
     applyDisplayPrefs(next);
-    _syncSettingsSwitchStates(next);
+    [
+      ['dark-theme', next.theme === 'dark'],
+      ['high-contrast', next.contrast === 'high'],
+      ['sound-effects', next.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
     try {
       const type = 'footy:display-prefs-changed';
       const detail = { ...next };
@@ -465,41 +455,31 @@
   }
 
   const isPendingLeagueLoad = (gameId) => {
-    if (typeof window > 'u' || window.FootyLeagueMode?.active) return false;
-    const { search, pathname } = window.location || {};
+    if (typeof window > 'u') return false;
     const lm = window.FootyLeagueMode;
-    return Boolean(
-      lm?.parseLeagueParams
-        ? lm.parseLeagueParams(search, pathname, gameId)
-        : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
-    );
+    if (lm?.active) return false;
+    const { search: s, pathname: p } = window.location || {};
+    return !!(lm?.parseLeagueParams
+      ? lm.parseLeagueParams(s, p, gameId)
+      : window.FootyUI?.hasPendingLeagueParam?.(s, p, gameId));
   };
 
   const isLeagueLoadInFlight = (gameId) =>
     typeof window < 'u' &&
-    (window.FootyLeagueMode
-      ? Boolean(window.FootyLeagueMode.pendingLoad)
-      : isPendingLeagueLoad(gameId));
+    (window.FootyLeagueMode ? !!window.FootyLeagueMode.pendingLoad : isPendingLeagueLoad(gameId));
 
   function remapEmojiGrid(gridStr) {
     if (!gridStr) return '';
-    const prefs = getDisplayPrefs();
-    let out = String(gridStr);
-    if (prefs.contrast === 'high') {
-      out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-    }
-    if (prefs.theme === 'light') {
-      out = out.replace(/⬛/g, '⬜');
-    }
-    return out;
+    const p = getDisplayPrefs();
+    let out = `${gridStr}`;
+    if (p.contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+    return p.theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
   }
 
   function buildEmojiGrid(score, maxScore, won, isPartial = false) {
     let out = '';
-    for (let i = 0; i < maxScore; i++) {
-      if (i && i % 5 === 0) out += '\n';
-      out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
-    }
+    for (let i = 0; i < maxScore; i++)
+      out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
     return remapEmojiGrid(out);
   }
 
