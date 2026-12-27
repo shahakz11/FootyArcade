@@ -115,6 +115,61 @@ def format_fifa_code(nationality: str, *, strict: bool = False) -> str:
     return code
 
 
+# Raw dataset club abbreviations mapped to clean human-readable display names.
+# Keys are matched case-insensitively after stripping whitespace; raw keys in CSVs
+# and club_locations.json remain untouched for game verification and geo-resolution.
+CLUB_DISPLAY_NAME_OVERRIDES: dict[str, str] = {
+    "zenit s-pb": "Zenit",
+    "sh sipg": "Shanghai Port",
+    "sh shenhua": "Shanghai Shenhua",
+    "bj guoan": "Beijing Guoan",
+    "gz evergrande": "Guangzhou",
+    "gz r&f": "Guangzhou City",
+    "js suning": "Jiangsu Suning",
+    "shakhtar d.": "Shakhtar Donetsk",
+    "vit. guimarães": "Vitória Guimarães",
+    "g. bordeaux": "Bordeaux",
+    "r. strasbourg": "Strasbourg",
+    "c. rizespor": "Çaykur Rizespor",
+    "recr. huelva": "Recreativo Huelva",
+    "apol. limassol": "Apollon Limassol",
+    "atl. nacional": "Atlético Nacional",
+    "indep. santa fe": "Santa Fe",
+    "u. católica": "Universidad Católica",
+    "argentinos jrs.": "Argentinos Juniors",
+}
+
+
+def format_club_display_name(club_name: str) -> str:
+    """Maps raw dataset club abbreviations to clean human-readable display names."""
+    raw = str(club_name or "").strip()
+    if not raw:
+        return ""
+    return CLUB_DISPLAY_NAME_OVERRIDES.get(raw.lower(), raw)
+
+
+def get_career_flight_mystery_header(lang: str = "en") -> str:
+    """Returns the bilingual mystery-quiz header shown before the Career Flight outro reveal."""
+    if normalize_lang(lang) == "es":
+        return "¿ADIVINA EL JUGADOR?"
+    return "GUESS THE PLAYER"
+
+
+def get_career_flight_outro_status_label(lang: str = "en") -> str:
+    """Returns the bilingual top-right odometer status label shown during the outro recap."""
+    if normalize_lang(lang) == "es":
+        return "COMPLETA"
+    return "COMPLETE"
+
+
+def format_mystery_player_fifa_badge(nationality: str, *, strict: bool = False) -> str:
+    """Formats the masked Career Flight portrait badge pill as ``??? [FIFA]``."""
+    code = format_fifa_code(nationality, strict=strict)
+    if code:
+        return f"??? [{code}]"
+    return "???"
+
+
 def format_player_fifa_badge(player_name: str, nationality: str, *, strict: bool = False) -> str:
     """Formats the Career Flight portrait badge pill as ``PLAYER NAME [FIFA]``."""
     name_upper = str(player_name or "").strip().upper()

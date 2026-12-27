@@ -40,15 +40,19 @@ from scripts.social_config import build_utm_url
 from scripts.video_copy_i18n import (
     SURNAME_PARTICLES,
     extract_player_surname,
+    format_club_display_name,
     format_competition_name,
     format_fifa_code,
     format_linem_up_subtitle,
+    format_mystery_player_fifa_badge,
     format_player_fifa_badge,
     format_this_and_that_youtube_title,
     format_ugc_nationality_caption_lead,
     format_ugc_nationality_prompt_lines,
     format_ugc_youtube_description,
     format_ugc_youtube_title,
+    get_career_flight_mystery_header,
+    get_career_flight_outro_status_label,
     get_cta_display_url,
     get_this_and_that_footer_btn_text,
     get_ugc_country_flag,
@@ -199,6 +203,31 @@ class TestFifaCodeAndCareerFlight360Days(unittest.TestCase):
         self.assertEqual(localize_country_name("Italy", lang="es"), "Italia")
         self.assertEqual(localize_country_name("Spain", lang="es"), "España")
         self.assertEqual(localize_country_name("England", lang="en"), "England")
+
+    def test_format_club_display_name_and_career_flight_mystery_copy(self):
+        expected_club_map = {
+            "Zenit S-Pb": "Zenit",
+            "zenit s-pb": "Zenit",
+            "SH SIPG": "Shanghai Port",
+            "SH Shenhua": "Shanghai Shenhua",
+            "BJ Guoan": "Beijing Guoan",
+            "GZ Evergrande": "Guangzhou",
+            "GZ R&F": "Guangzhou City",
+            "Porto": "Porto",
+            "Real Madrid": "Real Madrid",
+            "": "",
+        }
+        for raw, expected in expected_club_map.items():
+            with self.subTest(club=raw):
+                self.assertEqual(format_club_display_name(raw), expected)
+
+        self.assertEqual(get_career_flight_mystery_header("en"), "GUESS THE PLAYER")
+        self.assertEqual(get_career_flight_mystery_header("es"), "¿ADIVINA EL JUGADOR?")
+        self.assertEqual(get_career_flight_outro_status_label("en"), "COMPLETE")
+        self.assertEqual(get_career_flight_outro_status_label("es"), "COMPLETA")
+        self.assertEqual(format_mystery_player_fifa_badge("Brazil", strict=True), "??? [BRA]")
+        self.assertEqual(format_mystery_player_fifa_badge("Nigeria", strict=True), "??? [NGA]")
+        self.assertEqual(format_mystery_player_fifa_badge(""), "???")
 
 
 class TestPassportFcAndUgc360Days(unittest.TestCase):
