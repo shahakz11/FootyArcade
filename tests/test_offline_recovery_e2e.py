@@ -1171,7 +1171,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             context.close()
 
     def test_shell_i18n_503_fallback_and_reload_recovery(self) -> None:
-        """Blocking footy-i18n-shell.*.min.js with HTTP 503 renders non-blank labels on all 9 Settings buttons and recovers when unblocked."""
+        """Blocking footy-i18n-shell.*.min.js with HTTP 503 renders non-blank labels on all 10 Settings buttons and recovers when unblocked."""
         from tests._playwright_e2e_helpers import install_external_route_blocker
 
         cases = (
@@ -1245,7 +1245,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                         }"""
                     )
                     self.assertFalse(fallback_info["hasI18n"])
-                    self.assertEqual(len(fallback_info["buttons"]), 9)
+                    self.assertEqual(len(fallback_info["buttons"]), 10)
                     for btn in fallback_info["buttons"]:
                         self.assertTrue(
                             btn["effectiveLabel"],
