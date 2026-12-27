@@ -1947,6 +1947,83 @@ class TestCiParity(unittest.TestCase):
             "setup-playwright-chromium must define prefix restore-keys",
         )
 
+        pipeline_action_path = ACTIONS_DIR / "setup-python-pipeline" / "action.yml"
+        self.assertTrue(
+            pipeline_action_path.is_file(),
+            ".github/actions/setup-python-pipeline/action.yml must exist",
+        )
+        pipeline_action = pipeline_action_path.read_text(encoding="utf-8")
+        self.assertRegex(
+            pipeline_action,
+            r"uses:\s*actions/setup-python@[0-9a-f]{40}\s+#\s*v7\.1\.0",
+            "setup-python-pipeline must pin actions/setup-python to a 40-char SHA (v7.1.0)",
+        )
+        self.assertRegex(
+            pipeline_action,
+            r"python-version-file:\s*['\"]?\.python-version['\"]?",
+            "setup-python-pipeline must configure python-version-file: '.python-version'",
+        )
+        self.assertIn(
+            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+            pipeline_action,
+            "setup-python-pipeline must filter playwright/greenlet out of requirements.txt",
+        )
+        self.assertIn(
+            "uses: ./.github/actions/pr-safe-cache",
+            pipeline_action,
+            "setup-python-pipeline must delegate ~/.cache/pip caching to ./.github/actions/pr-safe-cache",
+        )
+        self.assertNotIn(
+            "uses: actions/cache@",
+            pipeline_action,
+            "setup-python-pipeline must not invoke actions/cache directly",
+        )
+        self.assertIn("path: ~/.cache/pip", pipeline_action)
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            pipeline_action,
+            "setup-python-pipeline must preserve the pip-pipeline cache key format",
+        )
+        self.assertIn(
+            "${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-\n",
+            pipeline_action,
+            "setup-python-pipeline must define the python-version prefix restore-key",
+        )
+        self.assertIn(
+            "${{ runner.os }}-pip-pipeline-\n",
+            pipeline_action,
+            "setup-python-pipeline must define the fallback pip-pipeline prefix restore-key",
+        )
+        for expected_token in (
+            "install:",
+            "default: 'true'",
+            "requirements-path:",
+            "requirements-sha:",
+            "shell: bash",
+            'pip install --disable-pip-version-check -r "$PIPELINE_REQS"',
+        ):
+            self.assertIn(
+                expected_token,
+                pipeline_action,
+                f"setup-python-pipeline must declare {expected_token!r}",
+            )
+
+        self.assertIn(
+            "uses: ./.github/actions/setup-python-pipeline",
+            pipeline_block,
+            "ci.yml python-pipeline-tests must invoke ./.github/actions/setup-python-pipeline",
+        )
+        self.assertNotIn(
+            "requirements-pipeline.txt",
+            pipeline_block,
+            "ci.yml python-pipeline-tests must not inline requirements-pipeline.txt filtering",
+        )
+        self.assertNotIn(
+            "-pip-pipeline-",
+            pipeline_block,
+            "ci.yml python-pipeline-tests must not inline pip-pipeline cache configuration",
+        )
+
         self.assertTrue(
             DAILY_SHORTS_WORKFLOW_PATH.is_file(),
             ".github/workflows/daily_shorts_reels.yml must exist",
@@ -1954,15 +2031,23 @@ class TestCiParity(unittest.TestCase):
         daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
         self.assertNotIn("cache: 'pip'", daily_text)
         self.assertNotIn("cache-dependency-path: 'requirements.txt'", daily_text)
-        self.assertIn(
-            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
-            daily_text,
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", daily_text)
+        self.assertIn("install: 'false'", daily_text)
+        self.assertLess(
+            daily_text.index("uses: ./.github/actions/setup-python-pipeline"),
+            daily_text.index("id: resolve-slot"),
+            "daily_shorts_reels.yml must run setup-python-pipeline (install: 'false') before resolve-slot",
+        )
+        self.assertLess(
+            daily_text.index("id: resolve-slot"),
+            daily_text.index('pip install --disable-pip-version-check -r "$PIPELINE_REQS"'),
+            "daily_shorts_reels.yml must run resolve-slot before pip install",
         )
         self.assertIn(
-            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            "pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright",
             daily_text,
+            "daily_shorts_reels.yml must install constrained playwright using -c requirements.txt",
         )
-        self.assertIn("restore-keys:", daily_text)
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", daily_text)
         self.assertIn("uses: ./.github/actions/setup-playwright-chromium", daily_text)
         self.assertIn("uses: ./.github/actions/setup-video-engine", daily_text)
@@ -1986,19 +2071,19 @@ class TestCiParity(unittest.TestCase):
                 f"{scheduled_path.name} must not cache pip on full requirements.txt",
             )
             self.assertIn(
-                "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+                "uses: ./.github/actions/setup-python-pipeline",
                 sched_text,
-                f"{scheduled_path.name} must filter playwright/greenlet for pip cache key",
+                f"{scheduled_path.name} must invoke ./.github/actions/setup-python-pipeline",
             )
-            self.assertIn(
-                "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            self.assertNotIn(
+                "requirements-pipeline.txt",
                 sched_text,
-                f"{scheduled_path.name} must reuse the Linux-pip-pipeline-* cache convention",
+                f"{scheduled_path.name} must not inline requirements-pipeline.txt filtering",
             )
-            self.assertIn(
-                "restore-keys:",
+            self.assertNotIn(
+                "-pip-pipeline-",
                 sched_text,
-                f"{scheduled_path.name} must define prefix restore-keys on its pip cache",
+                f"{scheduled_path.name} must not inline pip-pipeline cache configuration",
             )
 
     def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
@@ -2759,8 +2844,26 @@ jobs:
         ]
         self.assertGreaterEqual(
             len(setup_python_indices),
-            4,
-            "Expected at least 4 actions/setup-python steps in .github/workflows/ci.yml",
+            3,
+            "Expected at least 3 direct actions/setup-python steps in .github/workflows/ci.yml",
+        )
+        self.assertIn(
+            "uses: ./.github/actions/setup-python-pipeline",
+            "\n".join(ci_lines),
+            "Expected .github/workflows/ci.yml to invoke ./.github/actions/setup-python-pipeline",
+        )
+        pipeline_action_text = (ACTIONS_DIR / "setup-python-pipeline" / "action.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIsNone(
+            re.search(r"(?m)^\s*python-version\s*:", pipeline_action_text),
+            ".github/actions/setup-python-pipeline/action.yml must use python-version-file: '.python-version', "
+            "not hardcoded python-version",
+        )
+        self.assertRegex(
+            pipeline_action_text,
+            r"python-version-file:\s*['\"]?\.python-version['\"]?",
+            ".github/actions/setup-python-pipeline/action.yml must specify python-version-file: '.python-version'",
         )
 
         # Ensure no step in ci.yml hardcodes python-version:
@@ -2852,9 +2955,13 @@ jobs:
 
         ci_blocks = _parse_workflow_job_blocks(ci_text)
         pipeline_job_block = ci_blocks["python-pipeline-tests"]
+        pipeline_action_text = (ACTIONS_DIR / "setup-python-pipeline" / "action.yml").read_text(
+            encoding="utf-8"
+        )
         has_filtered_pipeline_reqs = (
-            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\""
-            in pipeline_job_block
+            "uses: ./.github/actions/setup-python-pipeline" in pipeline_job_block
+            and "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\""
+            in pipeline_action_text
         )
 
         value_flags = {"-r", "--requirement", "-c", "--constraint"}
@@ -2919,9 +3026,14 @@ jobs:
         # and every cache step in ci.yml, lint.yml, deploy.yml, and scheduled workflows defines restore-keys
         self.assertNotIn("cache: 'pip'", ci_text)
         self.assertIn(
-            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            "uses: ./.github/actions/setup-python-pipeline",
             pipeline_job_block,
-            "python-pipeline-tests must key its pip cache on .python-version and filtered requirements hash",
+            "python-pipeline-tests must delegate Python setup and pip caching to ./.github/actions/setup-python-pipeline",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            pipeline_action_text,
+            "setup-python-pipeline must key its pip cache on .python-version and filtered requirements hash",
         )
         for wf_path in (
             CI_WORKFLOW_PATH,
@@ -2932,6 +3044,7 @@ jobs:
             AUTO_REPLY_WORKFLOW_PATH,
             WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
             ACTIONS_DIR / "setup-node-cached" / "action.yml",
+            ACTIONS_DIR / "setup-python-pipeline" / "action.yml",
         ):
             wf_text = wf_path.read_text(encoding="utf-8")
             cache_steps = list(
@@ -2940,15 +3053,15 @@ jobs:
                     wf_text,
                 )
             )
-            has_delegated_node_cache = bool(
+            has_delegated_cache = bool(
                 re.search(
-                    r"(?m)^[ \t]+uses:\s*\./\.github/actions/setup-node-cached\b",
+                    r"(?m)^[ \t]+uses:\s*\./\.github/actions/(?:setup-node-cached|setup-python-pipeline)\b",
                     wf_text,
                 )
             )
             self.assertTrue(
-                len(cache_steps) > 0 or has_delegated_node_cache,
-                f"{wf_path.name} must define at least one cache step or invoke setup-node-cached",
+                len(cache_steps) > 0 or has_delegated_cache,
+                f"{wf_path.name} must define at least one cache step or invoke setup-node-cached/setup-python-pipeline",
             )
             for match in cache_steps:
                 # Inspect the step body until the next step ("- name:") or job boundary
@@ -4422,7 +4535,7 @@ updates:
             "fetch_footballer_broll.yml must keep persist-credentials: false on actions/checkout",
         )
 
-        # fetch_footballer_broll.yml must use filtered pip-pipeline cache with restore-keys (no broad cache: 'pip')
+        # fetch_footballer_broll.yml must delegate filtered pip-pipeline setup/caching to setup-python-pipeline
         self.assertNotIn(
             "cache: 'pip'",
             workflow_text,
@@ -4434,14 +4547,9 @@ updates:
             "fetch_footballer_broll.yml must not cache pip against full requirements.txt",
         )
         self.assertIn(
-            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            "uses: ./.github/actions/setup-python-pipeline",
             workflow_text,
-            "fetch_footballer_broll.yml must reuse the filtered pip-pipeline cache key",
-        )
-        self.assertIn(
-            "restore-keys:",
-            workflow_text,
-            "fetch_footballer_broll.yml must define prefix restore-keys for its pip cache",
+            "fetch_footballer_broll.yml must invoke ./.github/actions/setup-python-pipeline",
         )
 
         # yt-dlp must be pinned to an exact version
@@ -5190,14 +5298,27 @@ updates:
         workflow_files = sorted(
             p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
         )
-        expected_workflows = {
-            f".github/workflows/{p.name}"
-            for p in workflow_files
-            if re.search(
+        python_version_actions = {
+            p.parent.name
+            for p in sorted(ACTIONS_DIR.glob("*/action.y*ml"))
+            if p.is_file()
+            and re.search(
                 r"python-version-file:\s*['\"]?\.python-version['\"]?",
                 p.read_text(encoding="utf-8"),
             )
         }
+        expected_workflows: set[str] = set()
+        for p in workflow_files:
+            wf_text = p.read_text(encoding="utf-8")
+            reads_directly = bool(
+                re.search(r"python-version-file:\s*['\"]?\.python-version['\"]?", wf_text)
+            )
+            reads_via_action = any(
+                re.search(rf"uses:\s*\./\.github/actions/{re.escape(action_name)}\b", wf_text)
+                for action_name in python_version_actions
+            )
+            if reads_directly or reads_via_action:
+                expected_workflows.add(f".github/workflows/{p.name}")
         self.assertGreater(
             len(expected_workflows),
             0,
