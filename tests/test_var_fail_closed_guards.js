@@ -3216,6 +3216,7 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
       reason: 'Scored 60 senior goals for West Ham between 2020 and 2026.',
       stat: '60 Goals',
       goals: 60,
+      year: '2020-2026',
       club: 'West Ham',
     }
   );
@@ -3239,6 +3240,7 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
       reason: 'Scored 62 senior goals for AS Saint-Etienne between 2012 and 2022.',
       stat: '62 Goals',
       goals: 62,
+      year: '2012-2022',
       club: 'AS Saint-Etienne',
     }
   );
@@ -3684,6 +3686,7 @@ function testVarPromptParityQualifiersTransferGuardsCacheAndLock() {
         accepted: true,
         club: 'Anderlecht',
         goals: 30,
+        year: '2013-2015',
         stat: '30 Goals',
         reason: 'Aleksandar Mitrovic scored 30 league goals for Anderlecht.',
       }
@@ -4386,6 +4389,412 @@ function testExactCutoffFeeAndRoundedScaling() {
   );
 }
 
+function testHardenedTransferAndClubSpanVarGuards() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. Live false positive regression (VAR Reviews row 425 / Puzzle Overrides row 52):
+  // Merih Demiral with from_club: "Atalanta BC" while reason cites Juventus -> Al-Ahli
+  assertRejectedCleanly(
+    'top_transfers Nationality Mode Merih Demiral club contradiction in reason',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 46,
+        puzzleId: 'league:world-cup:turkey',
+        theme: 'Turkey',
+        guess: 'Merih Demiral',
+        cutoff_fee: 21100000,
+        context:
+          'Top transfers for Turkey players (nationality mode). 10th-place cutoff fee is €21.1M.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Merih Demiral represents Turkey internationally and transferred from Sassuolo to Juventus in 2019 for a verified fee of €19.5M, but his transfer from Juventus to Al-Ahli in 2023 for €23.0M exceeds the €21.1M cutoff.',
+        stat: '€23.0M Transfer',
+        fee_amount: 23000000,
+        year: '2023',
+        from_club: 'Atalanta BC',
+        to_club: 'Al-Ahli SFC',
+        nationality: 'Turkey',
+      }
+    )
+  );
+
+  // 2. Empty from_club or to_club fails closed in both Club Mode and Nationality Mode
+  assertRejectedCleanly(
+    'top_transfers Nationality Mode empty from_club',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 46,
+        theme: 'Turkey',
+        guess: 'Empty From Player',
+        cutoff_fee: 21100000,
+        context:
+          'Top transfers for Turkey players (nationality mode). 10th-place cutoff fee is €21.1M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred to Benfica for €25.0M in 2023.',
+        stat: '€25.0M Transfer',
+        fee_amount: 25000000,
+        year: '2023',
+        from_club: '',
+        to_club: 'Benfica',
+        nationality: 'Turkey',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_transfers Nationality Mode empty to_club',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 46,
+        theme: 'Turkey',
+        guess: 'Empty To Player',
+        cutoff_fee: 21100000,
+        context:
+          'Top transfers for Turkey players (nationality mode). 10th-place cutoff fee is €21.1M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred from Feyenoord for €25.0M in 2023.',
+        stat: '€25.0M Transfer',
+        fee_amount: 25000000,
+        year: '2023',
+        from_club: 'Feyenoord',
+        to_club: '',
+        nationality: 'Turkey',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_transfers Club Mode empty from_club',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 12,
+        theme: 'Arsenal',
+        guess: 'Club Mode Empty From',
+        cutoff_fee: 25000000,
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €25.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Joined Arsenal for €50.0M in 2023.',
+        stat: '€50.0M Transfer',
+        fee_amount: 50000000,
+        year: '2023',
+        from_club: '',
+        to_club: 'Arsenal',
+      }
+    )
+  );
+
+  // 3. Self-transfers fail closed (exact and canonical alias)
+  assertRejectedCleanly(
+    'top_transfers Nationality Mode self-transfer via alias (Man City -> Manchester City)',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 47,
+        theme: 'England',
+        guess: 'Self Transfer Player',
+        cutoff_fee: 30000000,
+        context:
+          'Top transfers for England players (nationality mode). 10th-place cutoff fee is €30.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Moved from Man City to Manchester City for €60.0M.',
+        stat: '€60.0M Transfer',
+        fee_amount: 60000000,
+        year: '2023',
+        from_club: 'Man City',
+        to_club: 'Manchester City',
+        nationality: 'England',
+      }
+    )
+  );
+
+  // 4. Fee sanity ceiling: > €250M fails closed; <= €250M passes
+  assertRejectedCleanly(
+    'top_transfers fee above €250M sanity ceiling',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 48,
+        theme: 'Brazil',
+        guess: 'Inflated Fee Player',
+        cutoff_fee: 40000000,
+        context:
+          'Top transfers for Brazil players (nationality mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred from Barcelona to PSG in 2023 for €260.0M.',
+        stat: '€260.0M Transfer',
+        fee_amount: 260000000,
+        year: '2023',
+        from_club: 'Barcelona',
+        to_club: 'PSG',
+        nationality: 'Brazil',
+      }
+    )
+  );
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 49,
+        theme: 'Turkey',
+        guess: 'Orkun Kökçü',
+        cutoff_fee: 21000000,
+        context:
+          'Top transfers for Turkey players (nationality mode). 10th-place cutoff fee is €21.0M.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Orkun Kökçü is a Turkish international whose transfer from Feyenoord to Benfica in 2023 for €25.0M exceeds the €21M cutoff.',
+        stat: '€25.0M Transfer',
+        fee_amount: 25000000,
+        year: '2023',
+        from_club: 'Feyenoord',
+        to_club: 'SL Benfica',
+        nationality: 'Turkey',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid Nationality Mode transfer with canonical club alias in reason (Benfica vs SL Benfica) must pass'
+    );
+  }
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 50,
+        theme: 'Juventus',
+        guess: 'Teun Koopmeiners',
+        cutoff_fee: 40000000,
+        context:
+          'Top record signings / incoming transfers TO Juventus (club mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred from Atalanta to Juventus in 2024 for €54.7M.',
+        stat: '€54.7M Transfer',
+        fee_amount: 54700000,
+        year: '2024',
+        from_club: 'Atalanta BC',
+        to_club: 'Juventus',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid Club Mode transfer with club alias Atalanta vs Atalanta BC in reason must pass'
+    );
+  }
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 51,
+        theme: 'Brazil',
+        guess: 'Ceiling Boundary Player',
+        cutoff_fee: 40000000,
+        context:
+          'Top transfers for Brazil players (nationality mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred from Barcelona to PSG in 2023 for €250.0M.',
+        stat: '€250.0M Transfer',
+        fee_amount: 250000000,
+        year: '2023',
+        from_club: 'Barcelona',
+        to_club: 'PSG',
+        nationality: 'Brazil',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'Transfer fee at exact €250M ceiling must pass');
+  }
+
+  // 5. Live false positive regression (VAR Reviews row 430 / Puzzle Overrides row 55):
+  // Edin Dzeko for Manchester City (2012–2026) with missing year, out-of-range year, or 2011-2015 span
+  assertRejectedCleanly(
+    'top_scorers club_span Edin Dzeko missing year',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Edin Dzeko',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Edin Dzeko scored 72 goals for Manchester City, exceeding the 57-goal cutoff.',
+        stat: '72 Goals',
+        goals: 72,
+        year: '',
+        club: 'Manchester City',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_scorers club_span Edin Dzeko out-of-range year (2011)',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Edin Dzeko',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Edin Dzeko scored 72 goals for Manchester City.',
+        stat: '72 Goals',
+        goals: 72,
+        year: '2011',
+        club: 'Manchester City',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_scorers club_span Edin Dzeko 2011-2015 career span in reason',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Edin Dzeko',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Edin Dzeko scored 72 goals for Manchester City from 2011-2015, exceeding the 57-goal cutoff.',
+        stat: '72 Goals',
+        goals: 72,
+        year: '2015',
+        club: 'Manchester City',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_scorers club_span Edin Dzeko between 2011 and 2015 in reason',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Edin Dzeko',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Edin Dzeko scored 72 goals for Manchester City between 2011 and 2015, exceeding the 57-goal cutoff.',
+        stat: '72 Goals',
+        goals: 72,
+        year: '2015',
+        club: 'Manchester City',
+      }
+    )
+  );
+
+  // 6. Valid club_span approvals (in-window and straddling with explicit subtraction subtotal) pass
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Riyad Mahrez',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Riyad Mahrez scored 78 goals for Man City from 2018-2023, exceeding the 57-goal cutoff.',
+        stat: '78 Goals',
+        goals: 78,
+        year: '2018-2023',
+        club: 'Man City',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid in-window club_span appeal with club alias Man City must pass'
+    );
+  }
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Sergio Aguero',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Sergio Aguero played for Manchester City from 2011-2021; subtracting pre-2012 seasons leaves 230 goals in 2012-2021.',
+        stat: '230 Goals',
+        goals: 230,
+        year: '2012-2021',
+        club: 'Manchester City',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Straddling-era club_span appeal with explicit pre-startYear subtraction subtotal must pass'
+    );
+  }
+
+  // 7. Prompt parity: both getVarGameCriteria_ and src/engines/top_scorers.js include pre-startYear subtraction & fail-closed split rules
+  const gasCriteria = sandbox.getVarGameCriteria_(
+    'top_scorers',
+    'Manchester City (2012–2026)',
+    'Edin Dzeko'
+  );
+  assert(
+    gasCriteria.includes('subtract all pre-2012 seasons') &&
+      gasCriteria.includes('NEVER use their full club career total') &&
+      gasCriteria.includes(
+        'exact per-season splits cannot be verified, you MUST return accepted=false'
+      ),
+    'getVarGameCriteria_ must include pre-startYear subtraction and fail-closed split rules'
+  );
+
+  const tsConfig = extractTop10Config('src/engines/top_scorers.js');
+  const clientCtx = tsConfig.buildVarContext('Edin Dzeko', {
+    name: 'Manchester City (2012–2026)',
+    scorers: [{ player_name: 'Cut', goals: 57 }],
+  });
+  assert(
+    clientCtx.includes('subtract all pre-2012 seasons') &&
+      clientCtx.includes('never use full club career totals') &&
+      clientCtx.includes('return accepted=false if exact per-season splits cannot be verified'),
+    'src/engines/top_scorers.js buildVarContext must include pre-startYear subtraction and fail-closed split rules'
+  );
+
+  console.log(
+    '  ✓ Hardened top_transfers (clubs, self-transfer, €250M cap, reason cross-check) & top_scorers club_span year-window/prompt guards pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -4413,6 +4822,7 @@ function runAll() {
   testLiveClubAliasesAndDisbandmentStripping();
   testVarPromptParityQualifiersTransferGuardsCacheAndLock();
   testExactCutoffFeeAndRoundedScaling();
+  testHardenedTransferAndClubSpanVarGuards();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 
