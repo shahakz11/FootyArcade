@@ -819,10 +819,11 @@ class TestWorkflowWiring(unittest.TestCase):
         save_step = content[content.index("- name: Save Automation State") :]
         self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
 
-        # Step ordering: Resolve Publishing Slot -> Restore Automation State -> Check Publishing Slot Ledger -> heavy setup
+        # Step ordering: Resolve Publishing Slot -> Check Publish Window -> Restore Automation State -> Check Publishing Slot Ledger -> heavy setup
         checkout_idx = content.index("- name: Check out repository")
         python_idx = content.index("- name: Set up Python")
         resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
+        window_guard_idx = content.index("- name: Check Publish Window")
         restore_state_idx = content.index("- name: Restore Automation State")
         slot_guard_idx = content.index("- name: Check Publishing Slot Ledger")
         ffmpeg_idx = content.index("- name: Set up FFmpeg")
@@ -841,7 +842,8 @@ class TestWorkflowWiring(unittest.TestCase):
         save_state_idx = content.index("- name: Save Automation State")
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
-        self.assertLess(resolve_slot_idx, restore_state_idx)
+        self.assertLess(resolve_slot_idx, window_guard_idx)
+        self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
         for heavy_idx in (
             ffmpeg_idx,
@@ -859,25 +861,37 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertLess(node_idx, video_engine_idx)
         self.assertLess(publisher_idx, record_slot_idx)
         self.assertLess(record_slot_idx, save_state_idx)
+        self.assertIn(
+            "scripts/setup_cronjob_org.py \\\n            --check-publish-window", content
+        )
         self.assertIn("scripts/ci_state_sync.py check-slot", content)
         self.assertIn("scripts/ci_state_sync.py record-slot", content)
+        self.assertIn("steps.window-guard.outputs.skip != 'true'", content)
         self.assertIn("steps.slot-guard.outputs.skip != 'true'", content)
 
         # trigger_source choice input and resolve-slot export
         self.assertIn("trigger_source:", content)
         self.assertIn("- cronjob_org", content)
-        resolve_block = content[resolve_slot_idx:restore_state_idx]
+        resolve_block = content[resolve_slot_idx:window_guard_idx]
         self.assertIn(
             "INPUT_TRIGGER_SOURCE: ${{ github.event.inputs.trigger_source }}", resolve_block
         )
         self.assertIn('echo "trigger_source=${RESOLVED_TRIGGER_SOURCE}"', resolve_block)
 
-        # slot-guard passes INPUT_GAME via --game
+        # window-guard gates Restore Automation State and Check Publishing Slot Ledger
+        window_guard_block = content[window_guard_idx:restore_state_idx]
+        self.assertIn("id: window-guard", window_guard_block)
+        self.assertIn("--check-publish-window", window_guard_block)
+        restore_state_block = content[restore_state_idx:slot_guard_idx]
+        self.assertIn("if: steps.window-guard.outputs.skip != 'true'", restore_state_block)
+
+        # slot-guard passes INPUT_GAME via --game and is gated by window-guard
         slot_guard_block = content[slot_guard_idx:ffmpeg_idx]
+        self.assertIn("if: steps.window-guard.outputs.skip != 'true'", slot_guard_block)
         self.assertIn("INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}", slot_guard_block)
         self.assertIn('--game "$INPUT_GAME"', slot_guard_block)
 
-        # Heavy setup steps must be gated on slot-guard skip != 'true'
+        # Heavy setup steps must be gated on both window-guard and slot-guard skip != 'true'
         for step_name in (
             "Set up FFmpeg",
             "Prepare pipeline requirements (exclude playwright and greenlet)",
@@ -891,9 +905,9 @@ class TestWorkflowWiring(unittest.TestCase):
             next_step = content.find("\n      - name: ", start + 1)
             step_block = content[start : next_step if next_step != -1 else len(content)]
             self.assertIn(
-                "if: steps.slot-guard.outputs.skip != 'true'",
+                "if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'",
                 step_block,
-                f"Step {step_name!r} must be gated on slot-guard skip != 'true'",
+                f"Step {step_name!r} must be gated on window-guard and slot-guard skip != 'true'",
             )
 
         # Publisher step wires per-platform skip flags and --outcome-json
@@ -912,22 +926,33 @@ class TestWorkflowWiring(unittest.TestCase):
             record_slot_idx : content.index("- name: Auto-Reply to Correct Answers on Recent Reels")
         ]
         self.assertIn(
-            "if: always() && steps.slot-guard.outputs.skip != 'true' && "
+            "if: always() && steps.window-guard.outputs.skip != 'true' && "
+            "steps.slot-guard.outputs.skip != 'true' && "
             "steps.resolve-slot.outputs.dry_run != 'true' && "
             "steps.publish-shorts.outcome != 'skipped'",
             record_block,
         )
         self.assertIn("INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}", record_block)
+        self.assertIn(
+            "TRIGGER_SOURCE: ${{ steps.resolve-slot.outputs.trigger_source }}", record_block
+        )
         self.assertIn('--game "$INPUT_GAME"', record_block)
+        self.assertIn('--trigger-source "$TRIGGER_SOURCE"', record_block)
         self.assertIn("--outcome-json", record_block)
 
-        # Tail state/secret sync steps skip duplicate runs via always() && skip != 'true'
+        # Tail state/secret sync steps skip duplicate and out-of-window runs via always() && skip != 'true'
         sync_tiktok_block = content[sync_tiktok_idx:save_state_idx]
-        self.assertIn("if: always() && steps.slot-guard.outputs.skip != 'true'", sync_tiktok_block)
+        self.assertIn(
+            "if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'",
+            sync_tiktok_block,
+        )
         save_state_block = content[
             save_state_idx : content.index("- name: Clean up API secrets & credentials")
         ]
-        self.assertIn("if: always() && steps.slot-guard.outputs.skip != 'true'", save_state_block)
+        self.assertIn(
+            "if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'",
+            save_state_block,
+        )
 
     def test_auto_reply_workflow_has_state_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
@@ -1907,6 +1932,90 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
             self.assertEqual(recovered["platforms"]["instagram"]["status"], "completed")
             self.assertEqual(recovered["platforms"]["tiktok"]["status"], "completed")
             self.assertNotIn("reason", recovered["platforms"]["tiktok"])
+
+    def test_record_slot_persists_trigger_source_in_legacy_and_outcome_modes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(priv_dir, exist_ok=True)
+
+            # Legacy binary mode via CLI with trigger_source=schedule
+            rc = state_sync.main(
+                [
+                    "record-slot",
+                    "--mode",
+                    "this_and_that",
+                    "--lang",
+                    "en",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--run-id",
+                    "9001",
+                    "--event-name",
+                    "schedule",
+                    "--trigger-source",
+                    "schedule",
+                    "--private-dir",
+                    priv_dir,
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            # Outcome JSON mode via CLI with trigger_source=cronjob_org
+            outcome_path = os.path.join(tmpdir, "outcome_cron.json")
+            with open(outcome_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "linem_up",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "platforms": {
+                            "youtube": {"status": "completed"},
+                            "instagram": {"status": "completed"},
+                            "tiktok": {"status": "completed"},
+                        },
+                    },
+                    f,
+                )
+            rc2 = state_sync.main(
+                [
+                    "record-slot",
+                    "--mode",
+                    "linem_up",
+                    "--lang",
+                    "en",
+                    "--utc-date",
+                    "2026-12-26",
+                    "--run-id",
+                    "9002",
+                    "--event-name",
+                    "workflow_dispatch",
+                    "--trigger-source",
+                    "cronjob_org",
+                    "--outcome-json",
+                    outcome_path,
+                    "--private-dir",
+                    priv_dir,
+                ]
+            )
+            self.assertEqual(rc2, 0)
+
+            # Direct helper call with trigger_source=manual
+            manual_entry = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-26",
+                run_id="9003",
+                event_name="workflow_dispatch",
+                trigger_source="manual",
+                private_dir=priv_dir,
+            )
+            self.assertEqual(manual_entry["trigger_source"], "manual")
+
+            ledger = state_sync._load_slot_ledger(priv_dir)
+            self.assertEqual(ledger["2026-12-26|this_and_that|en"]["trigger_source"], "schedule")
+            self.assertEqual(ledger["2026-12-26|linem_up|en"]["trigger_source"], "cronjob_org")
+            self.assertEqual(ledger["2026-12-26|career_flight|en"]["trigger_source"], "manual")
 
 
 if __name__ == "__main__":

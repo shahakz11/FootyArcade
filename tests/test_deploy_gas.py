@@ -85,7 +85,35 @@ class TestDeployGasScript(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             deploy_gas.validate_clasp_config(root_clasp_path)
 
-    def test_dry_run_exits_zero_without_running_clasp(self):
+    def test_validate_clasp_config_rejects_wrong_root_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_clasp = os.path.join(tmpdir, ".clasp.json")
+            with open(bad_clasp, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "scriptId": deploy_gas.EXPECTED_SCRIPT_ID,
+                        "rootDir": "gas_outreach",
+                    },
+                    fh,
+                )
+            with self.assertRaises(RuntimeError) as cm:
+                deploy_gas.validate_clasp_config(bad_clasp)
+            self.assertIn("Unexpected rootDir", str(cm.exception))
+
+    def test_validate_appsscript_manifest_accepts_backend_manifest_and_rejects_missing_scopes(self):
+        manifest = deploy_gas.validate_appsscript_manifest(deploy_gas.APPSSCRIPT_JSON)
+        for scope in deploy_gas.REQUIRED_OAUTH_SCOPES:
+            self.assertIn(scope, manifest["oauthScopes"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_manifest = os.path.join(tmpdir, "appsscript.json")
+            with open(bad_manifest, "w", encoding="utf-8") as fh:
+                json.dump({"oauthScopes": ["https://www.googleapis.com/auth/spreadsheets"]}, fh)
+            with self.assertRaises(RuntimeError) as cm:
+                deploy_gas.validate_appsscript_manifest(bad_manifest)
+            self.assertIn("script.external_request", str(cm.exception))
+
+    def test_dry_run_exits_zero_without_running_clasp_and_cleans_up_staged_code_js(self):
         with mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run:
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -93,6 +121,60 @@ class TestDeployGasScript(unittest.TestCase):
                     deploy_gas.main(["--dry-run"])
             self.assertEqual(cm.exception.code, 0)
             mock_run.assert_not_called()
+            self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
+
+    def test_validation_error_and_push_failure_leave_no_stale_gas_code_js(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fake_gas_dir = os.path.join(tmpdir, "gas")
+            os.makedirs(fake_gas_dir, exist_ok=True)
+            fake_dest_js = os.path.join(fake_gas_dir, "Code.js")
+            with open(os.path.join(fake_gas_dir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "wrong-id", "rootDir": "."}, fh)
+
+            buf = io.StringIO()
+            with (
+                mock.patch.object(deploy_gas, "GAS_DIR", fake_gas_dir),
+                mock.patch.object(deploy_gas, "DEST_JS", fake_dest_js),
+                redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas.main(["--dry-run"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertFalse(os.path.exists(fake_dest_js))
+
+        # Push failure cleans up gas/Code.js
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 10 Versions ~\n10 - prev\n", stderr=""
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout=f"2 Deployments.\n- AKfycbHEAD @HEAD\n- {deploy_gas.DEPLOYMENT_ID} @10 - prev\n",
+            stderr="",
+        )
+        push_fail = subprocess.CompletedProcess(
+            args=["clasp"], returncode=2, stdout="", stderr="push boom"
+        )
+        buf_fail = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, push_fail],
+            ),
+            redirect_stdout(buf_fail),
+        ):
+            with self.assertRaises(SystemExit) as cm_fail:
+                deploy_gas.main([])
+        self.assertEqual(cm_fail.exception.code, 2)
+        self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
+
+    def test_claspignore_files_exist_and_exclude_non_source_files(self):
+        gas_ignore = os.path.join(ROOT_DIR, "gas", ".claspignore")
+        self.assertTrue(os.path.isfile(gas_ignore))
+        with open(gas_ignore, encoding="utf-8") as fh:
+            content = fh.read()
+        for pattern in ("README.md", "**/*.md", "**/*.bak", "**/*.tmp", "**/.*"):
+            self.assertIn(pattern, content)
 
     def test_verify_web_app_health_success(self):
         with mock.patch(
@@ -132,11 +214,21 @@ class TestDeployGasScript(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("timed out", msg)
 
-    def test_strict_mode_exits_nonzero_on_failed_health_check(self):
+    def test_strict_mode_rolls_back_and_exits_nonzero_on_failed_health_check(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 41 Versions ~\n41 - Previous\n", stderr=""
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout=f"2 Deployments.\n- AKfycbHEAD @HEAD\n- {deploy_gas.DEPLOYMENT_ID} @41 - Prev\n",
+            stderr="",
+        )
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok, fake_ok],
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
@@ -148,10 +240,25 @@ class TestDeployGasScript(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     deploy_gas.main(["--strict", "--description", "CI deploy abc1234"])
             self.assertEqual(cm.exception.code, 1)
-            self.assertEqual(mock_run.call_count, 2)
-            deploy_call_cmd = mock_run.call_args_list[1].args[0]
+            self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
+            self.assertEqual(mock_run.call_count, 5)
+            deploy_call_cmd = mock_run.call_args_list[3].args[0]
             self.assertIn(deploy_gas.DEPLOYMENT_ID, deploy_call_cmd)
             self.assertIn("CI deploy abc1234", deploy_call_cmd)
+            rollback_call_cmd = mock_run.call_args_list[4].args[0]
+            self.assertEqual(
+                rollback_call_cmd[-7:],
+                [
+                    "deploy",
+                    "-i",
+                    deploy_gas.DEPLOYMENT_ID,
+                    "-V",
+                    "41",
+                    "-d",
+                    "Rollback: backend strict health check failed",
+                ],
+            )
+            self.assertIn("Rolled back", buf.getvalue())
 
     def test_strict_mode_exits_nonzero_on_network_error(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
@@ -167,6 +274,25 @@ class TestDeployGasScript(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     deploy_gas.main(["--strict"])
             self.assertEqual(cm.exception.code, 1)
+            self.assertIn("Skipping automatic rollback", buf.getvalue())
+
+    def test_version_cap_blocks_deploy_at_195_without_pushing(self):
+        versions_195 = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 195 Versions ~\n195 - Cap\n", stderr=""
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[versions_195]
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            with self.assertRaises(SystemExit) as cm:
+                deploy_gas.main([])
+        self.assertEqual(cm.exception.code, 1)
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertIn("195/200", buf.getvalue())
+        self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
 
     def test_non_strict_mode_warns_and_succeeds_on_health_check_failure(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
@@ -181,6 +307,7 @@ class TestDeployGasScript(unittest.TestCase):
             with redirect_stdout(buf):
                 deploy_gas.main(["--description", "Local test"])
             self.assertIn("non-fatal", buf.getvalue())
+            self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
 
 
 class TestDeployWorkflowContract(unittest.TestCase):
@@ -217,7 +344,14 @@ class TestDeployWorkflowContract(unittest.TestCase):
         self.assertIn("deploy_gas: ${{ steps.changes.outputs.deploy_gas }}", self.workflow_text)
         self.assertEqual(
             deploy_gas.GAS_WATCHED_PATHS,
-            ("google-apps-script.js", "gas/", "scripts/deploy_gas.py"),
+            (
+                "google-apps-script.js",
+                "gas/",
+                "gas/.claspignore",
+                "scripts/deploy_gas.py",
+                "scripts/clasp_deploy_utils.py",
+                ".github/actions/deploy-clasp/action.yml",
+            ),
         )
         detect_start = self.workflow_text.index("\n  detect_changes:")
         detect_end = self.workflow_text.index("\n  deploy_gas:", detect_start)

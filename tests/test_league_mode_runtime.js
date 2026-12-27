@@ -1241,8 +1241,8 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       'Injected hub styles must use semantic --fa-* tokens and currentColor badge borders'
     );
     assert.ok(
-      /\.fa-lm-hub-cta\{[^}]*min-height:36px/.test(injectedStyle.textContent),
-      '.fa-lm-hub-cta must enforce a 36px+ touch target height'
+      /\.fa-lm-hub-cta\{[^}]*min-height:44px/.test(injectedStyle.textContent),
+      '.fa-lm-hub-cta must enforce a 44px+ touch target height'
     );
     assert.ok(
       !injectedStyle.textContent.includes('#39ff14') &&
