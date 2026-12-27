@@ -366,6 +366,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"./games/tailwind.min.css?v={expected_v}",
             f"./games/footy-ui.min.css?v={expected_v}",
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
+            f"./games/footy-i18n-shell.en.min.js?v={expected_v}",
+            f"./games/footy-i18n-shell.es.min.js?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
             *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],

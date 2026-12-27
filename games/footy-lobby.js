@@ -486,7 +486,7 @@
     'daily-scorecard-share-UABM2MQ5.js',
     'modal-SY2VSLZN.js',
     'onboarding-C77WPZUA.js',
-    'settings-KSQEUVWU.js',
+    'settings-HDMCWQR5.js',
     'share-ZXVVIP6K.js',
     'stats-V7HG2F25.js',
     'var-C76SZFHS.js',

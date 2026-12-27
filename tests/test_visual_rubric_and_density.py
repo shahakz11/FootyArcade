@@ -2,8 +2,11 @@
 """
 tests/test_visual_rubric_and_density.py
 =======================================
-Playwright visual rubric, mobile fold, touch-target density, and Editorial
-design token gate across all 26 English and Spanish Playmaker routes.
+Playwright visual rubric, mobile fold, touch-target density, below-the-fold
+controls, interactive overlays, Editorial design token (light & dark),
+high-contrast mode, and default-motion celebration gate across all 26 core
+Playmaker routes plus EN/ES representative routes for every non-core template
+family.
 
 When ``VISUAL_RUBRIC_ARTIFACT_DIR`` is set in the environment, captures
 viewport-clipped mobile (390x844) and desktop (1280x800) PNG screenshots for
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -38,6 +42,8 @@ MOBILE_VIEWPORT = {"width": 390, "height": 844}
 NARROW_VIEWPORT = {"width": 320, "height": 568}
 DESKTOP_VIEWPORT = {"width": 1280, "height": 800}
 
+_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
 GAME_MODES: tuple[str, ...] = (
     "top_transfers",
     "transfer_destination",
@@ -53,12 +59,98 @@ GAME_MODES: tuple[str, ...] = (
     "more_or_less",
 )
 
+
+def resolve_latest_dated_answers_route(rel_dir: str, url_prefix: str) -> str:
+    """Resolve the newest ``YYYY-MM-DD`` answers route containing ``index.html``."""
+    base_dir = REPO_ROOT / rel_dir
+    if not base_dir.is_dir():
+        raise FileNotFoundError(f"Expected answers directory not found: {base_dir}")
+    dated_dirs = sorted(
+        entry.name
+        for entry in base_dir.iterdir()
+        if entry.is_dir() and _DATE_DIR_RE.match(entry.name) and (entry / "index.html").is_file()
+    )
+    if not dated_dirs:
+        raise FileNotFoundError(f"No dated answers pages found under {base_dir}")
+    prefix = url_prefix.rstrip("/")
+    return f"{prefix}/{dated_dirs[-1]}/"
+
+
+def baseline_route_key(route: str) -> str:
+    """Map dynamic dated answers routes to canonical baseline keys."""
+    if re.fullmatch(r"/answers/\d{4}-\d{2}-\d{2}/", route):
+        return "/answers/<latest>/"
+    if re.fullmatch(r"/es/respuestas/\d{4}-\d{2}-\d{2}/", route):
+        return "/es/respuestas/<latest>/"
+    return route
+
+
 LOBBY_ROUTES: tuple[str, ...] = ("/", "/es/")
 GAME_ROUTES: tuple[str, ...] = tuple(
     [f"/games/{mode}.html" for mode in GAME_MODES]
     + [f"/es/games/{mode}.html" for mode in GAME_MODES]
 )
-ALL_ROUTES: tuple[str, ...] = LOBBY_ROUTES + GAME_ROUTES
+CORE_ROUTES: tuple[str, ...] = LOBBY_ROUTES + GAME_ROUTES
+
+LEAGUE_HUB_ROUTES: tuple[str, ...] = (
+    "/leagues/europa-league/",
+    "/es/ligas/europa-league/",
+)
+LEAGUE_MODE_ROUTES: tuple[str, ...] = (
+    "/leagues/europa-league/top-transfers/",
+    "/es/ligas/europa-league/top-fichajes/",
+)
+ANSWERS_HUB_ROUTES: tuple[str, ...] = (
+    "/answers/",
+    "/es/respuestas/",
+)
+LATEST_ANSWERS_ROUTES: tuple[str, ...] = (
+    resolve_latest_dated_answers_route("answers", "/answers"),
+    resolve_latest_dated_answers_route("es/respuestas", "/es/respuestas"),
+)
+TRIVIA_HUB_ROUTES: tuple[str, ...] = (
+    "/trivia/",
+    "/es/trivia/",
+)
+GUIDE_ROUTES: tuple[str, ...] = (
+    "/guides/how-to-play/",
+    "/es/guias/como-jugar/",
+)
+ENTITY_HUB_ROUTES: tuple[str, ...] = (
+    "/clubs/barcelona/",
+    "/es/clubes/barcelona/",
+)
+LEGAL_ROUTES: tuple[str, ...] = (
+    "/privacy.html",
+    "/es/privacy.html",
+)
+UTILITY_ROUTES: tuple[str, ...] = ("/404.html",)
+
+NON_CORE_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
+    LEAGUE_HUB_ROUTES
+    + LEAGUE_MODE_ROUTES
+    + ANSWERS_HUB_ROUTES
+    + LATEST_ANSWERS_ROUTES
+    + TRIVIA_HUB_ROUTES
+    + GUIDE_ROUTES
+    + ENTITY_HUB_ROUTES
+    + LEGAL_ROUTES
+    + UTILITY_ROUTES
+)
+
+ALL_ROUTES: tuple[str, ...] = CORE_ROUTES + NON_CORE_REPRESENTATIVE_ROUTES
+
+
+def route_fold_kind(route: str) -> str:
+    """Return the fold classification for *route*: lobby, game, league_hub, or content."""
+    if route in LOBBY_ROUTES:
+        return "lobby"
+    if route in GAME_ROUTES or route in LEAGUE_MODE_ROUTES:
+        return "game"
+    if route in LEAGUE_HUB_ROUTES:
+        return "league_hub"
+    return "content"
+
 
 EDITORIAL_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     "/",
@@ -127,12 +219,13 @@ _READ_CLS_JS = """() => new Promise((resolve) => {
 })"""
 
 _MEASURE_MOBILE_JS = """(params) => {
-    const { isLobby, foldHeight, minTouchPx } = params;
+    const { isLobby, routeKind: rawKind, foldHeight, minTouchPx } = params;
+    const routeKind = rawKind || (isLobby ? 'lobby' : 'game');
     const scrollWidth = document.documentElement.scrollWidth;
     const clientWidth = document.documentElement.clientWidth;
 
     let fold = {};
-    if (isLobby) {
+    if (routeKind === 'lobby') {
         const grid = document.getElementById('games-grid');
         const gridRect = grid ? grid.getBoundingClientRect() : null;
         const cards = grid
@@ -149,6 +242,58 @@ _MEASURE_MOBILE_JS = """(params) => {
             stackedChromeHeight: gridRect ? Math.max(0, Math.round(gridRect.top * 10) / 10) : null,
             fullCardsAbove,
             cardHeadersAbove,
+        };
+    } else if (routeKind === 'league_hub') {
+        const cardSelectors = [
+            'main[data-league-hub="true"] a[data-game-id]',
+            'a[data-league-slug][data-game-id]',
+        ];
+        let firstCard = null;
+        for (const selector of cardSelectors) {
+            const candidates = Array.from(document.querySelectorAll(selector));
+            for (const el of candidates) {
+                if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+                const st = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                if (st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+                    const gameId = el.getAttribute('data-game-id') || '';
+                    firstCard = {
+                        selector: gameId ? `a[data-game-id="${gameId}"]` : selector,
+                        top: Math.round(r.top * 10) / 10,
+                        bottom: Math.round(r.bottom * 10) / 10,
+                        width: Math.round(r.width * 10) / 10,
+                        height: Math.round(r.height * 10) / 10,
+                    };
+                    break;
+                }
+            }
+            if (firstCard) break;
+        }
+        fold = {
+            kind: 'league_hub',
+            firstCard,
+        };
+    } else if (routeKind === 'content') {
+        const headingEl =
+            document.querySelector('h1:not(.sr-only):not(.fa-sr-only)') ||
+            document.querySelector('h1');
+        let heading = null;
+        if (headingEl) {
+            const st = getComputedStyle(headingEl);
+            const r = headingEl.getBoundingClientRect();
+            if (st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+                heading = {
+                    selector: headingEl.id ? '#' + headingEl.id : 'h1',
+                    top: Math.round(r.top * 10) / 10,
+                    bottom: Math.round(r.bottom * 10) / 10,
+                    width: Math.round(r.width * 10) / 10,
+                    height: Math.round(r.height * 10) / 10,
+                };
+            }
+        }
+        fold = {
+            kind: 'content',
+            heading,
         };
     } else {
         const primarySelectors = [
@@ -219,12 +364,15 @@ _MEASURE_MOBILE_JS = """(params) => {
     };
 
     const interactiveNodes = Array.from(
-        document.querySelectorAll('button, a, input, [role="button"]')
+        document.querySelectorAll('button, a, input, summary, [role="button"]')
     );
     const undersizedTargets = [];
     const clippedControls = [];
     const visibleControls = [];
+    const belowFoldUndersizedTargets = [];
+    const belowFoldClippedControls = [];
     let aboveFoldInteractiveCount = 0;
+    let belowFoldInteractiveCount = 0;
 
     for (const el of interactiveNodes) {
         if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
@@ -240,12 +388,39 @@ _MEASURE_MOBILE_JS = """(params) => {
         }
         const r = el.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) continue;
-        if (r.top >= foldHeight || r.bottom <= 0) continue;
-        aboveFoldInteractiveCount += 1;
+        if (r.bottom <= 0) continue;
+
         const selector = describeEl(el);
+        const scrollParent = findHorizontalScrollContainer(el);
+        const boundsRect = scrollParent ? scrollParent.getBoundingClientRect() : r;
+        const isUndersized = r.width < minTouchPx - 0.5 || r.height < minTouchPx - 0.5;
+        const isClipped = boundsRect.left < -1 || boundsRect.right > clientWidth + 1;
+
+        if (r.top >= foldHeight) {
+            belowFoldInteractiveCount += 1;
+            if (isUndersized) {
+                belowFoldUndersizedTargets.push({
+                    selector,
+                    width: Math.round(r.width * 10) / 10,
+                    height: Math.round(r.height * 10) / 10,
+                    top: Math.round(r.top * 10) / 10,
+                });
+            }
+            if (isClipped) {
+                belowFoldClippedControls.push({
+                    selector,
+                    left: Math.round(boundsRect.left * 10) / 10,
+                    right: Math.round(boundsRect.right * 10) / 10,
+                    viewportWidth: clientWidth,
+                });
+            }
+            continue;
+        }
+
+        aboveFoldInteractiveCount += 1;
         visibleControls.push({ el, selector, rect: r });
 
-        if (r.width < minTouchPx - 0.5 || r.height < minTouchPx - 0.5) {
+        if (isUndersized) {
             undersizedTargets.push({
                 selector,
                 width: Math.round(r.width * 10) / 10,
@@ -254,9 +429,7 @@ _MEASURE_MOBILE_JS = """(params) => {
             });
         }
 
-        const scrollParent = findHorizontalScrollContainer(el);
-        const boundsRect = scrollParent ? scrollParent.getBoundingClientRect() : r;
-        if (boundsRect.left < -1 || boundsRect.right > clientWidth + 1) {
+        if (isClipped) {
             clippedControls.push({
                 selector,
                 left: Math.round(boundsRect.left * 10) / 10,
@@ -295,6 +468,10 @@ _MEASURE_MOBILE_JS = """(params) => {
         undersizedTargets,
         hitboxOverlaps,
         clippedControls,
+        belowFoldInteractiveCount,
+        belowFoldUndersizedCount: belowFoldUndersizedTargets.length,
+        belowFoldUndersizedTargets,
+        belowFoldClippedControls,
     };
 }"""
 
@@ -500,44 +677,55 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         }
     }
 
-    const neonSubstrings = ['#39ff14', '#00ff87', 'rgb(57, 255, 20)', 'rgb(0, 255, 135)'];
+    const neonSubstrings = [
+        '#39ff14',
+        '#00ff87',
+        '#00f0ff',
+        'rgb(57, 255, 20)',
+        'rgb(0, 255, 135)',
+        'rgb(0, 240, 255)',
+        '0, 240, 255',
+    ];
+    const neonComputedTokens = [
+        'rgb(57, 255, 20)',
+        'rgb(0, 255, 135)',
+        'rgb(0, 240, 255)',
+    ];
     const neonRootVars = [];
     const neonElements = [];
-    if (!isDark) {
-        for (const [prop, val] of Object.entries(rootVars)) {
-            const lowered = val.toLowerCase();
-            if (neonSubstrings.some((tok) => lowered.includes(tok))) {
-                neonRootVars.push(`${prop}: ${val}`);
-            }
+    for (const [prop, val] of Object.entries(rootVars)) {
+        const lowered = val.toLowerCase();
+        if (neonSubstrings.some((tok) => lowered.includes(tok))) {
+            neonRootVars.push(`${prop}: ${val}`);
         }
-        neonRootVars.sort();
+    }
+    neonRootVars.sort();
 
-        const styleProps = [
-            'color',
-            'backgroundColor',
-            'borderTopColor',
-            'borderBottomColor',
-            'borderLeftColor',
-            'borderRightColor',
-            'outlineColor',
-            'boxShadow',
-        ];
-        for (const el of Array.from(document.querySelectorAll('body, body *'))) {
-            if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
-            const st = getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden') continue;
-            for (const prop of styleProps) {
-                const val = String(st[prop] || '').toLowerCase();
-                if (val.includes('rgb(57, 255, 20)') || val.includes('rgb(0, 255, 135)')) {
-                    const selector = el.id
-                        ? '#' + el.id
-                        : el.tagName.toLowerCase() +
-                          (typeof el.className === 'string' && el.className.trim()
-                              ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
-                              : '');
-                    neonElements.push({ selector, prop, value: val });
-                    break;
-                }
+    const styleProps = [
+        'color',
+        'backgroundColor',
+        'borderTopColor',
+        'borderBottomColor',
+        'borderLeftColor',
+        'borderRightColor',
+        'outlineColor',
+        'boxShadow',
+    ];
+    for (const el of Array.from(document.querySelectorAll('body, body *'))) {
+        if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        for (const prop of styleProps) {
+            const val = String(st[prop] || '').toLowerCase();
+            if (neonComputedTokens.some((tok) => val.includes(tok))) {
+                const selector = el.id
+                    ? '#' + el.id
+                    : el.tagName.toLowerCase() +
+                      (typeof el.className === 'string' && el.className.trim()
+                          ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
+                          : '');
+                neonElements.push({ selector, prop, value: val });
+                break;
             }
         }
     }
@@ -574,11 +762,26 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
 
+    const darkSurfaceOk = Boolean(
+        cardStyle &&
+            (cardStyle.backgroundColor === 'rgb(30, 41, 59)' ||
+                cardStyle.backgroundColor.startsWith('rgba(30, 41, 59,'))
+    );
     const checks = isDark
         ? {
               data_theme_dark: root.getAttribute('data-theme') === 'dark',
               background_0f172a: bodyStyle.backgroundColor === 'rgb(15, 23, 42)',
+              surface_1e293b: darkSurfaceOk,
               body_ink_f8fafc: bodyStyle.color === 'rgb(248, 250, 252)',
+              primary_emerald_dark:
+                  hasToken('#10b981', 'rgb(16, 185, 129)') ||
+                  allVarValues.some((v) => v.includes('16, 185, 129')),
+              accent_amber_dark:
+                  hasToken('#f59e0b', 'rgb(245, 158, 11)') ||
+                  allVarValues.some((v) => v.includes('245, 158, 11')),
+              error_dark:
+                  hasToken('#ff4d4d', 'rgb(255, 77, 77)') ||
+                  allVarValues.some((v) => v.includes('255, 77, 77')),
               h1_barlow_condensed: h1FontOk,
               body_plus_jakarta_sans: bodyFontOk,
               zero_horizontal_overflow: overflowPx === 0,
@@ -616,6 +819,71 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         neonRootVars,
         neonElementCount: neonElements.length,
         neonElements: neonElements.slice(0, 15),
+    };
+}"""
+
+_MEASURE_HIGH_CONTRAST_JS = """() => {
+    const root = document.documentElement;
+    const rootStyle = getComputedStyle(root);
+    const bodyStyle = getComputedStyle(document.body);
+
+    const parseColor = (raw) => {
+        if (!raw) return null;
+        const s = String(raw).trim();
+        const hex = s.match(/^#([0-9a-f]{6})$/i);
+        if (hex) {
+            const n = parseInt(hex[1], 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        const rgb = s.match(/rgba?\\((\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+        if (rgb) {
+            return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+        }
+        return null;
+    };
+
+    const relLum = (rgb) => {
+        if (!rgb) return null;
+        const chan = rgb.map((c) => {
+            const v = c / 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+    };
+
+    const contrastRatio = (c1, c2) => {
+        const l1 = relLum(c1);
+        const l2 = relLum(c2);
+        if (l1 === null || l2 === null) return 0;
+        const hi = Math.max(l1, l2);
+        const lo = Math.min(l1, l2);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    };
+
+    const dataContrast = root.getAttribute('data-contrast');
+    const accentRgb = rootStyle.getPropertyValue('--fa-accent-rgb').trim();
+    const ctaStart = rootStyle.getPropertyValue('--fa-cta-start').trim();
+    const ctaText = rootStyle.getPropertyValue('--fa-cta-text').trim();
+    const overflowPx = Math.max(
+        0,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    const bodyContrastRatio = contrastRatio(
+        parseColor(bodyStyle.backgroundColor),
+        parseColor(bodyStyle.color)
+    );
+    const ctaContrastRatio = contrastRatio(parseColor(ctaStart), parseColor(ctaText));
+
+    return {
+        dataContrast,
+        accentRgb,
+        ctaStart,
+        ctaText,
+        bodyBg: bodyStyle.backgroundColor,
+        bodyColor: bodyStyle.color,
+        bodyContrastRatio,
+        ctaContrastRatio,
+        overflowPx,
     };
 }"""
 
@@ -664,9 +932,13 @@ def evaluate_narrow_viewport_clipping(
     baseline: dict[str, Any],
 ) -> list[str]:
     """Return failure messages for visible controls clipped past 320x568 viewport edges."""
-    max_clipped = int(baseline["horizontal_overflow"].get("max_clipped_controls_320", 0))
+    cfg = baseline["horizontal_overflow"]
+    default_max_clipped = int(cfg.get("max_clipped_controls_320", 0))
+    per_route_caps: dict[str, int] = cfg.get("per_route_max_clipped_320", {})
     failures: list[str] = []
     for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
+        max_clipped = int(per_route_caps.get(bkey, default_max_clipped))
         clipped = metrics.get("clipped_320_controls", [])
         if len(clipped) > max_clipped:
             sample = ", ".join(
@@ -685,13 +957,21 @@ def evaluate_hitbox_overlaps(
     baseline: dict[str, Any],
 ) -> list[str]:
     """Return failure messages for pairwise hitbox overlaps among visible interactive controls."""
-    max_overlaps = int(baseline["touch_targets"].get("max_hitbox_overlaps", 0))
+    cfg = baseline["touch_targets"]
+    default_max_overlaps = int(cfg.get("max_hitbox_overlaps", 0))
+    per_route_caps: dict[str, Any] = cfg.get("per_route_max_hitbox_overlaps", {})
     failures: list[str] = []
     for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
+        route_cap_entry = per_route_caps.get(bkey, default_max_overlaps)
         for vp_label, key in (
             ("390x844", "hitbox_overlaps_390"),
             ("320x568", "hitbox_overlaps_320"),
         ):
+            if isinstance(route_cap_entry, dict):
+                max_overlaps = int(route_cap_entry.get(vp_label, default_max_overlaps))
+            else:
+                max_overlaps = int(route_cap_entry)
             overlaps = metrics.get(key, [])
             if len(overlaps) > max_overlaps:
                 sample = ", ".join(
@@ -713,12 +993,14 @@ def evaluate_interactive_overlays(
     """Return failure messages for undersized controls, overlaps, or clipping inside open overlays."""
     cfg = baseline.get("interactive_overlays", {})
     min_px = int(cfg.get("min_size_px", 44))
-    max_undersized = int(cfg.get("max_undersized", 0))
-    max_overlaps = int(cfg.get("max_overlaps", 0))
-    max_clipped = int(cfg.get("max_clipped", 0))
+    default_max_undersized = int(cfg.get("max_undersized", 0))
+    default_max_overlaps = int(cfg.get("max_overlaps", 0))
+    default_max_clipped = int(cfg.get("max_clipped", 0))
+    per_overlay_caps: dict[str, dict[str, dict[str, int]]] = cfg.get("per_overlay_caps", {})
     failures: list[str] = []
 
     for overlay_name, viewports in overlays_data.items():
+        overlay_vp_caps = per_overlay_caps.get(overlay_name, {})
         for vp_label, metrics in viewports.items():
             if not metrics.get("found", False):
                 failures.append(f"{overlay_name} [{vp_label}]: overlay container not found")
@@ -728,6 +1010,11 @@ def evaluate_interactive_overlays(
                     f"{overlay_name} [{vp_label}]: no visible interactive controls measured"
                 )
                 continue
+
+            vp_caps = overlay_vp_caps.get(vp_label, {})
+            max_undersized = int(vp_caps.get("max_undersized", default_max_undersized))
+            max_overlaps = int(vp_caps.get("max_overlaps", default_max_overlaps))
+            max_clipped = int(vp_caps.get("max_clipped", default_max_clipped))
 
             undersized = metrics.get("undersizedTargets", [])
             if len(undersized) > max_undersized:
@@ -769,7 +1056,7 @@ def evaluate_above_the_fold(
     routes_data: dict[str, dict[str, Any]],
     baseline: dict[str, Any],
 ) -> list[str]:
-    """Return failure messages for lobby or game above-the-fold regressions."""
+    """Return failure messages for lobby, league-hub, game, or content above-the-fold regressions."""
     cfg = baseline["above_the_fold"]
     fold_height = float(cfg["fold_height_px"])
     lobby_max_grid_top = float(cfg["lobby_max_grid_top_px"])
@@ -780,8 +1067,10 @@ def evaluate_above_the_fold(
     below_fold_routes: list[str] = []
 
     for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
         fold = metrics["fold"]
-        if fold["kind"] == "lobby":
+        kind = fold["kind"]
+        if kind == "lobby":
             grid_top = fold.get("gridTop")
             full_cards = int(fold.get("fullCardsAbove", 0))
             headers_above = int(fold.get("cardHeadersAbove", 0))
@@ -797,6 +1086,44 @@ def evaluate_above_the_fold(
                     f"{route}: lobby #games-grid has insufficient cards above {fold_height}px "
                     f"(fullCardsAbove={full_cards}, cardHeadersAbove={headers_above})"
                 )
+        elif kind == "league_hub":
+            first_card = fold.get("firstCard")
+            if first_card is None:
+                failures.append(f"{route}: no visible playable mode card found on league hub")
+                continue
+            bottom = float(first_card["bottom"])
+            selector = first_card["selector"]
+            if bottom > fold_height:
+                below_fold_routes.append(route)
+                if bkey not in allowed_below:
+                    failures.append(
+                        f"{route}: first playable mode card {selector} clips below the fold at "
+                        f"bottom={bottom}px (max {fold_height}px)"
+                    )
+                elif bottom > float(allowed_below[bkey]):
+                    failures.append(
+                        f"{route}: first playable mode card {selector} regressed further below the fold "
+                        f"at bottom={bottom}px (baseline cap {allowed_below[bkey]}px)"
+                    )
+        elif kind == "content":
+            heading = fold.get("heading")
+            if heading is None:
+                failures.append(f"{route}: no visible primary <h1> heading found")
+                continue
+            bottom = float(heading["bottom"])
+            selector = heading["selector"]
+            if bottom > fold_height:
+                below_fold_routes.append(route)
+                if bkey not in allowed_below:
+                    failures.append(
+                        f"{route}: primary heading {selector} is below the fold at "
+                        f"bottom={bottom}px (max {fold_height}px)"
+                    )
+                elif bottom > float(allowed_below[bkey]):
+                    failures.append(
+                        f"{route}: primary heading {selector} regressed further below the fold "
+                        f"at bottom={bottom}px (baseline cap {allowed_below[bkey]}px)"
+                    )
         else:
             primary = fold.get("primaryControl")
             if primary is None:
@@ -806,15 +1133,15 @@ def evaluate_above_the_fold(
             selector = primary["selector"]
             if bottom > fold_height:
                 below_fold_routes.append(route)
-                if route not in allowed_below:
+                if bkey not in allowed_below:
                     failures.append(
                         f"{route}: primary control {selector} is below the fold at "
                         f"bottom={bottom}px (max {fold_height}px)"
                     )
-                elif bottom > float(allowed_below[route]):
+                elif bottom > float(allowed_below[bkey]):
                     failures.append(
                         f"{route}: primary control {selector} regressed further below the fold "
-                        f"at bottom={bottom}px (baseline cap {allowed_below[route]}px)"
+                        f"at bottom={bottom}px (baseline cap {allowed_below[bkey]}px)"
                     )
 
     if len(below_fold_routes) > max_below_routes:
@@ -839,9 +1166,10 @@ def evaluate_touch_targets(
     total_undersized = 0
 
     for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
         count = int(metrics["undersized_count"])
         total_undersized += count
-        cap = int(per_route_caps.get(route, 0))
+        cap = int(per_route_caps.get(bkey, 0))
         if count > cap:
             sample = ", ".join(
                 f"{item['selector']} ({item['width']}x{item['height']}px @ y={item['top']}px)"
@@ -860,11 +1188,61 @@ def evaluate_touch_targets(
     return failures
 
 
+def evaluate_below_fold_controls(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for below-the-fold touch-target or 320px clipping regressions."""
+    cfg = baseline.get("below_fold_controls", {})
+    min_px = int(cfg.get("min_size_px", baseline["touch_targets"]["min_size_px"]))
+    max_total_undersized = int(cfg.get("max_total_undersized", 0))
+    per_route_undersized: dict[str, int] = cfg.get("per_route_max_undersized", {})
+    per_route_clipped_320: dict[str, int] = cfg.get("per_route_max_clipped_320", {})
+    default_max_clipped = int(cfg.get("max_clipped_controls_320", 0))
+
+    failures: list[str] = []
+    total_undersized = 0
+
+    for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
+        count = int(metrics.get("below_fold_undersized_count", 0))
+        total_undersized += count
+        cap = int(per_route_undersized.get(bkey, 0))
+        if count > cap:
+            sample = ", ".join(
+                f"{item['selector']} ({item['width']}x{item['height']}px @ y={item['top']}px)"
+                for item in metrics.get("below_fold_undersized_targets", [])[:5]
+            )
+            failures.append(
+                f"{route}: {count} below-the-fold interactive element(s) below "
+                f"{min_px}x{min_px}px (baseline cap {cap}); sample: {sample}"
+            )
+
+        clipped = metrics.get("below_fold_clipped_320_controls", [])
+        clip_cap = int(per_route_clipped_320.get(bkey, default_max_clipped))
+        if len(clipped) > clip_cap:
+            sample = ", ".join(
+                f"{item['selector']} (left={item['left']}px, right={item['right']}px, vw={item['viewportWidth']}px)"
+                for item in clipped[:5]
+            )
+            failures.append(
+                f"{route}: {len(clipped)} below-the-fold control(s) clipped at 320x568 "
+                f"(baseline cap {clip_cap}); sample: {sample}"
+            )
+
+    if total_undersized > max_total_undersized:
+        failures.append(
+            f"Total undersized below-the-fold touch targets regressed: "
+            f"{total_undersized} > baseline cap {max_total_undersized}"
+        )
+    return failures
+
+
 def evaluate_editorial_design(
     editorial_data: dict[str, dict[str, dict[str, Any]]],
     baseline: dict[str, Any],
 ) -> list[str]:
-    """Return failure messages for Editorial token, font, or neon-leak regressions."""
+    """Return failure messages for Editorial token, font, or neon-leak regressions in light and dark modes."""
     cfg = baseline["editorial_design"]
     min_scores: dict[str, int] = cfg["min_compliance_score"]
     max_neon_vars: dict[str, int] = cfg["max_neon_root_vars"]
@@ -885,25 +1263,90 @@ def evaluate_editorial_design(
                     f"{score}/{info['maxScore']} (min {min_score}); failing: {failing_checks}"
                 )
 
-            if theme_mode != "dark":
-                neon_vars = info.get("neonRootVars", [])
-                if len(neon_vars) > max_vars:
-                    failures.append(
-                        f"[{theme_mode}] {route}: legacy neon :root custom properties regressed to "
-                        f"{len(neon_vars)} (baseline cap {max_vars}): {neon_vars}"
-                    )
+            neon_vars = info.get("neonRootVars", [])
+            if len(neon_vars) > max_vars:
+                failures.append(
+                    f"[{theme_mode}] {route}: legacy neon :root custom properties regressed to "
+                    f"{len(neon_vars)} (baseline cap {max_vars}): {neon_vars}"
+                )
 
-                neon_el_count = int(info.get("neonElementCount", 0))
-                neon_el_cap = int(route_neon_caps.get(route, 0))
-                if neon_el_count > neon_el_cap:
-                    sample = ", ".join(
-                        f"{item['selector']}[{item['prop']}={item['value']}]"
-                        for item in info.get("neonElements", [])[:5]
-                    )
-                    failures.append(
-                        f"[{theme_mode}] {route}: legacy neon computed-style elements regressed to "
-                        f"{neon_el_count} (baseline cap {neon_el_cap}); sample: {sample}"
-                    )
+            neon_el_count = int(info.get("neonElementCount", 0))
+            neon_el_cap = int(route_neon_caps.get(route, 0))
+            if neon_el_count > neon_el_cap:
+                sample = ", ".join(
+                    f"{item['selector']}[{item['prop']}={item['value']}]"
+                    for item in info.get("neonElements", [])[:5]
+                )
+                failures.append(
+                    f"[{theme_mode}] {route}: legacy neon computed-style elements regressed to "
+                    f"{neon_el_count} (baseline cap {neon_el_cap}); sample: {sample}"
+                )
+    return failures
+
+
+def evaluate_high_contrast(
+    high_contrast_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for data-contrast='high' attribute, overflow, or contrast regressions."""
+    cfg = baseline.get("high_contrast", {})
+    min_body_contrast = float(cfg.get("min_body_contrast_ratio", 7.0))
+    min_cta_contrast = float(cfg.get("min_cta_contrast_ratio", 4.5))
+    expected_accent_rgb = str(cfg.get("expected_accent_rgb", "140, 45, 11"))
+    failures: list[str] = []
+
+    if not high_contrast_data:
+        return ["high_contrast: no representative routes audited"]
+
+    for route, info in high_contrast_data.items():
+        if info.get("dataContrast") != "high":
+            failures.append(
+                f"[high-contrast] {route}: expected data-contrast='high', got {info.get('dataContrast')!r}"
+            )
+        ov = int(info.get("overflowPx", 0))
+        if ov > 0:
+            failures.append(f"[high-contrast] {route}: horizontal overflow detected ({ov}px)")
+        body_ratio = float(info.get("bodyContrastRatio", 0.0))
+        if body_ratio < min_body_contrast:
+            failures.append(
+                f"[high-contrast] {route}: body contrast ratio {body_ratio:.2f}:1 < {min_body_contrast:.2f}:1 "
+                f"(bg={info.get('bodyBg')}, fg={info.get('bodyColor')})"
+            )
+        cta_ratio = float(info.get("ctaContrastRatio", 0.0))
+        if cta_ratio < min_cta_contrast:
+            failures.append(
+                f"[high-contrast] {route}: CTA token contrast ratio {cta_ratio:.2f}:1 < {min_cta_contrast:.2f}:1 "
+                f"(ctaStart={info.get('ctaStart')}, ctaText={info.get('ctaText')})"
+            )
+        if expected_accent_rgb and re.sub(r"\s+", "", str(info.get("accentRgb", ""))) != re.sub(
+            r"\s+", "", expected_accent_rgb
+        ):
+            failures.append(
+                f"[high-contrast] {route}: expected --fa-accent-rgb={expected_accent_rgb!r}, "
+                f"got {info.get('accentRgb')!r}"
+            )
+    return failures
+
+
+def evaluate_default_motion_celebration(
+    celebration_data: dict[str, Any],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages if default-motion win celebrations fail or error."""
+    _ = baseline
+    failures: list[str] = []
+    if not celebration_data:
+        return ["default_motion_celebration: check did not execute"]
+    if not celebration_data.get("result_modal_visible", False):
+        failures.append("default_motion_celebration: #result-modal did not open on win")
+    if not celebration_data.get("celebration_observed", False):
+        failures.append(
+            "default_motion_celebration: win celebration DOM state (#fa-win-confetti / non-static animation) not observed"
+        )
+    if celebration_data.get("reduced_motion_matched", True):
+        failures.append(
+            "default_motion_celebration: context unexpectedly matched prefers-reduced-motion: reduce"
+        )
     return failures
 
 
@@ -912,15 +1355,25 @@ def evaluate_cls_budget(
     baseline: dict[str, Any],
 ) -> list[str]:
     """Return failure messages for any route exceeding the CLS budget on mobile or desktop."""
-    max_cls = float(baseline.get("cls", {}).get("max_cls", 0.10))
+    cls_cfg = baseline.get("cls", {})
+    default_max_cls = float(cls_cfg.get("max_cls", 0.10))
+    per_route_max_cls: dict[str, Any] = cls_cfg.get("per_route_max_cls", {})
     failures: list[str] = []
     for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
+        route_cap = per_route_max_cls.get(bkey)
         for vp_label, key, src_key in (
             ("390x844", "cls_mobile", "cls_mobile_sources"),
             ("1280x800", "cls_desktop", "cls_desktop_sources"),
         ):
+            if isinstance(route_cap, dict) and vp_label in route_cap:
+                cap = float(route_cap[vp_label])
+                exceeded = float(metrics.get(key, 0.0)) > cap
+            else:
+                cap = default_max_cls
+                exceeded = float(metrics.get(key, 0.0)) >= cap
             val = float(metrics.get(key, 0.0))
-            if val >= max_cls:
+            if exceeded:
                 top_sources = metrics.get(src_key, [])
                 src_desc = ", ".join(
                     f"{'+'.join(item.get('sources', []))} ({item.get('value')})"
@@ -928,7 +1381,7 @@ def evaluate_cls_budget(
                 )
                 suffix = f"; top shifts: {src_desc}" if src_desc else ""
                 failures.append(
-                    f"{route} [{vp_label}]: CLS={val:.4f} >= budget {max_cls:.2f}{suffix}"
+                    f"{route} [{vp_label}]: CLS={val:.4f} exceeds budget {cap:.4f}{suffix}"
                 )
     return failures
 
@@ -959,8 +1412,79 @@ def _capture_route_screenshots(
     }
 
 
+def _seed_all_done_and_milestone_storage(page: Page) -> None:
+    """Seed localStorage with the other 11 daily games won today so winning played_with triggers both milestone and all-done CTA."""
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    entries: dict[str, str] = {
+        "playmaker_cookie_consent": "granted",
+        "footy_consent": "accepted",
+        "footy_v2_played_with_htp_seen": "1",
+    }
+    for mode in GAME_MODES:
+        if mode == "played_with":
+            continue
+        entries[f"footy_v2_{mode}"] = json.dumps(
+            {
+                "played": 1,
+                "won": 1,
+                "streak": 1,
+                "bestStreak": 1,
+                "lastPlayedDate": today,
+                "lastPuzzleNum": 1,
+                "history": {
+                    "1": {
+                        "won": True,
+                        "outcome": "win",
+                        "score": 5,
+                        "maxScore": 5,
+                        "date": today,
+                    }
+                },
+            }
+        )
+    page.evaluate(
+        """(items) => {
+            localStorage.clear();
+            for (const [k, v] of Object.entries(items)) {
+                localStorage.setItem(k, v);
+            }
+        }""",
+        entries,
+    )
+
+
+def _win_played_with_clue_one(page: Page) -> None:
+    """Solve daily Played With on clue 1 and wait for #result-modal to become visible."""
+    page.wait_for_selector("#guess-input", timeout=10000)
+    page.evaluate(_DISMISS_HTP_JS)
+    page.wait_for_function(
+        "() => typeof DAILY_PLAYEDWITH_GAME !== 'undefined' && Boolean(DAILY_PLAYEDWITH_GAME && DAILY_PLAYEDWITH_GAME.mystery_player)",
+        timeout=10000,
+    )
+    mystery = page.evaluate("DAILY_PLAYEDWITH_GAME.mystery_player")
+    assert isinstance(mystery, str) and mystery.strip()
+
+    guess_input = page.locator("#guess-input")
+    guess_input.fill(mystery)
+    dropdown = page.locator("#autocomplete-list .fa-dropdown-row")
+    dropdown.first.wait_for(state="visible", timeout=5000)
+
+    mystery_lower = mystery.strip().lower()
+    clicked = False
+    for idx in range(dropdown.count()):
+        if mystery_lower in dropdown.nth(idx).inner_text().strip().lower():
+            dropdown.nth(idx).click()
+            clicked = True
+            break
+    if not clicked:
+        dropdown.first.click()
+
+    page.locator("#submit-btn").click()
+    page.wait_for_selector("#result-modal:not(.hidden)", timeout=10000)
+
+
 class TestVisualRubricAndDensity(unittest.TestCase):
-    """End-to-end visual rubric, fold, touch-target, and Editorial design gate."""
+    """End-to-end visual rubric, fold, touch-target, overlay, theme, and motion gate."""
 
     baseline: dict[str, Any]
     audit_report: dict[str, Any]
@@ -977,9 +1501,15 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         started = time.monotonic()
         routes_data: dict[str, dict[str, Any]] = {}
         editorial_data: dict[str, dict[str, dict[str, Any]]] = {"default": {}, "dark": {}}
+        high_contrast_data: dict[str, dict[str, Any]] = {}
+        default_motion_celebration: dict[str, Any] = {}
         overlays_data: dict[str, dict[str, dict[str, Any]]] = {
             "settings_modal:/": {},
             "club_connect_dropdown:/games/club_connect.html": {},
+            "how_to_play_modal:/games/top_transfers.html": {},
+            "stats_modal:/": {},
+            "result_modal:/games/played_with.html": {},
+            "pnp_result_modal:/games/top_transfers.html": {},
         }
         screenshot_manifest: dict[str, dict[str, str]] = {}
 
@@ -995,7 +1525,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         with LocalStaticServer(REPO_ROOT) as server, sync_playwright() as playwright:
             browser = playwright.chromium.launch(**launch_kwargs)
             try:
-                # Pass 1: All 26 routes (mobile 390x844, narrow 320x568, optional desktop 1280x800)
+                # Pass 1: All 43 routes (26 core + 17 EN/ES non-core representative templates)
                 ctx = browser.new_context(
                     viewport=MOBILE_VIEWPORT,
                     service_workers="block",
@@ -1012,16 +1542,19 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
                     for route in ALL_ROUTES:
                         guard.clear()
+                        rkind = route_fold_kind(route)
                         page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
-                        page.wait_for_load_state("networkidle")
+                        wait_until = "load" if rkind == "content" else "domcontentloaded"
+                        page.goto(f"{server.base_url}{route}", wait_until=wait_until)
+                        if rkind != "content":
+                            page.wait_for_load_state("networkidle")
                         mobile_cls = page.evaluate(_READ_CLS_JS)
                         page.evaluate(_DISMISS_HTP_JS)
 
                         mobile_metrics = page.evaluate(
                             _MEASURE_MOBILE_JS,
                             {
-                                "isLobby": route in LOBBY_ROUTES,
+                                "routeKind": rkind,
                                 "foldHeight": fold_height,
                                 "minTouchPx": min_touch_px,
                             },
@@ -1041,7 +1574,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         narrow_metrics = page.evaluate(
                             _MEASURE_MOBILE_JS,
                             {
-                                "isLobby": route in LOBBY_ROUTES,
+                                "routeKind": rkind,
                                 "foldHeight": NARROW_VIEWPORT["height"],
                                 "minTouchPx": min_touch_px,
                             },
@@ -1049,6 +1582,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.assert_no_errors(route)
 
                         routes_data[route] = {
+                            "baseline_key": baseline_route_key(route),
+                            "route_kind": rkind,
                             "overflow_390_px": mobile_metrics["overflowPx"],
                             "overflow_320_px": narrow_metrics["overflowPx"],
                             "fold": mobile_metrics["fold"],
@@ -1060,13 +1595,25 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             "hitbox_overlaps_390": mobile_metrics["hitboxOverlaps"],
                             "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
                             "clipped_320_controls": narrow_metrics["clippedControls"],
+                            "below_fold_interactive_count": mobile_metrics[
+                                "belowFoldInteractiveCount"
+                            ],
+                            "below_fold_undersized_count": mobile_metrics[
+                                "belowFoldUndersizedCount"
+                            ],
+                            "below_fold_undersized_targets": mobile_metrics[
+                                "belowFoldUndersizedTargets"
+                            ],
+                            "below_fold_clipped_320_controls": narrow_metrics[
+                                "belowFoldClippedControls"
+                            ],
                             "cls_mobile": mobile_cls["cls"],
                             "cls_mobile_sources": mobile_cls["sources"],
                             "cls_desktop": 0.0,
                             "cls_desktop_sources": [],
                         }
 
-                    # Pass 3: Interactive overlays (#fa-settings-modal & Club Connect dropdown)
+                    # Pass 3: Interactive overlays (6 core modals/dropdowns at 390x844 & 320x568)
                     overlay_min_px = int(
                         cls.baseline.get("interactive_overlays", {}).get("min_size_px", 44)
                     )
@@ -1074,7 +1621,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ("390x844", MOBILE_VIEWPORT),
                         ("320x568", NARROW_VIEWPORT),
                     ):
-                        # Settings modal on /
+                        # 1. Settings modal on /
                         guard.clear()
                         page.set_viewport_size(vp)
                         page.goto(f"{server.base_url}/", wait_until="domcontentloaded")
@@ -1091,7 +1638,23 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         guard.assert_no_errors(f"overlay:settings:{vp_label}")
 
-                        # Club Connect autocomplete dropdown on /games/club_connect.html
+                        # 2. Stats modal on /
+                        guard.clear()
+                        page.goto(f"{server.base_url}/", wait_until="domcontentloaded")
+                        page.wait_for_load_state("networkidle")
+                        page.locator("#stats-btn").click()
+                        page.wait_for_selector("#stats-modal:not(.hidden)", timeout=5000)
+                        overlays_data["stats_modal:/"][vp_label] = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#stats-modal",
+                                "extraSelectors": [],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        guard.assert_no_errors(f"overlay:stats:{vp_label}")
+
+                        # 3. Club Connect autocomplete dropdown on /games/club_connect.html
                         guard.clear()
                         page.goto(
                             f"{server.base_url}/games/club_connect.html",
@@ -1114,10 +1677,107 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             },
                         )
                         guard.assert_no_errors(f"overlay:club_connect_dropdown:{vp_label}")
+
+                        # 4. How-To-Play modal on /games/top_transfers.html BEFORE _DISMISS_HTP_JS
+                        guard.clear()
+                        page.evaluate(
+                            "() => localStorage.removeItem('footy_v2_top_transfers_htp_seen')"
+                        )
+                        page.goto(
+                            f"{server.base_url}/games/top_transfers.html",
+                            wait_until="domcontentloaded",
+                        )
+                        page.wait_for_load_state("networkidle")
+                        try:
+                            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=2000)
+                        except Exception:
+                            page.locator("#how-to-play-btn").click()
+                            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=3000)
+                        overlays_data["how_to_play_modal:/games/top_transfers.html"][vp_label] = (
+                            page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#how-to-play-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                        )
+                        page.evaluate(_DISMISS_HTP_JS)
+                        guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
+
+                    # 5. Result modal (#result-modal) with milestone banner + all-done CTA
+                    guard.clear()
+                    page.set_viewport_size(MOBILE_VIEWPORT)
+                    _seed_all_done_and_milestone_storage(page)
+                    page.goto(
+                        f"{server.base_url}/games/played_with.html",
+                        wait_until="domcontentloaded",
+                    )
+                    page.wait_for_load_state("networkidle")
+                    _win_played_with_clue_one(page)
+                    page.wait_for_selector("#fa-modal-milestone-banner", timeout=5000)
+                    page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        page.set_viewport_size(vp)
+                        result_metrics = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#result-modal",
+                                "extraSelectors": [],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        result_metrics["hasMilestoneBanner"] = page.locator(
+                            "#fa-modal-milestone-banner"
+                        ).is_visible()
+                        result_metrics["hasAllDoneCta"] = page.locator(
+                            "#fa-modal-all-done-cta"
+                        ).is_visible()
+                        overlays_data["result_modal:/games/played_with.html"][vp_label] = (
+                            result_metrics
+                        )
+                    guard.assert_no_errors("overlay:result_modal")
+
+                    # 6. Pass & Play result modal (#fa-pnp-result-modal)
+                    guard.clear()
+                    page.set_viewport_size(MOBILE_VIEWPORT)
+                    page.goto(
+                        f"{server.base_url}/games/top_transfers.html?mode=pass-and-play",
+                        wait_until="domcontentloaded",
+                    )
+                    page.wait_for_load_state("networkidle")
+                    page.wait_for_selector("#fa-pnp-p1-input", timeout=5000)
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-pack-select").select_option("champions-league")
+                    page.locator("#fa-pnp-start-btn").click()
+                    page.wait_for_selector("#fa-pnp-hud", timeout=5000)
+                    page.locator("#fa-pnp-end-btn").click()
+                    page.wait_for_selector("#fa-pnp-result-modal", state="visible", timeout=5000)
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        page.set_viewport_size(vp)
+                        overlays_data["pnp_result_modal:/games/top_transfers.html"][vp_label] = (
+                            page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-pnp-result-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                        )
+                    guard.assert_no_errors("overlay:pnp_result_modal")
                 finally:
                     ctx.close()
 
-                # Pass 4: Desktop (1280x800) CLS budget sweep across all 26 routes
+                # Pass 4: Desktop (1280x800) CLS budget sweep across all 43 routes
                 desktop_ctx = browser.new_context(
                     viewport=DESKTOP_VIEWPORT,
                     service_workers="block",
@@ -1133,10 +1793,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
                     for route in ALL_ROUTES:
                         desktop_guard.clear()
-                        desktop_page.goto(
-                            f"{server.base_url}{route}", wait_until="domcontentloaded"
-                        )
-                        desktop_page.wait_for_load_state("networkidle")
+                        rkind = route_fold_kind(route)
+                        wait_until = "load" if rkind == "content" else "domcontentloaded"
+                        desktop_page.goto(f"{server.base_url}{route}", wait_until=wait_until)
+                        if rkind != "content":
+                            desktop_page.wait_for_load_state("networkidle")
                         desktop_cls = desktop_page.evaluate(_READ_CLS_JS)
                         routes_data[route]["cls_desktop"] = desktop_cls["cls"]
                         routes_data[route]["cls_desktop_sources"] = desktop_cls["sources"]
@@ -1144,7 +1805,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 finally:
                     desktop_ctx.close()
 
-                # Pass 2: Dark-mode parity check on 5 representative routes
+                # Pass 2: Dark-mode editorial & neon-leak parity check on 5 representative routes
                 dark_ctx = browser.new_context(
                     viewport=MOBILE_VIEWPORT,
                     service_workers="block",
@@ -1170,6 +1831,88 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         dark_guard.assert_no_errors(f"dark:{route}")
                 finally:
                     dark_ctx.close()
+
+                # Pass 5: High-contrast (data-contrast="high") audit on representative routes
+                hc_ctx = browser.new_context(
+                    viewport=MOBILE_VIEWPORT,
+                    service_workers="block",
+                    reduced_motion="reduce",
+                )
+                try:
+                    install_external_route_blocker(hc_ctx)
+                    hc_ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_display_prefs', "
+                        "JSON.stringify({ theme: 'light', contrast: 'high' }));"
+                    )
+                    hc_page, hc_guard = open_guarded_page(hc_ctx)
+                    for route in EDITORIAL_REPRESENTATIVE_ROUTES:
+                        hc_guard.clear()
+                        hc_page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
+                        hc_page.wait_for_load_state("networkidle")
+                        hc_page.evaluate(_DISMISS_HTP_JS)
+                        high_contrast_data[route] = hc_page.evaluate(_MEASURE_HIGH_CONTRAST_JS)
+                        hc_guard.assert_no_errors(f"high_contrast:{route}")
+                finally:
+                    hc_ctx.close()
+
+                # Pass 6: Default-motion celebration check (NO reduced_motion="reduce")
+                motion_ctx = browser.new_context(
+                    viewport=MOBILE_VIEWPORT,
+                    service_workers="block",
+                )
+                try:
+                    install_external_route_blocker(motion_ctx)
+                    motion_ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_played_with_htp_seen', '1');"
+                    )
+                    motion_page, motion_guard = open_guarded_page(motion_ctx)
+                    motion_guard.clear()
+                    motion_page.goto(
+                        f"{server.base_url}/games/played_with.html",
+                        wait_until="domcontentloaded",
+                    )
+                    motion_page.wait_for_load_state("networkidle")
+                    reduced_motion_matched = bool(
+                        motion_page.evaluate(
+                            "() => window.matchMedia('(prefers-reduced-motion: reduce)').matches"
+                        )
+                    )
+                    _win_played_with_clue_one(motion_page)
+                    celebration_state = motion_page.evaluate(
+                        """() => {
+                            const modal = document.getElementById('result-modal');
+                            const confetti = document.getElementById('fa-win-confetti');
+                            const pieces = confetti
+                                ? confetti.querySelectorAll('.fa-confetti-piece').length
+                                : 0;
+                            const modalVisible = Boolean(
+                                modal && !modal.classList.contains('hidden')
+                            );
+                            return {
+                                resultModalVisible: modalVisible,
+                                confettiPresent: Boolean(confetti),
+                                confettiPieceCount: pieces,
+                            };
+                        }"""
+                    )
+                    motion_guard.assert_no_errors("default_motion_celebration")
+                    default_motion_celebration = {
+                        "route": "/games/played_with.html",
+                        "reduced_motion_matched": reduced_motion_matched,
+                        "result_modal_visible": bool(celebration_state["resultModalVisible"]),
+                        "confetti_present": bool(celebration_state["confettiPresent"]),
+                        "confetti_piece_count": int(celebration_state["confettiPieceCount"]),
+                        "celebration_observed": bool(
+                            celebration_state["confettiPresent"]
+                            and int(celebration_state["confettiPieceCount"]) > 0
+                        ),
+                    }
+                finally:
+                    motion_ctx.close()
             finally:
                 browser.close()
 
@@ -1178,8 +1921,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "generated_at_utc": datetime.now(UTC).isoformat(),
             "elapsed_seconds": elapsed_seconds,
             "route_count": len(ALL_ROUTES),
+            "core_route_count": len(CORE_ROUTES),
+            "non_core_route_count": len(NON_CORE_REPRESENTATIVE_ROUTES),
             "routes": routes_data,
             "editorial": editorial_data,
+            "high_contrast": high_contrast_data,
+            "default_motion_celebration": default_motion_celebration,
             "overlays": overlays_data,
             "screenshots": screenshot_manifest,
             "totals": {
@@ -1195,8 +1942,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     and m["fold"]["primaryControl"] is not None
                     and float(m["fold"]["primaryControl"]["bottom"]) > fold_height
                 ],
+                "below_fold_league_hub_routes": [
+                    r
+                    for r, m in routes_data.items()
+                    if m["fold"]["kind"] == "league_hub"
+                    and m["fold"]["firstCard"] is not None
+                    and float(m["fold"]["firstCard"]["bottom"]) > fold_height
+                ],
                 "total_undersized_touch_targets": sum(
                     int(m["undersized_count"]) for m in routes_data.values()
+                ),
+                "total_below_fold_undersized_touch_targets": sum(
+                    int(m["below_fold_undersized_count"]) for m in routes_data.values()
                 ),
                 "max_cls_mobile": max(
                     (float(m["cls_mobile"]) for m in routes_data.values()),
@@ -1216,8 +1973,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 encoding="utf-8",
             )
 
-    def test_all_26_routes_audited_within_runtime_budget(self) -> None:
-        self.assertEqual(len(self.audit_report["routes"]), 26)
+    def test_all_routes_audited_within_runtime_budget(self) -> None:
+        self.assertEqual(len(self.audit_report["routes"]), len(ALL_ROUTES))
+        self.assertEqual(self.audit_report["core_route_count"], 26)
+        self.assertEqual(
+            self.audit_report["non_core_route_count"], len(NON_CORE_REPRESENTATIVE_ROUTES)
+        )
         self.assertLessEqual(
             self.audit_report["elapsed_seconds"],
             120.0,
@@ -1240,7 +2001,23 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         failures.extend(evaluate_hitbox_overlaps(self.audit_report["routes"], self.baseline))
         self.assertEqual(failures, [], "\n".join(failures))
 
+    def test_below_fold_controls_touch_targets_and_clipping(self) -> None:
+        failures = evaluate_below_fold_controls(self.audit_report["routes"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
     def test_interactive_overlays_touch_targets_and_overlaps(self) -> None:
+        self.assertEqual(len(self.audit_report["overlays"]), 6)
+        result_modal_390 = self.audit_report["overlays"]["result_modal:/games/played_with.html"][
+            "390x844"
+        ]
+        self.assertTrue(
+            result_modal_390.get("hasMilestoneBanner"),
+            "Expected #fa-modal-milestone-banner to be visible during #result-modal audit",
+        )
+        self.assertTrue(
+            result_modal_390.get("hasAllDoneCta"),
+            "Expected #fa-modal-all-done-cta to be visible during #result-modal audit",
+        )
         failures = evaluate_interactive_overlays(self.audit_report["overlays"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
@@ -1248,7 +2025,17 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         failures = evaluate_editorial_design(self.audit_report["editorial"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
-    def test_cls_budget_all_26_routes(self) -> None:
+    def test_high_contrast_mode_audit(self) -> None:
+        failures = evaluate_high_contrast(self.audit_report["high_contrast"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_default_motion_celebration(self) -> None:
+        failures = evaluate_default_motion_celebration(
+            self.audit_report["default_motion_celebration"], self.baseline
+        )
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_cls_budget_all_routes(self) -> None:
         failures = evaluate_cls_budget(self.audit_report["routes"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
@@ -1259,7 +2046,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             summary_path = self.artifact_dir / "summary.json"
             self.assertTrue(summary_path.is_file(), "Missing summary.json in artifact dir")
             loaded = json.loads(summary_path.read_text(encoding="utf-8"))
-            self.assertEqual(loaded["route_count"], 26)
+            self.assertEqual(loaded["route_count"], len(ALL_ROUTES))
+            self.assertEqual(len(loaded["overlays"]), 6)
+            self.assertEqual(
+                set(loaded["high_contrast"].keys()), set(EDITORIAL_REPRESENTATIVE_ROUTES)
+            )
+            self.assertTrue(loaded["default_motion_celebration"]["celebration_observed"])
             for route in ALL_ROUTES:
                 entry = loaded["screenshots"][route]
                 mobile_png = (self.artifact_dir / entry["mobile"]).read_bytes()
@@ -1284,7 +2076,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     encoding="utf-8",
                 )
                 loaded = json.loads(summary_path.read_text(encoding="utf-8"))
-                self.assertEqual(loaded["route_count"], 26)
+                self.assertEqual(loaded["route_count"], len(ALL_ROUTES))
+                self.assertEqual(len(loaded["overlays"]), 6)
+                self.assertEqual(
+                    set(loaded["high_contrast"].keys()), set(EDITORIAL_REPRESENTATIVE_ROUTES)
+                )
+                self.assertTrue(loaded["default_motion_celebration"]["celebration_observed"])
 
         # 2. Verify regression evaluators fail loudly with route + selector on synthetic regressions
         synthetic_routes = {
@@ -1304,6 +2101,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "undersized_count": 99,
                 "undersized_targets": [
                     {"selector": "#tiny-pill-btn", "width": 28.0, "height": 28.0, "top": 120.0}
+                ],
+                "below_fold_undersized_count": 99,
+                "below_fold_undersized_targets": [
+                    {"selector": "footer a.tiny-link", "width": 30.0, "height": 20.0, "top": 1120.0}
+                ],
+                "below_fold_clipped_320_controls": [
+                    {
+                        "selector": "summary.wide-faq",
+                        "left": 0.0,
+                        "right": 356.0,
+                        "viewportWidth": 320,
+                    }
                 ],
                 "hitbox_overlaps_390": [
                     {
@@ -1328,7 +2137,35 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "cls_desktop_sources": [
                     {"value": 0.1534, "sources": ["div#fa-daily-progress-strip"]}
                 ],
-            }
+            },
+            "/leagues/europa-league/": {
+                "overflow_390_px": 0,
+                "overflow_320_px": 0,
+                "fold": {
+                    "kind": "league_hub",
+                    "firstCard": {
+                        "selector": 'a[data-game-id="top_scorers"]',
+                        "top": 860.0,
+                        "bottom": 1080.0,
+                        "width": 350.0,
+                        "height": 220.0,
+                    },
+                },
+                "undersized_count": 99,
+                "undersized_targets": [
+                    {"selector": "a.tiny-hub-chip", "width": 24.0, "height": 24.0, "top": 140.0}
+                ],
+                "below_fold_undersized_count": 0,
+                "below_fold_undersized_targets": [],
+                "below_fold_clipped_320_controls": [],
+                "hitbox_overlaps_390": [],
+                "hitbox_overlaps_320": [],
+                "clipped_320_controls": [],
+                "cls_mobile": 0.0,
+                "cls_mobile_sources": [],
+                "cls_desktop": 0.0,
+                "cls_desktop_sources": [],
+            },
         }
         cls_failures = evaluate_cls_budget(synthetic_routes, self.baseline)
         self.assertTrue(
@@ -1369,11 +2206,36 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 for msg in fold_failures
             )
         )
+        self.assertTrue(
+            any(
+                "/leagues/europa-league/" in msg and 'a[data-game-id="top_scorers"]' in msg
+                for msg in fold_failures
+            )
+        )
         touch_failures = evaluate_touch_targets(synthetic_routes, self.baseline)
         self.assertTrue(
             any(
                 "/games/top_transfers.html" in msg and "#tiny-pill-btn" in msg
                 for msg in touch_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "/leagues/europa-league/" in msg and "a.tiny-hub-chip" in msg
+                for msg in touch_failures
+            )
+        )
+        below_fold_failures = evaluate_below_fold_controls(synthetic_routes, self.baseline)
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg and "footer a.tiny-link" in msg
+                for msg in below_fold_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg and "summary.wide-faq" in msg
+                for msg in below_fold_failures
             )
         )
         overlap_failures = evaluate_hitbox_overlaps(synthetic_routes, self.baseline)
@@ -1402,19 +2264,33 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             },
             "dark": {
                 "/games/top_transfers.html": {
-                    "score": 4,
-                    "maxScore": 6,
+                    "score": 8,
+                    "maxScore": 10,
                     "checks": {
                         "data_theme_dark": True,
                         "background_0f172a": False,
+                        "surface_1e293b": True,
                         "body_ink_f8fafc": False,
+                        "primary_emerald_dark": True,
+                        "accent_amber_dark": True,
+                        "error_dark": True,
                         "h1_barlow_condensed": True,
                         "body_plus_jakarta_sans": True,
                         "zero_horizontal_overflow": True,
                     },
-                    "neonRootVars": [],
-                    "neonElementCount": 0,
-                    "neonElements": [],
+                    "neonRootVars": [
+                        "--fa-accent-cyan: #00f0ff",
+                        "--fa-accent-cyan-rgb: 0, 240, 255",
+                        "--fa-regressed-neon: #39ff14",
+                    ],
+                    "neonElementCount": 99,
+                    "neonElements": [
+                        {
+                            "selector": "#dark-neon-cta",
+                            "prop": "color",
+                            "value": "rgb(0, 240, 255)",
+                        }
+                    ],
                 }
             },
         }
@@ -1427,6 +2303,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "[dark] /games/top_transfers.html" in msg
                 and "background_0f172a" in msg
                 and "body_ink_f8fafc" in msg
+                for msg in editorial_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "[dark] /games/top_transfers.html" in msg
+                and "#dark-neon-cta" in msg
+                and "rgb(0, 240, 255)" in msg
                 for msg in editorial_failures
             )
         )
@@ -1454,7 +2338,40 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     ],
                     "clippedControls": [],
                 }
-            }
+            },
+            "result_modal:/games/played_with.html": {
+                "320x568": {
+                    "found": True,
+                    "controlCount": 12,
+                    "undersizedCount": 12,
+                    "undersizedTargets": [
+                        {
+                            "selector": "#fa-modal-milestone-share-btn",
+                            "width": 80.0,
+                            "height": 28.0,
+                            "top": 420.0,
+                        },
+                        *[
+                            {
+                                "selector": f"button.synthetic-small-{idx}",
+                                "width": 32.0,
+                                "height": 32.0,
+                                "top": 460.0 + idx * 10,
+                            }
+                            for idx in range(11)
+                        ],
+                    ],
+                    "hitboxOverlaps": [],
+                    "clippedControls": [
+                        {
+                            "selector": "#fa-modal-all-done-cta",
+                            "left": 0.0,
+                            "right": 342.0,
+                            "viewportWidth": 320,
+                        }
+                    ],
+                }
+            },
         }
         overlay_failures = evaluate_interactive_overlays(synthetic_overlays, self.baseline)
         self.assertTrue(
@@ -1471,6 +2388,47 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 for msg in overlay_failures
             )
         )
+        self.assertTrue(
+            any(
+                "result_modal:/games/played_with.html" in msg
+                and "#fa-modal-milestone-share-btn" in msg
+                for msg in overlay_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "result_modal:/games/played_with.html" in msg and "#fa-modal-all-done-cta" in msg
+                for msg in overlay_failures
+            )
+        )
+        hc_failures = evaluate_high_contrast(
+            {
+                "/": {
+                    "dataContrast": "default",
+                    "accentRgb": "6, 95, 70",
+                    "ctaStart": "#047857",
+                    "ctaText": "#ffffff",
+                    "bodyBg": "rgb(248, 250, 252)",
+                    "bodyColor": "rgb(148, 163, 184)",
+                    "bodyContrastRatio": 2.4,
+                    "ctaContrastRatio": 3.1,
+                    "overflowPx": 12,
+                }
+            },
+            self.baseline,
+        )
+        self.assertTrue(any("data-contrast='high'" in msg for msg in hc_failures))
+        self.assertTrue(any("overflow" in msg for msg in hc_failures))
+        self.assertTrue(any("body contrast ratio" in msg for msg in hc_failures))
+        motion_failures = evaluate_default_motion_celebration(
+            {
+                "result_modal_visible": False,
+                "celebration_observed": False,
+                "reduced_motion_matched": True,
+            },
+            self.baseline,
+        )
+        self.assertEqual(len(motion_failures), 3)
 
 
 if __name__ == "__main__":

@@ -1656,7 +1656,7 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     path.join(rootDir, 'games', 'footy-league-hub.js'),
   ];
   const callRe =
-    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
+    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
   for (const filePath of sourcePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');

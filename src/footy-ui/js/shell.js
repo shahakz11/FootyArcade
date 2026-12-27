@@ -14,6 +14,7 @@
 import {
   _once,
   bootLazyModules,
+  isSpanishLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
@@ -32,7 +33,58 @@ if (import.meta.url) {
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
-const _open = (load, fn) => load().then(fn, notifyLoadError);
+const _resolveShellI18nSrc = () => {
+  const existing =
+    typeof document !== 'undefined' &&
+    document.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src');
+  if (existing) return existing;
+  const lang = isSpanishLocale() ? 'es' : 'en';
+  const base = runtimeState.entryScriptUrl;
+  if (base) {
+    const m = base.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+    if (m) return `${m[1]}footy-i18n-shell.${lang}.min.js${m[2] || ''}`;
+  }
+  return `/games/footy-i18n-shell.${lang}.min.js`;
+};
+const loadShellI18n = _once(
+  () =>
+    new Promise((resolve, reject) => {
+      if (typeof window !== 'undefined' && window.FootyI18n) {
+        resolve(window.FootyI18n);
+        return;
+      }
+      if (
+        typeof document === 'undefined' ||
+        !document.head ||
+        typeof HTMLScriptElement === 'undefined'
+      ) {
+        reject(new Error('i18n_unavailable'));
+        return;
+      }
+      const s = document.createElement('script');
+      let done = false;
+      const finish = (ok, err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        s.remove?.();
+        if (ok && window.FootyI18n) resolve(window.FootyI18n);
+        else reject(new Error(err));
+      };
+      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      s.src = _resolveShellI18nSrc();
+      s.async = true;
+      s.onload = () => finish(true, 'i18n_missing');
+      s.onerror = () => finish(false, 'i18n_load_failed');
+      document.head.appendChild(s);
+    })
+);
+const _ensureShellI18n = () =>
+  typeof window !== 'undefined' && window.FootyI18n
+    ? Promise.resolve(window.FootyI18n)
+    : loadShellI18n().catch(_noop);
+const _open = (load, fn) =>
+  Promise.all([load(), _ensureShellI18n()]).then(([m]) => fn(m), notifyLoadError);
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
