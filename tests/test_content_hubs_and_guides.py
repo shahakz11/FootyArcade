@@ -2293,6 +2293,39 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 4500,
                 f"{rel} must contain at least 4,500 visible words in <main>, got {len(main_words)}",
             )
+            article_ids = re.findall(
+                r'<article\b[^>]*id="([^"]+)"[^>]*data-var-trap-block="true"',
+                html,
+                flags=re.S | re.I,
+            )
+            self.assertEqual(len(article_ids), 16, f"{rel} must have 16 chapter anchor IDs")
+            toc_pills = re.findall(
+                r'<a\b[^>]*href="#([^"]+)"[^>]*data-var-toc-pill="true"[^>]*>(.*?)</a>',
+                html,
+                flags=re.S | re.I,
+            )
+            self.assertEqual(len(toc_pills), 16, f"{rel} must have 16 VAR TOC jump pills")
+            self.assertEqual(
+                [anchor for anchor, _ in toc_pills],
+                article_ids,
+                f"{rel} TOC jump pills must target all 16 chapter #id anchors",
+            )
+            for anchor, raw_label in toc_pills:
+                label = re.sub(r"<[^>]+>", "", raw_label).strip()
+                self.assertNotIn(
+                    "…", label, f"{rel} TOC pill #{anchor} must not contain ellipsis: {label!r}"
+                )
+                self.assertNotIn(
+                    "...", label, f"{rel} TOC pill #{anchor} must not contain ellipsis: {label!r}"
+                )
+                self.assertIn(
+                    " · ", label, f"{rel} TOC pill #{anchor} missing badge separator: {label!r}"
+                )
+                _, short_title = label.split(" · ", 1)
+                self.assertTrue(
+                    short_title.strip(), f"{rel} TOC pill #{anchor} missing chapter label"
+                )
+
             blocks = re.findall(
                 r'<article\b[^>]*data-var-trap-block="true"[^>]*>(.*?)</article>',
                 html,
@@ -2319,6 +2352,28 @@ class TestContentHubsAndGuides(unittest.TestCase):
             for required_type in ("Article", "BreadcrumbList", "FAQPage", "Dataset"):
                 self.assertIn(required_type, types, f"{rel} missing {required_type} JSON-LD")
             self.assertIn("overflow-x-auto", html, f"{rel} missing responsive table wrapper")
+
+    def test_var_toc_label_word_boundary_fallback(self):
+        """Word-boundary TOC fallback must never split words mid-word and must handle edge cases."""
+        from scripts.build_content_hubs import _truncate_toc_label
+
+        self.assertEqual(_truncate_toc_label("Loan vs. Permanent Fees"), "Loan vs. Permanent Fees")
+        self.assertEqual(
+            _truncate_toc_label(
+                "Academy, U19, and reserve spells vs. official senior first-team appearances"
+            ),
+            "Academy, U19, and reserve spells…",
+        )
+        self.assertEqual(
+            _truncate_toc_label(
+                "Free transfers, Bosman moves (€0), and signing-on bonuses vs. transfer fees"
+            ),
+            "Free transfers, Bosman moves (€0)…",
+        )
+        self.assertEqual(
+            _truncate_toc_label("SupercalifragilisticexpialidociousTokenWithoutSpaces", max_len=12),
+            "Supercalifra…",
+        )
 
     def test_curated_32_entity_hub_pages_schema_tables_and_links(self):
         """All 32 curated club & World Cup champion nation entity hubs (16 EN + 16 ES) must exist with verified tables, deep links, clean formatting, localized Spanish cells, and required JSON-LD."""

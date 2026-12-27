@@ -105872,7 +105872,8 @@
     "Name": "Ricardinho",
     "Nationality": "Brazil",
     "Position": "Midfield",
-    "MarketValue": 1500000
+    "MarketValue": 1500000,
+    "Disambiguator": "b. 1998"
   },
   {
     "player_id": 118323,
@@ -398329,7 +398330,8 @@
     "Name": "Denílson",
     "Nationality": "Brazil",
     "Position": "Attack",
-    "MarketValue": 0
+    "MarketValue": 0,
+    "Disambiguator": "b. 1995"
   },
   {
     "player_id": 382953,
@@ -601119,7 +601121,8 @@
     "Name": "Mazinho",
     "Nationality": "Brazil",
     "Position": "Midfield",
-    "MarketValue": 0
+    "MarketValue": 0,
+    "Disambiguator": "b. 1989"
   },
   {
     "player_id": 170594,
@@ -760496,5 +760499,323 @@
       "Míchel",
       "Míchel González"
     ]
+  },
+  {
+    "player_id": "custom:player:andreas-kopke-germany-goalkeeper",
+    "Name": "Andreas Köpke",
+    "Nationality": "Germany",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:bodo-illgner-germany-goalkeeper",
+    "Name": "Bodo Illgner",
+    "Nationality": "Germany",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:frank-mill-germany-attack",
+    "Name": "Frank Mill",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:guido-buchwald-germany-defender",
+    "Name": "Guido Buchwald",
+    "Nationality": "Germany",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gunter-hermann-germany-midfield",
+    "Name": "Günter Hermann",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:hans-pflugler-germany-defender",
+    "Name": "Hans Pflügler",
+    "Nationality": "Germany",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:olaf-thon-germany-midfield",
+    "Name": "Olaf Thon",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:paul-steiner-germany-defender",
+    "Name": "Paul Steiner",
+    "Nationality": "Germany",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:pierre-littbarski-germany-midfield",
+    "Name": "Pierre Littbarski",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:raimond-aumann-germany-goalkeeper",
+    "Name": "Raimond Aumann",
+    "Nationality": "Germany",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:thomas-berthold-germany-defender",
+    "Name": "Thomas Berthold",
+    "Nationality": "Germany",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:thomas-hassler-germany-midfield",
+    "Name": "Thomas Häßler",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:uwe-bein-germany-midfield",
+    "Name": "Uwe Bein",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 26541,
+    "Name": "Bebeto",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:branco-brazil-defender",
+    "Name": "Branco",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:claudio-taffarel-brazil-goalkeeper",
+    "Name": "Cláudio Taffarel",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
+    "MarketValue": 0,
+    "Aliases": [
+      "Taffarel"
+    ]
+  },
+  {
+    "player_id": 102585,
+    "Name": "Gilmar Rinaldi",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 17166,
+    "Name": "Jorginho",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 15476,
+    "Name": "Mauro Silva",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 102588,
+    "Name": "Mazinho",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "Disambiguator": "Valencia"
+  },
+  {
+    "player_id": "custom:player:marcio-santos-brazil-defender",
+    "Name": "Márcio Santos",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "Aliases": [
+      "Márcio Roberto dos Santos"
+    ]
+  },
+  {
+    "player_id": "custom:player:muller-brazil-attack",
+    "Name": "Müller",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:paulo-sergio-brazil-attack",
+    "Name": "Paulo Sérgio",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ricardo-rocha-brazil-defender",
+    "Name": "Ricardo Rocha",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 102589,
+    "Name": "Ronaldão",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "Aliases": [
+      "Ronaldo Rodrigues de Jesus"
+    ]
+  },
+  {
+    "player_id": "custom:player:viola-brazil-attack",
+    "Name": "Viola",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:zetti-brazil-goalkeeper",
+    "Name": "Zetti",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 27766,
+    "Name": "Zinho",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:alain-boghossian-france-midfield",
+    "Name": "Alain Boghossian",
+    "Nationality": "France",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:bernard-diomede-france-attack",
+    "Name": "Bernard Diomède",
+    "Nationality": "France",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:christophe-dugarry-france-attack",
+    "Name": "Christophe Dugarry",
+    "Nationality": "France",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:emmanuel-petit-france-midfield",
+    "Name": "Emmanuel Petit",
+    "Nationality": "France",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:stephane-guivarch-france-attack",
+    "Name": "Stéphane Guivarc'h",
+    "Nationality": "France",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 7660,
+    "Name": "Denílson",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "Aliases": [
+      "Denílson de Oliveira"
+    ],
+    "Disambiguator": "Real Betis"
+  },
+  {
+    "player_id": 130295,
+    "Name": "Edílson",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "Aliases": [
+      "Edílson Capetinha"
+    ]
+  },
+  {
+    "player_id": 5861,
+    "Name": "Júnior",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "Aliases": [
+      "Jenílson Ângelo de Souza"
+    ]
+  },
+  {
+    "player_id": 13833,
+    "Name": "Ricardinho",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "Disambiguator": "Corinthians"
+  },
+  {
+    "player_id": "custom:player:rogerio-ceni-brazil-goalkeeper",
+    "Name": "Rogério Ceni",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:vampeta-brazil-midfield",
+    "Name": "Vampeta",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:anderson-polga-brazil-defender",
+    "Name": "Anderson Polga",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "Aliases": [
+      "Ânderson Polga"
+    ]
+  },
+  {
+    "player_id": "custom:player:massimo-oddo-italy-defender",
+    "Name": "Massimo Oddo",
+    "Nationality": "Italy",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 5866,
+    "Name": "Simone Barone",
+    "Nationality": "Italy",
+    "Position": "Midfield",
+    "MarketValue": 0
   }
 ]
