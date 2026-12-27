@@ -2036,7 +2036,7 @@ class TestContextualScheduler(unittest.TestCase):
             if h in tat_clubs and a in tat_clubs:
                 tat_pair_aligned += 1
 
-        self.assertEqual(club_days, 56)
+        self.assertEqual(club_days, 57)
         self.assertGreaterEqual(pc_aligned / club_days, 0.90)
         self.assertGreater(pc_pair_aligned, 0)
         self.assertGreaterEqual(ab_aligned / club_days, 0.90)
@@ -2226,11 +2226,13 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
     def test_passport_fc_covers_all_fixture_clubs_and_flagship_derbies(self):
-        """Every club in data/fixtures_calendar.json must exist in daily_passport_fc_games.csv and flagship derbies must align."""
+        """Every TOP_TEAMS club in data/fixtures_calendar.json must exist in daily_passport_fc_games.csv and flagship derbies must align."""
         from scripts import contextual_puzzle_scheduler as cps
+        from scripts.sync_fixtures_calendar import TOP_TEAMS
 
         meta = load_puzzle_metadata()
         pfc_clubs = set(meta["passport_club_puzzles"].keys())
+        top_team_keys = {canonicalize_club_name(c) for c in TOP_TEAMS}
 
         fixture_clubs = {
             canonicalize_club_name(fx[field])
@@ -2238,13 +2240,13 @@ class TestContextualScheduler(unittest.TestCase):
             if canonicalize_competition_name(fx.get("competition", ""))
             not in cps.INTERNATIONAL_COMPETITIONS
             for field in ("home_club", "away_club")
-            if fx.get(field)
+            if fx.get(field) and canonicalize_club_name(fx[field]) in top_team_keys
         }
         missing = sorted(fixture_clubs - pfc_clubs)
         self.assertEqual(
             missing,
             [],
-            f"Found fixture clubs missing from daily_passport_fc_games.csv: {missing}",
+            f"Found TOP_TEAMS fixture clubs missing from daily_passport_fc_games.csv: {missing}",
         )
 
         # Non-fixture pool must be large enough to absorb non-matchday rotation across the 40-day freeze window
@@ -2886,13 +2888,15 @@ class TestContextualScheduler(unittest.TestCase):
                     f"more_or_less #{pnum} did not align with {ctx['clash_name']} on {d_str}",
                 )
                 aligned_md += 1
-                if d_str > "2026-12-26":
+                if d_str > "2026-12-26" and meta["more_or_less_pair_puzzles"].get(
+                    tuple(sorted([hc, ac]))
+                ):
                     post_cutoff_club_derbies += 1
                     if hc in p_clubs and ac in p_clubs:
                         post_cutoff_dual_club += 1
 
-        self.assertEqual(total_md, 58)
-        self.assertEqual(aligned_md, 58)
+        self.assertEqual(total_md, 59)
+        self.assertEqual(aligned_md, 59)
         self.assertEqual(
             post_cutoff_dual_club,
             post_cutoff_club_derbies,
@@ -4025,6 +4029,63 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(
             any("Cross-Mode Club Repeat" in v for v in viols_club),
             f"Expected Cross-Mode Club Repeat violation, got: {viols_club}",
+        )
+
+    def test_domestic_cup_aliases_and_top_teams_coverage_audit(self):
+        """Verifies domestic cup competition aliases and TOP_TEAMS-scoped This & That coverage audit."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        for raw_comp, expected in (
+            ("FA Cup", "fa cup"),
+            ("fa-cup", "fa cup"),
+            ("Copa del Rey", "copa del rey"),
+            ("copa-del-rey", "copa del rey"),
+            ("DFB-Pokal", "dfb pokal"),
+            ("dfb-pokal", "dfb pokal"),
+            ("Coppa Italia", "coppa italia"),
+            ("coppa-italia", "coppa italia"),
+            ("Coupe de France", "coupe de france"),
+            ("coupe-de-france", "coupe de france"),
+        ):
+            self.assertEqual(
+                canonicalize_competition_name(raw_comp),
+                expected,
+                f"Expected {raw_comp!r} -> {expected!r}",
+            )
+
+        # Non-TOP_TEAMS European/derby opponent with 0 'Played for' prompts should NOT fail audit
+        meta = load_puzzle_metadata()
+        fmap_with_non_top = {
+            "2027-01-21": [
+                {
+                    "date": "2027-01-21",
+                    "clash_name": "Ferencváros vs Juventus",
+                    "competition": "Europa League",
+                    "home_club": "Ferencváros",
+                    "away_club": "Juventus",
+                }
+            ]
+        }
+        issues_ok = cps.audit_cross_csv_aliases_and_coverage(
+            fixtures_map=fmap_with_non_top, metadata=meta
+        )
+        self.assertEqual(
+            issues_ok,
+            [],
+            f"Non-TOP_TEAMS European opponent should not trigger coverage error: {issues_ok}",
+        )
+
+        # A TOP_TEAMS club missing from this_and_that_club_puzzles MUST still trigger coverage error
+        mutated_meta = dict(meta)
+        mutated_tat = dict(meta.get("this_and_that_club_puzzles", {}))
+        mutated_tat.pop(canonicalize_club_name("Juventus"), None)
+        mutated_meta["this_and_that_club_puzzles"] = mutated_tat
+        issues_missing = cps.audit_cross_csv_aliases_and_coverage(
+            fixtures_map=fmap_with_non_top, metadata=mutated_meta
+        )
+        self.assertTrue(
+            any("Juventus" in issue for issue in issues_missing),
+            f"Expected Missing Fixture-Club Coverage error for TOP_TEAMS club Juventus, got: {issues_missing}",
         )
 
 
