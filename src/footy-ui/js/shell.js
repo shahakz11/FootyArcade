@@ -49,10 +49,6 @@ const _resolveShellI18nSrc = () => {
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.FootyI18n) {
-        resolve(window.FootyI18n);
-        return;
-      }
       if (
         typeof document === 'undefined' ||
         !document.head ||
@@ -136,19 +132,17 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const action = el.getAttribute?.('data-action');
-        if (
-          el.id === 'lobby-stats-btn' ||
-          action === 'open-lobby-stats' ||
-          action === 'open-trophy-shelf'
-        ) {
+        const isTrophy = action === 'open-trophy-shelf';
+        const isStatsBtn = el.id === 'lobby-stats-btn';
+        if (isStatsBtn || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
-          const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
+          const view = isTrophy ? 'trophies' : el.dataset?.view || undefined;
           const entrySource =
             el.dataset?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
-            (action === 'open-trophy-shelf'
+            (isTrophy
               ? 'trophy_shelf_trigger'
-              : el.id === 'lobby-stats-btn'
+              : isStatsBtn
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
           _open(loadStats, (m) =>
