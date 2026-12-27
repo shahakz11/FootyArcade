@@ -1507,7 +1507,9 @@
       ? ` · ${
           isRepairPill
             ? tr('streak_pill_repairable', isEs ? 'REPARABLE' : 'REPAIRABLE', null, lang)
-            : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
+            : comebackStatus === 'frozen_grace'
+              ? tr('streak_pill_frozen_grace', isEs ? 'PROTEGIDA' : 'PROTECTED', null, lang)
+              : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
         }`
       : '';
     const streakPillHtml =
