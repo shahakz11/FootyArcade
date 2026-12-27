@@ -23,7 +23,12 @@ import {
   DAILY_LEADERBOARD_NICKNAME_KEY,
   sanitizeLeaderboardNickname,
   getDailyLeaderboardNickname,
+  getPendingDailyLeaderboardSync,
+  hasPendingDailyLeaderboardSync,
+  enqueuePendingDailyLeaderboardSync,
+  clearPendingDailyLeaderboardSync,
   trLeaderboard,
+  renderPostGameLeaderboardPendingView,
   renderPostGameLeaderboardSyncedView,
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
@@ -31,8 +36,13 @@ import {
 export const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
 export {
   DAILY_LEADERBOARD_NICKNAME_KEY,
+  DAILY_LEADERBOARD_SYNC_QUEUE_KEY,
   sanitizeLeaderboardNickname,
   getDailyLeaderboardNickname,
+  getPendingDailyLeaderboardSync,
+  hasPendingDailyLeaderboardSync,
+  enqueuePendingDailyLeaderboardSync,
+  clearPendingDailyLeaderboardSync,
 } from './lazy-utils.js';
 export const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';
 export const DAILY_LEADERBOARD_SCOPE_KEY = 'fa_daily_lb_scope';
@@ -95,6 +105,7 @@ const _state = {
   searchTimer: null,
   searchTracked: false,
   editingNickname: false,
+  pendingSyncReplayPromise: null,
 };
 
 function _isSnapshotFresh(key) {
@@ -1386,41 +1397,223 @@ export async function leavePrivateLeague(opts = {}) {
   return data;
 }
 
+const TERMINAL_LEADERBOARD_SYNC_ERROR_CODES = new Set([
+  'invalid_nickname',
+  'invalid_entries',
+  'invalid_date',
+  'invalid_participant',
+]);
+
+function _isRetryableLeaderboardSyncFailure(res) {
+  if (!res) return true;
+  if (res.status === 'rate_limited' || res.retryable === true) return true;
+  if (TERMINAL_LEADERBOARD_SYNC_ERROR_CODES.has(res.code)) return false;
+  return res.status !== 'success';
+}
+
+function _appendExplicitGameEntry(entries, opts) {
+  const list = Array.isArray(entries) ? entries.slice() : [];
+  if (
+    opts?.gameId &&
+    opts.score !== undefined &&
+    opts.score !== null &&
+    !list.some((item) => item.gameId === opts.gameId)
+  ) {
+    const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
+    const parsedMax = Number(opts.maxScore);
+    const effectiveMax =
+      rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
+        ? parsedMax
+        : rule?.maxScore;
+    const won = typeof opts.won === 'boolean' ? opts.won : undefined;
+    const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
+      maxScore: effectiveMax,
+      won,
+    });
+    if (norm !== null) {
+      list.push({
+        gameId: opts.gameId,
+        score: Number(opts.score),
+        maxScore: effectiveMax,
+        ...(typeof won === 'boolean' ? { won } : {}),
+        normalizedPoints: norm,
+      });
+    }
+  }
+  return list;
+}
+
 export async function syncOptedInDailyScores(opts = {}) {
   const nickname = getDailyLeaderboardNickname();
   if (!nickname) {
     return { status: 'skipped', reason: 'not_opted_in' };
   }
-  const entries = Array.isArray(opts.entries)
+  const utcDate = opts.utcDate || todayStr();
+  const baseEntries = Array.isArray(opts.entries)
     ? opts.entries
     : collectTodayDailyLeaderboardEntries();
+  const entries = _appendExplicitGameEntry(baseEntries, opts);
   if (!entries.length) {
     return { status: 'skipped', reason: 'no_completed_games' };
   }
+  const entrySource = opts.entrySource || opts.entry_source || 'auto';
+  const method = opts.method || 'auto_sync';
+  const locale = _getLang(opts.lang);
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl) {
+    enqueuePendingDailyLeaderboardSync({
+      utcDate,
+      nickname,
+      entries,
+      reason: 'offline',
+    });
+    return {
+      status: 'error',
+      code: 'offline',
+      retryable: true,
+      message: 'Offline',
+    };
+  }
+
   const res = await submitDailyLeaderboardScores({
     ...opts,
+    utcDate,
     nickname,
     entries,
     updateNicknameOnly: false,
   });
-  const entrySource = opts.entrySource || opts.entry_source || 'auto';
-  const locale = _getLang(opts.lang);
   if (res?.status === 'success') {
+    clearPendingDailyLeaderboardSync(utcDate);
     trackEvent('daily_leaderboard_sync', {
       entry_source: entrySource,
-      method: 'auto_sync',
+      method,
       daily_completed: entries.length,
       locale,
     });
   } else {
+    const reason = _classifyLeaderboardError(res);
+    if (_isRetryableLeaderboardSyncFailure(res)) {
+      enqueuePendingDailyLeaderboardSync({
+        utcDate,
+        nickname,
+        entries,
+        reason,
+      });
+    }
     trackEvent('daily_leaderboard_error', {
       entry_source: entrySource,
-      method: 'auto_sync',
-      reason: _classifyLeaderboardError(res),
+      method,
+      reason,
       locale,
     });
   }
   return res;
+}
+
+export function replayPendingDailyLeaderboardSync(opts = {}) {
+  if (_state.pendingSyncReplayPromise) {
+    return _state.pendingSyncReplayPromise;
+  }
+  const run = (async () => {
+    const isOffline =
+      typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
+    const queue = getPendingDailyLeaderboardSync();
+    const dates = Object.keys(queue).sort();
+    if (!dates.length) {
+      return { status: 'idle', replayed: 0, remaining: 0 };
+    }
+    if (isOffline) {
+      return { status: 'skipped', reason: 'offline', replayed: 0, remaining: dates.length };
+    }
+
+    const today = todayStr();
+    const locale = _getLang(opts.lang);
+    const entrySource = opts.entrySource || opts.entry_source || 'offline_queue';
+    let replayed = 0;
+
+    for (const utcDate of dates) {
+      const record = queue[utcDate];
+      if (!record) continue;
+      const nickname = sanitizeLeaderboardNickname(
+        getDailyLeaderboardNickname() || record.nickname
+      );
+      if (nickname.length < 2) {
+        clearPendingDailyLeaderboardSync(utcDate);
+        continue;
+      }
+
+      const mergedByGame = new Map();
+      if (Array.isArray(record.entries)) {
+        for (const item of record.entries) {
+          if (item?.gameId) mergedByGame.set(String(item.gameId).toLowerCase(), item);
+        }
+      }
+      if (utcDate === today) {
+        for (const item of collectTodayDailyLeaderboardEntries()) {
+          if (item?.gameId) mergedByGame.set(String(item.gameId).toLowerCase(), item);
+        }
+      }
+      const entries = Array.from(mergedByGame.values());
+      if (!entries.length) {
+        clearPendingDailyLeaderboardSync(utcDate);
+        continue;
+      }
+
+      const res = await submitDailyLeaderboardScores({
+        ...opts,
+        utcDate,
+        nickname,
+        entries,
+        updateNicknameOnly: false,
+      });
+
+      if (res?.status === 'success') {
+        clearPendingDailyLeaderboardSync(utcDate);
+        replayed += 1;
+        trackEvent('daily_leaderboard_sync', {
+          entry_source: entrySource,
+          method: 'offline_replay',
+          daily_completed: entries.length,
+          locale,
+        });
+        if (utcDate === today && typeof document !== 'undefined') {
+          const lbEl = $id('fa-modal-daily-lb');
+          const isPendingCard =
+            lbEl &&
+            (lbEl.classList?.contains?.('is-pending') ||
+              /\bis-pending\b/.test(String(lbEl.className || '')));
+          if (isPendingCard) {
+            renderPostGameLeaderboardSyncedView(lbEl, nickname, locale);
+          }
+        }
+      } else {
+        const reason = _classifyLeaderboardError(res);
+        trackEvent('daily_leaderboard_error', {
+          entry_source: entrySource,
+          method: 'offline_replay',
+          reason,
+          locale,
+        });
+        if (!_isRetryableLeaderboardSyncFailure(res)) {
+          clearPendingDailyLeaderboardSync(utcDate);
+          continue;
+        }
+        break;
+      }
+    }
+
+    const remaining = Object.keys(getPendingDailyLeaderboardSync()).length;
+    return {
+      status: remaining === 0 ? 'success' : replayed > 0 ? 'partial' : 'error',
+      replayed,
+      remaining,
+    };
+  })().finally(() => {
+    _state.pendingSyncReplayPromise = null;
+  });
+
+  _state.pendingSyncReplayPromise = run;
+  return run;
 }
 
 function _handleTablistKeydown(e, tabIds, onSelectPeriod) {
@@ -3771,14 +3964,100 @@ export function renderPostGameLeaderboardCard(container, opts = {}) {
   const savedNick = getDailyLeaderboardNickname();
 
   if (savedNick) {
-    renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-    if (!opts.isRestore) {
-      syncOptedInDailyScores({
+    const today = opts.utcDate || todayStr();
+    const pendingPayload = {
+      utcDate: today,
+      nickname: savedNick,
+      gameId: opts.gameId,
+      score: opts.score,
+      maxScore: opts.maxScore,
+      won: opts.won,
+    };
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const runSync = () => {
+      const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
+      if (!onlineNow && !opts.fetchImpl) {
+        enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: 'offline',
+          lang,
+          onRetry: runSync,
+        });
+        return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
+      }
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'syncing',
+        lang,
+      });
+      return syncOptedInDailyScores({
         apiUrl: opts.apiUrl,
         fetchImpl: opts.fetchImpl,
         lang,
+        utcDate: today,
+        gameId: opts.gameId,
+        score: opts.score,
+        maxScore: opts.maxScore,
+        won: opts.won,
         entrySource: 'post_game_modal',
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (container._faLbSyncSeq !== seq) return res;
+          if (res?.status === 'success') {
+            clearPendingDailyLeaderboardSync(today);
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else {
+            const stillOffline =
+              typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
+            enqueuePendingDailyLeaderboardSync({
+              ...pendingPayload,
+              reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
+            });
+            renderPostGameLeaderboardPendingView(container, savedNick, {
+              state: stillOffline ? 'offline' : 'failed',
+              lang,
+              onRetry: runSync,
+            });
+          }
+          return res;
+        })
+        .catch(() => {
+          if (container._faLbSyncSeq !== seq) return;
+          const stillOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
+          enqueuePendingDailyLeaderboardSync({
+            ...pendingPayload,
+            reason: stillOffline ? 'offline' : 'network_error',
+          });
+          renderPostGameLeaderboardPendingView(container, savedNick, {
+            state: stillOffline ? 'offline' : 'failed',
+            lang,
+            onRetry: runSync,
+          });
+        });
+    };
+
+    if (opts.isRestore) {
+      if (hasPendingDailyLeaderboardSync(today)) {
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: isOnline ? 'failed' : 'offline',
+          lang,
+          onRetry: runSync,
+        });
+      } else {
+        renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+      }
+    } else if (!isOnline && !opts.fetchImpl) {
+      enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'offline',
+        lang,
+        onRetry: runSync,
+      });
+    } else {
+      return runSync();
     }
     return;
   }
@@ -3858,4 +4137,5 @@ export function _resetDailyLeaderboardStateForTest() {
   _state.lobbyOpts = null;
   _state.searchTracked = false;
   _state.editingNickname = false;
+  _state.pendingSyncReplayPromise = null;
 }

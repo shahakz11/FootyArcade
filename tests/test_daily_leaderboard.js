@@ -3826,6 +3826,349 @@ async function run() {
     assert.ok(preScopeBar.innerHTML.includes('+ Crear / Unirse'));
   });
 
+  await test('Client: offline leaderboard sync queue, pending UI (EN/ES), failed POST retry, online/boot replay, in-flight lock, and 7-day TTL', async () => {
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const today = new Date().toISOString().slice(0, 10);
+    const oldDate = new Date(Date.now() - 8 * 86400000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    const setupModalEnv = (lang, opts = {}) => {
+      const env = createMiniDom(lang);
+      const windowListeners = new Map();
+      env.ctx.addEventListener = (ev, fn) => {
+        if (!windowListeners.has(ev)) windowListeners.set(ev, []);
+        windowListeners.get(ev).push(fn);
+      };
+      if (opts.runBoot) {
+        env.document.readyState = 'complete';
+        const fbStub = env.document.createElement('div');
+        fbStub.id = 'fa-feedback-modal';
+        env.document.body.appendChild(fbStub);
+      }
+      env.ctx.location.hostname = 'playmaker.best';
+      env.ctx.location.pathname =
+        lang === 'es' ? '/es/games/passport_fc.html' : '/games/passport_fc.html';
+      env.ctx.location.href = `https://playmaker.best${env.ctx.location.pathname}`;
+      env.ctx.PUZZLE_NUMBER = 100;
+      if (opts.offline) {
+        env.ctx.navigator = { onLine: false };
+      } else {
+        env.ctx.navigator = { onLine: true };
+      }
+      if (opts.preSeedQueue) {
+        env.localStorage.setItem('fa_daily_lb_sync_queue_v1', JSON.stringify(opts.preSeedQueue));
+      }
+      if (opts.nickname) {
+        env.localStorage.setItem('fa_daily_lb_nickname', opts.nickname);
+      }
+      env.ctx.fetch =
+        opts.fetchImpl ||
+        (() => Promise.resolve({ ok: true, json: async () => ({ status: 'success' }) }));
+      const modalEl = env.document.createElement('div');
+      modalEl.id = 'result-modal';
+      modalEl.classList.add('hidden');
+      env.elMap['result-modal'] = modalEl;
+      const panel = env.document.createElement('div');
+      panel.className = 'fa-modal-card';
+      ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach(
+        (id) => {
+          const child = env.document.createElement('div');
+          child.id = id;
+          env.elMap[id] = child;
+          panel.appendChild(child);
+        }
+      );
+      modalEl.appendChild(panel);
+      env.document.body.appendChild(modalEl);
+
+      vm.runInContext(FOOTY_UI_CODE, env.ctx, { filename: 'games/footy-ui.js' });
+      const modal = new env.ctx.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      return { ...env, modalEl, modal, windowListeners };
+    };
+
+    // 1. Offline opted-in completion (EN & ES) keeps #fa-modal-daily-lb visible, enqueues deduplicated scores, and renders pending banner
+    for (const lang of ['en', 'es']) {
+      const env = setupModalEnv(lang, { offline: true, nickname: 'PitchGeneral' });
+      let syncCalls = 0;
+      env.ctx.FootyUI.syncOptedInDailyScores = () => {
+        syncCalls += 1;
+        return Promise.resolve({ status: 'success' });
+      };
+      env.modal.show({
+        gameId: 'passport_fc',
+        puzzleNum: 100,
+        won: true,
+        score: 4,
+        maxScore: 6,
+        streak: 3,
+        isRestore: false,
+      });
+      env.modal.show({
+        gameId: 'passport_fc',
+        puzzleNum: 100,
+        won: true,
+        score: 5,
+        maxScore: 6,
+        streak: 4,
+        isRestore: false,
+      });
+      const lbEl = env.modalEl.querySelector('#fa-modal-daily-lb');
+      assert.ok(
+        lbEl && !lbEl.classList.contains('hidden'),
+        `${lang}: #fa-modal-daily-lb must stay visible offline`
+      );
+      assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-pending');
+      assert.strictEqual(lbEl.getAttribute('data-lb-sync-state'), 'offline');
+      assert.strictEqual(
+        syncCalls,
+        0,
+        `${lang}: offline completion must not invoke syncOptedInDailyScores`
+      );
+      if (lang === 'en') {
+        assert.ok(lbEl.innerHTML.includes('Saved offline as PitchGeneral'));
+        assert.ok(lbEl.innerHTML.includes('Will sync to Daily Leaderboard when online.'));
+        assert.ok(lbEl.innerHTML.includes('Retry'));
+      } else {
+        assert.ok(lbEl.innerHTML.includes('Guardado sin conexión como PitchGeneral'));
+        assert.ok(lbEl.innerHTML.includes('Reintentar'));
+      }
+      const queued = JSON.parse(env.localStorage.getItem('fa_daily_lb_sync_queue_v1') || '{}');
+      assert.ok(queued[today], `${lang}: expected queue entry for ${today}`);
+      assert.strictEqual(queued[today].entries.length, 1, 'Expected deduplication by gameId');
+      assert.strictEqual(queued[today].entries[0].gameId, 'passport_fc');
+      assert.strictEqual(queued[today].entries[0].score, 5);
+
+      // Restored modal synchronously detects pending queue entry without calling sync
+      env.modal.show({
+        gameId: 'passport_fc',
+        puzzleNum: 100,
+        won: true,
+        score: 5,
+        maxScore: 6,
+        streak: 4,
+        isRestore: true,
+      });
+      assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-pending');
+      assert.strictEqual(syncCalls, 0);
+    }
+
+    // 2. Online fresh completion shows syncing first, falls back to failed pending banner on error, and recovers on Retry
+    {
+      const env = setupModalEnv('en', { offline: false, nickname: 'PitchGeneral' });
+      let resolveFirst;
+      let attempt = 0;
+      env.ctx.FootyUI.syncOptedInDailyScores = () => {
+        attempt += 1;
+        if (attempt === 1) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return Promise.resolve({ status: 'success', nickname: 'PitchGeneral' });
+      };
+      env.modal.show({
+        gameId: 'passport_fc',
+        puzzleNum: 100,
+        won: true,
+        score: 5,
+        maxScore: 6,
+        streak: 4,
+        isRestore: false,
+      });
+      const lbEl = env.modalEl.querySelector('#fa-modal-daily-lb');
+      assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-pending is-syncing');
+      assert.ok(lbEl.innerHTML.includes('Syncing to Daily Leaderboard as PitchGeneral...'));
+
+      resolveFirst({ status: 'error', code: 'http_error', retryable: true });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-pending');
+      assert.strictEqual(lbEl.getAttribute('data-lb-sync-state'), 'failed');
+      assert.ok(lbEl.innerHTML.includes('Saved locally as PitchGeneral'));
+      assert.ok(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'));
+
+      // Wire a clickable retry button child for MiniElement and invoke click via renderPostGameLeaderboardCard
+      const retryContainer = env.document.createElement('div');
+      const retryBtn = env.document.createElement('button');
+      retryBtn.className = 'fa-modal-lb-retry-btn';
+      retryContainer.appendChild(retryBtn);
+      let shouldFailCard = true;
+      await env.ctx.FootyUI.renderPostGameLeaderboardCard(retryContainer, {
+        lang: 'en',
+        gameId: 'passport_fc',
+        score: 5,
+        maxScore: 6,
+        won: true,
+        fetchImpl: async () => {
+          if (shouldFailCard) {
+            return { ok: false, status: 500, json: async () => ({}) };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: 'success', nickname: 'PitchGeneral' }),
+          };
+        },
+      });
+      assert.strictEqual(retryContainer.className, 'fa-modal-lb-card is-pending');
+      assert.ok(
+        retryBtn.listeners.get('click')?.length >= 1,
+        'Expected Retry button click listener'
+      );
+      shouldFailCard = false;
+      retryBtn.dispatchEvent({ type: 'click' });
+      await new Promise((r) => setTimeout(r, 20));
+      assert.strictEqual(retryContainer.className, 'fa-modal-lb-card is-synced');
+      assert.strictEqual(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'), null);
+    }
+
+    // 3. replayPendingDailyLeaderboardSync replays sequentially, deduplicates concurrent calls, drops >7-day entries, refreshes mounted modal, and emits offline_replay telemetry
+    {
+      const env = createMiniDom('en');
+      env.ctx.location.hostname = 'playmaker.best';
+      const trackedEvents = [];
+      env.ctx.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') trackedEvents.push({ eventName, params });
+      };
+      env.localStorage.setItem('playmaker_cookie_consent', 'granted');
+      env.localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');
+      env.localStorage.setItem(
+        'fa_daily_lb_sync_queue_v1',
+        JSON.stringify({
+          [oldDate]: {
+            utcDate: oldDate,
+            nickname: 'PitchGeneral',
+            entries: [{ gameId: 'passport_fc', score: 3, maxScore: 6, won: false }],
+            queuedAt: Date.now() - 8 * 86400000,
+          },
+          [yesterday]: {
+            utcDate: yesterday,
+            nickname: 'PitchGeneral',
+            entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10, won: true }],
+            queuedAt: Date.now() - 86400000,
+          },
+          [today]: {
+            utcDate: today,
+            nickname: 'PitchGeneral',
+            entries: [{ gameId: 'passport_fc', score: 5, maxScore: 6, won: true }],
+            queuedAt: Date.now(),
+          },
+        })
+      );
+
+      const mountedLb = env.document.createElement('div');
+      mountedLb.id = 'fa-modal-daily-lb';
+      mountedLb.className = 'fa-modal-lb-card is-pending';
+      env.elMap['fa-modal-daily-lb'] = mountedLb;
+      env.document.body.appendChild(mountedLb);
+
+      const postedDates = [];
+      const fetchImpl = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        postedDates.push(body.utcDate);
+        await new Promise((r) => setTimeout(r, 10));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', nickname: 'PitchGeneral' }),
+        };
+      };
+
+      // Concurrent triggers must share the same in-flight promise lock
+      const p1 = env.ctx.FootyUI.replayPendingDailyLeaderboardSync({ fetchImpl, lang: 'en' });
+      const p2 = env.ctx.FootyUI.replayPendingDailyLeaderboardSync({ fetchImpl, lang: 'en' });
+      assert.strictEqual(p1, p2, 'Concurrent replay calls must share in-flight promise lock');
+      const replayRes = await p1;
+      assert.strictEqual(replayRes.status, 'success');
+      assert.strictEqual(replayRes.replayed, 2);
+      assert.strictEqual(replayRes.remaining, 0);
+      assert.deepStrictEqual(
+        postedDates,
+        [yesterday, today],
+        'Must drop >7-day entry and replay remaining dates chronologically'
+      );
+      assert.strictEqual(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'), null);
+      assert.strictEqual(mountedLb.className, 'fa-modal-lb-card is-synced');
+      assert.ok(
+        trackedEvents.some(
+          (e) => e.eventName === 'daily_leaderboard_sync' && e.params.method === 'offline_replay'
+        ),
+        'Expected daily_leaderboard_sync with method=offline_replay'
+      );
+    }
+
+    // 4. runtime-bootstrap replays on boot and online event ONLY when queue is non-empty
+    {
+      let emptyBootFetches = 0;
+      const emptyEnv = setupModalEnv('en', {
+        offline: false,
+        runBoot: true,
+        nickname: 'PitchGeneral',
+        fetchImpl: async () => {
+          emptyBootFetches += 1;
+          return { ok: true, status: 200, json: async () => ({ status: 'success' }) };
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        emptyBootFetches,
+        0,
+        'Boot with empty queue must not trigger leaderboard replay POST'
+      );
+
+      let queuedBootPosts = 0;
+      const queuedEnv = setupModalEnv('en', {
+        offline: false,
+        runBoot: true,
+        nickname: 'PitchGeneral',
+        preSeedQueue: {
+          [today]: {
+            utcDate: today,
+            nickname: 'PitchGeneral',
+            entries: [{ gameId: 'passport_fc', score: 6, maxScore: 6, won: true }],
+            queuedAt: Date.now(),
+          },
+        },
+        fetchImpl: async (_url, init) => {
+          if (
+            init?.method === 'POST' &&
+            String(init.body || '').includes('submit_daily_leaderboard_score')
+          ) {
+            queuedBootPosts += 1;
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: 'success', nickname: 'PitchGeneral' }),
+          };
+        },
+      });
+      await new Promise((r) => setTimeout(r, 25));
+      assert.strictEqual(queuedBootPosts, 1, 'Boot with queued entry must replay once');
+      assert.strictEqual(queuedEnv.localStorage.getItem('fa_daily_lb_sync_queue_v1'), null);
+      const onlineHandlers = emptyEnv.windowListeners.get('online') || [];
+      assert.ok(
+        onlineHandlers.length >= 1,
+        'Expected window online listener to be registered on boot'
+      );
+
+      // Firing online with empty queue must still issue 0 fetches
+      for (const fn of onlineHandlers) fn();
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        emptyBootFetches,
+        0,
+        'online event with empty queue must not trigger leaderboard replay POST'
+      );
+    }
+  });
+
   await test('Client: full leaderboard lifecycle telemetry (auto_sync, modal, tabs, retry, jump-to-me, debounced search, CTA, errors, zero PII)', async () => {
     const { ctx, document, localStorage, elMap } = createMiniDom('en');
     ctx.location.hostname = 'playmaker.best';
@@ -4203,7 +4546,7 @@ async function run() {
     );
   });
 
-  await test('Client: showResultModal renders post-game leaderboard card inline without calling renderPostGameLeaderboardCard on open or sync on restore', () => {
+  await test('Client: showResultModal renders post-game leaderboard card inline without calling renderPostGameLeaderboardCard on open or sync on restore', async () => {
     const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
     const { ctx, document, localStorage, elMap } = createMiniDom('en');
     ctx.location.hostname = 'playmaker.best';
@@ -4293,7 +4636,7 @@ async function run() {
       'Restored opted-in open must not invoke syncOptedInDailyScores'
     );
 
-    // 3. Opted-in fresh completion renders .is-synced banner synchronously and triggers syncOptedInDailyScores
+    // 3. Opted-in fresh completion renders .is-pending.is-syncing synchronously, triggers syncOptedInDailyScores, and transitions to .is-synced on success
     modal.show({
       gameId: 'passport_fc',
       puzzleNum: 100,
@@ -4303,13 +4646,16 @@ async function run() {
       streak: 2,
       isRestore: false,
     });
-    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-pending is-syncing');
     assert.strictEqual(
       renderCalls,
       0,
       'Fresh opted-in open must not invoke renderPostGameLeaderboardCard'
     );
     assert.strictEqual(syncCalls, 1, 'Fresh opted-in open must invoke syncOptedInDailyScores once');
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
   });
 
   await test('Client Private Leagues: scope-aware sharing, UTM invites, modal invite bar & footer, clipboard failure, and Global revert (EN & ES)', async () => {

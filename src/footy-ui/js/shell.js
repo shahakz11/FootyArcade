@@ -51,10 +51,10 @@ const _loadI18n = (kind, check) =>
       done = 1;
       clearTimeout(t);
       s.remove?.();
-      (ok && (!check || check()) ? res : rej)(_i18n());
+      (ok === 1 && (!check || check()) ? res : rej)(_i18n());
     };
     const t = setTimeout(end, 3e3);
-    Object.assign(s, { src, async: true, onload: () => end(1), onerror: () => end() });
+    Object.assign(s, { src, async: true, onload: () => end(1), onerror: end });
     d.head.appendChild(s);
   });
 const _ensureI18n = _once(() =>
@@ -77,6 +77,11 @@ const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
+const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
+const _fb = (k) => () =>
+  loadFeedback()
+    .then((m) => m[k]())
+    .catch(_noop);
 
 bootstrapFootyRuntime(
   window,
@@ -103,7 +108,7 @@ bootstrapFootyRuntime(
     ],
     [
       loadLeaderboard,
-      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,replayPendingDailyLeaderboardSync,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
     ],
   ],
   () => {
@@ -128,10 +133,8 @@ bootstrapFootyRuntime(
             entrySource =
               ds?.entrySource ||
               ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : lb ? 'lobby_stats_btn' : 'lobby_stats_trigger');
-          return _open(loadStats, (m) =>
-            m.openStatsModal('lobby', el, { ...(view && { view }), entrySource })
-          );
+              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
+          return _openLobbyStats(el, { ...(view && { view }), entrySource });
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
@@ -139,16 +142,13 @@ bootstrapFootyRuntime(
     }
   },
   null,
-  () => loadFeedback().then((m) => m.trackOutreachReferralLanding(), _noop),
+  _fb('trackOutreachReferralLanding'),
   null,
-  () =>
-    loadFeedback()
-      .then((m) => m.initSupportForms())
-      .catch(_noop),
+  _fb('initSupportForms'),
   () => initPwaBoot(loadPwa),
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
-      _mountStatsTrigger('lobby', (b) => _open(loadStats, (m) => m.openStatsModal('lobby', b)));
+      _mountStatsTrigger('lobby', _openLobbyStats);
     }
     mountSettingsTrigger();
     autoInitSuggestions();

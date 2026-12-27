@@ -2815,7 +2815,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         for target_name in ("src", "esMin"):
             self.assertEqual(maps[target_name]["positions"], glossary["positions"])
-            self.assertEqual(maps[target_name]["nationalities"], glossary["nationalities"])
+            self.assertEqual(maps[target_name]["nationalities"], i18n_es.NATIONALITIES_ES)
             self.assertEqual(
                 maps[target_name]["demonyms_by_country"], glossary["demonyms_by_country"]
             )
@@ -2826,7 +2826,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(maps["enMin"]["zones"], {})
         self.assertEqual(
             sorted(maps["enMin"]["nationalities"].keys()),
-            sorted(glossary["nationalities"].keys()),
+            sorted(i18n_es.NATIONALITIES_ES.keys()),
         )
 
     def test_spanish_videogame_jsonld_genres_localized(self):
