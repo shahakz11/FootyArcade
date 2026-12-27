@@ -366,7 +366,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   assert.strictEqual(snap0.remaining, totalLive);
   assert.strictEqual(snap0.allCompleted, false);
   assert.ok(snap0.nextGame, 'nextGame should exist when 0 played');
-  assert.strictEqual(snap0.nextGame.url, `games/${snap0.nextGame.file}`);
+  assert.strictEqual(snap0.nextGame.url, `/games/${snap0.nextGame.file}`);
 
   // Record 1 win, 1 partial, 1 loss today, 1 in-progress today, and 1 back-in-time archive play
   new FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
@@ -415,15 +415,54 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   );
   assert.strictEqual(
     dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'en' }),
-    'games/top_scorers.html'
+    '/games/top_scorers.html'
   );
   assert.strictEqual(
     dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'es' }),
-    'games/top_scorers.html'
+    '/es/games/top_scorers.html'
+  );
+  assert.strictEqual(
+    dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'en', league: 'premier-league' }),
+    '/games/top_scorers.html?league=premier-league'
+  );
+  assert.strictEqual(
+    dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'es', league: 'la-liga' }),
+    '/es/games/top_scorers.html?league=la-liga'
   );
   assert.strictEqual(dp.resolveHubUrl({ context: 'game', lang: 'en' }), '/');
   assert.strictEqual(dp.resolveHubUrl({ context: 'game', lang: 'es' }), '../../es/');
-  console.log('✓ 3. EN and ES URL resolution across game and hub contexts');
+
+  // Nested EN and ES routes (inferred 'root' context and explicit 'hub' context)
+  const nestedEn = createEnv({ url: 'https://playmaker.best/awards/ballon-dor/' }).FootyUI
+    .FootyDailyProgress;
+  assert.strictEqual(
+    nestedEn.resolveGameUrl('top_transfers.html', { lang: 'en' }),
+    '/games/top_transfers.html'
+  );
+  assert.strictEqual(
+    nestedEn.resolveGameUrl('top_transfers.html', { context: 'hub', lang: 'en' }),
+    '/games/top_transfers.html'
+  );
+  assert.strictEqual(
+    nestedEn.resolveGameUrl('top_transfers.html', { lang: 'en', league: 'champions-league' }),
+    '/games/top_transfers.html?league=champions-league'
+  );
+
+  const nestedEs = createEnv({ url: 'https://playmaker.best/es/premios/balon-de-oro/' }).FootyUI
+    .FootyDailyProgress;
+  assert.strictEqual(
+    nestedEs.resolveGameUrl('top_transfers.html', { lang: 'es' }),
+    '/es/games/top_transfers.html'
+  );
+  assert.strictEqual(
+    nestedEs.resolveGameUrl('top_transfers.html', { context: 'hub', lang: 'es' }),
+    '/es/games/top_transfers.html'
+  );
+  assert.strictEqual(
+    nestedEs.resolveGameUrl('top_transfers.html', { lang: 'es', league: 'la-liga' }),
+    '/es/games/top_transfers.html?league=la-liga'
+  );
+  console.log('✓ 3. EN and ES URL resolution across game, hub, and nested routes');
 }
 
 // 4. FootyModal dynamic injection, analytics click, all-completed state, and hide() timer cleanup

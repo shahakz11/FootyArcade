@@ -717,7 +717,7 @@ test('computes and renders bestArcadeStreak in Lobby and Stats Modal, and shows 
     'Lobby risk banner must render #fa-streak-risk-play-btn linking to next unplayed game'
   );
   assert.ok(
-    /id="fa-streak-risk-play-btn"\s+href="games\/[a-z_]+\.html"/.test(lobbyBanner.innerHTML),
+    /id="fa-streak-risk-play-btn"\s+href="\/games\/[a-z_]+\.html"/.test(lobbyBanner.innerHTML),
     'Lobby #fa-streak-risk-play-btn must have a non-empty game href'
   );
   lobbyBanner.querySelector('#fa-streak-risk-remind-btn').click();
