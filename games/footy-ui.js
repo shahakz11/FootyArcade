@@ -8738,9 +8738,9 @@
   const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id', 's_');
 
   // ── Feedback System ──────────────────────────────────────
-  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,trivia');
+  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,awards,trivia');
   const LOCALE_ROUTE_MAP = kv(
-    'guias:0,jugar:1,jogar:1,ligas:2,respuestas:3,respostas:3,clubes:4,selecciones:5,selecoes:5'
+    'guias:0,jugar:1,jogar:1,ligas:2,respuestas:3,respostas:3,clubes:4,selecciones:5,selecoes:5,premios:6'
   );
   const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
@@ -33044,7 +33044,7 @@
 
   function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-    const label = _tKey('oc_title', 'Open Challenge');
+    const label = _tKey('oc_title', 'Open Challenge') || 'Open Challenge';
     for (const [anchor, id, cls, aria] of [
       [
         document.querySelector?.('header') && $id('how-to-play-btn'),
