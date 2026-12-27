@@ -95,6 +95,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
 # Default byte-size ceiling for the staged dist/ directory (104 MiB, accounting for
 # rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
 MAX_DIST_BYTES: int = 104 * 1024 * 1024
+# Non-blocking early warning thresholds for staged dist/ utilization against MAX_DIST_BYTES.
+WARN_DIST_RATIO: float = 0.85
+HIGH_DIST_RATIO: float = 0.90
 
 # Explicit allowlist of runtime keys preserved when staging dist/games.json.
 # Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.
@@ -197,18 +200,216 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
 )
 
 
+_PROTECTED_HTML_BLOCKS_RE = re.compile(
+    r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<pre\b[^>]*>.*?</pre>|<textarea\b[^>]*>.*?</textarea>)",
+    re.IGNORECASE | re.DOTALL,
+)
+_NAME_POOL_ID_RE = re.compile(r"\b(pc_names_[A-Za-z0-9_-]+)\b")
+
+
 def _is_hidden_or_metadata(name: str) -> bool:
     return name.startswith(".") or name in IGNORED_METADATA_NAMES
 
 
+def _compact_html_whitespace(html_text: str) -> str:
+    """Remove leading indentation and blank lines outside <script>, <style>, <pre>, and <textarea>."""
+    parts = _PROTECTED_HTML_BLOCKS_RE.split(html_text)
+    out: list[str] = []
+    last_idx = len(parts) - 1
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+            continue
+        if not part:
+            continue
+        leading_nl = "\n" if idx > 0 and part.lstrip(" \t").startswith(("\n", "\r")) else ""
+        trailing_nl = "\n" if idx < last_idx and part.rstrip(" \t").endswith(("\n", "\r")) else ""
+        compacted_lines = [
+            stripped
+            for raw_line in part.splitlines()
+            if (stripped := raw_line.lstrip(" \t")) and stripped.strip()
+        ]
+        if compacted_lines:
+            out.append(f"{leading_nl}{'\n'.join(compacted_lines)}{trailing_nl}")
+        elif leading_nl or trailing_nl:
+            out.append("\n")
+    return "".join(out)
+
+
+def _stage_copy_file(src: str | Path, dst: str | Path) -> str:
+    """Copy a file into dist/, compacting safe HTML whitespace for .html files."""
+    src_path = Path(src)
+    dst_path = Path(dst)
+    if src_path.suffix.lower() == ".html":
+        html_text = src_path.read_text(encoding="utf-8")
+        dst_path.write_text(_compact_html_whitespace(html_text), encoding="utf-8")
+        return str(dst_path)
+    return str(shutil.copy2(src_path, dst_path))
+
+
 def _make_copy_ignore(games_root: Path):
+    pools_root = (games_root / "pools").resolve()
+
     def _copy_ignore(directory: str, names: list[str]) -> set[str]:
         ignored = {name for name in names if _is_hidden_or_metadata(name)}
-        if Path(directory).resolve() == games_root:
+        resolved_dir = Path(directory).resolve()
+        if resolved_dir == games_root:
             ignored.update(name for name in names if name in EXCLUDED_GAMES_SOURCE_FILES)
+        elif resolved_dir == pools_root:
+            ignored.update(
+                name
+                for name in names
+                if name.startswith("pc_names_") and name.lower().endswith(".json")
+            )
         return ignored
 
     return _copy_ignore
+
+
+def _collect_referenced_name_pools(dist_dir: Path) -> dict[str, set[str]]:
+    """Collect all pc_names_* pool IDs referenced by staged puzzles, league packs, or compiled game HTML."""
+    referenced: dict[str, set[str]] = {}
+
+    def _scan_file(file_path: Path) -> None:
+        try:
+            text = file_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            return
+        if "pc_names_" not in text:
+            return
+        rel = file_path.relative_to(dist_dir).as_posix()
+        for pool_id in set(_NAME_POOL_ID_RE.findall(text)):
+            referenced.setdefault(pool_id, set()).add(rel)
+
+    for json_root in (dist_dir / PUZZLES_ARCHIVE_SUBDIR, dist_dir / LEAGUE_PACKS_SUBDIR):
+        if json_root.is_dir():
+            for json_file in sorted(json_root.rglob("*.json")):
+                if json_file.is_file():
+                    _scan_file(json_file)
+
+    game_html_dirs: list[Path] = []
+    if (dist_dir / "games").is_dir():
+        game_html_dirs.append(dist_dir / "games")
+    for entry in sorted(dist_dir.iterdir(), key=lambda p: p.name):
+        if entry.is_dir() and entry.name != "games":
+            nested_games = entry / "games"
+            if nested_games.is_dir():
+                game_html_dirs.append(nested_games)
+
+    for html_dir in game_html_dirs:
+        for html_file in sorted(html_dir.glob("*.html")):
+            if html_file.is_file():
+                _scan_file(html_file)
+
+    return referenced
+
+
+def _stage_referenced_name_pools(repo_root: Path, target_dir: Path) -> None:
+    """Copy only pc_names_*.json pool files referenced by staged puzzles, league packs, or game HTML."""
+    src_pools_dir = repo_root / "games" / "pools"
+    if not src_pools_dir.is_dir():
+        return
+
+    referenced = _collect_referenced_name_pools(target_dir)
+    dst_pools_dir = target_dir / "games" / "pools"
+    if referenced:
+        dst_pools_dir.mkdir(parents=True, exist_ok=True)
+        for pool_id in sorted(referenced):
+            src_pool = src_pools_dir / f"{pool_id}.json"
+            if src_pool.is_file():
+                shutil.copy2(src_pool, dst_pools_dir / src_pool.name)
+    elif dst_pools_dir.is_dir() and not any(dst_pools_dir.iterdir()):
+        dst_pools_dir.rmdir()
+
+
+def _verify_games_pools_dir(dist_dir: Path) -> tuple[list[str], int]:
+    """Verify every referenced pc_names_*.json pool exists in dist/games/pools/ and zero orphans are staged."""
+    errors: list[str] = []
+    referenced = _collect_referenced_name_pools(dist_dir)
+    pools_dir = dist_dir / "games" / "pools"
+
+    for pool_id in sorted(referenced):
+        pool_path = pools_dir / f"{pool_id}.json"
+        if not pool_path.is_file():
+            sample_refs = ", ".join(sorted(referenced[pool_id])[:3])
+            errors.append(
+                f"Missing referenced name pool 'games/pools/{pool_id}.json' (referenced by {sample_refs})"
+            )
+
+    staged_pools = 0
+    if pools_dir.is_dir():
+        for pool_file in sorted(pools_dir.iterdir(), key=lambda p: p.name):
+            if _is_hidden_or_metadata(pool_file.name):
+                continue
+            if (
+                pool_file.is_file()
+                and pool_file.name.startswith("pc_names_")
+                and pool_file.suffix.lower() == ".json"
+            ):
+                staged_pools += 1
+                if pool_file.stem not in referenced:
+                    errors.append(
+                        f"Unreferenced orphan name pool staged in dist/: games/pools/{pool_file.name}"
+                    )
+
+    return errors, staged_pools
+
+
+def evaluate_dist_utilization(
+    total_bytes: int,
+    max_dist_bytes: int | None = MAX_DIST_BYTES,
+    *,
+    warn_ratio: float = WARN_DIST_RATIO,
+    high_ratio: float = HIGH_DIST_RATIO,
+) -> tuple[str | None, str | None]:
+    """Evaluate staged dist/ utilization against non-blocking warning thresholds."""
+    if max_dist_bytes is None or max_dist_bytes <= 0:
+        return None, None
+    ratio = total_bytes / max_dist_bytes
+    pct = ratio * 100.0
+    actual_mib = total_bytes / (1024 * 1024)
+    limit_mib = max_dist_bytes / (1024 * 1024)
+    headroom_mib = (max_dist_bytes - total_bytes) / (1024 * 1024)
+    if ratio >= high_ratio:
+        return (
+            "HIGH",
+            f"[stage_hosting_dist] WARNING (HIGH >= {high_ratio * 100:.0f}%): "
+            f"staged dist/ utilization is {pct:.2f}% ({actual_mib:.2f} / {limit_mib:.2f} MiB; "
+            f"{headroom_mib:.2f} MiB headroom remaining)",
+        )
+    if ratio >= warn_ratio:
+        return (
+            "WARN",
+            f"[stage_hosting_dist] WARNING (>= {warn_ratio * 100:.0f}%): "
+            f"staged dist/ utilization is {pct:.2f}% ({actual_mib:.2f} / {limit_mib:.2f} MiB; "
+            f"{headroom_mib:.2f} MiB headroom remaining)",
+        )
+    return None, None
+
+
+def format_dist_dir_breakdown(
+    dir_bytes: dict[str, int],
+    total_bytes: int,
+    max_dist_bytes: int | None = MAX_DIST_BYTES,
+) -> str:
+    """Format a sorted per-directory byte breakdown summary for staged dist/."""
+    total_mib = total_bytes / (1024 * 1024)
+    if max_dist_bytes is not None and max_dist_bytes > 0:
+        limit_mib = max_dist_bytes / (1024 * 1024)
+        pct = (total_bytes / max_dist_bytes) * 100.0
+        header = (
+            f"[stage_hosting_dist] Directory breakdown "
+            f"({total_mib:.2f} MiB / {limit_mib:.2f} MiB = {pct:.2f}%):"
+        )
+    else:
+        header = f"[stage_hosting_dist] Directory breakdown ({total_mib:.2f} MiB):"
+
+    lines = [header]
+    for label, size in sorted(dir_bytes.items(), key=lambda item: (-item[1], item[0])):
+        size_mib = size / (1024 * 1024)
+        share_pct = (size / total_bytes * 100.0) if total_bytes > 0 else 0.0
+        lines.append(f"  - {label}: {size_mib:.2f} MiB ({size:,} bytes, {share_pct:.1f}%)")
+    return "\n".join(lines)
 
 
 def _stage_assets_dir(
@@ -285,7 +486,7 @@ def stage_hosting_dist(
         if filename == "games.json":
             _stage_games_json(src, target_dir / filename)
         else:
-            shutil.copy2(src, target_dir / filename)
+            _stage_copy_file(src, target_dir / filename)
 
     copy_ignore = _make_copy_ignore((repo_root / "games").resolve())
     for dirname in ALLOWED_PUBLIC_DIRS:
@@ -296,12 +497,19 @@ def stage_hosting_dist(
         if dirname == "assets":
             missing_sources.extend(_stage_assets_dir(src_dir, target_dir / dirname, copy_ignore))
         else:
-            shutil.copytree(src_dir, target_dir / dirname, ignore=copy_ignore)
+            shutil.copytree(
+                src_dir,
+                target_dir / dirname,
+                ignore=copy_ignore,
+                copy_function=_stage_copy_file,
+            )
 
     if missing_sources:
         raise FileNotFoundError(
             "Missing required public source path(s): " + ", ".join(sorted(missing_sources))
         )
+
+    _stage_referenced_name_pools(repo_root, target_dir)
 
     return target_dir
 
@@ -1573,8 +1781,10 @@ def verify_staged_dist(
     # 4. Walk every file in dist/ and reject dotfiles, OS metadata, and forbidden extensions.
     total_files = 0
     total_bytes = 0
+    dir_bytes: dict[str, int] = {}
     for root, dirs, files in os.walk(dist_dir):
         rel_root = Path(root).relative_to(dist_dir)
+        top_bucket = f"{rel_root.parts[0]}/" if rel_root.parts else "<root>"
         for dname in dirs:
             if _is_hidden_or_metadata(dname):
                 rel = (rel_root / dname).as_posix()
@@ -1582,7 +1792,9 @@ def verify_staged_dist(
         for fname in files:
             total_files += 1
             file_path = Path(root) / fname
-            total_bytes += file_path.stat().st_size
+            file_size = file_path.stat().st_size
+            total_bytes += file_size
+            dir_bytes[top_bucket] = dir_bytes.get(top_bucket, 0) + file_size
             rel_path = (rel_root / fname).as_posix()
             if _is_hidden_or_metadata(fname):
                 errors.append(f"Forbidden hidden/metadata file in dist/: {rel_path}")
@@ -1656,6 +1868,10 @@ def verify_staged_dist(
         max_bytes=max_league_packs_bytes,
     )
     errors.extend(league_pack_errors)
+
+    # 9b. Verify games/pools/ contains every referenced pc_names_*.json pool and zero unreferenced orphans.
+    name_pool_errors, name_pool_files = _verify_games_pools_dir(dist_dir)
+    errors.extend(name_pool_errors)
 
     # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js and dist/games/footy-shell.min.js
     # exists under dist/games/chunks/, and every staged HTML page loading either bundle preloads all
@@ -1756,11 +1972,13 @@ def verify_staged_dist(
     return errors, {
         "files": total_files,
         "bytes": total_bytes,
+        "dir_bytes": dir_bytes,
         "sitemap_routes": sitemap_routes,
         "sw_assets": sw_assets,
         "active_games": active_games,
         "puzzle_archive_files": puzzle_archive_files,
         "league_pack_files": league_pack_files,
+        "name_pool_files": name_pool_files,
         "html_pwa_checked": html_pwa_checked,
     }
 
@@ -1805,6 +2023,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     errors, stats = verify_staged_dist(dist_dir, max_dist_bytes=args.max_bytes)
+    dir_bytes = stats.get("dir_bytes")
+    if isinstance(dir_bytes, dict) and dir_bytes:
+        print(format_dist_dir_breakdown(dir_bytes, stats["bytes"], max_dist_bytes=args.max_bytes))
+
+    _, warning_banner = evaluate_dist_utilization(stats["bytes"], max_dist_bytes=args.max_bytes)
+    if warning_banner:
+        print(warning_banner)
+
     if errors:
         print(
             f"[stage_hosting_dist] FAILED with {len(errors)} error(s):",

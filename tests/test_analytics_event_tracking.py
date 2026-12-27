@@ -3159,6 +3159,294 @@ console.log('SLOT_PICKS_AND_LIVE_RARITY_OK');
         )
         self.assertIn("SLOT_PICKS_AND_LIVE_RARITY_OK", proc.stdout)
 
+    def test_server_url_scrubbing_and_pre_consent_event_protection(self):
+        """Regression test for GAS URL scrubbing parity (europa-league, c=, hashes) and 8 newly protected pre-consent events."""
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.env.REPO_ROOT;
+const gasCode = fs.readFileSync(path.join(root, 'google-apps-script.js'), 'utf8');
+const analyticsSrc = fs.readFileSync(path.join(root, 'src', 'footy-ui', 'js', 'analytics.js'), 'utf8');
+const footyUiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+
+// 1. Verify PUBLIC_EVENT_URL_LEAGUE_SLUGS_ matches all LEAGUE_SLUGS in analytics.js plus mundial
+const gasCtx = {
+  console,
+  Date,
+  Math,
+  JSON,
+  Object,
+  Array,
+  String,
+  Number,
+  Boolean,
+  RegExp,
+  Set,
+  Map,
+  Error,
+  TypeError,
+  RangeError,
+  encodeURIComponent,
+  decodeURIComponent,
+  Utilities: {
+    base64Encode: (s) => Buffer.from(String(s)).toString('base64'),
+    formatDate: (d) => new Date(d).toISOString().slice(0, 10),
+  },
+  CacheService: {
+    getScriptCache: () => ({ get: () => null, put: () => {} }),
+  },
+};
+vm.createContext(gasCtx);
+vm.runInContext(
+  gasCode + '\nthis.__PUBLIC_EVENT_URL_LEAGUE_SLUGS_ = PUBLIC_EVENT_URL_LEAGUE_SLUGS_;',
+  gasCtx,
+  { filename: 'google-apps-script.js' }
+);
+
+const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\('([^']+)'\)\s*\)/);
+assert.ok(leagueMatch, 'Could not parse LEAGUE_SLUGS from src/footy-ui/js/analytics.js');
+const clientLeagueSlugs = leagueMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
+assert.ok(clientLeagueSlugs.includes('europa-league'), 'Client LEAGUE_SLUGS must include europa-league');
+
+const serverLeagueSlugs = gasCtx.__PUBLIC_EVENT_URL_LEAGUE_SLUGS_;
+for (const slug of clientLeagueSlugs) {
+  assert.strictEqual(
+    serverLeagueSlugs[slug],
+    true,
+    `PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include client LEAGUE_SLUGS entry: ${slug}`
+  );
+}
+assert.strictEqual(serverLeagueSlugs.mundial, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include mundial');
+
+// 2. Verify scrubEventUrl_() behavior across europa-league, unknown leagues, c= queries/hashes, and edge cases
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=europa-league'),
+  'https://playmaker.best/games/linem_up.html?league=europa-league'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=Europa-League&utm_source=ig'),
+  'https://playmaker.best/games/linem_up.html?league=Europa-League&utm_source=ig'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=AB12CD&utm_source=whatsapp'),
+  'https://playmaker.best/games/linem_up.html?utm_source=whatsapp'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=unknown-league'),
+  'https://playmaker.best/games/linem_up.html'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?c=eyJzIjoxfQ&utm_source=share'),
+  'https://playmaker.best/games/linem_up.html?utm_source=share'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?c&C=abc&%63=def&league=europa-league'),
+  'https://playmaker.best/games/linem_up.html?league=europa-league'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html#c=eyJzIjoxfQ'),
+  'https://playmaker.best/games/linem_up.html'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html#c'),
+  'https://playmaker.best/games/linem_up.html'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html#%63=eyJzIjoxfQ'),
+  'https://playmaker.best/games/linem_up.html'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=europa-league#foo=1&c=eyJzIjoxfQ'),
+  'https://playmaker.best/games/linem_up.html?league=europa-league'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=mundial#section'),
+  'https://playmaker.best/games/linem_up.html?league=mundial#section'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html#league=AB12CD&%6Ceague=XY98ZW'),
+  'https://playmaker.best/games/linem_up.html'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=%E0%A4%A&%E0%A4%A=1#%E0%A4%A=1'),
+  'https://playmaker.best/games/linem_up.html?%E0%A4%A=1#%E0%A4%A=1'
+);
+
+// 3. Verify all 8 newly protected events survive pre-consent queue overflow (PRE_CONSENT_QUEUE_MAX = 20)
+const makeStorage = () => {
+  const store = new Map();
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+};
+
+const fetchCalls = [];
+const localStorage = makeStorage();
+const sessionStorage = makeStorage();
+const docListeners = {};
+const winListeners = {};
+const document = {
+  documentElement: { lang: 'en', getAttribute: () => null, setAttribute: () => {} },
+  body: {
+    getAttribute: () => null,
+    dataset: {},
+    classList: { add: () => {}, remove: () => {}, contains: () => false },
+    appendChild: () => {},
+  },
+  referrer: '',
+  readyState: 'loading',
+  getElementById: () => null,
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement: () => ({
+    style: {},
+    setAttribute: () => {},
+    getAttribute: () => null,
+    appendChild: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+    addEventListener: () => {},
+  }),
+  addEventListener: (ev, fn) => {
+    (docListeners[ev] = docListeners[ev] || []).push(fn);
+  },
+  removeEventListener: () => {},
+};
+const windowObj = {
+  location: new URL('https://playmaker.best/games/linem_up.html?league=europa-league'),
+  document,
+  localStorage,
+  sessionStorage,
+  navigator: { onLine: true, language: 'en-US', userAgent: 'node-test' },
+  matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  addEventListener: (ev, fn) => {
+    (winListeners[ev] = winListeners[ev] || []).push(fn);
+  },
+  removeEventListener: () => {},
+  setTimeout: () => 1,
+  clearTimeout: () => {},
+  fetch: (url, opts) => {
+    const body = opts && opts.body ? JSON.parse(opts.body) : null;
+    if (body && body.type === 'analytics_batch' && Array.isArray(body.events)) {
+      for (const ev of body.events) fetchCalls.push(ev);
+    } else if (body) {
+      fetchCalls.push(body);
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: 'ok' }) });
+  },
+};
+windowObj.window = windowObj;
+windowObj.self = windowObj;
+windowObj.globalThis = windowObj;
+
+const uiCtx = vm.createContext({
+  window: windowObj,
+  self: windowObj,
+  globalThis: windowObj,
+  document,
+  localStorage,
+  sessionStorage,
+  navigator: windowObj.navigator,
+  location: windowObj.location,
+  fetch: windowObj.fetch,
+  URL,
+  URLSearchParams,
+  console,
+  Date,
+  Math,
+  JSON,
+  Object,
+  Array,
+  String,
+  Number,
+  Boolean,
+  RegExp,
+  Set,
+  Map,
+  Promise,
+  Error,
+  setTimeout: windowObj.setTimeout,
+  clearTimeout: windowObj.clearTimeout,
+  CustomEvent: function CustomEvent(type, init) {
+    this.type = type;
+    this.detail = init && init.detail;
+  },
+});
+vm.runInContext(footyUiCode, uiCtx, { filename: 'games/footy-ui.js' });
+
+const FootyUI = windowObj.FootyUI;
+const FootyConsent = windowObj.FootyConsent;
+assert.ok(FootyUI && typeof FootyUI.trackEvent === 'function', 'FootyUI.trackEvent must be available');
+assert.ok(FootyConsent && typeof FootyConsent.setConsent === 'function', 'FootyConsent.setConsent must be available');
+assert.strictEqual(FootyConsent.getConsent(), null, 'Initial consent must be null');
+
+// Fill preConsentQueue to PRE_CONSENT_QUEUE_MAX (20) with unprotected events
+for (let i = 0; i < 20; i++) {
+  FootyUI.trackEvent('guess', { guess: `unprotected_${i}` });
+}
+
+const newlyProtectedEvents = [
+  'streak_freeze_used',
+  'streak_freeze_earned',
+  'streak_repaired',
+  'backup_export_error',
+  'backup_restore_error',
+  'reminder_cta_click',
+  'pwa_installed_success',
+  'offline_pack_ready',
+];
+for (const evName of newlyProtectedEvents) {
+  FootyUI.trackEvent(evName, { source: 'regression_test' });
+}
+
+// Additional unprotected events must be dropped and must not evict protected events
+for (let i = 0; i < 5; i++) {
+  FootyUI.trackEvent('hint', { hintType: `overflow_${i}` });
+}
+assert.strictEqual(fetchCalls.length, 0, 'Pre-consent events must not flush before consent grant');
+
+FootyConsent.setConsent('granted');
+const flushedNames = fetchCalls.map((e) => e && e.eventName);
+for (const evName of newlyProtectedEvents) {
+  assert.ok(
+    flushedNames.includes(evName),
+    `Newly protected event ${evName} must survive pre-consent queue overflow; got: ${JSON.stringify(flushedNames)}`
+  );
+}
+assert.ok(
+  !flushedNames.includes('hint'),
+  `Unprotected overflow events must be dropped when queue is full; got: ${JSON.stringify(flushedNames)}`
+);
+assert.strictEqual(
+  flushedNames.filter((n) => n === 'guess').length,
+  12,
+  'Exactly 8 unprotected guess events should have been evicted to make room for the 8 protected events'
+);
+
+console.log('URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=dict(os.environ, REPO_ROOT=REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"URL scrubbing & pre-consent protection test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK", proc.stdout)
+
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
 GA4_ONLY_CLIENT_EVENT_KEYS = frozenset()

@@ -1600,6 +1600,201 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             [m["utcDate"][:10] for m in res_partial["matches"]], ["2027-05-15", "2027-08-14"]
         )
 
+    @staticmethod
+    def _import_youtube_uploader():
+        import importlib
+        import types
+
+        try:
+            return importlib.import_module("scripts.youtube_uploader")
+        except ModuleNotFoundError:
+            stub_names = [
+                "google",
+                "google.auth",
+                "google.auth.transport",
+                "google.auth.transport.requests",
+                "google_auth_oauthlib",
+                "google_auth_oauthlib.flow",
+                "googleapiclient",
+                "googleapiclient.discovery",
+                "googleapiclient.errors",
+                "googleapiclient.http",
+            ]
+            for name in stub_names:
+                if name not in sys.modules:
+                    mod = types.ModuleType(name)
+                    if name == "googleapiclient.http":
+                        mod.MediaFileUpload = mock.MagicMock()
+                    if name == "googleapiclient.errors":
+
+                        class _StubHttpError(Exception):
+                            def __init__(self, resp, content=b"", uri=None):
+                                self.resp = resp
+                                self.content = content
+                                self.uri = uri
+                                super().__init__(f"HTTP {getattr(resp, 'status', '')}")
+
+                        mod.HttpError = _StubHttpError
+                    if name == "google.auth.transport.requests":
+                        mod.Request = mock.MagicMock()
+                    sys.modules[name] = mod
+                    if "." in name:
+                        parent, child = name.rsplit(".", 1)
+                        if parent in sys.modules:
+                            setattr(sys.modules[parent], child, mod)
+            return importlib.import_module("scripts.youtube_uploader")
+
+    def test_spanish_matchday_hook_helper_and_social_uploaders(self):
+        """Verify resolve_matchday_hook and localized YouTube/Instagram/TikTok hooks across EN, ES, fallbacks, and ledger matchdays."""
+        yt_mod = self._import_youtube_uploader()
+        from scripts.instagram_uploader import build_instagram_caption
+        from scripts.social_uploader_utils import resolve_matchday_hook
+        from scripts.tiktok_uploader import build_tiktok_caption
+
+        # 1. Unit checks for resolve_matchday_hook
+        sample_ctx = {
+            "clash_name": "Real Madrid vs Barcelona",
+            "competition": "La Liga",
+            "home_club": "Real Madrid",
+            "away_club": "Barcelona",
+            "featured_club": "Real Madrid",
+            "hook": "  ⚔️ EL CLASICO SPECIAL!  ",
+            "hook_es": "  ⚔️ ¡ESPECIAL EL CLÁSICO!  ",
+            "hashtags": ["#ElClasico", "#LaLiga"],
+        }
+        self.assertEqual(resolve_matchday_hook(sample_ctx, lang="es"), "⚔️ ¡ESPECIAL EL CLÁSICO!")
+        self.assertEqual(resolve_matchday_hook(sample_ctx, lang="en"), "⚔️ EL CLASICO SPECIAL!")
+        self.assertEqual(resolve_matchday_hook(None, lang="es"), "⚔️ ¡ESPECIAL DE JORNADA!")
+        self.assertEqual(resolve_matchday_hook(None, lang="en"), "⚔️ MATCHDAY SPECIAL!")
+
+        # 2. Explicit hook_es vs English hook across YouTube, Instagram, and TikTok
+        yt_es_title, yt_es_desc, _ = yt_mod.build_default_metadata(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="es"
+        )
+        ig_es_cap = build_instagram_caption(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="es"
+        )
+        tt_es_cap = build_tiktok_caption(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="es"
+        )
+        self.assertTrue(yt_es_title.startswith("⚔️ ¡ESPECIAL EL CLÁSICO! "))
+        self.assertNotIn("EL CLASICO SPECIAL", yt_es_title)
+        self.assertIn("Especial de Jornada: Real Madrid vs Barcelona (La Liga)", yt_es_desc)
+        self.assertTrue(ig_es_cap.startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
+        self.assertNotIn("EL CLASICO SPECIAL", ig_es_cap)
+        self.assertTrue(tt_es_cap.startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
+        self.assertNotIn("EL CLASICO SPECIAL", tt_es_cap)
+
+        # 3. English metadata remains unchanged
+        yt_en_title, yt_en_desc, _ = yt_mod.build_default_metadata(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="en"
+        )
+        ig_en_cap = build_instagram_caption(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="en"
+        )
+        tt_en_cap = build_tiktok_caption(
+            "top_transfers", "Real Madrid", matchday_context=sample_ctx, lang="en"
+        )
+        self.assertTrue(yt_en_title.startswith("⚔️ EL CLASICO SPECIAL! "))
+        self.assertIn("Today's Matchday Special: Real Madrid vs Barcelona (La Liga)", yt_en_desc)
+        self.assertTrue(ig_en_cap.startswith("⚔️ EL CLASICO SPECIAL!\n"))
+        self.assertTrue(tt_en_cap.startswith("⚔️ EL CLASICO SPECIAL!\n"))
+
+        # 4. Missing, None, empty, or whitespace-only hook_es must fall back to Spanish default and never leak English hook
+        for missing_label, hook_es_val in [
+            ("missing", ...),
+            ("none", None),
+            ("empty", ""),
+            ("whitespace", "   \t\n  "),
+        ]:
+            ctx_missing = {k: v for k, v in sample_ctx.items() if k != "hook_es"}
+            if hook_es_val is not ...:
+                ctx_missing["hook_es"] = hook_es_val
+
+            with self.subTest(hook_es_case=missing_label):
+                self.assertEqual(
+                    resolve_matchday_hook(ctx_missing, lang="es"), "⚔️ ¡ESPECIAL DE JORNADA!"
+                )
+                yt_title, _, _ = yt_mod.build_default_metadata(
+                    "top_transfers", "Real Madrid", matchday_context=ctx_missing, lang="es"
+                )
+                ig_cap = build_instagram_caption(
+                    "top_transfers", "Real Madrid", matchday_context=ctx_missing, lang="es"
+                )
+                tt_cap = build_tiktok_caption(
+                    "top_transfers", "Real Madrid", matchday_context=ctx_missing, lang="es"
+                )
+                self.assertTrue(yt_title.startswith("⚔️ ¡ESPECIAL DE JORNADA! "))
+                self.assertNotIn("EL CLASICO SPECIAL", yt_title)
+                self.assertTrue(ig_cap.startswith("⚔️ ¡ESPECIAL DE JORNADA!\n"))
+                self.assertNotIn("EL CLASICO SPECIAL", ig_cap)
+                self.assertTrue(tt_cap.startswith("⚔️ ¡ESPECIAL DE JORNADA!\n"))
+                self.assertNotIn("EL CLASICO SPECIAL", tt_cap)
+
+        # 5. Unmatched puzzle must not prepend matchday hook in either EN or ES
+        yt_unmatched_es, _, _ = yt_mod.build_default_metadata(
+            "top_transfers", "Arsenal", matchday_context=sample_ctx, lang="es"
+        )
+        ig_unmatched_es = build_instagram_caption(
+            "top_transfers", "Arsenal", matchday_context=sample_ctx, lang="es"
+        )
+        self.assertNotIn("ESPECIAL", yt_unmatched_es)
+        self.assertNotIn("CLASICO", yt_unmatched_es)
+        self.assertNotIn("ESPECIAL", ig_unmatched_es)
+        self.assertNotIn("CLASICO", ig_unmatched_es)
+
+        # 6. All scheduled matchdays in data/puzzle_schedule_ledger.json use hook_es and never leak English hook
+        ledger_path = os.path.join(ROOT_DIR, "data", "puzzle_schedule_ledger.json")
+        with open(ledger_path, encoding="utf-8") as f:
+            ledger = json.load(f)
+
+        matchday_entries = [
+            (date_key, entry["matchday_context"])
+            for date_key, entry in ledger.items()
+            if isinstance(entry, dict) and isinstance(entry.get("matchday_context"), dict)
+        ]
+        self.assertGreaterEqual(len(matchday_entries), 101)
+
+        for date_key, ctx in matchday_entries:
+            hook_en = str(ctx.get("hook") or "").strip()
+            hook_es = str(ctx.get("hook_es") or "").strip()
+            self.assertTrue(hook_es, f"Missing hook_es for matchday {date_key}")
+            self.assertNotEqual(
+                hook_es, hook_en, f"hook_es matches English hook for matchday {date_key}"
+            )
+
+            target_club = (
+                ctx.get("featured_club") or ctx.get("home_club") or ctx.get("away_club") or ""
+            ).strip()
+            if target_club:
+                game_id = "top_transfers"
+                target_name = target_club
+            else:
+                game_id = "top_scorers"
+                target_name = f"{ctx.get('competition', '')} 2025/26".strip()
+
+            yt_title, _, _ = yt_mod.build_default_metadata(
+                game_id, target_name, matchday_context=ctx, lang="es"
+            )
+            ig_cap = build_instagram_caption(game_id, target_name, matchday_context=ctx, lang="es")
+            tt_cap = build_tiktok_caption(game_id, target_name, matchday_context=ctx, lang="es")
+
+            self.assertTrue(
+                yt_title.startswith(f"{hook_es} "),
+                f"YouTube ES title leaked/missed hook_es on {date_key}: {yt_title}",
+            )
+            self.assertNotIn(hook_en, yt_title, f"YouTube ES title leaked EN hook on {date_key}")
+            self.assertTrue(
+                ig_cap.startswith(f"{hook_es}\n"),
+                f"Instagram ES caption leaked/missed hook_es on {date_key}: {ig_cap.splitlines()[0]}",
+            )
+            self.assertNotIn(hook_en, ig_cap, f"Instagram ES caption leaked EN hook on {date_key}")
+            self.assertTrue(
+                tt_cap.startswith(f"{hook_es}\n"),
+                f"TikTok ES caption leaked/missed hook_es on {date_key}: {tt_cap.splitlines()[0]}",
+            )
+            self.assertNotIn(hook_en, tt_cap, f"TikTok ES caption leaked EN hook on {date_key}")
+
 
 if __name__ == "__main__":
     unittest.main()

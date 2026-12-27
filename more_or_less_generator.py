@@ -14,8 +14,12 @@ import re
 import unicodedata
 from collections import defaultdict
 from typing import Any
+from collections.abc import Mapping
 
-from scripts.player_catalog_cache import load_json_cached
+from scripts.player_catalog_cache import (
+    load_cached_player_pids_by_norm_name,
+    load_json_cached,
+)
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_STATS_PATH = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
@@ -61,7 +65,6 @@ STAT_META_BY_KEY: dict[str, tuple[str, str, str, str]] = {
 }
 
 _CACHED_PROFILES: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
-_CACHED_ALL_PLAYERS_PIDS_BY_NAME: dict[tuple[str, int, int], dict[str, set[str]]] = {}
 
 # Verified Transfermarkt player portrait URL pattern (rejects empty strings,
 # default.jpg silhouettes, placeholders, and broken external thumbnails).
@@ -110,37 +113,11 @@ def _normalize_name_key(name: str) -> str:
 
 def _load_all_players_pids_by_name(
     all_players_path: str | None = DEFAULT_ALL_PLAYERS_PATH,
-) -> dict[str, set[str]]:
-    """Returns cached mapping of normalized name -> set of distinct numeric player_id strings."""
+) -> Mapping[str, frozenset[str]]:
+    """Returns cached mapping of normalized name -> frozenset of distinct player_id strings."""
     if not all_players_path or not os.path.exists(all_players_path):
         return {}
-    resolved = os.path.abspath(all_players_path)
-    st = os.stat(resolved)
-    cache_key = (resolved, st.st_mtime_ns, st.st_size)
-    if cache_key in _CACHED_ALL_PLAYERS_PIDS_BY_NAME:
-        return _CACHED_ALL_PLAYERS_PIDS_BY_NAME[cache_key]
-
-    rows = load_json_cached(resolved)
-    pids_by_norm: dict[str, set[str]] = defaultdict(set)
-    if isinstance(rows, list):
-        for entry in rows:
-            if not isinstance(entry, dict):
-                continue
-            raw_pid = entry.get("player_id")
-            if raw_pid is None or isinstance(raw_pid, bool):
-                continue
-            pid_str = str(raw_pid).strip()
-            if not pid_str:
-                continue
-            nk = _normalize_name_key(entry.get("Name") or entry.get("name") or "")
-            if nk:
-                pids_by_norm[nk].add(pid_str)
-
-    stale_keys = [k for k in _CACHED_ALL_PLAYERS_PIDS_BY_NAME if k[0] == resolved]
-    for k in stale_keys:
-        del _CACHED_ALL_PLAYERS_PIDS_BY_NAME[k]
-    _CACHED_ALL_PLAYERS_PIDS_BY_NAME[cache_key] = pids_by_norm
-    return pids_by_norm
+    return load_cached_player_pids_by_norm_name(all_players_path)
 
 
 def get_homonym_name_keys(
