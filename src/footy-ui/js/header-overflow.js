@@ -1,15 +1,23 @@
 import '../css/header-overflow.css';
-import { $id, $el, isSpanishLocale, _tKey, createHeaderIconBtn } from './core.js';
+import { $id, $el, getLocale, _tKey, createHeaderIconBtn } from './core.js';
 import { trackEvent } from './analytics.js';
+
+const _moreLabel = () => _tKey('ho_more', 'More options');
+const _LANG_LABELS = { en: 'English (EN)', es: 'Español (ES)', pt: 'Português (PT)' };
+const _hoAttr = (el, k, v) => el.setAttribute(k, v);
+const _hoMk = (tag, cls, role) => {
+  const el = $el(tag);
+  el.className = cls;
+  if (role) _hoAttr(el, 'role', role);
+  return el;
+};
 
 function ensureHeaderOverflowMenu(controls, moreLabel) {
   let menu = $id('fa-header-overflow-menu');
   if (!menu) {
-    menu = $el('div');
+    menu = _hoMk('div', 'fa-header-overflow-menu hidden', 'menu');
     menu.id = 'fa-header-overflow-menu';
-    menu.className = 'fa-header-overflow-menu hidden';
-    menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', moreLabel);
+    _hoAttr(menu, 'aria-label', moreLabel);
     controls.appendChild(menu);
   }
   return menu;
@@ -22,26 +30,22 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     return;
   }
 
-  const isEs = isSpanishLocale();
-  const moreLabel = isEs ? 'Más opciones' : 'More options';
-  const menu = ensureHeaderOverflowMenu(controls, moreLabel);
+  const menu = ensureHeaderOverflowMenu(controls, _moreLabel());
 
   let isOpen = false;
   const close = (restoreFocus) => {
     if (!isOpen) return;
     isOpen = false;
     menu.classList.add('hidden');
-    btn.setAttribute('aria-expanded', 'false');
+    _hoAttr(btn, 'aria-expanded', 'false');
     if (restoreFocus) btn.focus?.();
   };
 
   const addAction = (label, srcEl) => {
     if (!srcEl) return;
-    const item = $el('button');
+    const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
     item.type = 'button';
-    item.className = 'fa-overflow-item';
-    item.setAttribute('role', 'menuitem');
-    if (srcEl.id) item.setAttribute('data-source-id', srcEl.id);
+    if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
     const iconSvg = srcEl.querySelector?.('svg');
     item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
     item.addEventListener('click', () => {
@@ -58,38 +62,31 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
 
   const populate = () => {
     menu.innerHTML = '';
-    addAction(_tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'), $id('stats-btn'));
-    addAction(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'), $id('fa-settings-btn'));
+    addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
+    addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
+    addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
     addAction(
-      _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
-      $id('fa-open-challenge-btn')
-    );
-    addAction(
-      isEs ? 'Reportar problema' : 'Report Issue',
+      _tKey('feedback_report_issue_link', 'Report Issue'),
       header.querySelector?.('.fa-header-report-btn')
     );
     const switcher = $id('lang-switcher');
     const langLinks = switcher?.querySelectorAll ? Array.from(switcher.querySelectorAll('a')) : [];
     if (langLinks.length) {
-      const div = $el('div');
-      div.className = 'fa-overflow-divider';
-      div.setAttribute('role', 'separator');
-      menu.appendChild(div);
+      menu.appendChild(_hoMk('div', 'fa-overflow-divider', 'separator'));
       for (const a of langLinks) {
-        const link = $el('a');
-        link.className = 'fa-overflow-item';
-        link.setAttribute('role', 'menuitem');
-        link.setAttribute('href', a.getAttribute?.('href') || '#');
+        const link = _hoMk('a', 'fa-overflow-item', 'menuitem');
+        _hoAttr(link, 'href', a.getAttribute?.('href') || '#');
+        const txtLang = (a.textContent || '').trim().toLowerCase();
         const targetLang =
           a.getAttribute?.('data-target-lang') ||
           a.getAttribute?.('hreflang') ||
           a.getAttribute?.('lang') ||
-          (a.textContent?.trim() === 'ES' ? 'es' : 'en');
-        link.setAttribute('data-target-lang', targetLang);
-        link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
+          (txtLang === 'es' || txtLang === 'pt' ? txtLang : 'en');
+        _hoAttr(link, 'data-target-lang', targetLang);
+        link.textContent = _LANG_LABELS[targetLang] || targetLang.toUpperCase();
         link.addEventListener('click', (e) => {
           close(false);
-          const sourceLocale = isSpanishLocale() ? 'es' : 'en';
+          const sourceLocale = getLocale();
           if (!e?.__faLangSwitchTracked) {
             if (e && typeof e === 'object') e.__faLangSwitchTracked = true;
             trackEvent('language_switch_click', {
@@ -100,9 +97,7 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
               extraDetails: `from: ${sourceLocale} | to: ${targetLang}`,
             });
           }
-          if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
-            window.FootyI18n.setLang(targetLang);
-          }
+          if (typeof window !== 'undefined') window.FootyI18n?.setLang?.(targetLang);
           if (a.getAttribute?.('data-target-lang')) {
             e?.preventDefault?.();
             a._faSkipLangSwitchTrack = true;
@@ -122,29 +117,34 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     populate();
     isOpen = true;
     menu.classList.remove('hidden');
-    btn.setAttribute('aria-expanded', 'true');
+    _hoAttr(btn, 'aria-expanded', 'true');
     menu.querySelector?.('[role="menuitem"]')?.focus?.();
     trackEvent('header_overflow_open', { entry_source: 'header_more_btn' });
   };
 
   menu.addEventListener('keydown', (e) => {
     const items = Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []);
+    const n = items.length;
     const idx = items.indexOf(document.activeElement);
     if (e.key === 'Escape') {
       e.preventDefault();
       close(true);
-    } else if (e.key === 'ArrowDown' && items.length) {
+      return;
+    }
+    const target =
+      n &&
+      (e.key === 'ArrowDown'
+        ? items[(idx + 1 + n) % n]
+        : e.key === 'ArrowUp'
+          ? items[(idx - 1 + n) % n]
+          : e.key === 'Home'
+            ? items[0]
+            : e.key === 'End'
+              ? items[n - 1]
+              : null);
+    if (target) {
       e.preventDefault();
-      items[(idx + 1 + items.length) % items.length]?.focus?.();
-    } else if (e.key === 'ArrowUp' && items.length) {
-      e.preventDefault();
-      items[(idx - 1 + items.length) % items.length]?.focus?.();
-    } else if (e.key === 'Home' && items.length) {
-      e.preventDefault();
-      items[0]?.focus?.();
-    } else if (e.key === 'End' && items.length) {
-      e.preventDefault();
-      items[items.length - 1]?.focus?.();
+      target.focus?.();
     }
   });
 
@@ -187,7 +187,6 @@ function syncMobilePuzzleBadge() {
     if (!match) return;
 
     const num = match[1];
-    const isEs = isSpanishLocale();
     const isCompactNow = /^#\d+(?:\s*↺)?$/i.test(raw);
     if (!isCompactNow) {
       fullLabel = raw;
@@ -195,9 +194,7 @@ function syncMobilePuzzleBadge() {
 
     const fullSource = fullLabel || raw;
     const isPast = /\b(?:PAST|ANTERIOR)\b/i.test(fullSource) || /—|↺/.test(fullSource);
-    const ariaLabel = isEs
-      ? `Reto #${num}${isPast ? ' — Anterior' : ''}`
-      : `Puzzle #${num}${isPast ? ' — Past' : ''}`;
+    const ariaLabel = `${_tKey('ho_puz', 'Puzzle')} #${num}${isPast ? ` — ${_tKey('ho_past', 'Past')}` : ''}`;
     badge.setAttribute?.('aria-label', ariaLabel);
 
     const isNarrow = !!mql?.matches;
@@ -213,16 +210,13 @@ function syncMobilePuzzleBadge() {
   apply();
 
   if (typeof MutationObserver === 'function') {
-    const observer = new MutationObserver(() => apply());
-    observer.observe(badge, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(apply).observe(badge, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
   }
-  if (mql) {
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', apply);
-    } else if (typeof mql.addListener === 'function') {
-      mql.addListener(apply);
-    }
-  }
+  mql?.addEventListener ? mql.addEventListener('change', apply) : mql?.addListener?.(apply);
 }
 
 export function mountHeaderOverflowMenu() {
@@ -233,12 +227,12 @@ export function mountHeaderOverflowMenu() {
     const t = $el('button');
     t.type = 'button';
     t.className = 'fa-note-toggle';
-    t.setAttribute('aria-expanded', 'false');
-    t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
-    t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
+    _hoAttr(t, 'aria-expanded', 'false');
+    _hoAttr(t, 'aria-controls', $id('game-note-text')?.id || 'game-note-text');
+    t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${_tKey('ho_data', 'Data info')}</span>`;
     t.addEventListener('click', () => {
       const expanded = noteBar.classList.toggle('is-expanded');
-      t.setAttribute('aria-expanded', String(expanded));
+      _hoAttr(t, 'aria-expanded', String(expanded));
       trackEvent('data_info_toggle', {
         value: expanded ? 'expanded' : 'collapsed',
         entry_source: 'note_toggle_btn',
@@ -251,7 +245,7 @@ export function mountHeaderOverflowMenu() {
   const controls = header?.querySelector?.('.fa-game-header-controls');
   if (!header || !controls || typeof document.createElement !== 'function') return;
 
-  const moreLabel = isSpanishLocale() ? 'Más opciones' : 'More options';
+  const moreLabel = _moreLabel();
   const btn = createHeaderIconBtn(
     'fa-header-more-btn',
     'fa-header-more-btn',
@@ -260,11 +254,11 @@ export function mountHeaderOverflowMenu() {
     'M5 12h.01M12 12h.01M19 12h.01',
     (b) => toggleHeaderOverflowMenu(b, header, controls)
   );
-  btn.setAttribute('aria-haspopup', 'menu');
-  btn.setAttribute('aria-expanded', 'false');
+  _hoAttr(btn, 'aria-haspopup', 'menu');
+  _hoAttr(btn, 'aria-expanded', 'false');
   controls.appendChild(btn);
   ensureHeaderOverflowMenu(controls, moreLabel);
-  btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
+  _hoAttr(btn, 'aria-controls', 'fa-header-overflow-menu');
 }
 
 export const _mo = mountHeaderOverflowMenu;

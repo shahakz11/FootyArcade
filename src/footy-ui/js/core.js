@@ -13,13 +13,13 @@ export const _once = (fn) => {
     }));
 };
 
-export function bootLazyModules(tasks, target = typeof window !== 'undefined' ? window : null) {
-  const pending = new Set(tasks.map(([load, init]) => ({ load, init, active: false })));
-  let bound = false;
+export function bootLazyModules(tasks, target = typeof window < 'u' ? window : null) {
+  const pending = new Set(tasks.map(([load, init]) => ({ load, init })));
+  let bound = 0;
 
   const cleanup = () => {
-    if (bound && pending.size === 0) {
-      bound = false;
+    if (bound && !pending.size) {
+      bound = 0;
       target?.removeEventListener?.('online', run);
     }
   };
@@ -27,21 +27,20 @@ export function bootLazyModules(tasks, target = typeof window !== 'undefined' ? 
   const run = () => {
     for (const task of pending) {
       if (task.active) continue;
-      task.active = true;
+      task.active = 1;
       Promise.resolve()
         .then(task.load)
         .then(
           (mod) => {
-            task.active = false;
-            if (!pending.has(task)) return;
-            pending.delete(task);
+            task.active = 0;
+            if (!pending.delete(task)) return;
             cleanup();
             task.init(mod);
           },
           () => {
-            task.active = false;
-            if (!bound && pending.size > 0 && target?.addEventListener) {
-              bound = true;
+            task.active = 0;
+            if (!bound && pending.size && target?.addEventListener) {
+              bound = 1;
               target.addEventListener('online', run);
             }
           }
@@ -65,7 +64,7 @@ export const FEEDBACK_WEBHOOK_URL =
 
 // ── Canonical Domain & Route Enforcement ─────────────────
 export function enforceCanonicalDomain() {
-  const loc = typeof window !== 'undefined' && window.location;
+  const loc = typeof window < 'u' && window.location;
   if (!loc) return false;
   const { hostname: h, pathname: p } = loc;
   if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
@@ -79,15 +78,29 @@ export function enforceCanonicalDomain() {
   return false;
 }
 
-export const isSpanishLocale = () => {
-  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
-    return FootyI18n.isSpanish();
+const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
+const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+
+export const getLocale = (l) => {
+  if ((l = _nl(l))) return l;
+  const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
+  if (g && g !== 'en') return g;
+  const p =
+    (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
+    (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
+    g;
+  if (p) return p;
+  try {
+    return (typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'))) || 'en';
+  } catch {
+    return 'en';
   }
-  return (
-    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-    Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
-  );
 };
+
+export const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
+export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
+export const isSpanishLocale = () =>
+  typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
 
 export function escapeStatsHtml(str) {
   return `${str ?? ''}`.replace(
@@ -108,11 +121,9 @@ export const uiT = (key, paramsOrFallback, fallbackStr) =>
   );
 
 export function _tKey(key, fallback, vars, lang) {
-  if (typeof FootyI18n !== 'undefined') {
-    if (typeof FootyI18n.tr === 'function') {
-      return FootyI18n.tr(key, fallback, vars, lang);
-    }
-    if (typeof FootyI18n.t === 'function') {
+  if (typeof FootyI18n < 'u') {
+    if (FootyI18n.tr) return FootyI18n.tr(key, fallback, vars, lang);
+    if (FootyI18n.t) {
       const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
       if (val && val !== key) return val;
     }
@@ -164,10 +175,7 @@ export function formatSolveTime(sec) {
  * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
  */
 export const prefersReducedMotion = () =>
-  Boolean(
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  );
+  Boolean(typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
 /**
  * Scrolls an element into view respecting prefers-reduced-motion.
@@ -220,14 +228,13 @@ function insertHeaderBtn(btn, anchors, header) {
 }
 
 export function mountStatsTrigger(gameId, onOpenStats) {
-  if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
+  if (typeof document > 'u' || !gameId || $id('stats-btn')) return;
 
-  const isEs = isSpanishLocale();
   const statsBtn = createHeaderIconBtn(
     'stats-btn',
     'fa-header-stats-btn',
-    _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-    _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+    _tKey('stats_btn_aria', 'View statistics'),
+    _tKey('stats_title', 'Statistics'),
     'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
     onOpenStats
   );
@@ -246,19 +253,18 @@ export function mountStatsTrigger(gameId, onOpenStats) {
 }
 
 export function mountSettingsTrigger(onOpenSettings) {
-  if (typeof document === 'undefined') return;
+  if (typeof document > 'u') return;
   applyDisplayPrefs(getDisplayPrefs());
   if ($id('fa-settings-btn')) return;
 
   const header = document.querySelector?.('header');
   if (!header) return;
 
-  const isEs = isSpanishLocale();
   const btn = createHeaderIconBtn(
     'fa-settings-btn',
     'fa-header-settings-btn',
-    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+    _tKey('settings_btn_aria', 'Display settings'),
+    _tKey('settings_title', 'Settings'),
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
     onOpenSettings
   );
@@ -276,14 +282,12 @@ export function mountSettingsTrigger(onOpenSettings) {
 }
 
 export function mountFeedbackTrigger() {
-  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
-    return;
-  }
+  if (typeof document > 'u' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
   const trigger = $el('button');
   trigger.type = 'button';
   trigger.className = 'fa-feedback-trigger';
   trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
+  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`;
   const dock = $el('div');
   dock.className = 'fa-feedback-dock';
   dock.appendChild(trigger);
@@ -314,13 +318,13 @@ export function getDisplayPrefs() {
   try {
     const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
     if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
-  } catch (_) {}
+  } catch {}
   return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
 }
 
 export function applyDisplayPrefs(prefs) {
   const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
-  const root = typeof document !== 'undefined' && document.documentElement;
+  const root = typeof document < 'u' && document.documentElement;
   if (root) {
     root.setAttribute?.('data-theme', n.theme);
     root.setAttribute?.('data-contrast', n.contrast);
@@ -348,9 +352,8 @@ function _syncSettingsSwitchStates(prefs) {
 let _sfxS;
 export function playSfx(cue) {
   if (getDisplayPrefs().sound === 'off') return;
-  if (typeof window !== 'undefined' && window.FootySfx?.play)
-    return cue && window.FootySfx.play(cue);
-  if (typeof document === 'undefined') return;
+  if (typeof window < 'u' && window.FootySfx?.play) return cue && window.FootySfx.play(cue);
+  if (typeof document > 'u') return;
   if (!_sfxS) {
     _sfxS = $el('script');
     const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
@@ -365,7 +368,7 @@ export function setDisplayPrefs(partial) {
   const next = (_memoryDisplayPrefs = _normalizePrefs({ ...getDisplayPrefs(), ...partial }));
   try {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-  } catch (_) {}
+  } catch {}
   applyDisplayPrefs(next);
   _syncSettingsSwitchStates(next);
   try {
@@ -374,12 +377,12 @@ export function setDisplayPrefs(partial) {
     window?.dispatchEvent?.(
       typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
     );
-  } catch (_) {}
+  } catch {}
   return next;
 }
 
 export const isPendingLeagueLoad = (gameId) => {
-  if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
+  if (typeof window > 'u' || window.FootyLeagueMode?.active) return false;
   const { search, pathname } = window.location || {};
   const lm = window.FootyLeagueMode;
   return Boolean(
@@ -390,7 +393,7 @@ export const isPendingLeagueLoad = (gameId) => {
 };
 
 export const isLeagueLoadInFlight = (gameId) =>
-  typeof window !== 'undefined' &&
+  typeof window < 'u' &&
   (window.FootyLeagueMode
     ? Boolean(window.FootyLeagueMode.pendingLoad)
     : isPendingLeagueLoad(gameId));
@@ -425,7 +428,7 @@ export function getDisplayMode() {
       document.referrer?.includes?.('android-app://')
     )
       return 'standalone';
-  } catch (_) {}
+  } catch {}
   return 'browser';
 }
 

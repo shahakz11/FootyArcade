@@ -74,9 +74,43 @@
     return fallbackReplaySession;
   }
 
-  function resolveLeagueHubUrl(slug, es) {
-    if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) return es ? '/es/' : '/';
-    return es ? `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/` : `/leagues/${slug}/`;
+  function getLang() {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+      return FootyI18n.getLang();
+    }
+    if (typeof window !== 'undefined' && typeof window.FootyUI?.getLocale === 'function') {
+      return window.FootyUI.getLocale();
+    }
+    if (typeof document !== 'undefined') {
+      const l = String(document.documentElement?.lang || '').toLowerCase();
+      if (l.startsWith('es')) return 'es';
+      if (l.startsWith('pt')) return 'pt';
+    }
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    const m = p.match(/^\/(es|pt)(?:\/|$)/i);
+    return m ? m[1].toLowerCase() : 'en';
+  }
+
+  function getLocalePrefix(lang) {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLocalePrefix === 'function') {
+      return FootyI18n.getLocalePrefix();
+    }
+    const l = lang || getLang();
+    return l === 'en' ? '' : `/${l}`;
+  }
+
+  function pickLoc(lang, en, es, pt) {
+    return lang === 'es' ? es : lang === 'pt' ? pt : en;
+  }
+
+  function resolveLeagueHubUrl(slug, langArg) {
+    const lang = typeof langArg === 'string' ? langArg : langArg ? 'es' : getLang();
+    if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) {
+      return `${getLocalePrefix(lang)}/`;
+    }
+    if (lang === 'es') return `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`;
+    if (lang === 'pt') return `/pt/ligas/${slug === 'world-cup' ? 'copa-do-mundo' : slug}/`;
+    return `/leagues/${slug}/`;
   }
 
   function readLeagueStorage(gameId, slug) {
@@ -341,11 +375,11 @@
         typeof window !== 'undefined' && window.location && window.location.pathname
           ? window.location.pathname
           : '';
-      if (pathname.includes('/es/ligas/')) {
+      if (/\/[a-z]{2}\/ligas\//i.test(pathname)) {
         base = '../../../../games/league-packs';
       } else if (pathname.includes('/leagues/')) {
         base = '../../../games/league-packs';
-      } else if (/\/(?:es|pt)\/games\//.test(pathname)) {
+      } else if (/\/[a-z]{2}\/games\//i.test(pathname)) {
         base = '../../games/league-packs';
       } else {
         const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
@@ -556,7 +590,7 @@
     const mount = () => {
       if (activeState !== state) return;
       injectStyles();
-      const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+      const lang = getLang();
       const prevHref =
         state.index > 0
           ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles, state.isReplay)
@@ -566,19 +600,24 @@
           ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles, state.isReplay)
           : null;
 
-      const prevLabel = es ? 'Anterior' : 'Previous';
-      const nextLabel = es ? 'Siguiente' : 'Next';
-      const hubLabel = es ? 'Hub Liga' : 'League Hub';
-      const dailyLabel = es ? 'Reto Diario' : 'Daily Puzzle';
-      const navAria = es ? `Modo Liga: ${state.leagueName}` : `League Mode: ${state.leagueName}`;
+      const prevLabel = pickLoc(lang, 'Previous', 'Anterior', 'Anterior');
+      const nextLabel = pickLoc(lang, 'Next', 'Siguiente', 'Próximo');
+      const hubLabel = pickLoc(lang, 'League Hub', 'Hub Liga', 'Hub da Liga');
+      const dailyLabel = pickLoc(lang, 'Daily Puzzle', 'Reto Diario', 'Desafio Diário');
+      const navAria = pickLoc(
+        lang,
+        `League Mode: ${state.leagueName}`,
+        `Modo Liga: ${state.leagueName}`,
+        `Modo Liga: ${state.leagueName}`
+      );
       const iconName = state.slug === 'world-cup' ? 'public' : 'emoji_events';
 
       const prevHtml = prevHref
-        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${es ? 'Anterior puzzle de la liga' : 'Previous league puzzle'}">${lmIcon('chevron_left')}<span>${prevLabel}</span></a>`
+        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${pickLoc(lang, 'Previous league puzzle', 'Anterior puzzle de la liga', 'Desafio anterior da liga')}">${lmIcon('chevron_left')}<span>${prevLabel}</span></a>`
         : `<span id="fa-lm-prev" class="fa-lm-btn fa-lm-disabled" aria-disabled="true">${lmIcon('chevron_left')}<span>${prevLabel}</span></span>`;
 
       const nextHtml = nextHref
-        ? `<a id="fa-lm-next" class="fa-lm-btn" href="${escapeHtml(nextHref)}" aria-label="${es ? 'Siguiente puzzle de la liga' : 'Next league puzzle'}"><span>${nextLabel}</span>${lmIcon('chevron_right')}</a>`
+        ? `<a id="fa-lm-next" class="fa-lm-btn" href="${escapeHtml(nextHref)}" aria-label="${pickLoc(lang, 'Next league puzzle', 'Siguiente puzzle de la liga', 'Próximo desafio da liga')}"><span>${nextLabel}</span>${lmIcon('chevron_right')}</a>`
         : `<span id="fa-lm-next" class="fa-lm-btn fa-lm-disabled" aria-disabled="true"><span>${nextLabel}</span>${lmIcon('chevron_right')}</span>`;
 
       const existing = document.getElementById('fa-league-mode-bar');
@@ -589,7 +628,7 @@
       bar.setAttribute('aria-label', navAria);
       bar.setAttribute('data-league', state.slug);
       const replayBadgeHtml = state.isReplay
-        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${es ? 'REPETICIÓN' : 'REPLAY'}</span>`
+        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${pickLoc(lang, 'REPLAY', 'REPETICIÓN', 'REPLAY')}</span>`
         : '';
 
       bar.innerHTML =
@@ -762,23 +801,39 @@
     const mount = () => {
       removeContextBar();
       injectStyles();
-      const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
-      const hubUrl = resolveLeagueHubUrl(parsed.league, es);
+      const lang = getLang();
+      const hubUrl = resolveLeagueHubUrl(parsed.league, lang);
       const gameId =
         (opts && opts.gameId) ||
         parsed.gameId ||
         (typeof window !== 'undefined' && window.GAME_ID) ||
         '';
       const reason = sanitizePackLoadErrorReason(errorCtx);
-      const titleText = es
-        ? 'No se pudo cargar el pack de liga'
-        : 'Could not load League Mode pack';
-      const descText = es
-        ? 'Hubo un problema de conexión al cargar este puzzle de liga. Puedes reintentar, volver al hub de la liga o jugar el reto diario.'
-        : 'There was a network error loading this league puzzle pack. You can retry, return to the league hub, or play today’s Daily Puzzle instead.';
-      const retryLabel = es ? 'Reintentar' : 'Retry';
-      const hubLabel = es ? 'Volver al Hub de la Liga' : 'Back to League Hub';
-      const dailyLabel = es ? 'Jugar Reto Diario' : 'Play Daily Puzzle Instead';
+      const titleText = pickLoc(
+        lang,
+        'Could not load League Mode pack',
+        'No se pudo cargar el pack de liga',
+        'Não foi possível carregar o pacote da liga'
+      );
+      const descText = pickLoc(
+        lang,
+        'There was a network error loading this league puzzle pack. You can retry, return to the league hub, or play today’s Daily Puzzle instead.',
+        'Hubo un problema de conexión al cargar este puzzle de liga. Puedes reintentar, volver al hub de la liga o jugar el reto diario.',
+        'Houve um erro de conexão ao carregar este pacote de desafios da liga. Você pode tentar novamente, voltar ao hub da liga ou jogar o Desafio Diário.'
+      );
+      const retryLabel = pickLoc(lang, 'Retry', 'Reintentar', 'Tentar novamente');
+      const hubLabel = pickLoc(
+        lang,
+        'Back to League Hub',
+        'Volver al Hub de la Liga',
+        'Voltar ao Hub da Liga'
+      );
+      const dailyLabel = pickLoc(
+        lang,
+        'Play Daily Puzzle Instead',
+        'Jugar Reto Diario',
+        'Jogar Desafio Diário'
+      );
 
       const track = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
       if (typeof track === 'function') {
@@ -865,7 +920,7 @@
           if (banner.parentNode) banner.parentNode.removeChild(banner);
           if (parsed && parsed.isStatic) {
             if (gameId && typeof window !== 'undefined' && window.location) {
-              const target = es ? `/es/games/${gameId}.html` : `/games/${gameId}.html`;
+              const target = `${getLocalePrefix(lang)}/games/${gameId}.html`;
               if (typeof window.location.assign === 'function') {
                 window.location.assign(target);
               } else {
@@ -908,7 +963,7 @@
       existing.parentNode.removeChild(existing);
     }
 
-    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+    const lang = getLang();
     const replayHref = buildPuzzleHref(
       st.gameId,
       st.slug,
@@ -916,7 +971,7 @@
       st.manifest || st.puzzles || null,
       true
     );
-    const replayLabel = es ? 'REPETIR PACK' : 'REPLAY PACK';
+    const replayLabel = pickLoc(lang, 'REPLAY PACK', 'REPETIR PACK', 'REJOGAR PACK');
     const replayLink = document.createElement('a');
     replayLink.id = 'fa-modal-league-replay-link';
     replayLink.className = 'fa-modal-league-hub-link';
@@ -1473,13 +1528,12 @@
           .then((payload) => {
             if (!payload) return null;
             const { manifest, idx, total, entry } = payload;
-            const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
-            const leagueName = (es ? manifest.name_es : manifest.name_en) || parsed.league;
-            const hubUrl = (es ? manifest.hub_es : manifest.hub_en) || (es ? '/es/' : '/');
+            const lang = getLang();
+            const leagueName = manifest[`name_${lang}`] || manifest.name_en || parsed.league;
+            const hubUrl =
+              manifest[`hub_${lang}`] || manifest.hub_en || `${getLocalePrefix(lang)}/`;
             const dailyUrl = parsed.isStatic
-              ? es
-                ? `/es/games/${gameId}.html`
-                : `/games/${gameId}.html`
+              ? `${getLocalePrefix(lang)}/games/${gameId}.html`
               : `${gameId}.html`;
             const puzzleNum =
               typeof entry.puzzle_num === 'number' && entry.puzzle_num > 0
