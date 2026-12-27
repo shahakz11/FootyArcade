@@ -2939,6 +2939,12 @@ jobs:
             f"Playwright shards have overlapping targets: {overlaps}",
         )
 
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip --shard-tests",
+            steps_block,
+            "playwright-e2e-shard must invoke scripts/run_unittest.py --fail-on-skip --shard-tests",
+        )
+
         # Verify AGENTS.md Playwright E2E shard commands match ci.yml targets exactly
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
         agents_e2e_block_match = re.search(
@@ -2969,9 +2975,9 @@ jobs:
         )
         for doc_id, doc_name, doc_body in zip(doc_shard_ids, doc_shard_names, doc_shard_bodies):
             self.assertIn(
-                "scripts/run_unittest.py --fail-on-skip",
+                "scripts/run_unittest.py --fail-on-skip --shard-tests",
                 doc_body,
-                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip",
+                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip --shard-tests",
             )
             doc_targets = _extract_python_test_targets(doc_body)
             self.assertEqual(
