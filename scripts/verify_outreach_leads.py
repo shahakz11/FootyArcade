@@ -1377,30 +1377,33 @@ def run_live_checks(
 
     # 3c. Optional live RSS/Atom freshness check for leads with alternate feed links in fetched HTML
     if max_stale_days is not None and max_stale_days > 0:
-        feed_url_to_rows: dict[str, list[str]] = {}
+        row_to_candidate_feeds: dict[str, list[str]] = {}
+        unique_feed_urls: set[str] = set()
         for label, _row in all_rows:
             if label in freshness_checked_rows:
                 continue
-            discovered_feed: str | None = None
+            candidate_feeds: list[str] = []
+            seen_feeds: set[str] = set()
+            for fb_url in row_to_non_social_fbs.get(label, ()):
+                html_body = fallback_ok_bodies.get(fb_url)
+                if html_body:
+                    for feed_url in extract_feed_urls_from_html(fb_url, html_body):
+                        if feed_url not in seen_feeds:
+                            seen_feeds.add(feed_url)
+                            candidate_feeds.append(feed_url)
             if label in row_to_domain:
                 dom = row_to_domain[label]
                 html_body = domain_ok_bodies.get(dom)
                 if html_body:
-                    feeds = extract_feed_urls_from_html(f"https://{dom}/", html_body)
-                    if feeds:
-                        discovered_feed = feeds[0]
-            if not discovered_feed:
-                for fb_url in row_to_non_social_fbs.get(label, ()):
-                    html_body = fallback_ok_bodies.get(fb_url)
-                    if html_body:
-                        feeds = extract_feed_urls_from_html(fb_url, html_body)
-                        if feeds:
-                            discovered_feed = feeds[0]
-                            break
-            if discovered_feed:
-                feed_url_to_rows.setdefault(discovered_feed, []).append(label)
+                    for feed_url in extract_feed_urls_from_html(f"https://{dom}/", html_body):
+                        if feed_url not in seen_feeds:
+                            seen_feeds.add(feed_url)
+                            candidate_feeds.append(feed_url)
+            if candidate_feeds:
+                row_to_candidate_feeds[label] = candidate_feeds
+                unique_feed_urls.update(candidate_feeds)
 
-        if feed_url_to_rows:
+        if unique_feed_urls:
 
             def _check_feed(feed_url: str) -> tuple[str, datetime.datetime | None]:
                 st, _fin, body, _err, _hdrs = fetch_http_status(
@@ -1410,15 +1413,29 @@ def run_live_checks(
                     return feed_url, None
                 return feed_url, parse_latest_feed_date(body)
 
+            feed_latest_dates: dict[str, datetime.datetime | None] = {}
             with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                for feed_url, latest_dt in pool.map(_check_feed, sorted(feed_url_to_rows)):
-                    if latest_dt is not None and (ref_now - latest_dt).days > max_stale_days:
-                        for label in feed_url_to_rows[feed_url]:
-                            stale_feed_warnings.append(
-                                f"[LIVE FEED STALE] {label}: feed {feed_url} "
-                                f"last published {latest_dt.date().isoformat()} "
-                                f"(>{max_stale_days} days ago)"
-                            )
+                for feed_url, latest_dt in pool.map(_check_feed, sorted(unique_feed_urls)):
+                    feed_latest_dates[feed_url] = latest_dt
+
+            for label, candidate_feeds in row_to_candidate_feeds.items():
+                dated_feeds: list[tuple[str, datetime.datetime]] = [
+                    (feed_url, latest_dt)
+                    for feed_url in candidate_feeds
+                    if (latest_dt := feed_latest_dates.get(feed_url)) is not None
+                ]
+                if not dated_feeds:
+                    continue
+                if any(
+                    (ref_now - latest_dt).days <= max_stale_days for _u, latest_dt in dated_feeds
+                ):
+                    continue
+                best_feed_url, best_dt = max(dated_feeds, key=lambda item: item[1])
+                stale_feed_warnings.append(
+                    f"[LIVE FEED STALE] {label}: feed {best_feed_url} "
+                    f"last published {best_dt.date().isoformat()} "
+                    f"(>{max_stale_days} days ago)"
+                )
 
     report.warnings.extend(stale_feed_warnings)
 
