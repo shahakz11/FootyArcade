@@ -23,7 +23,7 @@ import tempfile
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -64,7 +64,11 @@ from scripts.render_helpers import (
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
 from scripts.video_copy_i18n import (
+    format_club_display_name,
+    format_mystery_player_fifa_badge,
     format_player_fifa_badge,
+    get_career_flight_mystery_header,
+    get_career_flight_outro_status_label,
     get_cta_display_url,
     localize_country_name,
 )
@@ -537,10 +541,11 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
     has_car = any(leg_item.get("travel_method") == "car" for leg_item in legs)
     all_car = has_car and not has_flight
 
-    # Build route sequence
-    route_clubs = [origin] if origin else []
+    # Build route sequence using human-readable club display names
+    origin_display = format_club_display_name(origin)
+    route_clubs = [origin_display] if origin_display else []
     for leg in legs:
-        to_c = leg.get("to_club", "")
+        to_c = format_club_display_name(leg.get("to_club", ""))
         if to_c and (not route_clubs or to_c != route_clubs[-1]):
             route_clubs.append(to_c)
 
@@ -590,8 +595,8 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
     leg_bullets = []
     for leg in legs:
-        from_c = leg.get("from_club", "")
-        to_c = leg.get("to_club", "")
+        from_c = format_club_display_name(leg.get("from_club", ""))
+        to_c = format_club_display_name(leg.get("to_club", ""))
         season = leg.get("season", "")
         season_str = f" ({season})" if season else ""
         icon = "🚗" if leg.get("travel_method") == "car" else "✈️"
@@ -600,45 +605,41 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
     if norm_lang == "es":
         if all_car:
-            yt_title = f"¡Ruta por carretera de {player}! 🚗 ¿Dónde jugó? #Shorts"
-            if len(yt_title) > 95:
-                yt_title = f"¡Ruta de {player}! 🚗 #Shorts"
-            desc_intro = f"🚗 Siguiendo toda la ruta por carretera de la carrera de {player}.\n"
+            yt_title = "¿Adivinas el jugador por su ruta en coche? 🚗⚽ #Shorts"
+            desc_intro = (
+                "🚗 ¿Puedes adivinar al futbolista misterioso solo con su ruta por carretera?\n"
+            )
             dist_str = f"📏 Distancia total recorrida: {int(total_km):,} km\n"
             route_label = "🚗 Ruta"
             ig_header = (
-                f"🚗 ¡TODA LA RUTA DE {player.upper()}!\n"
+                "🚗 ¿ADIVINAS EL JUGADOR POR ESTA RUTA EN COCHE?\n"
                 f"{int(total_km):,} km recorridos en toda su carrera.\n\n"
             )
         elif has_car and has_flight:
-            yt_title = f"¡Trayectoria de {player}! ✈️🚗 ¿Dónde jugó? #Shorts"
-            if len(yt_title) > 95:
-                yt_title = f"¡Trayectoria de {player}! ✈️🚗 #Shorts"
-            desc_intro = f"✈️🚗 Siguiendo todos los vuelos y viajes de la carrera de {player}.\n"
+            yt_title = "¿Adivinas el jugador por su trayectoria? ✈️🚗 #Shorts"
+            desc_intro = "✈️🚗 ¿Puedes adivinar al futbolista misterioso por sus vuelos y viajes de carrera?\n"
             dist_str = f"📏 Distancia total: {int(total_km):,} km ({int(flight_km):,} km volados, {int(drive_km):,} km por carretera)\n"
             route_label = "🛫/🚗 Ruta"
             ig_header = (
-                f"✈️🚗 ¡TODA LA TRAYECTORIA DE {player.upper()}!\n"
+                "✈️🚗 ¿ADIVINAS EL JUGADOR POR ESTA TRAYECTORIA?\n"
                 f"{int(total_km):,} km recorridos ({int(flight_km):,} km volados, {int(drive_km):,} km en coche).\n\n"
             )
         else:
-            yt_title = f"¡Mapa de vuelos de {player}! ✈️🌍 ¿Dónde jugó? #Shorts"
-            if len(yt_title) > 95:
-                yt_title = f"¡Mapa de vuelos de {player}! ✈️🌍 #Shorts"
+            yt_title = "¿Adivinas el jugador por su mapa de vuelos? ✈️🌍 #Shorts"
             desc_intro = (
-                f"✈️ Siguiendo el mapa completo de vuelos de la carrera de {player} por el mundo.\n"
+                "✈️ ¿Puedes adivinar al futbolista misterioso por el mapa de vuelos de su carrera?\n"
             )
             dist_str = f"📏 Distancia total volada: {int(total_km):,} km\n"
             route_label = "🛫 Ruta"
             ig_header = (
-                f"✈️🌍 ¡MAPA DE VUELOS DE {player.upper()}!\n"
+                "✈️🌍 ¿ADIVINAS EL JUGADOR POR ESTE MAPA DE VUELOS?\n"
                 f"{int(total_km):,} km volados en toda su carrera.\n\n"
             )
 
         yt_desc = (
             f"{desc_intro}"
-            f"¿Puedes nombrar todos los clubes en los que jugó sin fallar ninguno? 🤔\n\n"
-            f"📍 Origen: {origin}\n"
+            f"¡Mira hasta el final para descubrir la respuesta y comenta si acertaste! 🤔\n\n"
+            f"📍 Origen: {origin_display}\n"
             f"{route_label}: {route_arrow_str}\n"
             f"{dist_str}"
             f"💰 Total en fichajes: {fee_str}\n\n"
@@ -667,10 +668,10 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
         ig_caption = (
             f"{ig_header}"
-            f"¿Puedes nombrar cada club en el que jugó? 🤔\n\n"
+            f"Comenta quién es ANTES de que salga la respuesta al final 🤔\n\n"
             f"📍 La trayectoria completa:\n"
             f"{route_bullets_str}\n\n"
-            f"👇 ¡CALIFICA SU CARRERA DEL 1 AL 10 EN LOS COMENTARIOS!\n\n"
+            f"👇 ¡DEJA TU RESPUESTA EN LOS COMENTARIOS ANTES DEL FINAL!\n\n"
             f"🎮 Adivina el destino misterioso de hoy en {ig_mode_url} (enlace en la bio)\n\n"
             f"#reels #futbol #fútbol #{clean_tag} #fichajes #mercadodefichajes #mapadevuelos "
             f"#trayectoria #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
@@ -687,40 +688,34 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
             "route_str": route_arrow_str,
         }
 
-    # 1. YouTube Title (< 70 chars for clean mobile truncation)
+    # 1. YouTube Title (< 70 chars for clean mobile truncation; mystery framing without spoiling player)
     if all_car:
-        yt_title = f"{player}'s Career Road Trip! 🚗 Where Did He Play? #Shorts"
-        if len(yt_title) > 95:
-            yt_title = f"{player}'s Career Road Trip! 🚗 #Shorts"
+        yt_title = "Guess the Player from His Career Road Trip! 🚗⚽ #Shorts"
     elif has_car and has_flight:
-        yt_title = f"{player}'s Career Journey! ✈️🚗 Where Did He Play? #Shorts"
-        if len(yt_title) > 95:
-            yt_title = f"{player}'s Career Journey! ✈️🚗 #Shorts"
+        yt_title = "Guess the Player from His Career Journey! ✈️🚗 #Shorts"
     else:
-        yt_title = f"{player}'s Career Flight Map! ✈️🌍 Where Did He Play? #Shorts"
-        if len(yt_title) > 95:
-            yt_title = f"{player}'s Career Flight Map! ✈️🌍 #Shorts"
+        yt_title = "Guess the Player from His Career Flight Map! ✈️🌍 #Shorts"
 
     # 2. YouTube Description
     if all_car:
-        desc_intro = f"🚗 Tracing {player}'s complete career road trip across the country!\n"
+        desc_intro = "🚗 Can you guess the mystery footballer from his complete career road trip?\n"
         dist_str = f"📏 Total Distance Driven: {int(total_km):,} km\n"
         route_label = "🚗 Route"
     elif has_car and has_flight:
         desc_intro = (
-            f"✈️🚗 Tracing {player}'s complete career flight & road journey across the globe!\n"
+            "✈️🚗 Can you guess the mystery footballer from his career flight & road journey?\n"
         )
         dist_str = f"📏 Total Distance: {int(total_km):,} km ({int(flight_km):,} km flown, {int(drive_km):,} km driven)\n"
         route_label = "🛫/🚗 Route"
     else:
-        desc_intro = f"✈️ Tracing {player}'s complete career flight journey across the globe!\n"
+        desc_intro = "✈️ Can you guess the mystery footballer from his career flight map?\n"
         dist_str = f"📏 Total Distance Flown: {int(total_km):,} km\n"
         route_label = "🛫 Route"
 
     yt_desc = (
         f"{desc_intro}"
-        f"Can you name every club he played for without missing one? 🤔\n\n"
-        f"📍 Origin: {origin}\n"
+        f"Watch until the outro reveal and comment if you got it right! 🤔\n\n"
+        f"📍 Origin: {origin_display}\n"
         f"{route_label}: {route_arrow_str}\n"
         f"{dist_str}"
         f"💰 Career Transfer Fees: {fee_str}\n\n"
@@ -759,26 +754,26 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
     # 4. Instagram Caption
     if all_car:
         ig_header = (
-            f"🚗 {player.upper()}'S COMPLETE CAREER ROAD TRIP!\n"
-            f"{int(total_km):,} km driven across his football journey.\n\n"
+            "🚗 GUESS THE PLAYER FROM THIS CAREER ROAD TRIP!\n"
+            f"{int(total_km):,} km driven across this football journey.\n\n"
         )
     elif has_car and has_flight:
         ig_header = (
-            f"✈️🚗 {player.upper()}'S COMPLETE CAREER JOURNEY!\n"
+            "✈️🚗 GUESS THE PLAYER FROM THIS CAREER JOURNEY!\n"
             f"{int(total_km):,} km traveled ({int(flight_km):,} km flown, {int(drive_km):,} km driven).\n\n"
         )
     else:
         ig_header = (
-            f"✈️🌍 {player.upper()}'S COMPLETE CAREER FLIGHT MAP!\n"
-            f"{int(total_km):,} km flown across his football journey.\n\n"
+            "✈️🌍 GUESS THE PLAYER FROM THIS CAREER FLIGHT MAP!\n"
+            f"{int(total_km):,} km flown across this football journey.\n\n"
         )
 
     ig_caption = (
         f"{ig_header}"
-        f"Can you name every single club he played for? 🤔\n\n"
+        f"Can you name him BEFORE the outro reveal? 🤔\n\n"
         f"📍 The Career Journey:\n"
         f"{route_bullets_str}\n\n"
-        f"👇 RATE HIS CAREER FROM 1 TO 10 IN THE COMMENTS!\n\n"
+        f"👇 DROP YOUR GUESS IN THE COMMENTS BEFORE THE REVEAL!\n\n"
         f"🎮 Guess today's mystery transfer destination live at {ig_mode_url} (link in bio!)\n\n"
         f"#reels #football #soccer #{clean_tag} #transfers #transferwindow #transfermarket "
         f"#flightradar #globe #careerjourney #ballknowledge #footballquiz #soccerquiz "
@@ -848,13 +843,28 @@ def synthesize_career_audio(
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
 
-    # 1. Curated WAV music bed (falling back to procedural 128 BPM rhythm bed)
+    # 1. Curated WAV music bed (falling back to procedural 128 BPM rhythm bed),
+    #    faded out at legs_end_sec so only the outro sub_drop impact plays over the static outro card.
+    legs_end_sec = (timeline["intro_frames"] / float(FPS)) + (
+        len(timeline["legs"]) * float(timeline["leg_duration"])
+    )
+    bed_track = np.zeros(total_samples, dtype=np.float32)
     curated_bed = load_music_bed(music_bed_path, total_samples, sample_rate=SAMPLE_RATE)
     if curated_bed is not None:
-        audio[: len(curated_bed)] += curated_bed * float(music_bed_gain)
+        bed_track[: len(curated_bed)] = curated_bed * float(music_bed_gain)
     else:
         bed = generate_background_rhythm_bed(timeline["total_duration"], bpm=128, rng=rng)
-        audio[: len(bed)] += bed * 0.45
+        bed_track[: len(bed)] = bed * 0.45
+
+    bed_end_sec = min(legs_end_sec, float(timeline["total_duration"]))
+    bed_fade_sec = min(0.8, float(fade_out_sec or 0.8), bed_end_sec)
+    bed_track = apply_linear_fade_out(
+        bed_track,
+        bed_end_sec,
+        fade_out_sec=bed_fade_sec,
+        sample_rate=SAMPLE_RATE,
+    )
+    audio += bed_track
 
     def add_sfx(sound_arr, start_sec, gain=1.0):
         start_s = int(start_sec * SAMPLE_RATE)
@@ -883,9 +893,8 @@ def synthesize_career_audio(
         add_sfx(chime, landing_time, 0.95)
         curr_time += timeline["leg_duration"]
 
-    # Outro impact
+    # Outro reveal impact (clean sub_drop decay over silent outro bed)
     add_sfx(sub_drop, curr_time + 0.2, 1.0)
-    add_sfx(whoosh, curr_time + 0.3, 0.7)
 
     # Normalize audio
     max_val = np.max(np.abs(audio))
@@ -1116,11 +1125,14 @@ def render_flight_frame(
     draw.rectangle([0, header_y0, WIDTH, header_y1], fill=rgba(SLATE_CARD_RGB, 238))
     draw.line([(0, header_y1), (WIDTH, header_y1)], fill=rgba(DARK_EMERALD_RGB, 220), width=3)
 
-    header_title = (
-        f"CARRERA DE {player_name.upper()}"
-        if norm_lang == "es"
-        else f"{player_name.upper()}'S CAREER"
-    )
+    if is_outro:
+        header_title = (
+            f"CARRERA DE {player_name.upper()}"
+            if norm_lang == "es"
+            else f"{player_name.upper()}'S CAREER"
+        )
+    else:
+        header_title = get_career_flight_mystery_header(norm_lang)
     # Title centered in available left-to-right area (clearing odo_x0 = 832)
     header_fitted = fit_career_flight_hud_text(
         "header", header_title, lang=norm_lang, render_cache=render_cache
@@ -1188,11 +1200,14 @@ def render_flight_frame(
         outline=rgba(DARK_EMERALD_RGB, 200),
         width=2,
     )
-    leg_counter_text = (
-        f"ETAPA {min(active_leg_idx + 1, num_legs)} DE {num_legs}"
-        if norm_lang == "es"
-        else f"LEG {min(active_leg_idx + 1, num_legs)} OF {num_legs}"
-    )
+    if is_outro:
+        leg_counter_text = get_career_flight_outro_status_label(norm_lang)
+    else:
+        leg_counter_text = (
+            f"ETAPA {min(active_leg_idx + 1, num_legs)} DE {num_legs}"
+            if norm_lang == "es"
+            else f"LEG {min(active_leg_idx + 1, num_legs)} OF {num_legs}"
+        )
     draw.text(
         ((odo_x0 + odo_x1) // 2, odo_y0 + 20),
         leg_counter_text,
@@ -1245,20 +1260,21 @@ def render_flight_frame(
                     else f"+{int(curr_leg['distance_km']):,} KM FLOWN"
                 )
 
-        # Luminous backing disc for badge so dark crests stand out
+        # High-contrast light backing plate for badge so dark and light crests stand out
         badge_cx, badge_cy = card_x + 95, card_y + 102
         draw.ellipse(
             [badge_cx - 64, badge_cy - 64, badge_cx + 64, badge_cy + 64],
-            fill=rgba(TEXT_CRISP_RGB, 35),
-            outline=rgba(DARK_EMERALD_RGB, 190),
-            width=2,
+            fill=rgba(TEXT_CRISP_RGB, 230),
+            outline=rgba(DARK_EMERALD_RGB, 235),
+            width=3,
         )
         badge = get_club_badge(disp_club, (112, 112))
         frame.alpha_composite(badge, (badge_cx - 56, badge_cy - 56))
 
-        # Club Title (left-aligned, fitted inside destination card)
+        # Club Title (left-aligned, normalized display name fitted inside destination card)
+        disp_club_label = format_club_display_name(disp_club)
         club_fitted = fit_career_flight_hud_text(
-            "club_title", disp_club.upper(), lang=norm_lang, render_cache=render_cache
+            "club_title", disp_club_label.upper(), lang=norm_lang, render_cache=render_cache
         )
         if club_fitted["lines"]:
             draw.text(
@@ -1409,9 +1425,9 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + card_w // 2, card_y + 180),
-            f"¿ADIVINAS LA CARRERA DE HOY? JUEGA EN {get_cta_display_url('es', uppercase=True)}"
+            f"¿LO ADIVINASTE? JUEGA EL RETO DE HOY EN {get_cta_display_url('es', uppercase=True)}"
             if norm_lang == "es"
-            else f"CAN YOU GUESS TODAY'S CAREER? PLAY ON {get_cta_display_url('en', uppercase=True)}",
+            else f"DID YOU GUESS IT? PLAY TODAY'S PUZZLE ON {get_cta_display_url('en', uppercase=True)}",
             fill=rgba(DARK_EMERALD_RGB, 255),
             font=get_font(17 if norm_lang == "es" else 18, True, role="ui"),
             anchor="mm",
@@ -1420,18 +1436,45 @@ def render_flight_frame(
     # 8. Player Persona Portrait (Bottom Right, strictly inside y <= 1520 and x <= 920)
     if player_portrait_img:
         pw, ph = 200, 200
-        cached_portrait = render_cache.get("portrait_masked") if render_cache is not None else None
-        if cached_portrait is not None:
-            p_circ, mask_c = cached_portrait
-        else:
-            p_circ = player_portrait_img.resize((pw, ph), Image.Resampling.LANCZOS)
-            mask_c = Image.new("L", (pw, ph), 0)
-            ImageDraw.Draw(mask_c).ellipse((0, 0, pw, ph), fill=255)
-            if render_cache is not None:
-                render_cache["portrait_masked"] = (p_circ, mask_c)
-
         portrait_x0 = SAFE_RIGHT - pw - 20  # 700 (x1 = 900 <= 920)
         portrait_y0 = SAFE_BOTTOM - ph - 70  # 1250 (y1 = 1450 <= 1520)
+
+        if is_outro:
+            cached_portrait = (
+                render_cache.get("portrait_masked") if render_cache is not None else None
+            )
+            if cached_portrait is not None:
+                p_circ, mask_c = cached_portrait
+            else:
+                p_circ = player_portrait_img.resize((pw, ph), Image.Resampling.LANCZOS)
+                mask_c = Image.new("L", (pw, ph), 0)
+                ImageDraw.Draw(mask_c).ellipse((0, 0, pw, ph), fill=255)
+                if render_cache is not None:
+                    render_cache["portrait_masked"] = (p_circ, mask_c)
+        else:
+            cached_mystery = (
+                render_cache.get("portrait_mystery_masked") if render_cache is not None else None
+            )
+            if cached_mystery is not None:
+                p_circ, mask_c = cached_mystery
+            else:
+                blurred = player_portrait_img.resize((pw, ph), Image.Resampling.LANCZOS).filter(
+                    ImageFilter.GaussianBlur(radius=18)
+                )
+                scrim = Image.new("RGBA", (pw, ph), rgba(DEEP_SLATE_RGB, 215))
+                p_circ = Image.alpha_composite(blurred.convert("RGBA"), scrim)
+                mystery_draw = ImageDraw.Draw(p_circ, "RGBA")
+                mystery_draw.text(
+                    (pw // 2, ph // 2),
+                    "?",
+                    fill=rgba(DARK_EMERALD_RGB, 255),
+                    font=get_font(104, True, role="headline"),
+                    anchor="mm",
+                )
+                mask_c = Image.new("L", (pw, ph), 0)
+                ImageDraw.Draw(mask_c).ellipse((0, 0, pw, ph), fill=255)
+                if render_cache is not None:
+                    render_cache["portrait_mystery_masked"] = (p_circ, mask_c)
 
         # Outer glowing ring
         draw.ellipse(
@@ -1450,7 +1493,10 @@ def render_flight_frame(
             outline=rgba(DARK_EMERALD_RGB, 210),
             width=2,
         )
-        badge_text = format_player_fifa_badge(player_name, puzzle_data.get("nationality", ""))
+        if is_outro:
+            badge_text = format_player_fifa_badge(player_name, puzzle_data.get("nationality", ""))
+        else:
+            badge_text = format_mystery_player_fifa_badge(puzzle_data.get("nationality", ""))
         badge_fitted = fit_career_flight_hud_text(
             "portrait_badge", badge_text, lang=norm_lang, render_cache=render_cache
         )
