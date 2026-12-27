@@ -5284,7 +5284,7 @@ class PuzzleVerifier:
                         active_seen_canons.add(ac_canon)
 
             # Tier 1 .player_career_db.pkl club-key and pool-parity audit
-            if self.check_pool_parity:
+            if getattr(self, "check_pool_parity", False):
                 pc_c2e, _pc_ename, pc_eclubs = self._get_career_db_entities()
                 if pc_c2e:
                     step_club_keys = []
@@ -5653,10 +5653,11 @@ class PuzzleVerifier:
         ) = self._get_passport_fc_career_index()
         club_key = normalize_passport_club_key(club, club_alias_norm) if club else ""
 
+        check_pool_parity = getattr(self, "check_pool_parity", False)
         pf_pkl_c2e, _pf_pkl_ename, pf_pkl_eclubs = (
-            self._get_career_db_entities() if self.check_pool_parity else ({}, {}, {})
+            self._get_career_db_entities() if check_pool_parity else ({}, {}, {})
         )
-        if self.check_pool_parity and pf_pkl_c2e and club and club not in pf_pkl_c2e:
+        if check_pool_parity and pf_pkl_c2e and club and club not in pf_pkl_c2e:
             self.log_issue(
                 "passport_fc",
                 puzzle_num,
@@ -5768,7 +5769,7 @@ class PuzzleVerifier:
 
                         # Tier 1 .player_career_db.pkl pool-parity guard
                         if (
-                            self.check_pool_parity
+                            check_pool_parity
                             and pf_pkl_c2e
                             and club
                             and club in pf_pkl_c2e
@@ -6278,7 +6279,7 @@ class PuzzleVerifier:
                             )
 
                 # Tier 1 .player_career_db.pkl club-key and pool-parity audit
-                if self.check_pool_parity and (m_cc or m_nc or m_cv):
+                if getattr(self, "check_pool_parity", False) and (m_cc or m_nc or m_cv):
                     ab_pkl_c2e, _ab_pkl_ename, ab_pkl_eclubs = self._get_career_db_entities()
                     if ab_pkl_c2e:
                         from build_player_chain_datasets import clean_club_name as _ab_clean_club
@@ -6903,7 +6904,7 @@ class PuzzleVerifier:
 
             # Tier 1 deterministic pool-parity audit against .player_career_db.pkl,
             # all_players.json, data/league_membership_index.json, and data/honours_registry.json
-            if self.check_pool_parity and st_a and st_b:
+            if getattr(self, "check_pool_parity", False) and st_a and st_b:
                 expected_pool = self._compute_expected_this_and_that_pool(
                     st_a, st_b, puzzle_num=puzzle_num
                 )

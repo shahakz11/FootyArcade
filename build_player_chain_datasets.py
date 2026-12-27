@@ -1012,6 +1012,8 @@ def _ingest_davidcariboo_appearances(
             continue
         if cid not in dc_club_raw_name_map and cid not in dc_club_map:
             continue
+        if catalog_id_to_name and pid not in catalog_id_to_name and pid not in entity_name:
+            continue
         name = (
             known_homonym_entities.get(pid)
             or catalog_id_to_name.get(pid)
