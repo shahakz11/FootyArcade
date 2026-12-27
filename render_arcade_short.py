@@ -34,10 +34,10 @@ from scripts.social_uploader_utils import (
 )
 from audio_sfx import build_audio_track
 from scripts.brand_tokens import (
-    DEEP_CHARCOAL_RGB,
+    SLATE_CARD_RGB,
     MUTED_SLATE_RGB,
-    PITCH_BLACK_RGB,
-    PITCH_NEON_RGB,
+    DEEP_SLATE_RGB,
+    DARK_EMERALD_RGB,
     SAFE_BOTTOM,
     SAFE_LEFT,
     SAFE_RIGHT,
@@ -52,8 +52,8 @@ FPS = 30
 BASE_TOTAL_DURATION = 19.0
 
 # Canonical Pitch Neon brand colors
-PITCH_BLACK = PITCH_BLACK_RGB  # #0E0E0E
-DEEP_CHARCOAL = DEEP_CHARCOAL_RGB  # #131313
+DEEP_SLATE = DEEP_SLATE_RGB  # #0E0E0E
+SLATE_CARD = SLATE_CARD_RGB  # #131313
 TEXT_CRISP = TEXT_CRISP_RGB  # #E5E2E1
 MUTED_SLATE = MUTED_SLATE_RGB  # #A3A3A3
 WHITE = TEXT_CRISP_RGB
@@ -85,7 +85,7 @@ def format_fee(fee):
 
 def create_stadium_background(width=WIDTH, height=HEIGHT):
     """Creates a sleek, atmospheric Pitch Black sports stadium background."""
-    img = Image.new("RGBA", (width, height), rgba(PITCH_BLACK_RGB, 255))
+    img = Image.new("RGBA", (width, height), rgba(DEEP_SLATE_RGB, 255))
     draw = ImageDraw.Draw(img)
 
     # Vertical Pitch Black -> Deep Charcoal gradient with subtle turf tint at bottom
@@ -99,9 +99,11 @@ def create_stadium_background(width=WIDTH, height=HEIGHT):
     # Stadium floodlight beams from top corners (Pitch Neon atmospheric wash)
     beam_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     bdraw = ImageDraw.Draw(beam_layer)
-    bdraw.polygon([(0, 0), (int(width * 0.45), height), (0, height)], fill=rgba(PITCH_NEON_RGB, 10))
     bdraw.polygon(
-        [(width, 0), (width, height), (int(width * 0.55), height)], fill=rgba(PITCH_NEON_RGB, 12)
+        [(0, 0), (int(width * 0.45), height), (0, height)], fill=rgba(DARK_EMERALD_RGB, 10)
+    )
+    bdraw.polygon(
+        [(width, 0), (width, height), (int(width * 0.55), height)], fill=rgba(DARK_EMERALD_RGB, 12)
     )
 
     # Pitch line arcs at bottom
@@ -142,7 +144,7 @@ def draw_player_silhouette(size=(220, 240)):
 
     draw.ellipse(
         [center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r],
-        outline=rgba(PITCH_NEON_RGB, 110),
+        outline=rgba(DARK_EMERALD_RGB, 110),
         width=2,
     )
     return im
@@ -167,8 +169,8 @@ def render_transfer_card(
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    bg_fill = rgba(DEEP_CHARCOAL_RGB, 240) if not is_mystery else rgba(PITCH_BLACK_RGB, 246)
-    border_color = rgba(PITCH_NEON_RGB, 190) if not is_mystery else (255, 215, 0, 230)
+    bg_fill = rgba(SLATE_CARD_RGB, 240) if not is_mystery else rgba(DEEP_SLATE_RGB, 246)
+    border_color = rgba(DARK_EMERALD_RGB, 190) if not is_mystery else (255, 215, 0, 230)
     border_width = 3 if not is_mystery else 4
 
     # Card background
@@ -183,8 +185,8 @@ def render_transfer_card(
     # Rank badge on top left corner
     if rank is not None:
         badge_w, badge_h = 70, 42
-        badge_fill = rgba(PITCH_NEON_RGB, 245) if not is_mystery else (255, 215, 0, 255)
-        badge_text_color = rgba(PITCH_BLACK_RGB, 255)
+        badge_fill = rgba(DARK_EMERALD_RGB, 245) if not is_mystery else (255, 215, 0, 255)
+        badge_text_color = rgba(DEEP_SLATE_RGB, 255)
         draw.rounded_rectangle([18, 6, 18 + badge_w, 6 + badge_h], radius=12, fill=badge_fill)
         font_rank = get_font(26, bold=True, role="ui")
         draw.text((53, 27), f"#{rank}", fill=badge_text_color, font=font_rank, anchor="mm")
@@ -206,7 +208,7 @@ def render_transfer_card(
 
     # Neon arrow
     arrow_y = 84
-    arrow_color = rgba(PITCH_NEON_RGB, 255) if not is_mystery else (255, 215, 0, 255)
+    arrow_color = rgba(DARK_EMERALD_RGB, 255) if not is_mystery else (255, 215, 0, 255)
     draw.line([(center_x - 55, arrow_y), (center_x + 45, arrow_y)], fill=arrow_color, width=5)
     draw.polygon(
         [(center_x + 40, arrow_y - 8), (center_x + 58, arrow_y), (center_x + 40, arrow_y + 8)],
@@ -225,13 +227,17 @@ def render_transfer_card(
             status_color = (255, 215, 0, 255)
         else:
             status_text = "❓ ¿QUIÉN ES EL NÚMERO UNO? ❓" if is_es else "❓ WHO IS NUMBER ONE? ❓"
-            status_color = rgba(PITCH_NEON_RGB, 255)
+            status_color = rgba(DARK_EMERALD_RGB, 255)
         draw.text((center_x, 132), status_text, fill=status_color, font=font_player, anchor="mm")
     else:
         default_verified = "✔ VERIFICADO" if is_es else "✔ VERIFIED"
         name_str = f"✔ {player_name.upper()}" if player_name else default_verified
         draw.text(
-            (center_x, 132), name_str, fill=rgba(PITCH_NEON_RGB, 255), font=font_player, anchor="mm"
+            (center_x, 132),
+            name_str,
+            fill=rgba(DARK_EMERALD_RGB, 255),
+            font=font_player,
+            anchor="mm",
         )
 
     return card
@@ -249,8 +255,8 @@ def _build_mystery_spotlight_card_base(
     draw.rounded_rectangle(
         [0, 0, card_width, card_height],
         radius=30,
-        fill=rgba(DEEP_CHARCOAL_RGB, 248),
-        outline=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(SLATE_CARD_RGB, 248),
+        outline=rgba(DARK_EMERALD_RGB, 255),
         width=5,
     )
 
@@ -258,13 +264,13 @@ def _build_mystery_spotlight_card_base(
     draw.rounded_rectangle(
         [card_width // 2 - 200, 12, card_width // 2 + 200, 62],
         radius=16,
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
     )
     font_head = get_font(28, bold=True, role="ui")
     draw.text(
         (card_width // 2, 37),
         "🏆 #1 FICHAJE RÉCORD" if is_es else "🏆 #1 RECORD SIGNING",
-        fill=rgba(PITCH_BLACK_RGB, 255),
+        fill=rgba(DEEP_SLATE_RGB, 255),
         font=font_head,
         anchor="mm",
     )
@@ -284,12 +290,12 @@ def _build_mystery_spotlight_card_base(
     arrow_y = 148
     draw.line(
         [(center_x - 65, arrow_y), (center_x + 55, arrow_y)],
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
         width=6,
     )
     draw.polygon(
         [(center_x + 50, arrow_y - 10), (center_x + 72, arrow_y), (center_x + 50, arrow_y + 10)],
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
     )
 
     # Center Silhouette
@@ -301,8 +307,8 @@ def _build_mystery_spotlight_card_base(
     dial_r = 48
     draw.ellipse(
         [center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r],
-        fill=rgba(PITCH_BLACK_RGB, 245),
-        outline=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DEEP_SLATE_RGB, 245),
+        outline=rgba(DARK_EMERALD_RGB, 255),
         width=4,
     )
 
@@ -364,7 +370,7 @@ def render_mystery_spotlight_card(
         draw.text(
             (center_x, timer_cy - 2),
             timer_text,
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=font_timer,
             anchor="mm",
         )
@@ -390,19 +396,19 @@ def render_career_step_card(
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    bg_fill = rgba(DEEP_CHARCOAL_RGB, 240) if not is_mystery else rgba(PITCH_BLACK_RGB, 246)
-    border_color = rgba(PITCH_NEON_RGB, 195) if not is_mystery else (255, 215, 0, 240)
+    bg_fill = rgba(SLATE_CARD_RGB, 240) if not is_mystery else rgba(DEEP_SLATE_RGB, 246)
+    border_color = rgba(DARK_EMERALD_RGB, 195) if not is_mystery else (255, 215, 0, 240)
     draw.rounded_rectangle(
         [0, 0, card_width, card_height], radius=22, fill=bg_fill, outline=border_color, width=3
     )
 
     # Step indicator pill
     font_step = get_font(22, bold=True, role="ui")
-    draw.rounded_rectangle([18, 12, 124, 48], radius=10, fill=rgba(PITCH_NEON_RGB, 240))
+    draw.rounded_rectangle([18, 12, 124, 48], radius=10, fill=rgba(DARK_EMERALD_RGB, 240))
     draw.text(
         (71, 30),
         f"PASO {step_num}" if is_es else f"STEP {step_num}",
-        fill=rgba(PITCH_BLACK_RGB, 255),
+        fill=rgba(DEEP_SLATE_RGB, 255),
         font=font_step,
         anchor="mm",
     )
@@ -416,10 +422,10 @@ def render_career_step_card(
 
     center_x = card_width // 2
     # Arrow
-    draw.line([(center_x - 50, 92), (center_x + 40, 92)], fill=rgba(PITCH_NEON_RGB, 255), width=5)
+    draw.line([(center_x - 50, 92), (center_x + 40, 92)], fill=rgba(DARK_EMERALD_RGB, 255), width=5)
     draw.polygon(
         [(center_x - 50, 84), (center_x - 68, 92), (center_x - 50, 100)],
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
     )
 
     font_sub = get_font(22, bold=False, role="data")
@@ -435,8 +441,8 @@ def render_career_step_card(
         draw.rounded_rectangle(
             [card_width - 150, 38, card_width - 36, 140],
             radius=16,
-            fill=rgba(PITCH_NEON_RGB, 35),
-            outline=rgba(PITCH_NEON_RGB, 240),
+            fill=rgba(DARK_EMERALD_RGB, 35),
+            outline=rgba(DARK_EMERALD_RGB, 240),
             width=3,
         )
         font_q = get_font(48, bold=True, role="headline")
@@ -446,7 +452,7 @@ def render_career_step_card(
         draw.text(
             (center_x, 128),
             "CLUB DE ORIGEN OCULTO" if is_es else "MYSTERY ORIGIN CLUB",
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=font_label,
             anchor="mm",
         )
@@ -474,8 +480,8 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
     draw.rounded_rectangle(
         [bx0, by0, bx1, by1],
         radius=24,
-        fill=rgba(DEEP_CHARCOAL_RGB, 244),
-        outline=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(SLATE_CARD_RGB, 244),
+        outline=rgba(DARK_EMERALD_RGB, 255),
         width=4,
     )
 
@@ -486,13 +492,13 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
     draw.rounded_rectangle(
         [px0, pill_y0, px0 + pill_w, pill_y0 + pill_h],
         radius=12,
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
     )
     font_sub = get_font(22, bold=True, role="ui")
     draw.text(
         (WIDTH // 2, pill_y0 + pill_h // 2),
         subtitle_text,
-        fill=rgba(PITCH_BLACK_RGB, 255),
+        fill=rgba(DEEP_SLATE_RGB, 255),
         font=font_sub,
         anchor="mm",
     )
@@ -541,8 +547,8 @@ def render_bottom_cta(lang="en"):
     draw.rounded_rectangle(
         [bx0, by0, bx1, by1],
         radius=24,
-        fill=rgba(DEEP_CHARCOAL_RGB, 245),
-        outline=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(SLATE_CARD_RGB, 245),
+        outline=rgba(DARK_EMERALD_RGB, 255),
         width=4,
     )
 
@@ -550,7 +556,7 @@ def render_bottom_cta(lang="en"):
     draw.text(
         (cx, 64),
         "👇 COMENTA TU RESPUESTA" if is_es else "👇 COMMENT YOUR ANSWER",
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
         font=font_cta,
         anchor="mm",
     )

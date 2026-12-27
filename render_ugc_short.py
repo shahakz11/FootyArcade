@@ -25,7 +25,7 @@ from audio_sfx import build_audio_track
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
-    PITCH_NEON_RGBA,
+    DARK_EMERALD_RGBA,
     SAFE_BOTTOM,
     SAFE_LEFT,
     SAFE_RIGHT,
@@ -261,7 +261,7 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             max_size=highlight_max_size,
             min_size=26,
             role="headline",
-            fill_color=PITCH_NEON_RGBA,
+            fill_color=DARK_EMERALD_RGBA,
             stroke_width=6,
             max_lines=2,
             min_top=b2[3] + 24,
@@ -306,7 +306,7 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             max_size=highlight_max_size,
             min_size=26,
             role="headline",
-            fill_color=PITCH_NEON_RGBA,
+            fill_color=DARK_EMERALD_RGBA,
             stroke_width=6,
             max_lines=2,
             min_top=b1[3] + 24,
@@ -352,7 +352,7 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
         max_size=34 if norm_lang == "es" else 36,
         min_size=22,
         role="data",
-        fill_color=PITCH_NEON_RGBA,
+        fill_color=DARK_EMERALD_RGBA,
         stroke_width=4,
         max_lines=1,
     )

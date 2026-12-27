@@ -20,10 +20,20 @@ Covers:
    routes: ready state, club_connect inverted percentile, low-sample fallback,
    HTTP 500 silent fallback, 2-col vs 3-col layout + average marker + 5-min
    sessionStorage cache reuse, and archive/league zero-fetch gating.
+9. 12/12 Daily Sweep inline Scorecard share CTAs (#fa-modal-share-scorecard-btn,
+   #fa-modal-share-scorecard-image-btn), lazy chunk loading, 1080x1080 PNG
+   export, and _d1.html archive suppression on EN/ES 390x844 mobile viewports.
+10. Anchored #fa-modal-action-zone vertical order above #modal-arcade-streak-row
+    and #modal-rarity-row plus unified #fa-modal-milestone-banner[data-milestone-tier]
+    with zero legacy #modal-streak-milestone nodes on EN/ES 390x844 mobile.
+11. Open #fa-png-preview-sheet live-rarity auto-refresh via pngPreviewSeq after
+    deferred slotPicks hydration and light-theme WCAG contrast palette tokens
+    on EN/ES 390x844 mobile.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import unittest
@@ -32,8 +42,11 @@ from urllib.parse import parse_qs, urlparse
 from tests._playwright_e2e_helpers import (
     REPO_ROOT,
     PlaywrightE2ETestCase,
+    assert_valid_png_bytes,
     trigger_and_verify_scorecard_png_download,
 )
+
+MOBILE_VIEWPORT = {"width": 390, "height": 844}
 
 FORMATTED_TIME_RE = re.compile(r"^\d+:\d{2}$")
 
@@ -611,11 +624,13 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         payload_factory,
         *,
         status: int = 200,
+        viewport: dict[str, int] | None = None,
+        init_script: str | None = None,
         allowed_console_errors: tuple[str | re.Pattern[str], ...] | None = None,
     ):
         """Open a game route with an action=get_daily_benchmarks mock registered after open_isolated_page."""
         page, guard = self.open_isolated_page(
-            viewport={"width": 1280, "height": 860},
+            viewport=viewport or {"width": 1280, "height": 860},
             accept_downloads=True,
             allowed_console_errors=allowed_console_errors,
         )
@@ -647,6 +662,8 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
         page.route(lambda url: "action=get_daily_benchmarks" in url, _handle_benchmark_route)
         page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+        if init_script:
+            page.context.add_init_script(init_script)
         page.goto(self.url_for(rel_path), wait_until="networkidle")
         return page, guard, requests_log
 
@@ -1422,6 +1439,526 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         self.assertEqual(modal_metrics["closeMinWidth"], "44px")
         self.assertEqual(modal_metrics["closeMinHeight"], "44px")
         self.assert_no_page_errors(guard, "lazy modal CSS injection")
+
+    def _assert_no_horizontal_overflow(self, page, context: str) -> None:
+        metrics = page.evaluate(
+            """() => ({
+                scrollWidth: document.documentElement.scrollWidth,
+                clientWidth: document.documentElement.clientWidth,
+            })"""
+        )
+        self.assertLessEqual(
+            metrics["scrollWidth"],
+            metrics["clientWidth"],
+            f"[{context}] Horizontal overflow detected: scrollWidth={metrics['scrollWidth']} > clientWidth={metrics['clientWidth']}",
+        )
+
+    def _seed_all_daily_games_completed(self, page) -> dict[str, int]:
+        """Seed all 12 daily games as won today in localStorage via FootyStorage."""
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyStorage && window.FootyUI.FootyDailyProgress)"
+        )
+        return page.evaluate(
+            """() => {
+                const ui = window.FootyUI;
+                const today = new Date().toISOString().slice(0, 10);
+                const snapBefore = ui.FootyDailyProgress.getSnapshot({ context: 'game' });
+                for (const game of snapBefore.games || []) {
+                    const pNum = (typeof ui.getGamePuzzleNum === 'function' && ui.getGamePuzzleNum(game.id)) || 10;
+                    const storage = new ui.FootyStorage(game.id, { dailyOnly: true });
+                    storage.recordResult(pNum, true, 5, 5, false, 'win', {
+                        puzzleDate: today,
+                        solveTimeSec: 42,
+                    });
+                }
+                const snapAfter = ui.FootyDailyProgress.getSnapshot({ context: 'game' });
+                return {
+                    completed: snapAfter.completed,
+                    total: snapAfter.total,
+                    allCompleted: snapAfter.allCompleted ? 1 : 0,
+                };
+            }"""
+        )
+
+    def test_daily_sweep_scorecard_share_ctas_and_archive_suppression_mobile_en_es(self):
+        """12/12 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
+        cases = (
+            ("en", "/games/played_with.html", "/games/played_with_d1.html", "12/12"),
+            ("es", "/es/games/played_with.html", "/es/games/played_with_d1.html", "12/12"),
+        )
+        for lang, daily_route, archive_route, expected_ratio in cases:
+            with self.subTest(kind="daily_sweep", lang=lang, route=daily_route):
+                page, guard = self._open_game_page(daily_route, viewport=MOBILE_VIEWPORT)
+                seeded = self._seed_all_daily_games_completed(page)
+                self.assertEqual(
+                    seeded["completed"], 12, f"{daily_route}: expected 12 completed games"
+                )
+                self.assertEqual(
+                    seeded["total"], 12, f"{daily_route}: expected 12 total daily games"
+                )
+                self.assertEqual(seeded["allCompleted"], 1)
+
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId || 'played_with',
+                            puzzleNum: meta.puzzleNum || 10,
+                            won: true,
+                            outcome: 'win',
+                            score: 5,
+                            maxScore: 5,
+                            lives: 4,
+                            initialLives: 5,
+                            streak: 3,
+                            arcadeStreak: 3,
+                            skipConfetti: true,
+                        });
+                    }"""
+                )
+
+                page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+                sweep_progress = page.locator("#fa-modal-daily-progress.is-daily-sweep")
+                share_text_btn = page.locator("#fa-modal-share-scorecard-btn")
+                share_img_btn = page.locator("#fa-modal-share-scorecard-image-btn")
+
+                sweep_progress.wait_for(state="visible", timeout=5000)
+                share_text_btn.wait_for(state="visible", timeout=5000)
+                share_img_btn.wait_for(state="visible", timeout=5000)
+
+                # Both inline 12/12 scorecard CTAs must sit visibly above the 844px mobile fold.
+                for selector, loc in (
+                    ("#fa-modal-share-scorecard-btn", share_text_btn),
+                    ("#fa-modal-share-scorecard-image-btn", share_img_btn),
+                ):
+                    box = loc.bounding_box()
+                    self.assertIsNotNone(box, f"{daily_route}: {selector} must have a bounding box")
+                    self.assertGreaterEqual(
+                        box["y"], 0, f"{daily_route}: {selector} clipped above viewport"
+                    )
+                    self.assertLessEqual(
+                        box["y"] + box["height"],
+                        MOBILE_VIEWPORT["height"],
+                        f"{daily_route}: {selector} bottom ({box['y'] + box['height']:.1f}) exceeds mobile fold {MOBILE_VIEWPORT['height']}",
+                    )
+
+                self._assert_no_horizontal_overflow(page, f"12/12 daily sweep modal ({lang})")
+
+                # Verify the lazy daily-scorecard-share chunk loads with HTTP 200 and builds 12/12 copy.
+                with page.expect_response(
+                    lambda resp: (
+                        "/games/chunks/daily-scorecard-share-" in resp.url
+                        and resp.url.endswith(".js")
+                    ),
+                    timeout=10000,
+                ) as dsc_resp_info:
+                    scorecard_text = page.evaluate(
+                        "(lang) => window.FootyUI.buildDailyScorecardText({ lang })",
+                        lang,
+                    )
+                self.assertEqual(
+                    dsc_resp_info.value.status,
+                    200,
+                    f"{daily_route}: daily-scorecard-share chunk must return HTTP 200",
+                )
+                self.assertIn(expected_ratio, scorecard_text)
+
+                # Clicking #fa-modal-share-scorecard-image-btn loads footy-scorecard-image.min.js cleanly
+                # and downloads a valid 1080x1080 PNG.
+                with page.expect_response(
+                    lambda resp: "/games/footy-scorecard-image.min.js" in resp.url,
+                    timeout=10000,
+                ) as img_mod_resp_info:
+                    trigger_and_verify_scorecard_png_download(
+                        page,
+                        "#fa-modal-share-scorecard-image-btn",
+                        expect_chunk_load=False,
+                        context=f"12/12 daily sweep PNG ({lang})",
+                    )
+                self.assertEqual(
+                    img_mod_resp_info.value.status,
+                    200,
+                    f"{daily_route}: footy-scorecard-image.min.js must return HTTP 200",
+                )
+
+                self._assert_no_horizontal_overflow(page, f"12/12 daily sweep after PNG ({lang})")
+                self.assert_no_page_errors(guard, f"12/12 daily sweep mobile ({lang})")
+
+            with self.subTest(kind="archive_suppression", lang=lang, route=archive_route):
+                page, guard = self._open_game_page(archive_route, viewport=MOBILE_VIEWPORT)
+                seeded = self._seed_all_daily_games_completed(page)
+                self.assertEqual(seeded["allCompleted"], 1)
+
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId || 'played_with',
+                            puzzleNum: meta.puzzleNum || 9,
+                            isBackInTime: true,
+                            won: true,
+                            outcome: 'win',
+                            score: 5,
+                            maxScore: 5,
+                            lives: 4,
+                            initialLives: 5,
+                            streak: 3,
+                            skipConfetti: true,
+                        });
+                    }"""
+                )
+
+                page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-modal-all-done-cta").wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    page.locator("#fa-modal-share-scorecard-btn").count(),
+                    0,
+                    f"{archive_route}: archive modal must suppress #fa-modal-share-scorecard-btn",
+                )
+                self.assertEqual(
+                    page.locator("#fa-modal-share-scorecard-image-btn").count(),
+                    0,
+                    f"{archive_route}: archive modal must suppress #fa-modal-share-scorecard-image-btn",
+                )
+                self._assert_no_horizontal_overflow(page, f"archive 12/12 suppression ({lang})")
+                self.assert_no_page_errors(guard, f"archive 12/12 suppression ({lang})")
+
+    def test_modal_action_zone_order_and_unified_milestone_banner_mobile_en_es(self):
+        """#fa-modal-action-zone sits strictly above #modal-arcade-streak-row and #modal-rarity-row, with unified milestone banner and zero legacy nodes."""
+        cases = (
+            ("en", "/games/passport_fc.html"),
+            ("es", "/es/games/passport_fc.html"),
+        )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard, _ = self._open_game_page_with_benchmark_mock(
+                    route,
+                    lambda gid, pnum: {
+                        "status": "success",
+                        "ready": False,
+                        "gameId": gid,
+                        "puzzleNum": pnum,
+                        "sampleCount": 5,
+                        "minSample": 20,
+                    },
+                    viewport=MOBILE_VIEWPORT,
+                )
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal && window.FootyEngineKit)"
+                )
+
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const kit = window.FootyEngineKit;
+                        const summary = kit.computeRaritySummary(
+                            [
+                                { label: 'Step 1', name: 'Carlos Soler', weight: 35, solved: true },
+                                { label: 'Step 2', name: 'Rodrigo', weight: 50, solved: true },
+                            ],
+                            2
+                        );
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId || 'passport_fc',
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 2,
+                            maxScore: 2,
+                            totalSlots: 2,
+                            lives: 5,
+                            initialLives: 5,
+                            streak: 7,
+                            arcadeStreak: 7,
+                            arcadeStreakMilestone: 7,
+                            skipConfetti: true,
+                            ...summary,
+                        });
+                    }"""
+                )
+
+                action_zone = page.locator("#fa-modal-action-zone")
+                arcade_row = page.locator("#modal-arcade-streak-row")
+                rarity_row = page.locator("#modal-rarity-row")
+                milestone_banner = page.locator(
+                    '#fa-modal-action-zone #fa-modal-milestone-banner[data-milestone-tier="7"]'
+                )
+
+                action_zone.wait_for(state="visible", timeout=5000)
+                arcade_row.wait_for(state="visible", timeout=5000)
+                rarity_row.wait_for(state="visible", timeout=5000)
+                milestone_banner.wait_for(state="visible", timeout=5000)
+
+                action_box = action_zone.bounding_box()
+                arcade_box = arcade_row.bounding_box()
+                rarity_box = rarity_row.bounding_box()
+                self.assertIsNotNone(action_box)
+                self.assertIsNotNone(arcade_box)
+                self.assertIsNotNone(rarity_box)
+
+                self.assertLessEqual(
+                    action_box["y"] + action_box["height"],
+                    arcade_box["y"] + 1,
+                    f"{route}: #fa-modal-action-zone must sit strictly above #modal-arcade-streak-row "
+                    f"(action bottom={action_box['y'] + action_box['height']:.1f}, arcade top={arcade_box['y']:.1f})",
+                )
+                self.assertLessEqual(
+                    action_box["y"] + action_box["height"],
+                    rarity_box["y"] + 1,
+                    f"{route}: #fa-modal-action-zone must sit strictly above #modal-rarity-row "
+                    f"(action bottom={action_box['y'] + action_box['height']:.1f}, rarity top={rarity_box['y']:.1f})",
+                )
+                self.assertLessEqual(
+                    arcade_box["y"] + arcade_box["height"],
+                    rarity_box["y"] + 1,
+                    f"{route}: #modal-arcade-streak-row must sit above #modal-rarity-row",
+                )
+
+                self.assertEqual(
+                    milestone_banner.count(),
+                    1,
+                    f"{route}: expected unified #fa-modal-milestone-banner[data-milestone-tier='7'] inside #fa-modal-action-zone",
+                )
+                self.assertEqual(
+                    page.locator("#modal-streak-milestone").count(),
+                    0,
+                    f"{route}: legacy #modal-streak-milestone nodes must not exist in DOM",
+                )
+
+                self._assert_no_horizontal_overflow(page, f"modal action-zone hierarchy ({lang})")
+                self.assert_no_page_errors(guard, f"modal action-zone hierarchy ({lang})")
+
+    def test_open_png_preview_live_rarity_refresh_and_light_theme_tokens_mobile_en_es(self):
+        """Deferred slotPicks hydration refreshes an open #fa-png-preview-sheet via pngPreviewSeq and renders light-theme WCAG tokens at 1080x1080."""
+        cases = (
+            ("en", "/games/passport_fc.html"),
+            ("es", "/es/games/passport_fc.html"),
+        )
+        deferred_fetch_and_light_theme_script = """
+        localStorage.setItem(
+          'footy_v2_display_prefs',
+          JSON.stringify({ theme: 'light', contrast: 'default', sound: 'on' })
+        );
+        (() => {
+          const origFetch = window.fetch.bind(window);
+          let releaseFn = null;
+          const gate = new Promise((resolve) => {
+            releaseFn = resolve;
+          });
+          window.__benchmarkFetchPending = false;
+          window.__releaseBenchmarkFetch = () => {
+            if (releaseFn) {
+              const fn = releaseFn;
+              releaseFn = null;
+              fn();
+            }
+          };
+          window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : input?.url || '';
+            if (url.includes('action=get_daily_benchmarks')) {
+              window.__benchmarkFetchPending = true;
+              return gate.then(() => origFetch(input, init));
+            }
+            return origFetch(input, init);
+          };
+        })();
+        """
+        expected_light_tokens = {
+            "pillTextWin": "#06120c",
+            "pillTextPartial": "#06120c",
+            "pillTextLoss": "#06120c",
+            "statusWinText": "#047857",
+            "statusPartialText": "#854d0e",
+            "statusLossText": "#b91c1c",
+            "rarityBg": "rgba(99, 102, 241, 0.12)",
+            "rarityBorder": "#6366f1",
+            "rarityText": "#4338ca",
+            "streakBg": "rgba(245, 158, 11, 0.15)",
+            "streakText": "#b45309",
+        }
+
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+                    route,
+                    lambda gid, pnum: {
+                        "status": "success",
+                        "ready": True,
+                        "gameId": gid,
+                        "puzzleNum": pnum,
+                        "sampleCount": 184,
+                        "winRate": 72,
+                        "avgScore": 3.2,
+                        "maxScore": 4,
+                        "scoreHistogram": {"4": 80, "3": 60, "2": 30, "1": 10, "0": 4},
+                        "slotPicks": {
+                            "0": {
+                                "total": 184,
+                                "top": {"name": "David Silva", "pct": 68},
+                                "rates": {"Carlos Soler": 7, "David Silva": 68},
+                            },
+                            "1": {
+                                "total": 184,
+                                "top": {"name": "Ferran Torres", "pct": 52},
+                                "rates": {"Rodrigo": 24, "Ferran Torres": 52},
+                            },
+                        },
+                    },
+                    viewport=MOBILE_VIEWPORT,
+                    init_script=deferred_fetch_and_light_theme_script,
+                )
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal && window.FootyEngineKit)"
+                )
+
+                # Confirm light-theme mode is active on the document root.
+                self.assertEqual(
+                    page.evaluate("() => document.documentElement.getAttribute('data-theme')"),
+                    "light",
+                    f"{route}: expected data-theme='light'",
+                )
+
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const kit = window.FootyEngineKit;
+                        const summary = kit.computeRaritySummary(
+                            [
+                                { label: 'Step 1', name: 'Carlos Soler', weight: 35, solved: true },
+                                { label: 'Step 2', name: 'Rodrigo', weight: 50, solved: true },
+                            ],
+                            2
+                        );
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId || 'passport_fc',
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 2,
+                            maxScore: 2,
+                            totalSlots: 2,
+                            lives: 5,
+                            initialLives: 5,
+                            streak: 2,
+                            skipConfetti: true,
+                            ...summary,
+                        });
+                    }"""
+                )
+
+                page.wait_for_function(
+                    "() => window.__benchmarkFetchPending === true", timeout=5000
+                )
+                self.assertEqual(
+                    len(requests_log),
+                    0,
+                    f"{route}: benchmark response should still be held before opening PNG preview",
+                )
+
+                # Open #fa-png-preview-sheet while benchmark response is still held.
+                with page.expect_response(
+                    lambda resp: (
+                        "/games/chunks/scorecard-image-" in resp.url and resp.url.endswith(".js")
+                    ),
+                    timeout=10000,
+                ) as chunk_resp_info:
+                    page.locator("#modal-image-btn").click()
+                self.assertEqual(chunk_resp_info.value.status, 200)
+
+                preview_img = page.locator("#fa-png-preview-sheet .fa-png-preview-img")
+                preview_img.wait_for(state="visible", timeout=5000)
+                initial_src = preview_img.get_attribute("src") or ""
+                self.assertTrue(
+                    initial_src.startswith("data:image/png;base64,"),
+                    f"{route}: expected initial PNG data URL, got {initial_src[:40]!r}",
+                )
+                assert_valid_png_bytes(
+                    base64.b64decode(initial_src.split(",", 1)[1]),
+                    expected_width=1080,
+                    expected_height=1080,
+                    context=f"initial light-theme PNG preview ({lang})",
+                )
+
+                # Release the held benchmark fetch with live slotPicks and verify pngPreviewSeq refreshes the open preview.
+                page.evaluate("() => window.__releaseBenchmarkFetch()")
+                page.locator('#modal-rarity-row[data-rarity-source="live"]').wait_for(
+                    state="visible", timeout=5000
+                )
+                page.wait_for_function(
+                    """(prevSrc) => {
+                        const img = document.querySelector('#fa-png-preview-sheet .fa-png-preview-img');
+                        const src = img?.getAttribute('src') || '';
+                        return src.startsWith('data:image/png;base64,') && src !== prevSrc;
+                    }""",
+                    arg=initial_src,
+                    timeout=5000,
+                )
+
+                refreshed_src = preview_img.get_attribute("src") or ""
+                self.assertNotEqual(
+                    refreshed_src,
+                    initial_src,
+                    f"{route}: open #fa-png-preview-sheet must refresh its PNG data URL after live rarity arrives",
+                )
+                assert_valid_png_bytes(
+                    base64.b64decode(refreshed_src.split(",", 1)[1]),
+                    expected_width=1080,
+                    expected_height=1080,
+                    context=f"refreshed live-rarity PNG preview ({lang})",
+                )
+                self.assertEqual(len(requests_log), 1)
+
+                # Verify light-theme WCAG contrast palette tokens from scorecard-image.js and light canvas pixels.
+                light_check = page.evaluate(
+                    """async (dataUrl) => {
+                        const mod = await import('/games/footy-scorecard-image.min.js');
+                        const palette = mod.getScorecardPalette({ theme: 'light', contrast: 'default' });
+                        const img = new Image();
+                        await new Promise((resolve, reject) => {
+                            img.onload = resolve;
+                            img.onerror = reject;
+                            img.src = dataUrl;
+                        });
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.naturalWidth;
+                        canvas.height = img.naturalHeight;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        const bgPixel = Array.from(ctx.getImageData(12, 12, 1, 1).data.slice(0, 3));
+                        const cardPixel = Array.from(ctx.getImageData(80, 80, 1, 1).data.slice(0, 3));
+                        return { palette, bgPixel, cardPixel };
+                    }""",
+                    refreshed_src,
+                )
+                for token_name, expected_val in expected_light_tokens.items():
+                    self.assertEqual(
+                        light_check["palette"].get(token_name),
+                        expected_val,
+                        f"{route}: light-theme palette token {token_name} mismatch",
+                    )
+                # Top-left canvas background (#f8fafc -> ~248,250,252) and card surface (#ffffff -> 255,255,255)
+                # must be light-mode values (RGB > 220), never dark slate (#0f172a / #1e293b).
+                for channel in light_check["bgPixel"]:
+                    self.assertGreater(
+                        channel,
+                        220,
+                        f"{route}: expected light-theme background pixel near #f8fafc, got {light_check['bgPixel']}",
+                    )
+                for channel in light_check["cardPixel"]:
+                    self.assertGreater(
+                        channel,
+                        235,
+                        f"{route}: expected light-theme card surface pixel near #ffffff, got {light_check['cardPixel']}",
+                    )
+
+                self._assert_no_horizontal_overflow(
+                    page, f"live-rarity light-theme PNG preview ({lang})"
+                )
+                self.assert_no_page_errors(guard, f"live-rarity light-theme PNG preview ({lang})")
 
     def test_gameplay_deferred_css_tokens_across_themes(self):
         """footy-gameplay-deferred.min.css transitions from media='print' to 'all' and resolves dropdown & rarity tokens across all 4 theme/contrast modes."""

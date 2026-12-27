@@ -2578,8 +2578,8 @@ def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False):
                 return f"{pack_total} TORNEO" if pack_total == 1 else f"{pack_total} TORNEOS"
             return f"{pack_total} TOURNAMENT" if pack_total == 1 else f"{pack_total} TOURNAMENTS"
         if is_es:
-            return f"{pack_total} TEMPORADA" if pack_total == 1 else f"{pack_total} TEMPORADAS"
-        return f"{pack_total} SEASON" if pack_total == 1 else f"{pack_total} SEASONS"
+            return f"{pack_total} TABLA" if pack_total == 1 else f"{pack_total} TABLAS"
+        return f"{pack_total} LEADERBOARD" if pack_total == 1 else f"{pack_total} LEADERBOARDS"
     if game_id == "top_transfers":
         if is_intl:
             if is_es:
@@ -2634,7 +2634,7 @@ def _build_league_challenge_desc(
             return desc
     else:
         dom_descs_es = {
-            "top_scorers": f"Adivina el top 10 de goleadores de {league_name} en {pack_total} temporadas verificadas.",
+            "top_scorers": f"Adivina el top 10 de {league_name} en {pack_total} tablas de temporadas y clubes.",
             "top_transfers": f"Nombra los fichajes récord de los clubes de {league_name} con datos de Transfermarkt.",
             "linem_up": f"Reconstruye el once inicial en {pack_total} {'partido histórico' if pack_total == 1 else 'partidos históricos'} de {league_name}.",
             "transfer_destination": f"Recorre paso a paso la trayectoria de estrellas de {league_name} club por club.",
@@ -2648,7 +2648,7 @@ def _build_league_challenge_desc(
             "anyone_but": f"Completa 3 tablas de trivia de {league_name} evitando a la estrella excluida.",
         }
         dom_descs_en = {
-            "top_scorers": f"Guess the top 10 {league_name} {award_name} leaders across {pack_total} verified seasons.",
+            "top_scorers": f"Guess the top 10 {league_name} scorers across {pack_total} season and club tables.",
             "top_transfers": f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees.",
             "linem_up": f"Identify the starting XI from {pack_total} iconic {league_name} {'match' if pack_total == 1 else 'matches'}.",
             "transfer_destination": f"Trace a {league_name} star's career path from club to club in reverse order.",

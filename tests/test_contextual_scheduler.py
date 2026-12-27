@@ -3385,6 +3385,299 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertIn("#UEL", ctx.get("hashtags", []))
         self.assertEqual(ctx.get("hook_es"), "⭐ ¡NOCHE DE EUROPA LEAGUE!")
 
+    def test_select_first_valid_prefers_unplayed_and_preserves_tier_priority(self):
+        """select_first_valid picks unplayed matchday puzzles before expired repeats and honors tier order."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Find a club with >= 2 club_connect puzzles
+        target_club_canon, cc_pnums = next(
+            (c, sorted(pnums))
+            for c, pnums in sorted(meta["transfer_club_puzzles"].items())
+            if len(pnums) >= 2
+        )
+        played_low, unplayed_high = cc_pnums[0], cc_pnums[1]
+        raw_club = (
+            next(
+                raw
+                for raw in (
+                    "Real Madrid",
+                    "Barcelona",
+                    "Arsenal",
+                    "Chelsea",
+                    "Liverpool",
+                    "Bayern Munich",
+                )
+                if canonicalize_club_name(raw) == target_club_canon
+            )
+            if any(
+                canonicalize_club_name(raw) == target_club_canon
+                for raw in (
+                    "Real Madrid",
+                    "Barcelona",
+                    "Arsenal",
+                    "Chelsea",
+                    "Liverpool",
+                    "Bayern Munich",
+                )
+            )
+            else target_club_canon.title()
+        )
+
+        # Seed a 110-day historical ledger where played_low was used on day 0 (>100 days ago, freeze expired)
+        # and unplayed_high has never been used.
+        start = date(2026, 7, 27)
+        freeze_date = start + timedelta(days=109)
+        matchday_date = start + timedelta(days=110)
+        hist = {}
+        active_ids = [g["id"] for g in self.active_games]
+        cycle_map = {g["id"]: g["cycle_days"] for g in self.active_games}
+        for i in range(110):
+            d_str = (start + timedelta(days=i)).isoformat()
+            puzzles = {gid: ((i % cycle_map[gid]) + 1) for gid in active_ids}
+            # Ensure played_low is used only on day 0 and unplayed_high is never used in Phase 1
+            if i == 0:
+                puzzles["club_connect"] = played_low
+            else:
+                # Pick a non-conflicting puzzle distinct from played_low and unplayed_high
+                cand = ((i + 50) % cycle_map["club_connect"]) + 1
+                while cand in (played_low, unplayed_high):
+                    cand = (cand % cycle_map["club_connect"]) + 1
+                puzzles["club_connect"] = cand
+            hist[d_str] = {"puzzles": puzzles, "matchday_context": None}
+
+        matchday_fixture = {
+            matchday_date.isoformat(): [
+                {
+                    "date": matchday_date.isoformat(),
+                    "clash_name": f"{raw_club} Special",
+                    "competition": "Premier League",
+                    "home_club": raw_club,
+                    "away_club": "NoSuchAwayClubFC",
+                    "hook": "Matchday Test",
+                    "hashtags": ["#Test"],
+                }
+            ]
+        }
+
+        patched_meta = dict(meta)
+        patched_meta["transfer_club_puzzles"] = dict(meta["transfer_club_puzzles"])
+        patched_meta["transfer_club_puzzles"][target_club_canon] = [played_low, unplayed_high]
+
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value=matchday_fixture),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+        ):
+            out = build_schedule_ledger(
+                start_date=start,
+                total_days=111,
+                freeze_before=freeze_date,
+                existing_ledger=hist,
+            )
+
+        self.assertEqual(
+            out[matchday_date.isoformat()]["puzzles"]["club_connect"],
+            unplayed_high,
+            "select_first_valid must pick unplayed higher-ID matchday puzzle ahead of expired-freeze repeat",
+        )
+
+        # Tier priority: in transfer_destination, a played (expired-freeze) non-bridge candidate
+        # must still beat an unplayed bridge candidate that bridges an upcoming derby pair.
+        td_club = "arsenal"
+        td_opp_a, td_opp_b = "chelsea", "liverpool"
+        non_bridge_played = 1
+        bridge_unplayed = 2
+        patched_td_meta = dict(meta)
+        patched_td_meta["destination_club_puzzles"] = {
+            td_club: [non_bridge_played, bridge_unplayed]
+        }
+        patched_td_meta["destination_pair_puzzles"] = {}
+        patched_td_meta["puzzle_to_destination_clubs"] = {
+            non_bridge_played: frozenset({td_club}),
+            bridge_unplayed: frozenset({td_club, td_opp_a, td_opp_b}),
+        }
+        for i in range(110):
+            d_str = (start + timedelta(days=i)).isoformat()
+            if i == 0:
+                hist[d_str]["puzzles"]["transfer_destination"] = non_bridge_played
+            else:
+                cand = ((i + 50) % cycle_map["transfer_destination"]) + 1
+                while cand in (non_bridge_played, bridge_unplayed):
+                    cand = (cand % cycle_map["transfer_destination"]) + 1
+                hist[d_str]["puzzles"]["transfer_destination"] = cand
+
+        upcoming_date = matchday_date + timedelta(days=5)
+        tiered_fixtures = {
+            matchday_date.isoformat(): [
+                {
+                    "date": matchday_date.isoformat(),
+                    "clash_name": "Arsenal Test",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "NoSuchAwayClubFC",
+                    "hook": "Tier Test",
+                    "hashtags": ["#Test"],
+                }
+            ],
+            upcoming_date.isoformat(): [
+                {
+                    "date": upcoming_date.isoformat(),
+                    "clash_name": "Chelsea vs Liverpool",
+                    "competition": "Premier League",
+                    "home_club": "Chelsea",
+                    "away_club": "Liverpool",
+                    "hook": "Upcoming Pair",
+                    "hashtags": ["#Test"],
+                }
+            ],
+        }
+
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value=tiered_fixtures),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_td_meta),
+        ):
+            out_tier = build_schedule_ledger(
+                start_date=start,
+                total_days=111,
+                freeze_before=freeze_date,
+                existing_ledger=hist,
+            )
+
+        self.assertEqual(
+            out_tier[matchday_date.isoformat()]["puzzles"]["transfer_destination"],
+            non_bridge_played,
+            "Tier priority must keep non-bridge candidates ahead of unplayed bridge candidates",
+        )
+
+    def test_select_from_rotation_prefers_unplayed_over_expired_repeats(self):
+        """select_from_rotation chooses unplayed puzzles over expired-freeze cursor repeats while keeping top_transfers parity."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        start = date(2026, 7, 27)
+        freeze_date = start + timedelta(days=109)
+        next_day = start + timedelta(days=110)
+        active_ids = [g["id"] for g in self.active_games]
+        cycle_map = {g["id"]: g["cycle_days"] for g in self.active_games}
+
+        # Seed 110 historical days using puzzles 1..110 (so puzzle #1 on day 0 has expired its 100-day freeze).
+        # Set day 109's played_with to 365 so rotation_cursor wraps to 1 (which was already played on day 0).
+        # Set day 109's top_transfers to 360 (even) so rotation_cursor wraps to 1 (odd -> preferred_parity=1).
+        hist = {}
+        for i in range(110):
+            d_str = (start + timedelta(days=i)).isoformat()
+            puzzles = {gid: ((i % cycle_map[gid]) + 1) for gid in active_ids}
+            if i == 109:
+                puzzles["played_with"] = cycle_map["played_with"]
+                puzzles["top_transfers"] = cycle_map["top_transfers"]
+            hist[d_str] = {"puzzles": puzzles, "matchday_context": None}
+
+        played_pw_set = {hist[d]["puzzles"]["played_with"] for d in hist}
+        played_tt_set = {hist[d]["puzzles"]["top_transfers"] for d in hist}
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value={}):
+            out = build_schedule_ledger(
+                start_date=start,
+                total_days=111,
+                freeze_before=freeze_date,
+                existing_ledger=hist,
+            )
+
+        chosen_pw = out[next_day.isoformat()]["puzzles"]["played_with"]
+        self.assertNotIn(
+            chosen_pw,
+            played_pw_set,
+            f"select_from_rotation recycled expired played_with puzzle #{chosen_pw} instead of an unplayed puzzle",
+        )
+
+        chosen_tt = out[next_day.isoformat()]["puzzles"]["top_transfers"]
+        self.assertNotIn(
+            chosen_tt,
+            played_tt_set,
+            f"select_from_rotation recycled expired top_transfers puzzle #{chosen_tt} instead of an unplayed puzzle",
+        )
+        self.assertEqual(
+            chosen_tt % 2,
+            1,
+            f"top_transfers rotation must preserve odd preferred_parity (got #{chosen_tt})",
+        )
+
+    def test_audit_schedule_freeze_rejects_pool_starvation_and_repeat_skew(self):
+        """audit_schedule_freeze fails on synthetic ledgers with high pool starvation or excessive repeat skew."""
+        from scripts.contextual_puzzle_scheduler import audit_pool_coverage_and_repeat_skew
+
+        fresh_ledger = build_schedule_ledger(
+            total_days=365, freeze_before="2026-07-26", existing_ledger={}
+        )
+        dates = sorted(fresh_ledger.keys())
+
+        # 1. Pool starvation: cycle only 120 distinct puzzles across 365 days in played_with
+        #    (satisfies 100-day freeze, but covers only 120/365 = 32.9% of the pool).
+        starved = json.loads(json.dumps(fresh_ledger))
+        for i, d_str in enumerate(dates):
+            starved[d_str]["puzzles"]["played_with"] = (i % 120) + 1
+
+        starved_issues = audit_pool_coverage_and_repeat_skew(starved)
+        self.assertTrue(
+            any("Pool Coverage Violation in played_with" in iss for iss in starved_issues),
+            f"Expected Pool Coverage Violation in played_with, got: {starved_issues}",
+        )
+        ok_starved, viols_starved = audit_schedule_freeze(starved, entity_freeze_after="2026-07-26")
+        self.assertFalse(ok_starved, "audit_schedule_freeze must reject starved schedules")
+        self.assertTrue(
+            any("Pool Coverage Violation in played_with" in v for v in viols_starved),
+            f"Expected Pool Coverage Violation from audit_schedule_freeze, got: {viols_starved}",
+        )
+
+        # 2. Repeat skew: place the same puzzle 4 times within 360 days spaced 105 days apart
+        #    (satisfies 100-day freeze, violates MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE=3).
+        skewed = json.loads(json.dumps(fresh_ledger))
+        target_p = skewed[dates[0]]["puzzles"]["played_with"]
+        for repeat_day in (105, 210, 315):
+            skewed[dates[repeat_day]]["puzzles"]["played_with"] = target_p
+
+        skewed_issues = audit_pool_coverage_and_repeat_skew(skewed)
+        self.assertTrue(
+            any("Repeat-Skew Violation in played_with" in iss for iss in skewed_issues),
+            f"Expected Repeat-Skew Violation in played_with, got: {skewed_issues}",
+        )
+        ok_skewed, viols_skewed = audit_schedule_freeze(skewed, entity_freeze_after="2026-07-26")
+        self.assertFalse(ok_skewed, "audit_schedule_freeze must reject repeat-skewed schedules")
+        self.assertTrue(
+            any("Repeat-Skew Violation in played_with" in v for v in viols_skewed),
+            f"Expected Repeat-Skew Violation from audit_schedule_freeze, got: {viols_skewed}",
+        )
+
+    def test_committed_ledger_pool_coverage_and_repeat_targets(self):
+        """Verifies committed ledger keeps total unused rate under 2% and covers >=90% per mode."""
+        from scripts.contextual_puzzle_scheduler import audit_pool_coverage_and_repeat_skew
+
+        self.assertEqual(
+            audit_pool_coverage_and_repeat_skew(self.ledger),
+            [],
+            "Committed ledger must have 0 pool coverage or repeat-skew violations",
+        )
+        total_pool = 0
+        total_unused = 0
+        for g in self.active_games:
+            gid = g["id"]
+            cyc = g["cycle_days"]
+            total_pool += cyc
+            used = {entry["puzzles"][gid] for entry in self.ledger.values()}
+            unused = cyc - len(used)
+            total_unused += unused
+            self.assertGreaterEqual(
+                len(used) / cyc,
+                0.90,
+                f"Mode '{gid}' covered only {len(used)}/{cyc} ({len(used) / cyc:.1%}) of its curated pool",
+            )
+        self.assertLess(
+            total_unused / total_pool,
+            0.02,
+            f"Overall unscheduled puzzle rate {total_unused}/{total_pool} ({total_unused / total_pool:.2%}) must be under 2%",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
