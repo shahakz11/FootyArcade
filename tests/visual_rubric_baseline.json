@@ -12,15 +12,12 @@
   "above_the_fold": {
     "fold_height_px": 844,
     "lobby_max_grid_top_px": 500,
-    "max_below_fold_routes": 2,
-    "allowed_below_fold_routes": {
-      "/leagues/europa-league/": 958.1,
-      "/es/ligas/europa-league/": 918.1
-    }
+    "max_below_fold_routes": 0,
+    "allowed_below_fold_routes": {}
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 57,
+    "max_total_undersized": 20,
     "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -49,32 +46,32 @@
       "/es/games/this_and_that.html": 0,
       "/es/games/anyone_but.html": 0,
       "/es/games/more_or_less.html": 0,
-      "/leagues/europa-league/": 3,
-      "/es/ligas/europa-league/": 3,
+      "/leagues/europa-league/": 0,
+      "/es/ligas/europa-league/": 0,
       "/leagues/europa-league/top-transfers/": 0,
       "/es/ligas/europa-league/top-fichajes/": 0,
-      "/answers/": 3,
-      "/es/respuestas/": 3,
-      "/answers/<latest>/": 7,
-      "/es/respuestas/<latest>/": 5,
+      "/answers/": 0,
+      "/es/respuestas/": 0,
+      "/answers/<latest>/": 0,
+      "/es/respuestas/<latest>/": 0,
       "/trivia/": 4,
       "/es/trivia/": 4,
-      "/guides/how-to-play/": 2,
-      "/es/guias/como-jugar/": 2,
-      "/clubs/barcelona/": 4,
-      "/es/clubes/barcelona/": 4,
+      "/guides/how-to-play/": 0,
+      "/es/guias/como-jugar/": 0,
+      "/clubs/barcelona/": 1,
+      "/es/clubes/barcelona/": 1,
       "/privacy.html": 5,
       "/es/privacy.html": 5,
-      "/404.html": 3
+      "/404.html": 0
     }
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 1008,
+    "max_total_undersized": 729,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
-      "/": 45,
-      "/es/": 47,
+      "/": 19,
+      "/es/": 20,
       "/games/top_transfers.html": 7,
       "/games/transfer_destination.html": 7,
       "/games/top_scorers.html": 7,
@@ -99,20 +96,20 @@
       "/es/games/this_and_that.html": 8,
       "/es/games/anyone_but.html": 10,
       "/es/games/more_or_less.html": 10,
-      "/leagues/europa-league/": 6,
-      "/es/ligas/europa-league/": 6,
-      "/leagues/europa-league/top-transfers/": 17,
-      "/es/ligas/europa-league/top-fichajes/": 19,
-      "/answers/": 125,
-      "/es/respuestas/": 125,
-      "/answers/<latest>/": 40,
-      "/es/respuestas/<latest>/": 42,
+      "/leagues/europa-league/": 0,
+      "/es/ligas/europa-league/": 0,
+      "/leagues/europa-league/top-transfers/": 14,
+      "/es/ligas/europa-league/top-fichajes/": 16,
+      "/answers/": 83,
+      "/es/respuestas/": 83,
+      "/answers/<latest>/": 0,
+      "/es/respuestas/<latest>/": 0,
       "/trivia/": 138,
       "/es/trivia/": 138,
-      "/guides/how-to-play/": 17,
-      "/es/guias/como-jugar/": 17,
-      "/clubs/barcelona/": 4,
-      "/es/clubes/barcelona/": 4,
+      "/guides/how-to-play/": 0,
+      "/es/guias/como-jugar/": 0,
+      "/clubs/barcelona/": 0,
+      "/es/clubes/barcelona/": 0,
       "/privacy.html": 9,
       "/es/privacy.html": 9,
       "/404.html": 0
@@ -197,12 +194,6 @@
   "cls": {
     "max_cls": 0.1,
     "per_route_max_cls": {
-      "/leagues/europa-league/": {
-        "390x844": 0.1228
-      },
-      "/es/ligas/europa-league/": {
-        "390x844": 0.1342
-      },
       "/leagues/europa-league/top-transfers/": {
         "390x844": 0.689,
         "1280x800": 0.3482

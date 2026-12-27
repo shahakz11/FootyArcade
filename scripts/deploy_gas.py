@@ -31,8 +31,10 @@ try:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
     )
 except ImportError:
@@ -44,8 +46,10 @@ except ImportError:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
     )
 
@@ -53,12 +57,26 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAS_DIR = os.path.join(ROOT_DIR, "gas")
 SRC_JS = os.path.join(ROOT_DIR, "google-apps-script.js")
 DEST_JS = os.path.join(GAS_DIR, "Code.js")
+APPSSCRIPT_JSON = os.path.join(GAS_DIR, "appsscript.json")
 
 EXPECTED_SCRIPT_ID = "1spPqr-OJaBXN_Mf8wUsep5u-acjvt_eUTIe-bptdNZvGsN9e29Xd0cq7"
+EXPECTED_ROOT_DIR = "."
+REQUIRED_OAUTH_SCOPES = (
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp",
+)
 DEPLOYMENT_ID = "AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA"
 WEB_APP_URL = f"https://script.google.com/macros/s/{DEPLOYMENT_ID}/exec"
 
-GAS_WATCHED_PATHS = ("google-apps-script.js", "gas/", "scripts/deploy_gas.py")
+GAS_WATCHED_PATHS = (
+    "google-apps-script.js",
+    "gas/",
+    "gas/.claspignore",
+    "scripts/deploy_gas.py",
+    "scripts/clasp_deploy_utils.py",
+    ".github/actions/deploy-clasp/action.yml",
+)
 DEPLOY_JOB_NAME = "Deploy Google Apps Script Backend"
 USER_AGENT = "PlaymakerDeployDetector/1.0"
 
@@ -110,8 +128,18 @@ def validate_clasp_config(clasp_json_path: str) -> dict:
     return _validate_clasp_config(
         clasp_json_path,
         expected_script_id=EXPECTED_SCRIPT_ID,
+        expected_root_dir=EXPECTED_ROOT_DIR,
         project_label="Playmaker",
         missing_label="gas/.clasp.json",
+    )
+
+
+def validate_appsscript_manifest(appsscript_json_path: str = APPSSCRIPT_JSON) -> dict:
+    """Ensure gas/appsscript.json exists, parses cleanly, and declares required scopes."""
+    return _validate_appsscript_manifest(
+        appsscript_json_path,
+        required_oauth_scopes=REQUIRED_OAUTH_SCOPES,
+        missing_label="gas/appsscript.json",
     )
 
 
@@ -138,7 +166,17 @@ def main(argv=None):
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Exit non-zero when the post-deploy HTTP health check fails",
+        help="Exit non-zero (and roll back) when the post-deploy HTTP health check fails",
+    )
+    parser.add_argument(
+        "--allow-version-limit-override",
+        action="store_true",
+        help="Allow deploying even when the Apps Script project reaches the version block threshold",
+    )
+    parser.add_argument(
+        "--prune-stale-deployments",
+        action="store_true",
+        help="Undeploy stale non-HEAD, non-pinned deployments before pushing",
     )
     parser.add_argument(
         "--detect-changes",
@@ -158,42 +196,59 @@ def main(argv=None):
 
     os.makedirs(GAS_DIR, exist_ok=True)
 
-    # Sync google-apps-script.js to gas/Code.js
-    print(f"📋 Syncing {os.path.basename(SRC_JS)} -> gas/Code.js...")
-    shutil.copy2(SRC_JS, DEST_JS)
-
     clasp_json = os.path.join(GAS_DIR, ".clasp.json")
-    try:
-        validate_clasp_config(clasp_json)
-    except Exception as exc:
-        print(f"❌ Error: {exc}")
-        sys.exit(1)
-
     appsscript_json = os.path.join(GAS_DIR, "appsscript.json")
-    if not os.path.exists(appsscript_json):
-        print("❌ Error: gas/appsscript.json missing!")
-        sys.exit(1)
 
-    if args.dry_run:
-        print(
-            "✅ [Dry Run] gas/Code.js synchronized, clasp configs verified. Skipping remote push/deploy."
+    try:
+        try:
+            validate_clasp_config(clasp_json)
+            validate_appsscript_manifest(appsscript_json)
+        except Exception as exc:
+            print(f"❌ Error: {exc}")
+            sys.exit(1)
+
+        # Sync google-apps-script.js to gas/Code.js
+        print(f"📋 Syncing {os.path.basename(SRC_JS)} -> gas/Code.js...")
+        shutil.copy2(SRC_JS, DEST_JS)
+
+        if args.dry_run:
+            print(
+                "✅ [Dry Run] gas/Code.js synchronized, clasp configs verified. Skipping remote push/deploy."
+            )
+            sys.exit(0)
+
+        # 1. Inspect, 2. Clasp Push, & 3. Clasp Deploy to fixed deployment ID
+        deploy_meta = run_clasp_push_and_deploy(
+            cwd=GAS_DIR,
+            deployment_id=DEPLOYMENT_ID,
+            description=args.description,
+            allow_version_limit_override=args.allow_version_limit_override,
+            prune_stale=args.prune_stale_deployments,
         )
-        sys.exit(0)
+    finally:
+        if os.path.exists(DEST_JS):
+            os.remove(DEST_JS)
 
-    # 1. Clasp Push & 2. Clasp Deploy to fixed deployment ID
-    run_clasp_push_and_deploy(
-        cwd=GAS_DIR,
-        deployment_id=DEPLOYMENT_ID,
-        description=args.description,
-    )
-
-    # 3. Health check
+    # 4. Health check
     print(f"🔍 Verifying live Web App health at {WEB_APP_URL}...")
     healthy, msg = verify_web_app_health(WEB_APP_URL)
     if healthy:
         print(f"✅ {msg}")
     elif args.strict:
         print(f"❌ Strict health check failed: {msg}")
+        prior_version = deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
+        if prior_version is not None:
+            rollback_clasp_deployment(
+                cwd=GAS_DIR,
+                deployment_id=DEPLOYMENT_ID,
+                prior_version=prior_version,
+                reason="backend strict health check failed",
+                deploy_label="Playmaker deployment",
+            )
+        else:
+            print(
+                "⚠️ Skipping automatic rollback: no prior version was recorded for this deployment."
+            )
         sys.exit(1)
     else:
         print(f"⚠️ {msg} (non-fatal; pass --strict to fail on health check errors)")

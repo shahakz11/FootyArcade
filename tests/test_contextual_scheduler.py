@@ -2114,9 +2114,11 @@ class TestContextualScheduler(unittest.TestCase):
             ]
         }
 
+        static_windows = {b: c["min_days"] for b, c in cps.ENTITY_FREEZE_CONFIG.items()}
         with (
             mock.patch.object(cps, "load_fixtures_map", return_value=fixtures),
             mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+            mock.patch.object(cps, "resolve_effective_freeze_windows", return_value=static_windows),
         ):
             out = build_schedule_ledger(
                 start_date="2026-07-27",
@@ -2290,11 +2292,11 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(all(b == "this_and_that_statement" for b, _, _ in tat_entities))
         self.assertEqual(cps._entity_for_puzzle("this_and_that", 1, meta), tat_entities[0])
 
-        # Verify all 13 buckets are configured and linem_up_club uses club_secondary
-        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 13)
+        # Verify all 16 buckets are configured and linem_up_club uses club_secondary
+        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 16)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
-        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 40)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 27)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["anyone_but_table_label"]["min_days"], 14)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["this_and_that_statement"]["min_days"], 7)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["more_or_less_player"]["min_days"], 7)
@@ -2384,7 +2386,7 @@ class TestContextualScheduler(unittest.TestCase):
         target_windows = {
             "anyone_but_table_label": 14,
             "linem_up_club": 3,
-            "linem_up": 40,
+            "linem_up": 27,
             "this_and_that_statement": 7,
         }
         last_seen = {b: {} for b in target_windows}
@@ -3790,6 +3792,240 @@ class TestContextualScheduler(unittest.TestCase):
             self.assertEqual(ctx.get("competition"), expected_comp)
             self.assertTrue(ctx.get("hook"))
             self.assertTrue(ctx.get("hook_es"))
+
+    def test_player_chain_and_teammates_freeze_buckets_and_csv_guards(self):
+        """Verifies player_chain/teammates freeze buckets, CSV constraint prefix fix, and national-team routing."""
+        import csv
+        from scripts import contextual_puzzle_scheduler as cps
+        from scripts.nationality_utils import is_known_nationality
+
+        meta = load_puzzle_metadata()
+
+        # 1. Config & entity extraction
+        for bucket, expected_min in (
+            ("player_chain", cps.FREEZE_DAYS),
+            ("player_chain_constraint", 3),
+            ("teammates", cps.FREEZE_DAYS),
+        ):
+            self.assertIn(bucket, cps.ENTITY_FREEZE_CONFIG)
+            self.assertEqual(cps.ENTITY_FREEZE_CONFIG[bucket]["min_days"], expected_min)
+            self.assertEqual(
+                cps.ENTITY_FREEZE_CONFIG[bucket].get("enforce_after"),
+                cps.EXTENDED_FREEZE_CUTOFF,
+            )
+
+        pc_entities = cps._entities_for_puzzle("player_chain", 1, meta)
+        self.assertGreaterEqual(len(pc_entities), 2)
+        self.assertEqual(pc_entities[0][0], "player_chain")
+        self.assertTrue(all(b == "player_chain_constraint" for b, _, _ in pc_entities[1:]))
+        self.assertEqual(cps._entity_for_puzzle("player_chain", 1, meta), pc_entities[0])
+
+        tm_entities = cps._entities_for_puzzle("teammates", 1, meta)
+        self.assertEqual(len(tm_entities), 1)
+        self.assertEqual(tm_entities[0][0], "teammates")
+
+        # 2. CSV prefix guard (including row 1424 / game_day=359) and national-team routing
+        cps._ensure_csv_field_limit()
+        pc_csv = os.path.join(BASE_DIR, "daily_player_chain_games.csv")
+        bad_constraints = []
+        found_gd359_step4 = False
+        with open(pc_csv, encoding="utf-8") as f:
+            for idx, r in enumerate(csv.DictReader(f), start=2):
+                nc = (r.get("new_constraint") or "").strip()
+                if not nc.startswith("Played for "):
+                    bad_constraints.append((idx, r.get("game_day"), nc))
+                if r.get("game_day") == "359" and r.get("step_number") == "4":
+                    found_gd359_step4 = True
+                    self.assertEqual(nc, "Played for Anorthosis")
+        self.assertTrue(found_gd359_step4, "Expected game_day=359 step 4 row in CSV")
+        self.assertEqual(
+            bad_constraints,
+            [],
+            f"Found malformed new_constraint rows in daily_player_chain_games.csv: {bad_constraints}",
+        )
+
+        # National teams must be routed to player_chain_nat_puzzles, never player_chain_club_puzzles
+        nat_leaks = [c for c in meta["player_chain_club_puzzles"] if is_known_nationality(c)]
+        self.assertEqual(
+            nat_leaks,
+            [],
+            f"National teams leaked into player_chain_club_puzzles: {nat_leaks}",
+        )
+        for expected_nat in ("france", "italy", "england", "spain"):
+            self.assertIn(expected_nat, meta["player_chain_nat_puzzles"])
+
+        # 3. Audit detection of injected player_chain_constraint repeat (< 3d) after EXTENDED_FREEZE_CUTOFF
+        post_dates = [
+            d for d in sorted(self.ledger.keys()) if d > cps.EXTENDED_FREEZE_CUTOFF.isoformat()
+        ]
+        self.assertGreater(len(post_dates), 20)
+        by_constraint = {}
+        for pnum, cs in meta["puzzle_to_player_chain_constraints"].items():
+            for c in cs:
+                by_constraint.setdefault(cps._normalize_text(c), []).append(pnum)
+        dup_pair = next((pnums[:2] for pnums in by_constraint.values() if len(pnums) >= 2), None)
+        self.assertIsNotNone(dup_pair)
+
+        mutated = json.loads(json.dumps(self.ledger))
+        mutated[post_dates[10]]["puzzles"]["player_chain"] = dup_pair[0]
+        mutated[post_dates[11]]["puzzles"]["player_chain"] = dup_pair[1]
+        ok, viols = audit_schedule_freeze(mutated)
+        self.assertFalse(ok, "Audit must reject consecutive-day player_chain_constraint repeat")
+        self.assertTrue(
+            any("Entity Freeze Violation in player_chain_constraint" in v for v in viols),
+            f"Expected player_chain_constraint violation, got: {viols}",
+        )
+
+    def test_pool_bound_play_interval_freq_cap_and_downward_clamping(self):
+        """Verifies play_interval floor math, clash_pair freq_cap ceiling, and downward resolve_effective_freeze_windows clamping."""
+        import copy
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        active_games = cps.load_active_games()
+        stats = cps.compute_entity_pool_stats(meta, active_games=active_games)
+
+        # 1. clash_pair freq_cap: linem_up (max_freq=13, cycle=360) -> 27d theoretical ceiling
+        self.assertEqual(stats["linem_up"]["max_freq"], 13)
+        self.assertEqual(stats["linem_up"]["theoretical_ceiling"], 27)
+        self.assertEqual(stats["passport_fc"]["theoretical_ceiling"], 90)
+
+        infeasible_lu_cfg = copy.deepcopy(cps.ENTITY_FREEZE_CONFIG)
+        infeasible_lu_cfg["linem_up"]["min_days"] = 40
+        lu_issues = cps.audit_entity_freeze_pool_bounds(
+            metadata=meta, active_games=active_games, freeze_config=infeasible_lu_cfg
+        )
+        self.assertTrue(
+            any("Pool-Size Ceiling Violation in linem_up" in iss for iss in lu_issues),
+            f"Expected linem_up ceiling violation for min_days=40 (>27d), got: {lu_issues}",
+        )
+
+        # 2. play_interval floor: top_transfers_nationality (unique=50, play_interval=2.0 -> 70d floor)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["top_transfers_nationality"]["min_days"], 70)
+        self.assertEqual(
+            cps.ENTITY_FREEZE_CONFIG["top_transfers_nationality"].get("enforce_after"),
+            cps.EXTENDED_FREEZE_CUTOFF,
+        )
+        stale_nat_cfg = copy.deepcopy(cps.ENTITY_FREEZE_CONFIG)
+        stale_nat_cfg["top_transfers_nationality"]["min_days"] = 40
+        nat_issues = cps.audit_entity_freeze_pool_bounds(
+            metadata=meta, active_games=active_games, freeze_config=stale_nat_cfg
+        )
+        self.assertTrue(
+            any("Pool-Size Drift in top_transfers_nationality" in iss for iss in nat_issues),
+            f"Expected Pool-Size Drift in top_transfers_nationality for min_days=40 (<70d), got: {nat_issues}",
+        )
+
+        # 3. Downward clamping in resolve_effective_freeze_windows when a pool_bounded pool shrinks
+        shrunk_meta = dict(meta)
+        shrunk_p_to_club = {p: f"club_{p % 20}" for p in range(1, 361)}
+        shrunk_meta["puzzle_to_passport_club"] = shrunk_p_to_club
+        shrunk_meta["puzzle_to_passport_club_raw"] = shrunk_p_to_club
+        effective_shrunk = cps.resolve_effective_freeze_windows(
+            shrunk_meta, active_games=active_games
+        )
+        self.assertLessEqual(effective_shrunk["passport_fc"], 20)
+        self.assertGreaterEqual(effective_shrunk["passport_fc"], 1)
+        self.assertLess(
+            effective_shrunk["passport_fc"],
+            cps.ENTITY_FREEZE_CONFIG["passport_fc"]["min_days"],
+            "resolve_effective_freeze_windows must clamp pool_bounded buckets downward when pool shrinks",
+        )
+        with mock.patch.dict(cps.ENTITY_FREEZE_CONFIG, stale_nat_cfg, clear=True):
+            self.assertTrue(
+                any(
+                    "Pool-Size Drift in top_transfers_nationality" in iss
+                    for iss in cps.audit_entity_freeze_pool_bounds(
+                        metadata=meta, active_games=active_games
+                    )
+                )
+            )
+
+    def test_cross_mode_clue_player_and_adjacent_day_club_guards(self):
+        """Verifies same-day clue-player spoiler blocking and non-matchday CROSS_MODE_CLUB_MIN_DAYS=2."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        self.assertEqual(cps.CROSS_MODE_CLUB_MIN_DAYS, 2)
+
+        # 1. Clue player metadata populated while _cross_mode_player_for_puzzle preserves primary featured player
+        pw_clues = cps._cross_mode_clue_players_for_puzzle("played_with", 1, meta)
+        tm_clues = cps._cross_mode_clue_players_for_puzzle("teammates", 1, meta)
+        self.assertGreater(len(pw_clues), 0)
+        self.assertGreater(len(tm_clues), 0)
+        self.assertEqual(
+            cps._cross_mode_player_for_puzzle("played_with", 1, meta)[0],
+            meta["puzzle_to_played_with_mystery_id"][1],
+        )
+        self.assertEqual(
+            cps._cross_mode_player_for_puzzle("teammates", 1, meta)[0],
+            meta["puzzle_to_teammates_player_id"][1],
+        )
+
+        # 2. Inject same-day clue-vs-featured player collision after EXTENDED_FREEZE_CUTOFF
+        post_dates = [
+            d for d in sorted(self.ledger.keys()) if d > cps.EXTENDED_FREEZE_CUTOFF.isoformat()
+        ]
+        td_by_pid = {pid: pnum for pnum, pid in meta["puzzle_to_destination_player_id"].items()}
+        spoiler_pair = None
+        for pw_pnum, clues in meta["puzzle_to_played_with_clue_players"].items():
+            for clue_pid, _ in clues:
+                if clue_pid in td_by_pid:
+                    spoiler_pair = (pw_pnum, td_by_pid[clue_pid])
+                    break
+            if spoiler_pair:
+                break
+        self.assertIsNotNone(
+            spoiler_pair, "Expected at least one played_with clue overlapping transfer_destination"
+        )
+
+        mutated_clue = json.loads(json.dumps(self.ledger))
+        mutated_clue[post_dates[15]]["puzzles"]["played_with"] = spoiler_pair[0]
+        mutated_clue[post_dates[15]]["puzzles"]["transfer_destination"] = spoiler_pair[1]
+        ok_clue, viols_clue = audit_schedule_freeze(mutated_clue)
+        self.assertFalse(ok_clue, "Audit must reject same-day clue-vs-featured player collision")
+        self.assertTrue(
+            any("Cross-Mode Clue Player Collision" in v for v in viols_clue),
+            f"Expected Cross-Mode Clue Player Collision, got: {viols_clue}",
+        )
+
+        # 3. Inject consecutive non-matchday club repeat after EXTENDED_FREEZE_CUTOFF
+        consec_non_md = None
+        for i in range(len(post_dates) - 1):
+            d1, d2 = post_dates[i], post_dates[i + 1]
+            if not self.ledger[d1].get("matchday_context") and not self.ledger[d2].get(
+                "matchday_context"
+            ):
+                consec_non_md = (d1, d2)
+                break
+        self.assertIsNotNone(consec_non_md, "Expected two consecutive non-matchdays after cutoff")
+        d1, d2 = consec_non_md
+        cc_club = meta["puzzle_to_transfer_club"][self.ledger[d1]["puzzles"]["club_connect"]]
+        pfc_cands = meta["passport_club_puzzles"].get(cc_club, [])
+        if not pfc_cands:
+            shared_club = next(
+                c for c in meta["transfer_club_puzzles"] if meta["passport_club_puzzles"].get(c)
+            )
+            mutated_club = json.loads(json.dumps(self.ledger))
+            mutated_club[d1]["puzzles"]["club_connect"] = meta["transfer_club_puzzles"][
+                shared_club
+            ][0]
+            mutated_club[d2]["puzzles"]["passport_fc"] = meta["passport_club_puzzles"][shared_club][
+                0
+            ]
+        else:
+            mutated_club = json.loads(json.dumps(self.ledger))
+            mutated_club[d2]["puzzles"]["passport_fc"] = pfc_cands[0]
+
+        ok_club, viols_club = audit_schedule_freeze(mutated_club)
+        self.assertFalse(
+            ok_club, "Audit must reject consecutive non-matchday cross-mode club repeat"
+        )
+        self.assertTrue(
+            any("Cross-Mode Club Repeat" in v for v in viols_club),
+            f"Expected Cross-Mode Club Repeat violation, got: {viols_club}",
+        )
 
 
 if __name__ == "__main__":
