@@ -27194,6 +27194,47 @@
    * @param {Function} [cfg.onSecondaryClose] — optional callback invoked after hide() when #modal-close-btn2 is clicked
    * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
    */
+  function spawnWinConfetti(card, opts = {}) {
+    if (!card || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    if (prefersReducedMotion()) return null;
+    const layerId =
+      typeof opts?.id === 'string' && opts.id.trim() ? opts.id.trim() : 'fa-win-confetti';
+    const durationMs =
+      typeof opts?.durationMs === 'number' && opts.durationMs > 0
+        ? opts.durationMs
+        : CONFETTI_DURATION_MS;
+    const existing = $id(layerId);
+    existing?.remove?.();
+    const layer = $el('div');
+    layer.id = layerId;
+    layer.className = 'fa-win-confetti';
+    layer.setAttribute?.('aria-hidden', 'true');
+    layer.innerHTML = CONFETTI_PIECES.map(
+      (p) =>
+        `<span class="fa-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
+    ).join('');
+    if (card.insertBefore && card.firstChild) {
+      card.insertBefore(layer, card.firstChild);
+    } else {
+      card.appendChild?.(layer);
+    }
+    let timer = null;
+    timer = setTimeout(() => {
+      layer.remove?.();
+      timer = null;
+    }, durationMs);
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      layer.remove?.();
+    };
+    return { layer, cleanup };
+  }
+
   function FootyModal(cfg, facade) {
     const modal = $id(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
@@ -27202,13 +27243,13 @@
     let benchmarkSeq = 0;
     let challengeRenderSeq = 0;
     let currentRefreshCallback = null;
-    let confettiTimer = null;
+    let confettiHandle = null;
     let countUpRaf = null;
 
     function clearCelebrationEffects() {
-      if (confettiTimer !== null) {
-        clearTimeout(confettiTimer);
-        confettiTimer = null;
+      if (confettiHandle) {
+        confettiHandle.cleanup();
+        confettiHandle = null;
       }
       if (countUpRaf !== null && typeof cancelAnimationFrame === 'function') {
         try {
@@ -27218,29 +27259,6 @@
       }
       const existingConfetti = $id('fa-win-confetti');
       existingConfetti?.remove?.();
-    }
-
-    function spawnWinConfetti(card) {
-      if (!card || typeof document.createElement !== 'function') return;
-      const existing = $id('fa-win-confetti');
-      existing?.remove?.();
-      const layer = $el('div');
-      layer.id = 'fa-win-confetti';
-      layer.className = 'fa-win-confetti';
-      layer.setAttribute?.('aria-hidden', 'true');
-      layer.innerHTML = CONFETTI_PIECES.map(
-        (p) =>
-          `<span class="fa-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
-      ).join('');
-      if (card.insertBefore && card.firstChild) {
-        card.insertBefore(layer, card.firstChild);
-      } else {
-        card.appendChild?.(layer);
-      }
-      confettiTimer = setTimeout(() => {
-        layer.remove?.();
-        confettiTimer = null;
-      }, CONFETTI_DURATION_MS);
     }
 
     function runCountUp(targets, durationMs = COUNTUP_DURATION_MS) {
@@ -27875,7 +27893,7 @@
         iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
       }
       if (isWin && !suppressMotion && modalCard) {
-        spawnWinConfetti(modalCard);
+        confettiHandle = spawnWinConfetti(modalCard);
       }
       const defaultTitle = isWin
         ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -30696,6 +30714,7 @@
         reportCatalogError,
         FootyLives,
         FootyModal,
+        spawnWinConfetti,
         FootyWrongGuesses,
         buildBackInTimeLinks,
         initGameNote,

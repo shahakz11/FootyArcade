@@ -478,19 +478,19 @@
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
     'chunk-LRHKJHWP.js',
+    'chunk-NHPB66YN.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-P6THQ2TP.js',
     'chunk-QPSSYP6J.js',
-    'chunk-SZ76IXBY.js',
     'chunk-U6AFGRCL.js',
     'daily-scorecard-share-AYVI2HEZ.js',
-    'modal-XQOWT2CW.js',
+    'modal-6LODQF5F.js',
     'onboarding-WO7SVVMT.js',
-    'settings-MSMIXHUI.js',
+    'settings-7D5C4D4C.js',
     'share-RZMHRGGT.js',
-    'stats-44WAUOGJ.js',
-    'var-FCH5WJS4.js',
+    'stats-MWTXJYFD.js',
+    'var-7HYJCHVT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1508,7 +1508,9 @@
       ? ` · ${
           isRepairPill
             ? tr('streak_pill_repairable', isEs ? 'REPARABLE' : 'REPAIRABLE', null, lang)
-            : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
+            : comebackStatus === 'frozen_grace'
+              ? tr('streak_pill_frozen_grace', isEs ? 'PROTEGIDA' : 'PROTECTED', null, lang)
+              : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
         }`
       : '';
     const streakPillHtml =
