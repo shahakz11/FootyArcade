@@ -99,7 +99,9 @@ def create_stadium_background(width=WIDTH, height=HEIGHT):
     # Stadium floodlight beams from top corners (Pitch Neon atmospheric wash)
     beam_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     bdraw = ImageDraw.Draw(beam_layer)
-    bdraw.polygon([(0, 0), (int(width * 0.45), height), (0, height)], fill=rgba(DARK_EMERALD_RGB, 10))
+    bdraw.polygon(
+        [(0, 0), (int(width * 0.45), height), (0, height)], fill=rgba(DARK_EMERALD_RGB, 10)
+    )
     bdraw.polygon(
         [(width, 0), (width, height), (int(width * 0.55), height)], fill=rgba(DARK_EMERALD_RGB, 12)
     )
@@ -231,7 +233,11 @@ def render_transfer_card(
         default_verified = "✔ VERIFICADO" if is_es else "✔ VERIFIED"
         name_str = f"✔ {player_name.upper()}" if player_name else default_verified
         draw.text(
-            (center_x, 132), name_str, fill=rgba(DARK_EMERALD_RGB, 255), font=font_player, anchor="mm"
+            (center_x, 132),
+            name_str,
+            fill=rgba(DARK_EMERALD_RGB, 255),
+            font=font_player,
+            anchor="mm",
         )
 
     return card
