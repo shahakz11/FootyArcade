@@ -153,7 +153,7 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
         self.assertGreaterEqual(len(ucl_entries), build_entity_hubs.UCL_WINNERS_MIN_LEGENDS)
         self.assertGreaterEqual(len(wc_entries), build_entity_hubs.WORLD_CUP_WINNERS_MIN_LEGENDS)
         self.assertEqual(len(ucl_entries), 521)
-        self.assertEqual(len(wc_entries), 206)
+        self.assertEqual(len(wc_entries), 205)
 
     def test_six_new_honours_routes_indexed_across_sitemap_llms_and_og(self) -> None:
         """All 6 new honours routes are registered in entity routes, sitemap-core, llms, and OG cards."""
@@ -202,6 +202,66 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
             og_path = REPO_ROOT / rel_og
             self.assertTrue(og_path.is_file(), f"Missing OG image: {rel_og}")
             self.assertLess(og_path.stat().st_size, 150 * 1024, f"OG image too large: {rel_og}")
+
+    def test_ballon_dor_hub_accuracy_clubs_and_copy(self) -> None:
+        """Ballon d'Or EN/ES hubs exclude Rodri from World Cup, populate active clubs, and omit jargon."""
+        wc_honour = self.datasets.get("world_cup_winner_honour", {})
+        wc_pids = {str(e.get("player_id")) for e in wc_honour.get("entries", [])}
+        self.assertNotIn("357565", wc_pids, "Rodri must not be listed as a World Cup winner")
+        self.assertNotIn("Rodri", wc_honour.get("players", []))
+        self.assertEqual(wc_honour.get("total_resolved"), len(wc_honour.get("entries", [])))
+
+        bdo_en = (REPO_ROOT / "awards" / "ballon-dor" / "index.html").read_text(encoding="utf-8")
+        bdo_es = (REPO_ROOT / "es" / "premios" / "balon-de-oro" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+        # No internal filenames or Wikidata QID jargon in either hub
+        for label, html in (("EN", bdo_en), ("ES", bdo_es)):
+            self.assertNotIn("honours_registry.json", html, f"{label} Ballon d'Or leaked filename")
+            self.assertNotIn("Wikidata QIDs", html, f"{label} Ballon d'Or leaked QID jargon")
+            # Active winners Rodri & Ousmane Dembélé must show verified clubs
+            self.assertIn("Manchester City, Villarreal, Atletico Madrid", html)
+            self.assertIn("Barcelona, Paris Saint-Germain, Borussia Dortmund, Rennes", html)
+            # Zero blank club cells in the winners table
+            self.assertNotIn(">—</td>", html, f"{label} Ballon d'Or has a blank club cell")
+
+        # Spanish table header badge is localized
+        self.assertNotIn("HONOURS REGISTRY", bdo_es)
+        self.assertIn("WIKIDATA + TRANSFERMARKT · REGISTRO DE HONORES", bdo_es)
+
+        # Triple Crown KPI & FAQ #4 report 10 verified legends and strategy prose omits Ronaldo & Rodri
+        self.assertIn(
+            'TRIPLE CROWN (BDO+UCL+WC)</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">10</div>',
+            bdo_en,
+        )
+        self.assertIn(
+            'TRIPLE CORONA (BDO+UCL+WC)</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">10</div>',
+            bdo_es,
+        )
+        self.assertIn(
+            "10 also hold verified UEFA Champions League and FIFA World Cup titles.", bdo_en
+        )
+        self.assertIn(
+            "10 también cuentan con títulos verificados de Champions League y Copa del Mundo.",
+            bdo_es,
+        )
+        self.assertNotIn("World Cup—Lionel Messi, Zinédine Zidane, Ronaldo", bdo_en)
+        self.assertNotIn("Mundial) como Lionel Messi, Zinédine Zidane, Ronaldo", bdo_es)
+
+        # Rodri's row shows Ballon d'Or · UCL without World Cup / Mundial
+        rodri_en = re.search(
+            r"<tr[^>]*>\s*<td[^>]*>#\d+</td>\s*<td[^>]*>Rodri</td>.*?</tr>", bdo_en, re.S
+        )
+        rodri_es = re.search(
+            r"<tr[^>]*>\s*<td[^>]*>#\d+</td>\s*<td[^>]*>Rodri</td>.*?</tr>", bdo_es, re.S
+        )
+        self.assertIsNotNone(rodri_en)
+        self.assertIsNotNone(rodri_es)
+        self.assertIn("Ballon d&#x27;Or · UCL", rodri_en.group(0))
+        self.assertNotIn("World Cup", rodri_en.group(0))
+        self.assertIn("Balón de Oro · UCL", rodri_es.group(0))
+        self.assertNotIn("Mundial", rodri_es.group(0))
 
 
 if __name__ == "__main__":
