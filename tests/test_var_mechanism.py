@@ -2139,6 +2139,181 @@ class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase)
             )
             self.assertIn("Bayern Munich", c0_obj["puzzles"][0]["data"].get("accepted_clubs", []))
 
+    def test_player_chain_override_preserves_shared_pool_across_leagues_and_same_league(self):
+        """Patching a puzzle whose step-0 pool is still referenced by another puzzle or another league keeps old_pool_path on disk."""
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_shared_pool_") as tmpdir:
+            packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
+                tmpdir, "premier-league", ["player_chain"]
+            )
+            shutil.copytree(
+                os.path.join(REPO_ROOT, "games", "league-packs", "bundesliga", "player_chain"),
+                os.path.join(packs_root, "bundesliga", "player_chain"),
+            )
+
+            # 1. Cross-league shared pool: pc_8a82c8059b6f is referenced only once in bundesliga
+            #    (index 16: harry-kane-17), so bundesliga's manifest drops it, but premier-league
+            #    still references it — the pool file must stay on disk.
+            shared_pool_id = "pc_8a82c8059b6f"
+            shared_pool_path = os.path.join(packs_root, "_pools", f"{shared_pool_id}.json")
+            self.assertTrue(os.path.isfile(shared_pool_path))
+
+            ok_cross, msg_cross = vdp.apply_approved_override_to_league_pack(
+                {
+                    "rowIndex": 402,
+                    "gameId": "player_chain",
+                    "puzzleId": "league:bundesliga:harry-kane-17",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "step_number": 2,
+                },
+                ledger_path=ledger_path,
+                league_packs_root=packs_root,
+                name_pools_dir=pools_root,
+            )
+            self.assertTrue(ok_cross, f"Cross-league shared pool override failed: {msg_cross}")
+            bundesliga_manifest = json.loads(
+                open(
+                    os.path.join(packs_root, "bundesliga", "player_chain", "index.json"),
+                    encoding="utf-8",
+                ).read()
+            )
+            self.assertNotIn(shared_pool_id, bundesliga_manifest.get("pools", {}))
+            self.assertTrue(
+                os.path.isfile(shared_pool_path),
+                "Shared pool still referenced by premier-league must remain on disk",
+            )
+
+            # 2. Same-league multi-reference pool: premier-league:gylfi-sigurdsson-1 also shares
+            #    pc_8a82c8059b6f with other premier-league puzzles — must still remain on disk.
+            ok_same, msg_same = vdp.apply_approved_override_to_league_pack(
+                {
+                    "rowIndex": 403,
+                    "gameId": "player_chain",
+                    "puzzleId": "league:premier-league:gylfi-sigurdsson-1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "step_number": 2,
+                },
+                ledger_path=ledger_path,
+                league_packs_root=packs_root,
+                name_pools_dir=pools_root,
+            )
+            self.assertTrue(ok_same, f"Same-league shared pool override failed: {msg_same}")
+            self.assertTrue(
+                os.path.isfile(shared_pool_path),
+                "Shared pool still referenced by other premier-league puzzles must remain on disk",
+            )
+
+    def test_player_chain_single_ref_validation_failure_rolls_back_without_deleting_old_pool(self):
+        """A validation failure on a single-reference player_chain pool rolls back cleanly without deleting old_pool_path."""
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_single_ref_rb_") as tmpdir:
+            packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
+                tmpdir, "bundesliga", ["player_chain"]
+            )
+            old_pool_id = "pc_4e475c491484"
+            old_pool_path = os.path.join(packs_root, "_pools", f"{old_pool_id}.json")
+            self.assertTrue(os.path.isfile(old_pool_path))
+            before_old_pool_bytes = open(old_pool_path, "rb").read()
+            before_pools = set(os.listdir(os.path.join(packs_root, "_pools")))
+
+            ok, msg = vdp.apply_approved_override_to_league_pack(
+                {
+                    "rowIndex": 404,
+                    "gameId": "player_chain",
+                    "puzzleId": "league:bundesliga:gregor-kobel-1",
+                    "player_name": "Nonexistent Ghost Player 99999",
+                    "step_number": 2,
+                },
+                ledger_path=ledger_path,
+                league_packs_root=packs_root,
+                name_pools_dir=pools_root,
+            )
+            self.assertFalse(ok)
+            self.assertIn("rolled back", msg.lower())
+            self.assertTrue(
+                os.path.isfile(old_pool_path),
+                "Validation failure must never delete the existing single-reference pool file",
+            )
+            self.assertEqual(open(old_pool_path, "rb").read(), before_old_pool_bytes)
+            self.assertEqual(set(os.listdir(os.path.join(packs_root, "_pools"))), before_pools)
+            self.assertFalse(os.path.exists(ledger_path))
+
+    def test_sync_approved_overrides_emits_github_actions_warning_for_unscoped_non_numeric(self):
+        """_skip_unscoped_non_numeric logs rowIndex/gameId/puzzleId/expected format and emits ::warning:: when GITHUB_ACTIONS=true."""
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+
+        from scripts import verify_daily_puzzles as vdp
+
+        mock_resp = {
+            "status": "success",
+            "approved": [
+                {
+                    "rowIndex": 45,
+                    "gameId": "passport_fc",
+                    "puzzleId": "vfb-stuttgart-1",
+                    "player_name": "Serhou Guirassy",
+                },
+            ],
+        }
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self._body = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=10):
+            return _FakeResp(mock_resp)
+
+        buf_ci = io.StringIO()
+        with (
+            patch.dict(
+                os.environ,
+                {"ADMIN_API_TOKEN": "test-admin-token", "GITHUB_ACTIONS": "true"},
+            ),
+            patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+            redirect_stdout(buf_ci),
+        ):
+            count_ci = vdp.sync_approved_overrides(recompile=False, mark_applied=False)
+
+        self.assertEqual(count_ci, 0)
+        out_ci = buf_ci.getvalue()
+        self.assertIn("rowIndex=45", out_ci)
+        self.assertIn("gameId=passport_fc", out_ci)
+        self.assertIn("puzzleId=vfb-stuttgart-1", out_ci)
+        self.assertIn("league:<slug>:<raw_id>", out_ci)
+        self.assertIn("::warning::", out_ci)
+
+        buf_local = io.StringIO()
+        with (
+            patch.dict(
+                os.environ,
+                {"ADMIN_API_TOKEN": "test-admin-token", "GITHUB_ACTIONS": ""},
+            ),
+            patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+            redirect_stdout(buf_local),
+        ):
+            count_local = vdp.sync_approved_overrides(recompile=False, mark_applied=False)
+
+        self.assertEqual(count_local, 0)
+        out_local = buf_local.getvalue()
+        self.assertIn("rowIndex=45", out_local)
+        self.assertIn("league:<slug>:<raw_id>", out_local)
+        self.assertNotIn("::warning::", out_local)
+
 
 if __name__ == "__main__":
     unittest.main()

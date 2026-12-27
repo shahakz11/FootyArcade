@@ -191,6 +191,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Lang',
   'Match ID',
   'Next Challenge ID',
+  'Max Score',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -11420,6 +11421,7 @@ const OPEN_CHALLENGES_SHEET_HEADER_CONFIG_ = {
     { name: 'Lang', exact: ['lang'] },
     { name: 'Match ID', exact: ['match id'] },
     { name: 'Next Challenge ID', exact: ['next challenge id'] },
+    { name: 'Max Score', exact: ['max score'] },
   ],
 };
 
@@ -11524,6 +11526,7 @@ function buildOpenChallengeRow_(headers, fields) {
     lang: fields.lang,
     'match id': fields.matchId,
     'next challenge id': fields.nextChallengeId !== undefined ? fields.nextChallengeId : '',
+    'max score': fields.maxScore !== undefined && fields.maxScore !== null ? fields.maxScore : '',
   });
 }
 
@@ -11853,11 +11856,16 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const langIdx = resolveHeaderIdx_(headerMap, 'lang', 8);
   const matchIdIdx = resolveHeaderIdx_(headerMap, 'match id', 9);
   const nextIdIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
+  const maxScoreIdx = resolveHeaderIdx_(headerMap, 'max score', 11);
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
     return null;
   }
+  const rawMaxScore = row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
+  const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
+  const maxScore =
+    Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
   return {
     id: rowId,
     createdAt: unquoteSheetCell_(row[createdAtIdx]),
@@ -11876,6 +11884,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
         : '',
     nextChallengeId:
       row.length > nextIdIdx ? normalizeOpenChallengeId_(unquoteSheetCell_(row[nextIdIdx])) : '',
+    maxScore: maxScore,
     entries: [],
   };
 }
@@ -12329,6 +12338,8 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
       sanitizedEntries.push(sanitized);
     }
   }
+  const maxScoreNum = Number(challenge.maxScore);
+  const maxScore = Number.isInteger(maxScoreNum) && maxScoreNum >= 1 ? maxScoreNum : null;
   return {
     id: challenge.id,
     createdAt: challenge.createdAt,
@@ -12340,6 +12351,7 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
     lang: challenge.lang,
     matchId: challenge.matchId || '',
     nextChallengeId: normalizeOpenChallengeId_(challenge.nextChallengeId),
+    maxScore: maxScore,
     isCreator: Boolean(callerPid && creatorPid && callerPid === creatorPid),
     entries: sanitizedEntries,
   };
@@ -12404,8 +12416,22 @@ function handleCreateOpenChallenge_(payload) {
   const gameId = String(payload.gameId || '')
     .trim()
     .toLowerCase();
-  if (!getOpenChallengeGameRules_(gameId)) {
+  const gameRules = getOpenChallengeGameRules_(gameId);
+  if (!gameRules) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
+  }
+  const hasSuppliedMaxScore =
+    payload.maxScore !== undefined &&
+    payload.maxScore !== null &&
+    String(payload.maxScore).trim() !== '';
+  const suppliedMaxScore = hasSuppliedMaxScore ? Number(payload.maxScore) : NaN;
+  if (
+    hasSuppliedMaxScore &&
+    (!Number.isInteger(suppliedMaxScore) ||
+      suppliedMaxScore < 1 ||
+      suppliedMaxScore > gameRules.maxScore)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid maxScore' });
   }
   const puzzleNum = Number(payload.puzzleNum) || 0;
   if (!Number.isInteger(puzzleNum) || puzzleNum < 0 || puzzleNum > 100000) {
@@ -12460,7 +12486,15 @@ function handleCreateOpenChallenge_(payload) {
     if (!initialEntry) {
       return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
     }
+    if (hasSuppliedMaxScore && initialEntry.maxScore !== suppliedMaxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
+    }
   }
+  const challengeMaxScore = hasSuppliedMaxScore
+    ? suppliedMaxScore
+    : initialEntry
+      ? initialEntry.maxScore
+      : gameRules.maxScore;
 
   const createdAt = new Date().toISOString();
   const buildOpenChallengeRowBuilders = (id) => ({
@@ -12478,6 +12512,7 @@ function handleCreateOpenChallenge_(payload) {
           lang: lang,
           matchId: matchId,
           nextChallengeId: '',
+          maxScore: challengeMaxScore,
         })
       ),
     initialEntryRowBuilder: initialEntry
@@ -12565,25 +12600,40 @@ function handleCreateOpenChallenge_(payload) {
                   existingNextChallenge.entries.length < OPEN_CHALLENGE_MAX_ENTRIES
                 ) {
                   const gameRules = getOpenChallengeGameRules_(existingNextChallenge.gameId);
-                  const firstMaxScore =
+                  const storedNextMaxScore = Number(existingNextChallenge.maxScore);
+                  const firstNextEntry =
                     existingNextChallenge.entries.length > 0
-                      ? Number(existingNextChallenge.entries[0].maxScore)
-                      : NaN;
+                      ? existingNextChallenge.entries[0]
+                      : null;
+                  const isCreatorFirstNextEntry = Boolean(
+                    firstNextEntry &&
+                    firstNextEntry.participantId &&
+                    existingNextChallenge.creatorParticipantId &&
+                    firstNextEntry.participantId === existingNextChallenge.creatorParticipantId
+                  );
+                  const creatorFirstNextMaxScore = isCreatorFirstNextEntry
+                    ? Number(firstNextEntry.maxScore)
+                    : NaN;
                   const candidateMaxScore = Number(initialEntry.maxScore);
                   const pinnedMaxScore =
                     gameRules &&
-                    Number.isInteger(firstMaxScore) &&
-                    firstMaxScore >= 1 &&
-                    firstMaxScore <= gameRules.maxScore
-                      ? firstMaxScore
+                    Number.isInteger(storedNextMaxScore) &&
+                    storedNextMaxScore >= 1 &&
+                    storedNextMaxScore <= gameRules.maxScore
+                      ? storedNextMaxScore
                       : gameRules &&
-                          Number.isInteger(candidateMaxScore) &&
-                          candidateMaxScore >= 1 &&
-                          candidateMaxScore <= gameRules.maxScore
-                        ? candidateMaxScore
-                        : gameRules
-                          ? gameRules.maxScore
-                          : initialEntry.maxScore;
+                          Number.isInteger(creatorFirstNextMaxScore) &&
+                          creatorFirstNextMaxScore >= 1 &&
+                          creatorFirstNextMaxScore <= gameRules.maxScore
+                        ? creatorFirstNextMaxScore
+                        : gameRules &&
+                            Number.isInteger(candidateMaxScore) &&
+                            candidateMaxScore >= 1 &&
+                            candidateMaxScore <= gameRules.maxScore
+                          ? candidateMaxScore
+                          : gameRules
+                            ? gameRules.maxScore
+                            : initialEntry.maxScore;
                   if (initialEntry.score <= pinnedMaxScore) {
                     initialEntry.maxScore = pinnedMaxScore;
                     doc = appendOpenChallengeRow_(
@@ -12672,6 +12722,7 @@ function handleCreateOpenChallenge_(payload) {
         lang: lang,
         matchId: matchId,
         nextChallengeId: '',
+        maxScore: challengeMaxScore,
         entries: entries,
       };
 
@@ -12833,27 +12884,42 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
 
     const gameRules = getOpenChallengeGameRules_(challenge.gameId);
-    const initialMaxScore =
+    const storedChallengeMaxScore = Number(challenge.maxScore);
+    const firstEntry =
       Array.isArray(challenge.entries) && challenge.entries.length > 0
-        ? Number(challenge.entries[0].maxScore)
-        : NaN;
-    const candidateEntryMaxScore = Number(entry.maxScore);
-    const pinnedMaxScore =
-      Number.isInteger(initialMaxScore) &&
-      initialMaxScore >= 1 &&
-      initialMaxScore <= gameRules.maxScore
-        ? initialMaxScore
-        : Number.isInteger(candidateEntryMaxScore) &&
-            candidateEntryMaxScore >= 1 &&
-            candidateEntryMaxScore <= gameRules.maxScore
-          ? candidateEntryMaxScore
-          : gameRules.maxScore;
-    if (entry.score > pinnedMaxScore) {
-      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+        ? challenge.entries[0]
+        : null;
+    const isCreatorFirstEntry = Boolean(
+      firstEntry &&
+      firstEntry.participantId &&
+      challenge.creatorParticipantId &&
+      firstEntry.participantId === challenge.creatorParticipantId
+    );
+    const creatorFirstEntryMaxScore = isCreatorFirstEntry ? Number(firstEntry.maxScore) : NaN;
+    let pinnedMaxScore = null;
+    if (
+      Number.isInteger(storedChallengeMaxScore) &&
+      storedChallengeMaxScore >= 1 &&
+      storedChallengeMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = storedChallengeMaxScore;
+    } else if (
+      Number.isInteger(creatorFirstEntryMaxScore) &&
+      creatorFirstEntryMaxScore >= 1 &&
+      creatorFirstEntryMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = creatorFirstEntryMaxScore;
     }
-    const maxScoreChanged = entry.maxScore !== pinnedMaxScore;
-    if (maxScoreChanged) {
-      entry.maxScore = pinnedMaxScore;
+
+    if (pinnedMaxScore !== null) {
+      if (entry.score > pinnedMaxScore) {
+        return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+      }
+      if (entry.maxScore !== pinnedMaxScore) {
+        entry.maxScore = pinnedMaxScore;
+      }
+    } else if (entry.score > gameRules.maxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
 
     // Idempotent check: if this participant already submitted, preserve their original entry
@@ -12977,9 +13043,14 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
               remainingChallenges = cData.length - 1;
             } else {
               if (keptRows.length > 0) {
+                const normalizedKeptRows = keptRows.map((r) => {
+                  const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+                  while (copy.length < numCols) copy.push('');
+                  return sanitizeRow(copy);
+                });
                 challengesSheet
-                  .getRange(2, 1, keptRows.length, numCols)
-                  .setValues(keptRows.map(sanitizeRow));
+                  .getRange(2, 1, normalizedKeptRows.length, numCols)
+                  .setValues(normalizedKeptRows);
               }
               challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
             }

@@ -19084,8 +19084,12 @@
     const isEs = lang ? lang === 'es' : isSpanishLocale();
     const resolvedLang = isEs ? 'es' : 'en';
     const mode = getChallengeModeMeta(gameId);
-    const showLives = mode.hasLives;
-    const isLowerLoss = mode.lowerIsBetter && (outcome === 'loss' || outcome === 'l');
+    const normOutcome = String(outcome || '')
+      .trim()
+      .toLowerCase();
+    const isLoss = normOutcome === 'loss' || normOutcome === 'l';
+    const showLives = mode.hasLives && !isLoss;
+    const isLowerLoss = mode.lowerIsBetter && isLoss;
     const scoreRatio = `${score}/${maxScore}`;
 
     let scoreText;
@@ -19168,13 +19172,19 @@
       if (a.outcomeRank !== b.outcomeRank) {
         return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
       }
-      if (!(a.outcomeRank === 0 && b.outcomeRank === 0) && a.score !== b.score) {
+      if (a.outcomeRank === 0 && b.outcomeRank === 0) {
+        return { diff: 0, tieBreaker: null };
+      }
+      if (a.score !== b.score) {
         return { diff: a.score - b.score, tieBreaker: null };
       }
     } else {
       if (a.score !== b.score) return { diff: b.score - a.score, tieBreaker: null };
       if (a.outcomeRank !== b.outcomeRank) {
         return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
+      }
+      if (a.outcomeRank === 0 && b.outcomeRank === 0) {
+        return { diff: 0, tieBreaker: null };
       }
     }
     if (a.lives !== b.lives) return { diff: b.lives - a.lives, tieBreaker: null };
@@ -20071,6 +20081,44 @@
     return null;
   }
 
+  // Keep in sync with OPEN_CHALLENGE_GAME_RULES in google-apps-script.js
+  const OPEN_CHALLENGE_DEFAULT_MAX_SCORES = {
+    top_transfers: 10,
+    transfer_destination: 10,
+    top_scorers: 10,
+    club_connect: 5,
+    player_chain: 8,
+    played_with: 5,
+    passport_fc: 6,
+    this_and_that: 12,
+    anyone_but: 60,
+    linem_up: 6,
+    teammates: 10,
+    more_or_less: 10,
+  };
+
+  function _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta) {
+    const toPosInt = (v) => {
+      const n = Number(v);
+      return Number.isInteger(n) && n >= 1 ? n : null;
+    };
+    const fromInitial = toPosInt(initialEntry?.maxScore);
+    if (fromInitial !== null) return fromInitial;
+    const fromOpts = toPosInt(opts?.maxScore);
+    if (fromOpts !== null) return fromOpts;
+    const fromMeta = toPosInt(meta?.maxScore);
+    if (fromMeta !== null) return fromMeta;
+    if (typeof window !== 'undefined') {
+      const fromWin = toPosInt(window.PUZZLE_MAX_SCORE);
+      if (fromWin !== null) return fromWin;
+      if (gameId === 'anyone_but') {
+        const domTarget = toPosInt($id('total-target-count')?.textContent?.trim());
+        if (domTarget !== null) return domTarget;
+      }
+    }
+    return toPosInt(OPEN_CHALLENGE_DEFAULT_MAX_SCORES[gameId]) || null;
+  }
+
   async function createOpenChallenge(opts = {}) {
     const creatorName = sanitizeChallengeName(opts.creatorName || opts.name || getChallengeName());
     if (!creatorName) {
@@ -20095,6 +20143,7 @@
     const initialEntry = opts.initialEntry
       ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
       : null;
+    const maxScore = _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta);
 
     const requestBody = {
       type: 'create_open_challenge',
@@ -20103,6 +20152,7 @@
       gameId,
       puzzleNum,
       leagueSlug,
+      ...(maxScore !== null ? { maxScore } : {}),
       ...(matchId ? { matchId } : {}),
       ...(parentChallengeId ? { parentChallengeId } : {}),
       lang,
@@ -21582,7 +21632,8 @@
           const medal = ['🥇', '🥈', '🥉'][row.rank - 1] || `#${row.rank}`;
           const outcomeCls =
             row.outcome === 'win' ? 'is-win' : row.outcome === 'partial' ? 'is-partial' : 'is-loss';
-          const livesText = Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
+          const livesText =
+            fmt.showLives && Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
           const timeText = num(row.solveTimeSec) > 0 ? formatSolveTime(row.solveTimeSec) : '—';
           const raritySub =
             row.rarityScore != null && Number.isFinite(Number(row.rarityScore))
@@ -23837,8 +23888,15 @@
       const scoreText =
         String(raw.scoreText || '').trim() ||
         (maxScore > 0 ? `${score}/${maxScore}` : String(score));
+      const normOutcome = String(raw.outcome || '')
+        .trim()
+        .toLowerCase();
+      const isLoss = normOutcome === 'loss' || normOutcome === 'l';
       const showLives =
-        raw.showLives !== false && raw.lives != null && Number.isFinite(Number(raw.lives));
+        !isLoss &&
+        raw.showLives !== false &&
+        raw.lives != null &&
+        Number.isFinite(Number(raw.lives));
       const rarityScore =
         raw.rarityScore != null && Number.isFinite(Number(raw.rarityScore))
           ? Math.round(Number(raw.rarityScore))
@@ -24888,9 +24946,13 @@
       }
       const maxVal =
         Number.isFinite(Number(maxScore)) && Number(maxScore) > 0 ? Number(maxScore) : 10;
+      const normOutcome = String(outcome || '')
+        .trim()
+        .toLowerCase();
+      const isLoss = normOutcome === 'loss' || normOutcome === 'l';
       return {
         scoreText: `${Number(score) || 0}/${maxVal}`,
-        showLives: lives != null && Number.isFinite(Number(lives)),
+        showLives: !isLoss && lives != null && Number.isFinite(Number(lives)),
       };
     };
 
@@ -29831,6 +29893,10 @@
                 ? ` (${v === 'win' ? (isEs ? 'Ganado' : 'Won') : isEs ? 'Perdido' : 'Lost'} ${isEs ? 'por' : 'on'} ${tb === 'rarity' ? h2hRarityLabel : isEs ? 'Tiempo' : 'Time'})`
                 : '';
             const h2hCol = (lbl, sc, lv, out, r, tSec) => {
+              const normOut = String(out || '')
+                .trim()
+                .toLowerCase();
+              const isLoss = normOut === 'loss' || normOut === 'l';
               const fmt = challengeApi.formatChallengeStats({
                 gameId: comparison.gameId || activeGameId,
                 score: sc,
@@ -29842,7 +29908,7 @@
               return (
                 `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
                 `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
-                `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
+                `${fmt.showLives && !isLoss ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
                 `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
                 `${posSec(tSec) ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
               );

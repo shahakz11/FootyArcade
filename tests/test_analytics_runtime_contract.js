@@ -8729,6 +8729,7 @@ async function runSupportFormTests() {
       ['/leagues/premier-league/', 'premier-league', 'premier-league'],
       ['/leagues/la-liga/', 'la-liga', 'la-liga'],
       ['/leagues/champions-league/', 'champions-league', 'champions-league'],
+      ['/leagues/europa-league/', 'europa-league', 'europa-league'],
       ['/leagues/serie-a/', 'serie-a', 'serie-a'],
       ['/leagues/bundesliga/', 'bundesliga', 'bundesliga'],
       ['/leagues/ligue-1/', 'ligue-1', 'ligue-1'],
@@ -8743,6 +8744,7 @@ async function runSupportFormTests() {
       ['/es/ligas/premier-league/', 'premier-league', 'premier-league'],
       ['/es/ligas/la-liga/', 'la-liga', 'la-liga'],
       ['/es/ligas/champions-league/', 'champions-league', 'champions-league'],
+      ['/es/ligas/europa-league/', 'europa-league', 'europa-league'],
       ['/es/ligas/serie-a/', 'serie-a', 'serie-a'],
       ['/es/ligas/bundesliga/', 'bundesliga', 'bundesliga'],
       ['/es/ligas/ligue-1/', 'ligue-1', 'ligue-1'],
@@ -8753,7 +8755,7 @@ async function runSupportFormTests() {
       ['/es/respuestas/', 'answers', undefined],
     ];
 
-    // Verify the 12 test hrefs match the committed index.html and es/index.html grids
+    // Verify the 13 test hrefs match the committed index.html and es/index.html grids
     const enHtml = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
     const esHtml = fs.readFileSync(path.join(REPO_ROOT, 'es', 'index.html'), 'utf8');
     const extractSectionHrefs = (html, sectionId) => {
@@ -8764,12 +8766,12 @@ async function runSupportFormTests() {
     assert.deepStrictEqual(
       extractSectionHrefs(enHtml, 'explore-leagues'),
       enExploreCases.map(([href]) => href),
-      'index.html #explore-leagues must contain the 12 expected card hrefs'
+      'index.html #explore-leagues must contain the 13 expected card hrefs'
     );
     assert.deepStrictEqual(
       extractSectionHrefs(esHtml, 'explora-ligas'),
       esExploreCases.map(([href]) => href),
-      'es/index.html #explora-ligas must contain the 12 expected card hrefs'
+      'es/index.html #explora-ligas must contain the 13 expected card hrefs'
     );
 
     const makeSectionAnchorTarget = (sectionId, href) => {
