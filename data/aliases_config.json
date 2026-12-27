@@ -439,8 +439,7 @@
         "display_name": "Club Brugge",
         "aliases": [
           "Club Brugge KV",
-          "Brugge KV",
-          "Brugge Koninklijke Voetbalvereniging"
+          "Brugge KV"
         ],
         "hidden": false
       },
@@ -470,9 +469,7 @@
       {
         "display_name": "AEK Athens",
         "aliases": [
-          "PAE AEK",
-          "Athlitiki Enosi Konstantinoupoleos",
-          "AEK"
+          "PAE AEK"
         ],
         "hidden": false
       },
@@ -1032,8 +1029,7 @@
       {
         "display_name": "Banik Ostrava",
         "aliases": [
-          "Baník Ostrava",
-          "Baník Ostrava a.s"
+          "Baník Ostrava"
         ],
         "hidden": false
       },
@@ -1068,8 +1064,7 @@
       {
         "display_name": "Genclerbirligi",
         "aliases": [
-          "Gençlerbirliği",
-          "Gençlerbirliği Spor Kulübü"
+          "Gençlerbirliği"
         ],
         "hidden": false
       },
@@ -1638,8 +1633,7 @@
       {
         "display_name": "Hoffenheim",
         "aliases": [
-          "TSG Hoffenheim",
-          "1899 Hoffenheim"
+          "TSG Hoffenheim"
         ],
         "hidden": false
       },
@@ -1667,8 +1661,7 @@
       {
         "display_name": "Junior",
         "aliases": [
-          "Junior FC",
-          "Atlético Junior"
+          "Junior FC"
         ],
         "hidden": false
       },
@@ -2159,8 +2152,7 @@
       {
         "display_name": "Saarbrücken",
         "aliases": [
-          "1. FC Saarbrücken",
-          "FV Saarbrücken"
+          "1. FC Saarbrücken"
         ],
         "hidden": false
       },
@@ -2505,392 +2497,6 @@
         "display_name": "Queens Park Rangers",
         "aliases": [],
         "hidden": false
-      },
-      {
-        "display_name": "PAOK",
-        "aliases": [
-          "Panthessalonikios Athlitikos Omilos Konstantinoupoliton",
-          "PAOK Salonika",
-          "PAOK Saloniki"
-        ]
-      },
-      {
-        "display_name": "EC Bahia",
-        "aliases": [
-          "Esporte Clube Bahia",
-          "Bahia"
-        ]
-      },
-      {
-        "display_name": "Chivas",
-        "aliases": [
-          "Deportivo Guadalajara",
-          "Deportivo Guadalajara S. A. de C. V"
-        ]
-      },
-      {
-        "display_name": "UNAM Pumas",
-        "aliases": [
-          "Pumas UNAM",
-          "Pumas",
-          "UNAM"
-        ]
-      },
-      {
-        "display_name": "FCSB",
-        "aliases": [
-          "Fotbal FCSB SA",
-          "Steaua Bucharest",
-          "Steaua București",
-          "Steaua"
-        ]
-      },
-      {
-        "display_name": "Red Star",
-        "aliases": [
-          "Red Star Belgrade",
-          "Fudbalski klub Crvena zvezda Beograd",
-          "Crvena zvezda"
-        ]
-      },
-      {
-        "display_name": "Cercle Brugge",
-        "aliases": [
-          "Cercle Brugge Koninklijke Sportvereniging"
-        ]
-      },
-      {
-        "display_name": "KV Mechelen",
-        "aliases": [
-          "Mechelen",
-          "Yellow-Red Koninklijke Voetbalclub Mechelen"
-        ]
-      },
-      {
-        "display_name": "KRC Mechelen",
-        "aliases": []
-      },
-      {
-        "display_name": "Boca Juniors",
-        "aliases": [
-          "Atlético Boca Juniors"
-        ]
-      },
-      {
-        "display_name": "Chapecoense",
-        "aliases": [
-          "Associação Chapecoense de Futebol"
-        ]
-      },
-      {
-        "display_name": "AE Larisa",
-        "aliases": [
-          "Athlitiki Enosi Larisas"
-        ]
-      },
-      {
-        "display_name": "AE Kifisias",
-        "aliases": [
-          "Athlitiki Enosi Kifisias",
-          "Kifisia"
-        ]
-      },
-      {
-        "display_name": "UTA Arad",
-        "aliases": [
-          "Asociația Fotbal UTA Arad"
-        ]
-      },
-      {
-        "display_name": "Bohemians 1905",
-        "aliases": [
-          "Bohemians Praha 1905 a.s",
-          "Bohemians Praha"
-        ]
-      },
-      {
-        "display_name": "Lausanne-Sport",
-        "aliases": [
-          "Football Club Lausanne-Sport",
-          "Sport Lausanne",
-          "Lausanne"
-        ]
-      },
-      {
-        "display_name": "Hanoi T&T",
-        "aliases": [
-          "T&T Hanoi"
-        ]
-      },
-      {
-        "display_name": "Bucaspor 1928",
-        "aliases": [
-          "1928 Bucaspor"
-        ]
-      },
-      {
-        "display_name": "Ankara BB",
-        "aliases": [
-          "BB Ankara"
-        ]
-      },
-      {
-        "display_name": "Polatli 1926",
-        "aliases": [
-          "1926 Polatli"
-        ]
-      },
-      {
-        "display_name": "Buca 1928",
-        "aliases": [
-          "1928 Buca"
-        ]
-      },
-      {
-        "display_name": "A. Salzburg",
-        "aliases": [
-          "Salzburg A"
-        ]
-      },
-      {
-        "display_name": "Batman Belediye",
-        "aliases": [
-          "Belediye Batman"
-        ]
-      },
-      {
-        "display_name": "Erzurum BB",
-        "aliases": [
-          "BB Erzurum"
-        ]
-      },
-      {
-        "display_name": "Bingöl Belediye",
-        "aliases": [
-          "Belediye Bingöl"
-        ]
-      },
-      {
-        "display_name": "Derince Bld",
-        "aliases": [
-          "Bld Derince"
-        ]
-      },
-      {
-        "display_name": "SR Brasov",
-        "aliases": [
-          "Brasov-SR"
-        ]
-      },
-      {
-        "display_name": "Ciudad Nueva",
-        "aliases": [
-          "Nueva Ciudad"
-        ]
-      },
-      {
-        "display_name": "Rio Grande",
-        "aliases": [
-          "Grande Rio"
-        ]
-      },
-      {
-        "display_name": "St. Martin/M",
-        "aliases": [
-          "M. St. Martin"
-        ]
-      },
-      {
-        "display_name": "Metallurg-MTsOP",
-        "aliases": [
-          "MTsOP-Metallurg"
-        ]
-      },
-      {
-        "display_name": "NK Slavonac",
-        "aliases": [
-          "Slavonac NK"
-        ]
-      },
-      {
-        "display_name": "Novi Grad S",
-        "aliases": [
-          "S. Novi Grad"
-        ]
-      },
-      {
-        "display_name": "Tecos UAG",
-        "aliases": [
-          "UAG Tecos"
-        ]
-      },
-      {
-        "display_name": "Flamengo",
-        "aliases": [
-          "Clube de Regatas do Flamengo",
-          "CR Flamengo"
-        ]
-      },
-      {
-        "display_name": "Borussia Mönchengladbach",
-        "aliases": [
-          "Mönchengladbach",
-          "Borussia Verein für Leibesübungen 1900 Mönchengladbach"
-        ]
-      },
-      {
-        "display_name": "Besiktas",
-        "aliases": [
-          "Beşiktaş",
-          "Beşiktaş Jimnastik Kulübü"
-        ]
-      },
-      {
-        "display_name": "Montpellier HSC",
-        "aliases": [
-          "Montpellier"
-        ]
-      },
-      {
-        "display_name": "Estoril",
-        "aliases": [
-          "GD Estoril Praia",
-          "Estoril Praia",
-          "Grupo Desportivo Estoril Praia"
-        ]
-      },
-      {
-        "display_name": "Botafogo",
-        "aliases": [
-          "S. A. F. Botafogo"
-        ]
-      },
-      {
-        "display_name": "Vasco Da Gama",
-        "aliases": [
-          "Vasco da Gama"
-        ]
-      },
-      {
-        "display_name": "Legia Warszawa",
-        "aliases": [
-          "Legia Warsaw",
-          "Legia Warszawa Spółka Akcyjna"
-        ]
-      },
-      {
-        "display_name": "Widzew Lodz",
-        "aliases": [
-          "Widzew Łódź"
-        ]
-      },
-      {
-        "display_name": "Saint-Pierroise",
-        "aliases": [
-          "JS Saint-Pierroise"
-        ]
-      },
-      {
-        "display_name": "Palmeiras",
-        "aliases": [
-          "Sociedade Esportiva Palmeiras"
-        ]
-      },
-      {
-        "display_name": "Panathinaikos",
-        "aliases": [
-          "Panathinaikos Athlitikos Omilos"
-        ]
-      },
-      {
-        "display_name": "Wigan",
-        "aliases": [
-          "Wigan Athletic"
-        ]
-      },
-      {
-        "display_name": "Dijon",
-        "aliases": [
-          "Dijon FCO"
-        ]
-      },
-      {
-        "display_name": "Amèrica",
-        "aliases": [
-          "América"
-        ]
-      },
-      {
-        "display_name": "Sunderland AFC",
-        "aliases": [
-          "Sunderland"
-        ]
-      },
-      {
-        "display_name": "Metalist Kharkiv",
-        "aliases": [
-          "Metalist Kharkiv (- 2016)"
-        ]
-      },
-      {
-        "display_name": "Ruch Chorzow",
-        "aliases": [
-          "Ruch Chorzów"
-        ]
-      },
-      {
-        "display_name": "Bangu-RJ",
-        "aliases": [
-          "Bangu"
-        ]
-      },
-      {
-        "display_name": "MYPA",
-        "aliases": [
-          "MyPa"
-        ]
-      },
-      {
-        "display_name": "Bröndby",
-        "aliases": [
-          "Brøndby"
-        ]
-      },
-      {
-        "display_name": "Nordsjaelland",
-        "aliases": [
-          "Nordsjælland"
-        ]
-      },
-      {
-        "display_name": "Anzhi",
-        "aliases": [
-          "Anzhi Makhachkala"
-        ]
-      },
-      {
-        "display_name": "El-Jaish",
-        "aliases": [
-          "El Jaish"
-        ]
-      },
-      {
-        "display_name": "CSKA-Sofia",
-        "aliases": [
-          "CSKA Sofia"
-        ]
-      },
-      {
-        "display_name": "Köge",
-        "aliases": [
-          "Køge"
-        ]
-      },
-      {
-        "display_name": "Zaglebie Lubin",
-        "aliases": [
-          "Zagłębie Lubin"
-        ]
       }
     ],
     "hidden_standalone": [

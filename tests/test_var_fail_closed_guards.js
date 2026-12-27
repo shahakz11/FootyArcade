@@ -2123,7 +2123,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 406, 'Expected 406 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 345, 'Expected 345 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2151,7 +2151,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 522, 'Expected 522 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 432, 'Expected 432 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -4795,6 +4795,122 @@ function testHardenedTransferAndClubSpanVarGuards() {
   );
 }
 
+function testEvidenceMentionsClubExhaustive345GroupParity() {
+  const { sandbox } = loadGasSandbox({});
+  const cfg = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
+  );
+  const groups = cfg.clubs.groups;
+  assert.strictEqual(groups.length, 345, 'Expected 345 club groups in aliases_config.json');
+
+  const jsFailures = [];
+  const gasFailures = [];
+  let pairCount = 0;
+
+  for (const g of groups) {
+    const terms = [g.display_name, ...(Array.isArray(g.aliases) ? g.aliases : [])];
+    for (const requiredClub of terms) {
+      for (const citedTerm of terms) {
+        if (requiredClub === citedTerm) continue;
+        pairCount++;
+        const evidence = `Played for ${citedTerm} in 2020.`;
+        if (!evidenceMentionsClub(evidence, requiredClub)) {
+          jsFailures.push(`${requiredClub} <- ${citedTerm}`);
+        }
+        if (!sandbox.evidenceMentionsClub_(evidence, requiredClub)) {
+          gasFailures.push(`${requiredClub} <- ${citedTerm}`);
+        }
+      }
+    }
+  }
+
+  assert.strictEqual(
+    jsFailures.length,
+    0,
+    `FootyUI.evidenceMentionsClub failed on ${jsFailures.length} club alias pairs: ${jsFailures.slice(0, 10).join(', ')}`
+  );
+  assert.strictEqual(
+    gasFailures.length,
+    0,
+    `GAS evidenceMentionsClub_ failed on ${gasFailures.length} club alias pairs: ${gasFailures.slice(0, 10).join(', ')}`
+  );
+
+  // Disbanded clubs with (-YYYY) suffix must match bare cited stems after affix stripping in both JS and GAS
+  const disbandedCases = [
+    ['Played for Stal Kamyanske in 2017.', 'PFK Stal Kamyanske (-2018)'],
+    ['Played for Tambov in 2020.', 'PFK Tambov (-2021)'],
+    ['Played for Häcken in Allsvenskan.', 'BK Häcken'],
+    ['Played for Genoa in Serie A.', 'Genoa CFC'],
+    ['Played for Bizertin in Tunisia.', 'CA Bizertin'],
+    ['Played for Boulogne in France.', 'US Boulogne'],
+  ];
+  for (const [evidence, requiredClub] of disbandedCases) {
+    assert.strictEqual(
+      evidenceMentionsClub(evidence, requiredClub),
+      true,
+      `FootyUI.evidenceMentionsClub must accept "${requiredClub}" in "${evidence}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, requiredClub),
+      true,
+      `GAS evidenceMentionsClub_ must accept "${requiredClub}" in "${evidence}"`
+    );
+  }
+
+  // Homonym isolation and Brazilian state-suffix protection must remain intact in both JS and GAS
+  const isolatedCases = [
+    ['Played for Barcelona SC in Ecuador.', 'FC Barcelona'],
+    ['Played for FC Barcelona in Spain.', 'Barcelona SC'],
+    ['Played for Inter Milan in Serie A.', 'AC Milan'],
+    ['Played for Liverpool Montevideo in Uruguay.', 'Liverpool'],
+    ['Played for Atletico Madrid in La Liga.', 'Atlético CP'],
+    ['Played for Inter Milan in Serie A.', 'FC Inter'],
+    ['Played for Sporting CP in Portugal.', 'Sporting FC'],
+    ['Played for Criciúma in Brazil.', 'Criciúma-SC'],
+    ['Played for Porto in Portugal.', 'Porto-SC'],
+  ];
+  for (const [evidence, requiredClub] of isolatedCases) {
+    assert.strictEqual(
+      evidenceMentionsClub(evidence, requiredClub),
+      false,
+      `FootyUI.evidenceMentionsClub must reject isolated "${requiredClub}" in "${evidence}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, requiredClub),
+      false,
+      `GAS evidenceMentionsClub_ must reject isolated "${requiredClub}" in "${evidence}"`
+    );
+  }
+
+  // End-to-end player_chain VAR appeal accepts prefixed/suffixed/disbanded clubs when Gemini cites the short stem
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 269,
+        theme: 'Target Player: Alexander Isak',
+        guess: 'Samuel Gustafson',
+        clubs: ['BK Häcken', 'Genoa CFC'],
+        context: 'Player Chain Step 1. Constraint: Must have played for BK Häcken & Genoa CFC.',
+      },
+      {
+        accepted: true,
+        club: 'Häcken',
+        reason: 'Samuel Gustafson played for Häcken and Genoa.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'player_chain VAR must accept BK Häcken and Genoa CFC when evidence cites Häcken and Genoa'
+    );
+  }
+
+  console.log(
+    `  ✓ Exhaustive 345-club evidenceMentionsClub parity passed across ${pairCount} directed pairs (0 JS / 0 GAS failures)`
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -4813,6 +4929,7 @@ function runAll() {
   testCanonicalNationalityTaxonomyExhaustive();
   testCanonicalClubAliasesExhaustive();
   testEvidenceMentionsClubWordBoundaryAndAliases();
+  testEvidenceMentionsClubExhaustive345GroupParity();
   testCommaFeeParsingReasonIsolationAndFailClosedMode();
   testTransferDestinationDottedClubNames();
   testHardenedFeeParsersGoalIsolationCriteriaAndAliases();

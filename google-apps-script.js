@@ -1425,6 +1425,27 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengeId
           : '';
     }
+    if (h === 'parent challenge id' || h === 'parent_challenge_id') {
+      return payload.parent_challenge_id !== undefined && payload.parent_challenge_id !== null
+        ? payload.parent_challenge_id
+        : payload.parentChallengeId !== undefined && payload.parentChallengeId !== null
+          ? payload.parentChallengeId
+          : '';
+    }
+    if (h === 'retry after sec' || h === 'retry_after_sec') {
+      return payload.retry_after_sec !== undefined && payload.retry_after_sec !== null
+        ? payload.retry_after_sec
+        : payload.retryAfterSec !== undefined && payload.retryAfterSec !== null
+          ? payload.retryAfterSec
+          : '';
+    }
+    if (h === 'retry count' || h === 'retry_count') {
+      return payload.retry_count !== undefined && payload.retry_count !== null
+        ? payload.retry_count
+        : payload.retryCount !== undefined && payload.retryCount !== null
+          ? payload.retryCount
+          : '';
+    }
     if (h === 'entry source' || h === 'entry_source') {
       return payload.entry_source !== undefined && payload.entry_source !== null
         ? payload.entry_source
@@ -1862,6 +1883,9 @@ function ensureEventsHeaders(sheet) {
       'Streak Freezes Remaining',
       'Backup Source',
       'Is Live Rarity',
+      'Parent Challenge ID',
+      'Retry After Sec',
+      'Retry Count',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1983,6 +2007,9 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
       { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
+      { name: 'Parent Challenge ID', exact: ['parent challenge id', 'parent_challenge_id'] },
+      { name: 'Retry After Sec', exact: ['retry after sec', 'retry_after_sec'] },
+      { name: 'Retry Count', exact: ['retry count', 'retry_count'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -6884,8 +6911,12 @@ function stripClubDisbandmentSuffix_(str) {
  * Strips common club prefixes/suffixes (FC, CF, AFC, etc.) for resilient club comparison.
  */
 function stripClubAffixes_(normStr) {
-  return String(normStr || '')
-    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+  const norm = normalizeVarText_(stripClubDisbandmentSuffix_(normStr));
+  if (!norm) return '';
+  const base =
+    norm.replace(VAR_CLUB_AFFIX_PREFIX_RE_, '').replace(VAR_CLUB_AFFIX_SUFFIX_RE_, '').trim() ||
+    norm;
+  return base
     .replace(
       /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
       ' '
@@ -6898,15 +6929,12 @@ function stripClubAffixes_(normStr) {
 const VAR_CLUB_ALIASES_ = (() => {
   const spec =
     '08 homburg|fc 08 homburg;1 fc koln|cologne|fc koln|koln;' +
-    '1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;a salzburg|salzburg a;ac milan|milan;' +
-    'acf fiorentina|fiorentina;ae kifisias|athlitiki enosi kifisias|kifisia;' +
-    'ae larisa|athlitiki enosi larisas;' +
-    'aek athens|aek|athlitiki enosi konstantinoupoleos|pae aek;afc ajax|ajax|ajax amsterdam;' +
+    '1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;ac milan|milan;' +
+    'acf fiorentina|fiorentina;aek athens|pae aek;afc ajax|ajax|ajax amsterdam;' +
     'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
     'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
     'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
-    'alaves|deportivo alaves;anderlecht|rsc anderlecht;ankara bb|bb ankara;' +
-    'anzhi|anzhi makhachkala;apol limassol|apollon limassol;' +
+    'alaves|deportivo alaves;apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
     'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -6915,58 +6943,40 @@ const VAR_CLUB_ALIASES_ = (() => {
     'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
     'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
-    'bangu rj|bangu;banik ostrava|banik ostrava a s;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club|guayaquil|guayaquil city|ldu guayaquil;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
-    'batman belediye|belediye batman;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
     'bayern munich|bayern|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
     'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
-    'benevento|benevento calcio;besiktas|besiktas jimnastik kulubu;' +
-    'bingol belediye|belediye bingol;birmingham|birmingham city;' +
-    'boca juniors|atletico boca juniors;' +
-    'bohemians 1905|bohemians praha|bohemians praha 1905 a s;bologna|bologna fc 1909;' +
+    'benevento|benevento calcio;birmingham|birmingham city;bologna|bologna fc 1909;' +
     'borussia dortmund|b dortmund|bor dortmund|dortmund;' +
-    'borussia monchengladbach|borussia m gladbach|borussia verein fur leibesubungen 1900 monchengladbach|m gladbach|monchengladbach;' +
-    'botafogo|s a f botafogo;brighton and hove albion|brighton|brighton hove albion;' +
-    'buca 1928|1928 buca;bucaspor 1928|1928 bucaspor;' +
+    'borussia monchengladbach|borussia m gladbach|m gladbach;' +
+    'brighton and hove albion|brighton|brighton hove albion;' +
     'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cagliari|cagliari calcio;' +
     'cardiff city|cardiff;celta vigo|celta|celta de vigo|real celta de vigo s a d;' +
-    'cercle brugge|cercle brugge koninklijke sportvereniging;' +
-    'chapecoense|associacao chapecoense de futebol;chelsea|chelsea fc|in chelsea;' +
-    'chivas|deportivo guadalajara|deportivo guadalajara s a de c v;ciudad nueva|nueva ciudad;' +
-    'clermont foot 63|clermont;' +
-    'club brugge|bruges|brugge|brugge koninklijke voetbalvereniging|brugge kv|club brugge kv;' +
-    'como 1907|como;coventry|coventry city;cruz azul|cd cruz azul;' +
-    'cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
+    'cercle brugge;chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
+    'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
+    'coventry|coventry city;cruz azul|cd cruz azul;cska moscow|pfk cska moskva;' +
+    'darmstadt 98|darmstadt;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
-    'derince bld|bld derince;dijon|dijon fco;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
     'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
-    'dynamo moscow|dinamo moskva;ec bahia|bahia|esporte clube bahia;' +
-    'ec vitoria|esporte clube vitoria|vitoria;eintracht frankfurt|e frankfurt|frankfurt;' +
-    'elversberg|sv 07 elversberg;emirates|emirates club;erzurum bb|bb erzurum;' +
+    'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
+    'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
+    'emirates|emirates club;' +
     'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
-    'estoril|estoril praia|gd estoril praia|grupo desportivo estoril praia;eto gyor|eto fc;' +
-    'fc copenhagen|copenhagen;fc porto|porto;' +
-    'fcsb|fotbal fcsb sa|steaua|steaua bucharest|steaua bucuresti;fenerbahce|fenerbahce sk;' +
-    'feyenoord rotterdam|feyenoord;flamengo|clube de regatas do flamengo|cr flamengo;' +
-    'frosinone|frosinone calcio;' +
+    'eto gyor|eto fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
+    'feyenoord rotterdam|feyenoord;frosinone|frosinone calcio;' +
     'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-    'galatasaray|galatasaray sk;genclerbirligi|genclerbirligi spor kulubu;' +
-    'glykon neron|ao glykon neron;gz r and f|guangzhou r and f;hajduk split|hnk hajduk split;' +
-    'hamburger|hamburg|hamburger sv;hannover 96|hannover;hanoi t and t|t and t hanoi;' +
+    'galatasaray|galatasaray sk;glykon neron|ao glykon neron;gz r and f|guangzhou r and f;' +
+    'hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;hannover 96|hannover;' +
     'heidenheim 1846|fussballclub heidenheim 1846;hertha berlin|hertha bsc;hull city|hull;' +
     'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
     'inter miami|inter miami cf;' +
     'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-    'ipswich town|ipswich;junior|atletico junior|junior fc;juventus|juve|juve e|juventus fc;' +
-    'krc genk|genk;krc mechelen;krylya sovetov samara|pfk krylya sovetov samara;' +
-    'kv mechelen|mechelen|yellow red koninklijke voetbalclub mechelen;' +
-    'la galaxy|los angeles galaxy;las palmas|ud las palmas;lask|lask linz;' +
-    'lausanne sport|football club lausanne sport|lausanne|sport lausanne;' +
-    'le havre|le havre ac;leeds united|leeds;' +
-    'legia warszawa|legia warsaw|legia warszawa spolka akcyjna;' +
+    'ipswich town|ipswich;juventus|juve|juve e|juventus fc;' +
+    'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
+    'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
     'leicester city|leicester|leicester sa;lens|racing club de lens;' +
     'lille osc|lille|losc lille;liverpool montevideo;livorno|livorno 1915;' +
     'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;lommel|lommel sk;' +
@@ -6974,19 +6984,14 @@ const VAR_CLUB_ALIASES_ = (() => {
     'lyon|lyon decines|ol|ol lyon|olymp lyon|olympique lyon|olympique lyonnais;' +
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
-    'marseille|olympique de marseille|olympique marseille|om;' +
-    'metalist kharkiv|metalist kharkiv 2016;metallurg mtsop|mtsop metallurg;' +
-    'minnesota|minnesota united;molde|molde fk;montpellier hsc|montpellier;' +
+    'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
     'neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
     'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
-    'nk slavonac|slavonac nk;norwich city|norwich;' +
-    'nottingham forest|forest|nott m forest|nottingham|nottm forest;novi grad s|s novi grad;' +
+    'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
     'orlando|orlando city;paderborn 07|paderborn|sc paderborn;' +
-    'palmeiras|sociedade esportiva palmeiras;panathinaikos|panathinaikos athlitikos omilos;' +
-    'paok|panthessalonikios athlitikos omilos konstantinoupoliton|paok salonika|paok saloniki;' +
     'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
-    'peterborough|peterborough united;pisa|pisa sporting;polatli 1926|1926 polatli;' +
+    'peterborough|peterborough united;pisa|pisa sporting;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
     'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
@@ -6996,31 +7001,26 @@ const VAR_CLUB_ALIASES_ = (() => {
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'recr huelva|recreativo de huelva|recreativo huelva;' +
     'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-    'red star|crvena zvezda|fudbalski klub crvena zvezda beograd|red star belgrade;' +
-    'rio grande|grande rio;royal charleroi sporting|charleroi;' +
-    'saarbrucken|1 fc saarbrucken|fv saarbrucken;sabah|sabah fk;' +
-    'saint pierroise|js saint pierroise;salernitana|salernitana 1919;sampdoria|uc sampdoria;' +
+    'royal charleroi sporting|charleroi;salernitana|salernitana 1919;' +
     'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
     'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
     'sheffield united|sheff utd;sheriff tiraspol|fc sheriff tiraspol;' +
     'shrewsbury|shrewsbury town;sl benfica|benfica;slavia prague|slavia praha;' +
     'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
-    'sporting gijon|sporting de gijon;sr brasov|brasov sr;' +
-    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;st martin m|m st martin;' +
-    'stade brestois 29|stade brestois;stade reims|stade de reims;' +
+    'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
+    'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
-    'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;tecos uag|uag tecos;' +
+    'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
     'tottenham hotspur|spurs|tottenham;' +
     'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
     'u catolica|universidad catolica;u craiova|univ craiova;udinese|udinese calcio;' +
-    'unam pumas|pumas|pumas unam|unam;union sg|union saint gilloise;' +
-    'uta arad|asociatia fotbal uta arad;valencia|valencia cf|valencia s a d;' +
-    'verona|hellas verona;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;vicenza|lr vicenza;' +
+    'union sg|union saint gilloise;valencia|valencia cf|valencia s a d;verona|hellas verona;' +
+    'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;vicenza|lr vicenza;' +
     'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
     'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
-    'west brom|west bromwich albion;west ham united|west ham;wigan|wigan athletic;' +
-    'willem ii|willem;wolverhampton wanderers|wolverhampton|wolves;' +
+    'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
+    'wolverhampton wanderers|wolverhampton|wolves;' +
     'zenit s pb|ao fk zenit sankt peterburg|ao zenit sankt peterburg|zenit saint petersburg';
   const out = {};
   const groups = spec.split(';');
@@ -7134,6 +7134,10 @@ const VAR_NATIONALITY_MAP_ = (() => {
 })();
 // END GENERATED: VAR_NATIONALITY_MAP_
 
+// BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)
+const VAR_CLUB_AFFIX_PREFIX_RE_ =
+  /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/;
+const VAR_CLUB_AFFIX_SUFFIX_RE_ = /\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/;
 const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
   atletico: true,
   inter: true,
@@ -7141,6 +7145,7 @@ const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
   athletic: true,
   vitoria: true,
 };
+// END GENERATED: CLUB_AFFIX_RULES
 
 /**
  * Canonicalizes a club name using exact alias lookup before affix stripping so
@@ -7156,11 +7161,8 @@ function canonicalVarClub_(clubName) {
   // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
   if (/-[A-Z]{2}$/.test(raw)) return norm;
   const stripped = norm
-    .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
-      ''
-    )
-    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/, '')
+    .replace(VAR_CLUB_AFFIX_PREFIX_RE_, '')
+    .replace(VAR_CLUB_AFFIX_SUFFIX_RE_, '')
     .trim();
   if (
     stripped &&
@@ -7371,11 +7373,17 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
       }
     }
   }
-  if (!VAR_CLUB_ALIASES_[normClub]) {
+  if (!VAR_CLUB_ALIASES_[normClub] && !/-[A-Z]{2}$/.test(cleanClub)) {
     const coreClub = stripClubAffixes_(normClub);
     if (
       coreClub &&
       coreClub.length >= 3 &&
+      !(
+        coreClub !== normClub &&
+        VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_[coreClub] &&
+        VAR_CLUB_ALIASES_[coreClub] &&
+        VAR_CLUB_ALIASES_[coreClub] !== targetCanon
+      ) &&
       (!VAR_CLUB_ALIASES_[coreClub] || VAR_CLUB_ALIASES_[coreClub] === targetCanon) &&
       candidates.indexOf(coreClub) === -1
     ) {
@@ -12305,6 +12313,20 @@ function handleGetOpenChallenge_(params) {
   });
 }
 
+function isOpenChallengeParticipant_(challenge, participantId) {
+  if (!challenge || typeof challenge !== 'object') return false;
+  const safePid = sanitizeOpenChallengeParticipantId_(participantId);
+  if (!safePid) return false;
+  const creatorPid = sanitizeOpenChallengeParticipantId_(challenge.creatorParticipantId);
+  if (creatorPid && creatorPid === safePid) return true;
+  const entries = Array.isArray(challenge.entries) ? challenge.entries : [];
+  for (let i = 0; i < entries.length; i++) {
+    const entryPid = entries[i] && sanitizeOpenChallengeParticipantId_(entries[i].participantId);
+    if (entryPid && entryPid === safePid) return true;
+  }
+  return false;
+}
+
 function handleCreateOpenChallenge_(payload) {
   const creatorName = sanitizeOpenChallengeName_(payload.creatorName || payload.name || '');
   if (!creatorName) {
@@ -12423,94 +12445,200 @@ function handleCreateOpenChallenge_(payload) {
     });
   }
   let challenge;
+  let rematchCoalesced = false;
+  let rematchLinkStatus = '';
   try {
     const existingLookup = readExistingOpenChallengeIds_(doc);
     const existingIds = existingLookup.existingIds;
     doc = existingLookup.doc;
 
-    if (!challengeId || existingIds.has(challengeId)) {
-      challengeId = '';
-      for (let attempt = 1; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
-        const candidate = generateOpenChallengeId_();
-        if (candidate && !existingIds.has(candidate)) {
-          challengeId = candidate;
-          break;
+    let canLinkParent = false;
+    if (parentChallengeId && existingIds.has(parentChallengeId)) {
+      const parentReadState = { doc: doc };
+      const parentChallenge = readOpenChallengeFromSheets_(doc, parentChallengeId, parentReadState);
+      doc = parentReadState.doc;
+      if (parentChallenge) {
+        if (!isOpenChallengeParticipant_(parentChallenge, creatorParticipantId)) {
+          rematchLinkStatus = 'not_participant';
+        } else {
+          const existingNextId = normalizeOpenChallengeId_(parentChallenge.nextChallengeId);
+          if (existingNextId && existingNextId !== parentChallengeId) {
+            const nextReadState = { doc: doc };
+            const existingNextChallenge = readOpenChallengeFromSheets_(
+              doc,
+              existingNextId,
+              nextReadState
+            );
+            doc = nextReadState.doc;
+            if (existingNextChallenge) {
+              if (!Array.isArray(existingNextChallenge.entries)) {
+                existingNextChallenge.entries = [];
+              }
+              if (initialEntry) {
+                const existingPuzzleNum = Number(existingNextChallenge.puzzleNum) || 0;
+                const existingLeagueSlug = String(existingNextChallenge.leagueSlug || '')
+                  .trim()
+                  .toLowerCase();
+                const existingMatchId = sanitizeOpenChallengeMatchId_(
+                  existingNextChallenge.matchId
+                );
+                const scopeMatches =
+                  existingNextChallenge.gameId === gameId &&
+                  (existingPuzzleNum === 0 || puzzleNum === existingPuzzleNum) &&
+                  existingLeagueSlug === leagueSlug &&
+                  existingMatchId === matchId;
+                const alreadySubmitted = existingNextChallenge.entries.some(
+                  (e) => e && e.participantId && e.participantId === creatorParticipantId
+                );
+                if (
+                  scopeMatches &&
+                  !alreadySubmitted &&
+                  existingNextChallenge.entries.length < OPEN_CHALLENGE_MAX_ENTRIES
+                ) {
+                  const gameRules = getOpenChallengeGameRules_(existingNextChallenge.gameId);
+                  const firstMaxScore =
+                    existingNextChallenge.entries.length > 0
+                      ? Number(existingNextChallenge.entries[0].maxScore)
+                      : NaN;
+                  const candidateMaxScore = Number(initialEntry.maxScore);
+                  const pinnedMaxScore =
+                    gameRules &&
+                    Number.isInteger(firstMaxScore) &&
+                    firstMaxScore >= 1 &&
+                    firstMaxScore <= gameRules.maxScore
+                      ? firstMaxScore
+                      : gameRules &&
+                          Number.isInteger(candidateMaxScore) &&
+                          candidateMaxScore >= 1 &&
+                          candidateMaxScore <= gameRules.maxScore
+                        ? candidateMaxScore
+                        : gameRules
+                          ? gameRules.maxScore
+                          : initialEntry.maxScore;
+                  if (initialEntry.score <= pinnedMaxScore) {
+                    initialEntry.maxScore = pinnedMaxScore;
+                    doc = appendOpenChallengeRow_(
+                      OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+                      OPEN_CHALLENGE_ENTRIES_HEADERS,
+                      (liveHeaders) =>
+                        sanitizeRow(
+                          buildOpenChallengeEntryRow_(
+                            liveHeaders,
+                            existingNextChallenge.id,
+                            initialEntry
+                          )
+                        ),
+                      doc,
+                      true
+                    );
+                    existingNextChallenge.entries.push(initialEntry);
+                  }
+                }
+              }
+              const coalescedCacheKey = OPEN_CHALLENGE_CACHE_PREFIX + existingNextChallenge.id;
+              safeCachePutJson_(
+                coalescedCacheKey,
+                existingNextChallenge,
+                OPEN_CHALLENGE_CACHE_TTL_SECONDS
+              );
+              challenge = existingNextChallenge;
+              rematchCoalesced = true;
+            }
+          } else {
+            canLinkParent = true;
+          }
         }
       }
-      if (!challengeId) {
-        return jsonResponse_({
-          status: 'error',
-          message: 'Failed to generate unique challenge ID, please retry',
-        });
-      }
-      ({ challengeRowBuilder, initialEntryRowBuilder } =
-        buildOpenChallengeRowBuilders(challengeId));
     }
 
-    doc = appendOpenChallengeRow_(
-      OPEN_CHALLENGES_SHEET_NAME,
-      OPEN_CHALLENGE_HEADERS,
-      challengeRowBuilder,
-      doc,
-      true
-    );
+    if (!rematchCoalesced) {
+      if (!challengeId || existingIds.has(challengeId)) {
+        challengeId = '';
+        for (let attempt = 1; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
+          const candidate = generateOpenChallengeId_();
+          if (candidate && !existingIds.has(candidate)) {
+            challengeId = candidate;
+            break;
+          }
+        }
+        if (!challengeId) {
+          return jsonResponse_({
+            status: 'error',
+            message: 'Failed to generate unique challenge ID, please retry',
+          });
+        }
+        ({ challengeRowBuilder, initialEntryRowBuilder } =
+          buildOpenChallengeRowBuilders(challengeId));
+      }
 
-    const entries = [];
-    if (initialEntry) {
-      appendOpenChallengeRow_(
-        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-        OPEN_CHALLENGE_ENTRIES_HEADERS,
-        initialEntryRowBuilder,
+      doc = appendOpenChallengeRow_(
+        OPEN_CHALLENGES_SHEET_NAME,
+        OPEN_CHALLENGE_HEADERS,
+        challengeRowBuilder,
         doc,
         true
       );
-      entries.push(initialEntry);
-    }
 
-    challenge = {
-      id: challengeId,
-      createdAt: createdAt,
-      gameId: gameId,
-      puzzleNum: puzzleNum,
-      leagueSlug: leagueSlug,
-      creatorName: creatorName,
-      creatorParticipantId: creatorParticipantId,
-      puzzleUrl: puzzleUrl,
-      lang: lang,
-      matchId: matchId,
-      nextChallengeId: '',
-      entries: entries,
-    };
-
-    const keysToInvalidate = [OPEN_CHALLENGE_CACHE_PREFIX + challenge.id];
-    if (
-      parentChallengeId &&
-      parentChallengeId !== challengeId &&
-      existingIds.has(parentChallengeId)
-    ) {
-      const linkRes = linkParentOpenChallenge_(
-        doc,
-        parentChallengeId,
-        challengeId,
-        existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null
-      );
-      doc = linkRes.doc || doc;
-      if (linkRes.linked) {
-        keysToInvalidate.push(OPEN_CHALLENGE_CACHE_PREFIX + parentChallengeId);
+      const entries = [];
+      if (initialEntry) {
+        doc = appendOpenChallengeRow_(
+          OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+          OPEN_CHALLENGE_ENTRIES_HEADERS,
+          initialEntryRowBuilder,
+          doc,
+          true
+        );
+        entries.push(initialEntry);
       }
-    }
 
-    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
-    safeCacheRemoveKeys_(keysToInvalidate);
-    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+      challenge = {
+        id: challengeId,
+        createdAt: createdAt,
+        gameId: gameId,
+        puzzleNum: puzzleNum,
+        leagueSlug: leagueSlug,
+        creatorName: creatorName,
+        creatorParticipantId: creatorParticipantId,
+        puzzleUrl: puzzleUrl,
+        lang: lang,
+        matchId: matchId,
+        nextChallengeId: '',
+        entries: entries,
+      };
+
+      const keysToInvalidate = [OPEN_CHALLENGE_CACHE_PREFIX + challenge.id];
+      if (canLinkParent && parentChallengeId && parentChallengeId !== challengeId) {
+        const linkRes = linkParentOpenChallenge_(
+          doc,
+          parentChallengeId,
+          challengeId,
+          existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null
+        );
+        doc = linkRes.doc || doc;
+        if (linkRes.linked) {
+          keysToInvalidate.push(OPEN_CHALLENGE_CACHE_PREFIX + parentChallengeId);
+        }
+      }
+
+      const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
+      safeCacheRemoveKeys_(keysToInvalidate);
+      safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+    }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Open Challenge');
   }
 
-  return jsonResponse_({
+  const responsePayload = {
     status: 'success',
     challenge: sanitizeOpenChallengeForResponse_(challenge, creatorParticipantId),
-  });
+  };
+  if (rematchCoalesced) {
+    responsePayload.rematchCoalesced = true;
+  }
+  if (rematchLinkStatus) {
+    responsePayload.rematchLinkStatus = rematchLinkStatus;
+  }
+  return jsonResponse_(responsePayload);
 }
 
 function handleSubmitOpenChallengeEntry_(payload) {
