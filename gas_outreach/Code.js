@@ -814,12 +814,13 @@ function writeMatrixToSheetSafe_(sheet, startRow, startCol, matrix) {
 }
 
 /**
- * Migrates legacy 10-column or pre-PR-#475 15-column sheets so follow-up headers
- * (Thread ID, Follow-Up Stage, Next Action Date) exist without overwriting attribution columns.
+ * Migrates legacy 10-column, pre-PR-#475 15-column, or partially migrated sheets so follow-up
+ * headers (Thread ID, Follow-Up Stage, Next Action Date) exist without duplicating existing
+ * follow-up headers or overwriting attribution columns.
  * - Idempotent: if all 3 follow-up headers already exist anywhere in row 1, makes no shifts.
- * - If any OUTREACH_ATTRIBUTION_HEADERS occupy columns K to O (specifically colliding with
- *   columns 11 to 13) and follow-up headers are missing, shifts columns 11..lastCol right by 3
- *   (moving K..O to N..R) before writing follow-up headers to K1:M1.
+ * - If only 1 or 2 follow-up headers are missing, inserts or appends ONLY the missing headers.
+ * - If any OUTREACH_ATTRIBUTION_HEADERS exist in row 1, inserts only the missing header count
+ *   immediately before the earliest attribution column so attribution data is shifted intact.
  */
 function migrateAndEnsureFollowUpHeaders_(sheet) {
   if (!sheet) {
@@ -840,7 +841,11 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const existingStageCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null;
   const existingNextDateCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null;
 
-  if (existingThreadCol && existingStageCol && existingNextDateCol) {
+  const missingHeaders = FOLLOWUP_HEADERS.filter(
+    (headerName) => !headerToCol[normalizeSheetHeader_(headerName)]
+  );
+
+  if (missingHeaders.length === 0) {
     return {
       threadIdCol: existingThreadCol,
       followupStageCol: existingStageCol,
@@ -853,36 +858,49 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
   const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
 
-  // Detect whether any attribution header occupies columns K..M (11..13, indices 10..12)
-  // which would be overwritten by writing the 3 follow-up headers at K..M.
-  let hasAttributionInFollowUpSlot = false;
-  for (let c = COL_THREAD_ID - 1; c < Math.min(headerRow.length, COL_NEXT_ACTION_DATE); c++) {
-    if (attributionSet.has(normalizeSheetHeader_(headerRow[c]))) {
-      hasAttributionInFollowUpSlot = true;
-      break;
-    }
-  }
-
-  if (hasAttributionInFollowUpSlot) {
-    const shiftCount = FOLLOWUP_HEADERS.length;
-    if (typeof sheet.insertColumnsBefore === 'function') {
-      sheet.insertColumnsBefore(COL_THREAD_ID, shiftCount);
-    } else {
-      const shiftWidth = Math.max(1, lastCol - (COL_THREAD_ID - 1));
-      const existingTailValues = sheet.getRange(1, COL_THREAD_ID, lastRow, shiftWidth).getValues();
-      writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID + shiftCount, existingTailValues);
-      if (lastRow > 1) {
-        const blankRows = [];
-        for (let r = 1; r < lastRow; r++) {
-          blankRows.push(['', '', '']);
-        }
-        writeMatrixToSheetSafe_(sheet, 2, COL_THREAD_ID, blankRows);
+  let firstAttributionCol = null;
+  let lastNonEmptyHeaderCol = 0;
+  for (let c = 0; c < headerRow.length; c++) {
+    const norm = normalizeSheetHeader_(headerRow[c]);
+    if (norm) {
+      lastNonEmptyHeaderCol = c + 1;
+      if (firstAttributionCol === null && attributionSet.has(norm)) {
+        firstAttributionCol = c + 1;
       }
     }
   }
 
-  writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID, [FOLLOWUP_HEADERS]);
-  const followUpHeaderRange = sheet.getRange(1, COL_THREAD_ID, 1, FOLLOWUP_HEADERS.length);
+  const missingCount = missingHeaders.length;
+  let writeStartCol;
+
+  if (firstAttributionCol !== null) {
+    writeStartCol = firstAttributionCol;
+    if (typeof sheet.insertColumnsBefore === 'function') {
+      sheet.insertColumnsBefore(firstAttributionCol, missingCount);
+    } else {
+      const shiftWidth = Math.max(1, lastCol - (firstAttributionCol - 1));
+      const existingTailValues = sheet
+        .getRange(1, firstAttributionCol, lastRow, shiftWidth)
+        .getValues();
+      writeMatrixToSheetSafe_(sheet, 1, firstAttributionCol + missingCount, existingTailValues);
+      if (lastRow > 1) {
+        const blankRow = [];
+        for (let b = 0; b < missingCount; b++) {
+          blankRow.push('');
+        }
+        const blankRows = [];
+        for (let r = 1; r < lastRow; r++) {
+          blankRows.push(blankRow.slice());
+        }
+        writeMatrixToSheetSafe_(sheet, 2, firstAttributionCol, blankRows);
+      }
+    }
+  } else {
+    writeStartCol = Math.max(lastNonEmptyHeaderCol + 1, COL_THREAD_ID);
+  }
+
+  writeMatrixToSheetSafe_(sheet, 1, writeStartCol, [missingHeaders]);
+  const followUpHeaderRange = sheet.getRange(1, writeStartCol, 1, missingCount);
   if (typeof followUpHeaderRange.setBackground === 'function') {
     followUpHeaderRange
       .setBackground('#0E0E0E')
@@ -892,6 +910,54 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   }
 
   return resolveFollowUpColumns_(sheet);
+}
+
+/**
+ * Builds a sanitized outreach row aligned to the live sheet header index map (1-based columns)
+ * instead of assuming fixed positional indices.
+ */
+function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
+  const fieldByHeader = [
+    ['Status', fields.status],
+    ['Company / Entity', fields.company],
+    ['Category', fields.category],
+    ['Recipient Email', fields.email],
+    ['Fallback Channel', fields.fallbackChannel],
+    ['Fallback URL / Handle', fields.fallbackUrl],
+    ['Subject', fields.subject],
+    ['Email Body', fields.body],
+    ['Sent Timestamp', fields.sentTimestamp !== undefined ? fields.sentTimestamp : ''],
+    ['Notes / Log', fields.notes],
+    ['Thread ID', fields.threadId !== undefined ? fields.threadId : ''],
+    ['Follow-Up Stage', fields.followupStage !== undefined ? fields.followupStage : ''],
+    ['Next Action Date', fields.nextActionDate !== undefined ? fields.nextActionDate : ''],
+  ];
+
+  let rowWidth = Math.max(HEADERS.length, Number(minWidth) || 0);
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    if (col && col > rowWidth) {
+      rowWidth = col;
+    }
+  }
+
+  const row = [];
+  for (let c = 0; c < rowWidth; c++) {
+    row.push('');
+  }
+
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    const targetIdx = col ? col - 1 : i;
+    if (targetIdx >= 0) {
+      while (row.length <= targetIdx) {
+        row.push('');
+      }
+      row[targetIdx] = fieldByHeader[i][1] !== undefined ? fieldByHeader[i][1] : '';
+    }
+  }
+
+  return sanitizeRow(row);
 }
 
 /**
@@ -3292,30 +3358,37 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       }
     }
 
-    sheet.appendRow(
-      sanitizeRow([
-        initialStatus,
-        company,
-        detectedCategory.label,
-        primaryEmail,
-        fallbackChannel,
-        fallbackUrl,
-        subject,
-        body,
-        '',
-        notesLog,
-        '',
-        '',
-        '',
-      ])
+    migrateAndEnsureFollowUpHeaders_(sheet);
+    const headerToCol = readSheetHeaderIndexMap_(sheet);
+    const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    const rowToAppend = buildOutreachRowFromHeaderMap_(
+      headerToCol,
+      {
+        status: initialStatus,
+        company: company,
+        category: detectedCategory.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: subject,
+        body: body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      },
+      rowWidth
     );
+    sheet.appendRow(rowToAppend);
 
     // Apply status dropdown validation to newly appended row
     const lastRow = sheet.getLastRow();
+    const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
     const statusRule = SpreadsheetApp.newDataValidation()
       .requireValueInList(STATUS_OPTIONS, true)
       .build();
-    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    sheet.getRange(lastRow, statusCol).setDataValidation(statusRule);
     safeSpreadsheetFlush();
 
     return { success: true, company: company, email: primaryEmail, domain: domain };
@@ -3903,16 +3976,30 @@ function formatIsoDateOnly(timestampMs) {
 }
 
 /**
- * Computes an ISO date string (YYYY-MM-DD) `daysAhead` days after `baseMs`.
+ * Computes an ISO date string (YYYY-MM-DD) `daysAhead` calendar days after `baseMs`
+ * in the script timezone using UTC calendar arithmetic (DST-safe).
  */
 function computeNextActionDateIso(baseMs, daysAhead) {
-  const offsetDays = typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? daysAhead : 0;
-  return formatIsoDateOnly(baseMs + offsetDays * 24 * 60 * 60 * 1000);
+  const offsetDays =
+    typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? Math.trunc(daysAhead) : 0;
+  const baseDateIso = formatIsoDateOnly(baseMs);
+  const parts = baseDateIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) {
+    return baseDateIso;
+  }
+  const target = new Date(
+    Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]) + offsetDays)
+  );
+  const y = String(target.getUTCFullYear()).padStart(4, '0');
+  const m = String(target.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(target.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
 }
 
 /**
  * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD in the script timezone,
- * or '' if invalid.
+ * or '' if invalid. Bare YYYY-MM-DD strings return unchanged; full ISO timestamps with time or
+ * timezone suffixes are parsed as instants and formatted in the script timezone.
  */
 function normalizeIsoDateOnly(value) {
   const isDateObj =
@@ -3924,12 +4011,15 @@ function normalizeIsoDateOnly(value) {
     .replace(/^'/, '')
     .trim();
   if (!str) return '';
-  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
   const parsed = Date.parse(str);
   if (!Number.isNaN(parsed)) {
     return formatIsoDateOnly(parsed);
   }
+  const isoPrefixMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoPrefixMatch) return isoPrefixMatch[1];
   return '';
 }
 
@@ -5759,23 +5849,21 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       if (!pendingRowsByTab[tabName]) {
         pendingRowsByTab[tabName] = [];
       }
-      pendingRowsByTab[tabName].push(
-        sanitizeRow([
-          initialStatus,
-          company,
-          category.label,
-          primaryEmail,
-          fallbackChannel,
-          fallbackUrl,
-          pitch.subject,
-          pitch.body,
-          '',
-          notesLog,
-          '',
-          '',
-          '',
-        ])
-      );
+      pendingRowsByTab[tabName].push({
+        status: initialStatus,
+        company: company,
+        category: category.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: pitch.subject,
+        body: pitch.body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      });
 
       batchDomains.add(domain);
       existingDomains.add(domain);
@@ -5798,8 +5886,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
 
     for (let t = 0; t < tabsToWrite.length; t++) {
       const tabName = tabsToWrite[t];
-      const rowsToAppend = pendingRowsByTab[tabName];
-      if (!rowsToAppend || rowsToAppend.length === 0) continue;
+      const pendingRecords = pendingRowsByTab[tabName];
+      if (!pendingRecords || pendingRecords.length === 0) continue;
 
       const isSpanishTab = tabName === OUTREACH_TAB_ES;
       let sheet = ss.getSheetByName(tabName);
@@ -5808,6 +5896,13 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         else setupEnglishOutreachTab();
         sheet = ss.getSheetByName(tabName);
       }
+
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      const headerToCol = readSheetHeaderIndexMap_(sheet);
+      const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+      const rowsToAppend = pendingRecords.map((record) =>
+        buildOutreachRowFromHeaderMap_(headerToCol, record, rowWidth)
+      );
 
       const startRow = sheet.getLastRow() + 1;
       sheet
@@ -5818,7 +5913,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
           .requireValueInList(STATUS_OPTIONS, true)
           .build();
       }
-      sheet.getRange(startRow, 1, rowsToAppend.length, 1).setDataValidation(statusRule);
+      const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
+      sheet.getRange(startRow, statusCol, rowsToAppend.length, 1).setDataValidation(statusRule);
       wroteAny = true;
     }
 
