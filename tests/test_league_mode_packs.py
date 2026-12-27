@@ -1767,7 +1767,9 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             puzzles.extend(chunk.get("puzzles", []))
         self.assertEqual(manifest.get("count"), len(puzzles))
 
-        self.assertTrue((REPO_ROOT / "leagues" / "europa-league" / "linem-up" / "index.html").is_file())
+        self.assertTrue(
+            (REPO_ROOT / "leagues" / "europa-league" / "linem-up" / "index.html").is_file()
+        )
         self.assertTrue(
             (REPO_ROOT / "es" / "ligas" / "europa-league" / "once-inicial" / "index.html").is_file()
         )

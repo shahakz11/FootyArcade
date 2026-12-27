@@ -771,7 +771,9 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
 
         score = combined_mv_m
         score += min(total_goals, 7) * 25.0
-        if comp_id in ("CL", "EL") and any(kr.lower() in round_str.lower() for kr in knockout_rounds):
+        if comp_id in ("CL", "EL") and any(
+            kr.lower() in round_str.lower() for kr in knockout_rounds
+        ):
             score += 140.0 if comp_id == "CL" else 110.0
         if season_int == 2025:
             score += 90.0
