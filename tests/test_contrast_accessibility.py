@@ -231,7 +231,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(black, accent_mol), 4.5)
 
     def test_this_and_that_template_and_compiled_tokens(self):
-        """Verify This & That template and compiled pages use #c084fc and text-on-surface-variant."""
+        """Verify This & That template and compiled pages use #d8b4fe (216, 180, 254) dark accent default and text-on-surface-variant."""
         paths = [
             os.path.join(PROJECT_ROOT, "templates", "this_and_that_template.html"),
             os.path.join(PROJECT_ROOT, "games", "this_and_that.html"),
@@ -261,7 +261,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
             self.assertNotIn("#a855f7", content, f"Legacy #a855f7 found in {path}")
             self.assertNotIn("168, 85, 247", content, f"Legacy RGB 168, 85, 247 found in {path}")
-            self.assertIn("192, 132, 252", content, f"Expected RGB 192, 132, 252 in {path}")
+            self.assertIn("216, 180, 254", content, f"Expected RGB 216, 180, 254 in {path}")
             self.assertIn("engines/this_and_that.min.js?v=", content)
             self.assertNotIn(
                 "text-white/40", content, f"Low-contrast text-white/40 found in {path}"
@@ -1626,7 +1626,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 ctx.close()
 
     def test_more_or_less_template_compiled_and_registry_accessibility(self):
-        """Verify More or Less uses #fb7185 (251, 113, 133), aria-hidden #lives-container, and focusable #modal-breakdown-list."""
+        """Verify More or Less uses #fb7185 engine accent with #fda4af (253, 164, 175) dark inline RGB default, aria-hidden #lives-container, and focusable #modal-breakdown-list."""
         paths = [
             os.path.join(PROJECT_ROOT, "templates", "more_or_less_template.html"),
             os.path.join(PROJECT_ROOT, "games", "more_or_less.html"),
@@ -1650,7 +1650,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
             self.assertNotIn("#f43f5e", content, f"Legacy #f43f5e found in {rel}")
             self.assertNotIn("244, 63, 94", content, f"Legacy RGB 244, 63, 94 found in {rel}")
-            self.assertIn("251, 113, 133", content, f"Expected RGB 251, 113, 133 in {rel}")
+            self.assertIn("253, 164, 175", content, f"Expected RGB 253, 164, 175 in {rel}")
             self.assertIn("engines/more_or_less.min.js?v=", content, f"Missing engine ref in {rel}")
 
             lives_match = re.search(r'<div[^>]*id="lives-container"[^>]*>', content)
