@@ -423,7 +423,11 @@ def _matches_cached_sequence(candidate, cached):
 
 def _build_verifier_club_index_bundle(all_clubs):
     """Builds a read-only club lookup bundle for PuzzleVerifier."""
+    from scripts.alias_utils import normalize_search_text
+
     primary_by_name, primary_by_canon = _build_primary_club_catalog_index(all_clubs)
+    primary_by_norm = {}
+    primary_by_alias_norm = {}
     club_primary_names = set()
     selectable_club_norms = set()
     selectable_club_canons = set()
@@ -433,8 +437,25 @@ def _build_verifier_club_index_bundle(all_clubs):
             stripped = (cname or "").strip()
             if stripped:
                 club_primary_names.add(stripped)
+                entry = primary_by_name.get(stripped)
+                if entry is not None:
+                    p_norm = normalize_search_text(stripped)
+                    if p_norm and p_norm not in primary_by_norm:
+                        primary_by_norm[p_norm] = entry
+                    for alias in entry.get("aliases") or ():
+                        if isinstance(alias, str) and alias.strip():
+                            a_norm = normalize_search_text(alias)
+                            if a_norm and a_norm not in primary_by_alias_norm:
+                                primary_by_alias_norm[a_norm] = entry
         elif isinstance(c, str):
             cname = c
+            stripped = cname.strip()
+            if stripped:
+                entry = primary_by_name.get(stripped)
+                if entry is not None:
+                    p_norm = normalize_search_text(stripped)
+                    if p_norm and p_norm not in primary_by_norm:
+                        primary_by_norm[p_norm] = entry
         else:
             cname = ""
         if not cname:
@@ -450,6 +471,8 @@ def _build_verifier_club_index_bundle(all_clubs):
         {
             "primary_clubs_by_name": MappingProxyType(primary_by_name),
             "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+            "primary_clubs_by_norm": MappingProxyType(primary_by_norm),
+            "primary_clubs_by_alias_norm": MappingProxyType(primary_by_alias_norm),
             "club_primary_names": frozenset(club_primary_names),
             "_selectable_club_norms": frozenset(selectable_club_norms),
             "_selectable_club_canons": frozenset(selectable_club_canons),
@@ -1639,7 +1662,12 @@ class PuzzleVerifier:
 
         self.primary_clubs_by_name = club_indexes["primary_clubs_by_name"]
         self.primary_clubs_by_canon = club_indexes["primary_clubs_by_canon"]
+        self.primary_clubs_by_norm = club_indexes["primary_clubs_by_norm"]
+        self.primary_clubs_by_alias_norm = club_indexes["primary_clubs_by_alias_norm"]
         self.club_primary_names = club_indexes["club_primary_names"]
+        self._club_indexes_bundle = club_indexes
+        self._club_indexes_list_ref = self.all_clubs
+        self._club_indexes_all_clubs_len = len(self.all_clubs)
 
         self.player_ids_in_all = player_indexes["player_ids_in_all"]
         self._player_ids = player_indexes["_player_ids"]
@@ -3193,6 +3221,8 @@ class PuzzleVerifier:
         custom_clubs = []
         unknown_club_id_re = re.compile(r"^custom:club:unknown(?:-\d+)?$")
 
+        from scripts.alias_utils import HTML_ENTITY_RE
+
         for idx, c in enumerate(self.all_clubs):
             if isinstance(c, str):
                 if INVISIBLE_UNICODE_RE.search(c):
@@ -3201,6 +3231,15 @@ class PuzzleVerifier:
                         0,
                         "ERROR",
                         f"all_clubs.json[{idx}]: invisible Unicode character in club name {c!r}",
+                        "club",
+                        c,
+                    )
+                if HTML_ENTITY_RE.search(c):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}]: raw HTML entity in club name {c!r}",
                         "club",
                         c,
                     )
@@ -3229,6 +3268,15 @@ class PuzzleVerifier:
                     "club",
                     cname,
                 )
+            if isinstance(cname, str) and HTML_ENTITY_RE.search(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): raw HTML entity in club name {cname!r}",
+                    "club",
+                    cname,
+                )
             if isinstance(aliases, list):
                 for alias in aliases:
                     if isinstance(alias, str) and INVISIBLE_UNICODE_RE.search(alias):
@@ -3237,6 +3285,15 @@ class PuzzleVerifier:
                             0,
                             "ERROR",
                             f"all_clubs.json[{idx}] ({cid}): invisible Unicode character in alias {alias!r}",
+                            "club",
+                            cname,
+                        )
+                    if isinstance(alias, str) and HTML_ENTITY_RE.search(alias):
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_clubs.json[{idx}] ({cid}): raw HTML entity in alias {alias!r}",
                             "club",
                             cname,
                         )
@@ -4648,9 +4705,28 @@ class PuzzleVerifier:
         self._club_alias_maps_cache = (cfg_id, alias_map, norm_alias_map)
         return alias_map, norm_alias_map
 
+    def _get_club_catalog_indexes(self):
+        """Return up-to-date club catalog indexes, rebuilding lazily if self.all_clubs was replaced."""
+        if (
+            getattr(self, "_club_indexes_bundle", None) is None
+            or getattr(self, "_club_indexes_list_ref", None) is not self.all_clubs
+            or getattr(self, "_club_indexes_all_clubs_len", None) != len(self.all_clubs)
+        ):
+            bundle = _build_verifier_club_index_bundle(self.all_clubs)
+            self._club_indexes_bundle = bundle
+            self._club_indexes_list_ref = self.all_clubs
+            self._club_indexes_all_clubs_len = len(self.all_clubs)
+            self.primary_clubs_by_name = bundle["primary_clubs_by_name"]
+            self.primary_clubs_by_canon = bundle["primary_clubs_by_canon"]
+            self.primary_clubs_by_norm = bundle["primary_clubs_by_norm"]
+            self.primary_clubs_by_alias_norm = bundle["primary_clubs_by_alias_norm"]
+            self.club_primary_names = bundle["club_primary_names"]
+        return self._club_indexes_bundle
+
     def _canonicalize_club_token(self, club_name):
-        """Return (canonical_name, is_non_canonical) for a club token via the authoritative canonicalizer."""
-        from scripts.alias_utils import canonicalize_club_name
+        """Return (canonical_name, is_non_canonical) for a club token via the authoritative canonicalizer
+        and all_clubs.json canonical names and aliases."""
+        from scripts.alias_utils import canonicalize_club_name, normalize_search_text
 
         raw = str(club_name or "").strip()
         if not raw:
@@ -4667,6 +4743,19 @@ class PuzzleVerifier:
             use_config_aliases=True,
         )
         resolved = canon or raw
+        club_idx = self._get_club_catalog_indexes()
+        primary_by_name = club_idx["primary_clubs_by_name"]
+        if primary_by_name and resolved not in primary_by_name:
+            primary_by_norm = club_idx["primary_clubs_by_norm"]
+            primary_by_alias_norm = club_idx["primary_clubs_by_alias_norm"]
+            for candidate in (resolved, raw):
+                c_norm = normalize_search_text(candidate)
+                if not c_norm:
+                    continue
+                entry = primary_by_norm.get(c_norm) or primary_by_alias_norm.get(c_norm)
+                if entry and entry.get("name"):
+                    resolved = entry["name"]
+                    break
         return resolved, resolved != raw
 
     def audit_player_chain(self, puzzle_num):
@@ -8335,6 +8424,17 @@ class PuzzleVerifier:
                     "club",
                     raw_club,
                 )
+            else:
+                primary_by_name = self._get_club_catalog_indexes()["primary_clubs_by_name"]
+                if primary_by_name and canon_club not in primary_by_name:
+                    self.log_issue(
+                        "league_packs",
+                        0,
+                        "ERROR",
+                        f"{location}: uncatalogued {field_label} '{raw_club}' missing from all_clubs.json",
+                        "club",
+                        raw_club,
+                    )
 
         def _extract_anyone_but_clubs(label):
             lbl = str(label or "").strip()

@@ -148,7 +148,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 15,UEFA Europa League 2012/13,Nikola Djurdjic,Helsingborgs IF,4,6,Serbia,46162
 15,UEFA Europa League 2012/13,Victor Moses,Chelsea,4,6,Nigeria,59866
 15,UEFA Europa League 2012/13,Marko Livaja,Inter,4,6,Croatia,95438
-15,UEFA Europa League 2012/13,Cleiton Xavier,Metalist Kharkiv (- 2016),4,7,Brazil,27378
+15,UEFA Europa League 2012/13,Cleiton Xavier,Metalist Kharkiv,4,7,Brazil,27378
 16,Bundesliga 2020/21,Robert Lewandowski,Bayern Munich,41,29,Poland,38253
 16,Bundesliga 2020/21,André Silva,Eintracht Frankfurt,28,32,Portugal,198008
 16,Bundesliga 2020/21,Erling Haaland,Borussia Dortmund,27,28,Norway,418560
@@ -241,11 +241,11 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 24,UEFA Europa League 2021/22,Ciro Immobile,Lazio,4,7,Italy,105521
 25,UEFA Europa League 2014/15,Romelu Lukaku,Everton,8,9,Belgium,96341
 25,UEFA Europa League 2014/15,Gonzalo Higuaín,Napoli,7,14,Argentina,39153
-25,UEFA Europa League 2014/15,Stefanos Athanasiadis,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,6,6,Greece,45970
+25,UEFA Europa League 2014/15,Stefanos Athanasiadis,PAOK,6,6,Greece,45970
 25,UEFA Europa League 2014/15,Lior Refaelov,Club Brugge,6,11,Israel,24484
 25,UEFA Europa League 2014/15,Andrej Kramaric,HNK Rijeka,5,6,Croatia,46580
 25,UEFA Europa League 2014/15,Harry Kane,Tottenham,5,7,England,132098
-25,UEFA Europa League 2014/15,Demba Ba,Beşiktaş Jimnastik Kulübü,5,8,Senegal,40205
+25,UEFA Europa League 2014/15,Demba Ba,Besiktas,5,8,Senegal,40205
 25,UEFA Europa League 2014/15,Claudio Beauvue,EA Guingamp,5,8,Guadeloupe,58818
 25,UEFA Europa League 2014/15,Kevin De Bruyne,Wolfsburg,5,11,Belgium,88755
 25,UEFA Europa League 2014/15,Rodrigo Palacio,Inter,4,6,Argentina,39099
@@ -653,7 +653,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 66,UEFA Europa League 2023/24,Romelu Lukaku,Roma,7,13,Belgium,96341
 66,UEFA Europa League 2023/24,João Pedro,Brighton,6,6,Brazil,626724
 66,UEFA Europa League 2023/24,Gianluca Scamacca,Atalanta,6,11,Italy,315867
-66,UEFA Europa League 2023/24,Fotis Ioannidis,Panathinaikos Athlitikos Omilos,5,6,Greece,532444
+66,UEFA Europa League 2023/24,Fotis Ioannidis,Panathinaikos,5,6,Greece,532444
 66,UEFA Europa League 2023/24,Michael Gregoritsch,Freiburg,5,8,Austria,120205
 66,UEFA Europa League 2023/24,Victor Boniface,Bayer Leverkusen,5,8,Nigeria,656681
 66,UEFA Europa League 2023/24,Mohamed Salah,Liverpool,5,9,Egypt,148455
@@ -1869,16 +1869,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 187,Hamburger (2012–2026),Lewis Holtby,Hamburger,10,101,Germany,55508
 187,Hamburger (2012–2026),Filip Kostić,Hamburger,9,61,Serbia,161011
 187,Hamburger (2012–2026),Maximilian Beister,Hamburger,8,44,Germany,58379
-188,Wigan Athletic (2012–2026),Arouna Koné,Wigan Athletic,11,34,Ivory Coast,8552
-188,Wigan Athletic (2012–2026),Shaun Maloney,Wigan Athletic,6,36,Scotland,9508
-188,Wigan Athletic (2012–2026),Franco Di Santo,Wigan Athletic,5,35,Argentina,59783
-188,Wigan Athletic (2012–2026),Emmerson Boyce,Wigan Athletic,4,36,Barbados,19641
-188,Wigan Athletic (2012–2026),Jordi Gómez,Wigan Athletic,3,32,Spain,39010
-188,Wigan Athletic (2012–2026),James McArthur,Wigan Athletic,3,34,Scotland,41416
-188,Wigan Athletic (2012–2026),James McCarthy,Wigan Athletic,3,38,Ireland,45333
-188,Wigan Athletic (2012–2026),Iván Ramis,Wigan Athletic,2,16,Spain,26066
-188,Wigan Athletic (2012–2026),Callum McManaman,Wigan Athletic,2,20,England,61711
-188,Wigan Athletic (2012–2026),Ángelo Henríquez,Wigan Athletic,1,4,Chile,189740
+188,Wigan Athletic (2012–2026),Arouna Koné,Wigan,11,34,Ivory Coast,8552
+188,Wigan Athletic (2012–2026),Shaun Maloney,Wigan,6,36,Scotland,9508
+188,Wigan Athletic (2012–2026),Franco Di Santo,Wigan,5,35,Argentina,59783
+188,Wigan Athletic (2012–2026),Emmerson Boyce,Wigan,4,36,Barbados,19641
+188,Wigan Athletic (2012–2026),Jordi Gómez,Wigan,3,32,Spain,39010
+188,Wigan Athletic (2012–2026),James McArthur,Wigan,3,34,Scotland,41416
+188,Wigan Athletic (2012–2026),James McCarthy,Wigan,3,38,Ireland,45333
+188,Wigan Athletic (2012–2026),Iván Ramis,Wigan,2,16,Spain,26066
+188,Wigan Athletic (2012–2026),Callum McManaman,Wigan,2,20,England,61711
+188,Wigan Athletic (2012–2026),Ángelo Henríquez,Wigan,1,4,Chile,189740
 189,Cremonese (2012–2026),Federico Bonazzoli,Cremonese,10,35,Italy,241527
 189,Cremonese (2012–2026),David Okereke,Cremonese,9,43,Nigeria,413605
 189,Cremonese (2012–2026),Daniel Ciofani,Cremonese,8,32,Italy,29605
@@ -2109,26 +2109,26 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Shakhov,Dnipro,11,47,Ukraine,58970
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Bruno Gama,Dnipro,10,82,Portugal,15568
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Artem Fedetskyi,Dnipro,7,100,Ukraine,58000
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Cenk Tosun,Beşiktaş Jimnastik Kulübü,76,193,Turkey,45671
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Vincent Aboubakar,Beşiktaş Jimnastik Kulübü,51,100,Cameroon,147487
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Talisca,Beşiktaş Jimnastik Kulübü,34,72,Brazil,258626
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Olcay Sahan,Beşiktaş Jimnastik Kulübü,34,157,Turkey,36200
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Cyle Larin,Beşiktaş Jimnastik Kulübü,32,92,Canada,343463
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Oğuzhan Özyakup,Beşiktaş Jimnastik Kulübü,30,267,Turkey,77966
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Mario Gómez,Beşiktaş Jimnastik Kulübü,28,38,Germany,6288
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Ryan Babel,Beşiktaş Jimnastik Kulübü,28,78,Netherlands,16135
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Atiba Hutchinson,Beşiktaş Jimnastik Kulübü,25,306,Canada,16101
-212,Beşiktaş Jimnastik Kulübü (2012–2026),Demba Ba,Beşiktaş Jimnastik Kulübü,24,39,Senegal,40205
-213,GD Estoril Praia (2012–2026),Yanis Begraoui,GD Estoril Praia,31,68,Morocco,569376
-213,GD Estoril Praia (2012–2026),Alejandro Marqués,GD Estoril Praia,27,105,Venezuela,525602
-213,GD Estoril Praia (2012–2026),Kléber,GD Estoril Praia,24,69,Brazil,103585
-213,GD Estoril Praia (2012–2026),Léo Bonatini,GD Estoril Praia,21,48,Brazil,181781
-213,GD Estoril Praia (2012–2026),Luís Leal,GD Estoril Praia,16,46,Sao Tome and Principe,158419
-213,GD Estoril Praia (2012–2026),Evandro,GD Estoril Praia,14,59,Brazil,53359
-213,GD Estoril Praia (2012–2026),João Carvalho,GD Estoril Praia,13,90,Portugal,258005
-213,GD Estoril Praia (2012–2026),Steven Vitória,GD Estoril Praia,11,27,Canada,54716
-213,GD Estoril Praia (2012–2026),André Franco,GD Estoril Praia,11,33,Portugal,448470
-213,GD Estoril Praia (2012–2026),Sebá,GD Estoril Praia,10,64,Brazil,152176
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Cenk Tosun,Besiktas,76,193,Turkey,45671
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Vincent Aboubakar,Besiktas,51,100,Cameroon,147487
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Talisca,Besiktas,34,72,Brazil,258626
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Olcay Sahan,Besiktas,34,157,Turkey,36200
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Cyle Larin,Besiktas,32,92,Canada,343463
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Oğuzhan Özyakup,Besiktas,30,267,Turkey,77966
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Mario Gómez,Besiktas,28,38,Germany,6288
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Ryan Babel,Besiktas,28,78,Netherlands,16135
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Atiba Hutchinson,Besiktas,25,306,Canada,16101
+212,Beşiktaş Jimnastik Kulübü (2012–2026),Demba Ba,Besiktas,24,39,Senegal,40205
+213,GD Estoril Praia (2012–2026),Yanis Begraoui,Estoril,31,68,Morocco,569376
+213,GD Estoril Praia (2012–2026),Alejandro Marqués,Estoril,27,105,Venezuela,525602
+213,GD Estoril Praia (2012–2026),Kléber,Estoril,24,69,Brazil,103585
+213,GD Estoril Praia (2012–2026),Léo Bonatini,Estoril,21,48,Brazil,181781
+213,GD Estoril Praia (2012–2026),Luís Leal,Estoril,16,46,Sao Tome and Principe,158419
+213,GD Estoril Praia (2012–2026),Evandro,Estoril,14,59,Brazil,53359
+213,GD Estoril Praia (2012–2026),João Carvalho,Estoril,13,90,Portugal,258005
+213,GD Estoril Praia (2012–2026),Steven Vitória,Estoril,11,27,Canada,54716
+213,GD Estoril Praia (2012–2026),André Franco,Estoril,11,33,Portugal,448470
+213,GD Estoril Praia (2012–2026),Sebá,Estoril,10,64,Brazil,152176
 214,Royal Antwerp (2012–2026),Vincent Janssen,Royal Antwerp,44,119,Netherlands,207015
 214,Royal Antwerp (2012–2026),Dieumerci Mbokani,Royal Antwerp,36,79,DR Congo,44624
 214,Royal Antwerp (2012–2026),Lior Refaelov,Royal Antwerp,33,89,Israel,24484
@@ -2539,16 +2539,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 254,Como 1907 (2012–2026),Maxence Caqueret,Como 1907,4,48,France,395237
 254,Como 1907 (2012–2026),Marc Oliver Kempf,Como 1907,4,65,Germany,160938
 254,Como 1907 (2012–2026),Jayden Addai,Como 1907,3,12,Netherlands,747720
-255,Dijon FCO (2012–2026),Julio Tavarès,Dijon FCO,31,120,Cape Verde,216426
-255,Dijon FCO (2012–2026),Mama Baldé,Dijon FCO,13,53,Guinea-Bissau,325223
-255,Dijon FCO (2012–2026),Chang-hoon Kwon,Dijon FCO,13,61,South Korea,259350
-255,Dijon FCO (2012–2026),Wesley Saïd,Dijon FCO,13,63,France,182916
-255,Dijon FCO (2012–2026),Loïs Diony,Dijon FCO,11,35,France,126552
-255,Dijon FCO (2012–2026),Naïm Sliti,Dijon FCO,10,66,Tunisia,184491
-255,Dijon FCO (2012–2026),Pierre Lees-Melou,Dijon FCO,7,32,France,377393
-255,Dijon FCO (2012–2026),Benjamin Jeannot,Dijon FCO,6,47,France,111048
-255,Dijon FCO (2012–2026),Mehdi Abeid,Dijon FCO,6,73,Algeria,111036
-255,Dijon FCO (2012–2026),Stephy Mavididi,Dijon FCO,5,24,England,340328
+255,Dijon FCO (2012–2026),Julio Tavarès,Dijon,31,120,Cape Verde,216426
+255,Dijon FCO (2012–2026),Mama Baldé,Dijon,13,53,Guinea-Bissau,325223
+255,Dijon FCO (2012–2026),Chang-hoon Kwon,Dijon,13,61,South Korea,259350
+255,Dijon FCO (2012–2026),Wesley Saïd,Dijon,13,63,France,182916
+255,Dijon FCO (2012–2026),Loïs Diony,Dijon,11,35,France,126552
+255,Dijon FCO (2012–2026),Naïm Sliti,Dijon,10,66,Tunisia,184491
+255,Dijon FCO (2012–2026),Pierre Lees-Melou,Dijon,7,32,France,377393
+255,Dijon FCO (2012–2026),Benjamin Jeannot,Dijon,6,47,France,111048
+255,Dijon FCO (2012–2026),Mehdi Abeid,Dijon,6,73,Algeria,111036
+255,Dijon FCO (2012–2026),Stephy Mavididi,Dijon,5,24,England,340328
 256,Porto (2012–2026),Mehdi Taremi,Porto,75,151,Iran,307058
 256,Porto (2012–2026),Moussa Marega,Porto,61,159,Mali,283130
 256,Porto (2012–2026),Jackson Martínez,Porto,52,79,Colombia,74418
@@ -2609,16 +2609,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 261,Greuther Fürth (2012–2026),Jeremy Dudziak,Greuther Fürth,2,22,Germany,147359
 261,Greuther Fürth (2012–2026),Lasse Sobiech,Greuther Fürth,2,24,Germany,79503
 261,Greuther Fürth (2012–2026),Felix Klaus,Greuther Fürth,2,24,Germany,89591
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Stefanos Athanasiadis,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,53,142,Greece,45970
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Aleksandar Prijovic,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,36,55,Serbia,61505
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Andrija Zivkovic,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,31,150,Serbia,206843
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Dimitrios Pelkas,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,28,150,Greece,212832
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Giannis Konstantelias,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,24,106,Greece,628331
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Karol Świderski,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,23,66,Poland,330126
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Dimitrios Salpingidis,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,22,90,Greece,15153
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Kiril Despodov,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,21,83,Bulgaria,221540
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Robert Mak,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,19,82,Slovakia,92180
-262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Jasmin Kurtic,Panthessalonikios Athlitikos Omilos Konstantinoupoliton,18,32,Slovenia,85825
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Stefanos Athanasiadis,PAOK,53,142,Greece,45970
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Aleksandar Prijovic,PAOK,36,55,Serbia,61505
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Andrija Zivkovic,PAOK,31,150,Serbia,206843
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Dimitrios Pelkas,PAOK,28,150,Greece,212832
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Giannis Konstantelias,PAOK,24,106,Greece,628331
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Karol Świderski,PAOK,23,66,Poland,330126
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Dimitrios Salpingidis,PAOK,22,90,Greece,15153
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Kiril Despodov,PAOK,21,83,Bulgaria,221540
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Robert Mak,PAOK,19,82,Slovakia,92180
+262,Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026),Jasmin Kurtic,PAOK,18,32,Slovenia,85825
 263,Ross County (2012–2026),Liam Boyce,Ross County,48,99,Northern Ireland,117793
 263,Ross County (2012–2026),Jordan White,Ross County,23,139,Scotland,124577
 263,Ross County (2012–2026),Alex Schalk,Ross County,22,82,Netherlands,186228
@@ -2729,16 +2729,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 273,Ajax (2012–2026),Sébastien Haller,Ajax,43,58,Ivory Coast,181375
 273,Ajax (2012–2026),David Neres,Ajax,43,155,Brazil,469822
 273,Ajax (2012–2026),Arkadiusz Milik,Ajax,37,66,Poland,191891
-274,Paris FC (2012–2026),Ilan Kebbal,Paris,9,29,Algeria,739769
-274,Paris FC (2012–2026),Alimami Gory,Paris,5,24,France,435492
-274,Paris FC (2012–2026),Willem Geubbels,Paris,5,24,France,463620
-274,Paris FC (2012–2026),Marshall Munetsi,Paris,4,15,Zimbabwe,414908
-274,Paris FC (2012–2026),Luca Koleosho,Paris,3,16,Italy,745461
-274,Paris FC (2012–2026),Jonathan Ikoné,Paris,3,23,France,324690
-274,Paris FC (2012–2026),Moses Simon,Paris,3,29,Nigeria,274862
-274,Paris FC (2012–2026),Rudy Matondo,Paris,2,11,France,1241211
-274,Paris FC (2012–2026),Ciro Immobile,Paris,2,12,Italy,105521
-274,Paris FC (2012–2026),Vincent Marchetti,Paris,2,23,France,374040
+274,Paris FC (2012–2026),Ilan Kebbal,Paris FC,9,29,Algeria,739769
+274,Paris FC (2012–2026),Alimami Gory,Paris FC,5,24,France,435492
+274,Paris FC (2012–2026),Willem Geubbels,Paris FC,5,24,France,463620
+274,Paris FC (2012–2026),Marshall Munetsi,Paris FC,4,15,Zimbabwe,414908
+274,Paris FC (2012–2026),Luca Koleosho,Paris FC,3,16,Italy,745461
+274,Paris FC (2012–2026),Jonathan Ikoné,Paris FC,3,23,France,324690
+274,Paris FC (2012–2026),Moses Simon,Paris FC,3,29,Nigeria,274862
+274,Paris FC (2012–2026),Rudy Matondo,Paris FC,2,11,France,1241211
+274,Paris FC (2012–2026),Ciro Immobile,Paris FC,2,12,Italy,105521
+274,Paris FC (2012–2026),Vincent Marchetti,Paris FC,2,23,France,374040
 275,AJ Auxerre (2012–2026),Lassine Sinayoko,AJ Auxerre,18,99,Mali,569140
 275,AJ Auxerre (2012–2026),Gaëtan Perrin,AJ Auxerre,13,71,France,353404
 275,AJ Auxerre (2012–2026),Hamed Traoré,AJ Auxerre,10,26,Ivory Coast,391065
@@ -2959,16 +2959,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 296,Union Saint-Gilloise (2012–2026),Victor Boniface,Union SG,13,41,Nigeria,656681
 296,Union Saint-Gilloise (2012–2026),Ross Sykes,Union SG,13,90,England,450958
 296,Union Saint-Gilloise (2012–2026),Kevin Rodríguez,Union SG,12,77,Ecuador,684159
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Levi García,Athlitiki Enosi Konstantinoupoleos,36,98,Trinidad and Tobago,354587
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Sergio Araujo,Athlitiki Enosi Konstantinoupoleos,35,112,Argentina,110366
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Petros Mantalos,Athlitiki Enosi Konstantinoupoleos,33,257,Greece,128011
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Ezequiel Ponce,Athlitiki Enosi Konstantinoupoleos,28,57,Argentina,296783
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Marko Livaja,Athlitiki Enosi Konstantinoupoleos,28,104,Croatia,95438
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Steven Zuber,Athlitiki Enosi Konstantinoupoleos,17,75,Switzerland,68033
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Luka Jović,Athlitiki Enosi Konstantinoupoleos,16,24,Serbia,257462
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Nordin Amrabat,Athlitiki Enosi Konstantinoupoleos,16,74,Morocco,55619
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Nélson Oliveira,Athlitiki Enosi Konstantinoupoleos,15,42,Portugal,72768
-297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Orbelín Pineda,Athlitiki Enosi Konstantinoupoleos,15,103,Mexico,334042
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Levi García,AEK Athens,36,98,Trinidad and Tobago,354587
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Sergio Araujo,AEK Athens,35,112,Argentina,110366
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Petros Mantalos,AEK Athens,33,257,Greece,128011
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Ezequiel Ponce,AEK Athens,28,57,Argentina,296783
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Marko Livaja,AEK Athens,28,104,Croatia,95438
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Steven Zuber,AEK Athens,17,75,Switzerland,68033
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Luka Jović,AEK Athens,16,24,Serbia,257462
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Nordin Amrabat,AEK Athens,16,74,Morocco,55619
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Nélson Oliveira,AEK Athens,15,42,Portugal,72768
+297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Orbelín Pineda,AEK Athens,15,103,Mexico,334042
 298,GFC Ajaccio (2012–2026),Mohamed Larbi,GFC Ajaccio,8,30,Tunisia,138949
 298,GFC Ajaccio (2012–2026),Khalid Boutaïb,GFC Ajaccio,6,31,Morocco,231941
 298,GFC Ajaccio (2012–2026),Grégory Pujol,GFC Ajaccio,5,19,France,5521
@@ -3439,16 +3439,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 344,Lokomotiv Moscow (2012–2026),Fedor Smolov,Lokomotiv Moscow,23,88,Russia,50355
 344,Lokomotiv Moscow (2012–2026),Dmitriy Vorobyov,Lokomotiv Moscow,22,56,Russia,370287
 344,Lokomotiv Moscow (2012–2026),Rifat Zhemaletdinov,Lokomotiv Moscow,22,133,Russia,267383
-345,Panathinaikos Athlitikos Omilos (2012–2026),Marcus Berg,Panathinaikos Athlitikos Omilos,67,104,Sweden,30418
-345,Panathinaikos Athlitikos Omilos (2012–2026),Fotis Ioannidis,Panathinaikos Athlitikos Omilos,32,110,Greece,532444
-345,Panathinaikos Athlitikos Omilos (2012–2026),Federico Macheda,Panathinaikos Athlitikos Omilos,30,83,Italy,61887
-345,Panathinaikos Athlitikos Omilos (2012–2026),Nikolaos Karelis,Panathinaikos Athlitikos Omilos,28,77,Greece,63487
-345,Panathinaikos Athlitikos Omilos (2012–2026),Sebastián Palacios,Panathinaikos Athlitikos Omilos,23,74,Argentina,262861
-345,Panathinaikos Athlitikos Omilos (2012–2026),Andraz Sporar,Panathinaikos Athlitikos Omilos,17,51,Slovenia,179860
-345,Panathinaikos Athlitikos Omilos (2012–2026),Aitor Cantalapiedra,Panathinaikos Athlitikos Omilos,17,65,Spain,323740
-345,Panathinaikos Athlitikos Omilos (2012–2026),Carlitos,Panathinaikos Athlitikos Omilos,15,46,Spain,228885
-345,Panathinaikos Athlitikos Omilos (2012–2026),Viktor Klonaridis,Panathinaikos Athlitikos Omilos,14,78,Belgium,173589
-345,Panathinaikos Athlitikos Omilos (2012–2026),Filip Djuricic,Panathinaikos Athlitikos Omilos,13,71,Serbia,94307
+345,Panathinaikos Athlitikos Omilos (2012–2026),Marcus Berg,Panathinaikos,67,104,Sweden,30418
+345,Panathinaikos Athlitikos Omilos (2012–2026),Fotis Ioannidis,Panathinaikos,32,110,Greece,532444
+345,Panathinaikos Athlitikos Omilos (2012–2026),Federico Macheda,Panathinaikos,30,83,Italy,61887
+345,Panathinaikos Athlitikos Omilos (2012–2026),Nikolaos Karelis,Panathinaikos,28,77,Greece,63487
+345,Panathinaikos Athlitikos Omilos (2012–2026),Sebastián Palacios,Panathinaikos,23,74,Argentina,262861
+345,Panathinaikos Athlitikos Omilos (2012–2026),Andraz Sporar,Panathinaikos,17,51,Slovenia,179860
+345,Panathinaikos Athlitikos Omilos (2012–2026),Aitor Cantalapiedra,Panathinaikos,17,65,Spain,323740
+345,Panathinaikos Athlitikos Omilos (2012–2026),Carlitos,Panathinaikos,15,46,Spain,228885
+345,Panathinaikos Athlitikos Omilos (2012–2026),Viktor Klonaridis,Panathinaikos,14,78,Belgium,173589
+345,Panathinaikos Athlitikos Omilos (2012–2026),Filip Djuricic,Panathinaikos,13,71,Serbia,94307
 346,St. Johnstone (2012–2026),Steven MacLean,St. Johnstone,44,167,Scotland,13946
 346,St. Johnstone (2012–2026),Stevie May,St. Johnstone,40,177,Scotland,111432
 346,St. Johnstone (2012–2026),Murray Davidson,St. Johnstone,25,237,Scotland,45555

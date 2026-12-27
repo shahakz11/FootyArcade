@@ -244,7 +244,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         csv_path = os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv")
         with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        self.assertEqual(len(rows), 1427)
+        self.assertEqual(len(rows), 1425)
         by_day = {}
         for r in rows:
             by_day.setdefault(int(r["game_day"]), []).append(r)

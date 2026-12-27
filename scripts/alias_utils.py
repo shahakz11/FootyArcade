@@ -12,6 +12,7 @@ Used by:
 import contextlib
 from functools import lru_cache
 import hashlib
+import html
 import os
 import json
 import re
@@ -1011,7 +1012,74 @@ _LEGAL_CLUB_ALIASES = {
     "футбольныи клуб локомотив москва": "lokomotiv moscow",
     'futbolnyy klub "lokomotiv" moskva': "lokomotiv moscow",
     "futbolnyy klub lokomotiv moskva": "lokomotiv moscow",
+    # 23 verified split-identity club groups & legal-name mappings
+    "panthessalonikios athlitikos omilos konstantinoupoliton": "paok",
+    "paok salonika": "paok",
+    "paok saloniki": "paok",
+    "athlitiki enosi konstantinoupoleos": "aek athens",
+    "pae aek": "aek athens",
+    "aek": "aek athens",
+    "esporte clube bahia": "ec bahia",
+    "bahia": "ec bahia",
+    "deportivo guadalajara": "chivas",
+    "deportivo guadalajara s a de c v": "chivas",
+    "pumas unam": "unam pumas",
+    "pumas": "unam pumas",
+    "unam": "unam pumas",
+    "fotbal fcsb sa": "fcsb",
+    "steaua bucharest": "fcsb",
+    "steaua bucuresti": "fcsb",
+    "steaua": "fcsb",
+    "fudbalski klub crvena zvezda beograd": "red star",
+    "crvena zvezda": "red star",
+    "brugge koninklijke voetbalvereniging": "club brugge",
+    "cercle brugge koninklijke sportvereniging": "cercle brugge",
+    "kv mechelen": "kv mechelen",
+    "krc mechelen": "krc mechelen",
+    "yellow red koninklijke voetbalclub mechelen": "kv mechelen",
+    "atletico boca juniors": "boca juniors",
+    "atletico junior": "junior",
+    "associacao chapecoense de futebol": "chapecoense",
+    "genclerbirligi spor kulubu": "genclerbirligi",
+    "athlitiki enosi larisas": "ae larisa",
+    "athlitiki enosi kifisias": "ae kifisias",
+    "kifisia": "ae kifisias",
+    "asociatia fotbal uta arad": "uta arad",
+    "banik ostrava a s": "banik ostrava",
+    "bohemians praha 1905 a s": "bohemians 1905",
+    "bohemians praha": "bohemians 1905",
+    "football club lausanne sport": "lausanne sport",
+    "sport lausanne": "lausanne sport",
+    "lausanne": "lausanne sport",
+    "t and t hanoi": "hanoi t and t",
+    "1928 bucaspor": "bucaspor 1928",
+    "bb ankara": "ankara bb",
+    # Remaining verified word-order-swap pairs
+    "1926 polatli": "polatli 1926",
+    "1928 buca": "buca 1928",
+    "salzburg a": "a salzburg",
+    "belediye batman": "batman belediye",
+    "bb erzurum": "erzurum bb",
+    "belediye bingol": "bingol belediye",
+    "bld derince": "derince bld",
+    "brasov sr": "sr brasov",
+    "nueva ciudad": "ciudad nueva",
+    "grande rio": "rio grande",
+    "m st martin": "st martin m",
+    "mtsop metallurg": "metallurg mtsop",
+    "slavonac nk": "nk slavonac",
+    "s novi grad": "novi grad s",
+    "uag tecos": "tecos uag",
+    # Leaking non-canonical / uncatalogued league-pack & daily CSV tokens
+    "1899 hoffenheim": "tsg hoffenheim",
+    "cr flamengo": "flamengo",
+    "legia warsaw": "legia warszawa",
+    "legia warszawa spolka akcyjna": "legia warszawa",
+    "js saint pierroise": "saint pierroise",
+    "fv saarbrucken": "saarbrucken",
 }
+
+HTML_ENTITY_RE = re.compile(r"&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-fA-F]+);")
 
 
 _CLUB_DEFUNCT_YEAR_RE = re.compile(r"\s*\(\s*-\s*(?:18|19|20)\d{2}\s*\)")
@@ -1046,6 +1114,8 @@ _KNOWN_CROSS_CLUB_ALIAS_LEAKS = frozenset(
         ("ec vitoria", "vitoria setubal"),
         ("ec vitoria", "vitoria guimaraes"),
         ("ec vitoria", "vitoria de guimaraes"),
+        ("kv mechelen", "krc mechelen"),
+        ("krc mechelen", "kv mechelen"),
     }
 )
 
@@ -2022,15 +2092,19 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         item_aliases = []
         is_authoritative = False
         if isinstance(item, dict):
-            c = (item.get("name") or item.get("Name") or "").strip()
+            c = html.unescape((item.get("name") or item.get("Name") or "").strip()).strip()
             val = int(item.get("market_value") or item.get("MarketValue") or 0)
             cid = normalize_entity_id(
                 item.get("club_id") if item.get("club_id") is not None else item.get("id")
             )
-            item_aliases = list(item.get("aliases") or item.get("Aliases") or [])
+            item_aliases = [
+                html.unescape(str(a)).strip()
+                for a in (item.get("aliases") or item.get("Aliases") or [])
+                if a and str(a).strip()
+            ]
             is_authoritative = bool(item.get("authoritative_senior_id"))
         elif isinstance(item, str):
-            c = item.strip()
+            c = html.unescape(item.strip()).strip()
         else:
             continue
 
@@ -2150,7 +2224,7 @@ def _merge_aliases(existing_aliases, incoming_aliases, display_name=""):
         if not src:
             continue
         for alias in src:
-            a_clean = str(alias).strip()
+            a_clean = html.unescape(str(alias).strip()).strip()
             if not a_clean:
                 continue
             a_key = a_clean.lower()
@@ -2871,7 +2945,7 @@ def canonicalize_club_name(
     """
     if not c or not isinstance(c, str):
         return ""
-    c_clean = c.strip().strip(".").strip('"').strip("'")
+    c_clean = html.unescape(c).strip().strip(".").strip('"').strip("'")
     if not c_clean:
         return ""
     c_lower = c_clean.lower()
