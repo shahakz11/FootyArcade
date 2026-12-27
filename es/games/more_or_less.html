@@ -56,19 +56,19 @@ content="Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Pred
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=114" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=114" />
-<link rel="modulepreload" href="../../games/chunks/chunk-DBEA6R3P.js"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=115" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=115" />
+<link rel="modulepreload" href="../../games/chunks/chunk-QXNMNOA6.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-RR2SJMDL.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-TUQJ4GBG.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=114"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=114" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-YJAT3XLI.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=115"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=115" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=114"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=115"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=114" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=115" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=114"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=115"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -942,9 +942,9 @@ Ediciones por Liga · Más o Menos
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=114"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=114"></script>
-<script defer src="../../games/footy-permalink.min.js?v=114"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=115"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=115"></script>
+<script defer src="../../games/footy-permalink.min.js?v=115"></script>
 
 <script id="daily-game-data">
         const DAILY_MOREORLESS_GAME = {"game_day": 15, "total_rounds": 10, "chain": [{"player_id": 216179, "name": "Stefano Sensi", "nationality": "Italy", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/216179-1692962617.jpg?lm=1", "stat_key": "club.goals", "stat_value": 27, "flag": "🇮🇹"}, {"player_id": 351478, "name": "Mikel Oyarzabal", "nationality": "Spain", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/351478-1749415304.jpg?lm=1", "stat_key": "international.goals", "stat_value": 17, "flag": "🇪🇸"}, {"player_id": 610849, "name": "Liam Delap", "nationality": "England", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/610849-1746646306.jpg?lm=1", "stat_key": "club.goals", "stat_value": 28, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 420243, "name": "Jurriën Timber", "nationality": "Netherlands", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/420243-1702413077.jpg?lm=1", "stat_key": "overall.total_goals", "stat_value": 12, "flag": "🇳🇱"}, {"player_id": 284854, "name": "Carles Aleñá", "nationality": "Spain", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/284854-1669364902.jpg?lm=1", "stat_key": "club.goals", "stat_value": 10, "flag": "🇪🇸"}, {"player_id": 649317, "name": "Jhon Durán", "nationality": "Colombia", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/649317-1772000650.png?lm=1", "stat_key": "international.goals", "stat_value": 3, "flag": "🇨🇴"}, {"player_id": 566723, "name": "Michael Olise", "nationality": "France", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/566723-1762944477.jpg?lm=1", "stat_key": "international.caps", "stat_value": 10, "flag": "🇫🇷"}, {"player_id": 792380, "name": "Aleksandar Pavlovic", "nationality": "Germany", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/792380-1727098078.jpg?lm=1", "stat_key": "club.goals", "stat_value": 7, "flag": "🇩🇪"}, {"player_id": 808509, "name": "Danilo", "nationality": "Brazil", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/808509-1780390517.jpg?lm=1", "stat_key": "club.assists", "stat_value": 14, "disambiguation": "Sociedade Esportiva Palmeiras", "flag": "🇧🇷"}, {"player_id": 316125, "name": "Ben Chilwell", "nationality": "England", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/316125-1683899136.jpg?lm=1", "stat_key": "international.caps", "stat_value": 21, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 284165, "name": "Steven Bergwijn", "nationality": "Netherlands", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/284165-1660913350.jpg?lm=1", "stat_key": "club.assists", "stat_value": 68, "flag": "🇳🇱"}]};
@@ -967,7 +967,7 @@ Ediciones por Liga · Más o Menos
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=114"></script>
-<script defer src="../../games/engines/more_or_less.min.js?v=114"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=115"></script>
+<script defer src="../../games/engines/more_or_less.min.js?v=115"></script>
 </body>
 </html>
