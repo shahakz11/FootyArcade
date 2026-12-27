@@ -54,18 +54,70 @@
     return solved;
   }
 
+  let userSelectedMode = null;
+
+  function withPassAndPlayMode(href, enabled) {
+    const raw = String(href || '');
+    if (!raw) return raw;
+    const hashIdx = raw.indexOf('#');
+    const hash = hashIdx >= 0 ? raw.slice(hashIdx) : '';
+    const withoutHash = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+    const queryIdx = withoutHash.indexOf('?');
+    const basePath = queryIdx >= 0 ? withoutHash.slice(0, queryIdx) : withoutHash;
+    try {
+      const params = new URLSearchParams(queryIdx >= 0 ? withoutHash.slice(queryIdx + 1) : '');
+      if (enabled) {
+        params.set('mode', 'pass-and-play');
+      } else if (params.get('mode') === 'pass-and-play') {
+        params.delete('mode');
+      }
+      const qs = params.toString();
+      return `${basePath}${qs ? `?${qs}` : ''}${hash}`;
+    } catch (_) {
+      if (enabled) {
+        const sep = withoutHash.includes('?') ? '&' : '?';
+        return `${withoutHash}${sep}mode=pass-and-play${hash}`;
+      }
+      return raw.replace(/[?&]mode=pass-and-play/gi, '');
+    }
+  }
+
+  function isPassAndPlayUrl() {
+    try {
+      if (
+        typeof window === 'undefined' ||
+        !window.location ||
+        typeof window.location.search !== 'string'
+      ) {
+        return false;
+      }
+      const params = new URLSearchParams(window.location.search);
+      return params.get('mode') === 'pass-and-play';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function normalizeMode(mode) {
+    return mode === 'pass-and-play' || mode === '2p' ? 'pass-and-play' : 'solo';
+  }
+
+  function getEffectiveMode() {
+    return userSelectedMode || (isPassAndPlayUrl() ? 'pass-and-play' : 'solo');
+  }
+
   function injectStyles() {
     if (typeof document === 'undefined' || !document.head) return;
     if (document.getElementById('fa-league-hub-styles')) return;
     const style = document.createElement('style');
     style.id = 'fa-league-hub-styles';
     style.textContent =
-      '.fa-lm-hub-label,.fa-lm-hub-count,.fa-lm-hub-cta,.fa-lm-card-count,.fa-lm-completed-badge{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)}' +
-      '.fa-lm-hub-icon,.fa-lm-hub-cta{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}' +
+      '.fa-lm-hub-label,.fa-lm-hub-count,.fa-lm-hub-cta,.fa-lm-card-count,.fa-lm-completed-badge,.fa-lm-mode-btn{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)}' +
+      '.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-mode-btn{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}' +
       '.fa-lm-hub-left,.fa-lm-hub-title-row,.fa-lm-hub-bar-wrap,.fa-lm-card-progress,#fa-league-hub-progress{display:flex;align-items:center}' +
       '.fa-lm-hub-bar-wrap,.fa-lm-card-progress{gap:.75rem}' +
-      '.fa-lm-hub-label,.fa-lm-hub-cta,.fa-lm-completed-badge{text-transform:uppercase}' +
-      '.fa-lm-hub-count,.fa-lm-card-count{white-space:nowrap}' +
+      '.fa-lm-hub-label,.fa-lm-hub-cta,.fa-lm-completed-badge,.fa-lm-mode-btn{text-transform:uppercase}' +
+      '.fa-lm-hub-count,.fa-lm-card-count,.fa-lm-mode-btn{white-space:nowrap}' +
       '.fa-lm-hub-track,.fa-lm-card-track{box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg,var(--fa-border-default));border:1px solid var(--fa-input-border-resting);overflow:hidden}' +
       '.fa-lm-hub-fill,.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease}' +
       '#fa-league-hub-progress{background:var(--fa-strip-bg);backdrop-filter:blur(12px);border:1px solid var(--fa-input-border-resting);border-radius:.875rem;padding:.875rem 1.25rem;flex-wrap:wrap;justify-content:space-between;gap:.875rem 1.25rem;box-shadow:var(--fa-strip-shadow)}' +
@@ -79,6 +131,11 @@
       '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:var(--fa-text-muted)}' +
       '.fa-lm-hub-cta{gap:.45rem;min-height:44px;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;font-size:.75rem;font-weight:800;letter-spacing:.04em;text-decoration:none;box-shadow:var(--fa-cta-shadow);transition:filter .15s ease}' +
       '.fa-lm-hub-cta:hover{filter:brightness(1.1)}' +
+      '.fa-lm-mode-toggle{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem;border-radius:9999px;background:var(--fa-strip-bg);border:1px solid var(--fa-input-border-resting);box-shadow:var(--fa-strip-shadow);max-width:100%}' +
+      '.fa-lm-mode-btn{gap:.35rem;min-height:44px;padding:.45rem .85rem;border-radius:9999px;border:1px solid transparent;background:transparent;color:var(--fa-text-muted);font-size:.75rem;font-weight:700;letter-spacing:.04em;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}' +
+      '.fa-lm-mode-btn:hover{color:var(--fa-text-strong)}' +
+      '.fa-lm-mode-btn[aria-pressed="true"]{background:var(--fa-cta-start);color:var(--fa-cta-text);box-shadow:var(--fa-cta-shadow)}' +
+      '.fa-lm-mode-btn:focus-visible{outline:2px solid var(--fa-focus-ring-inner,var(--fa-cta-start));outline-offset:2px}' +
       '.fa-lm-card-progress{margin-bottom:.75rem}' +
       '.fa-lm-card-track{flex:1 1 auto;height:4px}' +
       '.fa-lm-card-fill{background:var(--fa-lm-fill,var(--fa-correct-hex))}' +
@@ -87,7 +144,7 @@
       '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}' +
       '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid currentColor;font-size:.625rem;font-weight:800;letter-spacing:.06em}' +
       '.fa-lm-completed-badge[class*="fa-accent-badge-"]{border-color:currentColor}' +
-      '@media(max-width:639px){#fa-league-hub-progress{padding:.65rem .875rem;gap:.5rem .75rem}.fa-lm-hub-left{gap:.4rem .75rem}.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%}.fa-lm-hub-track{flex:1 1 auto;width:auto}}';
+      '@media(max-width:639px){#fa-league-hub-progress{padding:.65rem .875rem;gap:.5rem .75rem}.fa-lm-hub-left{gap:.4rem .75rem}.fa-lm-hub-cta,.fa-lm-hub-bar-wrap,.fa-lm-mode-toggle{width:100%}.fa-lm-hub-track{flex:1 1 auto;width:auto}.fa-lm-mode-btn{flex:1 1 0;padding:.45rem .6rem;font-size:.6875rem}}';
     document.head.appendChild(style);
   }
 
@@ -101,10 +158,11 @@
       const p = new URLSearchParams(query);
       p.delete('p');
       p.delete('replay');
+      p.delete('mode');
       const qs = p.toString();
       return `${str.slice(0, q)}${qs ? `?${qs}` : ''}${h === -1 ? '' : str.slice(h)}`;
     } catch (_) {
-      return str.replace(/[?&](?:p=\d+|replay=[^&#]*)/gi, '');
+      return str.replace(/[?&](?:p=\d+|replay=[^&#]*|mode=[^&#]*)/gi, '');
     }
   }
 
@@ -125,6 +183,101 @@
       if (hex && Object.prototype.hasOwnProperty.call(HEX_HUE, hex)) return HEX_HUE[hex];
     }
     return 'green';
+  }
+
+  function applyModeToDom(mode, es, cardsArg) {
+    if (typeof document === 'undefined') return normalizeMode(mode);
+    const normalized = normalizeMode(mode);
+    const is2p = normalized === 'pass-and-play';
+    const esMode =
+      typeof es === 'boolean' ? es : typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+    const cards =
+      Array.isArray(cardsArg) && cardsArg.length
+        ? cardsArg
+        : typeof document.querySelectorAll === 'function'
+          ? Array.from(
+              document.querySelectorAll('a[data-league-slug][data-game-id][data-pack-total]')
+            )
+          : [];
+    const ga = (el, k) =>
+      el && typeof el.getAttribute === 'function' ? el.getAttribute(k) || '' : '';
+    const qs = (el, sel) =>
+      el && typeof el.querySelector === 'function' ? el.querySelector(sel) : null;
+    const pnpCtaLabel = esMode ? 'JUGAR 2P PASA Y JUEGA' : 'PLAY 2P PASS & PLAY';
+
+    cards.forEach((card) => {
+      const soloHref = ga(card, 'data-solo-href') || withPassAndPlayMode(ga(card, 'href'), false);
+      if (soloHref) {
+        card.setAttribute('data-solo-href', soloHref);
+        card.setAttribute('href', withPassAndPlayMode(soloHref, is2p));
+      }
+      const ctaSpan = qs(card, '[data-lm-cta-label]');
+      if (ctaSpan) {
+        const soloCta = ga(card, 'data-solo-cta') || ctaSpan.textContent || '';
+        if (soloCta && !ga(card, 'data-solo-cta')) {
+          card.setAttribute('data-solo-cta', soloCta);
+        }
+        ctaSpan.textContent = is2p ? pnpCtaLabel : soloCta;
+      }
+    });
+
+    const continueCta =
+      typeof document.getElementById === 'function'
+        ? document.getElementById('fa-lm-hub-continue-cta')
+        : null;
+    if (continueCta) {
+      const soloContinueHref =
+        ga(continueCta, 'data-solo-href') || withPassAndPlayMode(ga(continueCta, 'href'), false);
+      if (soloContinueHref) {
+        continueCta.setAttribute('data-solo-href', soloContinueHref);
+        continueCta.setAttribute('href', withPassAndPlayMode(soloContinueHref, is2p));
+      }
+    }
+
+    const toggleWrap =
+      typeof document.getElementById === 'function'
+        ? document.getElementById('fa-league-hub-mode-toggle')
+        : null;
+    const toggleButtons =
+      toggleWrap && typeof toggleWrap.querySelectorAll === 'function'
+        ? Array.from(toggleWrap.querySelectorAll('button[data-lm-mode]'))
+        : typeof document.querySelectorAll === 'function'
+          ? Array.from(document.querySelectorAll('#fa-league-hub-mode-toggle button[data-lm-mode]'))
+          : [];
+    toggleButtons.forEach((btn) => {
+      const btnMode = normalizeMode(ga(btn, 'data-lm-mode'));
+      btn.setAttribute('aria-pressed', btnMode === normalized ? 'true' : 'false');
+    });
+
+    return normalized;
+  }
+
+  function setLeagueHubMode(mode) {
+    userSelectedMode = normalizeMode(mode);
+    return applyModeToDom(userSelectedMode);
+  }
+
+  function bindModeToggle() {
+    if (typeof document === 'undefined') return;
+    const toggleWrap =
+      typeof document.getElementById === 'function'
+        ? document.getElementById('fa-league-hub-mode-toggle')
+        : null;
+    const toggleButtons =
+      toggleWrap && typeof toggleWrap.querySelectorAll === 'function'
+        ? Array.from(toggleWrap.querySelectorAll('button[data-lm-mode]'))
+        : typeof document.querySelectorAll === 'function'
+          ? Array.from(document.querySelectorAll('#fa-league-hub-mode-toggle button[data-lm-mode]'))
+          : [];
+    toggleButtons.forEach((btn) => {
+      if (btn._faLmModeBound || typeof btn.addEventListener !== 'function') return;
+      btn._faLmModeBound = true;
+      btn.addEventListener('click', () => {
+        const nextMode =
+          typeof btn.getAttribute === 'function' ? btn.getAttribute('data-lm-mode') : 'solo';
+        setLeagueHubMode(nextMode);
+      });
+    });
   }
 
   function hydrateLeagueHub() {
@@ -174,6 +327,7 @@
         : solved > 0
           ? `${baseHref}${sep}p=${nextNum}`
           : baseHref;
+      card.setAttribute('data-solo-href', targetHref);
       card.setAttribute('href', targetHref);
       card.setAttribute('data-solved-count', String(solved));
 
@@ -187,18 +341,20 @@
       if (!isCompleted && !firstUnfinished) firstUnfinished = info;
 
       const ctaSpan = qs(card, '[data-lm-cta-label]');
-      if (ctaSpan) {
-        ctaSpan.textContent = isCompleted
+      const soloCtaText = isCompleted
+        ? es
+          ? 'REPETIR PACK'
+          : 'REPLAY PACK'
+        : solved > 0
           ? es
-            ? 'REPETIR PACK'
-            : 'REPLAY PACK'
-          : solved > 0
-            ? es
-              ? `CONTINUAR #${nextNum}`
-              : `CONTINUE #${nextNum}`
-            : es
-              ? 'EMPEZAR PACK'
-              : 'START PACK';
+            ? `CONTINUAR #${nextNum}`
+            : `CONTINUE #${nextNum}`
+          : es
+            ? 'EMPEZAR PACK'
+            : 'START PACK';
+      card.setAttribute('data-solo-cta', soloCtaText);
+      if (ctaSpan) {
+        ctaSpan.textContent = soloCtaText;
       }
 
       let progRow = qs(card, '.fa-lm-card-progress');
@@ -238,6 +394,8 @@
       }
     });
 
+    const effectiveMode = getEffectiveMode();
+    const is2p = effectiveMode === 'pass-and-play';
     const stripEl = document.getElementById('fa-league-hub-progress');
     if (stripEl && totalPuzzles > 0) {
       const leagueName = (
@@ -255,6 +413,7 @@
             ? `${es ? 'EMPEZAR' : 'START'}: ${cta.modeTitle} #${cta.nextNum}`
             : `${es ? 'REPETIR' : 'REPLAY'}: ${cta.modeTitle}`
         : '';
+      const ctaHref = cta ? withPassAndPlayMode(cta.targetHref, is2p) : '';
 
       stripEl.innerHTML =
         `<div class="fa-lm-hub-left">` +
@@ -262,16 +421,25 @@
         `<div class="fa-lm-hub-bar-wrap"><div class="fa-lm-hub-track"><div class="fa-lm-hub-fill" role="progressbar" aria-label="${escapeHtml(stripLabel)}" aria-valuemin="0" aria-valuemax="${totalPuzzles}" aria-valuenow="${totalSolved}" style="width:${fillPct}%"></div></div><span class="fa-lm-hub-count">${escapeHtml(stripCount)}</span></div>` +
         `</div>` +
         (cta
-          ? `<a id="fa-lm-hub-continue-cta" class="fa-lm-hub-cta" href="${escapeHtml(cta.targetHref)}"><span>${escapeHtml(ctaText)}</span>${icon('arrow_forward', 16)}</a>`
+          ? `<a id="fa-lm-hub-continue-cta" class="fa-lm-hub-cta" data-solo-href="${escapeHtml(cta.targetHref)}" href="${escapeHtml(ctaHref)}"><span>${escapeHtml(ctaText)}</span>${icon('arrow_forward', 16)}</a>`
           : '');
       if (stripEl.classList) stripEl.classList.remove('hidden');
     }
 
-    return { leagueSlug, totalSolved, totalPuzzles, resumeTarget: firstResume || firstUnfinished };
+    bindModeToggle();
+    applyModeToDom(effectiveMode, es, cards);
+
+    return {
+      leagueSlug,
+      totalSolved,
+      totalPuzzles,
+      mode: effectiveMode,
+      resumeTarget: firstResume || firstUnfinished,
+    };
   }
 
   if (typeof window !== 'undefined') {
-    window.FootyLeagueHub = { hydrateLeagueHub };
+    window.FootyLeagueHub = { hydrateLeagueHub, setLeagueHubMode, withPassAndPlayMode };
     if (typeof document !== 'undefined') {
       if (document.readyState !== 'loading') {
         hydrateLeagueHub();

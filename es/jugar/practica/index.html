@@ -4,7 +4,7 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker</title>
-    <meta name="description" content="Practica trivia de fútbol gratis en 7 competiciones y 83 packs verificados: Mundial, Premier League, Champions, LaLiga, Serie A, Bundesliga y Ligue 1."/>
+    <meta name="description" content="Practica trivia de fútbol gratis en 8 competiciones y 94 packs: Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más."/>
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
     <link rel="canonical" href="https://playmaker.best/es/jugar/practica/"/>
     <link rel="alternate" hreflang="en" href="https://playmaker.best/play/practice/"/>
@@ -22,7 +22,7 @@
 
     <meta property="og:site_name" content="Playmaker"/>
     <meta property="og:title" content="Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker"/>
-    <meta property="og:description" content="Practica trivia de fútbol gratis en 7 competiciones y 83 packs verificados: Mundial, Premier League, Champions, LaLiga, Serie A, Bundesliga y Ligue 1."/>
+    <meta property="og:description" content="Practica trivia de fútbol gratis en 8 competiciones y 94 packs: Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más."/>
     <meta property="og:url" content="https://playmaker.best/es/jugar/practica/"/>
     <meta property="og:image" content="https://playmaker.best/assets/og/default-es.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/default-es.png"/>
@@ -35,11 +35,11 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker"/>
-    <meta name="twitter:description" content="Practica trivia de fútbol gratis en 7 competiciones y 83 packs verificados: Mundial, Premier League, Champions, LaLiga, Serie A, Bundesliga y Ligue 1."/>
+    <meta name="twitter:description" content="Practica trivia de fútbol gratis en 8 competiciones y 94 packs: Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/og/default-es.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Práctica Ilimitada de Trivia de Fútbol y Packs"/>
 
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var t="light",e="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var n=JSON.parse(d);n&&typeof n=="object"&&((n.theme==="light"||n.theme==="dark")&&(t=n.theme),(n.contrast==="high"||n.contrast==="default")&&(e=n.contrast))}}catch{}var o=typeof document<"u"?document.documentElement:null;if(o&&(o.setAttribute("data-theme",t),o.setAttribute("data-contrast",e),o.classList&&(t==="dark"?o.classList.add("dark"):o.classList.remove("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var i=t==="dark"?"#0f172a":"#f8fafc",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",i)}})(),(function(){var t=null;try{t=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}t==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})(),(function(){var t=window;if(t.addEventListener){var e=t.__faPwaBuffer={prompt:null,installed:!1,onPrompt:function(d){d.preventDefault(),e.prompt=d},onInstalled:function(){e.installed=!0,e.prompt=null}};t.addEventListener("beforeinstallprompt",e.onPrompt),t.addEventListener("appinstalled",e.onInstalled)}})();</script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",m,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),m=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",m?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",u={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=i),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(f,w)=>{if(!f.includes("="))return f;const d=new URLSearchParams(f);if(w&&d.has("c"))return"";for(const[h,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(h)||h==="league"&&!t.test(g.trim()))&&d.delete(h,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -49,14 +49,14 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=122"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=122"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-45RSSTDW.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-K7XARG5P.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-TEHLZH4K.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=122" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=126"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=126"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-55N2YLLY.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-GG63VKPK.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-RDMID54A.js"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=126" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=122"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=126"/>
     </noscript>
     <style>
         :root {
@@ -125,7 +125,7 @@
           "@type": "CollectionPage",
           "@id": "https://playmaker.best/es/jugar/practica/",
           "name": "Práctica Ilimitada de Trivia de Fútbol y Packs",
-          "description": "Practica trivia de fútbol gratis en 7 competiciones y 83 packs verificados: Mundial, Premier League, Champions, LaLiga, Serie A, Bundesliga y Ligue 1.",
+          "description": "Practica trivia de fútbol gratis en 8 competiciones y 94 packs: Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más.",
           "url": "https://playmaker.best/es/jugar/practica/",
           "inLanguage": "es",
           "datePublished": "2026-06-01",
@@ -165,7 +165,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/jugar/practica/#itemlist",
           "name": "Práctica Ilimitada de Trivia de Fútbol y Packs",
-          "numberOfItems": 9,
+          "numberOfItems": 10,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -188,36 +188,42 @@
             {
               "@type": "ListItem",
               "position": 4,
+              "name": "UEFA Europa League (11 Packs)",
+              "url": "https://playmaker.best/es/ligas/europa-league/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
               "name": "LaLiga (12 Packs)",
               "url": "https://playmaker.best/es/ligas/la-liga/"
             },
             {
               "@type": "ListItem",
-              "position": 5,
+              "position": 6,
               "name": "Serie A (12 Packs)",
               "url": "https://playmaker.best/es/ligas/serie-a/"
             },
             {
               "@type": "ListItem",
-              "position": 6,
+              "position": 7,
               "name": "Bundesliga (12 Packs)",
               "url": "https://playmaker.best/es/ligas/bundesliga/"
             },
             {
               "@type": "ListItem",
-              "position": 7,
+              "position": 8,
               "name": "Ligue 1 (12 Packs)",
               "url": "https://playmaker.best/es/ligas/ligue-1/"
             },
             {
               "@type": "ListItem",
-              "position": 8,
+              "position": 9,
               "name": "Directorio de 16 Clubes",
               "url": "https://playmaker.best/es/clubes/"
             },
             {
               "@type": "ListItem",
-              "position": 9,
+              "position": 10,
               "name": "Directorio de 16 Selecciones",
               "url": "https://playmaker.best/es/selecciones/"
             }
@@ -231,7 +237,7 @@
               "name": "¿Cuántos retos de práctica ilimitada incluye Playmaker?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Playmaker ofrece 83 packs verificados distribuidos en 7 grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt."
+                "text": "Playmaker ofrece 94 packs verificados distribuidos en 8 grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt."
               }
             },
             {
@@ -298,14 +304,14 @@
             </nav>
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">fitness_center</span>
-                <span>83 PACKS VERIFICADOS · +5.500 RETOS · PARTIDAS ILIMITADAS</span>
+                <span>94 PACKS VERIFICADOS · +5.500 RETOS · PARTIDAS ILIMITADAS</span>
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">PRÁCTICA ILIMITADA <span class="text-primary-container neon-text-glow">DE TRIVIA</span></h1>
-            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">¿Ya completaste los tableros diarios? Entrena en cualquiera de nuestras 7 competiciones y 83 packs verificados de modo-liga sin esperas ni registro.</p>
+            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">¿Ya completaste los tableros diarios? Entrena en cualquiera de nuestras 8 competiciones y 94 packs verificados de modo-liga sin esperas ni registro.</p>
         </section>
 
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
-            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES (83 PACKS)</h2>
+            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES (94 PACKS)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/es/ligas/mundial/" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -343,6 +349,20 @@
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Champions League (12 Packs)</h3>
                         <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">Noches europeas, récords de traspasos, cadenas y onces históricos.</p>
+                    </div>
+                    <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
+                        <span>JUGAR AHORA</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/ligas/europa-league/" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-orange">11 PACKS</span>
+                            <span class="material-symbols-outlined text-[18px] fa-accent-orange group-hover:translate-x-0.5 transition-transform" aria-hidden="true">public</span>
+                        </div>
+                        <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">UEFA Europa League (11 Packs)</h3>
+                        <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">Sevilla, Villarreal, Roma, Frankfurt y 14 temporadas verificadas de UEL.</p>
                     </div>
                     <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
                         <span>JUGAR AHORA</span>
@@ -441,7 +461,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-2">
                     <div class="font-headline text-xl italic uppercase text-accent">1. Elige tu Competición</div>
-                    <p class="text-sm text-on-surface-variant leading-relaxed">Selecciona Mundial, Premier League, Champions League, LaLiga, Serie A, Bundesliga o Ligue 1.</p>
+                    <p class="text-sm text-on-surface-variant leading-relaxed">Selecciona Mundial, Premier League, Champions League, Europa League, LaLiga, Serie A, Bundesliga o Ligue 1.</p>
                 </div>
                 <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-2">
                     <div class="font-headline text-xl italic uppercase text-accent">2. Lanza Cualquier Pack de Modo</div>
@@ -486,7 +506,7 @@
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Modos Disponibles</td>
                             <td class="py-3 px-4 text-on-surface-variant">12 modos por turnos</td>
                             <td class="py-3 px-4 text-on-surface-variant">Los 12 modos diarios</td>
-                            <td class="py-3 pl-4 text-on-surface-variant">83 packs en 7 ligas</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">94 packs en 8 ligas</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Mismo Tablero</td>
@@ -510,7 +530,7 @@
             <div class="space-y-4">
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
                     <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuántos retos de práctica ilimitada incluye Playmaker?</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Playmaker ofrece 83 packs verificados distribuidos en 7 grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt.</p></div>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Playmaker ofrece 94 packs verificados distribuidos en 8 grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt.</p></div>
                 </details>
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
                     <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Afecta el modo Práctica a mi racha diaria?</summary>
@@ -543,7 +563,7 @@
                     <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-green">7 Competiciones y 83 Packs</span>
+                    <span class="font-headline text-lg italic uppercase fa-accent-green">8 Competiciones y 94 Packs</span>
                     <span class="material-symbols-outlined fa-accent-green text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/clubes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
@@ -560,10 +580,10 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/europa-league/">Europa League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=122"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=122"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=126"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=126"></script>
 </body>
 </html>
