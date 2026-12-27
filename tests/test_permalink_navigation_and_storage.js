@@ -416,6 +416,202 @@ async function run() {
     assert.strictEqual(started, false);
     assert.strictEqual(esEnv.mainEl.children.length, 1);
     assert.ok(esEnv.mainEl.children[0].innerHTML.includes('Jugar el puzzle de hoy'));
+    assert.ok(!esEnv.mainEl.children[0].innerHTML.includes('fa-permalink-retry'));
+  });
+
+  await test('bootGamePermalink renders localized EN & ES offline recovery UI on HTTP 503, network TypeError, and offline prefetch rejection', async () => {
+    // 1. HTTP 503 in EN (online flag true, SW returned 503 offline JSON)
+    const enBadge = makeElement('SPAN');
+    enBadge.id = 'puzzle-badge';
+    const enRetryListeners = {};
+    const enTodayListeners = {};
+    const enRetryEl = {
+      addEventListener(evt, fn) {
+        enRetryListeners[evt] = fn;
+      },
+    };
+    const enTodayEl = {
+      addEventListener(evt, fn) {
+        enTodayListeners[evt] = fn;
+      },
+    };
+    const enEnv = createSandbox({
+      pathname: '/games/club_connect_p12.html',
+      elements: {
+        'puzzle-badge': enBadge,
+        'fa-permalink-retry': enRetryEl,
+        'fa-permalink-today': enTodayEl,
+      },
+    });
+    let reloadCount = 0;
+    const windowListeners = {};
+    enEnv.sandbox.navigator.onLine = true;
+    enEnv.sandbox.location.reload = () => {
+      reloadCount += 1;
+    };
+    enEnv.sandbox.addEventListener = (evt, fn, opts) => {
+      windowListeners[evt] = { fn, opts };
+    };
+
+    let started = false;
+    await enEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => ({
+          ok: false,
+          status: 503,
+          json: async () => ({ error: 'offline' }),
+        }),
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.strictEqual(enBadge.textContent, 'PUZZLE #12 — OFFLINE');
+    assert.strictEqual(enEnv.mainEl.children.length, 1);
+    const enHtml = enEnv.mainEl.children[0].innerHTML;
+    assert.ok(enHtml.includes("Puzzle #12 isn't available offline"));
+    assert.ok(enHtml.includes('Archive puzzle #12'));
+    assert.ok(enHtml.includes('id="fa-permalink-retry"'));
+    assert.ok(enHtml.includes('Try Again'));
+    assert.ok(enHtml.includes('href="club_connect.html"'));
+    assert.ok(enHtml.includes('href="/"'));
+    assert.ok(enHtml.includes('Back to Hub'));
+    assert.ok(enHtml.includes('<svg'));
+    assert.ok(enHtml.includes('>sync<'));
+    assert.ok(enHtml.includes('>arrow_forward<'));
+    assert.ok(enHtml.includes('>grid_view<'));
+    assert.ok(typeof enRetryListeners.click === 'function');
+    enRetryListeners.click();
+    assert.strictEqual(reloadCount, 1);
+    assert.ok(windowListeners.online && windowListeners.online.opts?.once === true);
+    windowListeners.online.fn();
+    assert.strictEqual(reloadCount, 2);
+
+    // Clicking Today's Puzzle suppresses subsequent online auto-reload
+    enTodayListeners.click();
+    windowListeners.online.fn();
+    assert.strictEqual(reloadCount, 2);
+
+    // 2. HTTP 503 in ES
+    const esBadge = makeElement('SPAN');
+    esBadge.id = 'puzzle-badge';
+    const esEnv = createSandbox({
+      pathname: '/es/games/club_connect_p7.html',
+      elements: { 'puzzle-badge': esBadge },
+    });
+    esEnv.sandbox.navigator.onLine = true;
+    await esEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => ({ ok: false, status: 503 }),
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.strictEqual(esBadge.textContent, 'PUZZLE #7 — SIN CONEXIÓN');
+    const esHtml = esEnv.mainEl.children[0].innerHTML;
+    assert.ok(esHtml.includes('El Puzzle #7 no está disponible sin conexión'));
+    assert.ok(esHtml.includes('id="fa-permalink-retry"'));
+    assert.ok(esHtml.includes('Reintentar'));
+    assert.ok(esHtml.includes('href="club_connect.html"'));
+    assert.ok(esHtml.includes('href="/es/"'));
+    assert.ok(esHtml.includes('Volver al inicio'));
+
+    // 3. Network TypeError while navigator.onLine === true
+    const netErrEnv = createSandbox({ pathname: '/games/club_connect_p5.html' });
+    netErrEnv.sandbox.navigator.onLine = true;
+    await netErrEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => {
+          throw new TypeError('Failed to fetch');
+        },
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.ok(netErrEnv.mainEl.children[0].innerHTML.includes('id="fa-permalink-retry"'));
+    assert.ok(netErrEnv.mainEl.children[0].innerHTML.includes("Puzzle #5 isn't available offline"));
+
+    // 4. navigator.onLine === false with rejected window.__faRoutePrefetch (throws 0 like footy-route-prefetch.js)
+    const prefetchOfflineEnv = createSandbox({ pathname: '/games/club_connect_p3.html' });
+    prefetchOfflineEnv.sandbox.navigator.onLine = false;
+    const rejectedPrefetch = Promise.reject(0);
+    rejectedPrefetch.catch(() => {});
+    prefetchOfflineEnv.sandbox.__faRoutePrefetch = {
+      type: 'permalink',
+      url: '../games/puzzles/club_connect/p3.json',
+      jsonPromise: rejectedPrefetch,
+    };
+    await prefetchOfflineEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.ok(prefetchOfflineEnv.mainEl.children[0].innerHTML.includes('id="fa-permalink-retry"'));
+    assert.ok(
+      prefetchOfflineEnv.mainEl.children[0].innerHTML.includes("Puzzle #3 isn't available offline")
+    );
+
+    // 5. HTTP 404 online still shows unavailable (not offline)
+    const online404Env = createSandbox({ pathname: '/games/club_connect_p9.html' });
+    online404Env.sandbox.navigator.onLine = true;
+    await online404Env.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => ({ ok: false, status: 404 }),
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.ok(online404Env.mainEl.children[0].innerHTML.includes('Puzzle #9 could not be found'));
+    assert.ok(!online404Env.mainEl.children[0].innerHTML.includes('fa-permalink-retry'));
+
+    // 6. Invalid JSON payload online still shows unavailable (not offline)
+    const invalidJsonEnv = createSandbox({ pathname: '/games/club_connect_p8.html' });
+    invalidJsonEnv.sandbox.navigator.onLine = true;
+    await invalidJsonEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => ({ ok: true, status: 200, json: async () => null }),
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.ok(invalidJsonEnv.mainEl.children[0].innerHTML.includes('Puzzle #8 could not be found'));
+    assert.ok(!invalidJsonEnv.mainEl.children[0].innerHTML.includes('fa-permalink-retry'));
   });
 
   await test('FootyCatalog.getConfig ignores engine bundle document.currentScript and resolves catalog/puzzle URLs from footy-ui script', () => {
