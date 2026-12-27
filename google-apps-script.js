@@ -7789,6 +7789,7 @@ const OUTREACH_SYNC_MAX_RETRIES = 4;
 const OUTREACH_SYNC_INITIAL_BACKOFF_MS = 2000;
 const OUTREACH_SYNC_MAX_BACKOFF_MS = 20000;
 const OUTREACH_SYNC_MAX_TOTAL_BACKOFF_MS = 45000;
+const OUTREACH_SYNC_MAX_ELAPSED_MS = 90000;
 
 /**
  * Normalizes a UTC date cell value into YYYY-MM-DD when possible.
@@ -7975,6 +7976,7 @@ function computeOutreachSyncBackoffMs_(attemptIndex, remainingBudgetMs) {
  * on transient HTTP 429/5xx, fetch exceptions, and retryable lock contention responses.
  */
 function postOutreachAttributionSyncWithRetry_(outreachWebhookUrl, outreachApiToken, rollup) {
+  const syncStartedAtMs = Date.now();
   const requestPayload = JSON.stringify({
     action: 'sync_outreach_attribution',
     token: outreachApiToken,
@@ -8100,14 +8102,22 @@ function postOutreachAttributionSyncWithRetry_(outreachWebhookUrl, outreachApiTo
       break;
     }
 
+    const remainingElapsedMs = OUTREACH_SYNC_MAX_ELAPSED_MS - (Date.now() - syncStartedAtMs);
+    if (remainingElapsedMs <= 0) {
+      break;
+    }
+
     const remainingBudgetMs = OUTREACH_SYNC_MAX_TOTAL_BACKOFF_MS - totalBackoffMs;
     const delayMs = computeOutreachSyncBackoffMs_(attempt, remainingBudgetMs);
-    if (delayMs <= 0) {
+    if (delayMs <= 0 || delayMs >= remainingElapsedMs) {
       break;
     }
     totalBackoffMs += delayMs;
     if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.sleep === 'function') {
       Utilities.sleep(delayMs);
+    }
+    if (Date.now() - syncStartedAtMs >= OUTREACH_SYNC_MAX_ELAPSED_MS) {
+      break;
     }
   }
 
