@@ -434,7 +434,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Non-essential entry {removed_entry} must not be precached in sw.js",
             )
 
-        # Regression cap: total gzipped precache payload must stay at or below 160 KiB
+        # Regression cap: total gzipped precache payload must stay at or below 175 KiB
+        # (includes PT-BR offline/manifest/shell-i18n parity plus PR #1125's offline
+        # Daily Leaderboard replay hook in delegated-analytics.js)
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")

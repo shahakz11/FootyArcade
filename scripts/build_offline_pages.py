@@ -44,14 +44,15 @@ def _js_object_literal(mapping: dict[str, str]) -> str:
     return json.dumps(mapping, ensure_ascii=False, separators=(",", ":"))
 
 
-def _build_league_path_regex(prefix_escaped: str, slug_key: str) -> str:
-    """Build a JS regex literal matching all promoted League Mode slugs."""
-    slugs = "|".join(re.escape(mode[slug_key]) for mode in PROMOTED_MODES)
-    return rf"/^{prefix_escaped}([a-z0-9-]+)\/({slugs})(?:\/(?:index\.html)?)?$/"
+def _build_league_path_regex(prefix_escaped: str, _slug_key: str = "") -> str:
+    """Build a compact JS regex literal matching League Mode routes while excluding hubs."""
+    return rf"/^{prefix_escaped}([a-z0-9-]+)\/([a-z0-9-]+)(?:\/(?:index\.html)?)?$/"
 
 
 def _build_league_mode_id_expr(slug_key: str) -> str:
     """Build a JS lookup expression mapping a locale's mode slug to its canonical game_id."""
+    if all(mode[slug_key] == mode["game_id"].replace("_", "-") for mode in PROMOTED_MODES):
+        return "((k)=>T[k]?k:'')(lm[2].replace(/-/g,'_'))"
     mode_map = {mode[slug_key]: mode["game_id"] for mode in PROMOTED_MODES}
     return f"({_js_object_literal(mode_map)})[lm[2]]"
 
