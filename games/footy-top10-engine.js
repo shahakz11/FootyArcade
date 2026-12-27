@@ -979,6 +979,9 @@
     }
 
     function handleVarApproved(playerOrName, res) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
+        return false;
+      }
       const applyApproval = () => {
         const playerName =
           playerOrName && typeof playerOrName === 'object'

@@ -3212,6 +3212,24 @@
       })),
     };
 
+    if (typeof document !== 'undefined') {
+      const dialog = getFootyDialog();
+      const feedbackNodes = new Set();
+      document.querySelectorAll?.('.fa-feedback-backdrop')?.forEach((el) => {
+        if (el) feedbackNodes.add(el);
+      });
+      const feedbackById = document.getElementById?.('fa-feedback-backdrop');
+      if (feedbackById) feedbackNodes.add(feedbackById);
+      feedbackNodes.forEach((el) => {
+        dialog?.close(el, { restoreFocus: false });
+        if (typeof el.remove === 'function') {
+          el.remove();
+        } else if (el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      });
+    }
+
     hideSoloControls();
     restoreGuessPanelVisibility();
     captureSoloVarState();

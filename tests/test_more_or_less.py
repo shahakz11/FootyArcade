@@ -337,6 +337,48 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         finally:
             os.unlink(tmp_path)
 
+    def test_template_and_compiled_league_pages_preserve_cls_min_height_reservations(self):
+        """templates/more_or_less_template.html and all 16 compiled league pages retain the four PR #1009 CLS min-h-* classes."""
+        import glob
+        import re
+
+        required_reservations = (
+            ("status-hud", "min-h-[112px] sm:min-h-[116px]"),
+            ("round-progress-bar", "min-h-[8px]"),
+            ("arena-section", "min-h-[320px] sm:min-h-[504px]"),
+            ("comparison-prompt", "min-h-[40px] sm:min-h-[48px]"),
+        )
+
+        def assert_has_reservations(path: str) -> None:
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            for elem_id, expected_cls in required_reservations:
+                match = re.search(
+                    rf'<[a-z]+\b[^>]*\bid="{re.escape(elem_id)}"[^>]*>',
+                    html,
+                    flags=re.DOTALL | re.IGNORECASE,
+                )
+                self.assertIsNotNone(match, f"{path} is missing element #{elem_id}")
+                self.assertIn(
+                    expected_cls,
+                    match.group(0),
+                    f"{path} element #{elem_id} is missing CLS reservation {expected_cls!r}",
+                )
+
+        assert_has_reservations(os.path.join(ROOT_DIR, "templates", "more_or_less_template.html"))
+
+        league_pages = sorted(
+            glob.glob(os.path.join(ROOT_DIR, "leagues", "*", "more-or-less", "index.html"))
+            + glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "mas-o-menos", "index.html"))
+        )
+        self.assertEqual(
+            len(league_pages),
+            16,
+            f"Expected 16 compiled EN/ES league more-or-less pages, found {len(league_pages)}",
+        )
+        for page_path in league_pages:
+            assert_has_reservations(page_path)
+
 
 if __name__ == "__main__":
     unittest.main()
