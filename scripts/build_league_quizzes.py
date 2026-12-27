@@ -404,9 +404,7 @@ def build_quiz_jsonld_node(
             "@type": "AlignmentObject",
             "alignmentType": "educationalSubject",
             "targetName": (
-                f"Trivia de Fútbol de {league_name}"
-                if is_es
-                else f"{league_name} Football Trivia"
+                f"Trivia de Fútbol de {league_name}" if is_es else f"{league_name} Football Trivia"
             ),
         },
         "numberOfQuestions": len(parts),

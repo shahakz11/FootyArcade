@@ -40,6 +40,8 @@ def get_website_id(lang="en"):
     if lang in ("pt", "pt-BR"):
         return f"{SITE_URL}/pt/#website"
     return WEBSITE_ID
+
+
 DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")

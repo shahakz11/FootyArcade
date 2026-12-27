@@ -6621,9 +6621,7 @@ def render_league_mode_page(
         title_m = re.search(r'<span class="fa-suggestion-title[^"]*">(.*?)</span>', card_html)
         card_title = title_m.group(1) if title_m else ""
         sugg_tagline = (
-            f"{card_title} · {league_label}."
-            if is_es
-            else f"{league_label} · {card_title} daily."
+            f"{card_title} · {league_label}." if is_es else f"{league_label} · {card_title} daily."
         )
         return re.sub(
             r'<p class="fa-suggestion-tagline">.*?</p>',
