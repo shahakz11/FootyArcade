@@ -440,6 +440,37 @@ input.fa-has-clear-btn {
   border-color: var(--fa-rarity-rarest-border);
   color: var(--fa-rarity-rarest-text);
 }
+.fa-leaderboard-table button:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (max-width: 400px) {
+  .fa-leaderboard-table .fa-outcome-badge {
+    padding: 2px 5px;
+    gap: 2.5px;
+    font-size: 0.55rem;
+    letter-spacing: 0.03em;
+  }
+  .fa-leaderboard-table .fa-outcome-badge__icon {
+    font-size: 11px !important;
+  }
+  .fa-leaderboard-table .redacted-box {
+    width: 100%;
+    max-width: 7rem;
+  }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #hint-pos-btn,
+  #skip-step-btn,
+  #skip-clue-btn,
+  .reveal-matches-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+}
 
 /* src/footy-ui/css/gameplay-deferred.css */
 :root {

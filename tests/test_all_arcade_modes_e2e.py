@@ -1060,6 +1060,15 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
         self,
     ) -> None:
         """Clicking #reopen-modal-btn on player_chain rebuilds modal daily progress and archive pills from fresh storage."""
+        html_text = (REPO_ROOT / "games/player_chain.html").read_text(encoding="utf-8")
+        match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+        self.assertIsNotNone(match, "Could not find PUZZLE_NUMBER in games/player_chain.html")
+        puzzle_num = int(match.group(1))
+        pc_entry = next(g for g in _load_games_registry() if g["id"] == "player_chain")
+        puzzle_date = (
+            date.fromisoformat(pc_entry["launchDate"]) + timedelta(days=puzzle_num - 1)
+        ).isoformat()
+
         cases = (
             (
                 "en",
@@ -1088,6 +1097,7 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                         COOKIE_CONSENT_INIT_SCRIPT
                         + "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
                     )
+                    page.clock.install(time=f"{puzzle_date}T12:00:00Z")
                     page.goto(self.url_for(route), wait_until="domcontentloaded")
                     expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
 
