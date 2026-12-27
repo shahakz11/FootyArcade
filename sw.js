@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v131';
+const CACHE_NAME = 'playmaker-v132';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -18,21 +18,21 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=131',
-  './games/footy-ui.min.css?v=131',
-  './games/fonts/material-symbols-outlined.woff2?v=131',
-  './games/footy-i18n-shell.en.min.js?v=131',
-  './games/footy-i18n-shell.es.min.js?v=131',
-  './games/footy-shell.min.js?v=131',
-  './games/footy-ui.min.js?v=131',
+  './games/tailwind.min.css?v=132',
+  './games/footy-ui.min.css?v=132',
+  './games/fonts/material-symbols-outlined.woff2?v=132',
+  './games/footy-i18n-shell.en.min.js?v=132',
+  './games/footy-i18n-shell.es.min.js?v=132',
+  './games/footy-shell.min.js?v=132',
+  './games/footy-ui.min.js?v=132',
   './games/chunks/chunk-7PVAYCIO.js',
   './games/chunks/chunk-FBHC4BSP.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/chunk-XI7352SI.js',
   './games/chunks/delegated-analytics-UJD6QIES.js',
   './games/chunks/header-overflow-EAY7NM55.js',
-  './games/footy-lobby.min.js?v=131',
-  './games/footy-sfx.min.js?v=131',
+  './games/footy-lobby.min.js?v=132',
+  './games/footy-sfx.min.js?v=132',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
 
@@ -200,6 +200,156 @@ self.addEventListener('message', (event) => {
   const work = handleCacheDailyPack(data, event);
   if (typeof event.waitUntil === 'function') {
     event.waitUntil(work.catch(() => {}));
+  }
+});
+
+const PUSH_DEFAULT_COPY = {
+  en: {
+    title: 'Playmaker Daily Kickoff ⚽',
+    body: "Today's 12 daily football puzzles are live before the 00:00 UTC reset.",
+    url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
+  es: {
+    title: 'Playmaker · Retos Diarios ⚽',
+    body: 'Los 12 juegos diarios de fútbol ya están listos antes del reinicio 00:00 UTC.',
+    url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
+};
+
+function resolveSafePushUrl(rawUrl, locale) {
+  const fallback =
+    (PUSH_DEFAULT_COPY[locale] && PUSH_DEFAULT_COPY[locale].url) || PUSH_DEFAULT_COPY.en.url;
+  const candidate = typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : fallback;
+  try {
+    const parsed = new URL(candidate, self.location.origin);
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.origin === self.location.origin
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    // Fall back to localized lobby URL below
+  }
+  return new URL(fallback, self.location.origin).href;
+}
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event && event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch {
+      try {
+        const text = typeof event.data.text === 'function' ? event.data.text() : '';
+        if (text) payload = { body: text };
+      } catch {
+        payload = {};
+      }
+    }
+  }
+
+  const locale = payload && payload.locale === 'es' ? 'es' : 'en';
+  const defaults = PUSH_DEFAULT_COPY[locale] || PUSH_DEFAULT_COPY.en;
+  const title =
+    typeof payload.title === 'string' && payload.title.trim()
+      ? payload.title.trim()
+      : defaults.title;
+  const body =
+    typeof payload.body === 'string' && payload.body.trim() ? payload.body.trim() : defaults.body;
+  const targetUrl = resolveSafePushUrl(payload.url, locale);
+  const icon =
+    typeof payload.icon === 'string' && payload.icon.startsWith('/')
+      ? payload.icon
+      : '/assets/favicon-192.png';
+  const badge =
+    typeof payload.badge === 'string' && payload.badge.startsWith('/')
+      ? payload.badge
+      : '/assets/favicon-192.png';
+  const tag =
+    typeof payload.tag === 'string' && payload.tag.trim()
+      ? payload.tag.trim()
+      : 'playmaker-daily-reminder';
+
+  const work =
+    self.registration && typeof self.registration.showNotification === 'function'
+      ? self.registration.showNotification(title, {
+          body,
+          icon,
+          badge,
+          tag,
+          renotify: false,
+          data: {
+            url: targetUrl,
+            locale,
+          },
+        })
+      : Promise.resolve();
+
+  if (event && typeof event.waitUntil === 'function') {
+    event.waitUntil(work);
+  }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  const notification = event && event.notification;
+  if (notification && typeof notification.close === 'function') {
+    notification.close();
+  }
+
+  const data = (notification && notification.data) || {};
+  const locale = data.locale === 'es' ? 'es' : 'en';
+  const targetUrl = resolveSafePushUrl(data.url, locale);
+  const localePrefix = locale === 'es' ? '/es/' : '/';
+
+  const work = (async () => {
+    if (self.clients && typeof self.clients.matchAll === 'function') {
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      const sameOrigin = Array.isArray(windowClients)
+        ? windowClients.filter((client) => {
+            try {
+              return new URL(client.url).origin === self.location.origin;
+            } catch {
+              return false;
+            }
+          })
+        : [];
+      const matchingClient =
+        sameOrigin.find((client) => {
+          try {
+            const p = new URL(client.url).pathname;
+            return locale === 'es' ? p === '/es' || p.startsWith('/es/') : !p.startsWith('/es/');
+          } catch {
+            return false;
+          }
+        }) || sameOrigin[0];
+
+      if (matchingClient) {
+        if (typeof matchingClient.navigate === 'function') {
+          try {
+            await matchingClient.navigate(targetUrl);
+          } catch {
+            // Focus existing client even if navigate is unavailable or rejected
+          }
+        }
+        if (typeof matchingClient.focus === 'function') {
+          return matchingClient.focus();
+        }
+        return matchingClient;
+      }
+    }
+
+    if (self.clients && typeof self.clients.openWindow === 'function') {
+      return self.clients.openWindow(targetUrl || new URL(localePrefix, self.location.origin).href);
+    }
+    return null;
+  })();
+
+  if (event && typeof event.waitUntil === 'function') {
+    event.waitUntil(work);
   }
 });
 

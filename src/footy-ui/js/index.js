@@ -306,7 +306,7 @@ bootstrapFootyRuntime(
       loadStats,
       'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal,trackPushLanding'],
     [loadModal, 'spawnWinConfetti'],
     [
       loadPwa,
