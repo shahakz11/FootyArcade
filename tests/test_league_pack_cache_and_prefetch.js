@@ -820,6 +820,71 @@ async function flushMicrotasks(ticks = 6) {
       assert.strictEqual(second.meta.puzzleNum, 2);
     }
 
+    // 8. Build-time shared helper single-source-of-truth & hub bundle isolation
+    {
+      const srcLeagueMode = fs.readFileSync(path.join(ROOT, 'src', 'footy-league-mode.js'), 'utf8');
+      const srcPassAndPlay = fs.readFileSync(
+        path.join(ROOT, 'src', 'footy-pass-and-play.js'),
+        'utf8'
+      );
+      const srcLeagueHub = fs.readFileSync(path.join(ROOT, 'src', 'footy-league-hub.js'), 'utf8');
+      const srcPackPool = fs.readFileSync(
+        path.join(ROOT, 'src', 'league-shared', 'pack-pool.js'),
+        'utf8'
+      );
+      const srcLeagueStorage = fs.readFileSync(
+        path.join(ROOT, 'src', 'league-shared', 'league-storage.js'),
+        'utf8'
+      );
+      const allSrc = [
+        srcLeagueMode,
+        srcPassAndPlay,
+        srcLeagueHub,
+        srcPackPool,
+        srcLeagueStorage,
+      ].join('\n');
+
+      for (const fnName of [
+        'readLeagueStorage',
+        'getSolvedPuzzleNums',
+        'getSharedPackEntry',
+        'resolveLeaguePoolUrl',
+        'isCompactPoolPayload',
+        'isValidPoolPayload',
+        'hydrateStep0Pool',
+      ]) {
+        const matches = allSrc.match(new RegExp(`\\bfunction\\s+${fnName}\\s*\\(`, 'g')) || [];
+        assert.strictEqual(
+          matches.length,
+          1,
+          `Expected exactly 1 source definition of ${fnName}, found ${matches.length}`
+        );
+      }
+
+      const packCacheInits =
+        allSrc.match(/window\.__faLeaguePackCache\s*=\s*Object\.create\(null\)/g) || [];
+      assert.strictEqual(
+        packCacheInits.length,
+        1,
+        `Expected exactly 1 source initialization of window.__faLeaguePackCache, found ${packCacheInits.length}`
+      );
+
+      for (const relHub of ['games/footy-league-hub.js', 'games/footy-league-hub.min.js']) {
+        const hubBundle = fs.readFileSync(path.join(ROOT, relHub), 'utf8');
+        for (const forbidden of [
+          '__faLeaguePackCache',
+          'valid_id_deltas',
+          'valid_players_pool',
+          'hydrateStep0Pool',
+        ]) {
+          assert.ok(
+            !hubBundle.includes(forbidden),
+            `${relHub} must remain standalone without pack hydration code (${forbidden})`
+          );
+        }
+      }
+    }
+
     await flushMicrotasks();
     assert.strictEqual(
       unhandledRejections.length,
