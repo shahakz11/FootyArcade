@@ -102,7 +102,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_cache = os.path.join(tmpdir, "football_data_raw.json")
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
-            # Seed cache with existing 7 fresh comps so only FL1 is missing
+            # Seed cache with existing 7 fresh comps + fresh optional domestic cups so only FL1 is missing
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(
                     {
@@ -113,6 +113,10 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                         "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        **{
+                            cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
+                            for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                        },
                     },
                     f,
                 )
@@ -258,6 +262,10 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                **{
+                    cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
+                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
@@ -289,8 +297,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 after_ttl = json.load(f)
             self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
 
-            # 2. --refresh forces all 8 competitions to refresh: 6 via Football-Data.org (with 6.5s delay)
-            #    and 2 (EL, ECL) directly via ESPN without Football-Data.org calls or extra sleeps.
+            # 2. --refresh forces all competitions to refresh: 6 via Football-Data.org (with 6.5s delay)
+            #    and 7 ESPN-only competitions (EL, ECL + 5 domestic cups) directly via ESPN without extra sleeps.
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
                 mock.patch(
@@ -313,9 +321,12 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 )
             self.assertEqual(mock_open_all.call_count, 6)
             self.assertEqual(mock_sleep_all.call_count, 6)
-            self.assertEqual(mock_espn_all.call_count, 2)
+            self.assertEqual(mock_espn_all.call_count, 7)
             espn_comps = [c[0][0] for c in mock_espn_all.call_args_list]
-            self.assertEqual(set(espn_comps), {"EL", "ECL"})
+            self.assertEqual(
+                set(espn_comps),
+                {"EL", "ECL", *sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS},
+            )
             fetched_urls = [c[0][0].full_url for c in mock_open_all.call_args_list]
             for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
                 self.assertTrue(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
@@ -550,6 +561,10 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                **{
+                    cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
+                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
@@ -1000,6 +1015,10 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "FL1": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
                 "EL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
                 "ECL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
+                **{
+                    cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
+                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
@@ -1260,7 +1279,15 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
             seeded = {
                 comp: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
-                for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1")
+                for comp in (
+                    "CL",
+                    "PD",
+                    "SA",
+                    "BL1",
+                    "PL",
+                    "FL1",
+                    *sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS,
+                )
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
@@ -1599,6 +1626,266 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         self.assertEqual(
             [m["utcDate"][:10] for m in res_partial["matches"]], ["2027-05-15", "2027-08-14"]
         )
+
+    def test_tiered_fixture_filtering_and_derby_bypass(self):
+        """Verify tiered EL/ECL single-giant filtering, domestic league derby bypass, and canonical gate."""
+        canonical = sync_fixtures_calendar._get_canonical_club_names()
+
+        # EL / ECL: single TOP_TEAMS club admitted if both clubs are canonical
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "EL", "Ferencváros", "Juventus", canonical_clubs=canonical
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "ECL", "Fiorentina", "Celtic", canonical_clubs=canonical
+            )
+        )
+        # Non-canonical club rejected even in EL/ECL
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "EL", "Juventus", "Nonexistent Amateur FC", canonical_clubs=canonical
+            )
+        )
+        # Neither club in TOP_TEAMS rejected in EL/ECL
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "EL", "Union SG", "Celtic", canonical_clubs=canonical
+            )
+        )
+
+        # Domestic leagues: named derbies admitted; routine single-giant matches rejected
+        for comp_code, home, away in (
+            ("PL", "Liverpool", "Everton"),
+            ("PD", "Barcelona", "Espanyol"),
+            ("SA", "Juventus", "Torino"),
+            ("PL", "Chelsea", "Fulham"),
+        ):
+            self.assertTrue(
+                sync_fixtures_calendar.should_include_fixture(
+                    comp_code, home, away, canonical_clubs=canonical
+                ),
+                f"Named derby {home} vs {away} ({comp_code}) must be admitted",
+            )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "PL", "Arsenal", "Fulham", canonical_clubs=canonical
+            )
+        )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "PD", "Real Madrid", "Espanyol", canonical_clubs=canonical
+            )
+        )
+        # Champions League remains strict (both in TOP_TEAMS)
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "CL", "Liverpool", "Everton", canonical_clubs=canonical
+            )
+        )
+
+        # Committed fixtures_calendar.json meets EL/ECL and named derby coverage targets
+        committed_cal = sync_fixtures_calendar.load_fixtures()
+        non_ms = [e for e in committed_cal if not e.get("milestone")]
+        el_matches = [e for e in non_ms if e["competition"] == "Europa League"]
+        ecl_matches = [e for e in non_ms if e["competition"] == "Conference League"]
+        self.assertGreaterEqual(len(el_matches), 51)
+        self.assertEqual(len([e for e in el_matches if e["date"] == "2027-01-21"]), 7)
+        self.assertGreaterEqual(len(ecl_matches), 17)
+
+        for derby_name in (
+            "Merseyside Derby",
+            "Derbi Barceloní",
+            "Derby della Mole",
+            "West London Derby",
+        ):
+            derby_fixtures = [e for e in non_ms if e["clash_name"] == derby_name]
+            self.assertEqual(
+                len(derby_fixtures),
+                2,
+                f"Expected 2 fixtures for {derby_name} in data/fixtures_calendar.json",
+            )
+            for ev in derby_fixtures:
+                self.assertNotEqual(ev["hook"], ev["hook_es"])
+                self.assertIn(ev["hook"], sync_fixtures_calendar.HOOK_ES_MAP)
+
+    def test_rivalry_branding_and_distinct_spanish_hooks(self):
+        """Verify custom branding and distinct Spanish hooks for all 10 new derbies & rivalries."""
+        cases = [
+            ("Liverpool", "Everton", "Premier League", "Merseyside Derby", "#MerseysideDerby"),
+            ("Barcelona", "Espanyol", "La Liga", "Derbi Barceloní", "#DerbiBarceloni"),
+            ("Juventus", "Torino", "Serie A", "Derby della Mole", "#DerbyDellaMole"),
+            ("Chelsea", "Fulham", "Premier League", "West London Derby", "#WestLondonDerby"),
+            ("Napoli", "Roma", "Serie A", "Derby del Sole", "#DerbyDelSole"),
+            ("Marseille", "Lyon", "Ligue 1", "Olympico", "#Olympico"),
+            (
+                "Bayern Munich",
+                "Bayer Leverkusen",
+                "Bundesliga",
+                "Bayern Munich vs Bayer Leverkusen",
+                "#FCBB04",
+            ),
+            (
+                "Paris Saint-Germain",
+                "Lyon",
+                "Ligue 1",
+                "Paris Saint-Germain vs Lyon",
+                "#PSGOL",
+            ),
+            ("Inter", "Napoli", "Serie A", "Inter vs Napoli", "#InterNapoli"),
+            ("Juventus", "Napoli", "Serie A", "Juventus vs Napoli", "#JuveNapoli"),
+        ]
+        seen_hooks_en = set()
+        seen_hooks_es = set()
+        for home, away, comp, expected_clash, expected_tag in cases:
+            clash, hook, tags = sync_fixtures_calendar.get_derby_metadata(home, away, comp)
+            self.assertEqual(clash, expected_clash)
+            self.assertNotIn("MATCHDAY SPECIAL", hook)
+            self.assertIn(expected_tag, tags)
+            self.assertIn(hook, sync_fixtures_calendar.HOOK_ES_MAP)
+            hook_es = sync_fixtures_calendar.generate_hook_es(
+                hook, clash_name=clash, competition=comp
+            )
+            self.assertNotEqual(hook_es, hook)
+            self.assertNotIn(hook, seen_hooks_en, f"Duplicate English hook {hook!r}")
+            self.assertNotIn(hook_es, seen_hooks_es, f"Duplicate Spanish hook {hook_es!r}")
+            seen_hooks_en.add(hook)
+            seen_hooks_es.add(hook_es)
+
+        # FA Cup clash between Premier League giants receives FA Cup branding, not Premier League
+        fa_clash, fa_hook, fa_tags = sync_fixtures_calendar.get_derby_metadata(
+            "Manchester United", "Chelsea", "FA Cup"
+        )
+        self.assertEqual(fa_clash, "Manchester United vs Chelsea")
+        self.assertEqual(fa_hook, "⚔️ FA CUP MATCHDAY SPECIAL!")
+        self.assertIn("#FACup", fa_tags)
+        self.assertEqual(
+            sync_fixtures_calendar.generate_hook_es(
+                fa_hook, clash_name=fa_clash, competition="FA Cup"
+            ),
+            "⚔️ ¡ESPECIAL DE LA FA CUP!",
+        )
+
+    def test_domestic_cup_espn_slugs_normalization_filtering_and_graceful_degradation(self):
+        """Verify domestic cup ESPN registration, event normalization, strict filtering, and graceful failure."""
+        expected_cups = {
+            "FAC": ("eng.fa", "FA Cup"),
+            "CDR": ("esp.copa_del_rey", "Copa del Rey"),
+            "DFB": ("ger.dfb_pokal", "DFB-Pokal"),
+            "CIT": ("ita.coppa_italia", "Coppa Italia"),
+            "CDF": ("fra.coupe_de_france", "Coupe de France"),
+        }
+        for code, (slug, comp_name) in expected_cups.items():
+            self.assertEqual(sync_fixtures_calendar.ESPN_COMPETITION_SLUGS.get(code), slug)
+            self.assertIn(code, sync_fixtures_calendar.ESPN_ONLY_COMPETITIONS)
+            self.assertEqual(sync_fixtures_calendar.COMP_NAMES.get(code), comp_name)
+
+        # ESPN event normalization for a domestic cup tie
+        normalized = sync_fixtures_calendar._normalize_espn_event(
+            {
+                "id": "cup-1",
+                "date": "2027-01-10T15:00Z",
+                "status": {"type": {"name": "STATUS_SCHEDULED"}},
+                "competitions": [
+                    {
+                        "competitors": [
+                            {"homeAway": "home", "team": {"displayName": "Arsenal"}},
+                            {"homeAway": "away", "team": {"displayName": "Liverpool"}},
+                        ]
+                    }
+                ],
+            }
+        )
+        self.assertEqual(
+            normalized,
+            {
+                "utcDate": "2027-01-10T15:00:00Z",
+                "status": "SCHEDULED",
+                "homeTeam": {"name": "Arsenal"},
+                "awayTeam": {"name": "Liverpool"},
+            },
+        )
+
+        # Domestic cup filtering admits TOP_TEAMS vs TOP_TEAMS and named derbies, rejects non-marquee ties
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            seeded = {
+                comp: {
+                    "matches": [
+                        {
+                            "utcDate": "2027-02-07T15:00:00Z",
+                            "status": "SCHEDULED",
+                            "homeTeam": {"name": "Arsenal"},
+                            "awayTeam": {"name": "Chelsea"},
+                        }
+                    ],
+                    "fetched_at": "2099-01-01T00:00:00Z",
+                }
+                for comp in sync_fixtures_calendar.REQUIRED_COMPETITIONS
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            fac_matches = [
+                {
+                    "utcDate": "2027-01-10T15:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Arsenal"},
+                    "awayTeam": {"name": "Liverpool"},
+                },
+                {
+                    "utcDate": "2027-01-10T17:30:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Liverpool"},
+                    "awayTeam": {"name": "Everton"},
+                },
+                {
+                    "utcDate": "2027-01-10T12:30:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Arsenal"},
+                    "awayTeam": {"name": "Everton"},
+                },
+                {
+                    "utcDate": "2027-01-10T12:30:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Boreham Wood"},
+                    "awayTeam": {"name": "Accrington Stanley"},
+                },
+            ]
+
+            def fake_espn(comp, now_utc=None):
+                if comp == "FAC":
+                    return {
+                        "competition": {"code": "FAC"},
+                        "source": "espn",
+                        "matches": fac_matches,
+                    }
+                # Simulate other 4 domestic cup feeds temporarily empty/unavailable between rounds
+                return {"competition": {"code": comp}, "source": "espn", "matches": []}
+
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar, "_fetch_espn_competition_matches", side_effect=fake_espn
+                ),
+            ):
+                # Must succeed even under strict_sync=True when optional cup feeds return empty
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key=None, raw_cache_path=raw_cache, strict_sync=True
+                )
+
+            with open(out_cal, encoding="utf-8") as f:
+                cal = json.load(f)
+            fa_events = [e for e in cal if e["competition"] == "FA Cup"]
+            self.assertEqual(len(fa_events), 2)
+            fa_clashes = {e["clash_name"] for e in fa_events}
+            self.assertEqual(fa_clashes, {"Arsenal vs Liverpool", "Merseyside Derby"})
+
+            # Core 8 strict raw cache validation still passes when optional cups are empty/missing
+            ok, errs = sync_fixtures_calendar.validate_raw_api_cache(raw_cache)
+            self.assertTrue(ok, f"Expected strict raw cache validation to pass, got: {errs}")
 
     @staticmethod
     def _import_youtube_uploader():

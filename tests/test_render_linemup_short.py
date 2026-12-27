@@ -468,6 +468,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
     """Verifies render execution, mock runner injection, and robust error recovery."""
 
     def test_render_success_with_runner(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "output.mp4"
             captured_props = {}
@@ -488,6 +489,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             ):
                 code = render_linemup_short(
                     day=1,
+                    props_file=str(real_day_1),
                     output=str(out_file),
                     overwrite=True,
                     render_runner=mock_runner,
@@ -502,6 +504,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertNotIn("narration_audio", captured_props)
 
     def test_render_remotion_failure(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "output.mp4"
             captured_props = {}
@@ -515,6 +518,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
 
             code = render_linemup_short(
                 day=1,
+                props_file=str(real_day_1),
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
@@ -524,6 +528,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertNotIn("narrationAudio", captured_props)
 
     def test_render_fails_fast_when_ffmpeg_postprocess_fails(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "output.mp4"
             diag = {}
@@ -538,6 +543,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
 
             code = render_linemup_short(
                 day=1,
+                props_file=str(real_day_1),
                 output=str(out_file),
                 overwrite=True,
                 diagnostics=diag,
@@ -549,6 +555,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertIn("loudness post-processing failed", diag["failure_reason"])
 
     def test_render_timeout_handling(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "output.mp4"
 
@@ -557,6 +564,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
 
             code = render_linemup_short(
                 day=1,
+                props_file=str(real_day_1),
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
@@ -589,6 +597,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             )
 
     def test_output_exists_allows_overwrite(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "will_be_overwritten.mp4"
             out_file.write_bytes(b"old_data")
@@ -603,6 +612,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
 
             code = render_linemup_short(
                 day=1,
+                props_file=str(real_day_1),
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
@@ -612,6 +622,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertEqual(out_file.read_bytes(), b"new_data_bytes" * 50)
 
     def test_empty_output_file_fails(self):
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "empty.mp4"
 
@@ -622,6 +633,7 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
 
             code = render_linemup_short(
                 day=1,
+                props_file=str(real_day_1),
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,

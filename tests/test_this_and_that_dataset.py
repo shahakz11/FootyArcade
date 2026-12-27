@@ -266,13 +266,16 @@ class TestThisAndThatDataset(unittest.TestCase):
             os.unlink(tmp_path)
 
     def test_all_fixture_clubs_covered_by_played_for_prompts(self):
-        """Verify every non-international club in fixtures_calendar.json has a 'Played for' prompt."""
+        """Verify every TOP_TEAMS non-international club in fixtures_calendar.json has a 'Played for' prompt."""
         import re
         from scripts.contextual_puzzle_scheduler import (
             INTERNATIONAL_COMPETITIONS,
             canonicalize_club_name,
             canonicalize_competition_name,
         )
+        from scripts.sync_fixtures_calendar import TOP_TEAMS
+
+        top_team_keys = {canonicalize_club_name(c) for c in TOP_TEAMS}
 
         fixtures_path = os.path.join(PROJECT_ROOT, "data", "fixtures_calendar.json")
         with open(fixtures_path, encoding="utf-8") as f:
@@ -288,7 +291,9 @@ class TestThisAndThatDataset(unittest.TestCase):
             for field in ("home_club", "away_club"):
                 raw = (fx.get(field) or "").strip()
                 if raw:
-                    fixture_clubs[canonicalize_club_name(raw)] = raw
+                    canon = canonicalize_club_name(raw)
+                    if canon in top_team_keys:
+                        fixture_clubs[canon] = raw
 
         covered_clubs = set()
         for r in self.rows:
@@ -301,7 +306,7 @@ class TestThisAndThatDataset(unittest.TestCase):
         self.assertEqual(
             missing,
             [],
-            f"Fixture clubs missing 'Played for' prompts in daily_this_and_that_games.csv: {missing}",
+            f"TOP_TEAMS fixture clubs missing 'Played for' prompts in daily_this_and_that_games.csv: {missing}",
         )
 
 
