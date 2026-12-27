@@ -52,12 +52,25 @@ ALLOWED_STATE_FILES: tuple[str, ...] = (
 
 SLOT_LEDGER_FILENAME = "shorts_slot_ledger.json"
 SLOT_PLATFORMS: tuple[str, ...] = ("youtube", "instagram", "tiktok")
+RETRYABLE_SKIP_REASONS: frozenset[str] = frozenset({"tiktok_inbox_full", "audit_required"})
 _PLATFORM_STATUS_RANK: dict[str, int] = {
     "completed": 3,
     "failed": 2,
     "skipped": 1,
     "dry_run": 0,
 }
+
+
+def _platform_requires_retry(p_val: object) -> bool:
+    """Returns True if a platform entry failed or was skipped for a retryable TikTok blocker."""
+    if not isinstance(p_val, dict):
+        return False
+    status = str(p_val.get("status") or "").strip().lower()
+    if status == "failed":
+        return True
+    reason = str(p_val.get("reason") or p_val.get("classification") or "").strip().lower()
+    return status == "skipped" and reason in RETRYABLE_SKIP_REASONS
+
 
 FORBIDDEN_CREDENTIAL_FILES: frozenset[str] = frozenset(
     {
@@ -398,11 +411,11 @@ def _merge_slot_ledger_entry(r_val: object, l_val: object) -> object:
                 merged_platforms[platform] = dict(r_platforms[platform])
 
     base = dict(l_val if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val) else r_val)
-    any_failed = any(p_val.get("status") == "failed" for p_val in merged_platforms.values())
+    any_retryable = any(_platform_requires_retry(p_val) for p_val in merged_platforms.values())
     any_completed = any(p_val.get("status") == "completed" for p_val in merged_platforms.values())
     either_completed = r_val.get("status") == "completed" or l_val.get("status") == "completed"
 
-    if not any_failed and (either_completed or any_completed):
+    if not any_retryable and (either_completed or any_completed):
         merged_status = "completed"
     else:
         merged_status = "partial"
@@ -1251,8 +1264,12 @@ def record_slot_completion(
             p_entry["completed_at"] = now_iso
         else:
             p_entry["updated_at"] = now_iso
-            p_reason = str(p_raw.get("reason") or "").strip().lower()
-            if p_status == "skipped" and p_reason and re.fullmatch(r"[a-z0-9_]{1,64}", p_reason):
+            p_reason = str(p_raw.get("reason") or p_raw.get("classification") or "").strip().lower()
+            if (
+                p_status in ("skipped", "failed")
+                and p_reason
+                and re.fullmatch(r"[a-z0-9_]{1,64}", p_reason)
+            ):
                 p_entry["reason"] = p_reason
         if run_id and str(run_id).strip():
             p_entry["run_id"] = str(run_id).strip()
@@ -1278,8 +1295,8 @@ def record_slot_completion(
                 else:
                     final_platforms[platform] = dict(prior_p)
 
-    any_failed = any(p_val.get("status") == "failed" for p_val in final_platforms.values())
-    slot_status = "partial" if (has_failures or any_failed) else "completed"
+    any_retryable = any(_platform_requires_retry(p_val) for p_val in final_platforms.values())
+    slot_status = "partial" if (has_failures or any_retryable) else "completed"
 
     entry = {
         "utc_date": resolved_date,

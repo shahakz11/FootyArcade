@@ -64,6 +64,53 @@ DEFAULT_CHUNK_SIZE = (
 )  # 10 MB per chunk (TikTok minimum is 5MB, max 64MB; total size is allowed for small files)
 
 TIKTOK_INBOX_FULL_ERROR_CODE = "spam_risk_too_many_pending_share"
+TIKTOK_UNAUDITED_ERROR_CODE = "unaudited_client"
+TIKTOK_AUDIT_REQUIRED_EXIT_CODE = 2
+
+
+def _sanitize_diagnostic_text(text, max_len=240):
+    """Redacts OAuth tokens, secrets, and raw API payloads from diagnostic messages."""
+    if not text:
+        return ""
+    raw = str(text)
+    try:
+        from scripts.ci_state_sync import sanitize_log_text
+    except ImportError:
+        try:
+            from ci_state_sync import sanitize_log_text
+        except ImportError:
+            sanitize_log_text = None
+    cleaned = sanitize_log_text(raw) if sanitize_log_text else raw
+    cleaned = " ".join(cleaned.splitlines()).strip()
+    if len(cleaned) > max_len:
+        cleaned = cleaned[: max_len - 3] + "..."
+    return cleaned
+
+
+class TikTokAuditRequiredError(RuntimeError):
+    """Raised when TikTok Direct Post (PUBLIC_TO_EVERYONE) requires app audit approval."""
+
+    def __init__(
+        self,
+        message=None,
+        *,
+        error_code=TIKTOK_UNAUDITED_ERROR_CODE,
+        http_status=None,
+        log_id="",
+        raw_response="",
+    ):
+        self.error_code = error_code or TIKTOK_UNAUDITED_ERROR_CODE
+        self.http_status = http_status
+        self.log_id = log_id
+        self.raw_response = raw_response
+        if message is None:
+            message = (
+                f"TikTok Direct Post audit required ({self.error_code}): "
+                "the TikTok app is not approved for public Direct Post (PUBLIC_TO_EVERYONE). "
+                "Complete TikTok Developer Portal app audit for video.publish, or pass "
+                "--allow-inbox-draft for explicit local Creator Inbox draft testing."
+            )
+        super().__init__(message)
 
 
 class TikTokInboxFullError(RuntimeError):
@@ -112,11 +159,48 @@ def _parse_tiktok_error_payload(raw_body):
     return "", "", ""
 
 
+def _is_unaudited_client_error(error_code="", raw_body=""):
+    """Returns True when a TikTok API error indicates an unaudited Direct Post client."""
+    code_lower = str(error_code or "").strip().lower()
+    body_lower = str(raw_body or "").lower()
+    return (
+        TIKTOK_UNAUDITED_ERROR_CODE in code_lower
+        or "unaudited" in code_lower
+        or TIKTOK_UNAUDITED_ERROR_CODE in body_lower
+        or "unaudited" in body_lower
+    )
+
+
 def _is_inbox_full_error(error_code="", raw_body=""):
     """Returns True when a TikTok API error indicates the Creator Inbox pending-draft limit."""
     if str(error_code or "").strip().lower() == TIKTOK_INBOX_FULL_ERROR_CODE:
         return True
     return TIKTOK_INBOX_FULL_ERROR_CODE in str(raw_body or "").lower()
+
+
+def _is_inbox_draft_entry(entry=None, publish_id="", post_data=None):
+    """Returns True if a ledger entry or upload result represents a non-public Creator Inbox draft."""
+    if isinstance(entry, dict):
+        if not publish_id:
+            publish_id = entry.get("publish_id", "")
+        if post_data is None:
+            post_data = entry.get("post_data")
+        entry_status = str(entry.get("status") or "").strip().upper()
+        if entry_status == "SEND_TO_USER_INBOX":
+            return True
+        if entry.get("is_draft") is True or entry.get("is_public") is False:
+            return True
+
+    if isinstance(post_data, dict):
+        pd_status = str(post_data.get("status") or "").strip().upper()
+        if pd_status == "SEND_TO_USER_INBOX":
+            return True
+        if post_data.get("is_draft") is True or post_data.get("is_public") is False:
+            return True
+
+    if str(publish_id or "").strip().startswith("v_inbox_file"):
+        return True
+    return False
 
 
 def log_message(msg):
@@ -232,12 +316,15 @@ def get_valid_access_token():
 # ── Connection Verification ──────────────────────────────────────────────────
 
 
-def check_connection(silent=False):
+def check_connection(silent=False, require_direct_post=False):
     """
-    Verifies TikTok connection and fetches creator info.
+    Verifies TikTok connection, fetches creator info, and inspects privacy_level_options
+    for Direct Post (PUBLIC_TO_EVERYONE) readiness.
     Primary: POST https://open.tiktokapis.com/v2/post/publish/creator_info/query/
     Fallback: GET https://open.tiktokapis.com/v2/user/info/?fields=avatar_url,display_name,username,open_id
-    Returns dict with username, display_name, avatar_url, open_id.
+    Returns dict with username, display_name, avatar_url, open_id, privacy_levels,
+    and direct_post_available.
+    Raises TikTokAuditRequiredError when require_direct_post=True and PUBLIC_TO_EVERYONE is unavailable.
     """
     token = get_valid_access_token()
     config = load_config()
@@ -254,13 +341,18 @@ def check_connection(silent=False):
         method="POST",
     )
 
+    creator_info_error_code = ""
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        if data.get("error", {}).get("code") == "ok":
+        err_info = data.get("error", {}) if isinstance(data, dict) else {}
+        if err_info.get("code") == "ok":
             c_data = data.get("data", {})
             user_sub = c_data.get("user", {})
             username = c_data.get("creator_username") or user_sub.get("username")
+            raw_privacy = c_data.get("privacy_level_options")
+            privacy_levels = [str(p) for p in raw_privacy] if isinstance(raw_privacy, list) else []
+            direct_post_available = "PUBLIC_TO_EVERYONE" in privacy_levels
             if username:
                 display_name = c_data.get("creator_nickname") or user_sub.get(
                     "display_name", username
@@ -269,14 +361,36 @@ def check_connection(silent=False):
                 open_id = user_sub.get("open_id") or config.get("open_id", "")
                 if not silent:
                     log_message(f"✅ Connected to TikTok: @{username} ({display_name})")
+                    if not direct_post_available:
+                        log_message(
+                            "⚠️ TikTok Direct Post audit required: PUBLIC_TO_EVERYONE is missing "
+                            f"from privacy_level_options ({privacy_levels})."
+                        )
+                if require_direct_post and not direct_post_available:
+                    raise TikTokAuditRequiredError(
+                        "TikTok Direct Post audit required: PUBLIC_TO_EVERYONE is missing from "
+                        f"creator_info privacy_level_options ({privacy_levels}). "
+                        "Complete TikTok Developer Portal app audit for video.publish."
+                    )
                 return {
                     "username": username,
                     "display_name": display_name,
                     "avatar_url": avatar_url,
                     "open_id": open_id,
-                    "privacy_levels": c_data.get("privacy_level_options", []),
+                    "privacy_levels": privacy_levels,
+                    "direct_post_available": direct_post_available,
                     "max_duration": c_data.get("max_video_post_duration_sec", 600),
                 }
+        else:
+            creator_info_error_code = str(err_info.get("code") or "").strip()
+    except TikTokAuditRequiredError:
+        raise
+    except urllib.error.HTTPError as e:
+        try:
+            err_body = e.read().decode("utf-8", errors="replace")
+            creator_info_error_code, _, _ = _parse_tiktok_error_payload(err_body)
+        except Exception:
+            creator_info_error_code = f"http_{e.code}"
     except Exception:
         pass
 
@@ -289,15 +403,16 @@ def check_connection(silent=False):
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8")
+        err_msg = _sanitize_diagnostic_text(e.read().decode("utf-8", errors="replace"))
         raise RuntimeError(f"TikTok user info request failed (HTTP {e.code}): {err_msg}")
     except Exception as e:
-        raise RuntimeError(f"Could not connect to TikTok: {e}")
+        raise RuntimeError(f"Could not connect to TikTok: {_sanitize_diagnostic_text(e)}")
 
     error_info = data.get("error", {})
     if error_info.get("code") and error_info.get("code") != "ok":
         raise RuntimeError(
-            f"TikTok API Error: {error_info.get('message', 'Unknown error')} (code: {error_info.get('code')})"
+            f"TikTok API Error: {_sanitize_diagnostic_text(error_info.get('message', 'Unknown error'))} "
+            f"(code: {error_info.get('code')})"
         )
 
     user_info = data.get("data", {}).get("user", {})
@@ -308,12 +423,29 @@ def check_connection(silent=False):
 
     if not silent:
         log_message(f"✅ Connected to TikTok: @{username} ({display_name})")
+        log_message(
+            "⚠️ TikTok Direct Post audit required: creator_info/query did not report "
+            "PUBLIC_TO_EVERYONE availability."
+        )
+
+    if require_direct_post:
+        code_suffix = (
+            f" (creator_info error: {creator_info_error_code})" if creator_info_error_code else ""
+        )
+        raise TikTokAuditRequiredError(
+            "TikTok Direct Post audit required: creator_info/query did not advertise "
+            f"PUBLIC_TO_EVERYONE{code_suffix}. Complete TikTok Developer Portal app audit "
+            "for video.publish.",
+            error_code=creator_info_error_code or TIKTOK_UNAUDITED_ERROR_CODE,
+        )
 
     return {
         "username": username,
         "display_name": display_name,
         "avatar_url": avatar_url,
         "open_id": open_id,
+        "privacy_levels": [],
+        "direct_post_available": False,
     }
 
 
@@ -331,6 +463,7 @@ def init_video_publish(
     chunk_size=DEFAULT_CHUNK_SIZE,
     is_aigc=True,
     lang="en",
+    allow_inbox_draft=False,
 ):
     """
     Initializes a video publish request via TikTok Content Posting API v2.
@@ -395,9 +528,23 @@ def init_video_publish(
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_msg = e.read().decode("utf-8", errors="replace")
-        if "unaudited_client" in err_msg or "unaudited" in err_msg.lower():
+        err_code, _, err_log_id = _parse_tiktok_error_payload(err_msg)
+        if _is_unaudited_client_error(err_code, err_msg):
+            if not allow_inbox_draft:
+                log_message(
+                    "❌ TikTok Direct Post requires app audit approval "
+                    f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}); refusing silent Creator Inbox fallback."
+                )
+                raise TikTokAuditRequiredError(
+                    error_code=err_code or TIKTOK_UNAUDITED_ERROR_CODE,
+                    http_status=e.code,
+                    log_id=err_log_id,
+                    raw_response=_sanitize_diagnostic_text(err_msg),
+                )
             log_message(
-                "ℹ️ Direct public post requires app audit. Falling back to Creator Inbox / Draft mode..."
+                "⚠️ --allow-inbox-draft enabled: falling back to TikTok Creator Inbox draft mode "
+                "(captions, hashtags, and playmaker.best UTM links are omitted; draft will not be "
+                "recorded as a public post)."
             )
             inbox_url = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
             inbox_body = {
@@ -430,11 +577,13 @@ def init_video_publish(
                     raise TikTokInboxFullError(
                         http_status=inbox_err.code,
                         log_id=inbox_log_id,
-                        raw_response=inbox_err_msg,
+                        raw_response=_sanitize_diagnostic_text(inbox_err_msg),
                     )
-                raise RuntimeError(f"TikTok inbox init HTTP {inbox_err.code}: {inbox_err_msg}")
+                raise RuntimeError(
+                    f"TikTok inbox init HTTP {inbox_err.code}: "
+                    f"{_sanitize_diagnostic_text(inbox_err_msg)}"
+                )
         else:
-            err_code, _, err_log_id = _parse_tiktok_error_payload(err_msg)
             if _is_inbox_full_error(err_code, err_msg):
                 log_message(
                     f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
@@ -442,21 +591,34 @@ def init_video_publish(
                 raise TikTokInboxFullError(
                     http_status=e.code,
                     log_id=err_log_id,
-                    raw_response=err_msg,
+                    raw_response=_sanitize_diagnostic_text(err_msg),
                 )
-            raise RuntimeError(f"TikTok init_video_publish HTTP {e.code}: {err_msg}")
+            raise RuntimeError(
+                f"TikTok init_video_publish HTTP {e.code}: {_sanitize_diagnostic_text(err_msg)}"
+            )
     except Exception as e:
-        raise RuntimeError(f"TikTok init_video_publish failed: {e}")
+        raise RuntimeError(f"TikTok init_video_publish failed: {_sanitize_diagnostic_text(e)}")
 
     error_info = data.get("error", {})
     err_code = str(error_info.get("code") or "").strip()
+    if _is_unaudited_client_error(err_code):
+        if not allow_inbox_draft:
+            log_message(
+                "❌ TikTok Direct Post requires app audit approval "
+                f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}); refusing silent Creator Inbox fallback."
+            )
+            raise TikTokAuditRequiredError(
+                error_code=err_code or TIKTOK_UNAUDITED_ERROR_CODE,
+                log_id=str(error_info.get("log_id") or "").strip(),
+                raw_response=_sanitize_diagnostic_text(json.dumps(data)),
+            )
     if _is_inbox_full_error(err_code):
         log_message(
             f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
         )
         raise TikTokInboxFullError(
             log_id=str(error_info.get("log_id") or "").strip(),
-            raw_response=json.dumps(data),
+            raw_response=_sanitize_diagnostic_text(json.dumps(data)),
         )
     if err_code and err_code != "ok":
         raise RuntimeError(
@@ -579,14 +741,18 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
         res_data = data.get("data", {})
         status = res_data.get("status", "")
 
-        if status in ("PUBLISH_COMPLETE", "SUCCESS", "SEND_TO_USER_INBOX"):
-            if status == "SEND_TO_USER_INBOX":
-                log_message(
-                    f"🎉 TikTok upload delivered to Creator Inbox! Publish ID: {publish_id}"
-                )
-            else:
-                log_message(f"🎉 TikTok publish SUCCESS ({status})! Publish ID: {publish_id}")
+        if status in ("PUBLISH_COMPLETE", "SUCCESS"):
+            log_message(f"🎉 TikTok publish SUCCESS ({status})! Publish ID: {publish_id}")
             return res_data
+        elif status == "SEND_TO_USER_INBOX":
+            log_message(
+                "⚠️ TikTok upload landed in Creator Inbox as a non-public, uncaptioned draft "
+                f"(SEND_TO_USER_INBOX). Publish ID: {publish_id}"
+            )
+            draft_data = dict(res_data)
+            draft_data["is_public"] = False
+            draft_data["is_draft"] = True
+            return draft_data
         elif status == "FAILED":
             fail_reason = res_data.get("fail_reason", "Unknown failure reason")
             raise RuntimeError(f"TikTok video publish FAILED: {fail_reason}")
@@ -617,6 +783,7 @@ def upload_tiktok_now(
     poll_status=True,
     is_aigc=True,
     lang="en",
+    allow_inbox_draft=False,
 ):
     """
     High-level function: initializes, uploads chunks, and optionally polls status.
@@ -633,6 +800,7 @@ def upload_tiktok_now(
         disable_stitch=disable_stitch,
         is_aigc=is_aigc,
         lang=lang,
+        allow_inbox_draft=allow_inbox_draft,
     )
 
     upload_video_chunks(video_path, upload_url, chunk_size, total_size)
@@ -657,8 +825,8 @@ def _save_ledger(ledger):
 
 def is_already_posted(game_id, date_str, target_name="", lang="en"):
     """
-    Checks if a video for game_id (in the given language) was already posted on date_str.
-    Checks the local ledger first.
+    Checks if a video for game_id (in the given language) was already publicly posted on date_str.
+    Ignores legacy Creator Inbox draft entries (SEND_TO_USER_INBOX / v_inbox_file*).
     Returns (already_posted: bool, publish_id_or_url: str).
     """
     norm_lang = _normalize_lang(lang)
@@ -667,12 +835,15 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
 
     if key in ledger:
         entry = ledger[key]
-        return True, entry.get("publish_id", "In Local Ledger")
+        if not _is_inbox_draft_entry(entry):
+            return True, entry.get("publish_id", "In Local Ledger")
 
     # If target_name is specified, also check by target key if present (scoped to language)
     if target_name and target_name.strip():
         norm_target = target_name.strip().lower()
         for k, v in ledger.items():
+            if _is_inbox_draft_entry(v):
+                continue
             if (
                 v.get("date") == date_str
                 and _normalize_lang(v.get("lang", "en")) == norm_lang
@@ -693,7 +864,13 @@ def mark_as_posted(
     account_handle=None,
     account_id=None,
 ):
-    """Records an uploaded video in private/tiktok_ledger.json."""
+    """Records a publicly uploaded video in private/tiktok_ledger.json. Skips Creator Inbox drafts."""
+    if _is_inbox_draft_entry(publish_id=publish_id, post_data=post_data):
+        log_message(
+            f"⚠️ Skipping tiktok_ledger.json write for non-public Creator Inbox draft "
+            f"(game={game_id}, date={date_str}, publish_id={publish_id})."
+        )
+        return None
     extra_fields = {
         "publish_id": publish_id,
         "target_name": target_name,
@@ -703,7 +880,7 @@ def mark_as_posted(
         extra_fields["account_handle"] = str(account_handle)
     if account_id:
         extra_fields["account_id"] = str(account_id)
-    record_posted_ledger_entry(
+    return record_posted_ledger_entry(
         _load_ledger,
         _save_ledger,
         game_id,
@@ -833,6 +1010,16 @@ def main():
     parser.add_argument(
         "--dry-run", action="store_true", help="Validate credentials and file without uploading"
     )
+    parser.add_argument(
+        "--require-direct-post",
+        action="store_true",
+        help="With --verify, fail if creator_info/query does not advertise PUBLIC_TO_EVERYONE Direct Post availability",
+    )
+    parser.add_argument(
+        "--allow-inbox-draft",
+        action="store_true",
+        help="Explicitly allow fallback to uncaptioned TikTok Creator Inbox drafts for local testing (drafts are not recorded as public posts)",
+    )
     parser.add_argument("--no-poll", action="store_true", help="Do not poll status after upload")
 
     args = parser.parse_args()
@@ -842,16 +1029,27 @@ def main():
             refresh_access_token()
             print("✅ Access token refreshed successfully.")
         except Exception as e:
-            print(f"❌ Failed to refresh token: {e}")
+            print(f"❌ Failed to refresh token: {_sanitize_diagnostic_text(e)}")
             sys.exit(1)
         return
 
     if args.verify:
         try:
-            info = check_connection(silent=False)
-            print(f"✅ Connection verified: @{info['username']} (Name: {info['display_name']})")
+            info = check_connection(
+                silent=False,
+                require_direct_post=args.require_direct_post,
+            )
+            privacy_summary = ", ".join(info.get("privacy_levels") or []) or "none"
+            direct_post_label = "ENABLED" if info.get("direct_post_available") else "AUDIT_REQUIRED"
+            print(
+                f"✅ Connection verified: @{info['username']} (Name: {info['display_name']}, "
+                f"Direct Post: {direct_post_label}, privacy_level_options: [{privacy_summary}])"
+            )
+        except TikTokAuditRequiredError as e:
+            print(f"❌ TikTok Direct Post audit required: {_sanitize_diagnostic_text(e)}")
+            sys.exit(TIKTOK_AUDIT_REQUIRED_EXIT_CODE)
         except Exception as e:
-            print(f"❌ Connection check failed: {e}")
+            print(f"❌ Connection check failed: {_sanitize_diagnostic_text(e)}")
             sys.exit(1)
         return
 
@@ -867,6 +1065,7 @@ def main():
             print(f"🔎 Dry run enabled. File: {video_path} ({os.path.getsize(video_path)} bytes)")
             print(f"Caption: {caption}")
             print(f"Privacy: {args.privacy}")
+            print(f"Allow inbox draft: {args.allow_inbox_draft}")
             return
 
         try:
@@ -877,19 +1076,26 @@ def main():
                 title=args.title,
                 poll_status=not args.no_poll,
                 lang=args.lang,
+                allow_inbox_draft=args.allow_inbox_draft,
             )
-            today_str = get_operational_date().strftime("%Y-%m-%d")
-            mark_as_posted(
-                args.game,
-                today_str,
-                publish_id,
-                target_name=args.target,
-                post_data=res,
-                lang=args.lang,
-            )
-            print(f"🎉 Success! Publish ID: {publish_id}")
+            if _is_inbox_draft_entry(publish_id=publish_id, post_data=res):
+                print(
+                    f"⚠️ Uploaded as non-public Creator Inbox draft (captions omitted; "
+                    f"not recorded in tiktok_ledger.json). Publish ID: {publish_id}"
+                )
+            else:
+                today_str = get_operational_date().strftime("%Y-%m-%d")
+                mark_as_posted(
+                    args.game,
+                    today_str,
+                    publish_id,
+                    target_name=args.target,
+                    post_data=res,
+                    lang=args.lang,
+                )
+                print(f"🎉 Success! Publish ID: {publish_id}")
         except Exception as e:
-            print(f"❌ TikTok upload failed: {e}")
+            print(f"❌ TikTok upload failed: {_sanitize_diagnostic_text(e)}")
             sys.exit(1)
         return
 
