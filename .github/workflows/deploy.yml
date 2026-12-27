@@ -267,7 +267,7 @@ jobs:
         id: package_site
         if: github.event_name != 'pull_request'
         run: |
-          tar -czf /tmp/compiled-site.tar.gz -C dist --exclude='./assets' .
+          tar -czf /tmp/compiled-site.tar.gz -C dist .
           sha256="$(sha256sum /tmp/compiled-site.tar.gz | awk '{print $1}')"
           echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
           echo "Computed compiled-site.tar.gz SHA-256: ${sha256}"
@@ -446,10 +446,10 @@ jobs:
           fi
           printf '%s  %s\n' "$EXPECTED_SHA256" /tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -
           printf '%s  %s\n' "$EXPECTED_FIREBASE_SHA256" /tmp/compiled-site/firebase.json | sha256sum -c -
-          rm -rf games es pt leagues guides trivia answers clubs nations awards play
-          tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C .
+          rm -rf dist && mkdir -p dist
+          tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C dist
           cp /tmp/compiled-site/firebase.json ./firebase.json
-          python scripts/stage_hosting_dist.py
+          python scripts/stage_hosting_dist.py --verify-only
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
