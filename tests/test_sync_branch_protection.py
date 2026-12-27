@@ -960,6 +960,7 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
         event_name: str,
         input_action: str = "",
         input_retire_classic: str = "",
+        enable_auto_sync: str | None = None,
         admin_token: str | None = "TEST_ADMIN_RULESET_TOKEN_999",
         github_token: str | None = "TEST_DEFAULT_GITHUB_TOKEN_111",
         scenario: str = "in_sync",
@@ -969,6 +970,7 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
             event_name=event_name,
             input_action=input_action,
             input_retire_classic=input_retire_classic,
+            enable_auto_sync=enable_auto_sync,
             admin_token=admin_token,
             github_token=github_token,
             scenario=scenario,
@@ -982,6 +984,7 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
         event_name: str,
         input_action: str = "",
         input_retire_classic: str = "",
+        enable_auto_sync: str | None = None,
         admin_token: str | None = "TEST_ADMIN_RULESET_TOKEN_999",
         github_token: str | None = "TEST_DEFAULT_GITHUB_TOKEN_111",
         scenario: str = "in_sync",
@@ -1013,6 +1016,8 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
                 "STUB_SCENARIO": scenario,
                 "STUB_CLASSIC_ACTIVE": "1" if classic_active else "0",
             }
+            if enable_auto_sync is not None:
+                env["ENABLE_RULESET_AUTO_SYNC"] = enable_auto_sync
             if admin_token is not None:
                 env["ADMIN_RULESET_TOKEN"] = admin_token
             if github_token is not None:
@@ -1136,6 +1141,102 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
                 self.assertIn("--- live (missing)", summary)
                 self.assertIn("#### Legacy Classic Branch Protection Warning", summary)
                 self.assertIn("#### Remediation", summary)
+
+    def test_push_auto_apply_runs_validate_apply_diff_when_enabled_with_admin_token(self) -> None:
+        proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="push",
+            input_retire_classic="true",  # must never auto-retire classic on push
+            enable_auto_sync="true",
+            admin_token="TEST_ADMIN_RULESET_TOKEN_999",
+            scenario="drift_then_fixed",
+            classic_active=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--validate", "--apply", "--diff"])
+        self.assertNotIn("--retire-classic", calls)
+        self.assertEqual(tokens, ["TEST_ADMIN_RULESET_TOKEN_999"] * 3)
+        self.assertIn("| Trigger event | `push` |", summary)
+        self.assertIn("| Operation mode | `apply` |", summary)
+        self.assertIn("| Auto-sync on push | `true` |", summary)
+        self.assertIn("| Retire classic protection | `false` |", summary)
+        self.assertIn("| Outcome | Applied and verified in sync |", summary)
+        self.assertEqual(outputs["alert_status"], "ok")
+        self.assertEqual(outputs["failure_kind"], "none")
+        self.assertEqual(outputs["mode"], "apply")
+
+    def test_push_falls_back_to_read_only_diff_when_auto_sync_unset_false_or_token_missing(
+        self,
+    ) -> None:
+        cases = (
+            ("unset_var", "", "TEST_ADMIN_RULESET_TOKEN_999", "TEST_ADMIN_RULESET_TOKEN_999"),
+            ("false_var", "false", "TEST_ADMIN_RULESET_TOKEN_999", "TEST_ADMIN_RULESET_TOKEN_999"),
+            ("missing_admin_token", "true", "", "TEST_DEFAULT_GITHUB_TOKEN_111"),
+        )
+        for label, enable_auto_sync, admin_token, expected_token in cases:
+            with self.subTest(case=label):
+                proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+                    event_name="push",
+                    enable_auto_sync=enable_auto_sync,
+                    admin_token=admin_token,
+                    scenario="in_sync",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(calls, ["--diff"])
+                self.assertEqual(tokens, [expected_token])
+                self.assertIn("| Trigger event | `push` |", summary)
+                self.assertIn("| Operation mode | `diff` |", summary)
+                self.assertIn("| Retire classic protection | `false` |", summary)
+                self.assertEqual(outputs["mode"], "diff")
+                self.assertEqual(outputs["alert_status"], "ok")
+                if label == "missing_admin_token":
+                    self.assertIn("falling back to read-only diff mode", proc.stdout)
+
+    def test_push_auto_apply_stops_on_validate_failure_and_fails_on_post_apply_drift(self) -> None:
+        proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="push",
+            enable_auto_sync="true",
+            admin_token="TEST_ADMIN_RULESET_TOKEN_999",
+            scenario="validate_fail",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--validate"])
+        self.assertEqual(tokens, ["TEST_ADMIN_RULESET_TOKEN_999"])
+        self.assertIn("Failed: ruleset spec validation failed", summary)
+        self.assertEqual(outputs["alert_status"], "alert")
+        self.assertEqual(outputs["failure_kind"], "validation")
+
+        proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="push",
+            enable_auto_sync="true",
+            admin_token="TEST_ADMIN_RULESET_TOKEN_999",
+            scenario="apply_then_still_drifted",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--validate", "--apply", "--diff"])
+        self.assertEqual(tokens, ["TEST_ADMIN_RULESET_TOKEN_999"] * 3)
+        self.assertIn("Failed: drift remains after apply", summary)
+        self.assertEqual(outputs["alert_status"], "alert")
+        self.assertEqual(outputs["failure_kind"], "drift")
+
+    def test_schedule_remains_read_only_diff_even_when_auto_sync_enabled(self) -> None:
+        proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="schedule",
+            input_action="apply",
+            input_retire_classic="true",
+            enable_auto_sync="true",
+            admin_token="TEST_ADMIN_RULESET_TOKEN_999",
+            scenario="missing_or_drifted",
+            classic_active=True,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--diff"])
+        self.assertEqual(tokens, ["TEST_ADMIN_RULESET_TOKEN_999"])
+        self.assertIn("| Trigger event | `schedule` |", summary)
+        self.assertIn("| Operation mode | `diff` |", summary)
+        self.assertIn("| Retire classic protection | `false` |", summary)
+        self.assertEqual(outputs["alert_status"], "alert")
+        self.assertEqual(outputs["failure_kind"], "drift")
+        self.assertEqual(outputs["mode"], "diff")
 
     def test_diff_mode_prefers_admin_token_when_present_and_succeeds_in_sync(self) -> None:
         proc, calls, tokens, summary = self._run_workflow_step(

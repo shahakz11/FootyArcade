@@ -67,6 +67,7 @@ jobs:
         env:
           ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}
           DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENABLE_RULESET_AUTO_SYNC: ${{ vars.ENABLE_RULESET_AUTO_SYNC }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ACTION: ${{ github.event.inputs.action }}
           INPUT_RETIRE_CLASSIC: ${{ github.event.inputs.retire_classic }}
@@ -80,8 +81,20 @@ jobs:
 
           EVENT_NAME="${EVENT_NAME:-workflow_dispatch}"
           case "$EVENT_NAME" in
-            push|schedule)
-              # Never auto-apply ruleset mutations or retire classic protection on push or schedule runs.
+            push)
+              # Never auto-retire legacy classic protection on push runs.
+              RETIRE_CLASSIC="false"
+              if [ "${ENABLE_RULESET_AUTO_SYNC:-false}" = "true" ] && [ -n "${ADMIN_RULESET_TOKEN:-}" ]; then
+                MODE="apply"
+              else
+                MODE="diff"
+                if [ "${ENABLE_RULESET_AUTO_SYNC:-false}" = "true" ]; then
+                  echo "::notice::ENABLE_RULESET_AUTO_SYNC is 'true' on push, but ADMIN_RULESET_TOKEN is not set; falling back to read-only diff mode."
+                fi
+              fi
+              ;;
+            schedule)
+              # Keep scheduled audits strictly read-only so external UI edits trigger drift alerts.
               MODE="diff"
               RETIRE_CLASSIC="false"
               ;;
@@ -171,6 +184,7 @@ jobs:
               echo "| --- | --- |"
               echo "| Trigger event | \`${EVENT_NAME}\` |"
               echo "| Operation mode | \`${MODE}\` |"
+              echo "| Auto-sync on push | \`${ENABLE_RULESET_AUTO_SYNC:-false}\` |"
               echo "| Retire classic protection | \`${RETIRE_CLASSIC}\` |"
               echo "| Ruleset spec | \`.github/rulesets/main-branch-protection.json\` |"
               echo "| Outcome | ${outcome} |"
