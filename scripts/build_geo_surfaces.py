@@ -1734,6 +1734,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **6 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
         ]

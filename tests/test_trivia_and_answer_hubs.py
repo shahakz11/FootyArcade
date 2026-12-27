@@ -766,9 +766,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 438)
+        self.assertEqual(len(core_locs), 443)
         self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
-        self.assertEqual(len(locs), 438 + 2 * len(dated_dirs))
+        self.assertEqual(len(locs), 443 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
@@ -1080,7 +1080,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
     def test_semantic_accent_classes_and_no_inline_hex_styles_across_all_18_pages(self):
         """All 18 generated pages use hub-cards.min.css and semantic .fa-accent-* classes without inline hex colors."""
         hues = {
-            build_trivia_and_answers.resolve_accent_hue(g.get("accentHex")) for g in self.live_games
+            build_trivia_and_answers.accent_hue_from_hex(g.get("accentHex"))
+            for g in self.live_games
         }
         self.assertEqual(
             len(hues),
