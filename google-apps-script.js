@@ -16994,6 +16994,7 @@ function buildPrivateLeagueLeaderboardSnapshot_(
       participantId: pid,
       nickname: memberNick,
       latestTs: Number.isFinite(joinedMs) ? joinedMs : 0,
+      fromMember: Number.isFinite(joinedMs),
       games: new Map(),
     });
   }
@@ -17017,9 +17018,11 @@ function buildPrivateLeagueLeaderboardSnapshot_(
       const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[lbCols.playerNameIdx]));
       const tsMs = parseSheetTimestampMs_(row[lbCols.updatedAtIdx]);
       const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
-      if (nickname && safeTs >= rec.latestTs) {
+      const isNewer = rec.fromMember ? safeTs > rec.latestTs : safeTs >= rec.latestTs;
+      if (nickname && isNewer) {
         rec.latestTs = safeTs;
         rec.nickname = nickname;
+        rec.fromMember = false;
       }
 
       const rowDate = normalizeSheetDateString_(row[lbCols.utcDateIdx], sheetTz);
