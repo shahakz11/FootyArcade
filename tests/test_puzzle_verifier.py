@@ -10180,6 +10180,374 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
                 f"Positive peak_market_value should be allowed for 28003, got: {pcs_errors}",
             )
 
+    def test_world_cup_linem_up_guards_nationality_position_caps_and_high_id(self):
+        """_audit_world_cup_linem_up_matches must reject foreign nationalities, incompatible positions, zero-cap starters, and unprofiled pre-2015 high IDs while allowing verified tactical shifts."""
+        bad_matches = [
+            {
+                "game_id": 90201004,
+                "clash_name": "Netherlands vs Brazil",
+                "date": "2010-07-02",
+                "home_club_name": "Netherlands",
+                "away_club_name": "Brazil",
+                "home_club_crest": "assets/badges/flag_netherlands.png",
+                "away_club_crest": "assets/badges/flag_brazil.png",
+                "home_lineup": [
+                    {
+                        "player_id": 28003,
+                        "player_name": "Lionel Messi",
+                        "autocomplete_name": "Lionel Messi",
+                        "zone": "GK",
+                        "nationality": "Argentina",
+                        "market_value": 100000000.0,
+                        "is_hidden": False,
+                    },
+                    {
+                        "player_id": 146227,
+                        "player_name": "Jasper Cillessen",
+                        "autocomplete_name": "Jasper Cillessen",
+                        "zone": "DEF",
+                        "nationality": "Netherlands",
+                        "market_value": 10000000.0,
+                        "is_hidden": False,
+                    },
+                ],
+                "away_lineup": [
+                    {
+                        "player_id": 662332,
+                        "player_name": "Juan",
+                        "autocomplete_name": "Juan",
+                        "zone": "DEF",
+                        "nationality": "Brazil",
+                        "market_value": 12000000.0,
+                        "is_hidden": False,
+                    },
+                    {
+                        "player_id": 22382,
+                        "player_name": "Moussa Sow",
+                        "autocomplete_name": "Moussa Sow",
+                        "zone": "DEF",
+                        "nationality": "Brazil",
+                        "market_value": 16000000.0,
+                        "is_hidden": False,
+                    },
+                    {
+                        "player_id": 3195,
+                        "player_name": "Jermaine Pennant",
+                        "autocomplete_name": "Jermaine Pennant",
+                        "zone": "MID",
+                        "nationality": "Brazil",
+                        "market_value": 10500000.0,
+                        "is_hidden": False,
+                    },
+                    {
+                        "player_id": 401931,
+                        "player_name": "Jô",
+                        "autocomplete_name": "Jô",
+                        "zone": "ATT",
+                        "nationality": "Brazil",
+                        "market_value": None,
+                        "is_hidden": False,
+                    },
+                ],
+            },
+            {
+                "game_id": 99999999,
+                "clash_name": "Netherlands vs Brazil",
+                "date": "2014-07-12",
+                "home_club_name": "Netherlands",
+                "away_club_name": "Brazil",
+                "home_club_crest": "assets/badges/flag_netherlands.png",
+                "away_club_crest": "assets/badges/flag_brazil.png",
+                "home_lineup": [
+                    {
+                        "player_id": 4010,
+                        "player_name": "Dirk Kuyt",
+                        "autocomplete_name": "Dirk Kuyt",
+                        "zone": "DEF",
+                        "nationality": "Netherlands",
+                        "market_value": 20000000.0,
+                        "is_hidden": False,
+                    }
+                ],
+                "away_lineup": [
+                    {
+                        "player_id": 1599,
+                        "player_name": "Juan",
+                        "autocomplete_name": "Juan",
+                        "zone": "DEF",
+                        "nationality": "Brazil",
+                        "market_value": None,
+                        "is_hidden": False,
+                    }
+                ],
+            },
+        ]
+        fake_profiles = {
+            "28003": {
+                "peak_market_value": 180000000.0,
+                "international": {"caps": 180, "goals": 106},
+            },
+            "146227": {"peak_market_value": 20000000.0, "international": {"caps": 65, "goals": 0}},
+            "662332": {"peak_market_value": 12000000.0, "international": {"caps": 0, "goals": 0}},
+            "22382": {"peak_market_value": 16000000.0, "international": {"caps": 50, "goals": 19}},
+            "3195": {"peak_market_value": 10500000.0, "international": {"caps": 0, "goals": 0}},
+            "4010": {"peak_market_value": 20000000.0, "international": {"caps": 104, "goals": 24}},
+            "15951": {"peak_market_value": 36000000.0, "international": {"caps": 126, "goals": 8}},
+        }
+        fake_peaks = {k: v["peak_market_value"] for k, v in fake_profiles.items()}
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._audit_world_cup_linem_up_matches(
+            bad_matches,
+            peak_mv_map=fake_peaks,
+            career_profiles_map=fake_profiles,
+        )
+        errs = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and i["game_id"] == "world_cup_linem_up"
+        ]
+        self.assertTrue(
+            any(
+                "22382" in m and "catalog Nationality 'Senegal' != national team 'Brazil'" in m
+                for m in errs
+            ),
+            f"Expected foreign nationality error for Moussa Sow (22382), got: {errs}",
+        )
+        self.assertTrue(
+            any(
+                "3195" in m and "catalog Nationality 'England' != national team 'Brazil'" in m
+                for m in errs
+            ),
+            f"Expected foreign nationality error for Jermaine Pennant (3195), got: {errs}",
+        )
+        self.assertTrue(
+            any("28003" in m and "incompatible goalkeeper position zone='GK'" in m for m in errs),
+            f"Expected GK position error for Messi (28003), got: {errs}",
+        )
+        self.assertTrue(
+            any("146227" in m and "incompatible goalkeeper position zone='DEF'" in m for m in errs),
+            f"Expected non-GK goalkeeper error for Cillessen (146227), got: {errs}",
+        )
+        self.assertTrue(
+            any("662332" in m and "incompatible outfield position zone='DEF'" in m for m in errs),
+            f"Expected outfield inversion error for forward Juan (662332), got: {errs}",
+        )
+        self.assertTrue(
+            any("662332" in m and "international.caps == 0" in m for m in errs),
+            f"Expected zero-caps error for forward Juan (662332), got: {errs}",
+        )
+        self.assertTrue(
+            any("3195" in m and "international.caps == 0" in m for m in errs),
+            f"Expected zero-caps error for Jermaine Pennant (3195), got: {errs}",
+        )
+        self.assertTrue(
+            any("401931" in m and "unprofiled high numeric player_id=401931" in m for m in errs),
+            f"Expected unprofiled pre-2015 high-ID error for 401931, got: {errs}",
+        )
+        self.assertTrue(
+            any("4010" in m and "incompatible outfield position zone='DEF'" in m for m in errs),
+            f"Expected non-allowlisted match_id to reject Dirk Kuyt (4010) at DEF, got: {errs}",
+        )
+
+        # Verified tactical shifts (Dani Alves 2010 ATT, Dirk Kuyt 2014 DEF) must pass cleanly
+        valid_tactical_matches = [
+            {
+                "game_id": 90201004,
+                "clash_name": "Netherlands vs Brazil",
+                "date": "2010-07-02",
+                "home_club_name": "Netherlands",
+                "away_club_name": "Brazil",
+                "home_club_crest": "assets/badges/flag_netherlands.png",
+                "away_club_crest": "assets/badges/flag_brazil.png",
+                "home_lineup": [
+                    {
+                        "player_id": 146227,
+                        "player_name": "Jasper Cillessen",
+                        "autocomplete_name": "Jasper Cillessen",
+                        "zone": "GK",
+                        "nationality": "Netherlands",
+                        "market_value": 10000000.0,
+                        "is_hidden": False,
+                    }
+                ],
+                "away_lineup": [
+                    {
+                        "player_id": 15951,
+                        "player_name": "Dani Alves",
+                        "autocomplete_name": "Dani Alves",
+                        "zone": "ATT",
+                        "nationality": "Brazil",
+                        "market_value": 30000000.0,
+                        "is_hidden": False,
+                    }
+                ],
+            },
+            {
+                "game_id": 90201406,
+                "clash_name": "Brazil vs Netherlands",
+                "date": "2014-07-12",
+                "home_club_name": "Brazil",
+                "away_club_name": "Netherlands",
+                "home_club_crest": "assets/badges/flag_brazil.png",
+                "away_club_crest": "assets/badges/flag_netherlands.png",
+                "home_lineup": [
+                    {
+                        "player_id": 34156,
+                        "player_name": "Jô",
+                        "autocomplete_name": "Jô",
+                        "zone": "ATT",
+                        "nationality": "Brazil",
+                        "market_value": None,
+                        "is_hidden": False,
+                    }
+                ],
+                "away_lineup": [
+                    {
+                        "player_id": 4010,
+                        "player_name": "Dirk Kuyt",
+                        "autocomplete_name": "Dirk Kuyt",
+                        "zone": "DEF",
+                        "nationality": "Netherlands",
+                        "market_value": 20000000.0,
+                        "is_hidden": False,
+                    }
+                ],
+            },
+        ]
+        valid_verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        valid_verifier._audit_world_cup_linem_up_matches(
+            valid_tactical_matches,
+            peak_mv_map=fake_peaks,
+            career_profiles_map=fake_profiles,
+        )
+        valid_errs = [
+            i["message"]
+            for i in valid_verifier.issues
+            if i["severity"] == "ERROR" and i["game_id"] == "world_cup_linem_up"
+        ]
+        self.assertEqual(
+            valid_errs,
+            [],
+            f"Verified tactical shifts and repaired Jô (34156) should pass cleanly, got: {valid_errs}",
+        )
+
+    def test_world_cup_top_scorers_guards_nationality_caps_goals_and_high_id(self):
+        """_audit_world_cup_top_scorers_entries must reject nationality mismatches, zero caps/goals, and unprofiled pre-2010 high numeric IDs."""
+        tournaments = [
+            {
+                "selected_target": "FIFA World Cup 1990",
+                "scorers": [
+                    {
+                        "player_id": "custom:player:jose-miguel-gonzalez-spain-midfield",
+                        "player_name": "José Miguel González",
+                        "club_name": "Real Madrid",
+                        "goals": 6,
+                        "nationality": "Spain",
+                    },
+                    {
+                        "player_id": 22382,
+                        "player_name": "Moussa Sow",
+                        "club_name": "Lille",
+                        "goals": 5,
+                        "nationality": "Brazil",
+                    },
+                    {
+                        "player_id": 3195,
+                        "player_name": "Jermaine Pennant",
+                        "club_name": "Liverpool",
+                        "goals": 4,
+                        "nationality": "England",
+                    },
+                    {
+                        "player_id": 412926,
+                        "player_name": "Míchel González",
+                        "club_name": "Real Madrid",
+                        "goals": 4,
+                        "nationality": "Spain",
+                    },
+                ],
+            }
+        ]
+        fake_profiles = {
+            "22382": {"international": {"caps": 50, "goals": 19}},
+            "3195": {"international": {"caps": 0, "goals": 0}},
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._audit_world_cup_top_scorers_entries(
+            tournaments,
+            career_profiles_map=fake_profiles,
+        )
+        errs = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and i["game_id"] == "world_cup_top_scorers"
+        ]
+        self.assertTrue(
+            any(
+                "22382" in m and "nationality 'Brazil' != catalog Nationality 'Senegal'" in m
+                for m in errs
+            ),
+            f"Expected nationality mismatch error for 22382, got: {errs}",
+        )
+        self.assertTrue(
+            any("3195" in m and "international.caps == 0" in m for m in errs),
+            f"Expected zero-caps error for 3195, got: {errs}",
+        )
+        self.assertTrue(
+            any("3195" in m and "international.goals == 0" in m for m in errs),
+            f"Expected zero-goals error for 3195, got: {errs}",
+        )
+        self.assertTrue(
+            any("412926" in m and "unprofiled high numeric player_id=412926" in m for m in errs),
+            f"Expected unprofiled pre-2010 high-ID error for 412926, got: {errs}",
+        )
+        self.assertFalse(
+            any("jose-miguel-gonzalez-spain-midfield" in m for m in errs),
+            f"Canonical 1990 legend ID should pass cleanly, got: {errs}",
+        )
+
+    def test_committed_world_cup_datasets_pass_all_tier1_guards(self):
+        """Committed World Cup Lin'em Up and Top Scorers datasets must pass all Tier 1 guards with repaired IDs."""
+        with open(
+            os.path.join(PROJECT_ROOT, "data", "world_cup_linem_up.json"), encoding="utf-8"
+        ) as f:
+            wcl = json.load(f)
+        with open(
+            os.path.join(PROJECT_ROOT, "data", "world_cup_top_scorers.json"), encoding="utf-8"
+        ) as f:
+            wct = json.load(f)
+
+        bra_2010 = next(m for m in wcl if m.get("game_id") == 90201004)
+        away_by_num = {s["number"]: s for s in bra_2010["away_lineup"]}
+        self.assertEqual(away_by_num[4]["player_id"], 1599)
+        self.assertEqual(away_by_num[6]["player_id"], 12142)
+        self.assertEqual(away_by_num[6]["player_name"], "Michel Bastos")
+        self.assertEqual(away_by_num[8]["player_id"], 3194)
+        self.assertEqual(away_by_num[8]["player_name"], "Gilberto Silva")
+
+        bra_2014 = next(m for m in wcl if m.get("game_id") == 90201406)
+        home_by_num = {s["number"]: s for s in bra_2014["home_lineup"]}
+        self.assertEqual(home_by_num[21]["player_id"], 34156)
+
+        wc_1990 = next(t for t in wct if t.get("selected_target") == "FIFA World Cup 1990")
+        wc_1990_ids = {s["player_id"] for s in wc_1990["scorers"]}
+        self.assertNotIn(412926, wc_1990_ids)
+        self.assertIn("custom:player:jose-miguel-gonzalez-spain-midfield", wc_1990_ids)
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._audit_world_cup_linem_up_matches(wcl)
+        verifier._audit_world_cup_top_scorers_entries(wct)
+        wc_errs = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR"
+            and i["game_id"] in ("world_cup_linem_up", "world_cup_top_scorers")
+        ]
+        self.assertEqual(
+            wc_errs, [], f"Committed World Cup datasets failed Tier 1 guards: {wc_errs}"
+        )
+
     def test_cross_examine_pool_with_ai_preserves_error_and_skipped_statuses(self):
         """cross_examine_pool_with_ai preserves status='error' on HTTP 429 and malformed payloads while keeping status='skipped' for missing keys."""
         with patch(
