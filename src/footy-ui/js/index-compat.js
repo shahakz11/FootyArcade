@@ -88,7 +88,12 @@ import {
   openStatsModal,
   initStatsModal,
 } from './stats.js';
-import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
+import {
+  closeSettingsModal,
+  openSettingsModal,
+  initDisplaySettings,
+  trackPushLanding,
+} from './settings.js';
 import {
   syncOptedInDailyScores,
   replayPendingDailyLeaderboardSync,
@@ -307,6 +312,7 @@ function initFootyUIRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      trackPushLanding,
       CHALLENGE_SCHEMA_VERSION,
       CHALLENGE_NAME_STORAGE_KEY,
       getChallengeModeMeta,

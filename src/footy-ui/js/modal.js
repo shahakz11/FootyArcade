@@ -3950,9 +3950,20 @@ export function FootyModal(cfg, facade) {
             }
 
             const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
-            const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+            const reminderPrefs = getReminderPrefs();
+            const isPushReminderActive = Boolean(reminderPrefs?.pushEnabled);
+            const hasActiveReminder = Boolean(reminderPrefs?.addedAt || isPushReminderActive);
+            const activeReminderText = isPushReminderActive
+              ? uiT(
+                  'rem_push_active_short',
+                  { time: reminderPrefs.time },
+                  `Push · ${reminderPrefs.time}`
+                )
+              : isEs
+                ? `Activo · ${reminderPrefs.time}`
+                : `Active · ${reminderPrefs.time}`;
             const reminderBtnHtml = hasActiveReminder
-              ? ''
+              ? `<button type="button" id="fa-modal-reminder-active" class="fa-modal-reminder-btn fa-modal-reminder-active">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(activeReminderText)}</span></button>`
               : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
             if (isDailySweep) {
@@ -4015,6 +4026,10 @@ export function FootyModal(cfg, facade) {
                 entry_source: 'result_modal_reminder_cta',
               });
               window.FootyUI?.openSettingsModal?.(reminderBtn, { focusSection: 'reminders' });
+            });
+            const reminderActiveBtn = qId(progressEl, 'fa-modal-reminder-active');
+            reminderActiveBtn?.addEventListener?.('click', () => {
+              window.FootyUI?.openSettingsModal?.(reminderActiveBtn, { focusSection: 'reminders' });
             });
 
             const bindDailyCta = (id, ev, to, extraParams = {}) =>
