@@ -3836,7 +3836,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         ) as f:
             quiz_builder_src = f.read()
         self.assertIn(
-            '<details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container p-4">',
+            '<details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container px-4 py-1.5">',
             quiz_builder_src,
         )
 
