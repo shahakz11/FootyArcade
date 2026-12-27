@@ -252,57 +252,141 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 self.assert_no_page_errors(guard, f"result modal PNG {route}")
 
     def test_nested_reminder_modal_stacking_and_escape_unwind(self):
-        """#fa-modal-reminder-btn stacks Settings above result modal and Escape unwinds Settings then result modal."""
-        route = "/games/played_with.html"
-        page, guard = self._open_game_page(route)
-        page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
-
-        page.evaluate(
-            """() => {
-                const meta = window.FootyUI.getActiveGameMetadata();
-                const modal = new window.FootyUI.FootyModal({});
-                modal.show({
-                    gameId: meta.gameId,
-                    puzzleNum: meta.puzzleNum || 1,
-                    won: true,
-                    outcome: 'win',
-                    score: 5,
-                    maxScore: 5,
-                    lives: 4,
-                    initialLives: 5,
-                    streak: 1,
-                    skipConfetti: true,
-                });
-            }"""
+        """#fa-modal-reminder-btn stacks Settings above result modal, focuses #fa-reminder-time-input, and Escape unwinds."""
+        cases = (
+            ("en", "/games/played_with.html"),
+            ("es", "/es/games/played_with.html"),
         )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._open_game_page(route)
+                page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
 
-        result_modal = page.locator("#result-modal")
-        result_modal.wait_for(state="visible", timeout=5000)
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId,
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 5,
+                            maxScore: 5,
+                            lives: 4,
+                            initialLives: 5,
+                            streak: 1,
+                            skipConfetti: true,
+                        });
+                    }"""
+                )
 
-        reminder_btn = page.locator("#fa-modal-reminder-btn")
-        reminder_btn.wait_for(state="visible", timeout=5000)
-        reminder_btn.click()
+                result_modal = page.locator("#result-modal")
+                result_modal.wait_for(state="visible", timeout=5000)
 
-        settings_modal = page.locator("#fa-settings-modal")
-        settings_modal.wait_for(state="visible", timeout=5000)
-        self.assertTrue(
-            result_modal.is_visible(),
-            "Result modal should remain open underneath #fa-settings-modal",
+                reminder_btn = page.locator("#fa-modal-reminder-btn")
+                reminder_btn.wait_for(state="visible", timeout=5000)
+                reminder_btn.click()
+
+                settings_modal = page.locator("#fa-settings-modal")
+                settings_modal.wait_for(state="visible", timeout=5000)
+                self.assertTrue(
+                    result_modal.is_visible(),
+                    f"[{route}] Result modal should remain open underneath #fa-settings-modal",
+                )
+                page.wait_for_function(
+                    "() => document.activeElement && document.activeElement.id === 'fa-reminder-time-input'",
+                    timeout=5000,
+                )
+
+                # First Escape closes Settings while keeping the result modal open
+                page.keyboard.press("Escape")
+                settings_modal.wait_for(state="hidden", timeout=5000)
+                self.assertTrue(
+                    result_modal.is_visible(),
+                    f"[{route}] First Escape should close Settings while keeping #result-modal open",
+                )
+
+                # Second Escape closes the result modal
+                page.keyboard.press("Escape")
+                result_modal.wait_for(state="hidden", timeout=5000)
+
+                self.assert_no_page_errors(
+                    guard, f"nested reminder modal stacking & Escape unwind {route}"
+                )
+
+    def test_streak_risk_reminder_focus_routing_en_and_es(self):
+        """Opening Settings from #fa-streak-risk-remind-btn and #stats-streak-risk-remind-btn focuses #fa-reminder-time-input."""
+        risk_seed = """
+        localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+            version: 1,
+            current: 3,
+            best: 5,
+            lastPlayedDate: '2026-12-22',
+            freezes: 0,
+            maxFreezes: 2,
+            lastEarnedAtStreak: 0,
+            frozenDates: [],
+            repairedDates: []
+        }));
+        localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+            played: 3,
+            won: 3,
+            streak: 3,
+            bestStreak: 3,
+            lastPlayedDate: '2026-12-22',
+            lastPuzzleNum: 100,
+            history: {
+                '98': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+                '99': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' },
+                '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+            }
+        }));
+        """
+        cases = (
+            ("en", "/index.html"),
+            ("es", "/es/index.html"),
         )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                )
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(risk_seed)
+                page.goto(self.url_for(route), wait_until="networkidle")
 
-        # First Escape closes Settings while keeping the result modal open
-        page.keyboard.press("Escape")
-        settings_modal.wait_for(state="hidden", timeout=5000)
-        self.assertTrue(
-            result_modal.is_visible(),
-            "First Escape should close Settings while keeping #result-modal open",
-        )
+                # 1. Lobby streak-at-risk banner remind button
+                lobby_remind_btn = page.locator("#fa-streak-risk-remind-btn")
+                lobby_remind_btn.wait_for(state="visible", timeout=5000)
+                lobby_remind_btn.click()
 
-        # Second Escape closes the result modal
-        page.keyboard.press("Escape")
-        result_modal.wait_for(state="hidden", timeout=5000)
+                settings_modal = page.locator("#fa-settings-modal")
+                settings_modal.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => document.activeElement && document.activeElement.id === 'fa-reminder-time-input'",
+                    timeout=5000,
+                )
+                page.keyboard.press("Escape")
+                settings_modal.wait_for(state="hidden", timeout=5000)
 
-        self.assert_no_page_errors(guard, "nested reminder modal stacking & Escape unwind")
+                # 2. Stats modal streak-at-risk banner remind button
+                page.locator("#lobby-stats-btn").click()
+                stats_remind_btn = page.locator("#stats-streak-risk-remind-btn")
+                stats_remind_btn.wait_for(state="visible", timeout=5000)
+                stats_remind_btn.click()
+
+                settings_modal.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => document.activeElement && document.activeElement.id === 'fa-reminder-time-input'",
+                    timeout=5000,
+                )
+                page.keyboard.press("Escape")
+                settings_modal.wait_for(state="hidden", timeout=5000)
+
+                self.assert_no_page_errors(guard, f"streak-risk reminder focus routing {route}")
 
     def test_retryable_lazy_chunk_recovery_en_and_es(self):
         """Aborting the first stats chunk request shows a localized error toast; retrying opens #stats-modal."""
