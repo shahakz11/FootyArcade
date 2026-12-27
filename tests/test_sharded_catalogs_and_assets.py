@@ -1464,8 +1464,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            371,
-            f"Expected 371 non-game HTML pages, found {len(non_game_pages)}",
+            375,
+            f"Expected 375 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1600,12 +1600,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links,
         # and to 17.0 KB for PR #777 83-route promoted league links across all 12 modes and 32 entity hubs,
         # and to 17.05 KB (+0.05 KB) for 3-digit ASSET_VERSION (?v=101+) and modulepreload chunk hash
-        # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth).
+        # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth),
+        # and to 17.10 KB (+0.05 KB) for PR #1089 trilingual hreflang="pt-BR" + EN|ES|PT switcher on
+        # the 96 pilot game pages and "Portuguese" in Organization availableLanguage.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.05,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.05 KB budget",
+            17.10,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.10 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -2046,8 +2048,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            373,
-            f"Expected 373 non-game HTML pages, found {len(non_game_pages)}",
+            377,
+            f"Expected 377 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='
@@ -2566,11 +2568,12 @@ vm.createContext(sandbox);
                     puzzle_num = int(m_pnum.group(1))
                     max_back_days = int(m_max.group(1))
 
-                    expected_back = (
-                        f"{game_id}_d{day_offset + 1}.html"
-                        if (day_offset + 1 <= max_back_days and puzzle_num > 1)
-                        else None
-                    )
+                    if day_offset + 1 <= max_back_days and puzzle_num > 1:
+                        expected_back = f"{game_id}_d{day_offset + 1}.html"
+                    elif day_offset >= max_back_days and puzzle_num > 1:
+                        expected_back = f"{game_id}_p{puzzle_num - 1}.html"
+                    else:
+                        expected_back = None
                     if day_offset > 1:
                         expected_front = f"{game_id}_d{day_offset - 1}.html"
                     elif day_offset == 1:

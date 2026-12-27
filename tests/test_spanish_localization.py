@@ -2948,7 +2948,7 @@ class TestSpanishLocalization(unittest.TestCase):
                     front_tag = front_m.group(0)
 
                     # Detect puzzle number to verify boundary disabling when puzzle_num <= 1
-                    pnum_m = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", content)
+                    pnum_m = re.search(r"\bPUZZLE_NUM(?:BER)?\s*=\s*(\d+)\b", content)
                     pnum = int(pnum_m.group(1)) if pnum_m else 0
 
                     if offset == 0:
@@ -2969,7 +2969,7 @@ class TestSpanishLocalization(unittest.TestCase):
                             f"{fpath} front anchor must link to {expected_front}",
                         )
 
-                    if offset >= 7 or (pnum > 0 and pnum <= 1):
+                    if (pnum > 0 and pnum <= 1) or (offset >= 7 and pnum <= 1):
                         self.assertIn(
                             'aria-disabled="true"',
                             back_tag,
@@ -2981,6 +2981,13 @@ class TestSpanishLocalization(unittest.TestCase):
                             f"{fpath} boundary back anchor must have tabindex=-1",
                         )
                         self.assertNotIn("href=", back_tag, f"{fpath} boundary back must omit href")
+                    elif offset >= 7 and pnum > 1:
+                        expected_back = f"{gid}_p{pnum - 1}.html"
+                        self.assertIn(
+                            f'href="{expected_back}"',
+                            back_tag,
+                            f"{fpath} d7 back anchor must bridge to {expected_back}",
+                        )
                     else:
                         expected_back = f"{gid}_d{offset + 1}.html"
                         self.assertIn(

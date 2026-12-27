@@ -830,7 +830,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -930,20 +930,19 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   const container = $id(containerId);
   if (container && !container.hasAttribute?.('data-preserve')) {
     const cur = FootyI18n.getLang?.() || (isSpanishLocale() ? 'es' : 'en');
-    const mkLink = (code, active, langName, hreflang) => {
+    const mkLink = (code) => {
       const up = code.toUpperCase();
-      const label = active ? up : `<span lang="${code}">${up}</span>`;
-      const cls = active
-        ? 'bg-accent/20 text-accent font-bold shadow-sm'
-        : 'text-on-surface-variant hover:text-white';
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${hreflang || code}">${label}</a>`;
+      const active = cur === code;
+      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${up}`)}" hreflang="${code === 'pt' ? 'pt-BR' : code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
     };
     const sep = '<span class="text-white/20 text-[10px] select-none">|</span>';
-    const showPt = Boolean(FootyI18n.hasPortugueseCounterpart?.() || cur === 'pt');
-    const ptPart = showPt ? `${sep}${mkLink('pt', cur === 'pt', 'Portuguese', 'pt-BR')}` : '';
-    container.innerHTML = `${mkLink('en', cur === 'en', 'English')}${sep}${mkLink('es', cur === 'es', 'Spanish')}${ptPart}`;
-    for (const link of container.querySelectorAll?.('a') || []) {
-      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
-    }
+    container.innerHTML =
+      `${mkLink('en')}${sep}${mkLink('es')}` +
+      (FootyI18n.hasPortugueseCounterpart?.() ? `${sep}${mkLink('pt')}` : '');
+    container
+      .querySelectorAll?.('a')
+      ?.forEach?.((link) =>
+        link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event))
+      );
   }
 }
