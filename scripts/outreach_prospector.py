@@ -303,8 +303,15 @@ def fetch_url(
     allowed_content_types: tuple[str, ...] | list[str] | set[str] | frozenset[str] | None = (
         DEFAULT_ALLOWED_CONTENT_TYPES
     ),
+    allow_cross_host_redirects: bool = False,
 ) -> tuple[str | None, str]:
-    """Fetches an http(s) URL with bounded same-site redirects, public IP checks, and a size cap.
+    """Fetches an http(s) URL with bounded redirects, public IP checks, and a size cap.
+
+    By default (`allow_cross_host_redirects=False`), redirects are strictly restricted to
+    the initial apex domain (and its `www.` host). Callers that need to follow cross-host
+    redirects (such as podcast RSS feeds) may opt in with `allow_cross_host_redirects=True`,
+    which still validates every hop's scheme, public FQDN, credentials/port absence, and
+    public IP resolution before opening a connection.
 
     Returns (decoded_body_or_none, canonical_base_url).
     """
@@ -360,7 +367,8 @@ def fetch_url(
             if hop >= hop_limit or not redirect_location.strip():
                 return None, canonical_base_url
             next_candidate = urllib.parse.urljoin(current_url, redirect_location.strip())
-            parsed_next = _parse_same_site_http_url(next_candidate, expected_apex_domain)
+            next_expected_apex = None if allow_cross_host_redirects else expected_apex_domain
+            parsed_next = _parse_same_site_http_url(next_candidate, next_expected_apex)
             if parsed_next is None:
                 return None, canonical_base_url
             current_url, canonical_base_url, current_host = parsed_next

@@ -503,6 +503,196 @@ class TestOutreachProspector(unittest.TestCase):
             self.assertEqual(len(opened_urls_4), 4)
             self.assertNotIn("https://www.fotmob.com/h4", opened_urls_4)
 
+    def test_fetch_url_cross_host_redirects_opt_in_follows_rss_redirects(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        rss_body = (
+            b'<?xml version="1.0"?><rss><channel>'
+            b"<link>https://footypodcast.example/</link>"
+            b"</channel></rss>"
+        )
+        rss_types = ("application/rss+xml", "application/xml", "text/xml")
+
+        redirect_cases = [
+            (
+                "cross-subdomain-301",
+                "https://feeds.megaphone.fm/footyshow",
+                301,
+                "https://rss.megaphone.fm/footyshow.xml",
+                "https://rss.megaphone.fm",
+            ),
+            (
+                "cross-host-302",
+                "https://feeds.feedburner.com/footyshow",
+                302,
+                "https://feeds.acast.com/public/shows/footyshow",
+                "https://feeds.acast.com",
+            ),
+            (
+                "cross-host-307",
+                "https://feeds.feedburner.com/footyshow",
+                307,
+                "https://feeds.acast.com/public/shows/footyshow",
+                "https://feeds.acast.com",
+            ),
+            (
+                "cross-host-308",
+                "https://feeds.megaphone.fm/footyshow",
+                308,
+                "https://rss.megaphone.fm/footyshow.xml",
+                "https://rss.megaphone.fm",
+            ),
+        ]
+
+        for label, start_url, status_code, target_url, expected_base in redirect_cases:
+            with self.subTest(case=label):
+                opened_urls = []
+
+                def fake_open(req, timeout=8, _start=start_url, _code=status_code, _dst=target_url):
+                    opened_urls.append(req.full_url)
+                    if req.full_url == _start:
+                        raise self._make_redirect_error(req.full_url, _code, _dst)
+                    return self._make_fake_html_response(
+                        rss_body, content_type="application/rss+xml; charset=utf-8"
+                    )
+
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = fake_open
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    body, base_url = outreach_prospector.fetch_url(
+                        start_url,
+                        allowed_content_types=rss_types,
+                        allow_cross_host_redirects=True,
+                    )
+                    self.assertEqual(body, rss_body.decode("utf-8"))
+                    self.assertEqual(base_url, expected_base)
+                    self.assertEqual(opened_urls, [start_url, target_url])
+
+                # Default (allow_cross_host_redirects=False) still rejects cross-subdomain/cross-host
+                default_opened = []
+
+                def fake_open_default(
+                    req, timeout=8, _start=start_url, _code=status_code, _dst=target_url
+                ):
+                    default_opened.append(req.full_url)
+                    if req.full_url == _start:
+                        raise self._make_redirect_error(req.full_url, _code, _dst)
+                    return self._make_fake_html_response(
+                        rss_body, content_type="application/rss+xml; charset=utf-8"
+                    )
+
+                default_opener = mock.MagicMock()
+                default_opener.open.side_effect = fake_open_default
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=default_opener),
+                ):
+                    body, _ = outreach_prospector.fetch_url(
+                        start_url,
+                        allowed_content_types=rss_types,
+                    )
+                    self.assertIsNone(body)
+                    self.assertEqual(default_opened, [start_url])
+
+    def test_fetch_url_cross_host_redirects_blocks_ssrf_and_enforces_limits(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        rss_types = ("application/rss+xml", "application/xml", "text/xml")
+
+        # 1. Blocked URL targets on redirect hop (literal private IP, loopback, port, creds, scheme)
+        blocked_targets = [
+            "http://169.254.169.254/latest/meta-data",
+            "http://127.0.0.1/feed.xml",
+            "http://localhost/feed.xml",
+            "https://[::1]/feed.xml",
+            "https://feeds.acast.com:8443/feed.xml",
+            "https://user:pass@feeds.acast.com/feed.xml",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "ftp://feeds.acast.com/feed.xml",
+        ]
+        for target in blocked_targets:
+            with self.subTest(blocked_target=target):
+                opened_urls = []
+
+                def fake_open(req, timeout=8, _target=target):
+                    opened_urls.append(req.full_url)
+                    raise self._make_redirect_error(req.full_url, 302, _target)
+
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = fake_open
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    body, _ = outreach_prospector.fetch_url(
+                        "https://feeds.feedburner.com/footyshow",
+                        allowed_content_types=rss_types,
+                        allow_cross_host_redirects=True,
+                    )
+                    self.assertIsNone(body)
+                    self.assertEqual(opened_urls, ["https://feeds.feedburner.com/footyshow"])
+
+        # 2. Cross-host redirect whose DNS resolves to a private IP fails closed before hop 2
+        opened_dns_urls = []
+
+        def fake_getaddrinfo(host, *_args, **_kwargs):
+            if host == "feeds.feedburner.com":
+                return public_addr
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))]
+
+        def fake_open_dns(req, timeout=8):
+            opened_dns_urls.append(req.full_url)
+            raise self._make_redirect_error(
+                req.full_url, 301, "https://internal-rebind.example/feed.xml"
+            )
+
+        dns_opener = mock.MagicMock()
+        dns_opener.open.side_effect = fake_open_dns
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=dns_opener),
+        ):
+            body, _ = outreach_prospector.fetch_url(
+                "https://feeds.feedburner.com/footyshow",
+                allowed_content_types=rss_types,
+                allow_cross_host_redirects=True,
+            )
+            self.assertIsNone(body)
+            self.assertEqual(opened_dns_urls, ["https://feeds.feedburner.com/footyshow"])
+
+        # 3. Enforces max_hops on cross-host redirect chains
+        hop_urls = []
+
+        def fake_open_hops(req, timeout=8):
+            hop_urls.append(req.full_url)
+            chain = {
+                "https://hop0.example/feed": "https://hop1.example/feed",
+                "https://hop1.example/feed": "https://hop2.example/feed",
+                "https://hop2.example/feed": "https://hop3.example/feed",
+                "https://hop3.example/feed": "https://hop4.example/feed",
+            }
+            if req.full_url in chain:
+                raise self._make_redirect_error(req.full_url, 302, chain[req.full_url])
+            return self._make_fake_html_response(b"<rss/>", content_type="application/rss+xml")
+
+        hop_opener = mock.MagicMock()
+        hop_opener.open.side_effect = fake_open_hops
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=hop_opener),
+        ):
+            body, _ = outreach_prospector.fetch_url(
+                "https://hop0.example/feed",
+                max_hops=3,
+                allowed_content_types=rss_types,
+                allow_cross_host_redirects=True,
+            )
+            self.assertIsNone(body)
+            self.assertEqual(len(hop_urls), 4)
+            self.assertNotIn("https://hop4.example/feed", hop_urls)
+
     def test_fetch_url_enforces_2mib_response_size_cap(self):
         public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
         oversized = b"a" * (outreach_prospector.MAX_RESPONSE_BYTES + 65536)
