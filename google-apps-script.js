@@ -2032,6 +2032,78 @@ function jsonResponse_(payload) {
 }
 
 /**
+ * Builds a standardized structured error envelope for Apps Script JSON responses.
+ */
+function buildErrorEnvelope_(code, message, retryable, extraFields) {
+  const envelope = {
+    status: 'error',
+    code: String(code || 'internal_error'),
+    retryable: Boolean(retryable),
+    message: String(message || 'Internal error'),
+  };
+  if (extraFields && typeof extraFields === 'object') {
+    const keys = Object.keys(extraFields);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k !== 'status' && k !== 'code' && k !== 'retryable' && k !== 'message') {
+        envelope[k] = extraFields[k];
+      }
+    }
+  }
+  return envelope;
+}
+
+/**
+ * Returns a JSON ContentService TextOutput formatted with the standard error envelope.
+ */
+function errorResponse_(code, message, retryable, extraFields) {
+  return jsonResponse_(buildErrorEnvelope_(code, message, retryable, extraFields));
+}
+
+/**
+ * Returns a retryable lock_timeout error response envelope.
+ */
+function lockTimeoutResponse_(message, extraFields) {
+  return errorResponse_('lock_timeout', message || 'Server busy, please retry', true, extraFields);
+}
+
+/**
+ * Safely collects configured Script Properties secrets plus any request-level secrets
+ * for log and error redaction.
+ */
+function getConfiguredSecretsForRedaction_(extraSecrets) {
+  const secrets = [];
+  if (Array.isArray(extraSecrets)) {
+    for (let i = 0; i < extraSecrets.length; i++) {
+      const val = extraSecrets[i];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        secrets.push(val.trim());
+      }
+    }
+  }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props && typeof props.getProperty === 'function') {
+      const propNames = [
+        'ADMIN_API_TOKEN',
+        'OUTREACH_API_TOKEN',
+        'GEMINI_API_KEY',
+        'GIPHY_API_KEY',
+      ];
+      for (let i = 0; i < propNames.length; i++) {
+        const val = (props.getProperty(propNames[i]) || '').trim();
+        if (val) {
+          secrets.push(val);
+        }
+      }
+    }
+  } catch (_) {
+    // Ignore PropertiesService errors during error redaction
+  }
+  return secrets;
+}
+
+/**
  * Returns a standard JSON unauthorized response without touching any sheet.
  */
 function buildUnauthorizedResponse() {
@@ -2622,6 +2694,7 @@ function handleAnalyticsBatch_(payload) {
 }
 
 function doPost(e) {
+  const requestSecrets = [];
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonResponse_({ status: 'error', message: 'No payload provided' });
@@ -2631,6 +2704,12 @@ function doPost(e) {
     const payload = JSON.parse(e.postData.contents);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return jsonResponse_({ status: 'error', message: 'Invalid payload' });
+    }
+    if (typeof payload.adminToken === 'string' && payload.adminToken.trim()) {
+      requestSecrets.push(payload.adminToken.trim());
+    }
+    if (typeof payload.token === 'string' && payload.token.trim()) {
+      requestSecrets.push(payload.token.trim());
     }
     const type = payload.type || 'feedback';
     const url = typeof payload.url === 'string' ? payload.url.toLowerCase() : '';
@@ -2695,13 +2774,7 @@ function doPost(e) {
       }
       const rollupResult = runOutreachAttributionRollup();
       if (rollupResult && rollupResult.skipped && rollupResult.reason === 'lock_timeout') {
-        return jsonResponse_({
-          status: 'error',
-          code: 'lock_timeout',
-          retryable: true,
-          message: 'Server busy, please retry',
-          rollup: rollupResult,
-        });
+        return lockTimeoutResponse_('Server busy, please retry', { rollup: rollupResult });
       }
       return jsonResponse_({
         status: 'success',
@@ -2714,9 +2787,13 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
+      const pruneResult = pruneExpiredOpenChallenges();
+      if (pruneResult && pruneResult.skipped && pruneResult.reason === 'lock_timeout') {
+        return lockTimeoutResponse_('Server busy, please retry', { prune: pruneResult });
+      }
       return jsonResponse_({
         status: 'success',
-        prune: pruneExpiredOpenChallenges(),
+        prune: pruneResult,
       });
     }
 
@@ -2725,9 +2802,13 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
+      const pruneResult = pruneExpiredDailyLeaderboardEntries();
+      if (pruneResult && pruneResult.skipped && pruneResult.reason === 'lock_timeout') {
+        return lockTimeoutResponse_('Server busy, please retry', { prune: pruneResult });
+      }
       return jsonResponse_({
         status: 'success',
-        prune: pruneExpiredDailyLeaderboardEntries(),
+        prune: pruneResult,
       });
     }
 
@@ -2831,7 +2912,11 @@ function doPost(e) {
 
     return jsonResponse_({ status: 'success' });
   } catch (err) {
-    return jsonResponse_({ status: 'error', message: err.toString() });
+    const secrets = getConfiguredSecretsForRedaction_(requestSecrets);
+    const safeErrMsg = redactSensitiveText(err ? err.toString() : 'Unknown error', secrets);
+    const safeErrDetail = redactSensitiveText(err && err.stack ? err.stack : safeErrMsg, secrets);
+    console.error('[doPost] Uncaught error:', safeErrDetail);
+    return errorResponse_('internal_error', safeErrMsg, false);
   }
 }
 
@@ -2842,6 +2927,7 @@ function redactSensitiveText(text, secrets) {
   if (text === null || text === undefined) return '';
   let sanitized = String(text);
   sanitized = sanitized.replace(/([?&](?:api_)?key=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
+  sanitized = sanitized.replace(/([?&](?:admin)?token=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
   if (Array.isArray(secrets)) {
     for (let i = 0; i < secrets.length; i++) {
       const secret = secrets[i];
@@ -5481,7 +5567,21 @@ function handlePuzzleAudit(payload) {
         invalidateApprovedReviewsCache_();
       }
     } catch (revErr) {
-      console.error('Failed to log to Puzzle Review sheet:', revErr);
+      const secrets = getConfiguredSecretsForRedaction_();
+      const safeRevErr = redactSensitiveText(
+        revErr && revErr.stack ? revErr.stack : String(revErr),
+        secrets
+      );
+      const safeRevMsg = redactSensitiveText(
+        revErr ? revErr.toString() : 'Puzzle Review write failed',
+        secrets
+      );
+      console.error('Failed to log to Puzzle Review sheet:', safeRevErr);
+      return errorResponse_(
+        'review_sheet_write_failed',
+        'Failed to write flagged reviews to Puzzle Review sheet: ' + safeRevMsg,
+        true
+      );
     }
   }
 
@@ -5750,7 +5850,20 @@ function doGet(e) {
       });
     }
   } catch (err) {
-    return jsonResponse_({ status: 'error', message: err.toString() });
+    const requestSecrets = [];
+    if (e && e.parameter) {
+      if (typeof e.parameter.adminToken === 'string' && e.parameter.adminToken.trim()) {
+        requestSecrets.push(e.parameter.adminToken.trim());
+      }
+      if (typeof e.parameter.token === 'string' && e.parameter.token.trim()) {
+        requestSecrets.push(e.parameter.token.trim());
+      }
+    }
+    const secrets = getConfiguredSecretsForRedaction_(requestSecrets);
+    const safeErrMsg = redactSensitiveText(err ? err.toString() : 'Unknown error', secrets);
+    const safeErrDetail = redactSensitiveText(err && err.stack ? err.stack : safeErrMsg, secrets);
+    console.error('[doGet] Uncaught error:', safeErrDetail);
+    return errorResponse_('internal_error', safeErrMsg, false);
   }
 
   return HtmlService.createHtmlOutput(
@@ -8136,6 +8249,9 @@ function runOutreachAttributionRollup() {
 
   const lockHandle = acquireSheetWriteLock_(10000);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[runOutreachAttributionRollup] Skipped due to lock_timeout (could not acquire sheet write lock within 10000ms).'
+    );
     return {
       generatedAt: rollup.generatedAt,
       totals: rollup.totals,
@@ -8797,6 +8913,9 @@ function runDailyBenchmarkRollup() {
 
   const lockHandle = acquireSheetWriteLock_(10000);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[runDailyBenchmarkRollup] Skipped due to lock_timeout (could not acquire sheet write lock within 10000ms).'
+    );
     return {
       generatedAt: rollup.generatedAt,
       puzzleCount: rollup.records.length,
@@ -10587,6 +10706,11 @@ function handleSubmitOpenChallengeEntry_(payload) {
 function pruneExpiredOpenChallenges(nowMsOverride) {
   const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[pruneExpiredOpenChallenges] Skipped due to lock_timeout (could not acquire document lock within ' +
+        OPEN_CHALLENGE_LOCK_TIMEOUT_MS +
+        'ms).'
+    );
     return {
       prunedChallenges: 0,
       prunedEntries: 0,
@@ -11669,6 +11793,11 @@ function handleGetDailyLeaderboard_(params) {
 function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[pruneExpiredDailyLeaderboardEntries] Skipped due to lock_timeout (could not acquire sheet write lock within ' +
+        OPEN_CHALLENGE_LOCK_TIMEOUT_MS +
+        'ms).'
+    );
     return {
       prunedEntries: 0,
       remainingEntries: 0,

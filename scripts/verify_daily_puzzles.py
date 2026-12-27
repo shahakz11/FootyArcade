@@ -42,8 +42,7 @@ import argparse
 import tempfile
 import threading
 import concurrent.futures
-import urllib.request
-import urllib.error
+import urllib.request  # noqa: F401
 from contextlib import nullcontext
 from datetime import date, datetime, timedelta, UTC
 from email.utils import parsedate_to_datetime
@@ -55,7 +54,14 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
 os.chdir(PROJECT_ROOT)
+
+try:
+    from scripts.gas_http_client import GasHttpError, post_gas_json
+except ImportError:
+    from gas_http_client import GasHttpError, post_gas_json
 
 from fetch_daily import (
     GAMES_JSON,
@@ -10008,17 +10014,26 @@ def _post_sheets_mark_applied(action_type, payload_fields, applied_date=None):
         **payload_fields,
         "appliedDate": iso_ts,
     }
-    req = urllib.request.Request(
-        FEEDBACK_WEBHOOK_URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        res_text = resp.read().decode("utf-8")
-        try:
-            return json.loads(res_text).get("status") == "success"
-        except Exception:
-            return resp.status == 200
+    try:
+        post_gas_json(
+            FEEDBACK_WEBHOOK_URL,
+            payload,
+            expected_statuses=("success",),
+            timeout=15,
+            headers={"User-Agent": "Mozilla/5.0"},
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label=action_type,
+        )
+        return True
+    except GasHttpError as err:
+        print(f"  [Google Sheets] Warning: {action_type} failed: {err}")
+        return False
+    except Exception as err:
+        print(f"  [Google Sheets] Warning: {action_type} failed: {err}")
+        return False
 
 
 def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
@@ -11567,27 +11582,31 @@ def _sync_approved_sheet_items(
     mark_applied=True,
     manifest_path=None,
     pre_filter=None,
+    raise_on_error=False,
 ):
     """Fetches approved Google Sheets rows, applies CSV updates, and handles Applied Date stamping."""
     applied_items, plural = [], f"{kind}s"
     try:
         admin_token = get_admin_api_token()
         if not admin_token:
+            msg = f"ADMIN_API_TOKEN not set; cannot sync approved {plural}."
+            if raise_on_error:
+                raise RuntimeError(msg)
             print(f"  [Google Sheets] ADMIN_API_TOKEN not set; skipping approved {plural} sync.")
             return 0
         payload = {"type": f"get_approved_{plural}", "adminToken": admin_token}
-        req = urllib.request.Request(
+        data = post_gas_json(
             FEEDBACK_WEBHOOK_URL,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+            payload,
+            expected_statuses=("success",),
+            timeout=15,
+            headers={"User-Agent": "Mozilla/5.0"},
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label=f"get_approved_{plural}",
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        if data.get("status") != "success":
-            print(
-                f"  [Google Sheets] Fetch {plural} failed: {data.get('message', 'unexpected status')}"
-            )
-            return 0
         approved = data.get("approved", [])
         if not approved:
             return 0
@@ -11640,7 +11659,9 @@ def _sync_approved_sheet_items(
             applied_count += 1
         return applied_count
     except Exception as e:
-        print(f"  [Google Sheets] Note: Could not fetch approved {plural}: {e}")
+        print(f"  [Google Sheets] Error: Could not fetch approved {plural}: {e}")
+        if raise_on_error:
+            raise
         return 0
     finally:
         _write_applied_manifest(manifest_path, applied_items)
@@ -11661,7 +11682,13 @@ def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
     )
 
 
-def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None):
+def sync_approved_reviews(
+    recompile=True,
+    mark_applied=True,
+    manifest_path=None,
+    *,
+    raise_on_error=False,
+):
     """Syncs approved Puzzle Review rows from Google Sheets to daily CSVs."""
     return _sync_approved_sheet_items(
         "review",
@@ -11677,6 +11704,7 @@ def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None)
         recompile=recompile,
         mark_applied=mark_applied,
         manifest_path=manifest_path,
+        raise_on_error=raise_on_error,
     )
 
 
@@ -13823,7 +13851,13 @@ def mark_overrides_applied_from_manifest(manifest_path, require_non_empty=False)
     )
 
 
-def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=None):
+def sync_approved_overrides(
+    recompile=True,
+    mark_applied=True,
+    manifest_path=None,
+    *,
+    raise_on_error=False,
+):
     """Syncs approved Puzzle Overrides rows from Google Sheets to daily CSVs and static league packs."""
 
     def _skip_unscoped_non_numeric(item):
@@ -13881,6 +13915,7 @@ def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=Non
         mark_applied=mark_applied,
         manifest_path=manifest_path,
         pre_filter=_skip_unscoped_non_numeric,
+        raise_on_error=raise_on_error,
     )
 
 
@@ -13915,23 +13950,25 @@ def send_webhook_report(
     }
 
     try:
-        req_data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            FEEDBACK_WEBHOOK_URL, data=req_data, headers={"Content-Type": "application/json"}
+        res_json = post_gas_json(
+            FEEDBACK_WEBHOOK_URL,
+            payload,
+            expected_statuses=("success",),
+            timeout=15,
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label="puzzle_audit",
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            res_text = resp.read().decode("utf-8")
-            try:
-                res_json = json.loads(res_text)
-                if res_json.get("status") != "success":
-                    print(f"  [Google Sheets] Warning: Webhook report rejected: {res_text}")
-                    return False
-            except Exception:
-                pass
-            print(
-                f"  [Google Sheets] Audit logged to 'Puzzle Audits' & 'Puzzle Review' tabs: {res_text}"
-            )
-            return True
+        print(
+            f"  [Google Sheets] Audit logged to 'Puzzle Audits' & 'Puzzle Review' tabs: "
+            f"{json.dumps(res_json, ensure_ascii=False)}"
+        )
+        return True
+    except GasHttpError as e:
+        print(f"  [Google Sheets] Warning: Failed to send webhook report: {e}")
+        return False
     except Exception as e:
         print(f"  [Google Sheets] Warning: Failed to send webhook report: {e}")
         return False
@@ -14506,21 +14543,35 @@ def main():
 
     if args.sync_overrides_only:
         print("🔄 Running standalone approved Puzzle Overrides sync...")
-        applied = sync_approved_overrides(
-            recompile=not args.dry_run,
-            mark_applied=not args.defer_mark_applied,
-            manifest_path=args.applied_manifest or None,
-        )
+        try:
+            applied = sync_approved_overrides(
+                recompile=not args.dry_run,
+                mark_applied=not args.defer_mark_applied,
+                manifest_path=args.applied_manifest or None,
+                raise_on_error=True,
+            )
+        except Exception as err:
+            print(f"❌ Approved overrides sync FAILED: {err}", file=sys.stderr)
+            if not args.exit_zero:
+                sys.exit(1)
+            return
         print(f"✅ Approved overrides sync complete: {applied} override(s) applied.")
         return
 
     if args.sync_reviews_only:
         print("🔄 Running standalone approved Puzzle Reviews sync...")
-        applied = sync_approved_reviews(
-            recompile=not args.dry_run,
-            mark_applied=not args.defer_mark_applied,
-            manifest_path=args.applied_manifest or None,
-        )
+        try:
+            applied = sync_approved_reviews(
+                recompile=not args.dry_run,
+                mark_applied=not args.defer_mark_applied,
+                manifest_path=args.applied_manifest or None,
+                raise_on_error=True,
+            )
+        except Exception as err:
+            print(f"❌ Approved reviews sync FAILED: {err}", file=sys.stderr)
+            if not args.exit_zero:
+                sys.exit(1)
+            return
         print(f"✅ Approved reviews sync complete: {applied} review(s) applied.")
         return
 
@@ -14876,7 +14927,9 @@ def main():
                     )
 
         sample_pnum = _extract_sample_puzzle_num(puzzles_verified)
-        send_webhook_report(
+        explicit_report_sheet = "--report-sheet" in sys.argv[1:]
+        has_admin_token = bool(get_admin_api_token())
+        webhook_ok = send_webhook_report(
             target_date=target_date_str,
             puzzle_num=sample_pnum,
             status=overall_status,
@@ -14887,8 +14940,21 @@ def main():
             summary=summary_text,
             flagged_reviews=flagged_reviews,
         )
+        webhook_required = explicit_report_sheet or has_admin_token
+        if not webhook_ok and webhook_required:
+            print(
+                "❌ [Google Sheets] Webhook report failed; failing run (pass --exit-zero to ignore).",
+                file=sys.stderr,
+            )
+    else:
+        webhook_ok = True
+        webhook_required = False
 
-    if not args.exit_zero and (overall_status == "FAIL" or (ai_outage and args.fail_on_ai_outage)):
+    if not args.exit_zero and (
+        overall_status == "FAIL"
+        or (ai_outage and args.fail_on_ai_outage)
+        or (args.report_sheet and webhook_required and not webhook_ok)
+    ):
         sys.exit(1)
 
 
