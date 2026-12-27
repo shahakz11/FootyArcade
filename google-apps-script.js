@@ -2766,7 +2766,12 @@ function handleAnalyticsBatch_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Document lock timeout',
+    });
   }
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
@@ -2969,7 +2974,12 @@ function doPost(e) {
 
     const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
     if (!lockHandle.acquired) {
-      return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+      return jsonResponse_({
+        status: 'error',
+        code: 'lock_timeout',
+        retryable: true,
+        message: 'Document lock timeout',
+      });
     }
     try {
       const doc = getActiveSpreadsheetAndPersistId_();
@@ -7516,7 +7526,12 @@ function handleOutreachReferral(payload) {
 
   const lockHandle = acquireSheetWriteLock_(5000);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   try {
     let sheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
@@ -12040,7 +12055,12 @@ function handleCreateOpenChallenge_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   let challenge;
   try {
@@ -12202,7 +12222,12 @@ function handleSubmitOpenChallengeEntry_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   let resultDuplicate;
   let resultEntry;
@@ -13066,7 +13091,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const updatedAt = now.toISOString();
@@ -14178,7 +14208,12 @@ function handleCreatePrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const nowIso = now.toISOString();
@@ -14562,7 +14597,12 @@ function handleJoinPrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const nowIso = now.toISOString();
@@ -15024,7 +15064,12 @@ function handleLeavePrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   let changed = false;

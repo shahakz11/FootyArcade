@@ -1,0 +1,909 @@
+'use strict';
+
+/**
+ * tests/test_gas_client_and_resilience.js
+ *
+ * Verifies:
+ * 1. fetchGasJson aborts hung headers and hung res.text() body reads, retries
+ *    lock_timeout / retryable: true / HTTP 429 / HTTP 5xx up to maxRetries with
+ *    exponential backoff + jitter, never retries POST network drops, and classifies
+ *    HTTP 200 HTML / malformed JSON as invalid_payload.
+ * 2. All 9 write-lock timeout branches in google-apps-script.js return
+ *    status: 'error', code: 'lock_timeout', and retryable: true while preserving
+ *    existing message text.
+ * 3. analytics.js replayOfflineTelemetryQueue preserves queued events when delivery
+ *    fails or throws, drops corrupt JSON safely, clears the key after delivery
+ *    succeeds, and attaches AbortController signals with no-cors + keepalive.
+ * 4. outreach-referral.js attaches AbortController signal with no-cors + keepalive.
+ * 5. syncPuzzleOverrides prunes expired and excess (>20) fa_overrides_* pairs.
+ * 6. _writeJoinedOpenChallenge caps fa_oc_joined_* keys at 25 while preserving
+ *    pending_sync entries intact.
+ * 7. leaderboard.js and challenge.js classify structured lock_timeout/timeout/
+ *    retryable/invalid_payload responses properly.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { pathToFileURL } = require('url');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+const FOOTY_SHELL_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-shell.js'), 'utf8');
+
+function createStorageMock(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    _map: map,
+    get length() {
+      return map.size;
+    },
+    key(index) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    getItem(k) {
+      return map.has(k) ? map.get(k) : null;
+    },
+    setItem(k, v) {
+      map.set(k, String(v));
+    },
+    removeItem(k) {
+      map.delete(k);
+    },
+  };
+}
+
+function createFootyUiSandbox({
+  url = 'https://playmaker.best/games/top_transfers.html',
+  fetchImpl,
+  initialLocalStorage = {},
+  onLine = true,
+  consent = 'granted',
+  bundleCode = FOOTY_UI_CODE,
+} = {}) {
+  const parsedUrl = new URL(url);
+  const lsInit = { ...initialLocalStorage };
+  if (consent !== null && consent !== undefined) {
+    lsInit.playmaker_cookie_consent = consent;
+  }
+  const localStorage = createStorageMock(lsInit);
+  const sessionStorage = createStorageMock({});
+  const consoleErrors = [];
+
+  const mockEl = () => ({
+    id: '',
+    style: { setProperty() {} },
+    dataset: {},
+    innerHTML: '',
+    textContent: '',
+    classList: { add() {}, remove() {}, contains: () => false },
+    appendChild() {},
+    setAttribute() {},
+    getAttribute: () => null,
+    querySelector: () => mockEl(),
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+    remove() {},
+  });
+
+  const sandbox = {
+    console: {
+      log: () => {},
+      warn: () => {},
+      error: (...args) => consoleErrors.push(args),
+      debug: () => {},
+    },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    AbortController,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    fetch:
+      fetchImpl ||
+      (async () => ({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ status: 'success' }),
+      })),
+    document: {
+      readyState: 'complete',
+      visibilityState: 'visible',
+      documentElement: { lang: 'en', style: { setProperty() {} } },
+      head: mockEl(),
+      body: mockEl(),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => mockEl(),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    localStorage,
+    sessionStorage,
+    navigator: {
+      onLine,
+      language: 'en-US',
+      userAgent: 'Mozilla/5.0 (Node Test)',
+      clipboard: { writeText: () => Promise.resolve() },
+    },
+    window: {
+      location: {
+        href: url,
+        origin: parsedUrl.origin,
+        pathname: parsedUrl.pathname,
+        hostname: parsedUrl.hostname,
+        search: parsedUrl.search,
+        hash: parsedUrl.hash,
+        replace: () => {},
+      },
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+      open: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+  };
+  sandbox.location = sandbox.window.location;
+  sandbox.window.localStorage = localStorage;
+  sandbox.window.sessionStorage = sessionStorage;
+  sandbox.window.document = sandbox.document;
+  sandbox.window.navigator = sandbox.navigator;
+  sandbox.globalThis = sandbox;
+
+  vm.createContext(sandbox);
+  vm.runInContext(bundleCode, sandbox, { filename: 'games/footy-ui.js' });
+  return { sandbox, FootyUI: sandbox.window.FootyUI, localStorage, sessionStorage, consoleErrors };
+}
+
+function createGasLockTimeoutEnv() {
+  const docLock = {
+    tryLock: () => false,
+    releaseLock: () => {},
+  };
+  const scriptLock = {
+    tryLock: () => true,
+    releaseLock: () => {},
+  };
+  const cacheStore = new Map();
+  const makeCache = () => ({
+    get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+    getAll: (keys) => {
+      const out = {};
+      for (const k of keys) {
+        if (cacheStore.has(k)) out[k] = cacheStore.get(k);
+      }
+      return out;
+    },
+    put: (k, v) => cacheStore.set(k, String(v)),
+    putAll: (obj) => {
+      for (const [k, v] of Object.entries(obj)) cacheStore.set(k, String(v));
+    },
+    remove: (k) => cacheStore.delete(k),
+    removeAll: (keys) => keys.forEach((k) => cacheStore.delete(k)),
+  });
+  const propStore = new Map();
+  const scriptProps = {
+    getProperty: (k) => (propStore.has(k) ? propStore.get(k) : null),
+    setProperty: (k, v) => propStore.set(k, String(v)),
+    getProperties: () => Object.fromEntries(propStore.entries()),
+  };
+  const dummySheet = {
+    getLastRow: () => 1,
+    getLastColumn: () => 1,
+    getRange: () => ({
+      getValues: () => [[]],
+      setValues: () => {},
+      setValue: () => {},
+      setFontWeight: () => {},
+    }),
+    getDataRange: () => ({ getValues: () => [[]] }),
+    appendRow: () => {},
+    setFrozenRows: () => {},
+  };
+  const dummyDoc = {
+    getId: () => 'test-spreadsheet-id',
+    getSheetByName: () => dummySheet,
+    insertSheet: () => dummySheet,
+  };
+
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    LockService: {
+      getDocumentLock: () => docLock,
+      getScriptLock: () => scriptLock,
+    },
+    CacheService: {
+      getScriptCache: makeCache,
+      getDocumentCache: makeCache,
+    },
+    PropertiesService: {
+      getScriptProperties: () => scriptProps,
+    },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => dummyDoc,
+      openById: () => dummyDoc,
+      newDataValidation: () => ({
+        requireValueInList: () => ({ setAllowInvalid: () => ({ build: () => ({}) }) }),
+      }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (str) => ({
+        _text: str,
+        setMimeType() {
+          return this;
+        },
+        getContent() {
+          return this._text;
+        },
+      }),
+    },
+    Utilities: {
+      computeDigest: () => [1, 2, 3, 4],
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      base64EncodeWebSafe: () => 'hash1234',
+      sleep: () => {},
+    },
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(GAS_CODE, sandbox, { filename: 'google-apps-script.js' });
+  return sandbox;
+}
+
+async function runTests() {
+  const gasClientUrl = pathToFileURL(
+    path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'gas-client.js')
+  ).href;
+  const { fetchGasJson } = await import(gasClientUrl);
+
+  // ── 1. fetchGasJson: hung headers abort ──────────────────────────────────
+  {
+    let aborted = false;
+    const res = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'GET',
+      timeoutMs: 25,
+      fetchImpl: (_url, init) =>
+        new Promise((_resolve, reject) => {
+          assert.ok(init && init.signal, 'fetchGasJson must attach AbortSignal');
+          init.signal.addEventListener('abort', () => {
+            aborted = true;
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    });
+    assert.strictEqual(aborted, true, 'Hung headers must trigger AbortController.abort()');
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(res.code, 'timeout');
+    assert.strictEqual(res.attempts, 1);
+    console.log('✓ 1. fetchGasJson aborts hung headers and classifies as timeout');
+  }
+
+  // ── 2. fetchGasJson: hung res.text() body read aborts ────────────────────
+  {
+    let aborted = false;
+    const res = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'POST',
+      body: { type: 'test' },
+      timeoutMs: 30,
+      fetchImpl: async (_url, init) => {
+        init.signal.addEventListener('abort', () => {
+          aborted = true;
+        });
+        return {
+          ok: true,
+          status: 200,
+          text: () => new Promise(() => {}),
+        };
+      },
+    });
+    assert.strictEqual(aborted, true, 'Hung res.text() must trigger AbortController.abort()');
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(res.code, 'timeout');
+    assert.strictEqual(res.attempts, 1, 'POST timeout must not be retried');
+    console.log('✓ 2. fetchGasJson keeps timeout active through res.text() and aborts hung body');
+  }
+
+  // ── 3. fetchGasJson: retries lock_timeout up to 2 times with backoff ─────
+  {
+    const delays = [];
+    let calls = 0;
+    const res = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'POST',
+      body: { type: 'submit_daily_leaderboard_score' },
+      baseDelayMs: 100,
+      randomFn: () => 0.5,
+      sleepFn: async (ms) => {
+        delays.push(ms);
+      },
+      fetchImpl: async () => {
+        calls++;
+        if (calls <= 2) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                status: 'error',
+                code: 'lock_timeout',
+                retryable: true,
+                message: 'Server busy, please retry',
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ status: 'success', upserted: 1 }),
+        };
+      },
+    });
+    assert.strictEqual(calls, 3);
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.data.status, 'success');
+    assert.strictEqual(res.attempts, 3);
+    assert.deepStrictEqual(delays, [125, 250], 'Expected exponential backoff with jitter');
+    console.log('✓ 3. fetchGasJson retries code: lock_timeout up to 2 times with jittered backoff');
+  }
+
+  // ── 4. fetchGasJson: retries HTTP 429 and 5xx up to cap, not 400 or POST drop
+  {
+    const delays429 = [];
+    let calls429 = 0;
+    const r429 = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'GET',
+      baseDelayMs: 100,
+      randomFn: () => 0,
+      sleepFn: async (ms) => delays429.push(ms),
+      fetchImpl: async () => {
+        calls429++;
+        return { ok: false, status: 429, text: async () => '' };
+      },
+    });
+    assert.strictEqual(calls429, 3, 'HTTP 429 must retry twice (3 total attempts)');
+    assert.strictEqual(r429.ok, false);
+    assert.strictEqual(r429.code, 'http_error');
+    assert.strictEqual(r429.retryable, true);
+    assert.deepStrictEqual(delays429, [100, 200]);
+
+    let calls503 = 0;
+    const r503 = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'POST',
+      body: { type: 'create_open_challenge' },
+      baseDelayMs: 10,
+      sleepFn: async () => {},
+      fetchImpl: async () => {
+        calls503++;
+        if (calls503 === 1) return { ok: false, status: 503, text: async () => '' };
+        return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'success' }) };
+      },
+    });
+    assert.strictEqual(calls503, 2);
+    assert.strictEqual(r503.ok, true);
+
+    let callsDrop = 0;
+    const rDrop = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'POST',
+      body: { type: 'create_open_challenge' },
+      sleepFn: async () => {},
+      fetchImpl: async () => {
+        callsDrop++;
+        throw new Error('Failed to fetch');
+      },
+    });
+    assert.strictEqual(callsDrop, 1, 'POST network drop must NEVER be retried');
+    assert.strictEqual(rDrop.ok, false);
+    assert.strictEqual(rDrop.code, 'network_error');
+    console.log(
+      '✓ 4. fetchGasJson retries HTTP 429/5xx up to cap and never retries POST network drops'
+    );
+  }
+
+  // ── 5. fetchGasJson: HTTP 200 HTML error page -> invalid_payload ─────────
+  {
+    let callsHtml = 0;
+    const rHtml = await fetchGasJson('https://script.google.com/macros/s/test/exec', {
+      method: 'GET',
+      sleepFn: async () => {},
+      fetchImpl: async () => {
+        callsHtml++;
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '<!DOCTYPE html><html><body>Google Apps Script Error</body></html>',
+        };
+      },
+    });
+    assert.strictEqual(callsHtml, 1);
+    assert.strictEqual(rHtml.ok, false);
+    assert.strictEqual(rHtml.code, 'invalid_payload');
+    assert.strictEqual(rHtml.retryable, false);
+    console.log('✓ 5. fetchGasJson classifies HTTP 200 HTML error pages as invalid_payload');
+  }
+
+  // ── 6. All 9 GAS write-lock timeout branches return code: 'lock_timeout' ─
+  {
+    const gas = createGasLockTimeoutEnv();
+    const post = (payload) => {
+      const out = gas.doPost({
+        postData: { contents: JSON.stringify(payload) },
+      });
+      return JSON.parse(out.getContent());
+    };
+    const prodUrl = 'https://playmaker.best/games/top_transfers.html';
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const cases = [
+      {
+        label: '1. handleAnalyticsBatch_',
+        payload: {
+          type: 'analytics_batch',
+          events: [
+            {
+              eventName: 'page_view',
+              url: prodUrl,
+              visitorId: 'v_lock_1',
+              sessionId: 's_lock_1',
+              gameId: 'top_transfers',
+            },
+          ],
+        },
+        expectedMsg: 'Document lock timeout',
+      },
+      {
+        label: '2. doPost general feedback',
+        payload: {
+          type: 'feedback',
+          url: prodUrl,
+          message: 'Lock timeout test message',
+          gameId: 'top_transfers',
+        },
+        expectedMsg: 'Document lock timeout',
+      },
+      {
+        label: '3. handleOutreachReferral_',
+        payload: {
+          type: 'outreach_referral',
+          date: todayUtc,
+          utm_source: 'newsletter_test',
+          utm_medium: 'outreach_email',
+          utm_campaign: 'daily_launch',
+          locale: 'en',
+          path: '/',
+          host: 'playmaker.best',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '4. handleCreateOpenChallenge_',
+        payload: {
+          type: 'create_open_challenge',
+          url: prodUrl,
+          creatorName: 'LockTester',
+          participantId: 'p_lock_tester_01',
+          gameId: 'top_transfers',
+          puzzleNum: 50,
+          lang: 'en',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '5. handleSubmitOpenChallengeEntry_',
+        payload: {
+          type: 'submit_open_challenge_entry',
+          url: prodUrl,
+          challengeId: 'oc_locktest1',
+          participantId: 'p_lock_tester_01',
+          playerName: 'LockTester',
+          gameId: 'top_transfers',
+          puzzleNum: 50,
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'win',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '6. handleSubmitDailyLeaderboardScore_',
+        payload: {
+          type: 'submit_daily_leaderboard_score',
+          url: prodUrl,
+          participantId: 'p_lock_tester_01',
+          nickname: 'LockTester',
+          utcDate: todayUtc,
+          entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10, won: true }],
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '7. handleCreatePrivateLeague_',
+        payload: {
+          type: 'create_private_league',
+          url: prodUrl,
+          participantId: 'p_lock_tester_01',
+          nickname: 'LockTester',
+          leagueName: 'Lock Test FC',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '8. handleJoinPrivateLeague_',
+        payload: {
+          type: 'join_private_league',
+          url: prodUrl,
+          participantId: 'p_lock_tester_01',
+          nickname: 'LockTester',
+          leagueCode: 'ABC123',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+      {
+        label: '9. handleLeavePrivateLeague_',
+        payload: {
+          type: 'leave_private_league',
+          url: prodUrl,
+          participantId: 'p_lock_tester_01',
+          leagueCode: 'ABC123',
+        },
+        expectedMsg: 'Server busy, please retry',
+      },
+    ];
+
+    for (const tc of cases) {
+      const res = post(tc.payload);
+      assert.strictEqual(res.status, 'error', `${tc.label}: expected status=error`);
+      assert.strictEqual(res.code, 'lock_timeout', `${tc.label}: expected code=lock_timeout`);
+      assert.strictEqual(res.retryable, true, `${tc.label}: expected retryable=true`);
+      assert.strictEqual(res.message, tc.expectedMsg, `${tc.label}: expected preserved message`);
+    }
+    console.log(
+      '✓ 6. All 9 google-apps-script.js write-lock timeout branches return code: lock_timeout & retryable: true'
+    );
+  }
+
+  // ── 7. replayOfflineTelemetryQueue: non-destructive + corrupt JSON + success
+  {
+    const recentTs = new Date(Date.now() - 30000).toISOString();
+    const validQueue = JSON.stringify([
+      {
+        eventName: 'offline_fallback_shown',
+        params: { cached_game_count: 1 },
+        timestamp: recentTs,
+        gameId: 'offline',
+        puzzleNum: 0,
+        puzzleId: 0,
+        url: 'https://playmaker.best/offline.html',
+        locale: 'en',
+      },
+    ]);
+
+    // 7a. Delivery rejects -> queue preserved
+    const envReject = createFootyUiSandbox({
+      initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+      fetchImpl: () => Promise.reject(new Error('offline drop')),
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      envReject.localStorage.getItem('playmaker_offline_telemetry_queue'),
+      validQueue,
+      'Queue must remain intact when replay fetch rejects'
+    );
+
+    // 7b. Delivery throws synchronously -> queue preserved
+    const envThrow = createFootyUiSandbox({
+      initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+      fetchImpl: () => {
+        throw new Error('sync fetch error');
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      envThrow.localStorage.getItem('playmaker_offline_telemetry_queue'),
+      validQueue,
+      'Queue must remain intact when replay fetch throws synchronously'
+    );
+
+    // 7c. Corrupt JSON -> dropped safely
+    const envCorrupt = createFootyUiSandbox({
+      initialLocalStorage: { playmaker_offline_telemetry_queue: '{not valid json' },
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      envCorrupt.localStorage.getItem('playmaker_offline_telemetry_queue'),
+      null,
+      'Corrupt JSON queue must be removed safely'
+    );
+
+    // 7d. Delivery succeeds -> queue cleared, signal + no-cors + keepalive verified
+    let capturedAnalyticsInit = null;
+    const envSuccess = createFootyUiSandbox({
+      initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+      fetchImpl: async (_u, init) => {
+        capturedAnalyticsInit = init;
+        return { ok: true, status: 200, text: async () => '{"status":"success"}' };
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      envSuccess.localStorage.getItem('playmaker_offline_telemetry_queue'),
+      null,
+      'Queue must be cleared after replay delivery succeeds'
+    );
+    assert.ok(capturedAnalyticsInit?.signal, 'Analytics beacon fetch must attach AbortSignal');
+    assert.strictEqual(capturedAnalyticsInit?.mode, 'no-cors');
+    assert.strictEqual(capturedAnalyticsInit?.keepalive, true);
+
+    // 7e. Outreach referral attaches AbortSignal with no-cors + keepalive
+    let capturedOutreachInit = null;
+    const envOutreach = createFootyUiSandbox({
+      url: 'https://playmaker.best/?utm_medium=outreach_email&utm_source=partner_blog',
+      consent: null,
+      fetchImpl: async (_u, init) => {
+        capturedOutreachInit = init;
+        return { ok: true, status: 200, text: async () => '{"status":"success"}' };
+      },
+    });
+    envOutreach.FootyUI.trackOutreachReferralLanding();
+    assert.ok(capturedOutreachInit?.signal, 'Outreach referral fetch must attach AbortSignal');
+    assert.strictEqual(capturedOutreachInit?.mode, 'no-cors');
+    assert.strictEqual(capturedOutreachInit?.credentials, 'omit');
+    assert.strictEqual(capturedOutreachInit?.keepalive, true);
+    console.log(
+      '✓ 7. replayOfflineTelemetryQueue is non-destructive, drops corrupt JSON, and beacon callers enforce timeouts'
+    );
+  }
+
+  // ── 8. syncPuzzleOverrides prunes expired & excess (>20) override pairs ──
+  {
+    const now = Date.now();
+    const initial = {};
+    // 3 expired entries (> 15 min old)
+    for (let i = 1; i <= 3; i++) {
+      initial[`fa_overrides_top_transfers_exp${i}`] = JSON.stringify([]);
+      initial[`fa_overrides_time_top_transfers_exp${i}`] = String(now - 20 * 60 * 1000);
+    }
+    // 22 fresh entries with ascending timestamps (oldest = fresh1, newest = fresh22)
+    for (let i = 1; i <= 22; i++) {
+      initial[`fa_overrides_top_transfers_fresh${i}`] = JSON.stringify([]);
+      initial[`fa_overrides_time_top_transfers_fresh${i}`] = String(now - (25 - i) * 1000);
+    }
+    const env = createFootyUiSandbox({
+      initialLocalStorage: initial,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            status: 'success',
+            overrides: [{ gameId: 'top_transfers', puzzleId: 'new99', player_name: 'Test Player' }],
+          }),
+      }),
+    });
+    await env.FootyUI.syncPuzzleOverrides('top_transfers', 'new99', () => {});
+
+    const remainingDataKeys = Array.from(env.localStorage._map.keys()).filter(
+      (k) => k.startsWith('fa_overrides_') && !k.startsWith('fa_overrides_time_')
+    );
+    const remainingTimeKeys = Array.from(env.localStorage._map.keys()).filter((k) =>
+      k.startsWith('fa_overrides_time_')
+    );
+    assert.strictEqual(remainingDataKeys.length, 20, 'Must cap retained override data keys at 20');
+    assert.strictEqual(remainingTimeKeys.length, 20, 'Must cap retained override time keys at 20');
+    for (let i = 1; i <= 3; i++) {
+      assert.strictEqual(
+        env.localStorage.getItem(`fa_overrides_top_transfers_exp${i}`),
+        null,
+        `Expired override exp${i} must be pruned`
+      );
+    }
+    for (let i = 1; i <= 3; i++) {
+      assert.strictEqual(
+        env.localStorage.getItem(`fa_overrides_top_transfers_fresh${i}`),
+        null,
+        `Oldest excess override fresh${i} must be evicted`
+      );
+    }
+    assert.ok(
+      env.localStorage.getItem('fa_overrides_top_transfers_new99'),
+      'Newly written override entry must be retained'
+    );
+    console.log(
+      '✓ 8. syncPuzzleOverrides prunes expired pairs and caps fa_overrides_* pairs at 20'
+    );
+  }
+
+  // ── 9. _writeJoinedOpenChallenge caps fa_oc_joined_* at 25, preserving pending_sync
+  {
+    const initial = { fa_oc_participant_id: 'p_cap_tester' };
+    // 25 completed entries (oldest = done01 .. newest = done25)
+    for (let i = 1; i <= 25; i++) {
+      const id = `oc_done_${String(i).padStart(2, '0')}`;
+      initial[`fa_oc_joined_${id}`] = JSON.stringify({
+        participantId: 'p_cap_tester',
+        playerName: 'CapTester',
+        submitted: true,
+        syncStatus: 'synced',
+        joinedAt: `2026-12-${String(i).padStart(2, '0')}T10:00:00.000Z`,
+      });
+    }
+    // 3 older pending_sync entries that MUST NOT be evicted
+    for (let i = 1; i <= 3; i++) {
+      const id = `oc_pend_${String(i).padStart(2, '0')}`;
+      initial[`fa_oc_joined_${id}`] = JSON.stringify({
+        participantId: 'p_cap_tester',
+        playerName: 'CapTester',
+        submitted: false,
+        syncStatus: 'pending_sync',
+        joinedAt: `2026-11-0${i}T10:00:00.000Z`,
+        pendingEntry: { score: 5 },
+      });
+    }
+
+    const env = createFootyUiSandbox({
+      initialLocalStorage: initial,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            status: 'success',
+            challenge: {
+              id: 'oc_brandnew1',
+              gameId: 'top_transfers',
+              puzzleNum: 99,
+              creatorName: 'CapTester',
+              creatorParticipantId: 'p_cap_tester',
+              entries: [],
+              createdAt: '2026-12-26T12:00:00.000Z',
+            },
+          }),
+      }),
+    });
+
+    const created = await env.FootyUI.createOpenChallenge({
+      creatorName: 'CapTester',
+      gameId: 'top_transfers',
+      puzzleNum: 99,
+    });
+    assert.strictEqual(created.status, 'success');
+
+    const joinedKeys = Array.from(env.localStorage._map.keys()).filter((k) =>
+      k.startsWith('fa_oc_joined_')
+    );
+    assert.strictEqual(joinedKeys.length, 25, 'fa_oc_joined_* keys must be capped at 25');
+    for (let i = 1; i <= 3; i++) {
+      assert.ok(
+        env.localStorage.getItem(`fa_oc_joined_oc_pend_0${i}`),
+        `pending_sync entry oc_pend_0${i} must be preserved`
+      );
+    }
+    for (let i = 1; i <= 4; i++) {
+      assert.strictEqual(
+        env.localStorage.getItem(`fa_oc_joined_oc_done_0${i}`),
+        null,
+        `Oldest completed entry oc_done_0${i} must be evicted`
+      );
+    }
+    assert.ok(
+      env.localStorage.getItem('fa_oc_joined_oc_brandnew1'),
+      'Newly created challenge joined entry must be retained'
+    );
+    console.log(
+      '✓ 9. _writeJoinedOpenChallenge caps fa_oc_joined_* at 25 while keeping pending_sync entries intact'
+    );
+  }
+
+  // ── 10. leaderboard.js classifies HTML 200 as invalid_payload & lock_timeout
+  {
+    const env = createFootyUiSandbox({
+      url: 'https://playmaker.best/',
+      bundleCode: FOOTY_SHELL_CODE,
+    });
+    const htmlRes = await env.FootyUI.fetchDailyLeaderboard({
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        text: async () => '<html><body>Sorry, unable to open the file</body></html>',
+      }),
+    });
+    assert.strictEqual(htmlRes.status, 'error');
+    assert.strictEqual(htmlRes.code, 'invalid_payload');
+
+    const lockRes = await env.FootyUI.submitDailyLeaderboardScores({
+      nickname: 'ValidNick',
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10, won: true }],
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            status: 'error',
+            code: 'lock_timeout',
+            retryable: true,
+            message: 'Server busy, please retry',
+          }),
+      }),
+    });
+    assert.strictEqual(lockRes.status, 'error');
+    assert.strictEqual(lockRes.code, 'lock_timeout');
+    assert.strictEqual(lockRes.retryable, true);
+    console.log(
+      '✓ 10. leaderboard.js classifies HTTP 200 HTML as invalid_payload and preserves structured lock_timeout'
+    );
+  }
+
+  // ── 11. syncPuzzleOverrides skips dynamic gas-client import when offline without cache
+  {
+    const livesSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'lives.js'),
+      'utf8'
+    );
+    assert.ok(
+      livesSrc.includes('globalThis.navigator?.onLine === false') &&
+        livesSrc.includes('fa_overrides_${gameId}_${pk}'),
+      'syncPuzzleOverrides must guard offline dynamic import when no cached override exists'
+    );
+
+    let fetchCalled = 0;
+    const env = createFootyUiSandbox({
+      fetchImpl: async () => {
+        fetchCalled += 1;
+        return { ok: true, status: 200, text: async () => '{"status":"success","overrides":[]}' };
+      },
+    });
+    env.sandbox.navigator.onLine = false;
+    await env.FootyUI.syncPuzzleOverrides('top_transfers', 'offline_uncached', () => {});
+    assert.strictEqual(
+      fetchCalled,
+      0,
+      'syncPuzzleOverrides must not fetch overrides while offline with no cached entry'
+    );
+    console.log(
+      '✓ 11. syncPuzzleOverrides skips gas-client import and fetch when offline without cached overrides'
+    );
+  }
+
+  // ── 12. fetchDailyBenchmark fails fast (maxRetries: 0) on HTTP 500
+  {
+    const { fetchDailyBenchmark } = await import(
+      pathToFileURL(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'lazy-utils.js')).href
+    );
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 500, text: async () => 'Internal Server Error' };
+    };
+    try {
+      const res = await fetchDailyBenchmark('top_transfers', 123);
+      assert.strictEqual(res, null, 'fetchDailyBenchmark should return null on HTTP 500');
+      assert.strictEqual(
+        calls,
+        1,
+        'fetchDailyBenchmark must not retry on HTTP 500 (single-shot passive fetch)'
+      );
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    console.log('✓ 12. fetchDailyBenchmark fails fast with a single request on HTTP 500');
+  }
+
+  console.log('\n🎉 ALL GAS CLIENT & RESILIENCE TESTS PASSED!\n');
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -15,6 +15,7 @@ import { FootyDialog, setFieldInvalid } from './accessibility.js';
 import { toast } from './notifications.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
+import { fetchGasJson } from './gas-client.js';
 import {
   DAILY_LEADERBOARD_NICKNAME_KEY,
   sanitizeLeaderboardNickname,
@@ -141,6 +142,8 @@ const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
   'invalid_payload',
   'fetch_unavailable',
   'network_error',
+  'lock_timeout',
+  'timeout',
   'league_not_found',
   'league_full',
   'max_leagues_reached',
@@ -155,8 +158,14 @@ function _scopeAnalyticsType(scope = _state.scope) {
 function _classifyLeaderboardError(res) {
   if (!res) return 'network_error';
   if (res.status === 'rate_limited') return 'rate_limited';
+  if (res.code === 'lock_timeout' || res.code === 'timeout') {
+    return res.code;
+  }
   if (CLASSIFIED_LEADERBOARD_ERROR_CODES.has(res.code)) {
     return res.code;
+  }
+  if (res.retryable === true) {
+    return 'lock_timeout';
   }
   const msg = String(res.message || '');
   if (/^HTTP\s+\d+/.test(msg)) return 'http_error';
@@ -1149,19 +1158,21 @@ export async function fetchDailyLeaderboard(opts = {}) {
     return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
   }
 
-  try {
-    const res = await fetchFn(url, { method: 'GET', cache: 'no-store' });
-    if (!res || !res.ok) {
-      return { status: 'error', code: 'http_error', message: `HTTP ${res?.status || 0}` };
-    }
-    const data = await res.json();
-    if (!data || typeof data !== 'object') {
-      return { status: 'error', code: 'invalid_payload', message: 'Invalid response' };
-    }
-    return data;
-  } catch (err) {
-    return { status: 'error', code: 'network_error', message: err?.message || 'Network error' };
+  const res = await fetchGasJson(url, {
+    method: 'GET',
+    cache: 'no-store',
+    fetchImpl: fetchFn,
+    timeoutMs: opts.timeoutMs || 12000,
+  });
+  if (!res.ok) {
+    return {
+      status: 'error',
+      code: res.code,
+      retryable: Boolean(res.retryable),
+      message: res.message,
+    };
   }
+  return res.data;
 }
 
 function _serializeLeaderboardEntries(entries) {
@@ -1214,23 +1225,26 @@ export async function submitDailyLeaderboardScores(opts = {}) {
     return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
   }
 
-  try {
-    const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    if (!res || !res.ok) {
-      return { status: 'error', code: 'http_error', message: `HTTP ${res?.status || 0}` };
-    }
-    const data = await res.json();
-    if (data?.status === 'success') {
-      setDailyLeaderboardNickname(data.nickname || nickname);
-    }
-    return data || { status: 'error', code: 'invalid_payload', message: 'Invalid response' };
-  } catch (err) {
-    return { status: 'error', code: 'network_error', message: err?.message || 'Network error' };
+  const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    fetchImpl: fetchFn,
+    timeoutMs: opts.timeoutMs || 12000,
+  });
+  if (!res.ok) {
+    return {
+      status: 'error',
+      code: res.code,
+      retryable: Boolean(res.retryable),
+      message: res.message,
+    };
   }
+  const data = res.data;
+  if (data?.status === 'success') {
+    setDailyLeaderboardNickname(data.nickname || nickname);
+  }
+  return data;
 }
 
 export async function createPrivateLeague(opts = {}) {
@@ -1271,27 +1285,30 @@ export async function createPrivateLeague(opts = {}) {
 
   const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!fetchFn) {
-    return { status: 'error', message: 'Fetch unavailable' };
+    return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
   }
 
-  try {
-    const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    if (!res || !res.ok) {
-      return { status: 'error', message: `HTTP ${res?.status || 0}` };
-    }
-    const data = await res.json();
-    if (data?.status === 'success' && data.league?.code) {
-      setDailyLeaderboardNickname(data.nickname || nickname);
-      _upsertLocalLeague(data.league);
-    }
-    return data || { status: 'error', message: 'Invalid response' };
-  } catch (err) {
-    return { status: 'error', message: err?.message || 'Network error' };
+  const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    fetchImpl: fetchFn,
+    timeoutMs: opts.timeoutMs || 12000,
+  });
+  if (!res.ok) {
+    return {
+      status: 'error',
+      code: res.code,
+      retryable: Boolean(res.retryable),
+      message: res.message,
+    };
   }
+  const data = res.data;
+  if (data?.status === 'success' && data.league?.code) {
+    setDailyLeaderboardNickname(data.nickname || nickname);
+    _upsertLocalLeague(data.league);
+  }
+  return data;
 }
 
 export async function joinPrivateLeague(opts = {}) {
@@ -1332,27 +1349,30 @@ export async function joinPrivateLeague(opts = {}) {
 
   const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!fetchFn) {
-    return { status: 'error', message: 'Fetch unavailable' };
+    return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
   }
 
-  try {
-    const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    if (!res || !res.ok) {
-      return { status: 'error', message: `HTTP ${res?.status || 0}` };
-    }
-    const data = await res.json();
-    if (data?.status === 'success' && data.league?.code) {
-      setDailyLeaderboardNickname(data.nickname || nickname);
-      _upsertLocalLeague(data.league);
-    }
-    return data || { status: 'error', message: 'Invalid response' };
-  } catch (err) {
-    return { status: 'error', message: err?.message || 'Network error' };
+  const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    fetchImpl: fetchFn,
+    timeoutMs: opts.timeoutMs || 12000,
+  });
+  if (!res.ok) {
+    return {
+      status: 'error',
+      code: res.code,
+      retryable: Boolean(res.retryable),
+      message: res.message,
+    };
   }
+  const data = res.data;
+  if (data?.status === 'success' && data.league?.code) {
+    setDailyLeaderboardNickname(data.nickname || nickname);
+    _upsertLocalLeague(data.league);
+  }
+  return data;
 }
 
 export async function leavePrivateLeague(opts = {}) {
@@ -1370,31 +1390,34 @@ export async function leavePrivateLeague(opts = {}) {
 
   const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!fetchFn) {
-    return { status: 'error', message: 'Fetch unavailable' };
+    return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
   }
 
-  try {
-    const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    if (!res || !res.ok) {
-      return { status: 'error', message: `HTTP ${res?.status || 0}` };
-    }
-    const data = await res.json();
-    if (data?.status === 'success') {
-      _removeLocalLeague(leagueCode);
-      if (_state.scope === leagueCode) {
-        setSelectedLeaderboardScope('global');
-      }
-      delete _state.snapshots[_scopeKey(leagueCode, 'daily')];
-      delete _state.snapshots[_scopeKey(leagueCode, 'weekly')];
-    }
-    return data || { status: 'error', message: 'Invalid response' };
-  } catch (err) {
-    return { status: 'error', message: err?.message || 'Network error' };
+  const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    fetchImpl: fetchFn,
+    timeoutMs: opts.timeoutMs || 12000,
+  });
+  if (!res.ok) {
+    return {
+      status: 'error',
+      code: res.code,
+      retryable: Boolean(res.retryable),
+      message: res.message,
+    };
   }
+  const data = res.data;
+  if (data?.status === 'success') {
+    _removeLocalLeague(leagueCode);
+    if (_state.scope === leagueCode) {
+      setSelectedLeaderboardScope('global');
+    }
+    delete _state.snapshots[_scopeKey(leagueCode, 'daily')];
+    delete _state.snapshots[_scopeKey(leagueCode, 'weekly')];
+  }
+  return data;
 }
 
 export async function syncOptedInDailyScores(opts = {}) {

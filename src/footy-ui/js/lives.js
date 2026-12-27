@@ -431,62 +431,7 @@ const trimLowOverride = (v) =>
     .trim()
     .toLowerCase();
 
-function sanitizeOverrideText(value, maxLen = 300) {
-  const str = String(value ?? '')
-    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-    .replace(/<[^>]*>|[<>]/g, '')
-    .replace(/[\r\n\t]+/g, ' ')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001F\u007F]/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
-}
-
 const toInt = (v) => parseInt(v, 10) || 0;
-
-function sanitizeOverrideRecord(ov) {
-  if (!isLivesObj(ov)) return null;
-  const t = sanitizeOverrideText;
-  const nonEmpty = (v) => !!(v != null && String(v).trim());
-  const sanitized = {
-    gameId: t(ov.gameId, 64),
-    puzzleNum: toInt(ov.puzzleNum),
-    puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
-    fee_amount: Number(ov.fee_amount) || 0,
-    goals: toInt(ov.goals),
-    step_number: toInt(ov.step_number),
-    player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
-  };
-  for (const spec of 'player_name:150,stat,year:32,from_club,to_club,club,appearances:32,nationality:80,reason:400'.split(
-    ','
-  )) {
-    const [k, len] = spec.split(':');
-    sanitized[k] = t(ov[k], +len || 120);
-  }
-  if (ov.table_number !== undefined) {
-    sanitized.table_number = toInt(ov.table_number);
-  }
-  let rawTables = ov.table_numbers;
-  const rt = typeof rawTables === 'string' && rawTables.trim();
-  if (rt) {
-    try {
-      rawTables = rt[0] === '[' ? JSON.parse(rt) : rt.split(',');
-    } catch (_) {
-      rawTables = null;
-    }
-  }
-  if (isArr(rawTables)) {
-    sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
-  }
-  return sanitized;
-}
-
-function sanitizeOverrideList(list, puzzleKey) {
-  if (!isArr(list)) return [];
-  const out = list.map(sanitizeOverrideRecord).filter(Boolean);
-  return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
-}
 
 export function resolveOverrideSteps(steps, ov, opts) {
   if (!isArr(steps) || !isLivesObj(ov)) return [];
@@ -511,41 +456,15 @@ export function resolveOverrideSteps(steps, ov, opts) {
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   const pk = normOverridePid(puzzleIdOrNum);
   if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-  const suf = `${gameId}_${pk}`,
-    ck = `fa_overrides_${suf}`,
-    tk = `fa_overrides_time_${suf}`,
-    now = Date.now(),
-    ls = localStorage,
-    apply = (list) => list.length && onApply?.(list);
-  try {
-    const c = ls.getItem(ck),
-      ct = +ls.getItem(tk) || 0;
-    if (c && ct > 0 && now - ct < 9e5) {
-      const p = JSON.parse(c);
-      if (isArr(p)) {
-        try {
-          apply(sanitizeOverrideList(p, pk));
-        } catch (_) {}
-        return;
-      }
+  if (globalThis.navigator?.onLine === false) {
+    try {
+      if (!localStorage.getItem(`fa_overrides_${gameId}_${pk}`)) return;
+    } catch (_) {
+      return;
     }
-  } catch (_) {}
-  try {
-    const enc = encodeURIComponent,
-      epk = enc(pk);
-    const res = await fetch(
-      `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`
-    );
-    const data = res.ok && (await res.json());
-    if (data?.status === 'success' && isArr(data.overrides)) {
-      const list = sanitizeOverrideList(data.overrides, pk);
-      try {
-        ls.setItem(ck, JSON.stringify(list));
-        ls.setItem(tk, String(now));
-      } catch (_) {}
-      apply(list);
-    }
-  } catch (_) {}
+  }
+  const gas = runtimeState._gas || (await import('./gas-client.js').catch(() => null));
+  return gas?.syncPuzzleOverridesImpl(gameId, pk, onApply, FEEDBACK_WEBHOOK_URL);
 }
 
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {

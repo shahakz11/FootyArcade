@@ -18,6 +18,7 @@ import { FootyDialog, setFieldInvalid } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';
+import { fetchGasJson } from './gas-client.js';
 export { trackOutreachReferralLanding } from './outreach-referral.js';
 
 let openFeedbackModalHandler = null;
@@ -114,28 +115,32 @@ export async function submitFeedbackPayload(rawPayload) {
     throw new Error('Webhook URL not configured');
   }
 
-  const res = await fetch(FEEDBACK_WEBHOOK_URL, {
+  const result = await fetchGasJson(FEEDBACK_WEBHOOK_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'text/plain;charset=utf-8',
     },
     body: JSON.stringify(payload),
+    timeoutMs: 15000,
   });
 
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+  if (!result.ok) {
+    const err = new Error(
+      result.code === 'invalid_payload'
+        ? 'Invalid JSON response'
+        : result.message || 'Feedback was not saved'
+    );
+    err.code = result.code;
+    err.retryable = Boolean(result.retryable);
+    throw err;
   }
 
-  const responseText = await res.text();
-  let data;
-  try {
-    data = JSON.parse(responseText);
-  } catch (parseErr) {
-    throw new Error('Invalid JSON response', { cause: parseErr });
-  }
-
+  const data = result.data;
   if (!data || data.status !== 'success') {
-    throw new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+    const err = new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+    if (data?.code) err.code = data.code;
+    if (data?.retryable) err.retryable = true;
+    throw err;
   }
 
   return { ok: true, data, payload };
