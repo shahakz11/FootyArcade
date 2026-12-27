@@ -2332,38 +2332,23 @@ async function runAsyncModalTests() {
       env.mockWin.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
 
       const today = new Date().toISOString().slice(0, 10);
-      if (seedAllDone) {
-        const allIds = [
-          'club_connect',
-          'anyone_but',
-          'played_with',
-          'top_scorers',
-          'top_transfers',
-          'transfer_destination',
-          'linem_up',
-          'passport_fc',
-          'player_chain',
-          'this_and_that',
-          'teammates',
-          'more_or_less',
-        ];
-        for (const id of allIds) {
-          env.mockWin.localStorage.setItem(
-            `footy_v2_${id}`,
-            JSON.stringify({
-              played: 1,
-              won: 1,
-              streak: 1,
-              maxStreak: 1,
-              lastPlayedDate: today,
-              lastPuzzleNum: 100,
-              history: { 100: { date: today, won: true, outcome: 'win', score: 5, maxScore: 5 } },
-            })
-          );
-        }
-      } else {
+      const allIds = [
+        'club_connect',
+        'anyone_but',
+        'played_with',
+        'top_scorers',
+        'top_transfers',
+        'transfer_destination',
+        'linem_up',
+        'passport_fc',
+        'player_chain',
+        'this_and_that',
+        'teammates',
+        'more_or_less',
+      ];
+      const markCompleted = (id) => {
         env.mockWin.localStorage.setItem(
-          `footy_v2_${gameId}`,
+          `footy_v2_${id}`,
           JSON.stringify({
             played: 1,
             won: 1,
@@ -2374,12 +2359,19 @@ async function runAsyncModalTests() {
             history: { 100: { date: today, won: true, outcome: 'win', score: 5, maxScore: 5 } },
           })
         );
-        if (seedInProgress) {
-          env.mockWin.localStorage.setItem(
-            `footy_v2_${seedInProgress}_inprogress`,
-            JSON.stringify({ date: today, puzzleNum: 55, state: { guesses: ['Messi'] } })
-          );
+      };
+      if (seedAllDone) {
+        for (const id of allIds) markCompleted(id);
+      } else if (seedInProgress) {
+        for (const id of allIds) {
+          if (id !== seedInProgress) markCompleted(id);
         }
+        env.mockWin.localStorage.setItem(
+          `footy_v2_${seedInProgress}_inprogress`,
+          JSON.stringify({ date: today, puzzleNum: 55, state: { guesses: ['Messi'] } })
+        );
+      } else {
+        markCompleted(gameId);
       }
 
       if (league) {

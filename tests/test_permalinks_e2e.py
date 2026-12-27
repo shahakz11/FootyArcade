@@ -542,7 +542,7 @@ class TestPermalinksE2E(unittest.TestCase):
                 guard.assert_no_errors(f"round-trip nav {route}")
 
     def test_oldest_day_boundary_disabling_en_and_es(self):
-        """Oldest available archive pages (_d7.html on 7-day modes, oldest offset on more_or_less) disable #nav-back-btn."""
+        """Oldest archive pages bridge _d7 -> _p{N-1}.html when puzzle_num > 1 and disable #nav-back-btn when puzzle_num <= 1."""
         matrix = (
             ("games", "top_transfers"),
             ("es/games", "top_transfers"),
@@ -557,6 +557,11 @@ class TestPermalinksE2E(unittest.TestCase):
             expected_front = (
                 f"{game_id}_d{oldest_offset - 1}.html" if oldest_offset > 1 else f"{game_id}.html"
             )
+            html_text = (REPO_ROOT / prefix / f"{game_id}_d{oldest_offset}.html").read_text(
+                encoding="utf-8"
+            )
+            pnum_m = re.search(r"\bPUZZLE_NUM(?:BER)?\s*=\s*(\d+)\b", html_text)
+            pnum = int(pnum_m.group(1)) if pnum_m else 0
             with self.subTest(route=route):
                 page, guard = self._new_page()
                 page.add_init_script(
@@ -566,21 +571,30 @@ class TestPermalinksE2E(unittest.TestCase):
                     """
                 )
                 page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="networkidle")
-                page.wait_for_function(
-                    "() => document.getElementById('nav-back-btn')?.getAttribute('aria-disabled') === 'true'",
-                    timeout=5000,
-                )
                 back_btn = page.locator("#nav-back-btn")
                 front_btn = page.locator("#nav-front-btn")
-                self.assertIsNone(
-                    back_btn.get_attribute("href"),
-                    f"Oldest archive {route} must omit href on #nav-back-btn",
-                )
-                self.assertEqual(back_btn.get_attribute("aria-disabled"), "true")
-                self.assertEqual(back_btn.get_attribute("tabindex"), "-1")
-                back_classes = (back_btn.get_attribute("class") or "").split()
-                self.assertIn("opacity-30", back_classes)
-                self.assertIn("pointer-events-none", back_classes)
+                if pnum > 1:
+                    expected_back = f"{game_id}_p{pnum - 1}.html"
+                    page.wait_for_function(
+                        f"() => document.getElementById('nav-back-btn')?.getAttribute('href') === '{expected_back}'",
+                        timeout=5000,
+                    )
+                    self.assertEqual(back_btn.get_attribute("href"), expected_back)
+                    self.assertIsNone(back_btn.get_attribute("aria-disabled"))
+                else:
+                    page.wait_for_function(
+                        "() => document.getElementById('nav-back-btn')?.getAttribute('aria-disabled') === 'true'",
+                        timeout=5000,
+                    )
+                    self.assertIsNone(
+                        back_btn.get_attribute("href"),
+                        f"Oldest archive {route} must omit href on #nav-back-btn",
+                    )
+                    self.assertEqual(back_btn.get_attribute("aria-disabled"), "true")
+                    self.assertEqual(back_btn.get_attribute("tabindex"), "-1")
+                    back_classes = (back_btn.get_attribute("class") or "").split()
+                    self.assertIn("opacity-30", back_classes)
+                    self.assertIn("pointer-events-none", back_classes)
                 self.assertEqual(
                     front_btn.get_attribute("href"),
                     expected_front,
