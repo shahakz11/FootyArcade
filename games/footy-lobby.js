@@ -470,9 +470,9 @@
     'daily-scorecard-share-62VAGFA4.js',
     'modal-IRRT4GDC.js',
     'onboarding-DIGSZDH2.js',
-    'settings-2GJQW4ZB.js',
+    'settings-FM6PG3T4.js',
     'share-A6LB2KFY.js',
-    'stats-HO4UY4SQ.js',
+    'stats-BEGBFEXT.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
