@@ -22,9 +22,10 @@ const HEADERS = [
 
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => [...r]);
-  const rpcCounts = { getValue: 0, getValues: 0, setValue: 0, setValues: 0 };
+  const rpcCounts = { getValue: 0, getValues: 0, setValue: 0, setValues: 0, rangeListSetValue: 0 };
   const setValueCalls = [];
   const setValuesCalls = [];
+  const rangeListCalls = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -97,7 +98,27 @@ function createMockSheet(name, initialRows = []) {
     _rpcCounts: rpcCounts,
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
+    _rangeListCalls: rangeListCalls,
     getName: () => name,
+    getRangeList: (a1Notations) => ({
+      setValue(val) {
+        rpcCounts.rangeListSetValue++;
+        rangeListCalls.push({ a1Notations: [...a1Notations], value: val });
+        for (const a1 of a1Notations) {
+          const match = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(String(a1).trim());
+          if (!match) continue;
+          const col = match[1].charCodeAt(0) - 64;
+          const startRow = parseInt(match[2], 10);
+          const endRow = match[4] ? parseInt(match[4], 10) : startRow;
+          for (let r = startRow; r <= endRow; r++) {
+            while (rows.length < r) rows.push([]);
+            while (rows[r - 1].length < col) rows[r - 1].push('');
+            rows[r - 1][col - 1] = val;
+          }
+        }
+        return this;
+      },
+    }),
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((max, r) => Math.max(max, r.length), 0),
     getDataRange: () => ({
@@ -2866,7 +2887,7 @@ function runTests() {
       assert.strictEqual(esHardSheet._rpcCounts.setValues, esHardWritesBefore);
     }
 
-    // C. resetErrorsToReady: 1 getValues(), 0 getValue(), 1 setValues() when ERROR exists, 0 writes when none exist
+    // C. resetErrorsToReady: 1 getValues(), 0 getValue(), 1 sparse getRangeList().setValue() when ERROR exists, 0 writes when none exist
     {
       const enSheet = createMockSheet('Outreach - English', [
         HEADERS,
@@ -2894,13 +2915,19 @@ function runTests() {
       assert.strictEqual(
         enSheet._rpcCounts.setValue,
         0,
-        'resetErrorsToReady must not call setValue()'
+        'resetErrorsToReady must not call per-row setValue()'
       );
       assert.strictEqual(
         enSheet._rpcCounts.setValues,
-        1,
-        'resetErrorsToReady must issue 1 setValues() write'
+        0,
+        'resetErrorsToReady must not rewrite full Column A via setValues() when getRangeList is available'
       );
+      assert.strictEqual(
+        enSheet._rpcCounts.rangeListSetValue,
+        1,
+        'resetErrorsToReady must issue 1 sparse getRangeList().setValue() write'
+      );
+      assert.deepStrictEqual(enSheet._rangeListCalls[0].a1Notations, ['A2', 'A4']);
       assert.strictEqual(enSheet._rows[1][0], 'READY');
       assert.strictEqual(enSheet._rows[2][0], 'SENT');
       assert.strictEqual(enSheet._rows[3][0], 'READY');
@@ -2909,7 +2936,11 @@ function runTests() {
       const res2 = sandbox.resetErrorsToReady();
       assert.strictEqual(res2.reset, 0);
       assert.strictEqual(enSheet._rpcCounts.getValues, 2);
-      assert.strictEqual(enSheet._rpcCounts.setValues, 1, 'No writes when 0 ERROR rows exist');
+      assert.strictEqual(
+        enSheet._rpcCounts.rangeListSetValue,
+        1,
+        'No writes when 0 ERROR rows exist'
+      );
     }
 
     // D. dispatchInitialOutreachRow_ & callers: 0 per-row quota RPCs, 2 setValues() per sent row, non-contiguous fallback, deferred SKIP/ERROR flush
@@ -3170,10 +3201,11 @@ function runTests() {
       assert.strictEqual(resetSheet500._rpcCounts.getValue, 0);
       assert.strictEqual(resetSheet500._rpcCounts.getValues, 1);
       assert.strictEqual(resetSheet500._rpcCounts.setValue, 0);
+      assert.strictEqual(resetSheet500._rpcCounts.setValues, 0);
       assert.strictEqual(
-        resetSheet500._rpcCounts.setValues,
+        resetSheet500._rpcCounts.rangeListSetValue,
         1,
-        '500-row resetErrorsToReady must stay O(1) at 1 getValues() + 1 setValues()'
+        '500-row resetErrorsToReady must stay O(1) at 1 getValues() + 1 sparse getRangeList().setValue()'
       );
 
       const rowsSendScale = [FULL_HEADERS];
