@@ -56,19 +56,19 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=108" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=108" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=109" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=109" />
 <link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-6KCLPACW.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=108"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=109"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=109" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=109"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=109" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=109"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -888,9 +888,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=108"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=108"></script>
-<script defer src="../../games/footy-permalink.min.js?v=108"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=109"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=109"></script>
+<script defer src="../../games/footy-permalink.min.js?v=109"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 7, "main_player": {"player_id": 177907, "name": "Harry Maguire", "nationality": "England", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/177907-1663841733.jpg?lm=1"}, "teammates": [{"player_id": 401173, "name": "Jadon Sancho", "nationality": "England", "position": "Attack", "peak_value_eur": 130000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/401173-1688564217.jpg?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 47, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 602105, "name": "Antony", "nationality": "Brazil", "position": "Attack", "peak_value_eur": 75000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/602105-1758783018.jpg?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 52, "flag": "🇧🇷"}, {"player_id": 274839, "name": "Wilfred Ndidi", "nationality": "Nigeria", "position": "Midfield", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/274839-1765193511.jpg?lm=1", "shared_clubs": ["Leicester City"], "matches_together": 67, "flag": "🇳🇬"}, {"player_id": 191614, "name": "Fred", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/191614-1765458332.png?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 133, "flag": "🇧🇷"}, {"player_id": 320141, "name": "Çağlar Söyüncü", "nationality": "Turkey", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/320141-1765458282.png?lm=1", "shared_clubs": ["Leicester City"], "matches_together": 2, "flag": "🇹🇷"}, {"player_id": 184573, "name": "Victor Lindelöf", "nationality": "Sweden", "position": "Defender", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/184573-1695244778.jpg?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 148, "flag": "🇸🇪"}, {"player_id": 258919, "name": "Dean Henderson", "nationality": "England", "position": "Goalkeeper", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/258919-1716297478.jpg?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 20, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 203394, "name": "Andreas Pereira", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/203394-1659355525.jpg?lm=1", "shared_clubs": ["Manchester United"], "matches_together": 34, "flag": "🇧🇷"}, {"player_id": 123742, "name": "Gastón Ramírez", "nationality": "Uruguay", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/123742-1596030737.jpg?lm=1", "shared_clubs": ["Hull City"], "matches_together": 2, "flag": "🇺🇾"}, {"player_id": 44624, "name": "Dieumerci Mbokani", "nationality": "DR Congo", "position": "Attack", "peak_value_eur": 11000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44624-1604911161.jpg?lm=1", "shared_clubs": ["Hull City"], "matches_together": 9, "flag": "🇨🇩"}]};
@@ -912,7 +912,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=108"></script>
-<script defer src="../../games/engines/teammates.min.js?v=108"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=109"></script>
+<script defer src="../../games/engines/teammates.min.js?v=109"></script>
 </body>
 </html>
