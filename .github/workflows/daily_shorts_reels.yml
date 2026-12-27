@@ -133,12 +133,33 @@ jobs:
             echo "trigger_source=${RESOLVED_TRIGGER_SOURCE}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Check Publish Window
+        id: window-guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_TRIGGER_SOURCE: ${{ steps.resolve-slot.outputs.trigger_source }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+        run: |
+          python3 scripts/setup_cronjob_org.py \
+            --check-publish-window \
+            --mode "$INPUT_MODE" \
+            --event-name "$EVENT_NAME" \
+            --trigger-source "$INPUT_TRIGGER_SOURCE" \
+            --force-dispatch "$INPUT_FORCE" \
+            --dry-run "$INPUT_DRY_RUN" \
+            --github-output "$GITHUB_OUTPUT" \
+            --step-summary "$GITHUB_STEP_SUMMARY"
+
       - name: Restore Automation State
+        if: steps.window-guard.outputs.skip != 'true'
         run: |
           python3 scripts/ci_state_sync.py restore
 
       - name: Check Publishing Slot Ledger
         id: slot-guard
+        if: steps.window-guard.outputs.skip != 'true'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
@@ -155,11 +176,11 @@ jobs:
             --step-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Set up FFmpeg
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         uses: ./.github/actions/setup-ffmpeg
 
       - name: Prepare pipeline requirements (exclude playwright and greenlet)
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         id: pipeline-reqs
         run: |
           PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
@@ -169,7 +190,7 @@ jobs:
           echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Cache pip packages (pipeline)
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pip
@@ -179,7 +200,7 @@ jobs:
             ${{ runner.os }}-pip-pipeline-
 
       - name: Install Python dependencies
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         env:
           PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
         run: |
@@ -187,11 +208,11 @@ jobs:
           pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
 
       - name: Set up Playwright Chromium
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         uses: ./.github/actions/setup-playwright-chromium
 
       - name: Set up Node.js for Remotion Video Engine
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -199,13 +220,13 @@ jobs:
           cache-dependency-path: 'video_engine/package-lock.json'
 
       - name: Install Video Engine Dependencies
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         uses: ./.github/actions/setup-video-engine
         with:
           build: 'true'
 
       - name: Restore API Secrets & Credentials
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
@@ -220,7 +241,7 @@ jobs:
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         run: |
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
@@ -284,13 +305,13 @@ jobs:
           fi
 
       - name: Verify B-Roll Library
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
         id: publish-shorts
-        if: steps.slot-guard.outputs.skip != 'true'
+        if: steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
@@ -348,7 +369,7 @@ jobs:
 
       - name: Record Completed Publishing Slot
         id: record-slot
-        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
+        if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
@@ -356,6 +377,7 @@ jobs:
           SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
           RUN_ID: ${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_SOURCE: ${{ steps.resolve-slot.outputs.trigger_source }}
           OUTCOME_JSON: "${{ runner.temp }}/ci_diagnostics/publisher_outcome.json"
         run: |
           python3 scripts/ci_state_sync.py record-slot \
@@ -365,12 +387,13 @@ jobs:
             --utc-date "$SLOT_UTC_DATE" \
             --run-id "$RUN_ID" \
             --event-name "$EVENT_NAME" \
+            --trigger-source "$TRIGGER_SOURCE" \
             --outcome-json "$OUTCOME_JSON" \
             --force "$INPUT_FORCE" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: (success() || (failure() && steps.record-slot.outputs.instagram_succeeded == 'true')) && steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
+        if: (success() || (failure() && steps.record-slot.outputs.instagram_succeeded == 'true')) && steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true' && steps.window-guard.outputs.skip != 'true'
         env:
           REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
         run: python3 -u scripts/auto_reply_comments.py --limit 20
@@ -392,7 +415,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Sync Rotated TikTok Secret
-        if: always() && steps.slot-guard.outputs.skip != 'true'
+        if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         env:
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -403,7 +426,7 @@ jobs:
             --secret-name "$TIKTOK_SECRET_NAME"
 
       - name: Save Automation State
-        if: always() && steps.slot-guard.outputs.skip != 'true'
+        if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
