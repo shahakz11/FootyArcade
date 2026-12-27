@@ -58,21 +58,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Cache root npm dependencies
-        uses: ./.github/actions/pr-safe-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-root-
-
-      - name: Install root Node dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Set up Node.js and install root dependencies
+        uses: ./.github/actions/setup-node-cached
 
       - name: Run ESLint
         run: npm run lint:js
@@ -90,21 +77,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js and install video_engine dependencies
+        uses: ./.github/actions/setup-node-cached
         with:
-          node-version: '22'
-
-      - name: Cache video_engine npm dependencies
-        uses: ./.github/actions/pr-safe-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-video-engine-
-
-      - name: Install video_engine dependencies
-        run: npm --prefix video_engine ci --no-audit --no-fund
+          working-directory: 'video_engine'
+          cache-prefix: 'video-engine'
+          lockfile-path: 'video_engine/package-lock.json'
 
       - name: Run TypeScript typecheck
         run: npm --prefix video_engine run typecheck
@@ -204,26 +182,14 @@ jobs:
       - repo-hygiene
     if: ${{ !cancelled() }}
     steps:
-      - name: Verify all lint jobs succeeded
+      - name: Fail if any upstream lint job did not succeed
+        if: >-
+          needs.python.result != 'success' ||
+          needs.javascript.result != 'success' ||
+          needs.typescript.result != 'success' ||
+          needs.repo-hygiene.result != 'success'
         env:
-          PYTHON_RESULT: ${{ needs.python.result }}
-          JAVASCRIPT_RESULT: ${{ needs.javascript.result }}
-          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
-          REPO_HYGIENE_RESULT: ${{ needs.repo-hygiene.result }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          set -euo pipefail
-          failed=0
-          for entry in \
-            "python:${PYTHON_RESULT}" \
-            "javascript:${JAVASCRIPT_RESULT}" \
-            "typescript:${TYPESCRIPT_RESULT}" \
-            "repo-hygiene:${REPO_HYGIENE_RESULT}"; do
-            job="${entry%%:*}"
-            result="${entry#*:}"
-            echo "${job}: ${result}"
-            if [ "${result}" != "success" ]; then
-              echo "❌ Upstream lint job '${job}' did not succeed (result=${result})." >&2
-              failed=1
-            fi
-          done
-          exit "${failed}"
+          jq -r 'to_entries[] | select(.value.result != "success") | "❌ Upstream lint job \(.key) did not succeed (result=\(.value.result))."' <<< "$NEEDS_JSON" >&2
+          exit 1
