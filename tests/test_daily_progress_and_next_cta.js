@@ -922,7 +922,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     );
     assert.strictEqual(tracked.params.daily_completed, 1);
     assert.strictEqual(tracked.params.streak, 3);
-    assert.strictEqual(tracked.params.arcade_streak, undefined);
+    assert.strictEqual(tracked.params.arcade_streak, 3);
     assert.strictEqual(tracked.params.locale, 'en');
     env.FootyUI.flushAnalyticsBatch();
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
@@ -936,12 +936,14 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     );
     assert.strictEqual(ev.body.daily_completed, 1);
     assert.strictEqual(ev.body.streak, 3);
+    assert.strictEqual(ev.body.arcade_streak, 3);
     assert.strictEqual(ev.body.locale, 'en');
     const gtagEv = env.gtagCalls.find(
       (args) => args[0] === 'event' && args[1] === 'daily_scorecard_share'
     );
     assert.ok(gtagEv, 'Web Share must emit daily_scorecard_share to gtag');
     assert.strictEqual(gtagEv[2].streak, 3);
+    assert.strictEqual(gtagEv[2].arcade_streak, 3);
     assert.strictEqual(gtagEv[2].method, 'web_share');
     assert.strictEqual(gtagEv[2].share_channel, 'web_share');
     assert.strictEqual(gtagEv[2].share_surface, 'lobby_daily_scorecard');
@@ -991,6 +993,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
     );
     assert.strictEqual(ev.body.streak, 1);
+    assert.strictEqual(ev.body.arcade_streak, 1);
   }
 
   // 9c. Non-abort share error falls back to clipboard + FootyUI.toast + analytics
@@ -1037,7 +1040,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     );
     assert.strictEqual(tracked.params.daily_completed, 1);
     assert.strictEqual(tracked.params.streak, 2);
-    assert.strictEqual(tracked.params.arcade_streak, undefined);
+    assert.strictEqual(tracked.params.arcade_streak, 2);
     assert.strictEqual(tracked.params.locale, 'es');
     env.FootyUI.flushAnalyticsBatch();
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
@@ -1051,12 +1054,14 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     );
     assert.strictEqual(ev.body.daily_completed, 1);
     assert.strictEqual(ev.body.streak, 2);
+    assert.strictEqual(ev.body.arcade_streak, 2);
     assert.strictEqual(ev.body.locale, 'es');
     const gtagEv = env.gtagCalls.find(
       (args) => args[0] === 'event' && args[1] === 'daily_scorecard_share'
     );
     assert.ok(gtagEv, 'Clipboard fallback must emit daily_scorecard_share to gtag');
     assert.strictEqual(gtagEv[2].streak, 2);
+    assert.strictEqual(gtagEv[2].arcade_streak, 2);
     assert.strictEqual(gtagEv[2].method, 'clipboard');
     assert.strictEqual(gtagEv[2].share_channel, 'clipboard');
     assert.strictEqual(gtagEv[2].share_surface, 'lobby_daily_scorecard');
@@ -1532,8 +1537,9 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
         `${cfg.lang}: shareDailyScorecard fallback must emit daily_scorecard_share analytics`
       );
 
-      // Both clipboard API and execCommand fail -> localized EN/ES error toast, no unhandled rejection
+      // Both clipboard API and execCommand fail -> localized EN/ES error toast + clipboard_failed telemetry, no unhandled rejection
       toasts.length = 0;
+      tracked.length = 0;
       env.doc.execCommand = () => false;
       const failRes = await env.FootyUI.shareDailyScorecard({
         lang: cfg.lang,
@@ -1546,6 +1552,25 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       assert.ok(
         errToast.msg.includes(cfg.expectedErrSubstr),
         `${cfg.lang}: expected localized error toast containing "${cfg.expectedErrSubstr}", got "${errToast.msg}"`
+      );
+      const failEv = tracked.find(
+        (e) => e.name === 'daily_scorecard_share' && e.params.method === 'clipboard_failed'
+      );
+      assert.ok(failEv, `${cfg.lang}: must emit clipboard_failed telemetry on copy failure`);
+      assert.strictEqual(failEv.params.shareChannel, 'clipboard');
+      assert.strictEqual(failEv.params.outcome_reason, 'clipboard_write_failed');
+      assert.strictEqual(failEv.params.streak, 4);
+      assert.strictEqual(failEv.params.arcade_streak, 4);
+
+      // Even if both clipboard.writeText rejects AND document.execCommand throws, copyScorecardText resolves false
+      env.doc.execCommand = () => {
+        throw new Error('execCommand blocked');
+      };
+      const thrownCopied = await env.FootyUI.copyScorecardText('Scorecard throw payload');
+      assert.strictEqual(
+        thrownCopied,
+        false,
+        `${cfg.lang}: copyScorecardText must resolve false when both clipboard and execCommand throw`
       );
     }
   }
