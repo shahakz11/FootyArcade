@@ -32,9 +32,9 @@ except ImportError:
     from name_normalization import INVISIBLE_CHARS_RE, SPECIAL_LATIN_MAP
 
 try:
-    from scripts.nationality_utils import normalize_nationality
+    from scripts.nationality_utils import is_known_nationality, normalize_nationality
 except ImportError:
-    from nationality_utils import normalize_nationality
+    from nationality_utils import is_known_nationality, normalize_nationality
 
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
@@ -1582,17 +1582,21 @@ def get_hidden_players(config):
 
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
-    r"(?:^|\s)(?:"
+    r"(?:^|[\s.])(?:"
     r"U-?\s*(?:1[0-9]|2[0-3]|[7-9])|Under-?\s*(?:1[0-9]|2[0-3]|[7-9])|"
     r"Sub-?\s*(?:1[0-9]|2[0-3]|[7-9])|S(?:1[5-9]|2[0-3])|"
-    r"Youth|Yth|Yout|Academy|Aca|Junioren|Juniores|Jugend|Jgd|Juvenil|Primavera|Next\s+Gen|Futuro|"
+    r"[YJ](?:1[0-9]|2[0-3]|[7-9])|"
+    r"Youth|Yth|Yout|Academy|Acad\.?|Aca|Junioren|Juniores|Jugend|Jgd|Juvenil|Primavera|Next\s+Gen|Futuro|"
     r"Reserves?|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
+    r"Amateur\s*\([A-Z]{2}\)|Espoirs|"
     r"EDS|Berretti|Allievi|Infantil|Cadete|Promesas|Mestalla|Vetusta|Fabril|Sanse|Mirandilla|"
     r"B[- ]Team|Polvor[ií]n|FC\s+Barcelona\s+Atl[eè]tic|Chertanovo\s+2|CJ|"
-    r"High\s+School|University|College|School\s+Team"
+    r"High\s+School|University|College|School\s+Team|Football\s+School|Sports\s+School|"
+    r"Transnet\s+School\s+of\s+Excellence"
     r")(?:\s|$|\.|\)|-)"
     r"|\s+(?:II|III|IV|B)(?:\s*\([^)]*\))?\.?$"
     r"|^B$"
+    r"|^Military$"
     r"|\s+(?:HS|MS)(?:\s*\([^)]*\))?(?:\s+[BC])?\.?$"
     r"|\s+(?:Univ|Uni)\.?$"
     r"|(?<!S\.\sA\.)(?<!S\.A\.)\s+(?:C|D)$"
@@ -1600,7 +1604,9 @@ YOUTH_OR_RESERVE_CLUB_RE = re.compile(
     r"|^(?:Jong|U\d{2})\s+"
     r"|^(?:Betis\s+Deportivo(?:\s+Balompi[eé])?|Bilbao\s+Athletic|"
     r"Atl[eé]tico\s+Madrile[nñ]o|Sevilla\s+Atl[eé]tico|"
-    r"(?:RC\s+)?Celta\s+Fortuna|Milan\s+Futuro|Rayo\s+Cantabria)$",
+    r"(?:RC\s+)?Celta\s+Fortuna|Milan\s+Futuro|Rayo\s+Cantabria|"
+    r"(?:(?:A|Atl)\.?\s+)?Malague[nñ]o|"
+    r"(?:RB|Altach|BSV|SZ)\s+Juniors|(?:LASK\s+)?Juniors\s+O[OÖ])$",
     re.I,
 )
 
@@ -1625,6 +1631,8 @@ SENIOR_CLUB_ALLOWLIST = {
     "paris fc",
     "club brugge",
     "toronto fc",
+    "hamilton acad",
+    "hamilton academical",
 }
 
 
@@ -1690,6 +1698,24 @@ def is_womens_club_name(name):
     if s.lower() in SENIOR_CLUB_ALLOWLIST:
         return False
     return bool(WOMENS_CLUB_RE.search(s))
+
+
+def is_national_team_country_name(name):
+    """
+    Returns True if a raw club catalog name is a bare national-team country name
+    (backed by scripts.nationality_utils.is_known_nationality), excluding 'Monaco'
+    (so AS Monaco is never affected) and slash-separated composite club names
+    (e.g. 'Austria/VSV').
+    """
+    if not name or not isinstance(name, str):
+        return False
+    s = name.strip()
+    if not s or "/" in s or "  " in s:
+        return False
+    canon = normalize_nationality(s)
+    if not canon or canon == "Monaco":
+        return False
+    return bool(is_known_nationality(s))
 
 
 def validate_aliases_config(config, all_clubs=None, club_to_entities=None):
