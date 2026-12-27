@@ -760042,5 +760042,439 @@
     "Nationality": "Germany",
     "Position": "Midfield",
     "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:vava-brazil-attack",
+    "Name": "Vavá",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:leonel-sanchez-chile-attack",
+    "Name": "Leonel Sánchez",
+    "Nationality": "Chile",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:valentin-ivanov-russia-attack",
+    "Name": "Valentin Ivanov",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:drazan-jerkovic-croatia-attack",
+    "Name": "Dražan Jerković",
+    "Nationality": "Croatia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:amarildo-tavares-brazil-attack",
+    "Name": "Amarildo Tavares",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:adolf-scherer-slovakia-attack",
+    "Name": "Adolf Scherer",
+    "Nationality": "Slovakia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:lajos-tichy-hungary-attack",
+    "Name": "Lajos Tichy",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:milan-galic-serbia-attack",
+    "Name": "Milan Galić",
+    "Nationality": "Serbia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:just-fontaine-france-attack",
+    "Name": "Just Fontaine",
+    "Nationality": "France",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:helmut-rahn-germany-attack",
+    "Name": "Helmut Rahn",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:peter-mcparland-northern-ireland-attack",
+    "Name": "Peter McParland",
+    "Nationality": "Northern Ireland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:zdenek-zikan-czech-republic-attack",
+    "Name": "Zdeněk Zikán",
+    "Nationality": "Czech Republic",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:kurt-hamrin-sweden-attack",
+    "Name": "Kurt Hamrin",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:agne-simonsson-sweden-attack",
+    "Name": "Agne Simonsson",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:sandor-kocsis-hungary-attack",
+    "Name": "Sándor Kocsis",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:erich-probst-austria-attack",
+    "Name": "Erich Probst",
+    "Nationality": "Austria",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:josef-hugi-switzerland-attack",
+    "Name": "Josef Hügi",
+    "Nationality": "Switzerland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:max-morlock-germany-attack",
+    "Name": "Max Morlock",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:hans-schafer-germany-attack",
+    "Name": "Hans Schäfer",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ottmar-walter-germany-attack",
+    "Name": "Ottmar Walter",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:nandor-hidegkuti-hungary-attack",
+    "Name": "Nándor Hidegkuti",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:robert-ballaman-switzerland-attack",
+    "Name": "Robert Ballaman",
+    "Nationality": "Switzerland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ademir-de-menezes-brazil-attack",
+    "Name": "Ademir de Menezes",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:oscar-miguez-uruguay-attack",
+    "Name": "Óscar Míguez",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:alcides-ghiggia-uruguay-attack",
+    "Name": "Alcides Ghiggia",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:chico-aramburu-brazil-attack",
+    "Name": "Chico Aramburu",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:estanislao-basora-spain-attack",
+    "Name": "Estanislao Basora",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:telmo-zarra-spain-attack",
+    "Name": "Telmo Zarra",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:juan-alberto-schiaffino-uruguay-midfield",
+    "Name": "Juan Alberto Schiaffino",
+    "Nationality": "Uruguay",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:karl-erik-palmer-sweden-midfield",
+    "Name": "Karl-Erik Palmér",
+    "Nationality": "Sweden",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:stig-sundqvist-sweden-attack",
+    "Name": "Stig Sundqvist",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:zizinho-brazil-midfield",
+    "Name": "Zizinho",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:leonidas-da-silva-brazil-attack",
+    "Name": "Leônidas da Silva",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gyula-zsengeller-hungary-attack",
+    "Name": "Gyula Zsengellér",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gyorgy-sarosi-hungary-attack",
+    "Name": "György Sárosi",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:silvio-piola-italy-attack",
+    "Name": "Silvio Piola",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gino-colaussi-italy-attack",
+    "Name": "Gino Colaussi",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ernest-wilimowski-poland-attack",
+    "Name": "Ernest Wilimowski",
+    "Nationality": "Poland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:peracio-brazil-attack",
+    "Name": "Perácio",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:romeu-pellicciari-brazil-midfield",
+    "Name": "Romeu Pellicciari",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:tore-keller-sweden-attack",
+    "Name": "Tore Keller",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:arne-nyberg-sweden-attack",
+    "Name": "Arne Nyberg",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:oldrich-nejedly-czech-republic-attack",
+    "Name": "Oldřich Nejedlý",
+    "Nationality": "Czech Republic",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:edmund-conen-germany-attack",
+    "Name": "Edmund Conen",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:angelo-schiavio-italy-attack",
+    "Name": "Angelo Schiavio",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:raimundo-orsi-italy-attack",
+    "Name": "Raimundo Orsi",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:leopold-kielholz-switzerland-attack",
+    "Name": "Leopold Kielholz",
+    "Nationality": "Switzerland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:antonin-puc-czech-republic-attack",
+    "Name": "Antonín Puč",
+    "Nationality": "Czech Republic",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:giovanni-ferrari-italy-midfield",
+    "Name": "Giovanni Ferrari",
+    "Nationality": "Italy",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:giuseppe-meazza-italy-attack",
+    "Name": "Giuseppe Meazza",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:karl-hohmann-germany-attack",
+    "Name": "Karl Hohmann",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:sven-jonasson-sweden-attack",
+    "Name": "Sven Jonasson",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:guillermo-stabile-argentina-attack",
+    "Name": "Guillermo Stábile",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:pedro-cea-uruguay-attack",
+    "Name": "Pedro Cea",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:bert-patenaude-united-states-attack",
+    "Name": "Bert Patenaude",
+    "Nationality": "United States",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:carlos-peucelle-argentina-attack",
+    "Name": "Carlos Peucelle",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:preguinho-brazil-attack",
+    "Name": "Preguinho",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:peregrino-anselmo-uruguay-attack",
+    "Name": "Peregrino Anselmo",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ivan-bek-serbia-attack",
+    "Name": "Ivan Bek",
+    "Nationality": "Serbia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:hector-castro-uruguay-attack",
+    "Name": "Héctor Castro",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:pablo-dorado-uruguay-attack",
+    "Name": "Pablo Dorado",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:santos-iriarte-uruguay-attack",
+    "Name": "Santos Iriarte",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
+    "MarketValue": 0
   }
 ]
