@@ -1139,8 +1139,8 @@ async function runAsyncModalTests() {
     );
     assert.strictEqual(
       abortEvents[0].shareUrl,
-      webShareCalls[0].url,
-      'AbortError must preserve resolved shareUrl'
+      webShareCalls[0].url.replace(/#c=.*$/, ''),
+      'AbortError must preserve resolved shareUrl with #c= challenge token scrubbed'
     );
 
     // 2b) Synchronous AbortError throw also emits native_share_cancelled without clipboard fallback

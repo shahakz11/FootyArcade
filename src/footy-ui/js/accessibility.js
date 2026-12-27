@@ -301,11 +301,9 @@ export const FootyDialog = (() => {
 
       if (!savedSiblingStates.has(child)) {
         savedSiblingStates.set(child, {
-          hadInertAttr:
-            typeof child.hasAttribute === 'function' ? child.hasAttribute('inert') : false,
+          hadInertAttr: !!child.hasAttribute?.('inert'),
           prevInert: Boolean(child.inert),
-          prevAriaHidden:
-            typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null,
+          prevAriaHidden: child.getAttribute?.('aria-hidden') ?? null,
         });
       }
       applyInertToSibling(child);

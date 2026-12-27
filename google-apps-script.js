@@ -1218,7 +1218,7 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.target_locale || payload.targetLocale || '';
     }
     if (h === 'league id' || h === 'league_id') {
-      return payload.league_id || payload.leagueId || '';
+      return scrubEventLeagueId_(payload.league_id || payload.leagueId || '');
     }
     if (h === 'share method' || h === 'share_method') {
       return payload.method || payload.shareMethod || payload.share_method || '';
@@ -1233,7 +1233,7 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.surface !== undefined && payload.surface !== null ? payload.surface : '';
     }
     if (h === 'share url' || h === 'share_url') {
-      return payload.shareUrl || payload.share_url || '';
+      return scrubEventUrl_(payload.shareUrl || payload.share_url || '');
     }
     if (h === 'locale' || h === 'lang' || h.includes('locale') || h.includes('language'))
       return payload.locale || '';
@@ -1505,7 +1505,9 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.streakFreezesRemaining
           : '';
     }
-    if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
+    if (h.includes('detail') || h.includes('extra')) {
+      return scrubEventExtraDetails_(payload.extraDetails || '');
+    }
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
     }
@@ -1537,12 +1539,42 @@ const PUBLIC_EVENT_URL_LEAGUE_SLUGS_ = {
   'premier-league': true,
   'la-liga': true,
   'champions-league': true,
+  'europa-league': true,
   'serie-a': true,
   bundesliga: true,
   'ligue-1': true,
   'world-cup': true,
   mundial: true,
 };
+
+const EVENT_URL_STRIP_KEYS_ = {
+  c: true,
+  fbclid: true,
+  gclid: true,
+  ttclid: true,
+  twclid: true,
+  msclkid: true,
+};
+
+function scrubEventLeagueId_(rawLeagueId) {
+  if (!rawLeagueId || typeof rawLeagueId !== 'string') return '';
+  const trimmed = rawLeagueId.trim();
+  if (!trimmed) return '';
+  const norm = trimmed.toLowerCase();
+  if (PUBLIC_EVENT_URL_LEAGUE_SLUGS_[norm]) return trimmed;
+  if (/^[a-z0-9]{6}$/i.test(norm)) return '';
+  return trimmed;
+}
+
+function scrubEventExtraDetails_(rawDetails) {
+  if (!rawDetails || typeof rawDetails !== 'string') return '';
+  if (!/league_code\s*:/i.test(rawDetails)) return rawDetails;
+  return rawDetails
+    .split('|')
+    .map((part) => part.trim())
+    .filter((part) => part && !/^league_code\s*:/i.test(part))
+    .join(' | ');
+}
 
 function scrubLeagueParamSegment_(segment) {
   if (!segment) return '';
@@ -1557,7 +1589,13 @@ function scrubLeagueParamSegment_(segment) {
     try {
       key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
     } catch (_) {}
-    if (key === 'league') {
+    const normKey = String(key || '')
+      .trim()
+      .toLowerCase();
+    if (EVENT_URL_STRIP_KEYS_[normKey]) {
+      continue;
+    }
+    if (normKey === 'league') {
       const rawVal = eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
       let decodedVal = rawVal;
       try {
@@ -1582,14 +1620,22 @@ function scrubEventUrl_(rawUrl) {
   let hashPart = hashIdx >= 0 ? rawUrl.slice(hashIdx + 1) : '';
 
   const qIdx = baseAndQuery.indexOf('?');
+  let base = qIdx >= 0 ? baseAndQuery.slice(0, qIdx) : baseAndQuery;
+  const queryPart = qIdx >= 0 ? baseAndQuery.slice(qIdx + 1) : '';
+  base = base.replace(/\/index\.html$/i, '/');
   if (qIdx >= 0) {
-    const base = baseAndQuery.slice(0, qIdx);
-    const cleanedQuery = scrubLeagueParamSegment_(baseAndQuery.slice(qIdx + 1));
+    const cleanedQuery = scrubLeagueParamSegment_(queryPart);
     baseAndQuery = cleanedQuery ? base + '?' + cleanedQuery : base;
+  } else {
+    baseAndQuery = base;
   }
 
-  if (hashPart && /(?:^|&)league(?:=|&|$)/.test(hashPart)) {
-    hashPart = scrubLeagueParamSegment_(hashPart);
+  if (hashPart) {
+    if (/(?:^|&)c(?:=|&|$)/i.test(hashPart)) {
+      hashPart = '';
+    } else if (/(?:^|&)(?:league|fbclid|gclid|ttclid|twclid|msclkid)(?:=|&|$)/i.test(hashPart)) {
+      hashPart = scrubLeagueParamSegment_(hashPart);
+    }
   }
 
   return hashPart ? baseAndQuery + '#' + hashPart : baseAndQuery;
