@@ -1576,7 +1576,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        expected_total_urls = 412 + 2 * len(dated_dirs)
+        expected_total_urls = 432 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1729,7 +1729,7 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} footer bar missing link to {expected_fc_href}",
                 )
 
-        expected_collection_pages = 148 + 2 * len(dated_dirs)
+        expected_collection_pages = 161 + 2 * len(dated_dirs)
         self.assertEqual(
             collection_page_count,
             expected_collection_pages,
@@ -1737,8 +1737,8 @@ class TestGeoParity(unittest.TestCase):
         )
         self.assertEqual(
             footer_bar_count,
-            226,
-            f"Expected 226 footer-bar pages across sitemap, found {footer_bar_count}",
+            232,
+            f"Expected 232 footer-bar pages across sitemap, found {footer_bar_count}",
         )
 
     def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):
@@ -1895,9 +1895,10 @@ class TestGeoParity(unittest.TestCase):
             )
             self.assertIn("December 2026", txt, f"{fname} missing December 2026 editorial review")
 
-        # Organization.description across all 72 canonical pages must match build_org_description()
+        # Organization.description across all canonical pages must match build_org_description()
         expected_org_en = jsonld_graph.build_org_description(self.games, lang="en")
         expected_org_es = jsonld_graph.build_org_description(self.games, lang="es")
+        expected_org_pt = jsonld_graph.build_org_description(self.games, lang="pt")
         for loc in build_geo_surfaces.read_sitemap_urls(ROOT_DIR):
             rel = loc.replace(SITE_URL, "", 1).lstrip("/")
             if not rel or rel.endswith("/"):
@@ -1913,7 +1914,12 @@ class TestGeoParity(unittest.TestCase):
                         org_node = node
                         break
             self.assertIsNotNone(org_node, f"{rel} missing Organization JSON-LD node")
-            expected_desc = expected_org_es if rel.startswith("es/") else expected_org_en
+            if rel.startswith("pt/"):
+                expected_desc = expected_org_pt
+            elif rel.startswith("es/"):
+                expected_desc = expected_org_es
+            else:
+                expected_desc = expected_org_en
             self.assertEqual(
                 org_node.get("description"),
                 expected_desc,
@@ -2011,7 +2017,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 412 + 2 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 432 + 2 * len(dated_dirs_now))
 
         llms_path = os.path.join(ROOT_DIR, "llms.txt")
         with open(llms_path, encoding="utf-8") as f:
@@ -2089,7 +2095,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 412
+        expected_core_urls = 432
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -2121,7 +2127,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (412 + 24, 412, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (432 + 24, 432, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):

@@ -119,6 +119,66 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-top_transfers-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Fichajes de Fútbol (Top Fichajes)"
+    },
+    "pt": {
+      "title": "Quiz de Transferências - Top Transferências | Playmaker",
+      "description": "Adivinhe as 10 contratações mais caras de um clube ou seleção. Quiz diário gratuito de transferências de futebol com dados do Transfermarkt.",
+      "og_title": "Quiz de Transferências - Top Transferências | Playmaker",
+      "og_description": "Adivinhe as 10 contratações mais caras de um clube ou seleção. Quiz diário gratuito de transferências de futebol com dados do Transfermarkt.",
+      "og_url": "https://playmaker.best/pt/games/top_transfers.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-top_transfers-pt.png",
+      "og_image_alt": "Playmaker - Quiz de Transferências de Futebol (Top Transferências)",
+      "twitter_title": "Quiz de Transferências de Futebol - Top Transferências | Playmaker",
+      "twitter_description": "Adivinhe as 10 contratações mais caras de um clube ou seleção. Quiz diário gratuito de transferências de futebol com dados do Transfermarkt.",
+      "twitter_image": "https://playmaker.best/assets/og/game-top_transfers-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz de Transferências de Futebol (Top Transferências)",
+      "jsonld": {
+        "video_game_name": "Quiz de Transferências de Futebol - Top Transferências",
+        "video_game_description": "Adivinhe as 10 contratações mais caras de um clube ou seleção. Quiz diário gratuito de transferências de futebol com dados do Transfermarkt.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Top Transferências",
+        "howto_name": "Como jogar Top Transferências",
+        "howto_description": "Passo a passo para jogar Top Transferências no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Identifique o clube ou seleção do dia",
+            "text": "Confira o clube ou nacionalidade em destaque no ranking diário das 10 maiores contratações."
+          },
+          {
+            "name": "Adivinhe os reforços recordes",
+            "text": "Digite e selecione jogadores no buscador para revelar contratações antes de perder suas 5 vidas."
+          },
+          {
+            "name": "Use dicas e feche o ranking",
+            "text": "Revele valores em euros (€) ou anos de transferência se precisar e proteja sua sequência diária."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Top Transferências?",
+            "answer": "Top Transferências é um quiz diário gratuito de futebol do Playmaker onde você adivinha as 10 contratações mais caras da história de um clube ou seleção."
+          },
+          {
+            "question": "Quantas vidas tenho em Top Transferências?",
+            "answer": "Você começa com 5 vidas. Cada palpite incorreto custa 1 vida, enquanto acertos travam no ranking sem penalidade."
+          },
+          {
+            "question": "De onde vêm os valores de Top Transferências?",
+            "answer": "Todos os valores definitivos em euros (€), sem empréstimos, vêm do Transfermarkt atualizados até junho de 2026."
+          },
+          {
+            "question": "Posso jogar Top Transferências no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho ou compartilhe um Desafio Aberto com amigos."
+          }
+        ]
+      }
     }
   },
   "transfer_destination": {
@@ -241,6 +301,66 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-transfer_destination-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Trayectorias de Fútbol (Destino de Fichaje)"
+    },
+    "pt": {
+      "title": "Quiz de Carreiras - Destino da Transferência | Playmaker",
+      "description": "Adivinhe a trajetória de um craque clube a clube em ordem cronológica inversa. Quiz diário gratuito de carreiras de futebol no Playmaker.",
+      "og_title": "Quiz de Carreiras - Destino da Transferência | Playmaker",
+      "og_description": "Adivinhe a trajetória de um craque clube a clube em ordem cronológica inversa. Quiz diário gratuito de carreiras de futebol no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/transfer_destination.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-transfer_destination-pt.png",
+      "og_image_alt": "Playmaker - Quiz de Carreira de Futebol (Destino da Transferência)",
+      "twitter_title": "Quiz de Carreira de Futebol - Destino da Transferência | Playmaker",
+      "twitter_description": "Adivinhe a trajetória de um craque clube a clube em ordem cronológica inversa. Quiz diário gratuito de carreiras de futebol no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-transfer_destination-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz de Carreira de Futebol (Destino da Transferência)",
+      "jsonld": {
+        "video_game_name": "Quiz de Carreira de Futebol - Destino da Transferência",
+        "video_game_description": "Adivinhe a trajetória de um craque clube a clube em ordem cronológica inversa. Quiz diário gratuito de carreiras de futebol no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Destino da Transferência",
+        "howto_name": "Como jogar Destino da Transferência",
+        "howto_description": "Passo a passo para jogar Destino da Transferência no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Veja o clube mais recente",
+            "text": "Comece pelo craque em destaque hoje e seu clube profissional mais recente na linha do tempo inversa."
+          },
+          {
+            "name": "Acerte cada clube anterior",
+            "text": "Volte no tempo selecionando cada clube anterior antes de esgotar suas 5 vidas."
+          },
+          {
+            "name": "Complete toda a carreira",
+            "text": "Use pistas de valor e ano para reconstruir todas as transferências pagas verificadas no Transfermarkt."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Destino da Transferência?",
+            "answer": "Destino da Transferência é um jogo diário do Playmaker em que você reconstroi a carreira de um jogador de trás para frente, clube por clube."
+          },
+          {
+            "question": "Quantas vidas tenho em Destino da Transferência?",
+            "answer": "Você começa com 5 vidas. Cada erro desconta 1 vida e cada acerto libera a etapa anterior da carreira."
+          },
+          {
+            "question": "Quais transferências entram no jogo?",
+            "answer": "Usamos dados verificados do Transfermarkt até junho de 2026 para transferências definitivas pagas, sem empréstimos ou chegadas livres."
+          },
+          {
+            "question": "Posso jogar Destino da Transferência com amigos?",
+            "answer": "Sim. Ative Passar e Jogar para duelos locais em um dispositivo ou envie um Desafio Aberto."
+          }
+        ]
+      }
     }
   },
   "top_scorers": {
@@ -363,6 +483,62 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-top_scorers-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Máximos Goleadores (Trivia de Fútbol)"
+    },
+    "pt": {
+      "title": "Quiz de Artilheiros do Futebol - Desafio Diário | Playmaker",
+      "description": "Adivinhe os 10 maiores artilheiros das grandes ligas europeias, torneios da UEFA e clubes desde 2012. Jogo diário grátis sem cadastro.",
+      "og_title": "Quiz de Artilheiros do Futebol - Desafio Diário | Playmaker",
+      "og_description": "Adivinhe os 10 maiores artilheiros das grandes ligas europeias, torneios da UEFA e clubes desde 2012. Jogo diário grátis sem cadastro.",
+      "og_url": "https://playmaker.best/pt/games/top_scorers.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-top_scorers-pt.png",
+      "og_image_alt": "Playmaker - Quiz de Artilheiros do Futebol",
+      "twitter_title": "Quiz de Artilheiros do Futebol - Desafio Diário | Playmaker",
+      "twitter_description": "Adivinhe os 10 maiores artilheiros das grandes ligas europeias, torneios da UEFA e clubes desde 2012. Jogo diário grátis sem cadastro.",
+      "twitter_image": "https://playmaker.best/assets/og/game-top_scorers-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz de Artilheiros do Futebol",
+      "jsonld": {
+        "video_game_name": "Quiz de Artilheiros do Futebol",
+        "video_game_description": "Adivinhe os 10 maiores artilheiros das grandes ligas europeias, torneios da UEFA e clubes desde 2012. Jogo diário grátis sem cadastro.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Artilheiros",
+        "howto_name": "Como jogar Artilheiros",
+        "howto_description": "Passo a passo para jogar Artilheiros no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Confira a liga ou clube e temporada",
+            "text": "Veja o campeonato ou clube em destaque hoje para descobrir os 10 principais goleadores."
+          },
+          {
+            "name": "Preencha a tabela de artilheiros",
+            "text": "Busque e confirme os jogadores corretos antes de perder suas 5 vidas."
+          },
+          {
+            "name": "Use dicas de clube ou nacionalidade",
+            "text": "Se travar em algum nome, revele uma dica para fechar o top 10."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é o jogo Artilheiros?",
+            "answer": "Artilheiros é o quiz diário de goleadores do Playmaker onde você nomeia os 10 maiores marcadores de uma temporada ou clube específico."
+          },
+          {
+            "question": "Quais ligas aparecem em Artilheiros?",
+            "answer": "Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Liga dos Campeões, Liga Europa e tabelas de clubes desde 2012/13."
+          },
+          {
+            "question": "O jogo é gratuito e sem cadastro?",
+            "answer": "Sim, 100% gratuito direto no navegador, com novo desafio todos os dias às 00:00 UTC e arquivo dos últimos 7 dias."
+          }
+        ]
+      }
     }
   },
   "club_connect": {
@@ -854,6 +1030,62 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-passport_fc-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Nacionalidades de Fútbol (Pasaporte FC)"
+    },
+    "pt": {
+      "title": "Quiz de Nacionalidades - Passaporte FC | Playmaker",
+      "description": "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial, do Fácil ao Unicórnio. Jogo diário grátis.",
+      "og_title": "Quiz de Nacionalidades - Passaporte FC | Playmaker",
+      "og_description": "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial, do Fácil ao Unicórnio. Jogo diário grátis.",
+      "og_url": "https://playmaker.best/pt/games/passport_fc.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-passport_fc-pt.png",
+      "og_image_alt": "Playmaker - Quiz de Nacionalidades de Futebol (Passaporte FC)",
+      "twitter_title": "Quiz de Nacionalidades - Passaporte FC | Playmaker",
+      "twitter_description": "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial, do Fácil ao Unicórnio. Jogo diário grátis.",
+      "twitter_image": "https://playmaker.best/assets/og/game-passport_fc-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz de Nacionalidades de Futebol (Passaporte FC)",
+      "jsonld": {
+        "video_game_name": "Quiz de Nacionalidades - Passaporte FC",
+        "video_game_description": "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial, do Fácil ao Unicórnio. Jogo diário grátis.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Passaporte FC",
+        "howto_name": "Como jogar Passaporte FC",
+        "howto_description": "Passo a passo para conquistar todos os selos em Passaporte FC no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Confira o clube do dia",
+            "text": "Veja qual gigante do futebol mundial está no passaporte de hoje."
+          },
+          {
+            "name": "Avance pelos 4 níveis de raridade",
+            "text": "Nomeie um jogador verificado da nacionalidade pedida em Fácil, Médio, Difícil e O Unicórnio."
+          },
+          {
+            "name": "Garanta todos os selos",
+            "text": "Apenas jogadores com jogo oficial profissional pelo clube desde 1990 contam."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Passaporte FC?",
+            "answer": "Passaporte FC é um quiz diário de nacionalidades e clubes do Playmaker com 4 rodadas de dificuldade crescente até O Unicórnio."
+          },
+          {
+            "question": "Qual nacionalidade conta no Passaporte FC?",
+            "answer": "Usamos a nacionalidade esportiva FIFA principal registrada no Transfermarkt para jogadores com jogos oficiais desde 1990."
+          },
+          {
+            "question": "O que é o nível O Unicórnio?",
+            "answer": "É a rodada final com uma nacionalidade raríssima em que apenas 1 ou 2 jogadores atuaram pelo clube."
+          }
+        ]
+      }
     }
   },
   "this_and_that": {
@@ -1223,6 +1455,62 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-linem_up-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Alineaciones Históricas (Once Inicial)"
+    },
+    "pt": {
+      "title": "Quiz de Escalações Clássicas - Escalação | Playmaker",
+      "description": "Monte os 11 titulares de partidas históricas da Liga dos Campeões, Copa do Mundo e grandes ligas. Quiz diário gratuito no Playmaker.",
+      "og_title": "Quiz de Escalações Clássicas - Escalação | Playmaker",
+      "og_description": "Monte os 11 titulares de partidas históricas da Liga dos Campeões, Copa do Mundo e grandes ligas. Quiz diário gratuito no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/linem_up.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-linem_up-pt.png",
+      "og_image_alt": "Playmaker - Quiz de Escalações Clássicas (Escalação)",
+      "twitter_title": "Quiz de Escalações Clássicas - Escalação | Playmaker",
+      "twitter_description": "Monte os 11 titulares de partidas históricas da Liga dos Campeões, Copa do Mundo e grandes ligas. Quiz diário gratuito no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-linem_up-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz de Escalações Clássicas (Escalação)",
+      "jsonld": {
+        "video_game_name": "Quiz de Escalações Clássicas - Escalação",
+        "video_game_description": "Monte os 11 titulares de partidas históricas da Liga dos Campeões, Copa do Mundo e grandes ligas. Quiz diário gratuito no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Escalação",
+        "howto_name": "Como jogar Escalação",
+        "howto_description": "Passo a passo para montar os 11 titulares em Escalação no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Analise a partida histórica",
+            "text": "Veja os dois times, placar, estádio e temporada do confronto clássico em destaque hoje."
+          },
+          {
+            "name": "Escale os 11 titulares no campo",
+            "text": "Clique em qualquer posição no esquema tático e acerte o jogador titular antes de perder suas 5 vidas."
+          },
+          {
+            "name": "Complete o time titular",
+            "text": "Use dicas de nacionalidade ou iniciais se precisar fechar os últimos nomes do XI."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Escalação?",
+            "answer": "Escalação é o quiz diário de times titulares do Playmaker onde você preenche os 11 jogadores de um jogo histórico no campo tático."
+          },
+          {
+            "question": "Os reservas contam em Escalação?",
+            "answer": "Não. Apenas os 11 jogadores que começaram a partida como titulares são aceitos no tabuleiro."
+          },
+          {
+            "question": "De onde vêm as escalações?",
+            "answer": "Todas as formações e súmulas oficiais são verificadas na base do Transfermarkt."
+          }
+        ]
+      }
     }
   },
   "teammates": {
@@ -1470,6 +1758,62 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-more_or_less-es.png",
       "twitter_image_alt": "Playmaker - Quiz de Fútbol Mayor o Menor (Más o Menos)"
+    },
+    "pt": {
+      "title": "Mais ou Menos de Futebol - Valores e Gols | Playmaker",
+      "description": "Compare valores de transferência, gols e marcas de carreira entre dois craques no desafio diário de Mais ou Menos de futebol no Playmaker.",
+      "og_title": "Mais ou Menos de Futebol - Valores e Gols | Playmaker",
+      "og_description": "Compare valores de transferência, gols e marcas de carreira entre dois craques no desafio diário de Mais ou Menos de futebol no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/more_or_less.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-more_or_less-pt.png",
+      "og_image_alt": "Playmaker - Mais ou Menos de Futebol",
+      "twitter_title": "Mais ou Menos de Futebol - Valores e Gols | Playmaker",
+      "twitter_description": "Compare valores de transferência, gols e marcas de carreira entre dois craques no desafio diário de Mais ou Menos de futebol no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-more_or_less-pt.png",
+      "twitter_image_alt": "Playmaker - Mais ou Menos de Futebol",
+      "jsonld": {
+        "video_game_name": "Mais ou Menos de Futebol",
+        "video_game_description": "Compare valores de transferência, gols e marcas de carreira entre dois craques no desafio diário de Mais ou Menos de futebol no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Mais ou Menos",
+        "howto_name": "Como jogar Mais ou Menos",
+        "howto_description": "Passo a passo para jogar Mais ou Menos de futebol no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Compare a estatística em destaque",
+            "text": "Observe o valor de mercado, taxa de transferência ou gols revelados no cartão da esquerda."
+          },
+          {
+            "name": "Escolha Mais ou Menos",
+            "text": "Decida se o jogador da direita tem um número maior ou menor que o cartão anterior."
+          },
+          {
+            "name": "Mantenha sua sequência",
+            "text": "Acumule o maior número possível de acertos seguidos no modo diário ou infinito."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Mais ou Menos de Futebol?",
+            "answer": "Mais ou Menos é um jogo rápido do Playmaker onde você compara valores de transferência, gols e estatísticas verificadas de jogadores."
+          },
+          {
+            "question": "De onde vêm os números de Mais ou Menos?",
+            "answer": "Todas as comparações usam estatísticas e valores padronizados em euros (€) do Transfermarkt atualizados até junho de 2026."
+          },
+          {
+            "question": "Posso jogar sem cadastro?",
+            "answer": "Sim, Mais ou Menos roda direto no navegador sem login e com novo desafio diário às 00:00 UTC."
+          }
+        ]
+      }
     }
   }
 }

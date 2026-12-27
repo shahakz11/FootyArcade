@@ -1,0 +1,85 @@
+{
+  "id": "/pt/",
+  "name": "Playmaker | Trivia Diária de Futebol",
+  "short_name": "Playmaker",
+  "description": "Desafios diários gratuitos de transferências, carreiras, artilheiros, escalações e Passaporte FC.",
+  "lang": "pt-BR",
+  "start_url": "/pt/?utm_source=pwa&utm_medium=homescreen",
+  "scope": "/pt/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
+  "categories": [
+    "games",
+    "sports",
+    "trivia"
+  ],
+  "icons": [
+    {
+      "src": "/assets/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Top Transferências",
+      "short_name": "Transferências",
+      "description": "Adivinhe as 10 maiores contratações do clube ou seleção do dia.",
+      "url": "/pt/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Escalação",
+      "short_name": "Escalação",
+      "description": "Monte os 11 titulares de uma partida histórica.",
+      "url": "/pt/games/linem_up.html?utm_source=pwa&utm_medium=shortcut&utm_content=linem_up",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Passaporte FC",
+      "short_name": "Passaporte",
+      "description": "Complete 4 níveis de nacionalidades verificadas por um grande clube.",
+      "url": "/pt/games/passport_fc.html?utm_source=pwa&utm_medium=shortcut&utm_content=passport_fc",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -309,8 +309,9 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
 
     en_chips = ["FREE · NO SIGN-UP", "RESETS 00:00 UTC", "TRANSFERMARKT DATA"]
     es_chips = ["GRATIS · SIN REGISTRO", "REINICIO 00:00 UTC", "DATOS TRANSFERMARKT"]
+    pt_chips = ["GRÁTIS · SEM CADASTRO", "REINICIA 00:00 UTC", "DADOS TRANSFERMARKT"]
 
-    # 1. Default EN & ES cards (homepages & trust/legal pages)
+    # 1. Default EN, ES & PT cards (homepages & trust/legal pages)
     written.append(
         render_og_card(
             title="Daily Football Trivia",
@@ -337,8 +338,48 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             logo=logo,
         )
     )
+    written.append(
+        render_og_card(
+            title="Trivia Diária de Futebol",
+            subtitle="6 jogos diários grátis de futebol em português: transferências, carreiras, artilheiros, escalações e Passaporte FC.",
+            badge="ARCADE DIÁRIO · PT-BR",
+            chips=pt_chips,
+            cta="JOGAR AGORA →",
+            accent_hex="#39ff14",
+            domain_label="playmaker.best/pt/",
+            out_path=og_dir / "default-pt.png",
+            logo=logo,
+        )
+    )
 
-    # 2. All 12 live game modes in EN & ES
+    pt_pilot_games = {
+        "top_transfers": (
+            "Top Transferências",
+            "Adivinhe as 10 contratações mais caras da história de um clube ou seleção com dados do Transfermarkt.",
+        ),
+        "transfer_destination": (
+            "Destino da Transferência",
+            "Acerte a trajetória completa de um craque clube a clube em ordem cronológica inversa.",
+        ),
+        "top_scorers": (
+            "Artilheiros",
+            "Adivinhe os 10 maiores artilheiros das principais ligas e torneios desde 2012.",
+        ),
+        "linem_up": (
+            "Escalação",
+            "Monte os 11 titulares de partidas clássicas da Liga dos Campeões, Copas e grandes ligas.",
+        ),
+        "passport_fc": (
+            "Passaporte FC",
+            "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial.",
+        ),
+        "more_or_less": (
+            "Mais ou Menos",
+            "Compare valores de transferência, gols e marcas de carreira no desafio diário de futebol.",
+        ),
+    }
+
+    # 2. All 12 live game modes in EN & ES + 6 pilot modes in PT-BR
     for g in live_games:
         gid = g["id"]
         accent = g.get("accentHex") or "#39ff14"
@@ -368,6 +409,21 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
                 logo=logo,
             )
         )
+        if gid in pt_pilot_games:
+            pt_title, pt_sub = pt_pilot_games[gid]
+            written.append(
+                render_og_card(
+                    title=pt_title,
+                    subtitle=_clean_tagline(pt_sub),
+                    badge="MODO DIÁRIO · PT-BR",
+                    chips=pt_chips,
+                    cta="JOGAR HOJE →",
+                    accent_hex=accent,
+                    domain_label=f"playmaker.best/pt/games/{gid}.html",
+                    out_path=og_dir / f"game-{gid}-pt.png",
+                    logo=logo,
+                )
+            )
 
     # 3. Hub category cards (leagues, guides, trivia, answers) in EN & ES
     hub_specs = [
@@ -503,9 +559,11 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
 
     if str(ROOT_DIR) not in sys.path:
         sys.path.insert(0, str(ROOT_DIR))
+    from scripts.build_content_hubs import LATAM_LEAGUE_CONFIGS
     from scripts.build_entity_hubs import (
         CLUB_HUB_CONFIGS,
         NATION_HUB_CONFIGS,
+        PT_ENTITY_COPY,
         SPECIAL_ENTITY_HUB_CONFIGS,
     )
 
@@ -623,6 +681,95 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
                 logo=logo,
             )
         )
+
+    # 5. Lusophone PT-BR entity hub cards (5 clubs + 2 nations)
+    for club in CLUB_HUB_CONFIGS:
+        slug = club["slug"]
+        if slug not in PT_ENTITY_COPY:
+            continue
+        pt_copy = PT_ENTITY_COPY[slug]
+        written.append(
+            render_og_card(
+                title=f"Trivia do {pt_copy['name_pt']}",
+                subtitle=_clean_tagline(pt_copy["blurb_pt"]),
+                badge=f"HUB DE CLUBE · {pt_copy['league_pt'].upper()}",
+                chips=[pt_copy["league_pt"], "Transfermarkt EUR", "Lendas & Passaporte FC"],
+                cta="EXPLORAR CLUBE →",
+                accent_hex=club["accent"],
+                domain_label=f"playmaker.best{pt_copy['pt_path']}",
+                out_path=og_dir / f"club-{slug}-pt.png",
+                logo=logo,
+            )
+        )
+
+    for nation in NATION_HUB_CONFIGS:
+        slug = nation["slug"]
+        if slug not in PT_ENTITY_COPY:
+            continue
+        pt_copy = PT_ENTITY_COPY[slug]
+        titles = nation["titles_count"]
+        pt_badge = f"CAMPEÃ MUNDIAL · {titles}★" if titles > 0 else "SELEÇÃO LUSÓFONA · 2026"
+        pt_chip0 = f"{titles} Copas do Mundo" if titles > 0 else "Copa 2026"
+        written.append(
+            render_og_card(
+                title=f"Seleção de {pt_copy['name_pt']}",
+                subtitle=_clean_tagline(pt_copy["blurb_pt"]),
+                badge=pt_badge,
+                chips=[pt_chip0, "Transfermarkt EUR", "Lendas Verificadas"],
+                cta="EXPLORAR SELEÇÃO →",
+                accent_hex=nation["accent"],
+                domain_label=f"playmaker.best{pt_copy['pt_path']}",
+                out_path=og_dir / f"nation-{slug}-pt.png",
+                logo=logo,
+            )
+        )
+
+    # 6. Trilingual LatAm competition hub cards (Brasileirão Série A & Copa Libertadores)
+    for cfg in LATAM_LEAGUE_CONFIGS:
+        slug = cfg["slug"]
+        accent = cfg.get("accent_hex") or cfg.get("accent") or "#39ff14"
+        for lc, title_val, sub_val, badge_val, chips_val, cta_val, path_key in (
+            (
+                "en",
+                f"{cfg['name_en']} Trivia Hub",
+                cfg["hero_sub_en"],
+                "SOUTH AMERICA HUB · EN",
+                ["Transfermarkt EUR", "Verified Clubs", "Free Daily Modes"],
+                "EXPLORE HUB →",
+                "en_path",
+            ),
+            (
+                "es",
+                f"Hub de {cfg['name_es']}",
+                cfg["hero_sub_es"],
+                "HUB SUDAMÉRICA · ES",
+                ["Transfermarkt EUR", "Clubes Verificados", "Modos Diarios"],
+                "VER HUB →",
+                "es_path",
+            ),
+            (
+                "pt",
+                f"Trivia {cfg['name_pt']}",
+                cfg["hero_sub_pt"],
+                "HUB AMÉRICA DO SUL · PT-BR",
+                ["Transfermarkt EUR", "Clubes Verificados", "Jogos Diários"],
+                "EXPLORAR HUB →",
+                "pt_path",
+            ),
+        ):
+            written.append(
+                render_og_card(
+                    title=title_val,
+                    subtitle=_clean_tagline(sub_val),
+                    badge=badge_val,
+                    chips=chips_val,
+                    cta=cta_val,
+                    accent_hex=accent,
+                    domain_label=f"playmaker.best{cfg[path_key]}",
+                    out_path=og_dir / f"league-{slug}-{lc}.png",
+                    logo=logo,
+                )
+            )
 
     return written
 

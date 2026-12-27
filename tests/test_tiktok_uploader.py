@@ -240,7 +240,75 @@ class TestTikTokUploader(unittest.TestCase):
 
     @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
     @patch("urllib.request.urlopen")
-    def test_init_video_publish_raises_audit_required_by_default_without_inbox_fallback(
+    def test_init_video_publish_auto_falls_back_to_inbox_by_default(
+        self, mock_urlopen, _mock_token
+    ):
+        import io
+        import urllib.error
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"0" * 4096)
+            temp_path = f.name
+
+        unaudited_body = json.dumps(
+            {
+                "error": {
+                    "code": "unaudited_client_can_only_post_to_private_accounts",
+                    "message": "unaudited_client",
+                    "log_id": "log_direct_audit_1",
+                }
+            }
+        ).encode("utf-8")
+        inbox_ok_body = json.dumps(
+            {
+                "data": {
+                    "publish_id": "v_inbox_file~v2.123456",
+                    "upload_url": "https://open-upload.tiktokapis.com/inbox/?upload_id=999",
+                },
+                "error": {"code": "ok", "message": ""},
+            }
+        ).encode("utf-8")
+
+        mock_inbox_resp = MagicMock()
+        mock_inbox_resp.read.return_value = inbox_ok_body
+        mock_inbox_ctx = MagicMock()
+        mock_inbox_ctx.__enter__.return_value = mock_inbox_resp
+
+        mock_urlopen.side_effect = [
+            urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/video/init/",
+                code=403,
+                msg="Forbidden",
+                hdrs={},
+                fp=io.BytesIO(unaudited_body),
+            ),
+            mock_inbox_ctx,
+        ]
+
+        try:
+            pub_id, up_url, total_chunks, _chunk_sz, tot_size = init_video_publish(
+                video_path=temp_path, caption="Test #football"
+            )
+            self.assertEqual(pub_id, "v_inbox_file~v2.123456")
+            self.assertEqual(up_url, "https://open-upload.tiktokapis.com/inbox/?upload_id=999")
+            self.assertEqual(total_chunks, 1)
+            self.assertEqual(tot_size, 4096)
+            self.assertEqual(mock_urlopen.call_count, 2)
+            self.assertEqual(
+                mock_urlopen.call_args_list[0][0][0].full_url,
+                "https://open.tiktokapis.com/v2/post/publish/video/init/",
+            )
+            self.assertEqual(
+                mock_urlopen.call_args_list[1][0][0].full_url,
+                "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+            )
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_init_video_publish_raises_audit_required_when_inbox_fallback_disabled(
         self, mock_urlopen, _mock_token
     ):
         import io
@@ -272,7 +340,11 @@ class TestTikTokUploader(unittest.TestCase):
 
         try:
             with self.assertRaises(TikTokAuditRequiredError) as ctx:
-                init_video_publish(video_path=temp_path, caption="Test #football")
+                init_video_publish(
+                    video_path=temp_path,
+                    caption="Test #football",
+                    allow_inbox_draft=False,
+                )
             err = ctx.exception
             self.assertIn(TIKTOK_UNAUDITED_ERROR_CODE, err.error_code)
             self.assertEqual(err.http_status, 403)
@@ -289,7 +361,7 @@ class TestTikTokUploader(unittest.TestCase):
 
     @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
     @patch("urllib.request.urlopen")
-    def test_init_video_publish_allow_inbox_draft_raises_inbox_full_error_on_pending_share_limit(
+    def test_init_video_publish_raises_inbox_full_error_on_pending_share_limit(
         self, mock_urlopen, _mock_token
     ):
         import io
@@ -340,7 +412,6 @@ class TestTikTokUploader(unittest.TestCase):
                 init_video_publish(
                     video_path=temp_path,
                     caption="Test #football",
-                    allow_inbox_draft=True,
                 )
             err = ctx.exception
             self.assertEqual(err.error_code, TIKTOK_INBOX_FULL_ERROR_CODE)
@@ -529,8 +600,8 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertIs(result["is_draft"], True)
         mock_sleep.assert_not_called()
         logged = " ".join(str(call.args[0]) for call in mock_log.call_args_list)
-        self.assertNotIn("SUCCESS", logged)
-        self.assertIn("non-public", logged.lower())
+        self.assertIn("Creator Inbox", logged)
+        self.assertIn("SEND_TO_USER_INBOX", logged)
 
     @patch("scripts.tiktok_uploader.time.sleep")
     @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
@@ -606,7 +677,7 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertFalse(posted_diff_date)
 
     @patch("scripts.tiktok_uploader._load_ledger")
-    def test_is_already_posted_ignores_legacy_inbox_draft_entries(self, mock_load):
+    def test_is_already_posted_deduplicates_inbox_draft_entries(self, mock_load):
         mock_load.return_value = {
             "2026-12-25_career_flight": {
                 "game_id": "career_flight",
@@ -629,40 +700,39 @@ class TestTikTokUploader(unittest.TestCase):
         posted_cf, pub_cf = is_already_posted(
             "career_flight", "2026-12-25", target_name="Lionel Messi", lang="en"
         )
-        self.assertFalse(posted_cf)
-        self.assertEqual(pub_cf, "")
+        self.assertTrue(posted_cf)
+        self.assertEqual(pub_cf, "v_inbox_file~v2.758000000000")
 
         posted_pfc, pub_pfc = is_already_posted(
             "passport_fc", "2026-12-25", target_name="Chelsea & Spain", lang="en"
         )
-        self.assertFalse(posted_pfc)
-        self.assertEqual(pub_pfc, "")
+        self.assertTrue(posted_pfc)
+        self.assertEqual(pub_pfc, "v_inbox_file~v2.758000000001")
 
     @patch("scripts.tiktok_uploader._save_ledger")
     @patch("scripts.tiktok_uploader._load_ledger")
-    def test_mark_as_posted_skips_inbox_drafts(self, mock_load, mock_save):
+    def test_mark_as_posted_records_inbox_drafts(self, mock_load, mock_save):
         mock_load.return_value = {}
-        res1 = mark_as_posted(
+        mark_as_posted(
             "career_flight",
             "2026-12-26",
             "v_inbox_file~v2.999",
             target_name="Messi",
             post_data={"status": "SEND_TO_USER_INBOX", "is_public": False, "is_draft": True},
         )
-        res2 = mark_as_posted(
-            "passport_fc",
-            "2026-12-26",
-            "pub_any",
-            target_name="Chelsea & France",
-            post_data={"status": "SEND_TO_USER_INBOX"},
+        mock_save.assert_called_once()
+        saved_ledger = mock_save.call_args[0][0]
+        self.assertIn("2026-12-26_career_flight", saved_ledger)
+        self.assertEqual(
+            saved_ledger["2026-12-26_career_flight"]["publish_id"], "v_inbox_file~v2.999"
         )
-        self.assertIsNone(res1)
-        self.assertIsNone(res2)
-        mock_save.assert_not_called()
+        self.assertEqual(
+            saved_ledger["2026-12-26_career_flight"]["post_data"]["status"], "SEND_TO_USER_INBOX"
+        )
 
     @patch("scripts.tiktok_uploader.mark_as_posted")
     @patch("scripts.tiktok_uploader.upload_tiktok_now")
-    def test_cli_upload_allow_inbox_draft_skips_ledger_write(self, mock_upload, mock_mark):
+    def test_cli_upload_auto_inbox_draft_records_ledger(self, mock_upload, mock_mark):
         import io
         from contextlib import redirect_stdout
 
@@ -681,7 +751,6 @@ class TestTikTokUploader(unittest.TestCase):
                         tmp_vid.name,
                         "--game",
                         "career_flight",
-                        "--allow-inbox-draft",
                     ],
                 ),
                 redirect_stdout(buf),
@@ -689,8 +758,8 @@ class TestTikTokUploader(unittest.TestCase):
                 tiktok_cli_main()
         mock_upload.assert_called_once()
         self.assertTrue(mock_upload.call_args.kwargs["allow_inbox_draft"])
-        mock_mark.assert_not_called()
-        self.assertIn("not recorded in tiktok_ledger.json", buf.getvalue())
+        mock_mark.assert_called_once()
+        self.assertIn("Creator Inbox", buf.getvalue())
 
     @patch("scripts.tiktok_uploader._save_ledger")
     @patch("scripts.tiktok_uploader._load_ledger")

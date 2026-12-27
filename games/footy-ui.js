@@ -9309,12 +9309,15 @@
     if (typeof FootyI18n > 'u') return;
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
-    const isEs = isSpanishLocale();
-    const mkLink = (code, active, langName) => {
-      const up = code.toUpperCase();
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
-    };
-    container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
+    const cur = getActiveLocale();
+    container.innerHTML = (
+      FootyI18n.hasPortugueseCounterpart?.() ? ['en', 'es', 'pt'] : ['en', 'es']
+    )
+      .map((c) => {
+        const up = c.toUpperCase();
+        return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;
+      })
+      .join('<span class="text-white/20 text-[10px] select-none">|</span>');
     for (const link of container.querySelectorAll?.('a') || []) {
       link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
     }

@@ -124,6 +124,13 @@ const STANDALONE_TARGETS = [
   },
   {
     src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n.pt.min.js',
+    js: true,
+    compactI18n: 'pt',
+    charset: 'utf8',
+  },
+  {
+    src: 'games/footy-i18n.js',
     out: 'games/footy-i18n-shell.en.min.js',
     js: true,
     compactI18n: 'en',
@@ -135,6 +142,14 @@ const STANDALONE_TARGETS = [
     out: 'games/footy-i18n-shell.es.min.js',
     js: true,
     compactI18n: 'es',
+    shellOnly: true,
+    charset: 'utf8',
+  },
+  {
+    src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n-shell.pt.min.js',
+    js: true,
+    compactI18n: 'pt',
     shellOnly: true,
     charset: 'utf8',
   },
@@ -1611,7 +1626,15 @@ function loadEsGlossary(rootDir = ROOT) {
   return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
 }
 
-function buildEsGlossaryMapsSource(glossary) {
+function loadPtGlossary(rootDir = ROOT) {
+  const glossaryPath = path.join(rootDir, 'data', 'i18n_pt_glossary.json');
+  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+}
+
+function buildEsGlossaryMapsSource(glossary, locale = 'es') {
+  const isPt = locale === 'pt';
+  const matchdayExpr = isPt ? "(m[1] || m[2]) + 'ª Rodada'" : "'Jornada ' + (m[1] || m[2])";
+  const leg2Label = isPt ? ' (Volta)' : ' (Vuelta)';
   const posGroups = new Map();
   for (const [key, val] of Object.entries(glossary.positions || {})) {
     if (!posGroups.has(val)) posGroups.set(val, []);
@@ -1699,7 +1722,7 @@ function buildEsGlossaryMapsSource(glossary) {
     '',
     '  const _tx = (map, val, lang, upper) => {',
     "    if (!val) return '';",
-    "    return (lang || getLang()) === 'es'",
+    `    return (lang || getLang()) === '${locale}'`,
     '      ? map[upper ? String(val).trim().toUpperCase() : val] || val',
     '      : val;',
     '  };',
@@ -1717,13 +1740,13 @@ function buildEsGlossaryMapsSource(glossary) {
     '  function translateMatchRound(round, lang) {',
     "    if (!round) return '';",
     '    const raw = String(round).trim();',
-    "    if ((lang || getLang()) !== 'es') return raw;",
+    `    if ((lang || getLang()) !== '${locale}') return raw;`,
     '    const m = raw.match(/^(?:(\\d+)\\.\\s*matchday|matchday\\s*(\\d+))$/i);',
-    "    if (m) return 'Jornada ' + (m[1] || m[2]);",
+    `    if (m) return ${matchdayExpr};`,
     '    const leg = raw.match(/\\s+(1st|2nd)\\s+leg$/i);',
     '    const base = leg ? raw.slice(0, leg.index).trim() : raw;',
     '    const tx = MATCH_ROUNDS_ES[base.toLowerCase()];',
-    "    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : ' (Vuelta)') : '');",
+    `    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : '${leg2Label}') : '');`,
     '    const g = raw.match(/^group\\s+([a-z0-9]+)$/i);',
     "    return g ? 'Grupo ' + g[1].toUpperCase() : raw;",
     '  }',
@@ -1735,7 +1758,7 @@ function buildEsGlossaryMapsSource(glossary) {
     '  function translateFormation(formation, lang) {',
     "    if (!formation) return '';",
     '    const raw = String(formation).trim();',
-    "    return (lang || getLang()) === 'es'",
+    `    return (lang || getLang()) === '${locale}'`,
     '      ? raw.replace(',
     '          /\\b(double\\s+6|diamond|attacking|defending|flat)\\b/gi,',
     "          (m) => FORM_MODS_ES[m.toLowerCase().replace(/\\s+/, ' ')] || m",
@@ -1764,7 +1787,12 @@ async function syncEsGlossaryInI18nSource(rawSource, glossary) {
 }
 
 function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
-  const keys = new Set(['switch_to', 'switch_to_en_title', 'switch_to_es_title']);
+  const keys = new Set([
+    'switch_to',
+    'switch_to_en_title',
+    'switch_to_es_title',
+    'switch_to_pt_title',
+  ]);
   const jsDir = path.join(rootDir, 'src', 'footy-ui', 'js');
   const sourcePaths = [
     ...FOOTY_SHELL_JS_MODULES.map((mod) => path.join(jsDir, mod)),
@@ -1787,7 +1815,8 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
 
 function verifyShellI18nBundle(bundleCode, locale, requiredKeys) {
   const vm = require('vm');
-  const sb = { window: {}, document: {}, location: { pathname: locale === 'es' ? '/es/' : '/' } };
+  const pathname = locale === 'pt' ? '/pt/' : locale === 'es' ? '/es/' : '/';
+  const sb = { window: {}, document: {}, location: { pathname } };
   vm.runInNewContext(bundleCode, sb);
   const api = sb.window.FootyI18n;
   if (!api) {
@@ -1797,6 +1826,8 @@ function verifyShellI18nBundle(bundleCode, locale, requiredKeys) {
     'getLang',
     'setLang',
     'isSpanish',
+    'isPortuguese',
+    'hasPortugueseCounterpart',
     't',
     'tr',
     'escapeAttr',
@@ -1834,8 +1865,8 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const activeLocale = locale === 'es' ? 'es' : 'en';
-  const localeDict = T[activeLocale];
+  const activeLocale = locale === 'pt' ? 'pt' : locale === 'es' ? 'es' : 'en';
+  const localeDict = T[activeLocale] || T.en;
   const shellOnly = Boolean(options && options.shellOnly);
   const allowedKeys = options && options.allowedKeys;
   const keys = Object.keys(localeDict)
@@ -1865,7 +1896,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       .replace(/`/g, '\\`')
       .replace(/\$\{/g, '\\${');
     replacement =
-      `const TRANSLATIONS = { en: {}, es: {} };\n` +
+      `const TRANSLATIONS = { en: {}, es: {}, pt: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
@@ -1879,7 +1910,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   } else {
     const filteredDict = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));
     replacement =
-      `const TRANSLATIONS = { en: {}, es: {} };\n` +
+      `const TRANSLATIONS = { en: {}, es: {}, pt: {} };\n` +
       `  Object.assign(TRANSLATIONS.${activeLocale}, ${JSON.stringify(filteredDict)});`;
   }
   let output =
@@ -1891,12 +1922,33 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
     if (shellOnly) {
       output = output.slice(0, esMapsStart) + output.slice(esMapsEnd);
       const routeStart = output.indexOf('  const R_EN = {};');
-      const canonStart = output.indexOf("  const CANONICAL_ORIGIN = 'https://playmaker.best';");
-      if (routeStart !== -1 && canonStart !== -1 && canonStart > routeStart) {
-        output =
-          output.slice(0, routeStart) +
-          '  const R_EN = {};\n  const R_ES = {};\n' +
-          output.slice(canonStart);
+      const switchStart = output.indexOf('  function switchLanguage(targetLang) {');
+      if (routeStart !== -1 && switchStart !== -1 && switchStart > routeStart) {
+        const shellRouteBlock =
+          "  const CANONICAL_ORIGIN = 'https://playmaker.best';\n" +
+          '  function getHreflangCounterpart(lang) {\n' +
+          '    try {\n' +
+          '      const o = _win.location.origin;\n' +
+          '      const h = _doc.querySelector(`link[rel="alternate"][hreflang="${lang}"]`)?.getAttribute(\'href\');\n' +
+          '      const u = h && new URL(h, o);\n' +
+          "      return u && u.origin !== 'null' && (u.origin === o || u.origin === CANONICAL_ORIGIN) ? u.pathname : null;\n" +
+          '    } catch { return null; }\n' +
+          '  }\n' +
+          "  const _ptOf = (p) => _isPt(p) ? p : getHreflangCounterpart('pt-BR');\n" +
+          "  const hasPortugueseCounterpart = () => Boolean(_ptOf(_path() || '/'));\n" +
+          '  function getCounterpartUrl(targetLang) {\n' +
+          '    const loc = _win?.location;\n' +
+          "    if (!loc) return '/';\n" +
+          "    const p = loc.pathname || '/';\n" +
+          "    const suf = (loc.search || '') + (loc.hash || '');\n" +
+          "    const dest = targetLang === 'pt' || targetLang === 'pt-BR'\n" +
+          "      ? _ptOf(p) || '/pt/'\n" +
+          "      : targetLang === 'es'\n" +
+          "        ? (_isEs(p) ? p : getHreflangCounterpart('es') || '/es/')\n" +
+          "        : (!_isEs(p) && !_isPt(p) ? p : getHreflangCounterpart('en') || '/');\n" +
+          '    return dest + suf;\n' +
+          '  }\n';
+        output = output.slice(0, routeStart) + shellRouteBlock + output.slice(switchStart);
       }
       const exportStart = output.indexOf('  function applyTranslations(root) {');
       const exportEnd = output.indexOf("})(typeof window !== 'undefined' ? window : this);");
@@ -1906,6 +1958,8 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
           `    getLang,\n` +
           `    setLang,\n` +
           `    isSpanish,\n` +
+          `    isPortuguese,\n` +
+          `    hasPortugueseCounterpart,\n` +
           `    t,\n` +
           `    tr,\n` +
           `    escapeAttr,\n` +
@@ -1918,7 +1972,8 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       }
       return output;
     }
-    const resolvedGlossary = glossary || loadEsGlossary(ROOT);
+    const resolvedGlossary =
+      activeLocale === 'pt' ? loadPtGlossary(ROOT) : glossary || loadEsGlossary(ROOT);
     if (activeLocale === 'en') {
       const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
       const packedNatKeys = natKeys
@@ -1945,7 +2000,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
     } else {
       output =
         output.slice(0, esMapsStart) +
-        buildEsGlossaryMapsSource(resolvedGlossary) +
+        buildEsGlossaryMapsSource(resolvedGlossary, activeLocale) +
         output.slice(esMapsEnd);
     }
   }
@@ -2268,8 +2323,10 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-gameplay-deferred.min.css',
   'games/footy-i18n.en.min.js',
   'games/footy-i18n.es.min.js',
+  'games/footy-i18n.pt.min.js',
   'games/footy-i18n-shell.en.min.js',
   'games/footy-i18n-shell.es.min.js',
+  'games/footy-i18n-shell.pt.min.js',
   'games/footy-lobby.min.js',
   'games/footy-permalink.min.js',
   'games/footy-league-mode.min.js',

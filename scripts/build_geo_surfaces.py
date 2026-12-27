@@ -346,16 +346,17 @@ def is_mode_var_enabled(games, game_id):
 def format_lives_label(game_cfg, lang="en", uppercase=False):
     """Formats the human-readable lives label from games.json without printing '0 Lives' / '0 Vidas'."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     custom_key = "livesLabel_es" if is_es else "livesLabel"
-    custom = game_cfg.get(custom_key)
+    custom = game_cfg.get(custom_key) if not is_pt else None
     if isinstance(custom, str) and custom.strip():
         label = custom.strip()
     else:
         lives = game_cfg.get("initialLives", 5)
         if lives == 0:
-            label = "Sin límite" if is_es else "Unlimited"
+            label = "Ilimitado" if is_pt else ("Sin límite" if is_es else "Unlimited")
         else:
-            unit = "Vidas" if is_es else "Lives"
+            unit = "Vidas" if (is_es or is_pt) else "Lives"
             label = f"{lives} {unit}"
     return label.upper() if uppercase else label
 
@@ -451,6 +452,8 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     entity_hub_urls = len(LLMS_FULL_ENTITY_HUBS) * 2
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
+    latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
+    pt_pilot_urls = 16  # PT-BR home (1) + 6 pilot games + 2 LatAm hubs + 7 Lusophone entity hubs
     core_urls = (
         home_urls
         + live_game_urls
@@ -462,6 +465,8 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
         + entity_hub_urls
         + play_modifier_urls
         + guide_trivia_answers_urls
+        + latam_hub_en_es_urls
+        + pt_pilot_urls
     )
     dated_archive_urls = len(dated_dates) * 2
     return core_urls + dated_archive_urls, core_urls, dated_archive_urls
@@ -536,7 +541,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         ),
         "",
         "## Hubs, Directories & Sitemaps",
-        f"- **Primary Hubs (EN / ES):** {SITE_URL}/ | {SITE_URL}/es/",
+        f"- **Primary Hubs (EN / ES / PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
+        f"- **LatAm Competition Hubs (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
+        f"- **Lusophone Hubs (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
         f"- **About & Methodology (EN / ES):** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
         f"- **Contact & Support (EN / ES):** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
         f"- **Press & Partner Hub (EN / ES):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html",
@@ -575,6 +582,28 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         gid = g["id"]
         lives_str = format_lives_label(g, lang="es")
         lines.append(f"| **{g['name_es']}** | {lives_str} | {SITE_URL}/es/games/{gid}.html |")
+
+    pt_pilot_rows = [
+        ("top_transfers", "Top Transferências", "5 Vidas"),
+        ("transfer_destination", "Destino da Transferência", "5 Vidas"),
+        ("top_scorers", "Artilheiros", "5 Vidas"),
+        ("linem_up", "Escalação", "5 Vidas"),
+        ("passport_fc", "Passaporte FC", "5 Vidas"),
+        ("more_or_less", "Mais ou Menos", "10 Rodadas"),
+    ]
+    lines.extend(
+        [
+            "",
+            "## Modos Diários Piloto (Português PT-BR)",
+            "",
+            "| Modo de Jogo | Formato | URL Direta |",
+            "|---|:---:|---|",
+            *[
+                f"| **{pt_name}** | {fmt} | {SITE_URL}/pt/games/{gid}.html |"
+                for gid, pt_name, fmt in pt_pilot_rows
+            ],
+        ]
+    )
 
     lines.extend(
         [
@@ -1666,6 +1695,19 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             lines.append(f"  - **P:** {faq['question']} **R:** {faq['answer']}")
         lines.append("")
 
+    lines.extend(
+        [
+            "## Piloto em Português (PT-BR) & Hubs da América Latina",
+            "",
+            f"- **Arcade Diário PT-BR:** {SITE_URL}/pt/",
+            f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
+            f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
+            f"- **6 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
+            "",
+        ]
+    )
+
     return "\n".join(lines)
 
 
@@ -1696,7 +1738,8 @@ def _build_game_jsonld_graph(
     games=None,
     supports_pass_and_play=False,
 ):
-    resolved_lang = "es" if lang == "es" else "en"
+    resolved_lang = "pt-BR" if lang == "pt" else ("es" if lang == "es" else "en")
+    node_lang = "pt" if lang == "pt" else ("es" if lang == "es" else "en")
     resolved_date_published = date_published or DATE_PUBLISHED
     resolved_date_modified = resolve_date_modified(date_modified)
     play_mode = ["SinglePlayer", "MultiPlayer"] if supports_pass_and_play else "SinglePlayer"
@@ -1709,8 +1752,8 @@ def _build_game_jsonld_graph(
     return {
         "@context": "https://schema.org",
         "@graph": [
-            build_organization_node(games=games, lang=resolved_lang),
-            build_website_node(lang=resolved_lang),
+            build_organization_node(games=games, lang=node_lang),
+            build_website_node(lang=node_lang),
             {
                 "@type": "VideoGame",
                 "name": video_game_name,
@@ -1872,10 +1915,93 @@ def render_game_jsonld_script(
     return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
 
 
+PT_PILOT_GAME_META = {
+    "top_transfers": {
+        "name": "Top Transferências",
+        "tagline": "Adivinhe as 10 maiores contratações de um clube ou seleção.",
+        "format": "Ranking de 10 contratações recordes em euros (€)",
+        "article": (
+            "Top Transferências é o desafio diário de mercado da bola do Playmaker. Cada rodada "
+            "destaca um grande clube ou seleção e desafia você a nomear as 10 contratações mais "
+            "caras da história segundo registros verificados em euros (€) do Transfermarkt, "
+            "excluindo empréstimos temporários."
+        ),
+        "coverage": "Transferências definitivas verificadas no Transfermarkt (atualizado até junho de 2026).",
+    },
+    "transfer_destination": {
+        "name": "Destino da Transferência",
+        "tagline": "Reconstrua a carreira de um craque clube a clube.",
+        "format": "Linha do tempo inversa de transferências pagas",
+        "article": (
+            "Destino da Transferência desafia você a percorrer a carreira de um jogador de trás "
+            "para frente, acertando cada clube anterior a partir do seu destino mais recente com "
+            "pistas de valor em euros (€) e ano da transferência."
+        ),
+        "coverage": "Transferências definitivas pagas verificadas no Transfermarkt (atualizado até junho de 2026).",
+    },
+    "top_scorers": {
+        "name": "Artilheiros",
+        "tagline": "Nomeie os 10 maiores goleadores da liga ou clube.",
+        "format": "Ranking dos 10 maiores artilheiros por temporada ou clube",
+        "article": (
+            "Artilheiros testa sua memória de gols nas cinco grandes ligas europeias, competições "
+            "da UEFA e tabelas históricas de clubes desde 2012/13, com estatísticas oficiais do "
+            "Transfermarkt."
+        ),
+        "coverage": "Registros oficiais de artilharia do Transfermarkt desde 2012/13 (atualizado até junho de 2026).",
+    },
+    "linem_up": {
+        "name": "Escalação",
+        "tagline": "Monte os 11 titulares de uma partida histórica.",
+        "format": "11 titulares no esquema tático oficial",
+        "article": (
+            "Escalação coloca você no comando do quadro tático para lembrar todos os 11 titulares "
+            "de finais e clássicos inesquecíveis da Liga dos Campeões, Copa do Mundo e ligas "
+            "nacionais, sem contar reservas."
+        ),
+        "coverage": "Súmulas e escalações titulares verificadas no Transfermarkt, UEFA e FIFA.",
+    },
+    "passport_fc": {
+        "name": "Passaporte FC",
+        "tagline": "Complete 4 níveis de nacionalidades por um grande clube.",
+        "format": "4 rodadas progressivas (Fácil, Médio, Difícil e O Unicórnio)",
+        "article": (
+            "Passaporte FC desafia você a citar jogadores de 4 nacionalidades progressivamente "
+            "mais raras que defenderam o clube do dia em partidas oficiais profissionais desde "
+            "1990, culminando no nível O Unicórnio."
+        ),
+        "coverage": "Nacionalidade FIFA principal e jogos oficiais desde 1990 no Transfermarkt (junho de 2026).",
+    },
+    "more_or_less": {
+        "name": "Mais ou Menos",
+        "tagline": "Compare valores, gols e marcas entre dois jogadores.",
+        "format": "10 rodadas diárias de comparação direta",
+        "article": (
+            "Mais ou Menos coloca frente a frente valores de transferência, gols e estatísticas "
+            "verificadas de carreira para você decidir rapidamente se o próximo craque tem um "
+            "número maior ou menor."
+        ),
+        "coverage": "Estatísticas de carreira e valores padronizados em euros (€) do Transfermarkt (junho de 2026).",
+    },
+}
+
+
 def render_game_article(game_cfg, lang="en", indent="            "):
     is_es = lang == "es"
+    is_pt = lang == "pt"
     supports_var = bool(game_cfg.get("supportsVar", True))
-    if is_es:
+    if is_pt:
+        pt_meta = PT_PILOT_GAME_META.get(game_cfg["id"], {})
+        pt_name = pt_meta.get("name", game_cfg["name"])
+        heading = f"O que é {pt_name}?"
+        body = pt_meta.get("article", game_cfg["articleBody"])
+        cov_label = "Cobertura da Base de Dados:"
+        cov_text = pt_meta.get("coverage", "Dados verificados do Transfermarkt até junho de 2026.")
+        var_label = "Verificação VAR:" if supports_var else "Reportar Erro:"
+        var_text = (
+            "Encontrou alguma divergência? Use o botão Revisar VAR ou reporte em /report-bug.html."
+        )
+    elif is_es:
         heading = f"¿Qué es {game_cfg['name_es']}?"
         body = game_cfg["articleBody_es"]
         cov_label = "Cobertura de la Base de Datos:"
@@ -1949,10 +2075,24 @@ def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
     below </article> inside <!-- GEO:HOWTO_FAQ_START --> on all 22 EN and ES game pages.
     """
     is_es = lang == "es"
+    is_pt = lang == "pt"
     lives_label = format_lives_label(game_cfg, lang=lang)
     max_back_days = int(game_cfg.get("maxBackDays", 7))
 
-    if is_es:
+    if is_pt:
+        pt_meta = PT_PILOT_GAME_META.get(game_cfg["id"], {})
+        pt_name = pt_meta.get("name", game_cfg["name"])
+        heading = f"Dados Rápidos de {pt_name}"
+        fmt_val = pt_meta.get("format", game_cfg.get("rulesFormat", ""))
+        source_val = "Transfermarkt (atualizado até junho de 2026)"
+        rows = [
+            ("Formato", fmt_val),
+            ("Vidas", lives_label),
+            ("Fonte de Dados", source_val),
+            ("Reinicio Diário", "00:00 UTC"),
+            ("Arquivo de 7 Dias", f"Últimos {max_back_days} dias jogáveis"),
+        ]
+    elif is_es:
         heading = f"Datos Clave de {game_cfg['name_es']}"
         fmt_val = (
             game_cfg.get("rulesFormat_es")
@@ -2041,7 +2181,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         steps_src = game_cfg.get("howToSteps", [])
         faqs_src = game_cfg.get("faqs", [])
 
-    faq_heading = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
+    faq_heading = (
+        "PERGUNTAS FREQUENTES"
+        if lang == "pt"
+        else ("PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS")
+    )
 
     step_items = []
     for idx, step in enumerate(steps_src, start=1):
@@ -2092,7 +2236,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         "    </div>",
         "</section>",
     ]
-    strategy_guide = MODE_STRATEGY_GUIDE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    strategy_guide = (
+        None
+        if lang == "pt"
+        else MODE_STRATEGY_GUIDE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    )
     if strategy_guide:
         sections.extend(
             [
@@ -2110,7 +2258,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
                 "</section>",
             ]
         )
-    league_editions = PROMOTED_MODE_LEAGUE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    league_editions = (
+        None
+        if lang == "pt"
+        else PROMOTED_MODE_LEAGUE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    )
     if league_editions:
         mode_name = game_cfg.get("name_es") if is_es else game_cfg.get("name")
         if is_es:
@@ -3059,6 +3211,35 @@ TRUST_FOOTER_PAGES = (
 
 
 def _render_hub_and_guide_footer_lines(lang="en"):
+    if lang == "pt":
+        pt_rows = [
+            [
+                ("/pt/", "Arcade PT-BR"),
+                ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
+                ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
+                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
+                ("/pt/selecoes/portugal/", "Seleção de Portugal"),
+            ],
+            [
+                ("/pt/clubes/flamengo/", "Flamengo"),
+                ("/pt/clubes/palmeiras/", "Palmeiras"),
+                ("/pt/clubes/benfica/", "Benfica"),
+                ("/pt/clubes/porto/", "FC Porto"),
+                ("/pt/clubes/sporting-cp/", "Sporting CP"),
+                ("/guides/transfer-trivia-fact-check/", "Verificação de Dados"),
+            ],
+        ]
+        lines = []
+        for row in pt_rows:
+            lines.append('<div class="fa-footer-links mt-2">')
+            for idx, (href, label) in enumerate(row):
+                if idx > 0:
+                    lines.append('    <span aria-hidden="true">·</span>')
+                lines.append(
+                    f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
+                )
+            lines.append("</div>")
+        return lines
     lang_key = "es" if lang == "es" else "en"
     hub_links = FOOTER_HUB_LINKS[lang_key]
     guide_prefix = "/es/guias/" if lang_key == "es" else "/guides/"
@@ -3174,10 +3355,23 @@ def sync_homepage(games, file_path, lang="en", build_date=None):
 
 def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="            "):
     """Pre-renders static fallback sibling game links inside #fa-game-suggestions for non-JS crawlers."""
-    live_games = [g for g in get_live_games(games) if g.get("id") != current_game_id]
     is_es = lang == "es"
-    section_title = "MÁS RETOS DIARIOS" if is_es else "MORE DAILY CHALLENGES"
-    back_text = "← Volver a Playmaker" if is_es else "← Back to Playmaker"
+    is_pt = lang == "pt"
+    live_games = [
+        g
+        for g in get_live_games(games)
+        if g.get("id") != current_game_id and (not is_pt or g.get("id") in PT_PILOT_GAME_META)
+    ]
+    section_title = (
+        "MAIS DESAFIOS DIÁRIOS"
+        if is_pt
+        else ("MÁS RETOS DIARIOS" if is_es else "MORE DAILY CHALLENGES")
+    )
+    back_text = (
+        "← Voltar ao Playmaker PT-BR"
+        if is_pt
+        else ("← Volver a Playmaker" if is_es else "← Back to Playmaker")
+    )
     home_url = "../"
 
     card_lines = []
@@ -3185,11 +3379,19 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
         gid = g["id"]
         hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         icon = g.get("icon", "sports_soccer")
-        title = g["name_es"] if is_es else g["name"]
+        title = (
+            PT_PILOT_GAME_META[gid]["name"]
+            if is_pt and gid in PT_PILOT_GAME_META
+            else (g["name_es"] if is_es else g["name"])
+        )
         tagline = (
-            (g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", ""))
-            if is_es
-            else (g.get("rulesSummary") or g.get("geoSummary") or g.get("description", ""))
+            PT_PILOT_GAME_META[gid]["tagline"]
+            if is_pt and gid in PT_PILOT_GAME_META
+            else (
+                (g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", ""))
+                if is_es
+                else (g.get("rulesSummary") or g.get("geoSummary") or g.get("description", ""))
+            )
         )
         card_lines.extend(
             [
@@ -3213,25 +3415,43 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     guide_back_lines = [
         f'        <a href="{home_url}" class="{target_link_classes}">{_escape_text(back_text)}</a>'
     ]
-    mode_guide = MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
+    mode_guide = (
+        None
+        if is_pt
+        else MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
+    )
     if mode_guide:
         g_href, g_label = mode_guide
         guide_back_lines.append('        <span aria-hidden="true"> · </span>')
         guide_back_lines.append(
             f'        <a href="{g_href}" class="{target_link_classes}">{_escape_text(g_label)}</a>'
         )
-    alt_href, alt_label = (
-        ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria")
-        if is_es
-        else ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives")
-    )
-    guide_back_lines.append('        <span aria-hidden="true"> · </span>')
-    guide_back_lines.append(
-        f'        <a href="{alt_href}" class="{target_link_classes}">{_escape_text(alt_label)}</a>'
-    )
+    if is_pt:
+        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append(
+            f'        <a href="/pt/ligas/brasileirao/" class="{target_link_classes}">Brasileirão Série A</a>'
+        )
+        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append(
+            f'        <a href="/pt/ligas/copa-libertadores/" class="{target_link_classes}">Copa Libertadores</a>'
+        )
+    else:
+        alt_href, alt_label = (
+            ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria")
+            if is_es
+            else ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives")
+        )
+        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append(
+            f'        <a href="{alt_href}" class="{target_link_classes}">{_escape_text(alt_label)}</a>'
+        )
 
     league_strip_lines = []
-    league_links = PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    league_links = (
+        None
+        if is_pt
+        else PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    )
     if league_links:
         strip_label = "Jugar por Liga:" if is_es else "Play by League:"
         all_leagues_href, all_leagues_label = (
@@ -3277,12 +3497,21 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
 
 def render_game_footer_links(games, current_game_id, lang="en", indent="        "):
     """Renders static sibling-mode and localized hub/guide .fa-footer-links rows for a game page footer."""
-    live_games = [g for g in get_live_games(games) if g.get("id") != current_game_id]
     is_es = lang == "es"
+    is_pt = lang == "pt"
+    live_games = [
+        g
+        for g in get_live_games(games)
+        if g.get("id") != current_game_id and (not is_pt or g.get("id") in PT_PILOT_GAME_META)
+    ]
     lines = ['<div class="fa-footer-links mt-2">']
     for idx, g in enumerate(live_games):
         gid = g["id"]
-        name = g["name_es"] if is_es else g["name"]
+        name = (
+            PT_PILOT_GAME_META[gid]["name"]
+            if is_pt and gid in PT_PILOT_GAME_META
+            else (g["name_es"] if is_es else g["name"])
+        )
         if idx > 0:
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(

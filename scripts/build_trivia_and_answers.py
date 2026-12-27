@@ -2003,22 +2003,22 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     if is_es:
         title = f"Respuestas de Hoy y Ayer ({yest_str}) | Playmaker"
         description = (
-            f"¿Buscas las respuestas de hoy? Por política sin spoilers, aquí publicamos las respuestas "
+            f"¿Buscas respuestas de hoy? Sin spoilers: aquí tienes las soluciones "
             f"de ayer ({yest_str} UTC) para los {mode_count} modos y guías."
         )
         h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
         hero_sub = (
-            f"Soluciones verificadas en Transfermarkt para los {mode_count} retos diarios del {yest_str} (UTC). "
-            f"Los puzzles activos de hoy ({today_str} UTC) están estrictamente excluidos."
+            f"Soluciones Transfermarkt de los {mode_count} retos del {yest_str} (UTC). "
+            f"Los puzzles de hoy ({today_str} UTC) están excluidos."
         )
         spoiler_banner = (
-            f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC). "
-            f"Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
+            f"SIN SPOILERS: Solo soluciones de ayer ({yest_str} UTC). "
+            f"Ninguna respuesta ni pista de hoy ({today_str} UTC) aparece aquí."
         )
         today_policy_h2 = "¿BUSCAS LAS RESPUESTAS DE HOY?"
         today_policy_body = (
-            f"Las respuestas de hoy ({today_str} UTC) permanecen ocultas hasta las 00:00 UTC del día "
-            f"siguiente. ¿Atascado hoy? Consulta nuestras guías sin spoilers o los desplegables de ayer."
+            f"Las respuestas de hoy ({today_str} UTC) se ocultan hasta las 00:00 UTC. "
+            f"Consulta nuestras guías sin spoilers o los desplegables de ayer."
         )
         guides_href = "/es/guias/"
         guides_cta_lbl = "Guías de Estrategia"
@@ -2038,23 +2038,23 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "¿Dónde están las respuestas de hoy?",
-                "Nunca se muestran mientras los retos siguen activos; se desbloquean a las 00:00 UTC del día siguiente.",
+                "Se ocultan mientras siguen activos y se desbloquean a las 00:00 UTC del día siguiente.",
             ),
             (
                 "¿Puedo jugar puzzles pasados antes de ver la respuesta?",
-                "Sí. Los últimos 7 días incluyen tablero jugable gratis y el archivo guarda 90 días de soluciones.",
+                "Sí. Los últimos 7 días tienen tablero jugable gratis y el archivo guarda 90 días.",
             ),
             (
                 "¿Qué fuentes verifican las respuestas?",
-                f"Transfermarkt (junio de 2026) y actas UEFA/FIFA para {linem_name}; modos con VAR incluyen Revisar VAR y modos de respuesta fija incluyen Reportar Problema.",
+                f"Transfermarkt (junio de 2026) y actas UEFA/FIFA ({linem_name}); Revisar VAR en modos VAR y Reportar Problema en modos de respuesta fija.",
             ),
             (
                 "¿Cuándo se actualizan las respuestas de ayer?",
-                "Cada día a las 00:00 UTC al pasar el reto anterior al archivo.",
+                "Cada día a las 00:00 UTC al archivar la jornada anterior.",
             ),
             (
                 "¿Dónde practicar más trivia sin spoilers?",
-                "En /es/trivia/ hay más de 60 preguntas verificadas sin spoilers de hoy.",
+                "En /es/trivia/ hay 60+ preguntas verificadas sin spoilers de hoy.",
             ),
         ]
     else:
