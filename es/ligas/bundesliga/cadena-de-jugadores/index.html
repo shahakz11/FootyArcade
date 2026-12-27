@@ -54,9 +54,9 @@
 
 <link rel="stylesheet" href="../../../../games/tailwind.min.css?v=117"/>
 <link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=117"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-RSCXV7AN.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-SI52VMHM.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-YIEDGNKR.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-AXX2RJEP.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-NDQX4SDJ.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-WDSNXKLP.js"/>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=117"/>
@@ -65,7 +65,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=117"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=117",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e782adbd7be9",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=117",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3b7b4f8f0cd9",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -573,18 +573,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Bayern Munich → Borussia Dortmund → Alemania → Roma</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Granit Xhaka</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Suiza · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Borussia Mönchengladbach → Suiza → Mönchengladbach → Arsenal</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Breel Embolo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Suiza · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Borussia Mönchengladbach → Mönchengladbach → Suiza → Rennes</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mario Gómez</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Alemania · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -633,6 +621,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Tottenham → Leicester City → Inglaterra → Bayern Munich</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Granit Xhaka</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suiza · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Borussia Mönchengladbach → Suiza → Arsenal</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jude Bellingham</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -661,6 +655,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Portugal · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Sporting CP → Moreirense → Portugal → Bayern Munich</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ibrahima Konaté</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Liverpool → Francia → Sochaux → RB Leipzig</td>
                             </tr>
                             </tbody>
                         </table>

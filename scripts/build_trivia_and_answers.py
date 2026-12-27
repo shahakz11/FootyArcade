@@ -2288,7 +2288,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    head_html = re.sub(r">\n+<", "><", re.sub(r"\n[ \t]+", "\n", head_html))
     header_html = re.sub(
         r">\n+<",
         "><",
@@ -2327,7 +2327,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </div>
 </section>
 <section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
+<h2 class="fa-h2 text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
 </section>
 <section id="yesterday-answers" class="space-y-5">
@@ -2359,19 +2359,16 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>""",
     )
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
-{header_html}
-{main_html}
-<section id="faq" class="space-y-4">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-<div class="space-y-3">
-{faq_html}
-</div>
-</section>
-</main>
-{footer_html}
-"""
+    faq_section_html = (
+        f'<section id="faq" class="space-y-4">'
+        f'<h2 class="fa-h2 border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>'
+        f'<div class="space-y-3">{faq_html}</div></section></main>'
+    )
+    return (
+        f"{head_html}"
+        f'<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">'
+        f"{header_html}{main_html}{faq_section_html}{footer_html}\n"
+    )
 
 
 def render_dated_answers_archive_page(

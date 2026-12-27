@@ -4720,15 +4720,16 @@ class PuzzleVerifier:
 
     def _get_club_catalog_indexes(self):
         """Return up-to-date club catalog indexes, rebuilding lazily if self.all_clubs was replaced."""
+        all_clubs = getattr(self, "all_clubs", None) or []
         if (
             getattr(self, "_club_indexes_bundle", None) is None
-            or getattr(self, "_club_indexes_list_ref", None) is not self.all_clubs
-            or getattr(self, "_club_indexes_all_clubs_len", None) != len(self.all_clubs)
+            or getattr(self, "_club_indexes_list_ref", None) is not all_clubs
+            or getattr(self, "_club_indexes_all_clubs_len", None) != len(all_clubs)
         ):
-            bundle = _build_verifier_club_index_bundle(self.all_clubs)
+            bundle = _build_verifier_club_index_bundle(all_clubs)
             self._club_indexes_bundle = bundle
-            self._club_indexes_list_ref = self.all_clubs
-            self._club_indexes_all_clubs_len = len(self.all_clubs)
+            self._club_indexes_list_ref = all_clubs
+            self._club_indexes_all_clubs_len = len(all_clubs)
             self.primary_clubs_by_name = bundle["primary_clubs_by_name"]
             self.primary_clubs_by_canon = bundle["primary_clubs_by_canon"]
             self.primary_clubs_by_norm = bundle["primary_clubs_by_norm"]
