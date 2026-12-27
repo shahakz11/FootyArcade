@@ -125,26 +125,24 @@ function FootyModal(cfg) {
   this.show = (o) => {
     const q = ++seq;
     if (impl) return impl.show(o);
-    let showOpts = o;
     if (runtimeState.forceGameEndBeacon && o && !o.isRestore && !preTracked) {
       preTracked = true;
-      const outcome = o.outcome || (o.won ? 'win' : o.isPartial ? 'partial' : 'loss');
       trackEvent('game_end', {
         won: o.won,
-        outcome,
+        outcome: o.outcome || (o.won ? 'win' : o.isPartial ? 'partial' : 'loss'),
         outcome_reason: o.outcomeReason || undefined,
         score: o.score,
         maxScore: o.maxScore,
         lives: o.lives,
         streak: o.streak,
-        solve_time_sec: o.solveTimeSec ?? this._solveTimer?.getFinalSec?.() ?? undefined,
+        solve_time_sec: o.solveTimeSec ?? this._solveTimer?.getFinalSec?.(),
         extraDetails: o.title,
         useBeacon: true,
       });
-      showOpts = { ...o, _alreadyTrackedGameEnd: true };
+      o = { ...o, _alreadyTrackedGameEnd: true };
     }
     return loadModal().then(
-      (m) => (q === seq ? (impl ??= new m.FootyModal(c, this)).show(showOpts) : void 0),
+      (m) => (q === seq ? (impl ??= new m.FootyModal(c, this)).show(o) : void 0),
       (e) => (console.error?.(e), hideEl())
     );
   };

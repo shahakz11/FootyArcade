@@ -5646,75 +5646,50 @@
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => (clearTimeout(timer), (timer = null));
+    const hasVarModal = () => Boolean(getDoc()?.querySelector?.('.fa-var-modal-backdrop'));
     const hasOpenVarUi = () =>
-      ['.fa-var-modal-backdrop', '.fa-feedback-backdrop[data-var-defer="true"]'].some((s) =>
-        getDoc()?.querySelector?.(s)
-      );
-    const onUnload = () => {
-      flushPendingLoss({ useBeacon: true });
+      hasVarModal() ||
+      Boolean(getDoc()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+    const onUnload = () => flushPendingLoss();
+    const setPending = (active) => {
+      pendingLossActive = runtimeState.hasPendingVarLoss = active;
+      if (unloadBound === active) return;
+      const w = getWin();
+      const m = active ? 'addEventListener' : 'removeEventListener';
+      if (!w?.[m]) return;
+      unloadBound = active;
+      w[m]('pagehide', onUnload);
+      w[m]('beforeunload', onUnload);
     };
-    const bindUnloadListeners = () => {
-      if (unloadBound) return;
-      const win = getWin();
-      if (!win?.addEventListener) return;
-      unloadBound = true;
-      win.addEventListener('pagehide', onUnload);
-      win.addEventListener('beforeunload', onUnload);
-    };
-    const unbindUnloadListeners = () => {
-      if (!unloadBound) return;
-      unloadBound = false;
-      const win = getWin();
-      win?.removeEventListener?.('pagehide', onUnload);
-      win?.removeEventListener?.('beforeunload', onUnload);
-    };
-    const setPendingActive = (active) => {
-      pendingLossActive = active;
-      runtimeState.hasPendingVarLoss = active;
-      if (active) bindUnloadListeners();
-      else unbindUnloadListeners();
-    };
+    const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
     const clearPendingLoss = () => {
-      clearTimer();
-      pendingOv = null;
-      setPendingActive(false);
+      resetPending();
       getLc()?.cancelPendingDead?.();
       cfg.onPendingLossClear?.();
     };
     const flushPendingLoss = (ov = {}) => {
-      const merged = { ...(pendingOv || null), ...(ov || null) };
+      const merged = { ...pendingOv, ...ov };
       const lc = getLc(merged.livesCtrl);
-      const isPending = pendingLossActive || timer !== null || Boolean(lc?.hasPendingDead?.());
-      if (!isPending || isOver(merged.isGameOver)) {
-        clearTimer();
-        pendingOv = null;
-        setPendingActive(false);
-        return false;
-      }
-      if (lc?.isDead?.() === false) {
-        clearPendingLoss();
-        return false;
-      }
-      clearTimer();
-      pendingOv = null;
-      setPendingActive(false);
+      if (
+        !(pendingLossActive || timer !== null || lc?.hasPendingDead?.()) ||
+        isOver(merged.isGameOver)
+      )
+        return (resetPending(), false);
+      if (lc?.isDead?.() === false) return (clearPendingLoss(), false);
+      resetPending();
       const useBeacon = merged.useBeacon !== false;
-      const beforeCount = runtimeState.gameEndTrackedCount || 0;
+      const before = runtimeState.gameEndTrackedCount;
       const prevBeacon = runtimeState.forceGameEndBeacon;
       if (useBeacon) runtimeState.forceGameEndBeacon = true;
       try {
-        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
-          lc.confirmDead();
-        } else {
-          getEnd(merged.onEndGame)?.();
-        }
-        if ((runtimeState.gameEndTrackedCount || 0) === beforeCount) {
-          const extra = isFn(cfg.getGameEndPayload) ? cfg.getGameEndPayload() : null;
+        if (lc?.hasPendingDead?.() && isFn(lc.confirmDead)) lc.confirmDead();
+        else getEnd(merged.onEndGame)?.();
+        if (runtimeState.gameEndTrackedCount === before) {
           trackEvent('game_end', {
             won: false,
             outcome: 'loss',
             lives: lc?.get?.() ?? 0,
-            ...(extra && typeof extra === 'object' ? extra : null),
+            ...(isFn(cfg.getGameEndPayload) ? cfg.getGameEndPayload() : null),
             useBeacon,
           });
         }
@@ -5727,27 +5702,25 @@
     const schedulePendingLoss = (ms = defMs, ov = {}) => {
       clearTimer();
       pendingOv = ov;
-      setPendingActive(true);
+      setPending(true);
       timer = setTimeout(
         () => {
           timer = null;
-          if (isOver(ov.isGameOver)) {
-            pendingOv = null;
-            setPendingActive(false);
-            return;
-          }
-          const lc = getLc(ov.livesCtrl);
-          if (lc?.isDead?.() === false) {
-            clearPendingLoss();
-            return;
-          }
-          if (hasOpenVarUi()) {
+          if (!isOver(ov.isGameOver) && getLc(ov.livesCtrl)?.isDead?.() !== false && hasOpenVarUi())
             return schedulePendingLoss(1000, ov);
-          }
           flushPendingLoss({ ...ov, useBeacon: false });
         },
         toMs(ms, defMs)
       );
+    };
+    const runWithAutoDeadSuppressed = (fn) => {
+      const prev = suppress;
+      suppress = true;
+      try {
+        return isFn(fn) ? fn() : undefined;
+      } finally {
+        suppress = prev;
+      }
     };
     const handleLifeLoss = (opts = {}) => {
       const { livesCtrl, guessName, onEndGame, delayMs = defMs, amount = 1 } = opts;
@@ -5757,12 +5730,9 @@
       if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
       const isFinalLife = lc.get ? lc.get() <= amount : false;
       const varAvailable = isFinalLife && canOfferVar(guessName, opts);
-      suppress = varAvailable;
-      try {
-        lc.lose(amount, { deferDead: varAvailable });
-      } finally {
-        suppress = false;
-      }
+      const lose = () => lc.lose(amount, { deferDead: varAvailable });
+      if (varAvailable) runWithAutoDeadSuppressed(lose);
+      else lose();
       const isDead = !!lc.isDead?.();
       if (isDead && varAvailable) {
         cfg.onPendingLossStart?.();
@@ -5784,26 +5754,10 @@
     };
     const handleRejection = (delayMs) => {
       if (isOver() || !getLc()?.isDead?.()) return false;
-      if (typeof delayMs === 'number' && delayMs > 0) {
-        schedulePendingLoss(delayMs);
-        return false;
-      }
-      if (getDoc()?.querySelector?.('.fa-var-modal-backdrop')) {
-        clearTimer();
-        setPendingActive(true);
-        return false;
-      }
-      setPendingActive(true);
+      if (typeof delayMs === 'number' && delayMs > 0) return (schedulePendingLoss(delayMs), false);
+      if (hasVarModal()) return (clearTimer(), setPending(true), false);
+      setPending(true);
       return flushPendingLoss({ useBeacon: false });
-    };
-    const runWithAutoDeadSuppressed = (fn) => {
-      const prev = suppress;
-      suppress = true;
-      try {
-        return isFn(fn) ? fn() : undefined;
-      } finally {
-        suppress = prev;
-      }
     };
     return {
       canOfferVar,
@@ -6294,15 +6248,16 @@
         return;
       start();
     }
-    const hasPendingLoss = () =>
-      Boolean(
-        opts.hasPendingLoss?.() ||
-        runtimeState.hasPendingVarLoss ||
-        runtimeState.activeLivesController?.hasPendingDead?.()
-      );
     const onHide = () => {
       flush();
-      if (started && !stopped && !hasPendingLoss()) onPauseSave?.();
+      if (
+        started &&
+        !stopped &&
+        !opts.hasPendingLoss?.() &&
+        !runtimeState.hasPendingVarLoss &&
+        !runtimeState.activeLivesController?.hasPendingDead?.()
+      )
+        onPauseSave?.();
     };
     const onState = () => (isPaused() ? onHide() : sync());
     const toggle = (on) => {
@@ -7150,22 +7105,20 @@
           state.elapsedSec ??
             (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
         );
-        const shouldDeletePending =
-          Object.hasOwn(state, 'pendingLoss') &&
-          (state.pendingLoss === false ||
-            (state.pendingLoss !== true && typeof state.lives === 'number' && state.lives > 0));
-        const shouldPreservePending =
-          state.pendingLoss !== true &&
-          state.pendingLoss !== false &&
-          typeof state.lives === 'number' &&
-          state.lives <= 0 &&
-          Boolean(this.getInProgress(puzzleNum, am)?.pendingLoss);
-        if (es !== null || shouldDeletePending || shouldPreservePending) {
-          const next = { ...state };
-          if (es !== null) next.elapsedSec = es;
-          if (shouldDeletePending) delete next.pendingLoss;
-          else if (shouldPreservePending) next.pendingLoss = true;
-          payloadState = next;
+        const p = state.pendingLoss;
+        const lv = state.lives;
+        const delP = p === false || (p !== undefined && p !== true && lv > 0);
+        const keepP =
+          p !== true &&
+          p !== false &&
+          typeof lv === 'number' &&
+          lv <= 0 &&
+          this.getInProgress(puzzleNum, am)?.pendingLoss;
+        if (es !== null || delP || keepP) {
+          payloadState = { ...state };
+          if (es !== null) payloadState.elapsedSec = es;
+          if (delP) delete payloadState.pendingLoss;
+          else if (keepP) payloadState.pendingLoss = true;
         }
       }
       if (am || isPersistentPack) {
@@ -7194,18 +7147,10 @@
     this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
-      const base = isPlainObj(state)
-        ? state
-        : isPlainObj(this.getInProgress(puzzleNum, am))
-          ? this.getInProgress(puzzleNum, am)
-          : {};
+      const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
       this.saveInProgress(
         puzzleNum,
-        {
-          ...base,
-          lives: typeof base.lives === 'number' ? Math.min(0, base.lives) : 0,
-          pendingLoss: true,
-        },
+        { ...base, lives: base.lives < 0 ? base.lives : 0, pendingLoss: true },
         am
       );
       return true;
@@ -7214,10 +7159,9 @@
     /** Clear any provisional pendingLoss flag from the in-progress state (e.g. after VAR overturn) */
     this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
-      const existing = this.getInProgress(puzzleNum, am);
-      if (!isPlainObj(existing) || !existing.pendingLoss) return false;
-      const next = { ...existing, pendingLoss: false };
-      this.saveInProgress(puzzleNum, next, am);
+      const cur = this.getInProgress(puzzleNum, am);
+      if (!isPlainObj(cur) || !cur.pendingLoss) return false;
+      this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am);
       return true;
     };
 
@@ -9368,9 +9312,7 @@
       payload.is_replay = true;
     }
 
-    if (eventName === 'game_end') {
-      runtimeState.gameEndTrackedCount = (runtimeState.gameEndTrackedCount || 0) + 1;
-    }
+    if (eventName === 'game_end') runtimeState.gameEndTrackedCount++;
     const useBeacon = !!(
       NAVIGATION_EVENTS.has(eventName) ||
       params.useBeacon ||

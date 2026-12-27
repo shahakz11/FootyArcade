@@ -277,46 +277,32 @@
       }
     };
 
-    function save(extraFields) {
+    function writeProgress(pending) {
       if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
       const store = getStorage();
-      if (!store || !isFn(cfg.buildState)) return false;
-
-      return runGuarded(() => {
-        const state = cfg.buildState();
-        if (state == null) return false;
-        const payload =
-          extraFields && typeof extraFields === 'object' ? { ...state, ...extraFields } : state;
-        store.saveInProgress(resolve(cfg.puzzleNum), payload, getBit());
-        return true;
-      });
-    }
-
-    function savePendingLoss() {
-      if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
-      const store = getStorage();
-      if (!store) return false;
-
+      if (!store || (!pending && !isFn(cfg.buildState))) return false;
       return runGuarded(() => {
         const state = isFn(cfg.buildState) ? cfg.buildState() : {};
         if (state == null) return false;
-        if (isFn(store.markPendingLoss)) {
-          return store.markPendingLoss(resolve(cfg.puzzleNum), state, getBit());
-        }
+        const pNum = resolve(cfg.puzzleNum);
+        const bit = getBit();
+        if (pending && isFn(store.markPendingLoss)) return store.markPendingLoss(pNum, state, bit);
         store.saveInProgress(
-          resolve(cfg.puzzleNum),
-          { ...state, lives: 0, pendingLoss: true },
-          getBit()
+          pNum,
+          pending ? { ...state, lives: 0, pendingLoss: true } : state,
+          bit
         );
         return true;
       });
     }
-
-    function clearPendingLoss() {
+    const save = () => writeProgress(false);
+    const savePendingLoss = () => writeProgress(true);
+    const clearPendingLoss = () => {
       const store = getStorage();
-      if (!store || !isFn(store.clearPendingLoss)) return false;
-      return runGuarded(() => store.clearPendingLoss(resolve(cfg.puzzleNum), getBit()));
-    }
+      return store && isFn(store.clearPendingLoss)
+        ? runGuarded(() => store.clearPendingLoss(resolve(cfg.puzzleNum), getBit()))
+        : false;
+    };
 
     function restore() {
       const store = getStorage();
@@ -326,20 +312,13 @@
         const saved = store.getInProgress(resolve(cfg.puzzleNum), getBit());
         if (!saved || (cfg.validateInProgress && !cfg.validateInProgress(saved))) return false;
         if (saved.elapsedSec > 0) store._solveTimer?.restore?.(saved.elapsedSec);
-        const isPendingLoss = Boolean(saved.pendingLoss);
-        const runRestore = () =>
-          cfg.onRestoreInProgress(saved, { isRestore: true, pendingLoss: isPendingLoss });
-        if (isPendingLoss && isFn(cfg.onPendingLoss)) {
-          const vl = resolve(cfg.varLifecycle);
-          if (vl && isFn(vl.runWithAutoDeadSuppressed)) {
-            vl.runWithAutoDeadSuppressed(runRestore);
-          } else {
-            runRestore();
-          }
-          if (!isOver()) cfg.onPendingLoss(saved);
-          return true;
-        }
-        runRestore();
+        const pendingLoss = Boolean(saved.pendingLoss);
+        const runRestore = () => cfg.onRestoreInProgress(saved, { isRestore: true, pendingLoss });
+        const handlePending = pendingLoss && isFn(cfg.onPendingLoss);
+        const vl = handlePending && resolve(cfg.varLifecycle);
+        if (vl?.runWithAutoDeadSuppressed) vl.runWithAutoDeadSuppressed(runRestore);
+        else runRestore();
+        if (handlePending && !isOver()) cfg.onPendingLoss(saved);
         return true;
       });
     }

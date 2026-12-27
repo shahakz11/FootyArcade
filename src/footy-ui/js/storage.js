@@ -376,22 +376,20 @@ export function FootyStorage(gameId, opts) {
       const es = normSec(
         state.elapsedSec ?? (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
       );
-      const shouldDeletePending =
-        Object.hasOwn(state, 'pendingLoss') &&
-        (state.pendingLoss === false ||
-          (state.pendingLoss !== true && typeof state.lives === 'number' && state.lives > 0));
-      const shouldPreservePending =
-        state.pendingLoss !== true &&
-        state.pendingLoss !== false &&
-        typeof state.lives === 'number' &&
-        state.lives <= 0 &&
-        Boolean(this.getInProgress(puzzleNum, am)?.pendingLoss);
-      if (es !== null || shouldDeletePending || shouldPreservePending) {
-        const next = { ...state };
-        if (es !== null) next.elapsedSec = es;
-        if (shouldDeletePending) delete next.pendingLoss;
-        else if (shouldPreservePending) next.pendingLoss = true;
-        payloadState = next;
+      const p = state.pendingLoss;
+      const lv = state.lives;
+      const delP = p === false || (p !== undefined && p !== true && lv > 0);
+      const keepP =
+        p !== true &&
+        p !== false &&
+        typeof lv === 'number' &&
+        lv <= 0 &&
+        this.getInProgress(puzzleNum, am)?.pendingLoss;
+      if (es !== null || delP || keepP) {
+        payloadState = { ...state };
+        if (es !== null) payloadState.elapsedSec = es;
+        if (delP) delete payloadState.pendingLoss;
+        else if (keepP) payloadState.pendingLoss = true;
       }
     }
     if (am || isPersistentPack) {
@@ -420,18 +418,10 @@ export function FootyStorage(gameId, opts) {
   this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
     const am = resolveArchiveMode(puzzleNum, isBackInTime);
     if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
-    const base = isPlainObj(state)
-      ? state
-      : isPlainObj(this.getInProgress(puzzleNum, am))
-        ? this.getInProgress(puzzleNum, am)
-        : {};
+    const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
     this.saveInProgress(
       puzzleNum,
-      {
-        ...base,
-        lives: typeof base.lives === 'number' ? Math.min(0, base.lives) : 0,
-        pendingLoss: true,
-      },
+      { ...base, lives: base.lives < 0 ? base.lives : 0, pendingLoss: true },
       am
     );
     return true;
@@ -440,10 +430,9 @@ export function FootyStorage(gameId, opts) {
   /** Clear any provisional pendingLoss flag from the in-progress state (e.g. after VAR overturn) */
   this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
     const am = resolveArchiveMode(puzzleNum, isBackInTime);
-    const existing = this.getInProgress(puzzleNum, am);
-    if (!isPlainObj(existing) || !existing.pendingLoss) return false;
-    const next = { ...existing, pendingLoss: false };
-    this.saveInProgress(puzzleNum, next, am);
+    const cur = this.getInProgress(puzzleNum, am);
+    if (!isPlainObj(cur) || !cur.pendingLoss) return false;
+    this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am);
     return true;
   };
 

@@ -847,9 +847,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     payload.is_replay = true;
   }
 
-  if (eventName === 'game_end') {
-    runtimeState.gameEndTrackedCount = (runtimeState.gameEndTrackedCount || 0) + 1;
-  }
+  if (eventName === 'game_end') runtimeState.gameEndTrackedCount++;
   const useBeacon = !!(
     NAVIGATION_EVENTS.has(eventName) ||
     params.useBeacon ||
