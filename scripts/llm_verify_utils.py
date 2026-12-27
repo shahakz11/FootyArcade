@@ -52,17 +52,37 @@ DEFAULT_GEMINI_MODELS = (
     "gemini-helium",
     "gemini-4-hydrogen",
     "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
 )
+GEMINI_AUDIT_MODELS_ENV_VAR = "GEMINI_AUDIT_MODELS"
 GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
+_MAX_HTTP_ERROR_DETAIL_LEN = 800
 _GEMINI_THINKING_LEVEL_RE = re.compile(
     r"^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))",
     re.IGNORECASE,
 )
 _DAILY_QUOTA_ERROR_RE = re.compile(
-    r"(?:per[\s_-]*day|\bdaily\b|\brpd\b|requests_per_day|day_per_project|day_per_model|quota[^\n]*\blimit:\s*0\b)",
+    r"(?:per[\s_-]*day|\bdaily\b|\brpd\b|requests_per_day|day_per_project|day_per_model|quota[\s\S]*?\blimit\s*:\s*0(?![\d.])|\blimit\s*:\s*0(?![\d.]))",
     re.IGNORECASE,
 )
+
+
+def get_gemini_models(env_var=GEMINI_AUDIT_MODELS_ENV_VAR, default_models=None):
+    """Returns ordered Gemini model IDs from env_var (comma-separated) or default_models."""
+    fallback = tuple(default_models) if default_models is not None else DEFAULT_GEMINI_MODELS
+    raw = os.environ.get(env_var, "") if env_var else ""
+    if not raw or not isinstance(raw, str):
+        return fallback
+    parsed = []
+    seen = set()
+    for token in raw.split(","):
+        model_name = token.strip()
+        if model_name and model_name not in seen:
+            seen.add(model_name)
+            parsed.append(model_name)
+    return tuple(parsed) if parsed else fallback
 
 
 def supports_gemini_thinking_level(model_name):
@@ -172,8 +192,42 @@ def _read_http_error_body(http_error):
     return str(raw)
 
 
+def _extract_quota_violations(payload):
+    """Extracts QuotaFailure violation dicts from a parsed Google API error JSON payload."""
+    if not isinstance(payload, dict):
+        return []
+    err = payload.get("error")
+    if not isinstance(err, dict):
+        return []
+    details = err.get("details")
+    if not isinstance(details, list):
+        return []
+    violations = []
+    for entry in details:
+        if not isinstance(entry, dict):
+            continue
+        entry_violations = entry.get("violations")
+        if not isinstance(entry_violations, list):
+            continue
+        for violation in entry_violations:
+            if isinstance(violation, dict):
+                violations.append(violation)
+    return violations
+
+
+def _is_zero_quota_value(value):
+    """Returns True when a structured QuotaFailure quotaValue represents zero."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return value == 0
+    if isinstance(value, str):
+        return value.strip() == "0"
+    return False
+
+
 def _extract_http_error_detail(http_error, body_text=""):
-    """Extracts a concise diagnostic message from an HTTPError and its optional body."""
+    """Extracts a diagnostic message from an HTTPError and its optional body, preserving quota metrics."""
     if body_text:
         try:
             payload = json.loads(body_text)
@@ -186,12 +240,31 @@ def _extract_http_error_detail(http_error, body_text=""):
                     if status:
                         parts.append(str(status))
                     if message:
-                        parts.append(" ".join(str(message).split())[:200])
-                    if parts:
-                        return ": ".join(parts)
+                        parts.append(" ".join(str(message).split())[:_MAX_HTTP_ERROR_DETAIL_LEN])
+
+                    violation_summaries = []
+                    seen_violations = set()
+                    for violation in _extract_quota_violations(payload):
+                        fields = []
+                        for field_name in ("quotaMetric", "quotaId", "quotaValue"):
+                            val = violation.get(field_name)
+                            if val is not None and str(val).strip() != "":
+                                fields.append(f"{field_name}={val}")
+                        if fields:
+                            summary = ", ".join(fields)
+                            if summary not in seen_violations:
+                                seen_violations.add(summary)
+                                violation_summaries.append(summary)
+
+                    base = ": ".join(parts)
+                    if violation_summaries:
+                        quota_text = f"quotaViolations=[{'; '.join(violation_summaries)}]"
+                        return f"{base} | {quota_text}" if base else quota_text
+                    if base:
+                        return base
         except Exception:
             pass
-        snippet = " ".join(body_text.split())[:200]
+        snippet = " ".join(body_text.split())[:_MAX_HTTP_ERROR_DETAIL_LEN]
         if snippet:
             return snippet
     reason = getattr(http_error, "reason", None)
@@ -201,9 +274,27 @@ def _extract_http_error_detail(http_error, body_text=""):
 
 
 def is_daily_quota_exhausted(http_error, body_text=""):
-    """Returns True when an HTTP 429 response indicates daily (RPD) quota exhaustion."""
+    """Returns True when an HTTP 429 response indicates daily (RPD) or zero-limit quota exhaustion."""
     if getattr(http_error, "code", None) != 429:
         return False
+    if body_text:
+        try:
+            payload = json.loads(body_text)
+            if isinstance(payload, dict):
+                for violation in _extract_quota_violations(payload):
+                    if _is_zero_quota_value(violation.get("quotaValue")):
+                        return True
+                    for field_name in ("quotaId", "quotaMetric"):
+                        field_val = violation.get(field_name)
+                        if isinstance(field_val, str) and _DAILY_QUOTA_ERROR_RE.search(field_val):
+                            return True
+                err = payload.get("error")
+                if isinstance(err, dict):
+                    msg = err.get("message")
+                    if isinstance(msg, str) and _DAILY_QUOTA_ERROR_RE.search(msg):
+                        return True
+        except Exception:
+            pass
     combined = f"{body_text or ''} {getattr(http_error, 'reason', '') or ''}"
     return bool(_DAILY_QUOTA_ERROR_RE.search(combined))
 
@@ -288,7 +379,7 @@ def call_gemini(
         return {"status": missing_key_status, "reason": missing_key_reason}
 
     if models is None:
-        model_steps = [(m, use_search) for m in DEFAULT_GEMINI_MODELS]
+        model_steps = [(m, use_search) for m in get_gemini_models()]
     else:
         model_steps = [
             (entry[0], bool(entry[1]))
@@ -331,6 +422,10 @@ def call_gemini(
         req_data = json.dumps(body).encode("utf-8")
 
         for attempt in range(attempts_per_model):
+            if health_tracker is not None and health_tracker.is_unhealthy("gemini", model):
+                if model not in skipped_unhealthy_models:
+                    skipped_unhealthy_models.append(model)
+                break
             req = urllib.request.Request(
                 url,
                 data=req_data,
@@ -339,6 +434,10 @@ def call_gemini(
             try:
                 if rate_limiter is not None:
                     rate_limiter.acquire("gemini")
+                if health_tracker is not None and health_tracker.is_unhealthy("gemini", model):
+                    if model not in skipped_unhealthy_models:
+                        skipped_unhealthy_models.append(model)
+                    break
                 with sem_ctx:
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         if resp.status != 200:

@@ -595,4 +595,75 @@ function runMoreOrLessEnv({
   );
 }
 
+// ---------------------------------------------------------------------------
+// 4. Pass & Play defers shot clock start until 950ms reveal lock ends and cancels on rematch/exit
+// ---------------------------------------------------------------------------
+{
+  const envPnp = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+  const guessCalls = [];
+  let startTurnTimerCalls = 0;
+  let pnpActive = true;
+
+  envPnp.sandbox.FootyPassAndPlay = {
+    isActive: () => pnpActive,
+    getActivePlayer: () => ({ index: 0, name: 'Player 1', accent: '#059669' }),
+    onGuessResult: (payload) => {
+      guessCalls.push(payload);
+      return { ended: false, owner: { index: 0, name: 'Player 1', accent: '#059669' } };
+    },
+    startTurnTimer: () => {
+      startTurnTimerCalls += 1;
+    },
+    onMatchEnd: () => {},
+  };
+
+  // Trigger a guess during Pass & Play
+  envPnp.flushTimers();
+  envPnp.byId['btn-more'].click();
+  assert.strictEqual(guessCalls.length, 1, 'Pass & Play guess must call onGuessResult');
+  assert.strictEqual(
+    guessCalls[0].deferTurnTimer,
+    true,
+    'more_or_less.js must pass deferTurnTimer: true to FootyEngineKit.onGuessResult'
+  );
+  assert.strictEqual(
+    startTurnTimerCalls,
+    0,
+    'startTurnTimer must NOT fire before the 950ms reveal timeout completes'
+  );
+  assert.strictEqual(
+    envPnp.byId['btn-more'].disabled,
+    true,
+    'buttons must remain disabled during the reveal delay'
+  );
+
+  // Flush reveal timeout -> buttons unlock and startTurnTimer fires
+  envPnp.flushTimers();
+  assert.strictEqual(
+    envPnp.byId['btn-more'].disabled,
+    false,
+    'buttons must re-enable once reveal timeout finishes'
+  );
+  assert.strictEqual(
+    startTurnTimerCalls,
+    1,
+    'startTurnTimer must fire immediately after reveal timeout unlocks buttons'
+  );
+
+  // Trigger another guess, then simulate exiting Pass & Play before the reveal timeout fires
+  envPnp.byId['btn-more'].click();
+  assert.strictEqual(startTurnTimerCalls, 1);
+  pnpActive = false;
+  envPnp.flushTimers();
+  assert.strictEqual(
+    startTurnTimerCalls,
+    1,
+    'startTurnTimer must NOT fire if Pass & Play is no longer active when reveal callback runs'
+  );
+
+  console.log(
+    '✓ 4. Pass & Play defers shot clock until reveal finishes and suppresses startTurnTimer after exit'
+  );
+}
+
 console.log('ALL MORE OR LESS RUNTIME TESTS PASSED!');
