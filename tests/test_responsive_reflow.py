@@ -46,7 +46,8 @@ class TestResponsiveReflow(unittest.TestCase):
         css = read_file("games/footy-ui.css")
         deferred_css = read_file("games/footy-ui-deferred.css")
         lobby_deferred_css = read_file("games/footy-lobby-deferred.css")
-        all_css = f"{css}\n{deferred_css}\n{lobby_deferred_css}"
+        gameplay_deferred_css = read_file("games/footy-gameplay-deferred.css")
+        all_css = f"{css}\n{deferred_css}\n{lobby_deferred_css}\n{gameplay_deferred_css}"
 
         # Requirement 1: #fa-lives-bar wraps cleanly (WCAG Technique C31)
         lives_match = re.search(r"#fa-lives-bar\s*\{([^}]+)\}", css)
