@@ -569,8 +569,57 @@ async function runTests() {
     assert.strictEqual(gaClose[1][2].reason, 'close_btn');
     assert.strictEqual(gaClose[1][2].duration_ms, 1200);
 
+    // Re-open with an in-flight render, then dismiss the parent modal via modal.hide()
+    let resolveInFlight;
+    env.FootyUI.renderScorecardPreview = () =>
+      new Promise((resolve) => {
+        resolveInFlight = resolve;
+      });
+    imageBtn.onclick({ preventDefault: () => {} });
+    const previewSheet = env.byId.get('fa-png-preview-sheet');
+    assert.ok(previewSheet && !previewSheet.classList.contains('hidden'));
+    assert.strictEqual(previewSheet.getAttribute('aria-busy'), 'true');
+
+    env.advanceTime(750);
+    modal.hide();
+    assert.strictEqual(
+      previewSheet.classList.contains('hidden'),
+      true,
+      'modal.hide() must hide open #fa-png-preview-sheet'
+    );
+
+    const closeEvents3 = env.webhookEvents.filter((e) => e.eventName === 'png_preview_close');
+    assert.strictEqual(closeEvents3.length, 3);
+    assert.strictEqual(closeEvents3[2].entry_source, 'result_modal_image_btn');
+    assert.strictEqual(closeEvents3[2].reason, 'modal_close');
+    assert.strictEqual(closeEvents3[2].duration_ms, 750);
+
+    const gaCloseAfterHide = env.gtagCalls.filter(
+      (c) => c[0] === 'event' && c[1] === 'png_preview_close'
+    );
+    assert.strictEqual(gaCloseAfterHide.length, 3);
+    assert.strictEqual(gaCloseAfterHide[2][2].entry_source, 'result_modal_image_btn');
+    assert.strictEqual(gaCloseAfterHide[2][2].reason, 'modal_close');
+    assert.strictEqual(gaCloseAfterHide[2][2].duration_ms, 750);
+
+    // Resolving the cancelled in-flight render must be ignored (no aria-busy reset or error)
+    resolveInFlight({ dataUrl: '' });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(previewSheet.getAttribute('aria-busy'), 'true');
+    assert.strictEqual(
+      env.webhookEvents.filter((e) => e.eventName === 'png_preview_error').length,
+      0
+    );
+
+    // Calling modal.hide() again when sheet is already closed must not emit duplicate events
+    modal.hide();
+    assert.strictEqual(
+      env.webhookEvents.filter((e) => e.eventName === 'png_preview_close').length,
+      3
+    );
+
     console.log(
-      '✓ 1. PNG preview open/close lifecycle records distinct entry_source, reason, and duration_ms'
+      '✓ 1. PNG preview open/close lifecycle records distinct entry_source, reason (including modal_close), and duration_ms'
     );
   }
 

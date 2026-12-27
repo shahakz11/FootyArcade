@@ -7676,29 +7676,22 @@
     locale,
     extra
   ) {
-    const spy = _ui()?.trackEvent;
-    if (spy && spy !== trackEvent) {
-      return spy('daily_scorecard_share', {
-        method,
-        shareChannel,
-        share_surface: shareSurface,
-        shareUrl,
-        daily_completed: snapshot.completed,
-        streak,
-        locale,
-        ...extra,
-      });
-    }
-    return trackEvent('daily_scorecard_share', {
+    const payload = {
       method,
       shareChannel,
       share_surface: shareSurface,
       shareUrl,
       daily_completed: snapshot.completed,
       streak,
+      arcade_streak: streak,
       locale,
       ...extra,
-    });
+    };
+    const spy = _ui()?.trackEvent;
+    if (spy && spy !== trackEvent) {
+      return spy('daily_scorecard_share', payload);
+    }
+    return trackEvent('daily_scorecard_share', payload);
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
@@ -7767,8 +7760,8 @@
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
     const isEs = lang === 'es';
     const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard';
-    const trackShare = (method, ch, url) =>
-      _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang);
+    const trackShare = (method, ch, url, extra) =>
+      _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang, extra);
     const copiedMsg = _scTr(
       'daily_scorecard_copied',
       isEs
@@ -7826,9 +7819,15 @@
         return { method: 'clipboard', copied: true, text: res.text };
       }
       (_ui()?.toast || toast)?.(failedMsg, 'error');
+      trackShare('clipboard_failed', 'clipboard', res.url, {
+        outcome_reason: 'clipboard_write_failed',
+      });
       return { method: 'clipboard', copied: false, text: res.text };
     } catch (_) {
       (_ui()?.toast || toast)?.(failedMsg, 'error');
+      trackShare('clipboard_failed', 'clipboard', clipboardUrl, {
+        outcome_reason: 'clipboard_write_failed',
+      });
       return { method: 'clipboard', copied: false, text: clipboardText };
     }
   }
