@@ -204,6 +204,33 @@
     "updated_at": "2026-12-26T06:33:21Z",
     "utc_date": "2026-12-26"
   },
+  "2026-12-27|career_flight|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "career_flight",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-27T07:03:49Z",
+        "run_id": "52072289008",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "audit_required",
+        "run_id": "52072289008",
+        "status": "failed",
+        "updated_at": "2026-12-27T07:03:49Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-27T07:03:49Z",
+        "run_id": "52072289008",
+        "status": "completed"
+      }
+    },
+    "run_id": "52072289008",
+    "status": "partial",
+    "updated_at": "2026-12-27T07:03:49Z",
+    "utc_date": "2026-12-27"
+  },
   "2026-12-27|linem_up|en": {
     "event_name": "workflow_dispatch",
     "lang": "en",
