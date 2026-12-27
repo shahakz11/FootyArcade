@@ -510,7 +510,7 @@
       "lastmod": "2026-12-27"
     },
     "es/ligas/champions-league/esto-y-aquello/index.html": {
-      "sha256": "742c0eb59507d11d86db2c64ae19b2c69d03d7e9680898c1fd8f094e3ff69467",
+      "sha256": "d3b94720ea068cfeb4b2e415ada26bc279e6ab09b2c260d0cbf3b01bedc63bf2",
       "lastmod": "2026-12-27"
     },
     "es/ligas/champions-league/index.html": {
@@ -734,11 +734,11 @@
       "lastmod": "2026-12-27"
     },
     "es/ligas/mundial/maximos-goleadores/index.html": {
-      "sha256": "28e64ce9a1e237f6508f077c4d02cd4aa0efe87f4f5add2dbd8b2a4cc2c2b223",
+      "sha256": "d89bf8c1e7db31268dc478150f695dd2db44097707c4f43d67a4116690cd2dd4",
       "lastmod": "2026-12-27"
     },
     "es/ligas/mundial/once-inicial/index.html": {
-      "sha256": "72b39c146eef41c818640c86530dc1a58b84db85c6a9ba10bb0d4a2c5d4536ac",
+      "sha256": "ca411d3924989dafb34510dc8b04e58c19025db358b7e795e4957c659a780ae2",
       "lastmod": "2026-12-27"
     },
     "es/ligas/mundial/pasaporte-fc/index.html": {
@@ -770,7 +770,7 @@
       "lastmod": "2026-12-27"
     },
     "es/ligas/premier-league/esto-y-aquello/index.html": {
-      "sha256": "e4129b3f02465f3e8ce66c36b724483f536de81a5aec0c44c50dff863a21b7e4",
+      "sha256": "425f5971ba6f169790405ac4ebba615429b6f25334191d928596bfd96c03222e",
       "lastmod": "2026-12-27"
     },
     "es/ligas/premier-league/index.html": {
@@ -854,8 +854,8 @@
       "lastmod": "2026-12-27"
     },
     "es/marketing.html": {
-      "lastmod": "2026-12-26",
-      "sha256": "17011a77d3cf0941e54d664445acfac2cf54e40fc4ddd027299edd1e3e972ec9"
+      "sha256": "d4cb0d6b8a4fa421e0fe880d4f9f6ebbf88beed8d076d1c91c67b73e061071ee",
+      "lastmod": "2026-12-27"
     },
     "es/premios/balon-de-oro/index.html": {
       "sha256": "fbef31313d261ce58a6f5891cde2981ae3b48ec73f55a2874d19ffdab1eeb798",
@@ -882,7 +882,7 @@
       "lastmod": "2026-12-27"
     },
     "es/selecciones/brasil/index.html": {
-      "sha256": "a958783baff6a5d57c25b780be770b2855eaa555bfd4b4a74ee0b48ed00c3a99",
+      "sha256": "436a045fd1eb3c45e3f8143efe21f82288cc796b9110efdbd0a6a114019b45c8",
       "lastmod": "2026-12-27"
     },
     "es/selecciones/colombia/index.html": {
@@ -894,7 +894,7 @@
       "lastmod": "2026-12-27"
     },
     "es/selecciones/espana/index.html": {
-      "sha256": "f3abbc57305375cdf8919927a21c4315c43f530873b98f3505da585f19bbbe70",
+      "sha256": "04fd8280b5a2ff05db21d5f6323573329a9b5d44862d13f73792ed770a7f7f98",
       "lastmod": "2026-12-27"
     },
     "es/selecciones/estados-unidos/index.html": {
@@ -906,7 +906,7 @@
       "lastmod": "2026-12-27"
     },
     "es/selecciones/index.html": {
-      "sha256": "2df266adaea63b85a78d3bb59441a1b1b18bac89f4dc4d1e1334d03f90eb274e",
+      "sha256": "ebcfbbda945ac64d901f2f2f0bb5dde1c15d2a9ea5dbb7bbea9f3bfca254dc5e",
       "lastmod": "2026-12-27"
     },
     "es/selecciones/inglaterra/index.html": {
@@ -1110,7 +1110,7 @@
       "lastmod": "2026-12-27"
     },
     "leagues/champions-league/this-and-that/index.html": {
-      "sha256": "6da9652172fed7ab92d4f6a040113f23b315eb310f9b2fae3fb9565fe5d3ea66",
+      "sha256": "dbe0a01431b59314c11ed16ef75dd7977b1d8f9d81b2d95d48da14d31679dbdd",
       "lastmod": "2026-12-27"
     },
     "leagues/champions-league/top-scorers/index.html": {
@@ -1322,7 +1322,7 @@
       "lastmod": "2026-12-27"
     },
     "leagues/premier-league/this-and-that/index.html": {
-      "sha256": "1b14c2e299a215343a0e88493489e6d370fb9684c87aa3f5044afa87e74fb7d4",
+      "sha256": "44da0d9c179a06124173d4bab1a11094a21c6f9692efe3ec7c801493ca72a736",
       "lastmod": "2026-12-27"
     },
     "leagues/premier-league/top-scorers/index.html": {
@@ -1398,7 +1398,7 @@
       "lastmod": "2026-12-27"
     },
     "leagues/world-cup/linem-up/index.html": {
-      "sha256": "8a607f342ae0c6329f85d902b0304cea5e97e5d29c596d8b2293a7f3e359997e",
+      "sha256": "83cb61ba8d45346ef9d6b29e3bb1835ef2e8ec82d5da04759b0a5e9371c1947b",
       "lastmod": "2026-12-27"
     },
     "leagues/world-cup/more-or-less/index.html": {
@@ -1426,7 +1426,7 @@
       "lastmod": "2026-12-27"
     },
     "leagues/world-cup/top-scorers/index.html": {
-      "sha256": "e22ba4724a812ed59e73b5c8771ac1f00ed15eea7d87dd2755824c896e6da656",
+      "sha256": "967d096a013f3789cea8e46d54f1f624264579cc6a33a57a8ffd79f3b3493b57",
       "lastmod": "2026-12-27"
     },
     "leagues/world-cup/top-transfers/index.html": {
@@ -1438,8 +1438,8 @@
       "lastmod": "2026-12-27"
     },
     "marketing.html": {
-      "lastmod": "2026-12-26",
-      "sha256": "4b5562cbaf6b4d163894bc92a8d0f41dfb09c2281f7d9c2c560c013c543112d4"
+      "sha256": "750afd3a6839e335d5767549c5aecc27a7a4d0c312c99e7e9e2fa157a701ff16",
+      "lastmod": "2026-12-27"
     },
     "nations/argentina/index.html": {
       "sha256": "cdd421ce75fa8f5976efa9195880b8106cbef224b39d6e9c96cb6e13babc3ed3",
@@ -1450,7 +1450,7 @@
       "lastmod": "2026-12-27"
     },
     "nations/brazil/index.html": {
-      "sha256": "a9287e6d090ed835a51569f92fe93206e143c00f541e39c59773c0e98b54d51e",
+      "sha256": "7fdc93c0fbdce5c474ac5b113d22914876503a2f9fd74e4d35cde9dc22f141c1",
       "lastmod": "2026-12-27"
     },
     "nations/colombia/index.html": {
@@ -1474,7 +1474,7 @@
       "lastmod": "2026-12-27"
     },
     "nations/index.html": {
-      "sha256": "f2ad44396a246d977d0b74be6f44259fe7e6a744b953e992d8c539c79cafa57b",
+      "sha256": "dbc19cb64a58214af63e1dd2b2fc152523b759d7bc9ef88dffaf95e58887dadc",
       "lastmod": "2026-12-27"
     },
     "nations/italy/index.html": {
@@ -1498,7 +1498,7 @@
       "lastmod": "2026-12-27"
     },
     "nations/spain/index.html": {
-      "sha256": "81f4d9465dc98fc1c8d495d0a6e269217731eb2c0ea4ee1359b4692926dd161a",
+      "sha256": "429405ad91f7d4187e696ca214d9d9c113a97beef373fa835d08ad5e5bc45fc3",
       "lastmod": "2026-12-27"
     },
     "nations/uruguay/index.html": {

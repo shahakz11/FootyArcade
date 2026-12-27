@@ -137706,7 +137706,8 @@
     "Name": "Jô",
     "Nationality": "Brazil",
     "Position": "Attack",
-    "MarketValue": 850000
+    "MarketValue": 850000,
+    "Disambiguator": "Chaves"
   },
   {
     "player_id": 316261,
@@ -760476,5 +760477,24 @@
     "Nationality": "Uruguay",
     "Position": "Attack",
     "MarketValue": 0
+  },
+  {
+    "player_id": 34156,
+    "Name": "Jô",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "Disambiguator": "Corinthians"
+  },
+  {
+    "player_id": "custom:player:jose-miguel-gonzalez-spain-midfield",
+    "Name": "José Miguel González",
+    "Nationality": "Spain",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "Aliases": [
+      "Míchel",
+      "Míchel González"
+    ]
   }
 ]
