@@ -1088,6 +1088,324 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_shell_i18n_precached_and_offline_settings_modal_hydration(self) -> None:
+        """SW install precaches footy-i18n-shell.{en,es}.min.js and offline EN/ES content hubs hydrate #fa-settings-modal."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._register_and_activate_sw(page)
+
+            # Confirm both shell i18n bundles are present in the active SW precache
+            precached_shell_i18n = page.evaluate(
+                """async (cacheName) => {
+                    const cache = await caches.open(cacheName);
+                    const keys = await cache.keys();
+                    const urls = keys.map((req) => req.url);
+                    return {
+                        hasEn: urls.some((u) => /\\/games\\/footy-i18n-shell\\.en\\.min\\.js/.test(u)),
+                        hasEs: urls.some((u) => /\\/games\\/footy-i18n-shell\\.es\\.min\\.js/.test(u)),
+                    };
+                }""",
+                self.cache_name,
+            )
+            self.assertTrue(
+                precached_shell_i18n["hasEn"],
+                "SW precache must include /games/footy-i18n-shell.en.min.js",
+            )
+            self.assertTrue(
+                precached_shell_i18n["hasEs"],
+                "SW precache must include /games/footy-i18n-shell.es.min.js",
+            )
+
+            # Visit EN and ES content hubs online (and warm lazy settings chunk once) so both hubs are cached
+            cases = (
+                ("en", "/leagues/premier-league/", "Settings", "Copy Backup Code"),
+                ("es", "/es/ligas/premier-league/", "Ajustes", "Copiar Código"),
+            )
+            for idx, (_lang, route, _title, _copy_lbl) in enumerate(cases):
+                target_url = f"{self.base_url}{route}"
+                page.goto(target_url, wait_until="load")
+                self._wait_for_cached_url(page, target_url)
+                if idx == 0:
+                    page.locator("#fa-settings-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="visible", timeout=10000)
+                    page.locator("#fa-settings-close-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="hidden", timeout=5000)
+
+            # Go offline and open fresh pages to verify SW precache serves footy-i18n-shell.{en,es}.min.js
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+
+            for lang, route, expected_title, expected_copy_lbl in cases:
+                with self.subTest(lang=lang, route=route):
+                    offline_page, offline_guard = self._open_page(context)
+                    try:
+                        offline_page.goto(f"{self.base_url}{route}", wait_until="load")
+                        i18n_lang = offline_page.evaluate(
+                            "() => window.FootyI18n && typeof window.FootyI18n.getLang === 'function' ? window.FootyI18n.getLang() : null"
+                        )
+                        self.assertEqual(
+                            i18n_lang,
+                            lang,
+                            f"{route}: window.FootyI18n must hydrate from SW precache offline",
+                        )
+
+                        offline_page.locator("#fa-settings-btn").click()
+                        offline_page.locator("#fa-settings-modal").wait_for(
+                            state="visible", timeout=10000
+                        )
+                        modal_state = offline_page.evaluate(
+                            """() => ({
+                                title: (document.getElementById('fa-settings-modal-title')?.textContent || '').trim(),
+                                copyBtn: (document.getElementById('fa-backup-copy-btn')?.textContent || '').trim(),
+                            })"""
+                        )
+                        self.assertEqual(modal_state["title"], expected_title)
+                        self.assertEqual(modal_state["copyBtn"], expected_copy_lbl)
+                        offline_guard.assert_no_errors(f"offline shell i18n hydration ({lang})")
+                    finally:
+                        offline_page.close()
+
+            guard.assert_no_errors("shell i18n precache setup")
+        finally:
+            context.close()
+
+    def test_shell_i18n_503_fallback_and_reload_recovery(self) -> None:
+        """Blocking footy-i18n-shell.*.min.js with HTTP 503 renders non-blank labels on all 9 Settings buttons and recovers when unblocked."""
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
+        cases = (
+            ("en", "/leagues/premier-league/", "Settings", "Copy Backup Code"),
+            ("es", "/es/ligas/premier-league/", "Ajustes", "Copiar Código"),
+        )
+        for lang, route, expected_title, expected_copy_lbl in cases:
+            with self.subTest(lang=lang, route=route):
+                context = self.browser.new_context(
+                    viewport={"width": 1280, "height": 800},
+                    service_workers="block",
+                )
+                install_external_route_blocker(context)
+                context.add_init_script(
+                    """() => {
+                        try {
+                            localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                                essential: true, analytics: false, timestamp: Date.now()
+                            }));
+                            localStorage.setItem('playmaker_cookie_consent', 'denied');
+                        } catch (e) {}
+                    }"""
+                )
+                try:
+                    page, guard = self._open_page(
+                        context,
+                        allowed_http_errors=[(503, "/games/footy-i18n-shell.")],
+                        allowed_console_errors=[re.compile(r"status of 503\b")],
+                    )
+
+                    def _block_shell_i18n(pw_route):
+                        pw_route.fulfill(
+                            status=503,
+                            content_type="application/javascript",
+                            body="Service Unavailable",
+                        )
+
+                    page.route("**/games/footy-i18n-shell.*.min.js*", _block_shell_i18n)
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+
+                    # Confirm FootyI18n failed to load on initial 503
+                    self.assertFalse(page.evaluate("() => Boolean(window.FootyI18n)"))
+
+                    # Open Settings while 503 persists -> retry fails safely and all 9 buttons render non-empty labels
+                    page.locator("#fa-settings-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="visible", timeout=10000)
+
+                    fallback_info = page.evaluate(
+                        """() => {
+                            const buttons = Array.from(document.querySelectorAll('#fa-settings-modal button')).map((btn) => {
+                                const text = (btn.innerText || '').trim();
+                                const ariaLabel = (btn.getAttribute('aria-label') || '').trim();
+                                const labelledById = btn.getAttribute('aria-labelledby') || '';
+                                const labelledByText = labelledById
+                                    ? (document.getElementById(labelledById)?.innerText || '').trim()
+                                    : '';
+                                return {
+                                    id: btn.id,
+                                    text,
+                                    ariaLabel,
+                                    labelledByText,
+                                    effectiveLabel: text || ariaLabel || labelledByText,
+                                };
+                            });
+                            return {
+                                hasI18n: Boolean(window.FootyI18n),
+                                title: (document.getElementById('fa-settings-modal-title')?.textContent || '').trim(),
+                                copyBtn: (document.getElementById('fa-backup-copy-btn')?.textContent || '').trim(),
+                                buttons,
+                            };
+                        }"""
+                    )
+                    self.assertFalse(fallback_info["hasI18n"])
+                    self.assertEqual(len(fallback_info["buttons"]), 9)
+                    for btn in fallback_info["buttons"]:
+                        self.assertTrue(
+                            btn["effectiveLabel"],
+                            f"{route}: button #{btn['id']} rendered blank under HTTP 503: {btn}",
+                        )
+                    self.assertEqual(fallback_info["title"], expected_title)
+                    self.assertEqual(fallback_info["copyBtn"], expected_copy_lbl)
+
+                    # Close modal, clear the 503 block, and reopen -> single-flight reload hydrates window.FootyI18n
+                    page.locator("#fa-settings-close-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="hidden", timeout=5000)
+
+                    page.unroute("**/games/footy-i18n-shell.*.min.js*", _block_shell_i18n)
+                    page.locator("#fa-settings-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="visible", timeout=10000)
+
+                    recovered_info = page.evaluate(
+                        """() => ({
+                            hasI18n: Boolean(window.FootyI18n),
+                            lang: window.FootyI18n && typeof window.FootyI18n.getLang === 'function'
+                                ? window.FootyI18n.getLang()
+                                : null,
+                            title: (document.getElementById('fa-settings-modal-title')?.textContent || '').trim(),
+                            copyBtn: (document.getElementById('fa-backup-copy-btn')?.textContent || '').trim(),
+                        })"""
+                    )
+                    self.assertTrue(
+                        recovered_info["hasI18n"],
+                        f"{route}: reopening #fa-settings-modal must load window.FootyI18n after 503 clears",
+                    )
+                    self.assertEqual(recovered_info["lang"], lang)
+                    self.assertEqual(recovered_info["title"], expected_title)
+                    self.assertEqual(recovered_info["copyBtn"], expected_copy_lbl)
+                    guard.assert_no_errors(f"shell i18n 503 recovery ({lang})")
+                finally:
+                    context.close()
+
+    def test_boot_lazy_modules_online_retry(self) -> None:
+        """bootLazyModules automatically retries header-overflow and delegated-analytics on the window online event."""
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
+        context = self.browser.new_context(
+            viewport={"width": 1280, "height": 800},
+            service_workers="block",
+        )
+        install_external_route_blocker(context)
+        context.add_init_script(
+            """() => {
+                try {
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: true, timestamp: Date.now()
+                    }));
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+                } catch (e) {}
+            }"""
+        )
+        try:
+            page, guard = self._open_page(
+                context,
+                allowed_http_errors=[
+                    (503, "/games/chunks/header-overflow-"),
+                    (503, "/games/chunks/delegated-analytics-"),
+                ],
+                allowed_console_errors=[
+                    re.compile(
+                        r"status of 503\b|Failed to fetch dynamically imported module|MIME type"
+                    )
+                ],
+            )
+
+            block_boot_chunks = True
+            request_counts = {"header-overflow": 0, "delegated-analytics": 0}
+
+            def _handle_boot_chunk(pw_route):
+                url = pw_route.request.url
+                key = (
+                    "header-overflow"
+                    if "/games/chunks/header-overflow-" in url
+                    else "delegated-analytics"
+                )
+                request_counts[key] += 1
+                if block_boot_chunks:
+                    pw_route.fulfill(
+                        status=503,
+                        content_type="application/javascript",
+                        body="Service Unavailable",
+                    )
+                else:
+                    pw_route.continue_()
+
+            page.route("**/games/chunks/header-overflow-*.js*", _handle_boot_chunk)
+            page.route("**/games/chunks/delegated-analytics-*.js*", _handle_boot_chunk)
+
+            page.goto(f"{self.base_url}/games/played_with.html", wait_until="load")
+            page.wait_for_timeout(300)
+
+            self.assertGreaterEqual(
+                request_counts["header-overflow"],
+                1,
+                "Initial boot must attempt header-overflow chunk load",
+            )
+            self.assertGreaterEqual(
+                request_counts["delegated-analytics"],
+                1,
+                "Initial boot must attempt delegated-analytics chunk load",
+            )
+            self.assertEqual(
+                page.locator("#fa-header-more-btn").count(),
+                0,
+                "#fa-header-more-btn must not be mounted while header-overflow boot chunk is blocked",
+            )
+            tracked_before_online = page.evaluate(
+                """() => {
+                    const link = document.querySelector('#lang-switcher a');
+                    if (!link) return null;
+                    const preventNav = (e) => e.preventDefault();
+                    link.addEventListener('click', preventNav, { once: true });
+                    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+                    link.dispatchEvent(ev);
+                    return Boolean(ev.__faLangSwitchTracked);
+                }"""
+            )
+            self.assertFalse(
+                tracked_before_online,
+                "delegated-analytics capture listener must not be active while boot chunk is blocked",
+            )
+
+            # Unblock boot chunks and dispatch window online event -> bootLazyModules retries automatically
+            block_boot_chunks = False
+            page.evaluate("() => window.dispatchEvent(new Event('online'))")
+
+            page.locator("#fa-header-more-btn").wait_for(state="attached", timeout=10000)
+            page.wait_for_function(
+                """() => {
+                    const link = document.querySelector('#lang-switcher a');
+                    if (!link) return false;
+                    const preventNav = (e) => e.preventDefault();
+                    link.addEventListener('click', preventNav, { once: true });
+                    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+                    link.dispatchEvent(ev);
+                    return Boolean(ev.__faLangSwitchTracked);
+                }""",
+                timeout=10000,
+            )
+
+            self.assertGreaterEqual(
+                request_counts["header-overflow"],
+                2,
+                "header-overflow chunk must be retried on window online event",
+            )
+            self.assertGreaterEqual(
+                request_counts["delegated-analytics"],
+                2,
+                "delegated-analytics chunk must be retried on window online event",
+            )
+            guard.assert_no_errors("bootLazyModules online retry")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
