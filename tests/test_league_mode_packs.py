@@ -496,6 +496,79 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             f"Compacted daily inline JSON gz ({compact_gz / 1024:.1f} KB) must stay under 10 KB",
         )
 
+    def test_compact_player_chain_threshold_100_and_round_trip(self):
+        """Steps with >=100 aligned players compact to delta IDs + lazy name pool while <100 stay inline."""
+        import os
+        import tempfile
+
+        import fetch_daily
+
+        self.assertEqual(fetch_daily.COMPACT_PLAYER_CHAIN_MIN_PLAYERS, 100)
+
+        names_100 = [f"Player {i:03d}" for i in range(1, 101)]
+        ids_100 = [1000 + i * 7 for i in range(1, 101)]
+        weights_100 = "2" * 100
+
+        names_99 = [f"Small Player {i:02d}" for i in range(1, 100)]
+        ids_99 = [5000 + i for i in range(1, 100)]
+        weights_99 = "3" * 99
+
+        raw_game = {
+            "target_player": "Player 001",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Brazil",
+                    "valid_players": names_100,
+                    "valid_player_ids": ids_100,
+                    "rarity_weights": weights_100,
+                },
+                {
+                    "step_number": 2,
+                    "club": "Real Madrid",
+                    "valid_players": names_99,
+                    "valid_player_ids": ids_99,
+                    "rarity_weights": weights_99,
+                },
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            compacted = fetch_daily.compact_player_chain_game_data(
+                raw_game, pools_dir=tmpdir, write_pools=True
+            )
+            step1, step2 = compacted["steps"]
+
+            # 100-player step is compacted
+            self.assertNotIn("valid_players", step1)
+            self.assertNotIn("valid_player_ids", step1)
+            self.assertIn("valid_id_deltas", step1)
+            self.assertIn("valid_names_pool", step1)
+            self.assertEqual(step1["valid_players_count"], 100)
+
+            # Decode deltas and verify exact ID round-trip
+            decoded_ids = []
+            acc = 0
+            for delta in step1["valid_id_deltas"]:
+                acc += delta
+                decoded_ids.append(acc)
+            self.assertEqual(decoded_ids, ids_100)
+
+            # Verify lazy name pool file was written with all 100 names and rarity weights
+            pool_id = step1["valid_names_pool"]["id"]
+            pool_path = os.path.join(tmpdir, f"{pool_id}.json")
+            self.assertTrue(os.path.isfile(pool_path))
+            with open(pool_path, encoding="utf-8") as f:
+                pool_payload = json.load(f)
+            self.assertEqual(pool_payload["names"], names_100)
+            self.assertEqual(pool_payload["rarity_weights"], weights_100)
+
+            # 99-player step stays inline
+            self.assertEqual(step2["valid_players"], names_99)
+            self.assertEqual(step2["valid_player_ids"], ids_99)
+            self.assertNotIn("valid_id_deltas", step2)
+            self.assertNotIn("valid_names_pool", step2)
+
     def test_all_14_league_hubs_link_challenge_cards_and_iconic_matches_with_league_params(self):
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             slug = cfg["slug"]

@@ -355,12 +355,14 @@ const readOfflineQ = () => {
 };
 const PROTECTED_PRE_CONSENT_EVENTS = new Set(
   csv(
-    'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
+    'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
   )
 );
 const isProtectedPreConsent = (e) =>
   PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-  /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league|daily_reminder)_/.test(e);
+  /^(?:open_challenge|pass_and_play|private_league|backup|var|streak_freeze|daily_(?:leaderboard|reminder))_/.test(
+    e
+  );
 const BATCH_MAX_COUNT = 10;
 const BATCH_FLUSH_DELAY_MS = 5000;
 const BATCH_MAX_BYTES = 50000;
@@ -536,16 +538,16 @@ function enqueueAnalyticsEvent(payload, useBeacon, forceFlush) {
     flushWithBeacon(pendingBatchUseBeacon);
   }
   outboundBatchQueue.push(payload);
-  const limit = batchHoldDepth > 0 ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
+  const limit = batchHoldDepth ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
   if (
-    (batchHoldDepth <= 0 && forceFlush) ||
+    (!batchHoldDepth && forceFlush) ||
     outboundBatchQueue.length >= limit ||
     batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
   ) {
     flushWithBeacon(useBeacon || pendingBatchUseBeacon);
     return;
   }
-  if (batchHoldDepth <= 0 && batchFlushTimer === null && typeof setTimeout === 'function') {
+  if (!batchHoldDepth && batchFlushTimer === null && typeof setTimeout === 'function') {
     batchFlushTimer = setTimeout(() => {
       batchFlushTimer = null;
       flushAnalyticsBatch();
@@ -562,7 +564,7 @@ export function withEventHold(fn, beforeFlush) {
   }
   withBatchHold(() => {
     beforeFlush?.();
-    for (const e of q) trackEvent(e[0], e[1], e[2]);
+    for (const e of q) trackEvent(...e);
   });
 }
 
@@ -572,8 +574,7 @@ export function replayOfflineTelemetryQueue() {
   if (c !== 'granted' || isOffLine()) return 0;
   const valid = readOfflineQ();
   if (!valid?.length) return (valid && rmOfflineQ(), 0);
-  const deliveries = [];
-  activeReplayPromises = deliveries;
+  const deliveries = (activeReplayPromises = []);
   try {
     withBatchHold(() => {
       const origin = W()?.location?.origin || '';
@@ -887,7 +888,7 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   const container = $id(containerId);
   if (!container || container.hasAttribute?.('data-preserve')) return;
   const cur = getActiveLocale();
-  container.innerHTML = (FootyI18n.hasPortugueseCounterpart?.() ? ['en', 'es', 'pt'] : ['en', 'es'])
+  container.innerHTML = csv(`en,es${FootyI18n.hasPortugueseCounterpart?.() ? ',pt' : ''}`)
     .map((c) => {
       const up = c.toUpperCase();
       return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;

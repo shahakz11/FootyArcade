@@ -55,6 +55,7 @@ from outreach_domain_checks import (  # noqa: E402
     MAILTO_REGEX as MAILTO_REGEX,
     NON_EMAIL_ASSET_EXTENSIONS as NON_EMAIL_ASSET_EXTENSIONS,
     PARKING_HTML_SIGNATURES as PARKING_HTML_SIGNATURES,
+    REDIRECT_STATUS_CODES as REDIRECT_STATUS_CODES,
     SCRIPT_STYLE_BLOCK_REGEX as SCRIPT_STYLE_BLOCK_REGEX,
     SUSPECT_MX_PATTERNS as SUSPECT_MX_PATTERNS,
     USER_AGENT as USER_AGENT,
@@ -65,14 +66,21 @@ from outreach_domain_checks import (  # noqa: E402
     _collect_emails_from_text as _collect_emails_from_text,
     _decode_cfemail as _decode_cfemail,
     _extract_structured_script_emails as _extract_structured_script_emails,
+    _is_public_ip as _is_public_ip,
+    _NoRedirectHandler as _NoRedirectHandler,
+    _resolves_to_public_ips as _resolves_to_public_ips,
     extract_emails_from_html as extract_emails_from_html,
     find_parked_html_signature as is_parked_html,
     has_suspect_mx as has_suspect_mx,
     is_blocked_email_domain as is_blocked_email_domain,
+    parse_public_http_url as parse_public_http_url,
     query_dig_mx_records as query_dig_mx_records,
     query_doh_mx_records as query_doh_mx_records,
     resolve_mx_records as resolve_mx_records,
+    validate_and_normalize_domain as validate_and_normalize_domain,
 )
+
+MAX_REDIRECT_HOPS = 5
 
 _is_blocked_email_domain = is_blocked_email_domain
 
@@ -931,6 +939,15 @@ def _extract_lower_headers(obj: Any) -> dict[str, str]:
     return result
 
 
+def _extract_location_header(obj: Any, lower_headers: dict[str, str]) -> str:
+    raw_headers = getattr(obj, "headers", None)
+    if raw_headers is not None and hasattr(raw_headers, "get_all"):
+        loc = raw_headers.get("Location")
+        if loc:
+            return str(loc).strip()
+    return lower_headers.get("location", "").strip()
+
+
 def fetch_http_status(
     url: str,
     timeout: int = 10,
@@ -938,59 +955,122 @@ def fetch_http_status(
     *,
     retries: int = 2,
     backoff_seconds: float = 0.5,
+    max_hops: int = MAX_REDIRECT_HOPS,
 ) -> tuple[int | None, str, str, str | None, dict[str, str]]:
-    """Returns (status_code, final_url, body_snippet, error_message, lowercased_headers)."""
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-    )
+    """Returns (status_code, final_url, body_snippet, error_message, lowercased_headers).
+
+    Enforces SSRF protections: only public http(s) FQDNs without credentials or
+    non-standard ports resolving exclusively to globally routable IPs are fetched,
+    and every redirect hop is validated manually up to `max_hops`.
+    """
+    parsed_initial = parse_public_http_url(url)
+    if parsed_initial is None:
+        return (
+            None,
+            str(url or ""),
+            "",
+            "Blocked unsafe URL (must be a public http/https FQDN without credentials or non-standard port)",
+            {},
+        )
+
+    current_url, _base_url, current_host = parsed_initial
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    hop_limit = max(0, int(max_hops))
     max_attempts = max(1, retries + 1)
-    for attempt in range(max_attempts):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                status = getattr(resp, "status", None) or resp.getcode()
-                final_url = resp.geturl()
-                headers = _extract_lower_headers(resp)
-                body = resp.read(max_bytes).decode("utf-8", errors="ignore")
-                return status, final_url, body, None, headers
-        except urllib.error.HTTPError as exc:
-            final_url = getattr(exc, "url", url) or url
-            headers = _extract_lower_headers(exc)
-            should_retry = 500 <= exc.code < 600 and attempt < max_attempts - 1
-            body = ""
-            try:
-                if not should_retry and getattr(exc, "fp", None) is not None:
-                    try:
-                        raw = exc.read(max_bytes)
-                        if isinstance(raw, bytes):
-                            body = raw.decode("utf-8", errors="ignore")
-                        elif isinstance(raw, str):
-                            body = raw[:max_bytes]
-                    except Exception:
-                        body = ""
-            finally:
-                try:
-                    exc.close()
-                except Exception:
-                    pass
-            if should_retry:
-                time.sleep(backoff_seconds * (2**attempt))
-                continue
-            return exc.code, final_url, body, f"HTTP {exc.code}", headers
-        except Exception as exc:
-            is_timeout = (
-                isinstance(exc, TimeoutError)
-                or isinstance(getattr(exc, "reason", None), TimeoutError)
-                or "timed out" in str(exc).lower()
+
+    for hop in range(hop_limit + 1):
+        if not _resolves_to_public_ips(current_host):
+            return (
+                None,
+                current_url,
+                "",
+                f"Blocked non-public or unresolvable host: {current_host}",
+                {},
             )
-            if is_timeout and attempt < max_attempts - 1:
-                time.sleep(backoff_seconds * (2**attempt))
-                continue
-            return None, url, "", f"{type(exc).__name__}: {exc}", {}
-    return None, url, "", "HTTP request failed", {}
+
+        req = urllib.request.Request(
+            current_url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            },
+        )
+        redirect_location: str | None = None
+
+        for attempt in range(max_attempts):
+            try:
+                with opener.open(req, timeout=timeout) as resp:
+                    status = getattr(resp, "status", None) or resp.getcode()
+                    final_url = resp.geturl() or current_url
+                    headers = _extract_lower_headers(resp)
+                    if status in REDIRECT_STATUS_CODES:
+                        redirect_location = _extract_location_header(resp, headers)
+                        break
+                    body = resp.read(max_bytes).decode("utf-8", errors="ignore")
+                    return status, final_url, body, None, headers
+            except urllib.error.HTTPError as exc:
+                final_url = getattr(exc, "url", current_url) or current_url
+                headers = _extract_lower_headers(exc)
+                if exc.code in REDIRECT_STATUS_CODES:
+                    redirect_location = _extract_location_header(exc, headers)
+                    try:
+                        exc.close()
+                    except Exception:
+                        pass
+                    break
+                should_retry = 500 <= exc.code < 600 and attempt < max_attempts - 1
+                body = ""
+                try:
+                    if not should_retry and getattr(exc, "fp", None) is not None:
+                        try:
+                            raw = exc.read(max_bytes)
+                            if isinstance(raw, bytes):
+                                body = raw.decode("utf-8", errors="ignore")
+                            elif isinstance(raw, str):
+                                body = raw[:max_bytes]
+                        except Exception:
+                            body = ""
+                finally:
+                    try:
+                        exc.close()
+                    except Exception:
+                        pass
+                if should_retry:
+                    time.sleep(backoff_seconds * (2**attempt))
+                    continue
+                return exc.code, final_url, body, f"HTTP {exc.code}", headers
+            except Exception as exc:
+                is_timeout = (
+                    isinstance(exc, TimeoutError)
+                    or isinstance(getattr(exc, "reason", None), TimeoutError)
+                    or "timed out" in str(exc).lower()
+                )
+                if is_timeout and attempt < max_attempts - 1:
+                    time.sleep(backoff_seconds * (2**attempt))
+                    continue
+                return None, current_url, "", f"{type(exc).__name__}: {exc}", {}
+        else:
+            return None, current_url, "", "HTTP request failed", {}
+
+        if redirect_location is not None:
+            if hop >= hop_limit:
+                return (
+                    None,
+                    current_url,
+                    "",
+                    f"Blocked redirect: exceeded max hops ({hop_limit})",
+                    {},
+                )
+            if not redirect_location:
+                return None, current_url, "", "Blocked redirect: missing Location header", {}
+            next_candidate = urllib.parse.urljoin(current_url, redirect_location)
+            parsed_next = parse_public_http_url(next_candidate)
+            if parsed_next is None:
+                return None, current_url, "", "Blocked unsafe redirect target", {}
+            current_url, _base_url, current_host = parsed_next
+            continue
+
+    return None, current_url, "", "HTTP request failed", {}
 
 
 def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
@@ -1212,12 +1292,16 @@ def extract_feed_urls_from_html(base_url: str, html: str) -> list[str]:
         if not href_match:
             continue
         resolved = urllib.parse.urljoin(base_url, html_module.unescape(href_match.group(1)).strip())
-        parsed = urllib.parse.urlparse(resolved)
+        validated = parse_public_http_url(resolved)
+        if validated is None:
+            continue
+        normalized_url = validated[0]
+        parsed = urllib.parse.urlsplit(normalized_url)
         if "/comments/" in (parsed.path or "").lower():
             continue
-        if parsed.scheme in ("http", "https") and parsed.netloc and resolved not in seen:
-            seen.add(resolved)
-            urls.append(resolved)
+        if normalized_url not in seen:
+            seen.add(normalized_url)
+            urls.append(normalized_url)
     return urls
 
 
@@ -1243,12 +1327,17 @@ def fetch_apple_podcast_feed_info(
     if not feed_url:
         return set(), None, None
 
+    validated_feed = parse_public_http_url(feed_url)
+    if validated_feed is None:
+        return set(), None, None
+    safe_feed_url = validated_feed[0]
+
     rss_status, _rss_final, rss_body, _rss_err, _rss_headers = fetch_http_status(
-        feed_url, timeout=timeout, max_bytes=131072
+        safe_feed_url, timeout=timeout, max_bytes=131072
     )
     if rss_status != 200 or not rss_body:
-        return set(), None, feed_url
-    return extract_itunes_emails_from_rss(rss_body), parse_latest_feed_date(rss_body), feed_url
+        return set(), None, safe_feed_url
+    return extract_itunes_emails_from_rss(rss_body), parse_latest_feed_date(rss_body), safe_feed_url
 
 
 def run_live_checks(

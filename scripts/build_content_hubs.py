@@ -2969,7 +2969,8 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         col = c["color"]
         hue = accent_hue_from_hex(col)
         pack_total = c.get("pack_total") or _get_league_pack_total(league_slug, c["id"])
-        challenge_cards_html.append(f"""                <a href="{c["href"]}" data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+        rel_attr = ' rel="nofollow"' if "?" in c["href"] else ""
+        challenge_cards_html.append(f"""                <a href="{c["href"]}"{rel_attr} data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-4">
                             <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-{hue}">
@@ -3125,7 +3126,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                     if match_gid
                     else f"{game_prefix}linem_up.html?league={league_slug}"
                 )
-                match_cards_html.append(f"""                    <a href="{match_href}" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                match_cards_html.append(f"""                    <a href="{match_href}" rel="nofollow" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>{esc(m.get("date", ""))}</span>
                             <span class="fa-accent-lime">{esc(translate_match_round(m.get("round", ""), "es" if is_es else "en"))}</span>
@@ -7088,7 +7089,7 @@ def _render_structured_guide_page(
 
     display_modes = item_list_games if item_list_games else games
     mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html{"?mode=pass-and-play" if item_list_games else ""}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+        f"""                <a href="{game_prefix}{g["id"]}.html{"?mode=pass-and-play" if item_list_games else ""}"{' rel="nofollow"' if item_list_games else ""} class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
                         <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}{" · Pasar y Jugar 2P" if (item_list_games and is_es) else (" · 2P Pass & Play" if item_list_games else "")}</span>
@@ -7188,7 +7189,7 @@ def _render_structured_guide_page(
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(spec["subtitle"])}</p>
             <div class="pt-1">
-                <a href="{cta_href}" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-{accent_hue}">
+                <a href="{cta_href}"{' rel="nofollow"' if "?" in cta_href else ""} class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-{accent_hue}">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{spec["icon"]}</span>
                     <span>{esc(spec["cta_label"])}</span>
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
