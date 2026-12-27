@@ -14,7 +14,7 @@
 import {
   _once,
   bootLazyModules,
-  isSpanishLocale,
+  getLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
@@ -33,31 +33,30 @@ if (import.meta.url) {
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
-const _doc = () => (typeof document !== 'undefined' ? document : null);
+const _doc = () => (typeof document < 'u' ? document : null);
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
       const d = _doc();
       if (window?.FootyI18n) return resolve(window.FootyI18n);
-      if (!d?.head || typeof HTMLScriptElement === 'undefined') return reject();
+      if (!d?.head || typeof HTMLScriptElement > 'u') return reject();
       const s = d.createElement('script');
-      let done = false;
+      let done;
       const finish = (ok) => {
         if (done) return;
-        done = true;
+        done = 1;
         clearTimeout(timer);
         s.remove?.();
-        if (ok && window?.FootyI18n) resolve(window.FootyI18n);
-        else reject();
+        ok && window?.FootyI18n ? resolve(window.FootyI18n) : reject();
       };
-      const timer = setTimeout(() => finish(false), 3000);
+      const timer = setTimeout(finish, 3000);
       const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
       s.src =
         d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src') ||
-        `${m ? m[1] : '/games/'}footy-i18n-shell.${isSpanishLocale() ? 'es' : 'en'}.min.js${m?.[2] || ''}`;
+        `${m ? m[1] : '/games/'}footy-i18n-shell.${getLocale()}.min.js${m?.[2] || ''}`;
       s.async = true;
-      s.onload = () => finish(true);
-      s.onerror = () => finish(false);
+      s.onload = () => finish(1);
+      s.onerror = () => finish(0);
       d.head.appendChild(s);
     })
 );
@@ -114,22 +113,23 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const id = el.id,
+          isLobbyBtn = id === 'lobby-stats-btn',
           action = el.getAttribute?.('data-action'),
           isTrophy = action === 'open-trophy-shelf';
-        if (id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
+        if (isLobbyBtn || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
           const ds = el.dataset;
-          const view = isTrophy ? 'trophies' : ds?.view || undefined;
+          const view = isTrophy ? 'trophies' : ds?.view;
           const entrySource =
             ds?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
             (isTrophy
               ? 'trophy_shelf_trigger'
-              : id === 'lobby-stats-btn'
+              : isLobbyBtn
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
           return _open(loadStats, (m) =>
-            m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
+            m.openStatsModal('lobby', el, view ? { view, entrySource } : { entrySource })
           );
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
@@ -157,7 +157,7 @@ bootstrapFootyRuntime(
     trackEvent('page_view');
     const start = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(start, { timeout: 2000 });
+    if (typeof requestIdleCallback < 'u') requestIdleCallback(start, { timeout: 2000 });
     else setTimeout(start, 1);
   }
 );

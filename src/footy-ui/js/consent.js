@@ -2,7 +2,7 @@
 import {
   $id,
   $el,
-  isSpanishLocale,
+  getLocalePrefix,
   uiT,
   _tKey,
   faIconSvg,
@@ -29,7 +29,7 @@ import {
 // 10. GDPR Cookie Consent & Google Consent Mode v2
 // ────────────────────────────────────────────────────────
 function updateGtagConsent(status) {
-  if (typeof window !== 'undefined') {
+  if (typeof window < 'u') {
     window.gtag?.('consent', 'update', {
       ad_storage: status,
       ad_user_data: status,
@@ -47,17 +47,16 @@ export const FootyConsent = {
 
   getConsent() {
     try {
-      const stored = localStorage.getItem(this.STORAGE_KEY);
-      if (stored === 'granted' || stored === 'denied') {
-        return stored;
-      }
-      const legacy = localStorage.getItem(this.LEGACY_KEY);
+      const s = localStorage,
+        stored = s.getItem(this.STORAGE_KEY);
+      if (stored === 'granted' || stored === 'denied') return stored;
+      const legacy = s.getItem(this.LEGACY_KEY);
       if (legacy === 'accepted' || legacy === 'declined') {
         const mapped = legacy === 'accepted' ? 'granted' : 'denied';
-        localStorage.setItem(this.STORAGE_KEY, mapped);
+        s.setItem(this.STORAGE_KEY, mapped);
         return mapped;
       }
-    } catch (e) {}
+    } catch {}
     return null;
   },
 
@@ -65,15 +64,16 @@ export const FootyConsent = {
     const isGranted = status === 'granted';
     const normalized = isGranted ? 'granted' : 'denied';
     try {
-      localStorage.setItem(this.STORAGE_KEY, normalized);
-      localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
-      if (!isGranted) localStorage.removeItem('footy_visitor_id');
-    } catch (e) {}
+      const s = localStorage;
+      s.setItem(this.STORAGE_KEY, normalized);
+      s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+      if (!isGranted) s.removeItem('footy_visitor_id');
+    } catch {}
 
     if (!isGranted) {
       try {
         sessionStorage.removeItem('footy_session_id');
-      } catch (e) {}
+      } catch {}
       clearAttributionStorage();
       clearPreConsentEvents();
       clearAnalyticsBatchQueue();
@@ -108,17 +108,17 @@ export const FootyConsent = {
   _resizeHandler: null,
 
   _setMetrics(h, open) {
-    if (typeof document === 'undefined') return;
+    if (typeof document > 'u') return;
     document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
     document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
   },
 
   _syncBannerMetrics(banner) {
-    if (!banner || typeof document === 'undefined') return;
+    if (!banner || typeof document > 'u') return;
     const rect = banner.getBoundingClientRect?.();
     const heightPx = Math.ceil(
       rect?.height > 0
-        ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+        ? typeof window < 'u' && window.innerHeight > 0 && typeof rect.top === 'number'
           ? Math.max(rect.height, window.innerHeight - rect.top)
           : rect.height
         : Math.max(0, banner.offsetHeight || 0)
@@ -128,7 +128,7 @@ export const FootyConsent = {
 
   _clearBannerMetrics() {
     this._setMetrics(0, false);
-    if (this._resizeHandler && typeof window !== 'undefined') {
+    if (this._resizeHandler && typeof window < 'u') {
       window.removeEventListener?.('resize', this._resizeHandler);
       this._resizeHandler = null;
     }
@@ -142,8 +142,7 @@ export const FootyConsent = {
         clearTimeout(this._hideTimer);
         this._hideTimer = null;
       }
-      existing.style.opacity = '';
-      existing.style.transform = '';
+      existing.style.opacity = existing.style.transform = '';
       this._syncBannerMetrics(existing);
       this._focusAndScrollBanner(existing, opts);
       return;
@@ -155,7 +154,7 @@ export const FootyConsent = {
     banner.setAttribute('role', 'region');
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-    const prefix = isSpanishLocale() ? '/es' : '';
+    const prefix = getLocalePrefix();
     const link = (p, label) =>
       `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
     const btnCls =
@@ -186,11 +185,10 @@ export const FootyConsent = {
       },
       { once: true }
     );
-    if (typeof window !== 'undefined') {
+    if (typeof window < 'u') {
       window.requestAnimationFrame?.(syncLive);
       if (this._resizeHandler) window.removeEventListener?.('resize', this._resizeHandler);
-      this._resizeHandler = syncLive;
-      window.addEventListener?.('resize', syncLive);
+      window.addEventListener?.('resize', (this._resizeHandler = syncLive));
     }
 
     $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
@@ -202,7 +200,7 @@ export const FootyConsent = {
   _focusNoScroll(el) {
     try {
       el.focus({ preventScroll: true });
-    } catch (_) {
+    } catch {
       el.focus();
     }
   },
@@ -222,17 +220,16 @@ export const FootyConsent = {
     this._clearBannerMetrics();
 
     if (el) {
-      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const activeEl = typeof document < 'u' ? document.activeElement : null;
       if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
         try {
           triggerEl.focus();
-        } catch (e) {}
+        } catch {}
       } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
         const mainEl = document.querySelector?.('main');
         if (mainEl?.focus) {
-          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
+          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex'))
             mainEl.setAttribute('tabindex', '-1');
-          }
           this._focusNoScroll(mainEl);
         }
       }
@@ -248,7 +245,7 @@ export const FootyConsent = {
   },
 
   bindSettingsTriggers() {
-    if (typeof document === 'undefined') return;
+    if (typeof document > 'u') return;
     document.querySelectorAll('[data-action="open-cookie-settings"]').forEach((btn) => {
       btn.removeEventListener('click', this._onTriggerClick);
       btn.addEventListener('click', this._onTriggerClick);
@@ -258,7 +255,7 @@ export const FootyConsent = {
   _onTriggerClick(e) {
     e?.preventDefault?.();
     FootyConsent._lastTriggerEl =
-      e?.currentTarget || (typeof document !== 'undefined' ? document.activeElement : null);
+      e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
     FootyConsent.showBanner({ focus: true, scrollIntoView: true });
   },
 };
@@ -267,21 +264,18 @@ export function initAnalyticsAndConsent() {
   bindAnalyticsFlushListeners();
   const consent = FootyConsent.getConsent();
   if (consent !== 'denied') captureLandingAttribution();
-  if (!consent) {
-    FootyConsent.showBanner();
-  } else {
+  if (!consent) FootyConsent.showBanner();
+  else {
     updateGtagConsent(consent);
     replayOfflineTelemetryQueue();
   }
   FootyConsent.bindSettingsTriggers();
 
-  // Error tracking catcher (anonymous exception logging)
-  if (typeof window !== 'undefined') {
+  if (typeof window < 'u') {
     window.addEventListener?.('online', replayOfflineTelemetryQueue);
     const logErr = (description, fatal) => {
-      if (FootyConsent.getConsent() === 'granted') {
+      if (FootyConsent.getConsent() === 'granted')
         window.gtag?.('event', 'exception', { description, fatal });
-      }
     };
     window.addEventListener('error', (e) =>
       logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)

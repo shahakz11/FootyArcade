@@ -45,7 +45,7 @@
     const isWc = slug === 'world-cup';
     if (!isWc && !DOMESTIC_LEAGUES.includes(slug)) return false;
 
-    const m = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html$/i);
+    const m = path.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+)\.html$/i);
     const gid = gameId || (m ? m[1] : '');
     return !(
       gid &&
@@ -74,7 +74,7 @@
     const path = getLoc()?.pathname || '';
     cachedLeagueScriptUrl = src
       ? src.replace(/footy-permalink(?:\.min)?\.js/, 'footy-league-mode.min.js')
-      : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-league-mode.min.js`;
+      : `${/\/[a-z]{2}\/games\//i.test(path) ? '../../games/' : '../games/'}footy-league-mode.min.js`;
     return cachedLeagueScriptUrl;
   }
 
@@ -131,7 +131,7 @@
         : typeof window !== 'undefined' && window.location && window.location.pathname
           ? window.location.pathname
           : '';
-    const match = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
+    const match = path.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
     if (!match) return null;
     const puzzleNum = parseInt(match[2], 10);
     return Number.isFinite(puzzleNum) ? { gameId: match[1], puzzleNum } : null;
@@ -178,7 +178,7 @@
       if (typeof catBase === 'string' && /\/catalog\/?$/.test(catBase)) {
         base = catBase.replace(/\/catalog\/?$/, '/puzzles');
       } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-        base = window.location.pathname.includes('/es/games/')
+        base = /\/[a-z]{2}\/games\//i.test(window.location.pathname)
           ? '../../games/puzzles'
           : '../games/puzzles';
       }
@@ -229,40 +229,62 @@
     const puzzleNum = opts.puzzleNum;
     const isFuture = opts.reason === 'future';
     const isOffline = opts.reason === 'offline';
-    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+    const lang = _getNavLocale();
+    const pick = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
     const title = isOffline
-      ? es
-        ? `El Puzzle #${puzzleNum} no está disponible sin conexión`
-        : `Puzzle #${puzzleNum} isn't available offline`
+      ? pick(
+          `Puzzle #${puzzleNum} isn't available offline`,
+          `El Puzzle #${puzzleNum} no está disponible sin conexión`,
+          `O Desafio #${puzzleNum} não está disponível offline`
+        )
       : isFuture
-        ? es
-          ? `El Puzzle #${puzzleNum} aún no está disponible`
-          : `Puzzle #${puzzleNum} isn't available yet`
-        : es
-          ? `No se encontró el Puzzle #${puzzleNum}`
-          : `Puzzle #${puzzleNum} could not be found`;
+        ? pick(
+            `Puzzle #${puzzleNum} isn't available yet`,
+            `El Puzzle #${puzzleNum} aún no está disponible`,
+            `O Desafio #${puzzleNum} ainda não está disponível`
+          )
+        : pick(
+            `Puzzle #${puzzleNum} could not be found`,
+            `No se encontró el Puzzle #${puzzleNum}`,
+            `O Desafio #${puzzleNum} não foi encontrado`
+          );
     const body = isOffline
-      ? es
-        ? `El puzzle de archivo #${puzzleNum} aún no está guardado para jugar sin internet. Vuelve a conectarte e inténtalo de nuevo, o juega el reto de hoy.`
-        : `Archive puzzle #${puzzleNum} hasn\u2019t been saved for offline play yet. Reconnect and try again, or jump into today\u2019s cached puzzle.`
+      ? pick(
+          `Archive puzzle #${puzzleNum} hasn\u2019t been saved for offline play yet. Reconnect and try again, or jump into today\u2019s cached puzzle.`,
+          `El puzzle de archivo #${puzzleNum} aún no está guardado para jugar sin internet. Vuelve a conectarte e inténtalo de nuevo, o juega el reto de hoy.`,
+          `O desafio de arquivo #${puzzleNum} ainda não foi salvo para jogar offline. Reconecte-se e tente novamente, ou jogue o desafio de hoje.`
+        )
       : isFuture
-        ? es
-          ? 'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.'
-          : 'This challenge has not been published yet. Come back later or play today\u2019s live puzzle.'
-        : es
-          ? 'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.'
-          : 'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.';
-    const cta = es ? 'Jugar el puzzle de hoy' : "Play Today's Puzzle";
-    const retryCta = es ? 'Reintentar' : 'Try Again';
-    const hubCta = es ? 'Volver al inicio' : 'Back to Hub';
-    const hubHref = es ? '/es/' : '/';
+        ? pick(
+            'This challenge has not been published yet. Come back later or play today\u2019s live puzzle.',
+            'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.',
+            'Este desafio ainda não foi publicado. Volte mais tarde ou jogue o desafio de hoje.'
+          )
+        : pick(
+            'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.',
+            'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.',
+            'Este desafio não está disponível ou o link é inválido. Jogue o desafio de hoje.'
+          );
+    const cta = pick("Play Today's Puzzle", 'Jugar el puzzle de hoy', 'Jogar o desafio de hoje');
+    const retryCta = pick('Try Again', 'Reintentar', 'Tentar novamente');
+    const hubCta = pick('Back to Hub', 'Volver al inicio', 'Voltar ao início');
+    const hubHref =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLocalePrefix === 'function'
+        ? `${FootyI18n.getLocalePrefix()}/`
+        : lang === 'en'
+          ? '/'
+          : `/${lang}/`;
     const badgeTxt = isOffline
-      ? es
-        ? `PUZZLE #${puzzleNum} — SIN CONEXIÓN`
-        : `PUZZLE #${puzzleNum} — OFFLINE`
-      : es
-        ? `PUZZLE #${puzzleNum} — NO DISPONIBLE`
-        : `PUZZLE #${puzzleNum} — UNAVAILABLE`;
+      ? pick(
+          `PUZZLE #${puzzleNum} — OFFLINE`,
+          `PUZZLE #${puzzleNum} — SIN CONEXIÓN`,
+          `DESAFIO #${puzzleNum} — OFFLINE`
+        )
+      : pick(
+          `PUZZLE #${puzzleNum} — UNAVAILABLE`,
+          `PUZZLE #${puzzleNum} — NO DISPONIBLE`,
+          `DESAFIO #${puzzleNum} — INDISPONÍVEL`
+        );
 
     const iconMarkup = isOffline
       ? `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M16.72 11.06A10.94 10.94 0 0 1 19 12.55M12 20h.01"/></svg>`
@@ -622,17 +644,31 @@
       in_progress: 'En curso',
       unplayed: 'Sin jugar',
     },
+    pt: {
+      won: 'Resolvido',
+      partial: 'Parcial',
+      loss: 'Errado',
+      in_progress: 'Em andamento',
+      unplayed: 'Não jogado',
+    },
   };
 
-  function _isSpanishNavLocale(pathname) {
-    if (typeof document !== 'undefined' && /^es\b/i.test(document.documentElement?.lang || '')) {
-      return true;
+  function _getNavLocale(pathname) {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+      const l = FootyI18n.getLang();
+      if (l === 'es' || l === 'pt') return l;
+    }
+    if (typeof document !== 'undefined') {
+      const docLang = String(document.documentElement?.lang || '').toLowerCase();
+      if (docLang.startsWith('es')) return 'es';
+      if (docLang.startsWith('pt')) return 'pt';
     }
     const p =
       typeof pathname === 'string' && pathname
         ? pathname
         : (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
-    return /^\/es(?:\/|$)/i.test(p);
+    const m = p.match(/^\/(es|pt)(?:\/|$)/i);
+    return m ? m[1].toLowerCase() : 'en';
   }
 
   function _readNavTargetStatus(gameId, target, storageOpt) {
@@ -734,22 +770,17 @@
           dot.classList?.add?.('fa-nav-status-dot', `fa-nav-status-dot--${validStatus}`);
           dot.setAttribute?.('aria-hidden', 'true');
         }
-        const isEs = Boolean(statusInfo?.isEs);
+        const lang = statusInfo?.lang || (statusInfo?.isEs ? 'es' : 'en');
+        const pickDir = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
         const dirLabel =
           statusInfo?.direction === 'front'
             ? statusInfo?.isToday
-              ? isEs
-                ? 'Puzzle de hoy'
-                : "Today's puzzle"
-              : isEs
-                ? 'Siguiente puzzle'
-                : 'Next puzzle'
-            : isEs
-              ? 'Puzzle anterior'
-              : 'Previous puzzle';
+              ? pickDir("Today's puzzle", 'Puzzle de hoy', 'Desafio de hoje')
+              : pickDir('Next puzzle', 'Siguiente puzzle', 'Próximo desafio')
+            : pickDir('Previous puzzle', 'Puzzle anterior', 'Desafio anterior');
         const numSuffix =
           statusInfo?.puzzleNum > 0 && !statusInfo?.isToday ? ` #${statusInfo.puzzleNum}` : '';
-        const statusText = NAV_STATUS_LABELS[isEs ? 'es' : 'en'][validStatus];
+        const statusText = (NAV_STATUS_LABELS[lang] || NAV_STATUS_LABELS.en)[validStatus];
         const fullLabel = `${dirLabel}${numSuffix} — ${statusText}`;
         setAttr('aria-label', fullLabel);
         setAttr('title', fullLabel);
@@ -868,7 +899,7 @@
       }
     }
 
-    const isEs = _isSpanishNavLocale(pathname);
+    const lang = _getNavLocale(pathname);
     const backStatus = backHref ? _readNavTargetStatus(gameId, backTarget, opts.storage) : null;
     const frontStatus = frontHref ? _readNavTargetStatus(gameId, frontTarget, opts.storage) : null;
 
@@ -877,14 +908,14 @@
       status: backStatus,
       puzzleNum: backTarget?.puzzleNum || 0,
       isToday: false,
-      isEs,
+      lang,
     });
     _setNavButtonState(frontBtn, frontHref, {
       direction: 'front',
       status: frontStatus,
       puzzleNum: frontTarget?.puzzleNum || 0,
       isToday: Boolean(frontTarget?.isToday),
-      isEs,
+      lang,
     });
     return { backHref, frontHref, mode, backStatus, frontStatus };
   }
