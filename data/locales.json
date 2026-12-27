@@ -1,0 +1,237 @@
+{
+  "defaultLocale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "name": "English",
+      "nativeName": "English",
+      "htmlLang": "en",
+      "hreflang": "en",
+      "ogLocale": "en_US",
+      "urlPrefix": "",
+      "assetDepth": 1,
+      "manifestPath": "/manifest.json",
+      "switcherLabel": "EN",
+      "switcherTitle": "Switch to English",
+      "catalogPath": "data/i18n/en.json",
+      "activeGames": [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "played_with",
+        "passport_fc",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates",
+        "more_or_less"
+      ],
+      "routes": {
+        "games": "/games",
+        "leagues": "/leagues",
+        "guides": "/guides",
+        "trivia": "/trivia",
+        "answers": "/answers",
+        "clubs": "/clubs",
+        "nations": "/nations",
+        "awards": "/awards",
+        "play": "/play"
+      },
+      "robotsAllow": [
+        "/manifest.json",
+        "/games/*.html$",
+        "/games/transfer_destination.html$",
+        "/leagues/$",
+        "/leagues/*/$",
+        "/guides/$",
+        "/guides/*/$",
+        "/trivia/$",
+        "/answers/$",
+        "/answers/*/$",
+        "/clubs/*/$",
+        "/nations/*/$",
+        "/awards/*/$",
+        "/play/*/$"
+      ],
+      "robotsAiAllow": [
+        "/trivia/$",
+        "/answers/$",
+        "/answers/*/$",
+        "/clubs/*/$",
+        "/nations/*/$",
+        "/awards/*/$",
+        "/play/*/$"
+      ],
+      "staticPages": [
+        "index.html",
+        "about.html",
+        "contact.html",
+        "report-bug.html",
+        "privacy.html",
+        "terms.html",
+        "marketing.html",
+        "404.html"
+      ],
+      "llms": {
+        "sectionHeading": "## Daily Game Modes (English)",
+        "modeColumn": "Game Mode",
+        "livesColumn": "Lives",
+        "urlColumn": "Direct URL",
+        "livesUnit": "Lives",
+        "unlimitedLivesTemplate": "Unlimited ({rounds} rounds)",
+        "gameNames": {}
+      }
+    },
+    {
+      "code": "es",
+      "name": "Spanish",
+      "nativeName": "Español",
+      "htmlLang": "es",
+      "hreflang": "es",
+      "ogLocale": "es_ES",
+      "urlPrefix": "/es",
+      "assetDepth": 2,
+      "manifestPath": "/es/manifest.json",
+      "switcherLabel": "ES",
+      "switcherTitle": "Cambiar a Español",
+      "catalogPath": "data/i18n/es.json",
+      "activeGames": [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "played_with",
+        "passport_fc",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates",
+        "more_or_less"
+      ],
+      "routes": {
+        "games": "/es/games",
+        "leagues": "/es/ligas",
+        "guides": "/es/guias",
+        "trivia": "/es/trivia",
+        "answers": "/es/respuestas",
+        "clubs": "/es/clubes",
+        "nations": "/es/selecciones",
+        "awards": "/es/premios",
+        "play": "/es/jugar"
+      },
+      "robotsAllow": [
+        "/es/manifest.json",
+        "/es/games/*.html$",
+        "/es/games/transfer_destination.html$",
+        "/es/ligas/$",
+        "/es/ligas/*/$",
+        "/es/guias/$",
+        "/es/guias/*/$",
+        "/es/trivia/$",
+        "/es/respuestas/$",
+        "/es/respuestas/*/$",
+        "/es/clubes/*/$",
+        "/es/selecciones/*/$",
+        "/es/premios/*/$",
+        "/es/jugar/*/$"
+      ],
+      "robotsAiAllow": [
+        "/es/trivia/$",
+        "/es/respuestas/$",
+        "/es/respuestas/*/$",
+        "/es/clubes/*/$",
+        "/es/selecciones/*/$",
+        "/es/premios/*/$",
+        "/es/jugar/*/$"
+      ],
+      "staticPages": [
+        "es/index.html",
+        "es/about.html",
+        "es/contact.html",
+        "es/report-bug.html",
+        "es/privacy.html",
+        "es/terms.html",
+        "es/marketing.html"
+      ],
+      "llms": {
+        "sectionHeading": "## Modos de Juego Diarios (Español)",
+        "modeColumn": "Modo de Juego",
+        "livesColumn": "Vidas",
+        "urlColumn": "URL Directa",
+        "livesUnit": "Vidas",
+        "unlimitedLivesTemplate": "Sin límite ({rounds} rondas)",
+        "gameNames": {}
+      }
+    },
+    {
+      "code": "pt",
+      "name": "Portuguese (Brazil)",
+      "nativeName": "Português",
+      "htmlLang": "pt-BR",
+      "hreflang": "pt-BR",
+      "ogLocale": "pt_BR",
+      "urlPrefix": "/pt",
+      "assetDepth": 2,
+      "manifestPath": "/pt/manifest.json",
+      "switcherLabel": "PT",
+      "switcherTitle": "Mudar para Português",
+      "catalogPath": "data/i18n/pt.json",
+      "activeGames": [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "linem_up",
+        "passport_fc",
+        "more_or_less"
+      ],
+      "routes": {
+        "games": "/pt/games",
+        "leagues": "/pt/ligas",
+        "clubs": "/pt/clubes",
+        "nations": "/pt/selecoes"
+      },
+      "robotsAllow": [
+        "/pt/manifest.json",
+        "/pt/games/*.html$",
+        "/pt/games/transfer_destination.html$",
+        "/pt/ligas/$",
+        "/pt/ligas/*/$",
+        "/pt/clubes/*/$",
+        "/pt/selecoes/*/$"
+      ],
+      "robotsAiAllow": [
+        "/pt/ligas/*/$",
+        "/pt/clubes/*/$",
+        "/pt/selecoes/*/$"
+      ],
+      "staticPages": [
+        "pt/index.html"
+      ],
+      "llms": {
+        "sectionHeading": "## Modos Diários Piloto (Português PT-BR)",
+        "modeColumn": "Modo de Jogo",
+        "livesColumn": "Vidas",
+        "urlColumn": "URL Direta",
+        "livesUnit": "Vidas",
+        "unlimitedLivesTemplate": "Ilimitado ({rounds} rodadas)",
+        "gameNames": {
+          "top_transfers": "Top Transferências",
+          "transfer_destination": "Destino da Transferência",
+          "top_scorers": "Artilheiros",
+          "club_connect": "Conexão de Clubes",
+          "player_chain": "Cadena de Jogadores",
+          "played_with": "Jogou Com",
+          "passport_fc": "Passaporte FC",
+          "this_and_that": "Isto e Aquilo",
+          "anyone_but": "Qualquer Um Menos",
+          "linem_up": "Escalação",
+          "teammates": "Companheiros",
+          "more_or_less": "Mais ou Menos"
+        }
+      }
+    }
+  ]
+}

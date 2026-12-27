@@ -79,14 +79,31 @@ export function enforceCanonicalDomain() {
   return false;
 }
 
+export const resolveActiveLocale = () => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+    const lang = String(FootyI18n.getLang() || '')
+      .trim()
+      .toLowerCase();
+    if (lang) return lang.split('-')[0];
+  }
+  const htmlLang =
+    typeof document !== 'undefined'
+      ? String(document.documentElement?.lang || '')
+          .trim()
+          .toLowerCase()
+      : '';
+  if (htmlLang && htmlLang !== 'en') return htmlLang.split('-')[0];
+  const pathname = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
+  const m = pathname.match(/^\/([a-z]{2})(?:\/|$)/i);
+  if (m) return m[1].toLowerCase();
+  return 'en';
+};
+
 export const isSpanishLocale = () => {
   if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
     return FootyI18n.isSpanish();
   }
-  return (
-    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-    Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
-  );
+  return resolveActiveLocale() === 'es';
 };
 
 export function escapeStatsHtml(str) {

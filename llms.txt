@@ -55,14 +55,14 @@
 
 ## Modos Diários Piloto (Português PT-BR)
 
-| Modo de Jogo | Formato | URL Direta |
+| Modo de Jogo | Vidas | URL Direta |
 |---|:---:|---|
 | **Top Transferências** | 5 Vidas | https://playmaker.best/pt/games/top_transfers.html |
 | **Destino da Transferência** | 5 Vidas | https://playmaker.best/pt/games/transfer_destination.html |
-| **Artilheiros** | 5 Vidas | https://playmaker.best/pt/games/top_scorers.html |
-| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
+| **Artilheiros** | 6 Vidas | https://playmaker.best/pt/games/top_scorers.html |
 | **Passaporte FC** | 5 Vidas | https://playmaker.best/pt/games/passport_fc.html |
-| **Mais ou Menos** | 10 Rodadas | https://playmaker.best/pt/games/more_or_less.html |
+| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
+| **Mais ou Menos** | 5 Vidas | https://playmaker.best/pt/games/more_or_less.html |
 
 ## Key Facts, Social Features & Verification
 - **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026). Built-in VAR appeal workflow validates disputed records.

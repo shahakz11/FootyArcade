@@ -160,14 +160,31 @@
     return false;
   }
 
+  const resolveActiveLocale = () => {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+      const lang = String(FootyI18n.getLang() || '')
+        .trim()
+        .toLowerCase();
+      if (lang) return lang.split('-')[0];
+    }
+    const htmlLang =
+      typeof document !== 'undefined'
+        ? String(document.documentElement?.lang || '')
+            .trim()
+            .toLowerCase()
+        : '';
+    if (htmlLang && htmlLang !== 'en') return htmlLang.split('-')[0];
+    const pathname = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
+    const m = pathname.match(/^\/([a-z]{2})(?:\/|$)/i);
+    if (m) return m[1].toLowerCase();
+    return 'en';
+  };
+
   const isSpanishLocale = () => {
     if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
       return FootyI18n.isSpanish();
     }
-    return (
-      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-      Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
-    );
+    return resolveActiveLocale() === 'es';
   };
 
   function escapeStatsHtml(str) {
@@ -1575,7 +1592,23 @@
   }
 
   // ── Module: src/footy-ui/js/accessibility.js ──
-  // Accessible live-region announcer, modal dialog controller, and focus preservation
+  // Accessible live-region announcer, focus primitives, and bypass landmarks
+
+  const _dlg = () => runtimeState._footyDialog;
+  const FootyDialogProxy = {
+    open: (el, o) =>
+      _dlg()
+        ? _dlg().open(el, o)
+        : (runtimeState._loadDialog?.().then((m) => m?.FootyDialog?.open(el, o)) ?? null),
+    close: (el, o) => (_dlg() ? _dlg().close(el, o) : false),
+    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
+    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
+    getStack: () => (_dlg() ? _dlg().getStack() : []),
+    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
+    focusSafely: (el) => focusSafely(el),
+    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+  };
 
   // ────────────────────────────────────────────────────────
   // 1.5. FootyAnnouncer — Centralized ARIA Live-Region Utility (WCAG 2.2 4.1.3)
@@ -1749,10 +1782,154 @@
     };
   })();
 
-  const FootyDialog = (() => {
-    const FOCUSABLE_SELECTOR =
-      'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
+  function focusSafely(el) {
+    if (!el?.focus) return false;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      try {
+        el.focus();
+      } catch (_err) {
+        return false;
+      }
+    }
+    return true;
+  }
 
+  function showGuessError(msg, elOrId = 'error-message') {
+    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+    if (el) {
+      el.textContent = msg;
+      el.classList?.remove('hidden');
+    }
+    FootyAnnouncer.announce(msg, 'assertive');
+    return msg;
+  }
+
+  // ────────────────────────────────────────────────────────
+  // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
+  // ────────────────────────────────────────────────────────
+  function initBypassAndLandmarks() {
+    const doc = typeof document !== 'undefined' && document.body ? document : null;
+    if (!doc) return { skipLink: null, main: null, nav: null };
+
+    const skipLabel = uiT(
+      'skip_to_main',
+      isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
+    );
+    const navLabel = uiT(
+      'nav_primary_aria',
+      isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
+    );
+    const ensureTab = (el) => {
+      if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
+        el.setAttribute?.('tabindex', '-1');
+    };
+
+    // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
+    const main = doc.querySelector?.('main') || null;
+    const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
+    if (main) ensureTab(main);
+
+    // 2. Prepend a single focus-only skip link as the first child of <body>
+    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    if (main && !skipLink && typeof doc.createElement === 'function') {
+      skipLink = $el('a');
+      skipLink.className = 'fa-skip-link';
+      skipLink.setAttribute?.('href', `#${targetId}`);
+      skipLink.textContent = skipLabel;
+      skipLink.addEventListener?.('click', (e) => {
+        const target = $id(targetId) || doc.querySelector?.('main');
+        if (!target) return;
+        e?.preventDefault?.();
+        ensureTab(target);
+        focusSafely(target);
+        scrollToElement(target, { block: 'start' });
+      });
+      if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
+      else doc.body.prepend?.(skipLink);
+    }
+
+    // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
+    let nav = null;
+    const header = doc.querySelector?.('header') || null;
+    if (header) {
+      nav =
+        header.getAttribute?.('role') === 'navigation'
+          ? header
+          : header.querySelector?.('nav, [role="navigation"]') || null;
+      if (!nav) {
+        const isNavCandidate = (el) =>
+          Boolean(
+            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
+          );
+        let navTarget =
+          header.querySelector?.('.fa-game-header-controls') ||
+          Array.from(header.children || [])
+            .reverse()
+            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+          null;
+        if (!navTarget) {
+          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
+          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
+        }
+        if (navTarget?.setAttribute) {
+          navTarget.setAttribute('role', 'navigation');
+          navTarget.setAttribute('aria-label', navLabel);
+          nav = navTarget;
+        }
+      }
+    }
+
+    return { skipLink, main, nav };
+  }
+
+  // ── Module: src/footy-ui/js/dialog.js ──
+  // Accessible modal dialog controller (WCAG 2.2) — loaded lazily by modal modules
+
+  const FOCUSABLE_SELECTOR =
+    'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
+
+  function isElementVisible(el, boundary) {
+    if (!el || el.disabled || el.hasAttribute?.('hidden')) return false;
+
+    let cur = el;
+    while (cur && cur !== boundary) {
+      if (
+        cur.classList?.contains?.('hidden') ||
+        cur.hasAttribute?.('hidden') ||
+        cur.getAttribute?.('aria-hidden') === 'true' ||
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden'
+      ) {
+        return false;
+      }
+      if (
+        typeof window !== 'undefined' &&
+        window.getComputedStyle &&
+        typeof HTMLElement !== 'undefined' &&
+        cur instanceof HTMLElement
+      ) {
+        const cs = window.getComputedStyle(cur);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      }
+      cur = cur.parentNode;
+    }
+    return true;
+  }
+
+  function getFocusableElements(container) {
+    if (!container?.querySelectorAll) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) =>
+        el &&
+        !el.disabled &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        isElementVisible(el, container)
+    );
+  }
+
+  const FootyDialog = (() => {
     const SKIP_INERT_TAGS = new Set('SCRIPT,STYLE,LINK,META,TEMPLATE,NOSCRIPT'.split(','));
     const stack = [];
     const savedSiblingStates = new Map();
@@ -1761,59 +1938,6 @@
 
     function supportsInert() {
       return typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
-    }
-
-    function isElementVisible(el, boundary) {
-      if (!el || el.disabled || el.hasAttribute?.('hidden')) return false;
-
-      let cur = el;
-      while (cur && cur !== boundary) {
-        if (
-          cur.classList?.contains?.('hidden') ||
-          cur.hasAttribute?.('hidden') ||
-          cur.getAttribute?.('aria-hidden') === 'true' ||
-          cur.style?.display === 'none' ||
-          cur.style?.visibility === 'hidden'
-        ) {
-          return false;
-        }
-        if (
-          typeof window !== 'undefined' &&
-          window.getComputedStyle &&
-          typeof HTMLElement !== 'undefined' &&
-          cur instanceof HTMLElement
-        ) {
-          const cs = window.getComputedStyle(cur);
-          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-        }
-        cur = cur.parentNode;
-      }
-      return true;
-    }
-
-    function getFocusableElements(container) {
-      if (!container?.querySelectorAll) return [];
-      return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-        (el) =>
-          el &&
-          !el.disabled &&
-          el.getAttribute?.('tabindex') !== '-1' &&
-          isElementVisible(el, container)
-      );
-    }
-
-    function focusSafely(el) {
-      if (!el?.focus) return false;
-      try {
-        el.focus({ preventScroll: true });
-      } catch (_) {
-        try {
-          el.focus();
-        } catch (_err) {
-          return false;
-        }
-      }
-      return true;
     }
 
     function getBodyRoot(el) {
@@ -2080,15 +2204,24 @@
     };
   })();
 
-  // ────────────────────────────────────────────────────────
-  // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
-  // ────────────────────────────────────────────────────────
+  runtimeState._footyDialog = FootyDialog;
+  if (typeof window !== 'undefined' && window.FootyUI) {
+    window.FootyUI.FootyDialog = FootyDialog;
+  }
+
+  function setFieldInvalid(field, errorId, isInvalid) {
+    if (!field) return;
+    const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
+    field[fn]?.('aria-invalid', 'true');
+    if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
+  }
+
   function isElementFocusableTarget(el) {
     return Boolean(
       el?.focus &&
       el.isConnected !== false &&
       !el.disabled &&
-      FootyDialog.isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
+      isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
     );
   }
 
@@ -2103,8 +2236,7 @@
 
   function queryContainerFocusables(container, itemSelector) {
     if (!container) return [];
-    if (!itemSelector || !container.querySelectorAll)
-      return FootyDialog.getFocusableElements(container);
+    if (!itemSelector || !container.querySelectorAll) return getFocusableElements(container);
     try {
       return Array.from(container.querySelectorAll(itemSelector)).filter(
         (el) =>
@@ -2112,45 +2244,23 @@
           !el.disabled &&
           el.isConnected !== false &&
           el.getAttribute?.('tabindex') !== '-1' &&
-          FootyDialog.isElementVisible(el, container)
+          isElementVisible(el, container)
       );
     } catch (_) {
       return [];
     }
   }
 
-  /**
-   * Safely moves keyboard focus to the first connected, visible, focusable candidate
-   * without triggering viewport scroll jumps (uses FootyDialog.focusSafely).
-   *
-   * @param {Element|string|Array<Element|string>|null} target
-   * @param {string|Array<Element|string>} [fallbackSelectors=['#guess-input']]
-   * @returns {Element|null} The element that received focus, or null if none succeeded.
-   */
   function moveFocusSafely(target, fallbackSelectors) {
     const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
     const fallbacks = fallbackSelectors === undefined ? ['#guess-input'] : toArr(fallbackSelectors);
     for (const cand of [...toArr(target), ...fallbacks]) {
       const el = resolveFocusElement(cand);
-      if (el && isElementFocusableTarget(el) && FootyDialog.focusSafely(el)) return el;
+      if (el && isElementFocusableTarget(el) && focusSafely(el)) return el;
     }
     return null;
   }
 
-  /**
-   * Runs a DOM mutation (hiding, disabling, or replacing controls via innerHTML) while
-   * preserving logical keyboard focus order when the activated trigger or container held focus.
-   *
-   * @param {Element|string|null} triggerEl
-   * @param {Function} mutationFn
-   * @param {object} [options]
-   * @param {Element|string} [options.container]
-   * @param {string} [options.itemSelector]
-   * @param {Element|string|Function} [options.preferredTarget]
-   * @param {string|Array<Element|string>} [options.fallbackSelectors=['#guess-input']]
-   * @param {boolean} [options.force=false]
-   * @returns {*} The return value of mutationFn.
-   */
   function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     if (typeof mutationFn !== 'function') return undefined;
     const opts = options || {};
@@ -2196,10 +2306,8 @@
 
     const result = mutationFn();
 
-    // Do not steal focus if mutation opened a modal dialog
     if (FootyDialog.isOpen()) return result;
 
-    // If focus already moved intentionally to another connected, visible focusable control, keep it
     const activeAfter = doc?.activeElement || null;
     if (
       activeAfter &&
@@ -2212,14 +2320,12 @@
       return result;
     }
 
-    // Priority 1: Explicit preferredTarget
     if (opts.preferredTarget) {
       const preferred =
         typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
       if (tryFocus(preferred)) return result;
     }
 
-    // Priority 2: Next (or previous if last) focusable control in DOM order within container
     const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
     if (postContainer) {
       const trySib = (el) =>
@@ -2235,107 +2341,11 @@
       if (trySib(prevSiblingEl)) return result;
     }
 
-    // Priority 3: Fallback selectors (defaults to '#guess-input')
     moveFocusSafely(
       null,
       opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input']
     );
     return result;
-  }
-
-  function setFieldInvalid(field, errorId, isInvalid) {
-    if (!field) return;
-    const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
-    field[fn]?.('aria-invalid', 'true');
-    if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
-  }
-
-  function showGuessError(msg, elOrId = 'error-message') {
-    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (el) {
-      el.textContent = msg;
-      el.classList?.remove('hidden');
-    }
-    FootyAnnouncer.announce(msg, 'assertive');
-    return msg;
-  }
-
-  // ────────────────────────────────────────────────────────
-  // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
-  // ────────────────────────────────────────────────────────
-  function initBypassAndLandmarks() {
-    const doc = typeof document !== 'undefined' && document.body ? document : null;
-    if (!doc) return { skipLink: null, main: null, nav: null };
-
-    const skipLabel = uiT(
-      'skip_to_main',
-      isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
-    );
-    const navLabel = uiT(
-      'nav_primary_aria',
-      isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
-    );
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
-        el.setAttribute?.('tabindex', '-1');
-    };
-
-    // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
-    const main = doc.querySelector?.('main') || null;
-    const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
-    if (main) ensureTab(main);
-
-    // 2. Prepend a single focus-only skip link as the first child of <body>
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
-    if (main && !skipLink && typeof doc.createElement === 'function') {
-      skipLink = $el('a');
-      skipLink.className = 'fa-skip-link';
-      skipLink.setAttribute?.('href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
-      skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
-        if (!target) return;
-        e?.preventDefault?.();
-        ensureTab(target);
-        FootyDialog.focusSafely(target);
-        scrollToElement(target, { block: 'start' });
-      });
-      if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
-      else doc.body.prepend?.(skipLink);
-    }
-
-    // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
-    let nav = null;
-    const header = doc.querySelector?.('header') || null;
-    if (header) {
-      nav =
-        header.getAttribute?.('role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
-      if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
-            .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
-          null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
-        if (navTarget?.setAttribute) {
-          navTarget.setAttribute('role', 'navigation');
-          navTarget.setAttribute('aria-label', navLabel);
-          nav = navTarget;
-        }
-      }
-    }
-
-    return { skipLink, main, nav };
   }
 
   // ── Module: src/footy-ui/js/notifications.js ──
@@ -4250,6 +4260,158 @@
     },
   });
 
+  // ── Module: src/footy-ui/js/consent-ui.js ──
+  // Secondary GDPR Cookie Consent Banner UI — loaded lazily when banner is shown
+
+  const BANNER_ID = 'fa-cookie-consent-banner';
+
+  function _setMetrics(h, open) {
+    if (typeof document === 'undefined') return;
+    document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
+    document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
+  }
+
+  function _syncBannerMetrics(ctx, banner) {
+    if (!banner || typeof document === 'undefined') return;
+    const rect = banner.getBoundingClientRect?.();
+    const heightPx = Math.ceil(
+      rect?.height > 0
+        ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+          ? Math.max(rect.height, window.innerHeight - rect.top)
+          : rect.height
+        : Math.max(0, banner.offsetHeight || 0)
+    );
+    _setMetrics(heightPx, true);
+  }
+
+  function _clearBannerMetrics(ctx) {
+    _setMetrics(0, false);
+    if (ctx._resizeHandler && typeof window !== 'undefined') {
+      window.removeEventListener?.('resize', ctx._resizeHandler);
+      ctx._resizeHandler = null;
+    }
+  }
+
+  function _focusNoScroll(el) {
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      el.focus();
+    }
+  }
+
+  function _focusAndScrollBanner(banner, opts) {
+    if (!banner || !opts?.focus) return;
+    const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
+    const target =
+      ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) || ids.map($id).find(Boolean);
+    if (target?.focus) _focusNoScroll(target);
+  }
+
+  function showConsentBanner(ctx, options = {}) {
+    const opts = options || {};
+    const existing = $id(BANNER_ID);
+    if (existing) {
+      if (ctx._hideTimer) {
+        clearTimeout(ctx._hideTimer);
+        ctx._hideTimer = null;
+      }
+      existing.style.opacity = '';
+      existing.style.transform = '';
+      _syncBannerMetrics(ctx, existing);
+      _focusAndScrollBanner(existing, opts);
+      return;
+    }
+
+    const banner = $el('div');
+    banner.id = BANNER_ID;
+    banner.className = 'fa-consent-banner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-labelledby', 'fa-consent-title');
+
+    const prefix = isSpanishLocale() ? '/es' : '';
+    const link = (p, label) =>
+      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
+    const btnCls =
+      'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
+
+    banner.innerHTML =
+      `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
+      `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
+      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
+      `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
+      `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
+      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
+      `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
+
+    document.body?.appendChild?.(banner);
+
+    _syncBannerMetrics(ctx, banner);
+    const syncLive = () => {
+      const liveBanner = $id(BANNER_ID);
+      if (liveBanner) _syncBannerMetrics(ctx, liveBanner);
+    };
+    banner.addEventListener?.(
+      'animationend',
+      () => {
+        if (!ctx._hideTimer && $id(BANNER_ID) === banner) {
+          _syncBannerMetrics(ctx, banner);
+        }
+      },
+      { once: true }
+    );
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame?.(syncLive);
+      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
+      ctx._resizeHandler = syncLive;
+      window.addEventListener?.('resize', syncLive);
+    }
+
+    $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
+    $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
+
+    _focusAndScrollBanner(banner, opts);
+  }
+
+  function hideConsentBanner(ctx) {
+    const el = $id(BANNER_ID);
+    const triggerEl = ctx._lastTriggerEl;
+    ctx._lastTriggerEl = null;
+    _clearBannerMetrics(ctx);
+
+    if (el) {
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
+        try {
+          triggerEl.focus();
+        } catch (e) {}
+      } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
+        const mainEl = document.querySelector?.('main');
+        if (mainEl?.focus) {
+          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
+            mainEl.setAttribute('tabindex', '-1');
+          }
+          _focusNoScroll(mainEl);
+        }
+      }
+
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(16px)';
+      if (ctx._hideTimer) clearTimeout(ctx._hideTimer);
+      ctx._hideTimer = setTimeout(() => {
+        ctx._hideTimer = null;
+        el.remove?.();
+      }, 200);
+    }
+  }
+
+  const consentUi = {
+    showBanner: showConsentBanner,
+    hideBanner: hideConsentBanner,
+  };
+
+  runtimeState._consentUi = consentUi;
+
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
 
@@ -4267,8 +4429,6 @@
       });
     }
   }
-
-  const BANNER_ID = 'fa-cookie-consent-banner';
 
   const FootyConsent = {
     STORAGE_KEY: 'playmaker_cookie_consent',
@@ -4336,145 +4496,19 @@
     _hideTimer: null,
     _resizeHandler: null,
 
-    _setMetrics(h, open) {
-      if (typeof document === 'undefined') return;
-      document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
-      document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
-    },
-
-    _syncBannerMetrics(banner) {
-      if (!banner || typeof document === 'undefined') return;
-      const rect = banner.getBoundingClientRect?.();
-      const heightPx = Math.ceil(
-        rect?.height > 0
-          ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
-            ? Math.max(rect.height, window.innerHeight - rect.top)
-            : rect.height
-          : Math.max(0, banner.offsetHeight || 0)
-      );
-      this._setMetrics(heightPx, true);
-    },
-
-    _clearBannerMetrics() {
-      this._setMetrics(0, false);
-      if (this._resizeHandler && typeof window !== 'undefined') {
-        window.removeEventListener?.('resize', this._resizeHandler);
-        this._resizeHandler = null;
-      }
-    },
-
     showBanner(options = {}) {
-      const opts = options || {};
-      const existing = $id(BANNER_ID);
-      if (existing) {
-        if (this._hideTimer) {
-          clearTimeout(this._hideTimer);
-          this._hideTimer = null;
-        }
-        existing.style.opacity = '';
-        existing.style.transform = '';
-        this._syncBannerMetrics(existing);
-        this._focusAndScrollBanner(existing, opts);
+      if (runtimeState._consentUi) {
+        runtimeState._consentUi.showBanner(this, options);
         return;
       }
-
-      const banner = $el('div');
-      banner.id = BANNER_ID;
-      banner.className = 'fa-consent-banner';
-      banner.setAttribute('role', 'region');
-      banner.setAttribute('aria-labelledby', 'fa-consent-title');
-
-      const prefix = isSpanishLocale() ? '/es' : '';
-      const link = (p, label) =>
-        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
-      const btnCls =
-        'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
-
-      banner.innerHTML =
-        `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
-        `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
-        `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-        `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
-        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
-        `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
-
-      document.body?.appendChild?.(banner);
-
-      this._syncBannerMetrics(banner);
-      const syncLive = () => {
-        const liveBanner = $id(BANNER_ID);
-        if (liveBanner) this._syncBannerMetrics(liveBanner);
-      };
-      banner.addEventListener?.(
-        'animationend',
-        () => {
-          if (!this._hideTimer && $id(BANNER_ID) === banner) {
-            this._syncBannerMetrics(banner);
-          }
-        },
-        { once: true }
-      );
-      if (typeof window !== 'undefined') {
-        window.requestAnimationFrame?.(syncLive);
-        if (this._resizeHandler) window.removeEventListener?.('resize', this._resizeHandler);
-        this._resizeHandler = syncLive;
-        window.addEventListener?.('resize', syncLive);
-      }
-
-      $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
-      $id('fa-consent-decline')?.addEventListener('click', () => this.setConsent('denied'));
-
-      this._focusAndScrollBanner(banner, opts);
-    },
-
-    _focusNoScroll(el) {
-      try {
-        el.focus({ preventScroll: true });
-      } catch (_) {
-        el.focus();
-      }
-    },
-
-    _focusAndScrollBanner(banner, opts) {
-      if (!banner || !opts?.focus) return;
-      const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
-      const target =
-        ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) ||
-        ids.map($id).find(Boolean);
-      if (target?.focus) this._focusNoScroll(target);
+      return runtimeState
+        ._loadConsentUi?.()
+        .then((m) => m?.showConsentBanner?.(this, options))
+        .catch(() => {});
     },
 
     hideBanner() {
-      const el = $id(BANNER_ID);
-      const triggerEl = this._lastTriggerEl;
-      this._lastTriggerEl = null;
-      this._clearBannerMetrics();
-
-      if (el) {
-        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-        if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
-          try {
-            triggerEl.focus();
-          } catch (e) {}
-        } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
-          const mainEl = document.querySelector?.('main');
-          if (mainEl?.focus) {
-            if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
-              mainEl.setAttribute('tabindex', '-1');
-            }
-            this._focusNoScroll(mainEl);
-          }
-        }
-
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(16px)';
-        if (this._hideTimer) clearTimeout(this._hideTimer);
-        this._hideTimer = setTimeout(() => {
-          this._hideTimer = null;
-          el.remove?.();
-        }, 200);
-      }
+      runtimeState._consentUi?.hideBanner(this);
     },
 
     bindSettingsTriggers() {
@@ -15199,7 +15233,7 @@
       {
         FootyAnnouncer,
         announce: (...a) => FootyAnnouncer.announce(...a),
-        FootyDialog,
+        FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
         FootyStorage,
         initAccentColor,

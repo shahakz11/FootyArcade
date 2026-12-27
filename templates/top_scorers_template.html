@@ -52,9 +52,9 @@
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=131"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=131"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-7PVAYCIO.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-FBHC4BSP.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-XI7352SI.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FHQYQCY2.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FLZP33KB.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SC6RI7HY.js"/>
     <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131"/>
@@ -82,23 +82,23 @@
         <!-- Game Intro -->
         <section class="text-center space-y-1.5 sm:space-y-3">
             <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
-                <h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP SCORERS</span> <span class="fa-h1-mod">· Daily Football Top Scorers Quiz</span></h1>
+                <h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>{{t.tpl_top_scorers}}</span> <span class="fa-h1-mod">{{t.tpl_daily_football_top_scorers_quiz}}</span></h1>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_prev}}/span>
                     </a>
-                    <span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                    <span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>PUZZLE #0</span>
+                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_newer_today_s_puzzle}}>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_next}}/span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
-            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Football &amp; Soccer Top Scorers Quiz</p>
+            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">{{t.tpl_daily_football_soccer_top_scorers_quiz}}</p>
             <h2 id="game-title" class="sr-only sm:not-sr-only font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Top Scorers per League & Season</h2>
             <p class="hidden sm:block text-on-surface-variant text-sm max-w-xl mx-auto">
-                Fill the scorers table below for the given league and season. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!
+                {{t.tpl_fill_the_scorers_table_below_for_the_given}}
             </p>
         </section>
 
@@ -113,7 +113,7 @@
         <!-- Target Info Panel -->
         <div class="text-center">
             <div class="space-y-0.5 sm:space-y-1">
-                <span id="target-label" class="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-on-surface-variant">TOP 10 SCORERS IN</span>
+                <span id="target-label" class="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-on-surface-variant"{{t.tpl_top_10_scorers_in}}/span>
                 <h3 id="target-name" class="font-headline text-2xl sm:text-4xl text-correct uppercase italic tracking-wide neon-text-glow leading-tight">...</h3>
             </div>
         </div>
@@ -125,41 +125,41 @@
                 <div class="flex items-center gap-2">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                         <span class="material-symbols-outlined fill-current" id="fa-heart-icon" aria-hidden="true">favorite</span>
-                        <span class="font-mono text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span id="lives-counter">6</span></span>
+                        <span class="font-mono text-sm font-bold uppercase tracking-wider">{{t.tpl_lives}}<span id="lives-counter">6</span></span>
                     </div>
                     <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> {{t.tpl_1_life}}
                     </button>
                     <button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> {{t.tpl_give_up}}
                     </button>
-                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" title="Local 2-Player Pass &amp; Play">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pass &amp; Play
+                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                     </button>
                 </div>
                 <div class="text-correct font-mono text-sm font-bold uppercase tracking-wider">
-                    Guessed: <span id="score-counter">0</span>/<span id="total-rows-counter">10</span>
+                    {{t.tpl_guessed}} <span id="score-counter">0</span>/<span id="total-rows-counter">10</span>
                 </div>
             </div>
 
             <!-- Input -->
             <div class="space-y-1.5" id="fa-guess-panel">
-                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left"{{t.tpl_guess_player}}
                 <div class="flex gap-2">
                     <div class="flex-grow relative">
                         <input
                             id="guess-input"
                             class="w-full bg-surface-container-low border border-white/10 rounded-xl h-11 sm:h-12 px-3.5 sm:px-4 text-base font-bold text-on-background focus:border-accent transition-all"
-                            placeholder="Search player..."
+                            {{t.tpl_placeholder_search_player}}
                             type="text"
                             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
                         />
                         <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
                     </div>
-                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all"{{t.tpl_guess}}/button>
                 </div>
             </div>
-            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">{{t.tpl_please_select_a_player_name_from_the_dropd}}</div>
         </section>
 
         <!-- Table -->
@@ -169,12 +169,12 @@
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 px-2 w-10 text-center">#</th>
-                            <th scope="col" class="py-3 px-3">Player</th>
-                            <th scope="col" class="py-3 px-3 text-right">Goals</th>
+                            {{t.tpl_player}}
+                            {{t.tpl_goals}}
                             <th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>
-                            <th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Apps</th>
-                            <th scope="col" class="py-3 px-3 hidden lg:table-cell">Nationality</th>
-                            <th scope="col" class="py-3 px-3 w-24 text-center">Actions</th>
+                            {{t.tpl_apps}}
+                            {{t.tpl_nationality}}
+                            {{t.tpl_actions}}
                         </tr>
                     </thead>
                     <tbody id="table-body" class="divide-y divide-white/5">
@@ -186,12 +186,12 @@
 
         <!-- Wrong Guesses Feed -->
         <section id="wrong-guesses-section" class="max-w-md mx-auto space-y-2 hidden">
-            <h2 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INCORRECT GUESSES</h2>
+            <h2 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center"{{t.tpl_incorrect_guesses}}/h2>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
             <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -357,12 +357,12 @@
 
     <!-- How To Play Modal -->
     <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-on-background font-title">Goal:</strong> Name the top 10 goalscorers for today's featured league and season.</p>
-                <p><strong class="text-on-background font-title">1. Search &amp; Guess:</strong> Type and select players from the search bar. Any correct player in the top 10 rankings instantly populates their leaderboard row!</p>
-                <p><strong class="text-on-background font-title">2. Free Clues &amp; Reveals:</strong> Click the lightbulb icon on any row to uncover nationality, club, and appearance hints. Click the eye icon to reveal the player if you are stuck.</p>
-                <p><strong class="text-on-background font-title">3. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If your player scored enough goals to qualify, appeal the decision via official VAR review.</p>
-                <p><strong class="text-on-background font-title">4. Winning:</strong> Identify all 10 top goalscorers before running out of lives to clear the board!</p>
-                <p><strong class="text-on-background font-title">5. Database Scope:</strong> Includes official league goals scored across the designated season or tournament.</p>
+                {{t.tpl_goal_name_the_top_10_goalscorers_for_today}}
+                {{t.tpl_1_search_guess_type_and_select_players_fro}}
+                {{t.tpl_2_free_clues_reveals_click_the_ligh_7b0d41}}
+                {{t.tpl_3_lives_var_incorrect_guesses_deduc_a2678f}}
+                {{t.tpl_4_winning_identify_all_10_top_goalscorers_}}
+                {{t.tpl_5_database_scope_includes_official_league_}}
             
     <!-- /PARTIAL:how_to_play_modal -->
 
@@ -371,7 +371,7 @@
     <!-- SLOT:extra -->
             <!-- Giphy GIF Element -->
             <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Giphy GIF" />
+                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" {{t.tpl_alt_giphy_gif}} />
             </div>
     <!-- /SLOT:extra -->
     <!-- /PARTIAL:result_modal -->

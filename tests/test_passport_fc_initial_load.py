@@ -38,6 +38,9 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
         with open(template_path, encoding="utf-8") as f:
             content = f.read()
+        from scripts.i18n_locale import render_template_i18n
+
+        content = render_template_i18n(content, "en")
 
         # 1. Anchor club hero card header should be neutral placeholder "..."
         self.assertRegex(

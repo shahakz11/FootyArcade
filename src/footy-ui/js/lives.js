@@ -2,7 +2,7 @@
 import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, playSfx } from './core.js';
 import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
 import { toast } from './notifications.js';
 import {
   W,
@@ -365,7 +365,7 @@ export function FootyWrongGuesses(sectionId, containerId, opts) {
       D()
         ?.querySelectorAll('.fa-feedback-backdrop')
         .forEach((el) => {
-          FootyDialog.close(el);
+          runtimeState._footyDialog?.close(el);
           el.remove();
         });
       W()?.FootyUI?.startVarReview?.(varAppeals.get(entryKey) || appealOpts);
@@ -715,7 +715,10 @@ export function createSolveTimer(opts = {}) {
   const doc = D();
   const win = W();
   const isPaused = () =>
-    !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
+    !!(
+      doc?.hidden ||
+      (runtimeState._footyDialog?.getStack() || []).some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
+    );
   const listen = (el, on, name, fn, cap) =>
     el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
   let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;

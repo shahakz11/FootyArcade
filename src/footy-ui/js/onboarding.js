@@ -3,7 +3,7 @@ import '../css/onboarding.css';
 import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
 import { runtimeState } from './state.js';
 import { isVarSupportedGame } from './registry.js';
-import { FootyDialog } from './accessibility.js';
+import { FootyDialog } from './dialog.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
 

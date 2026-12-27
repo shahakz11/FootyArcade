@@ -11,7 +11,7 @@ import {
   getDisplayPrefs,
   FEEDBACK_WEBHOOK_URL,
 } from './core.js';
-import { FootyDialog, setFieldInvalid } from './accessibility.js';
+import { FootyDialog, setFieldInvalid } from './dialog.js';
 import { toast } from './notifications.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';

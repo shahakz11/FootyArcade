@@ -119,14 +119,6 @@ OUTPUT_DIR = "games"
 CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
-PT_PILOT_GAME_IDS = (
-    "top_transfers",
-    "transfer_destination",
-    "top_scorers",
-    "linem_up",
-    "passport_fc",
-    "more_or_less",
-)
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "131"
@@ -313,6 +305,18 @@ if __name__ == "__main__":
 
 from scripts import build_content_hubs
 from scripts.i18n_es import DEMONYM_EN_TO_ES, localize_anyone_but_label_es  # noqa: F401
+from scripts.i18n_locale import (
+    get_active_games,
+    get_locale_config,
+    get_locale_regex_alternation,
+    get_locales_for_game,
+    load_locales_registry,
+    localize_anyone_but_label,
+    render_language_switcher,
+    render_template_i18n,
+)
+
+PT_PILOT_GAME_IDS = get_active_games("pt")
 
 
 def load_seo_metadata(path=None):
@@ -683,138 +687,6 @@ def _inject_pt_pilot_head_and_switcher(html, game_id, lang="en", day_offset=0):
     )
 
 
-def localize_for_portuguese(
-    html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0
-):
-    """
-    Transforms English compiled HTML into a localized Brazilian Portuguese (pt-BR) pilot game page:
-    - lang="pt-BR", canonical URL, and <head> metadata + JSON-LD from data/seo_metadata.json
-    - Assets and scripts mapped to ../../ relative depth + footy-i18n.pt.min.js + ../manifest.json
-    - Strict 3-way hreflang (en, es, pt-BR, x-default) and EN | ES | PT switcher with PT active
-    - Pre-rendered PT-BR UI text, GEO blocks, and sibling pilot links
-    """
-    game_id = game_cfg["id"]
-    seo_metadata = load_seo_metadata()
-
-    head_end_match = re.search(r"</head>", html, flags=re.IGNORECASE)
-    if head_end_match:
-        head_html = html[: head_end_match.start()]
-        pt_html = html[head_end_match.start() :]
-    else:
-        head_html = html
-        pt_html = ""
-
-    # 1. Localize <head>
-    head_html = re.sub(r'<html\b([^>]*?)\blang="en"([^>]*?)>', r'<html\1lang="pt-BR"\2>', head_html)
-    head_html = head_html.replace(
-        f'<link rel="canonical" href="https://playmaker.best/games/{game_id}.html"',
-        f'<link rel="canonical" href="https://playmaker.best/pt/games/{game_id}.html"',
-    )
-    head_html = head_html.replace('href="../assets/', 'href="../../assets/')
-    head_html = head_html.replace('src="../assets/', 'src="../../assets/')
-    head_html = head_html.replace('href="../games/', 'href="../../games/')
-    head_html = head_html.replace('src="../games/', 'src="../../games/')
-    head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.pt.min.js")
-    head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
-    head_html = render_head_metadata_and_jsonld(
-        head_html,
-        game_id,
-        lang="pt",
-        seo_metadata=seo_metadata,
-        puzzle_num=puzzle_num,
-        day_offset=day_offset,
-        is_back_in_time=is_back_in_time,
-    )
-
-    # 2. Update relative asset paths in <body> for 2-level depth (pt/games/)
-    pt_html = pt_html.replace('href="../assets/', 'href="../../assets/')
-    pt_html = pt_html.replace('src="../assets/', 'src="../../assets/')
-    pt_html = pt_html.replace('href="../games/', 'href="../../games/')
-    pt_html = pt_html.replace('src="../games/', 'src="../../games/')
-    pt_html = pt_html.replace("footy-i18n.en.min.js", "footy-i18n.pt.min.js")
-    pt_html = pt_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
-    pt_html = pt_html.replace('href="../about.html"', 'href="/about.html"')
-    pt_html = pt_html.replace('href="../contact.html"', 'href="/contact.html"')
-    pt_html = pt_html.replace('href="../privacy.html"', 'href="/privacy.html"')
-    pt_html = pt_html.replace('href="../terms.html"', 'href="/terms.html"')
-    pt_html = pt_html.replace('href="../report-bug.html"', 'href="/report-bug.html"')
-    pt_html = pt_html.replace('href="../"', 'href="/pt/"')
-    pt_html = pt_html.replace('href="/"', 'href="/pt/"')
-
-    # 3. Set active state on PT in #lang-switcher (and idle on EN/ES)
-    active_cls = "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
-    idle_cls = "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
-
-    def _normalize_pt_switcher(match):
-        block = match.group(0)
-        block = block.replace(active_cls, idle_cls)
-        block = re.sub(
-            r'(<a\s+href="/pt/games/[^"]+"[^>]*class=")[^"]*(")',
-            rf"\1{active_cls}\2",
-            block,
-            count=1,
-        )
-        return block
-
-    pt_html = re.sub(
-        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
-        _normalize_pt_switcher,
-        pt_html,
-        count=1,
-        flags=re.DOTALL | re.IGNORECASE,
-    )
-
-    # 4. Localize core visible HTML UI copy (outside <script> blocks)
-    ui_replacements = [
-        ("DAILY ARCADE", "ARCADE DIÁRIO"),
-        ("How to Play", "Como Jogar"),
-        ("Give Up", "Desistir"),
-        ("Check VAR", "Revisar VAR"),
-        ("Report Bug", "Reportar Erro"),
-        ("Privacy Policy", "Política de Privacidade"),
-        ("Terms &amp; Conditions", "Termos de Uso"),
-        ("Cookie Preferences", "Preferências de Cookies"),
-        ("ALL RIGHTS RESERVED.", "TODOS OS DIREITOS RESERVADOS."),
-        ("Top Transfers", "Top Transferências"),
-        ("Transfer Destination", "Destino da Transferência"),
-        ("Top Scorers", "Artilheiros"),
-        ("Lin'em Up", "Escalação"),
-        ("Passport FC", "Passaporte FC"),
-        ("More or Less", "Mais ou Menos"),
-        ("· Daily Football Transfer Quiz", "· Quiz Diário de Transferências"),
-        ("· Daily Football Career Path Quiz", "· Quiz Diário de Carreira"),
-        ("· Daily Football Top Scorers Quiz", "· Quiz Diário de Artilheiros"),
-        ("· Daily Football Starting XI Quiz", "· Quiz Diário de Escalações"),
-        ("· Daily Football Nationality Quiz", "· Quiz Diário de Nacionalidades"),
-        ("· Football Higher or Lower Quiz", "· Quiz de Futebol Mais ou Menos"),
-    ]
-    segments = _split_script_segments(pt_html)
-    for idx in range(0, len(segments), 2):
-        seg = segments[idx]
-        for en_str, pt_str in ui_replacements:
-            seg = seg.replace(en_str, pt_str)
-        segments[idx] = seg
-    pt_html = "".join(segments)
-
-    # 5. Inject FootyI18n.setLang('pt') before MAX_BACK_DAYS
-    pt_html = pt_html.replace(
-        "const MAX_BACK_DAYS",
-        "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('pt');\n        const MAX_BACK_DAYS",
-    )
-
-    # 6. Inject canonical PT-BR <article>, Quick Facts, How-To/FAQ, and sibling pilot links
-    pt_html = build_geo_surfaces.inject_game_geo_blocks(
-        pt_html, game_cfg, lang="pt", seo_metadata=seo_metadata
-    )
-    resolved_games = all_games if all_games is not None else load_all_games()
-    pt_html = build_geo_surfaces.inject_game_static_links(
-        pt_html, resolved_games, game_id, lang="pt"
-    )
-
-    full_pt = _inject_pt_pilot_head_and_switcher(
-        head_html + pt_html, game_id, lang="pt", day_offset=day_offset
-    )
-    return full_pt
 
 
 def generate_pt_manifest(root_dir=ROOT_DIR):
@@ -1155,1396 +1027,227 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     return out_path
 
 
-def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
+def _localize_anyone_but_data(game_data, locale):
+    """Localize Anyone But criteria labels on the structured JSON object before serialization."""
+    if not isinstance(game_data, dict) or locale == "en":
+        return game_data
+    import copy
+
+    data_copy = copy.deepcopy(game_data)
+
+    def _walk(obj):
+        if isinstance(obj, dict):
+            if "label" in obj and isinstance(obj["label"], str):
+                obj["label"] = localize_anyone_but_label(obj["label"], locale)
+            for v in obj.values():
+                _walk(v)
+        elif isinstance(obj, list):
+            for item in obj:
+                _walk(item)
+
+    _walk(data_copy)
+    return data_copy
+
+
+def _inject_locale_hreflangs(head_html, game_id):
+    """Ensure <head> declares rel=alternate hreflang links for every locale supporting game_id."""
+    active_locales = get_locales_for_game(game_id)
+    if not active_locales:
+        return head_html
+    alt_lines = []
+    default_url = f"https://playmaker.best/games/{game_id}.html"
+    for entry in active_locales:
+        prefix = entry["urlPrefix"]
+        href = f"https://playmaker.best{prefix}/games/{game_id}.html"
+        alt_lines.append(f'    <link rel="alternate" hreflang="{entry["hreflang"]}" href="{href}"/>')
+        if entry["code"] == "en":
+            default_url = href
+    alt_lines.append(f'    <link rel="alternate" hreflang="x-default" href="{default_url}"/>')
+    alt_block = "\n".join(alt_lines)
+
+    # Strip existing hreflang links in <head> and insert cleanly after canonical link
+    cleaned = re.sub(
+        r'^[ \t]*<link\s+rel="alternate"\s+hreflang="[^"]+"\s+href="[^"]+"\s*/?>[ \t]*\r?\n?',
+        "",
+        head_html,
+        flags=re.MULTILINE | re.IGNORECASE,
+    )
+    canonical_re = re.compile(r'(<link\s+rel="canonical"\s+href="[^"]+"\s*/?>)', re.IGNORECASE)
+    if canonical_re.search(cleaned):
+        return canonical_re.sub(rf"\1\n{alt_block}", cleaned, count=1)
+    return cleaned + "\n" + alt_block
+
+
+def render_game_html_for_locale(
+    html,
+    game_cfg,
+    locale,
+    puzzle_num,
+    is_back_in_time,
+    all_games=None,
+    day_offset=0,
+):
     """
-    Transforms English compiled HTML into a fully localized Spanish game page:
-    - lang="es", canonical URL, and <head> metadata + JSON-LD rendered from data/seo_metadata.json
-    - Assets and scripts mapped to ../../ relative depth
-    - UI, table headers, headings, dynamic JS strings, and <article> replacements scoped strictly to <body>
-    - Sets active state on the ES switcher button
-    - Injects Spanish game note and FootyI18n language trigger
+    Build-time locale renderer powered by data/locales.json and data/i18n/<locale>.json:
+    - Expands all {{t.key}} template placeholders via scripts/i18n_locale.py (fail-fast on missing keys)
+    - Sets <html lang>, canonical URL, hreflang alternates, asset depth, manifest, and <head> JSON-LD
+    - Renders #lang-switcher from data/locales.json
+    - Injects localized GEO blocks and static sibling links with zero post-render string replacement loops
     """
     game_id = game_cfg["id"]
+    locale_cfg = get_locale_config(locale)
+    code = locale_cfg["code"]
+    html_lang = locale_cfg["htmlLang"]
+    url_prefix = locale_cfg["urlPrefix"]
+    asset_depth = int(locale_cfg.get("assetDepth", 1))
     seo_metadata = load_seo_metadata()
 
-    # Validate title_es fail-fast contract
+    # Validate title_es fail-fast contract when rendering Spanish
     title_override = None
-    if "title_es" in game_cfg:
-        raw_title_es = game_cfg.get("title_es")
-        if not isinstance(raw_title_es, str) or not raw_title_es.strip():
+    if code == "es":
+        if "title_es" in game_cfg:
+            raw_title_es = game_cfg.get("title_es")
+            if not isinstance(raw_title_es, str) or not raw_title_es.strip():
+                raise ValueError(
+                    f"Missing required non-empty 'title_es' in games.json for game '{game_id}'"
+                )
+            reg_title_es = seo_metadata.get(game_id, {}).get("es", {}).get("title")
+            if raw_title_es.strip() != reg_title_es:
+                title_override = raw_title_es.strip()
+        elif game_id not in seo_metadata or not seo_metadata[game_id].get("es", {}).get("title"):
             raise ValueError(
-                f"Missing required non-empty 'title_es' in games.json for game '{game_id}'"
+                f"Missing required non-empty 'title_es' in games.json or {SEO_METADATA_FILE} for game '{game_id}'"
             )
-        reg_title_es = seo_metadata.get(game_id, {}).get("es", {}).get("title")
-        if raw_title_es.strip() != reg_title_es:
-            title_override = raw_title_es.strip()
-    elif game_id not in seo_metadata or not seo_metadata[game_id].get("es", {}).get("title"):
-        raise ValueError(
-            f"Missing required non-empty 'title_es' in games.json or {SEO_METADATA_FILE} for game '{game_id}'"
-        )
 
-    # Split document strictly into <head> and <body> so UI replacements never corrupt <head> or JSON-LD
-    head_end_match = re.search(r"</head>", html, flags=re.IGNORECASE)
+    # 1. Render all {{t.key}} placeholders for this locale (fails fast if any key is missing)
+    rendered = render_template_i18n(html, code)
+
+    # 2. Split strictly into <head> and <body>
+    head_end_match = re.search(r"</head>", rendered, flags=re.IGNORECASE)
     if head_end_match:
-        head_html = html[: head_end_match.start()]
-        es_html = html[head_end_match.start() :]
+        head_html = rendered[: head_end_match.start()]
+        body_html = rendered[head_end_match.start() :]
     else:
-        head_html = html
-        es_html = ""
+        head_html = rendered
+        body_html = ""
 
-    # 1. Localize <head>: lang="es", canonical URL, asset depth, and registry metadata + JSON-LD
-    head_html = re.sub(r'<html\b([^>]*?)\blang="en"([^>]*?)>', r'<html\1lang="es"\2>', head_html)
-    head_html = head_html.replace(
-        f'<link rel="canonical" href="https://playmaker.best/games/{game_id}.html"',
-        f'<link rel="canonical" href="https://playmaker.best/es/games/{game_id}.html"',
+    # 3. Localize <head>: lang attribute, canonical, asset paths, i18n bundle, metadata & JSON-LD
+    head_html = re.sub(
+        r'<html\b([^>]*?)\blang="[^"]*"([^>]*?)>',
+        rf'<html\1lang="{html_lang}"\2>',
+        head_html,
+        count=1,
     )
-    head_html = head_html.replace('href="../assets/', 'href="../../assets/')
-    head_html = head_html.replace('src="../assets/', 'src="../../assets/')
-    head_html = head_html.replace('href="../games/', 'href="../../games/')
-    head_html = head_html.replace('src="../games/', 'src="../../games/')
-    head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
-    head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
+    canonical_href = f"https://playmaker.best{url_prefix}/games/{game_id}.html"
+    head_html = re.sub(
+        r'<link\s+rel="canonical"\s+href="[^"]+"',
+        f'<link rel="canonical" href="{canonical_href}"',
+        head_html,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    if asset_depth > 1:
+        rel_root = "../" * asset_depth
+        for attr in ("href", "src"):
+            for folder in ("assets/", "games/"):
+                head_html = head_html.replace(f'{attr}="../{folder}', f'{attr}="{rel_root}{folder}')
+        head_html = head_html.replace('href="../favicon.ico"', f'href="{rel_root}favicon.ico"')
+    head_html = re.sub(
+        r"footy-i18n\.[a-z]+\.min\.js",
+        f"footy-i18n.{code}.min.js",
+        head_html,
+    )
     head_html = render_head_metadata_and_jsonld(
         head_html,
         game_id,
-        lang="es",
+        lang=code,
         seo_metadata=seo_metadata,
         title_override=title_override,
         puzzle_num=puzzle_num,
         day_offset=day_offset,
         is_back_in_time=is_back_in_time,
     )
-    if game_id == "linem_up":
+    head_html = _inject_locale_hreflangs(head_html, game_id)
+    if code == "es" and game_id == "linem_up":
         head_html = head_html.replace(
             'content="lin\'em up, line up quiz, football lineups, soccer starting xi, football trivia, playmaker, champions league lineups"',
             'content="once inicial, quiz alineaciones historicas futbol, onces iniciales, trivia de futbol, playmaker, alineaciones champions league"',
         )
 
-    # 2. Update relative asset paths in <body> for 2-level depth (es/games/)
-    es_html = es_html.replace('href="../assets/', 'href="../../assets/')
-    es_html = es_html.replace('src="../assets/', 'src="../../assets/')
-    es_html = es_html.replace('href="../games/', 'href="../../games/')
-    es_html = es_html.replace('src="../games/', 'src="../../games/')
-    es_html = es_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
-    es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
-    es_html = re.sub(
-        r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',
-        r'<a href="../about.html"\1>Acerca de</a>',
-        es_html,
+    # 4. Update relative asset paths and locale-specific trust links in <body>
+    if asset_depth > 1:
+        rel_root = "../" * asset_depth
+        for attr in ("href", "src"):
+            for folder in ("assets/", "games/"):
+                body_html = body_html.replace(f'{attr}="../{folder}', f'{attr}="{rel_root}{folder}')
+        body_html = body_html.replace('href="../favicon.ico"', f'href="{rel_root}favicon.ico"')
+    body_html = re.sub(
+        r"footy-i18n\.[a-z]+\.min\.js",
+        f"footy-i18n.{code}.min.js",
+        body_html,
     )
-    es_html = re.sub(
-        r'<a\s+href="\.\./contact\.html"([^>]*)>Contact</a>',
-        r'<a href="../contact.html"\1>Contacto</a>',
-        es_html,
-    )
-    es_html = re.sub(
-        r'<a\s+href="\.\./report-bug\.html"([^>]*)>Report Bug</a>',
-        r'<a href="../report-bug.html"\1>Reportar Error</a>',
-        es_html,
-    )
-    es_html = es_html.replace(
-        'aria-label="Report puzzle issue" title="Report puzzle issue"',
-        'aria-label="Reportar problema del puzzle" title="Reportar problema del puzzle"',
-    )
-    es_html = re.sub(
-        r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
-        r'<a href="../privacy.html"\1>Política de Privacidad</a>',
-        es_html,
-    )
-    es_html = re.sub(
-        r'<a\s+href="\.\./terms\.html"([^>]*)>Terms (?:&amp;|&) Conditions</a>',
-        r'<a href="../terms.html"\1>Términos y Condiciones</a>',
-        es_html,
-    )
-
-    # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
-    es_html = _rewrite_lang_switcher_archive_hrefs(es_html, game_id, day_offset)
-    es_html = re.sub(
-        r'class="px-2 py-0\.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"\s+title="Switch to English">EN</a>',
-        'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>',
-        es_html,
-    )
-    es_html = re.sub(
-        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+(?:lang="es"\s+)?title="Cambiar a Español"(?:\s+lang="es")?>ES</a>',
-        'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>',
-        es_html,
-    )
-
-    # 4. Global UI, Navigation, Counter, and Button replacements
-    global_replacements = [
-        # How to Play Modal content (Placed first to avoid single-token collisions like 'Lives:' -> 'Vidas:')
-        # Passport FC
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Fill today\'s club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> Completa el pasaporte del club reuniendo los 4 sellos de nacionalidad para el <strong class="text-on-background font-title">Club Ancla</strong> destacado.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Progressive Stamps:</strong> Name any qualifying footballer who played for today\'s anchor club and represented the designated nationality. Each destination unlocks once you solve the previous one!</p>',
-            '<p><strong class="text-on-background font-title">1. Sellos Progresivos:</strong> Nombra a cualquier futbolista válido que haya jugado en el club ancla representando a la nacionalidad indicada. ¡Cada país se desbloquea al acertar el anterior!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. Escalating Difficulty:</strong> The passport starts with major footballing nations (large talent pool) and ascends to <em>The Unicorn</em> — a rare nation with only 1 or 2 eligible legends in club history.</p>',
-            '<p><strong class="text-on-background font-title">2. Dificultad Creciente:</strong> El pasaporte empieza con grandes potencias futbolísticas y asciende hasta <em>El Unicornio</em> — un país insólito con solo 1 o 2 leyendas en la historia del club.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Any Valid Player Works:</strong> If Barcelona &amp; France is active, you can name any French player who wore the Blaugrana shirt (e.g. Henry, Griezmann, Dembélé, Thuram, Umtiti, or Koundé).</p>',
-            '<p><strong class="text-on-background font-title">3. Cualquier Jugador Válido Sirve:</strong> Si el reto es Barcelona y Francia, puedes nombrar a cualquier francés que haya vestido la camiseta blaugrana (ej. Henry, Griezmann, Dembélé, Thuram, Umtiti o Koundé).</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player qualifies, appeal the decision via official VAR review.</p>',
-            '<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador es válido, apela la decisión mediante la revisión oficial del VAR.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. Hints &amp; Skip:</strong> Reveal position clues if you need guidance, or skip ahead to the next destination without losing a life.</p>',
-            '<p><strong class="text-on-background font-title">5. Pistas y Saltar:</strong> Revela pistas de posición si necesitas ayuda, o salta al siguiente país sin perder vidas.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout club history (updated to June 2026).</p>',
-            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y fichajes oficiales del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>',
-        ),
-        # Top Transfers
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Uncover the top 10 most expensive transfer signings for today\'s featured club or nationality.</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> Descubre el top 10 de fichajes más caros del club o país destacado de hoy.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Search &amp; Guess:</strong> Type and select any footballer from the search bar. If they are among the top 10 record signings, their row is revealed and your score increases!</p>',
-            '<p><strong class="text-on-background font-title">1. Buscar y Adivinar:</strong> Escribe y selecciona cualquier futbolista en el buscador. Si está entre los 10 fichajes récord, ¡su fila se revelará y sumará a tu puntuación!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. Free Clues &amp; Reveals:</strong> Click the lightbulb icon on any row to reveal transfer fee, year, and previous club clues. Click the eye icon to reveal the player if you are stuck.</p>',
-            '<p><strong class="text-on-background font-title">2. Pistas y Revelaciones:</strong> Pulsa la bombilla en cualquier fila para ver el coste, año y club de origen. Pulsa el icono del ojo si quieres revelar directamente al jugador.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player belongs in the top 10 rankings, submit a VAR appeal for automated review.</p>',
-            '<p><strong class="text-on-background font-title">3. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador pertenece al top 10, envía una apelación al VAR para su revisión automática.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Winning:</strong> Discover all 10 record signings before running out of lives to achieve a Mastermind victory!</p>',
-            '<p><strong class="text-on-background font-title">4. Victoria:</strong> ¡Descubre los 10 fichajes récord antes de quedarte sin vidas para lograr la victoria!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. Database Scope:</strong> Covers confirmed senior incoming transfers in the modern era (2012–Present) sourced from official transfer records.</p>',
-            '<p><strong class="text-on-background font-title">5. Base de Datos:</strong> Incluye transferencias oficiales confirmadas del primer equipo en la era moderna (2012–Presente).</p>',
-        ),
-        # Top Scorers
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Name the top 10 goalscorers for today\'s featured league and season.</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> Nombra al top 10 de máximos goleadores de la liga y temporada destacada de hoy.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Search &amp; Guess:</strong> Type and select players from the search bar. Any correct player in the top 10 rankings instantly populates their leaderboard row!</p>',
-            '<p><strong class="text-on-background font-title">1. Buscar y Adivinar:</strong> Escribe y selecciona futbolistas en el buscador. ¡Cualquier acierto en el top 10 completará al instante su fila en la tabla!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. Free Clues &amp; Reveals:</strong> Click the lightbulb icon on any row to uncover nationality, club, and appearance hints. Click the eye icon to reveal the player if you are stuck.</p>',
-            '<p><strong class="text-on-background font-title">2. Pistas y Revelaciones:</strong> Pulsa la bombilla en cualquier fila para desbloquear pistas de país, club y partidos. Pulsa el icono del ojo si quieres revelar directamente al jugador.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If your player scored enough goals to qualify, appeal the decision via official VAR review.</p>',
-            '<p><strong class="text-on-background font-title">3. Vidas y VAR:</strong> Los fallos restan 1 vida. Si tu jugador marcó suficientes goles para calificar, apela la decisión mediante el VAR.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Winning:</strong> Identify all 10 top goalscorers before running out of lives to clear the board!</p>',
-            '<p><strong class="text-on-background font-title">4. Victoria:</strong> ¡Identifica a los 10 máximos goleadores antes de quedarte sin vidas para completar la tabla!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. Database Scope:</strong> Includes official league goals scored across the designated season or tournament.</p>',
-            '<p><strong class="text-on-background font-title">5. Base de Datos:</strong> Incluye goles oficiales anotados en liga durante la temporada o torneo designado.</p>',
-        ),
-        # Transfer Destination
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Retrace the featured footballer\'s career path club-by-club back to where it all began!</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> ¡Recorre la trayectoria del futbolista destacado club a club hasta sus orígenes!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Reverse Chronology:</strong> Start at the player\'s most recent club and work backwards. For each step, identify the previous club they transferred from.</p>',
-            '<p><strong class="text-on-background font-title">1. Orden Cronológico Inverso:</strong> Empieza en el club más reciente y retrocede en el tiempo. En cada paso, identifica el club de procedencia del traspaso.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. Timeline Clues:</strong> Each card displays the transfer year and fee. The destination club is visible—your mission is to name the originating club.</p>',
-            '<p><strong class="text-on-background font-title">2. Pistas de la Línea Temporal:</strong> Cada tarjeta muestra el año y coste del fichaje. El club de destino es visible: tu misión es acertar el club de origen.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Step Reveals:</strong> Stuck on a difficult club? Click the reveal icon to uncover the step and keep moving back in time.</p>',
-            '<p><strong class="text-on-background font-title">3. Revelar Pasos:</strong> ¿Atascado en un club difícil? Pulsa el icono de revelar para desbloquear el paso y seguir retrocediendo en su carrera.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Lives:</strong> Incorrect club guesses deduct 1 life. The game ends if your lives reach 0.</p>',
-            '<p><strong class="text-on-background font-title">4. Vidas:</strong> Los intentos erróneos de club restan 1 vida. La partida termina si las vidas llegan a 0.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. Winning:</strong> Successfully navigate the player\'s entire career history from start to finish!</p>',
-            '<p><strong class="text-on-background font-title">5. Victoria:</strong> ¡Recorre con éxito toda la trayectoria deportiva del jugador de principio a fin!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Covers verified paid permanent senior transfers updated to June 2026 (excludes loans and free transfers).</p>',
-            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Cubre traspasos sénior permanentes con coste verificado actualizados a junio de 2026 (excluye cesiones y agentes libres).</p>',
-        ),
-        # Player Chain
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> Descubre al misterioso <strong class="text-on-background font-title">Jugador del Día</strong> identificando futbolistas a lo largo de una cadena creciente de clubes.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>',
-            '<p><strong class="text-on-background font-title">1. Progresión de la Cadena:</strong> Empieza con 1 club. Cada paso añade otro club a la cadena: nombra a cualquier jugador que haya vestido la camiseta de todos los clubes activos para avanzar.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>',
-            '<p><strong class="text-on-background font-title">2. 🎯 Victoria Directa:</strong> ¡Adivina al Jugador del Día en <em>cualquier</em> paso para ganar la partida de inmediato!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>',
-            '<p><strong class="text-on-background font-title">3. Pistas y Saltar:</strong> Revela pistas de Nacionalidad o Posición del jugador misterioso, o salta una combinación difícil sin penalización.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>',
-            '<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Proponer un jugador no válido que no coincida con todos los clubes activos resta 1 vida. Apela decisiones dudosas mediante el VAR oficial.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>',
-            '<p><strong class="text-on-background font-title">5. Sin Repetir Jugadores:</strong> Una vez enviado un futbolista, no se puede volver a utilizar en la misma partida.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>',
-            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y traspasos oficiales del primer equipo desde 1990 junto a leyendas históricas verificadas de toda la historia del fútbol.</p>',
-        ),
-        # Club Connect
-        (
-            '<p><strong class="text-on-background font-title">Goal:</strong> Identify the single mystery club that signed all 5 featured footballers.</p>',
-            '<p><strong class="text-on-background font-title">Objetivo:</strong> Identifica el club misterioso que fichó a los 5 futbolistas destacados.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">1. Sequential Clues:</strong> Players are revealed one by one in order of transfer fee, from the bargain signing up to the record transfer.</p>',
-            '<p><strong class="text-on-background font-title">1. Pistas Secuenciales:</strong> Los jugadores se revelan uno a uno por orden de coste de traspaso, desde el fichaje más barato hasta el traspaso récord.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">2. Guessing the Club:</strong> After each reveal, type and submit the club you believe signed all currently visible players.</p>',
-            '<p><strong class="text-on-background font-title">2. Adivinar el Club:</strong> Tras cada pista, escribe y envía el club que crees que fichó a todos los jugadores actualmente visibles.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">3. Card Hints:</strong> Click the lightbulb on any revealed player card to uncover the club they were signed from and their transfer fee.</p>',
-            '<p><strong class="text-on-background font-title">3. Pistas de Tarjeta:</strong> Pulsa la bombilla en cualquier tarjeta visible para descubrir el club de origen y el coste de su traspaso.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">4. Lives &amp; Penalties:</strong> You start with 3 lives. Incorrect guesses deduct 1 life and automatically unlock the next player clue to help you connect the dots.</p>',
-            '<p><strong class="text-on-background font-title">4. Vidas y Penalizaciones:</strong> Empiezas con 3 vidas. Cada fallo resta 1 vida y desbloquea automáticamente la siguiente pista para ayudarte a conectar los puntos.</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">5. Winning:</strong> Correctly identify the mystery club at any stage before lives run out to claim victory!</p>',
-            '<p><strong class="text-on-background font-title">5. Victoria:</strong> ¡Identifica correctamente el club misterioso en cualquier momento antes de quedarte sin vidas para ganar!</p>',
-        ),
-        (
-            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Covers official senior transfers and signings across European and international football.</p>',
-            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Cubre traspasos oficiales y fichajes del primer equipo en el fútbol europeo e internacional.</p>',
-        ),
-        # Played With
-        (
-            '<p><strong class="text-white font-title">1. Goal:</strong> Deduce today\'s Mystery Player using 5 teammate clues revealed one by one.</p>',
-            '<p><strong class="text-white font-title">1. Objetivo:</strong> Deduce al Jugador Misterioso de hoy usando 5 pistas de compañeros reveladas una a una.</p>',
-        ),
-        (
-            "<div>🔥 <strong>Clue 1:</strong> Least frequent teammate (fewest matches shared)</div>",
-            "<div>🔥 <strong>Pista 1:</strong> Compañero menos frecuente (menos partidos juntos)</div>",
-        ),
-        (
-            "<div>🧠 <strong>Clue 2:</strong> Low-mid frequency teammate</div>",
-            "<div>🧠 <strong>Pista 2:</strong> Compañero de nivel medio-bajo</div>",
-        ),
-        (
-            "<div>⚡ <strong>Clue 3:</strong> Mid-frequency teammate</div>",
-            "<div>⚡ <strong>Pista 3:</strong> Compañero de frecuencia media</div>",
-        ),
-        (
-            "<div>🎯 <strong>Clue 4:</strong> 10th most frequent teammate</div>",
-            "<div>🎯 <strong>Pista 4:</strong> 10º compañero más frecuente</div>",
-        ),
-        (
-            "<div>🎁 <strong>Clue 5:</strong> #1 all-time most frequent partner</div>",
-            "<div>🎁 <strong>Pista 5:</strong> Compañero #1 más frecuente de su carrera</div>",
-        ),
-        (
-            "<p><strong class=\"text-white font-title\">2. Lives & Guesses:</strong> You have 5 lives. An incorrect guess or clicking 'Skip' deducts a life and reveals the next teammate card.</p>",
-            "<p><strong class=\"text-white font-title\">2. Vidas e Intentos:</strong> Tienes 5 vidas. Un fallo o pulsar 'Saltar' resta 1 vida y revela la siguiente tarjeta de compañero.</p>",
-        ),
-        (
-            '<p><strong class="text-white font-title">3. Hints:</strong> Click the lightbulb on any revealed card to reveal the exact number of matches shared together.</p>',
-            '<p><strong class="text-white font-title">3. Pistas:</strong> Pulsa la bombilla en cualquier tarjeta visible para descubrir el número exacto de partidos juntos.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">4. Scoring:</strong> Solving on Clue 1 awards a perfect 5/5 score ⭐⭐⭐⭐⭐!</p>',
-            '<p><strong class="text-white font-title">4. Puntuación:</strong> ¡Acertar en la Pista 1 otorga una puntuación perfecta de 5/5 ⭐⭐⭐⭐⭐!</p>',
-        ),
-        ("Guess the Mystery Player", "Adivina el Jugador Misterioso"),
-        (
-            "5 teammates revealed by appearances together from least to most frequent. Deduce the mystery star!",
-            "5 compañeros revelados por partidos juntos de menor a mayor frecuencia. ¡Deduce la estrella misteriosa!",
-        ),
-        ("GUESS THE MYSTERY PLAYER:", "ADIVINA EL JUGADOR MISTERIOSO:"),
-        ("Search footballer...", "Buscar futbolista..."),
-        ("Reveal next teammate clue", "Revelar siguiente pista de compañero"),
-        ('title="Reveal appearances together"', 'title="Revelar partidos jugados juntos"'),
-        ("<span>Matches</span>", "<span>Partidos</span>"),
-        ("is not the mystery player of the day!", "no es el jugador misterioso de hoy."),
-        ("is today's mystery player!", "es el jugador misterioso de hoy."),
-        ("Reveals after incorrect guess or skip", "Se revela tras un fallo o al saltar"),
-        ("THE MYSTERY PLAYER WAS", "EL JUGADOR MISTERIOSO ERA"),
-        # Anyone But
-        ("The Inverse Football Trivia", "La Trivia Inversa de Fútbol"),
-        (
-            'Name players who satisfy the 3 criteria tables below. You can guess <strong class="text-white">ANYONE</strong> — except today\'s excluded star!',
-            'Nombra futbolistas que cumplan los 3 criterios de abajo. Puedes adivinar a <strong class="text-white">CUALQUIERA</strong> — ¡excepto la estrella excluida de hoy!',
-        ),
-        ("<span>Anyone But</span>", "<span>Cualquiera Menos</span>"),
-        ("<span>ANYONE BUT</span>", "<span>CUALQUIERA MENOS</span>"),
-        ("THE EXCLUDED PLAYER", "CUALQUIERA MENOS"),
-        ("Type a footballer name...", "Escribe el nombre de un futbolista..."),
-        ('Solved: <span id="solved-count">', 'Aciertos: <span id="solved-count">'),
-        ('Solved: <span id="found-count">', 'Aciertos: <span id="found-count">'),
-        ("Wrong Guesses:", "Intentos Fallidos:"),
-        (
-            '<strong class="text-white font-title">1. Anyone But:</strong> At the top, you\'ll see today\'s excluded star. They fit all 3 tables below, but you <strong class="text-error">CANNOT</strong> guess them!',
-            '<strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!',
-        ),
-        (
-            '<strong class="text-white font-title">1. The Excluded Player:</strong> At the top, you\'ll see today\'s excluded star. They fit all 3 tables below, but you <strong class="text-error">CANNOT</strong> guess them!',
-            '<strong class="text-white font-title">1. El Jugador Excluido:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!',
-        ),
-        (
-            '<strong class="text-white font-title">2. 3 Criteria Tables:</strong> Each table represents a career milestone, club combination, or goal count. Name other players who satisfy each table.',
-            '<strong class="text-white font-title">2. 3 Tablas de Criterios:</strong> Cada tabla representa un hito de carrera, combinación de clubes o goles. Nombra a otros jugadores que cumplan con cada tabla.',
-        ),
-        (
-            '<strong class="text-white font-title">3. Multi-Hit Crossovers:</strong> A player who fits multiple tables will automatically fill slots across all matching tables with a single guess!',
-            '<strong class="text-white font-title">3. Aciertos Múltiples:</strong> ¡Un jugador que coincida con varias tablas completará casillas en todas ellas con un solo intento!',
-        ),
-        (
-            '<strong class="text-white font-title">4. Lives &amp; VAR:</strong> You start with 5 lives. An incorrect guess deducts 1 life (guessing the excluded star reminds you without costing a life). Think a rejected guess qualifies? Appeal with VAR!',
-            '<strong class="text-white font-title">4. Vidas y VAR:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida (adivinar a la estrella excluida te avisará sin restar vidas). ¿Crees que un intento rechazado es válido? ¡Apela con el VAR!',
-        ),
-        (
-            '<strong class="text-white font-title">4. Lives:</strong> You start with 5 lives. An incorrect guess deducts 1 life. (Guessing the excluded star will remind you without costing a life!)',
-            '<strong class="text-white font-title">4. Vidas:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida. (¡Adivinar a la estrella excluida te avisará sin restar vidas!)',
-        ),
-        (
-            '<strong class="text-white font-title">4. Lives:</strong> You start with 5 lives. An incorrect guess or guessing the excluded player deducts 1 life.',
-            '<strong class="text-white font-title">4. Vidas:</strong> Empiezas con 5 vidas. Un intento incorrecto o adivinar al jugador excluido resta 1 vida.',
-        ),
-        (
-            '<strong class="text-white font-title">5. Goal:</strong> Fill as many slots as you can before lives run out!',
-            '<strong class="text-white font-title">5. Objetivo:</strong> ¡Completa tantas casillas como puedas antes de quedarte sin vidas!',
-        ),
-        # Lin'em Up How to Play Modal
-        (
-            '<strong class="text-white">Objective:</strong> Guess the 6 missing starting players (3 from each team) from today\'s featured historic football match.',
-            '<strong class="text-white">Objetivo:</strong> Adivina los 6 futbolistas titulares que faltan (3 de cada equipo) del partido histórico de hoy.',
-        ),
-        (
-            '<strong class="text-white">1. The Match:</strong> Every day features an iconic historic clash (Champions League Finals, El Clásicos, title deciders) with 22 starting players.',
-            '<strong class="text-white">1. El Partido:</strong> Cada día presenta un clásico histórico legendario (Finales de Champions, Clásicos, definiciones de título) con 22 titulares.',
-        ),
-        (
-            '<strong class="text-white">2. The Lineup:</strong> The starting 11 for both teams are displayed in their tactical positions. The 8 revealed players have their names displayed; the 3 missing players per team are displayed in blank.',
-            '<strong class="text-white">2. Las Alineaciones:</strong> El 11 inicial de ambos equipos se muestra en sus posiciones tácticas. Los 8 jugadores revelados muestran sus nombres; los 3 faltantes por equipo aparecen en blanco.',
-        ),
-        (
-            '<strong class="text-white">3. Guessing:</strong> Type a footballer\'s name in the search bar. Guesses apply to both teams! Correct guesses slot in automatically with their name and position.',
-            '<strong class="text-white">3. Adivinar:</strong> Escribe el nombre de un futbolista en el buscador. ¡Los intentos valen para ambos equipos! Los aciertos se colocan automáticamente en su posición.',
-        ),
-        (
-            '<strong class="text-white">4. Win Condition:</strong> Identify all 6 missing starters before losing 5 lives.',
-            '<strong class="text-white">4. Victoria:</strong> Identifica a los 6 titulares que faltan antes de perder 5 vidas.',
-        ),
-        # Navigation & Badges
-        (">Prev<", ">Ant.<"),
-        (">Next<", ">Sig.<"),
-        ("`PUZZLE #${puzzleNum} — PAST`", "`PUZZLE #${puzzleNum} — ANTERIOR`"),
-        (
-            'title="Play previous puzzle (back in time)"',
-            'title="Jugar puzzle anterior (modo retro)"',
-        ),
-        ('title="Play newer/today\'s puzzle"', 'title="Jugar puzzle más reciente / de hoy"'),
-        (
-            'title="Daily puzzle number. Use arrows to play past puzzles!"',
-            'title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!"',
-        ),
-        # Lives & Progress
-        ("Lives:&nbsp;", "Vidas:&nbsp;"),
-        ("Guessed:&nbsp;", "Adivinados:&nbsp;"),
-        ("Guessed:", "Adivinados:"),
-        ("Progress:", "Progreso:"),
-        ("Progress: ", "Progreso: "),
-        ("Step:", "Paso:"),
-        ("Stamp:", "Sello:"),
-        ("+1 Life", "+1 Vida"),
-        ("Give Up", "Rendirse"),
-        (">GUESS<", ">ADIVINAR<"),
-        (">SUBMIT<", ">ENVIAR<"),
-        (">SKIP<", ">SALTAR<"),
-        ("Skip</span>", "Saltar</span>"),
-        ('title="Skip this step if stuck"', 'title="Saltar este paso si te quedas atascado"'),
-        ('title="Skip this nationality stamp"', 'title="Saltar este sello de nacionalidad"'),
-        ('title="Reveal this step (costs 1 life)"', 'title="Revelar este paso (cuesta 1 vida)"'),
-        ('title="Reveal this player"', 'title="Revelar este jugador"'),
-        ('title="Reveal all hints for this row"', 'title="Revelar todas las pistas de esta fila"'),
-        # Table Headers (Top Transfers & Top Scorers)
-        (
-            '<th scope="col" class="py-3 px-3">Player</th>',
-            '<th scope="col" class="py-3 px-3">Jugador</th>',
-        ),
-        (
-            '<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>',
-            '<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">Traspaso</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 text-right">Fee</th>',
-            '<th scope="col" class="py-3 px-3 text-right">Coste</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Year</th>',
-            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Año</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 text-right">Goals</th>',
-            '<th scope="col" class="py-3 px-3 text-right">Goles</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>',
-            '<th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Apps</th>',
-            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Partidos</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nationality</th>',
-            '<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nacionalidad</th>',
-        ),
-        (
-            '<th scope="col" class="py-3 px-3 w-24 text-center">Actions</th>',
-            '<th scope="col" class="py-3 px-3 w-24 text-center">Acciones</th>',
-        ),
-        # Hero Banners & Section Labels (Static substrings)
-        (">RECORD SIGNINGS FOR<", ">FICHAJES RÉCORD DE<"),
-        (">MOST EXPENSIVE TRANSFERS FOR<", ">LOS FICHAJES MÁS CAROS DE<"),
-        (">TOP 10 SCORERS IN<", ">TOP 10 GOLEADORES DE<"),
-        (">ALL-TIME GOALSCORERS FOR<", ">MÁXIMOS GOLEADORES DE<"),
-        (">Player of the Day<", ">Jugador del Día<"),
-        (">Player of the Day</span>", ">Jugador del Día</span>"),
-        (">Mystery Player of the Day<", ">Jugador Misterioso del Día<"),
-        (">Mystery Player of the Day</span>", ">Jugador Misterioso del Día</span>"),
-        (">TODAY'S CLUB PASSPORT<", ">PASAPORTE DEL CLUB DE HOY<"),
-        (">TODAY'S CLUB PASSPORT</span>", ">PASAPORTE DEL CLUB DE HOY</span>"),
-        (">MYSTERY CLUB CONNECTION<", ">CONEXIÓN DE CLUB MISTERIOSO<"),
-        (">REVEAL NEXT CLUE<", ">REVELAR SIGUIENTE PISTA<"),
-        (">TEAMMATE CHAIN<", ">CADENA DE COMPAÑEROS<"),
-        (">STARTING PLAYER<", ">JUGADOR INICIAL<"),
-        (">TARGET PLAYER<", ">JUGADOR OBJETIVO<"),
-        (">CLUB PASSPORT<", ">PASAPORTE DE CLUB<"),
-        (">CAREER TIMELINE<", ">TRAYECTORIA DEPORTIVA<"),
-        (">INCORRECT GUESSES<", ">INTENTOS INCORRECTOS<"),
-        (">Career Chain Progression<", ">Progresión de la Cadena de Clubes<"),
-        (">No Repeat Guesses<", ">Sin Repetir Jugadores<"),
-        (">The Nationality Ladder<", ">La Escalera de Nacionalidades<"),
-        (">Large Pool &rarr; Rare Unicorn<", ">Gran Potencia &rarr; Unicornio Raro<"),
-        (">CAREER RECAP<", ">RESUMEN DE TRAYECTORIA<"),
-        (
-            ">Explore the complete club chain and all eligible footballers for each step.<",
-            ">Explora la cadena completa de clubes y todos los futbolistas válidos de cada paso.<",
-        ),
-        (">Step-by-Step Breakdown<", ">Desglose Paso a Paso<"),
-        (
-            ">Click any step to view valid answers<",
-            ">Haz clic en cualquier paso para ver las respuestas válidas<",
-        ),
-        (">View Results<", ">Ver Resultados<"),
-        (">GAME COMPLETED<", ">JUEGO COMPLETADO<"),
-        (
-            ">Explore all eligible footballers who played for the anchor club for each nation.<",
-            ">Explora todos los futbolistas válidos que jugaron en el club ancla para cada país.<",
-        ),
-        # Clues & Hints
-        ("<span>Hint: Nationality</span>", "<span>Pista: Nacionalidad</span>"),
-        ("<span>Hint: Position</span>", "<span>Pista: Posición</span>"),
-        ('title="Reveal player nationality"', 'title="Revelar nacionalidad del jugador"'),
-        ('title="Reveal player position"', 'title="Revelar posición del jugador"'),
-        ('<span id="hint-btn-text">Hint</span>', '<span id="hint-btn-text">Pista</span>'),
-        (">Instant Win:</strong>", ">Victoria Directa:</strong>"),
-        (
-            "Guess this mystery player at <em>any</em> stage to win instantly!",
-            "¡Adivina al jugador misterioso en <em>cualquier</em> paso para ganar directamente!",
-        ),
-        # Placeholders & Labels
-        (">Guess player</label>", ">Adivinar jugador</label>"),
-        (">Guess club</label>", ">Adivinar club</label>"),
-        ('placeholder="Search player..."', 'placeholder="Buscar jugador..."'),
-        (
-            'placeholder="Type and select player name..."',
-            'placeholder="Escribe y selecciona el nombre del jugador..."',
-        ),
-        (
-            'placeholder="Type and select club name..."',
-            'placeholder="Escribe y selecciona el nombre del club..."',
-        ),
-        ('placeholder="Type and select club..."', 'placeholder="Escribe y selecciona el club..."'),
-        ('placeholder="Type club name..."', 'placeholder="Escribe el nombre del club..."'),
-        (
-            'placeholder="Type a footballer\'s name..."',
-            'placeholder="Escribe el nombre de un futbolista..."',
-        ),
-        (
-            'placeholder="Search player or guess direct win..."',
-            'placeholder="Buscar jugador o ganar directamente..."',
-        ),
-        ('placeholder="Search eligible player..."', 'placeholder="Buscar jugador elegible..."'),
-        # Error & Alert Messages
-        (
-            "Please select a player name from the dropdown.",
-            "Por favor selecciona un jugador de la lista desplegable.",
-        ),
-        (
-            "Please select a valid footballer from the list.",
-            "Por favor selecciona un futbolista válido de la lista.",
-        ),
-        (
-            "Please select a footballer from the dropdown list.",
-            "Por favor selecciona un futbolista de la lista desplegable.",
-        ),
-        (
-            "Please select a club from the autocomplete list.",
-            "Por favor selecciona un club de la lista desplegable.",
-        ),
-        (
-            "Please select a club from the dropdown.",
-            "Por favor selecciona un club de la lista desplegable.",
-        ),
-        (
-            "Please pick a footballer from the dropdown.",
-            "Por favor selecciona un futbolista de la lista desplegable.",
-        ),
-        # Modal End-Game Strings
-        (">PUZZLE COMPLETE!<", ">¡PUZZLE COMPLETADO!<"),
-        (">CONNECTED!<", ">¡CONECTADO!<"),
-        (">THE PLAYER WAS<", ">EL JUGADOR ERA<"),
-        (">Guessed</span>", ">Adivinados</span>"),
-        (">Streak</span>", ">Racha</span>"),
-        (">Best</span>", ">Récord</span>"),
-        (">Score</span>", ">Puntuación</span>"),
-        (">Stamps</span>", ">Sellos</span>"),
-        (">Steps</span>", ">Pasos</span>"),
-        (">Step</span>", ">Paso</span>"),
-        (">Play Past Puzzles</p>", ">Jugar Puzzles Anteriores</p>"),
-        (">Play Past Puzzles<", ">Jugar Puzzles Anteriores<"),
-        (">SHARE</button>", ">COMPARTIR</button>"),
-        (">CLOSE</button>", ">CERRAR</button>"),
-        (">GOT IT</button>", ">ENTENDIDO</button>"),
-        (">THE MYSTERY PLAYER WAS<", ">EL JUGADOR MISTERIOSO ERA<"),
-        (">MYSTERY PLAYER OF THE DAY<", ">JUGADOR MISTERIOSO DEL DÍA<"),
-        (">THE MYSTERY CLUB WAS<", ">EL CLUB MISTERIOSO ERA<"),
-        (">THE MYSTERY CLUB<", ">EL CLUB MISTERIOSO<"),
-        (">COMPLETED</h2>", ">¡COMPLETADO!</h2>"),
-        (">COMPLETED</h3>", ">¡COMPLETADO!</h3>"),
-        (">COMPLETED<", ">¡COMPLETADO!<"),
-        # Lin'em Up Specific Translations
-        (">LINEUPS SOLVED!<", ">¡LÍNEAS COMPLETAS!<"),
-        (">LINEUPS COMPLETED!<", ">¡LÍNEAS COMPLETAS!<"),
-        (">SOLID EFFORT!<", ">¡BUEN INTENTO!<"),
-        (">MATCH COMPLETED<", ">PARTIDO FINALIZADO<"),
-        (">SURRENDERED<", ">RENDIDO<"),
-        (
-            ">GUESS ANY MISSING STARTER FROM EITHER TEAM<",
-            ">ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<",
-        ),
-        (
-            ">GUESS ANY MISSING STARTER (FROM EITHER TEAM)<",
-            ">ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<",
-        ),
-        (">SOLVED</span>", ">ACERTADOS</span>"),
-        (">LIVES</span>", ">VIDAS</span>"),
-        (">LIVES<", ">VIDAS<"),
-        (">GIVE UP</button>", ">RENDIRSE</button>"),
-        (">GIVE UP<", ">RENDIRSE<"),
-        (">Give Up</button>", ">Rendirse</button>"),
-        ('placeholder="Type footballer name..."', 'placeholder="Escribe un futbolista..."'),
-        (">3 MISSING<", ">3 FALTAN<"),
-        (">0/3 FOUND<", ">0/3 ENCONTRADOS<"),
-        (">1/3 FOUND<", ">1/3 ENCONTRADOS<"),
-        (">2/3 FOUND<", ">2/3 ENCONTRADOS<"),
-        (">3/3 FOUND<", ">3/3 ENCONTRADOS<"),
-        (">SHARE RESULT<", ">COMPARTIR RESULTADO<"),
-        (">PAST CHALLENGES:<", ">RETOS ANTERIORES:<"),
-        (
-            "Lin'em Up — Guess Missing Starters from Historic Football Match Lineups | Playmaker",
-            "Lin'em Up — Adivina los Titulares que Faltan en Alineaciones Históricas | Playmaker",
-        ),
-        (
-            "Guess the 6 missing starting players from iconic historic match lineups.",
-            "Adivina los 6 jugadores titulares que faltan en las alineaciones de partidos históricos legendarios.",
-        ),
-        # SEO / Footer Section
-        (">HOW TO PLAY</h2>", ">CÓMO JUGAR</h2>"),
-        (">HOW TO PLAY</h3>", ">CÓMO JUGAR</h3>"),
-        (">MORE DAILY CHALLENGES</h3>", ">MÁS RETOS DIARIOS</h3>"),
-        (">MORE DAILY CHALLENGES</h2>", ">MÁS RETOS DIARIOS</h2>"),
-        (">Transfer Destination</span>", ">Destino de Fichaje</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">Guess a player\'s career path</p>',
-            '<p class="text-on-surface-variant text-xs">Adivina la trayectoria de un jugador</p>',
-        ),
-        (">Top Scorers</span>", ">Máximos Goleadores</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">Name the top goalscorers</p>',
-            '<p class="text-on-surface-variant text-xs">Nombra a los máximos goleadores</p>',
-        ),
-        (
-            '<p class="text-on-surface-variant text-xs">Guess the top goalscorers</p>',
-            '<p class="text-on-surface-variant text-xs">Nombra a los máximos goleadores</p>',
-        ),
-        (">Club Connect</span>", ">Conexión de Clubes</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">5 players, 1 club signed them all — spot the mystery connection</p>',
-            '<p class="text-on-surface-variant text-xs">5 jugadores, 1 club los fichó a todos — descubre la conexión misteriosa</p>',
-        ),
-        (
-            '<p class="text-on-surface-variant text-xs">5 players, 1 club signed them all</p>',
-            '<p class="text-on-surface-variant text-xs">5 jugadores, 1 club los fichó a todos</p>',
-        ),
-        (">Top Transfers</span>", ">Top Fichajes</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">Guess the record transfer signings</p>',
-            '<p class="text-on-surface-variant text-xs">Adivina los fichajes récord de clubes y países</p>',
-        ),
-        (
-            '<p class="text-on-surface-variant text-xs">Guess the record signings</p>',
-            '<p class="text-on-surface-variant text-xs">Adivina los fichajes récord de clubes y países</p>',
-        ),
-        (">Player Chain</span>", ">Cadena de Jugadores</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">Connect players across an expanding club chain</p>',
-            '<p class="text-on-surface-variant text-xs">Conecta jugadores a lo largo de una cadena de clubes</p>',
-        ),
-        (
-            '<p class="text-on-surface-variant text-xs">Connect consecutive clubs through shared teammates</p>',
-            '<p class="text-on-surface-variant text-xs">Conecta clubes consecutivos mediante compañeros de equipo</p>',
-        ),
-        (">Passport FC</span>", ">Pasaporte FC</span>"),
-        (
-            '<p class="text-on-surface-variant text-xs">Collect nationality stamps from major pools to unicorns</p>',
-            '<p class="text-on-surface-variant text-xs">Consigue sellos de nacionalidad de potencias a unicornios</p>',
-        ),
-        ("← Back to Playmaker Lobby", "← Volver al Lobby de Playmaker"),
-        ("← BACK TO PLAYMAKER LOBBY", "← VOLVER AL LOBBY DE PLAYMAKER"),
-        ("Back to Playmaker Lobby", "Volver al Lobby de Playmaker"),
-        ("BACK TO PLAYMAKER LOBBY", "VOLVER AL LOBBY DE PLAYMAKER"),
-        ("Playmaker Lobby", "Lobby de Playmaker"),
-        ("← Back to Playmaker", "← Volver a Playmaker"),
-        ("← BACK TO PLAYMAKER", "← VOLVER A PLAYMAKER"),
-        ("Privacy Policy", "Política de Privacidad"),
-        ("Terms & Conditions", "Términos y Condiciones"),
-        ("Terms &amp; Conditions", "Términos y Condiciones"),
-        (
-            "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.",
-            "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.",
-        ),
-        ("Cookie Preferences", "Preferencias de Cookies"),
-        ("COOKIE PREFERENCES", "PREFERENCIAS DE COOKIES"),
-        ("All Games", "Todos los Juegos"),
-        ("Arcade Lobby", "Lobby Arcade"),
-        (
-            "STEP 1 &mdash; NAME A QUALIFYING FOOTBALLER:",
-            "PASO 1 &mdash; NOMBRA A UN JUGADOR VÁLIDO:",
-        ),
-        ("STEP 1 — NAME A QUALIFYING FOOTBALLER:", "PASO 1 — NOMBRA A UN JUGADOR VÁLIDO:"),
-        ("Type player name...", "Escribe el nombre del jugador..."),
-        (">GUESS</button>", ">ADIVINAR</button>"),
-        (">GUESS\n                </button>", ">ADIVINAR\n                </button>"),
-        (
-            "Connect consecutive clubs through shared teammates to uncover the mystery player of the day. Each step adds a new club or national team constraint. Guess an eligible teammate to advance, or identify the mystery player directly for an instant win!",
-            "Conecta clubes consecutivos mediante compañeros de equipo para descubrir al jugador misterioso del día. Cada paso añade una restricción de club o selección. ¡Adivina un compañero válido para avanzar o identifica al jugador misterioso directamente para ganar!",
-        ),
-        # Played With HTML Elements & Labels
-        ("GUESS THE MYSTERY PLAYER:", "ADIVINA AL JUGADOR MISTERIOSO:"),
-        (">GUESS THE MYSTERY PLAYER:<", ">ADIVINA AL JUGADOR MISTERIOSO:<"),
-        ('placeholder="Search footballer..."', 'placeholder="Buscar futbolista..."'),
-        (
-            "Please pick a footballer from the dropdown list.",
-            "Por favor selecciona un futbolista de la lista desplegable.",
-        ),
-        ('>Revealed: <span id="progress-step">', '>Revelados: <span id="progress-step">'),
-        (">Revealed:&nbsp;", ">Revelados:&nbsp;"),
-        (">Revealed:", ">Revelados:"),
-        ('title="Reveal next teammate clue"', 'title="Revelar siguiente compañero"'),
-        (
-            '<span class="hidden sm:inline">Skip</span>',
-            '<span class="hidden sm:inline">Saltar</span>',
-        ),
-        (">Skip</button>", ">Saltar</button>"),
-        (">Skip</span>", ">Saltar</span>"),
-        ("<span>Mystery Player of the Day</span>", "<span>Jugador Misterioso del Día</span>"),
-        ("Mystery Player of the Day", "Jugador Misterioso del Día"),
-        ("<span>Reveal Matches</span>", "<span>Revelar Partidos</span>"),
-        ('title="Reveal matches together"', 'title="Revelar partidos jugados juntos"'),
-        ('title="Reveal appearances together"', 'title="Revelar partidos jugados juntos"'),
-        (
-            'title="Reveal number of competitive matches played together"',
-            'title="Revelar partidos jugados juntos"',
-        ),
-        (">Clues</span>", ">Pistas</span>"),
-        # Played With How To Play Modal
-        (
-            '<p><strong class="text-white font-title">1. Goal:</strong> Deduce today\'s Mystery Player using 5\n                    teammate clues revealed one by one.</p>',
-            '<p><strong class="text-white font-title">1. Objetivo:</strong> Deduce al Jugador Misterioso de hoy usando 5 pistas de compañeros revelados uno a uno.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">1. Goal:</strong> Deduce today\'s Mystery Player using 5 teammate clues revealed one by one.</p>',
-            '<p><strong class="text-white font-title">1. Objetivo:</strong> Deduce al Jugador Misterioso de hoy usando 5 pistas de compañeros revelados uno a uno.</p>',
-        ),
-        (
-            "<div>🔥 <strong>Clue 1:</strong> 20th most frequent teammate</div>",
-            "<div>🔥 <strong>Pista 1:</strong> 20º compañero más frecuente</div>",
-        ),
-        (
-            "<div>🧠 <strong>Clue 2:</strong> 10th most frequent teammate</div>",
-            "<div>🧠 <strong>Pista 2:</strong> 10º compañero más frecuente</div>",
-        ),
-        (
-            "<div>⚡ <strong>Clue 3:</strong> 5th most frequent teammate</div>",
-            "<div>⚡ <strong>Pista 3:</strong> 5º compañero más frecuente</div>",
-        ),
-        (
-            "<div>🎯 <strong>Clue 4:</strong> 2nd most frequent teammate</div>",
-            "<div>🎯 <strong>Pista 4:</strong> 2º compañero más frecuente</div>",
-        ),
-        (
-            "<div>🎁 <strong>Clue 5:</strong> #1 most frequent teammate</div>",
-            "<div>🎁 <strong>Pista 5:</strong> Compañero #1 más frecuente de su carrera</div>",
-        ),
-        (
-            '<p><strong class="text-white font-title">2. Lives & Guesses:</strong> You have 5 lives. An incorrect\n                    guess deducts 1 life and reveals the next teammate card. You can also skip to reveal the next clue\n                    without losing a life.</p>',
-            '<p><strong class="text-white font-title">2. Vidas e Intentos:</strong> Tienes 5 vidas. Un fallo resta 1 vida y revela la siguiente carta de compañero. También puedes saltar para revelar la siguiente pista sin perder vidas.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">2. Lives & Guesses:</strong> You have 5 lives. An incorrect guess deducts 1 life and reveals the next teammate card. You can also skip to reveal the next clue without losing a life.</p>',
-            '<p><strong class="text-white font-title">2. Vidas e Intentos:</strong> Tienes 5 vidas. Un fallo resta 1 vida y revela la siguiente carta de compañero. También puedes saltar para revelar la siguiente pista sin perder vidas.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">3. Hints:</strong> Click the lightbulb on any revealed card to\n                    reveal the exact number of matches shared together.</p>',
-            '<p><strong class="text-white font-title">3. Pistas:</strong> Haz clic en la bombilla de cualquier carta revelada para ver la cantidad exacta de partidos jugados juntos.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">3. Hints:</strong> Click the lightbulb on any revealed card to reveal the exact number of matches shared together.</p>',
-            '<p><strong class="text-white font-title">3. Pistas:</strong> Haz clic en la bombilla de cualquier carta revelada para ver la cantidad exacta de partidos jugados juntos.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">4. Scoring:</strong> Solving on Clue 1 awards a perfect 5/5\n                    score ⭐⭐⭐⭐⭐!</p>',
-            '<p><strong class="text-white font-title">4. Puntuación:</strong> ¡Acertar en la Pista 1 otorga una puntuación perfecta de 5/5 ⭐⭐⭐⭐⭐!</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">4. Scoring:</strong> Solving on Clue 1 awards a perfect 5/5 score ⭐⭐⭐⭐⭐!</p>',
-            '<p><strong class="text-white font-title">4. Puntuación:</strong> ¡Acertar en la Pista 1 otorga una puntuación perfecta de 5/5 ⭐⭐⭐⭐⭐!</p>',
-        ),
-        # Played With SEO Article footer
-        (
-            "Official senior competitive matches across top 5 European leagues, domestic cups, and UEFA competitions.",
-            "Partidos oficiales de primer equipo en las 5 grandes ligas europeas, copas nacionales y competiciones UEFA.",
-        ),
-        (
-            "<strong>Database Coverage:</strong> Official senior competitive matches across top 5 European leagues, domestic cups, and UEFA competitions.",
-            "<strong>Cobertura de la Base de Datos:</strong> Partidos oficiales de primer equipo en las 5 grandes ligas europeas, copas nacionales y competiciones UEFA.",
-        ),
-        (
-            "<strong>Daily Reset:</strong> A new puzzle unlocks every day at 00:00 UTC.",
-            "<strong>Reinicio Diario:</strong> Un nuevo puzzle se desbloquea cada día a las 00:00 UTC.",
-        ),
-        # Accessibility & Button titles
-        ('aria-label="How to play instructions"', 'aria-label="Instrucciones de cómo jugar"'),
-        ('title="How to play"', 'title="Cómo jugar"'),
-        (
-            'aria-label="Reveal this step (costs 1 life)"',
-            'aria-label="Revelar este paso (cuesta 1 vida)"',
-        ),
-        ('title="Reveal this step (costs 1 life)"', 'title="Revelar este paso (cuesta 1 vida)"'),
-        ('aria-label="Close how to play modal"', 'aria-label="Cerrar ventana de cómo jugar"'),
-        ('aria-label="Close how to play"', 'aria-label="Cerrar cómo jugar"'),
-        ('aria-label="Back to game lobby"', 'aria-label="Volver al lobby de juegos"'),
-        (
-            'aria-label="Game Guide and More Challenges"',
-            'aria-label="Guía del juego y más desafíos"',
-        ),
-        ('aria-label="Playmaker on Instagram"', 'aria-label="Playmaker en Instagram"'),
-        ('aria-label="Playmaker on TikTok"', 'aria-label="Playmaker en TikTok"'),
-        ('aria-label="Playmaker on YouTube"', 'aria-label="Playmaker en YouTube"'),
-        ('aria-label="Revealed player cards"', 'aria-label="Tarjetas de jugadores reveladas"'),
-        ('aria-label="Teammate Clue Cards"', 'aria-label="Tarjetas de pistas de compañeros"'),
-        (
-            'aria-label="This &amp; That Answers Board"',
-            'aria-label="Tablero de respuestas de Esto y Aquello"',
-        ),
-        (
-            'aria-label="This & That Answers Board"',
-            'aria-label="Tablero de respuestas de Esto y Aquello"',
-        ),
-        ('title="Switch to English"', 'title="Cambiar a Inglés"'),
-        ('title="Play previous puzzle"', 'title="Jugar puzzle anterior"'),
-        ('title="Play newer puzzle"', 'title="Jugar puzzle más reciente"'),
-        ('alt="Giphy GIF"', 'alt="GIF animado de Giphy"'),
-        ('alt="Player celebration GIF"', 'alt="GIF de celebración del jugador"'),
-        ('alt="Featured player portrait"', 'alt="Retrato del jugador destacado"'),
-        ('aria-label="10-round progress"', 'aria-label="Progreso de 10 rondas"'),
-        ('alt="Mystery teammate portrait"', 'alt="Retrato del compañero misterioso"'),
-        # This & That How to Play Modal & UI
-        (
-            '<strong class="text-white">Objective:</strong> Name every footballer who matches <strong class="text-white">BOTH</strong> statements displayed at the top of the board.',
-            '<strong class="text-white">Objetivo:</strong> Nombra a todos los futbolistas que cumplen <strong class="text-white">AMBAS</strong> condiciones mostradas arriba.',
-        ),
-        (
-            '<strong class="text-white font-title">Objective:</strong>',
-            '<strong class="text-white font-title">Objetivo:</strong>',
-        ),
-        (
-            '<strong class="text-white">Objective:</strong>',
-            '<strong class="text-white">Objetivo:</strong>',
-        ),
-        (
-            'Name every footballer who matches <strong class="text-white">BOTH</strong> statements displayed at the top of the board.',
-            'Nombra a todos los futbolistas que cumplen <strong class="text-white">AMBAS</strong> condiciones mostradas arriba.',
-        ),
-        (
-            '<strong class="text-white font-title">Guessing:</strong>',
-            '<strong class="text-white font-title">Respuestas:</strong>',
-        ),
-        (
-            '<strong class="text-white">Guessing:</strong>',
-            '<strong class="text-white">Respuestas:</strong>',
-        ),
-        (
-            "Type any player's name and select them from the autocomplete dropdown list.",
-            "Escribe el nombre de un jugador y selecciónalo de la lista desplegable.",
-        ),
-        (
-            '<strong class="text-white font-title">Lives &amp; Strikes:</strong>',
-            '<strong class="text-white font-title">Vidas e Intentos:</strong>',
-        ),
-        (
-            '<strong class="text-white">Lives &amp; Strikes:</strong>',
-            '<strong class="text-white">Vidas e Intentos:</strong>',
-        ),
-        (
-            "You have 5 lives. An incorrect guess loses 1 life. Guessing a player who matches only one statement is a strike!",
-            "Tienes 5 vidas. Un fallo resta 1 vida. ¡Adivinar a un jugador que solo cumple una condición cuenta como fallo!",
-        ),
-        (
-            '<strong class="text-white font-title">Card Reveal:</strong>',
-            '<strong class="text-white font-title">Tarjetas:</strong>',
-        ),
-        (
-            '<strong class="text-white">Card Reveal:</strong>',
-            '<strong class="text-white">Tarjetas:</strong>',
-        ),
-        (
-            "Each correct footballer flips their card on the board, revealing their photo, details, and verified career evidence.",
-            "Cada acierto da la vuelta a una tarjeta del panel, mostrando su foto, detalles y trayectoria verificada.",
-        ),
-        (
-            '<strong class="text-white font-title">Surrender:</strong>',
-            '<strong class="text-white font-title">Rendirse:</strong>',
-        ),
-        (
-            '<strong class="text-white">Surrender:</strong>',
-            '<strong class="text-white">Rendirse:</strong>',
-        ),
-        (
-            "If you're stuck, you can give up at any time to reveal all remaining answers.",
-            "Si te bloqueas, puedes rendirte en cualquier momento para revelar todas las respuestas restantes.",
-        ),
-        (
-            "Name all footballers who match BOTH statements simultaneously!",
-            "¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente!",
-        ),
-        ("DUAL CRITERIA CHALLENGE", "RETO DE DOBLE CRITERIO"),
-        ("STATEMENT A (THIS)", "CONDICIÓN A (ESTO)"),
-        ("STATEMENT B (THAT)", "CONDICIÓN B (AQUELLO)"),
-        (
-            'Name all players matching <strong class="text-white">BOTH</strong> statements:',
-            'Nombra a todos los jugadores que coinciden con <strong class="text-white">AMBAS</strong> condiciones:',
-        ),
-        ("FOUND</span>", "ENCONTRADOS</span>"),
-        ("ENTER A QUALIFYING FOOTBALLER:", "ESCRIBE UN FUTBOLISTA VÁLIDO:"),
-        ("Give Up</span>", "Rendirse</span>"),
-        ('title="Local 2-Player Pass &amp; Play"', 'title="2 Jugadores Locales (Pasar y Jugar)"'),
-        (" Pass &amp; Play", " Pasar y Jugar"),
-        (">GIVE UP?</h3>", ">¿RENDIRSE?</h3>"),
-        (
-            "Are you sure you want to give up? All remaining qualifying footballers will be revealed and this puzzle will be marked as surrendered.",
-            "¿Estás seguro de que quieres rendirte? Se revelarán todos los futbolistas restantes y el reto quedará como rendido.",
-        ),
-        (">Cancel</button>", ">Cancelar</button>"),
-        (">Give Up</button>", ">Rendirse</button>"),
-        (">THIS &amp; THAT</h1>", ">ESTO Y AQUELLO</h1>"),
-        (">THIS &amp; THAT</span>", ">ESTO Y AQUELLO</span>"),
-        (">THIS & THAT</h1>", ">ESTO Y AQUELLO</h1>"),
-        (
-            '<strong class="text-white font-title">Objective:</strong> Name every footballer who matches <strong class="text-white">BOTH</strong> statements displayed at the top of the board.',
-            '<strong class="text-white font-title">Objetivo:</strong> Nombra a todos los futbolistas que cumplen <strong class="text-white">AMBAS</strong> premisas mostradas en la parte superior del tablero.',
-        ),
-        (
-            '<strong class="text-white font-title">Guessing:</strong> Type any player\'s name and select them from the autocomplete dropdown list.',
-            '<strong class="text-white font-title">Adivinar:</strong> Escribe el nombre de cualquier jugador y selecciónalo de la lista desplegable de autocompletado.',
-        ),
-        (
-            '<strong class="text-white font-title">Hints:</strong> Click the lightbulb on any locked card to uncover nationality and position clues.',
-            '<strong class="text-white font-title">Pistas:</strong> Haz clic en la bombilla de cualquier casilla bloqueada para descubrir pistas de nacionalidad y posición.',
-        ),
-        (
-            '<strong class="text-white font-title">Lives &amp; Strikes:</strong> You have 5 lives. An incorrect guess loses 1 life. Guessing a player who matches only one statement is a strike!',
-            '<strong class="text-white font-title">Vidas y Fallos:</strong> Tienes 5 vidas. Cada fallo resta 1 vida. ¡Adivinar a un jugador que solo cumple una condición cuenta como fallo!',
-        ),
-        (
-            '<strong class="text-white font-title">VAR Review:</strong> Appeal disputed answers with the automated video assistant referee to verify real-world career records.',
-            '<strong class="text-white font-title">Revisión del VAR:</strong> Apela decisiones discutidas con el asistente de vídeo arbitral automático para verificar registros reales de su carrera.',
-        ),
-        (
-            '<strong class="text-white font-title">Card Reveal:</strong> Each correct footballer flips their card on the board, revealing their photo, details, and verified career evidence.',
-            '<strong class="text-white font-title">Revelación de Ficha:</strong> Cada futbolista acertado da la vuelta a su ficha en el tablero, mostrando su foto, datos y registros de carrera verificados.',
-        ),
-        (
-            '<strong class="text-white font-title">Database Scope:</strong> Official senior club spells and league rosters from 1990 to June 2026 (Transfermarkt), plus UEFA Champions League &amp; FIFA World Cup winners (1990–2026) and Ballon d\'Or winners (1956–2026) synced from Wikidata.',
-            '<strong class="text-white font-title">Base de Datos:</strong> Etapas en clubes sénior y plantillas de liga de 1990 a junio de 2026 (Transfermarkt), más campeones de UEFA Champions League y Copa del Mundo (1990–2026) y ganadores del Balón de Oro (1956–2026) sincronizados desde Wikidata.',
-        ),
-        (
-            '<strong class="text-white font-title">Database Scope:</strong> Official senior appearances, transfers, and honours from 1990 up to June 2026 alongside verified historic legends.',
-            '<strong class="text-white font-title">Base de Datos:</strong> Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.',
-        ),
-        (
-            "<strong>Database Coverage:</strong> Official senior appearances, transfers, and honours from 1990 up to June 2026 alongside verified historic legends.",
-            "<strong>Cobertura de Datos:</strong> Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.",
-        ),
-        (
-            "Official senior appearances, transfers, and honours from 1990 up to June 2026 alongside verified historic legends.",
-            "Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.",
-        ),
-        # Teammates Static UI & How to Play Modal
-        ("Difficulty: Easiest → Hardest", "Dificultad: Más fácil → Más difícil"),
-        (
-            'Round <span id="current-round-num">1</span>/10',
-            'Ronda <span id="current-round-num">1</span>/10',
-        ),
-        (
-            'Score: <span id="current-score-num">0</span>/10',
-            'Puntuación: <span id="current-score-num">0</span>/10',
-        ),
-        (
-            '<p><strong class="text-white font-title">1. Today\'s Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>',
-            '<p><strong class="text-white font-title">1. La Estrella de Hoy:</strong> Cada reto diario presenta a una estrella del fútbol y a 10 de sus compañeros de carrera.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">2. 10 Progressive Rounds:</strong> Teammates are ordered from highest peak market value (Round 1, easiest) to lowest (Round 10, hardest).</p>',
-            '<p><strong class="text-white font-title">2. 10 Rondas Progresivas:</strong> Los compañeros se ordenan de mayor valor de mercado máximo (Ronda 1, más fácil) a menor (Ronda 10, más difícil).</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">3. Name or Skip:</strong> Type the teammate\'s name using autocomplete (or exact name) to score, or skip to move to the next round.</p>',
-            '<p><strong class="text-white font-title">3. Nombra o Salta:</strong> Escribe el nombre del compañero usando el autocompletado (o nombre exacto) para sumar puntos, o salta a la siguiente ronda.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
-            '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
-        ),
-        (">Hint: Shared Clubs<", ">Pista: Clubes en Común<"),
-        (">Hint: Nationality<", ">Pista: Nacionalidad<"),
-        (">Shared Club(s)<", ">Club(es) en Común<"),
-        (
-            'placeholder="Type teammate\'s name..."',
-            'placeholder="Escribe el nombre del compañero..."',
-        ),
-        ('title="Skip this round"', 'title="Saltar esta ronda"'),
-        (">FINAL SCORE<", ">PUNTUACIÓN FINAL<"),
-        (">Portrait Unavailable<", ">Retrato No Disponible<"),
-        # More or Less specific static template strings
-        ('alt="Anchor player portrait"', 'alt="Retrato del jugador base"'),
-        ('alt="Challenger player portrait"', 'alt="Retrato del jugador retador"'),
-        (">MORE<", ">MÁS<"),
-        (">LESS<", ">MENOS<"),
-        (
-            "Does the challenger have MORE or LESS?",
-            "¿Tiene el retador MÁS o MENOS?",
-        ),
-        (
-            "Keyboard: ↑ / M for More · ↓ / L for Less",
-            "Teclado: ↑ / M para Más · ↓ / L para Menos",
-        ),
-        (
-            "<p><strong class=\"text-white font-title\">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>",
-            '<p><strong class="text-white font-title">1. Objetivo:</strong> Compara la estadística revelada del jugador base frente a la estadística oculta del retador durante 10 rondas.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger\'s stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>',
-            '<p><strong class="text-white font-title">2. Elige Más o Menos:</strong> Decide si la estadística del retador es mayor o menor (o usa ↑/M y ↓/L en tu teclado).</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">3. Sliding Chain:</strong> After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat.</p>',
-            '<p><strong class="text-white font-title">3. Cadena Deslizante:</strong> Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo jugador y una nueva estadística.</p>',
-        ),
-        (
-            '<p><strong class="text-white font-title">4. 5 Lives &amp; 10 Rounds:</strong> Every matchup has a clear winner with zero ties. Complete all 10 rounds before losing 5 lives!</p>',
-            '<p><strong class="text-white font-title">4. 5 Vidas y 10 Rondas:</strong> Cada duelo tiene un ganador claro sin empates. ¡Completa las 10 rondas antes de perder tus 5 vidas!</p>',
-        ),
-        # Static HTML elements previously translated via js_replacements (scoped to HTML-only phase)
-        (
-            "STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:",
-            "PASO 1 — NOMBRA A UN JUGADOR QUE HAYA JUGADO EN:",
-        ),
-        (
-            '<span>Nationality: <strong id="revealed-target-nat"',
-            '<span>Nacionalidad: <strong id="revealed-target-nat"',
-        ),
-        (
-            '<span>Position: <strong id="revealed-target-pos"',
-            '<span>Posición: <strong id="revealed-target-pos"',
-        ),
-        ("Collect all 4 nationality stamps for", "¡Consigue los 4 sellos de nacionalidad de"),
-        ("Position: Forward", "Posición: Delantero"),
-        ("Position: Midfield", "Posición: Centrocampista"),
-        ("Position: Defender", "Posición: Defensa"),
-        ("Position: Goalkeeper", "Posición: Portero"),
-        ("The Solution Board", "El Panel de Respuestas"),
-        ("Find all matching players", "Encuentra a todos los jugadores"),
-        ("Locked Player", "Jugador Bloqueado"),
-        ("What is This & That?", "¿Qué es Esto y Aquello?"),
-        ("Full Board Revealed", "Panel Completo Revelado"),
-        (
-            "Review all matching players and their verified career credentials above.",
-            "Revisa todos los jugadores elegibles y sus registros de carrera verificados arriba.",
-        ),
-        ("VIEW RESULTS &amp; SHARE", "VER RESULTADOS Y COMPARTIR"),
-        ("Surrender", "Rendirse"),
-        ("Peak: €", "Pico: €"),
-    ]
-
-    # Split body into alternating non-script HTML segments (even indices) and <script> blocks (odd indices)
-    # so HTML token replacements like "Lives:" and "Step:" never mutate JavaScript identifiers/keys.
-    body_segments = _split_script_segments(es_html)
-
-    # Multiline / Flexible whitespace heading replacements (HTML-only phase)
-    regex_headings = [
-        (r">\s*The Career Path Puzzle\s*<", ">El Puzzle de Trayectoria<"),
-        (r">\s*Stamp The Club Passport\s*<", ">Sella el Pasaporte del Club<"),
-        (r">\s*Which Club Signed All 5 Players\?\s*<", ">¿Qué Club Fichó a los 5 Jugadores?<"),
-        (r">\s*Career Path Challenge\s*<", ">Reto de Trayectoria Deportiva<"),
-        (r">\s*Full Career Path &amp; Answers\s*<", ">Trayectoria Completa y Respuestas<"),
-        (r">\s*Full Career Path & Answers\s*<", ">Trayectoria Completa y Respuestas<"),
-        (r">\s*Complete Ladder &amp; Answers\s*<", ">Escalera Completa y Respuestas<"),
-        (r">\s*Complete Ladder & Answers\s*<", ">Escalera Completa y Respuestas<"),
-        (
-            r">\s*Top Modern Era Signings \(2012–Present\)\s*<",
-            ">Fichajes Récord de la Era Moderna (2012–Presente)<",
-        ),
-        (
-            r">\s*Top Scorers per League &amp; Season\s*<",
-            ">Máximos Goleadores por Liga y Temporada<",
-        ),
-        (r">\s*Top Scorers per League & Season\s*<", ">Máximos Goleadores por Liga y Temporada<"),
-        (r">\s*All-Time Top Goalscorers\s*<", ">Máximos Goleadores Históricos<"),
-        (r">\s*Nationality Transfer Records\s*<", ">Récords de Fichajes por Nacionalidad<"),
-        (r">\s*Club Record Signings\s*<", ">Fichajes Récord del Club<"),
-        (r">\s*MORE DAILY CHALLENGES\s*<", ">MÁS RETOS DIARIOS<"),
-        (r">\s*GUESS\s*</button>", ">ADIVINAR</button>"),
-        (r">\s*SUBMIT\s*</button>", ">ENVIAR</button>"),
-        (r">\s*What is Passport FC\?\s*<", ">¿Qué es Pasaporte FC?<"),
-        (r">\s*CLOSE\s*</button>", ">CERRAR</button>"),
-        (r">\s*SHARE\s*</button>", ">COMPARTIR</button>"),
-        (r">\s*GOT IT\s*</button>", ">ENTENDIDO</button>"),
-        (r">\s*INCORRECT GUESSES\s*<", ">INTENTOS INCORRECTOS<"),
-        (r">\s*GUESS THE MYSTERY PLAYER:\s*<", ">ADIVINA AL JUGADOR MISTERIOSO:<"),
-        (r">\s*Revealed:\s*<span", ">Revelados: <span"),
-        (r">\s*MAGNIFICENT!\s*<", ">¡MAGNÍFICO!<"),
-        (r'aria-label="Close modal"', 'aria-label="Cerrar ventana"'),
-        (r">\s*THE\s+MYSTERY\s+PLAYER\s+WAS\s*<", ">EL JUGADOR MISTERIOSO ERA<"),
-        (r">\s*THE\s+PLAYER\s+WAS\s*<", ">EL JUGADOR ERA<"),
-        (r">\s*MATCH\s+COMPLETED\s*<", ">PARTIDO FINALIZADO<"),
-        (r">\s*PUZZLE\s+COMPLETE!\s*<", ">¡PUZZLE COMPLETADO!<"),
-        (r">\s*CONNECTED!\s*<", ">¡CONECTADO!<"),
-        (
-            r">\s*Review all 22 starters from this historic clash below\.\s*<",
-            ">Revisa los 22 titulares de este partido histórico abajo.<",
-        ),
-        (
-            r">\s*Explore all eligible footballers who played for the anchor club for each nation\.\s*<",
-            ">Explora todos los futbolistas válidos que jugaron en el club ancla para cada país.<",
-        ),
-        (
-            r">\s*Explore the complete club chain and all eligible footballers for each step\.\s*<",
-            ">Explora la cadena completa de clubes y todos los futbolistas válidos de cada paso.<",
-        ),
-        (r">\s*TODAY\'S STAR\s*<", ">LA ESTRELLA DE HOY<"),
-        (r">\s*Round 1/10\s*<", ">Ronda 1/10<"),
-        (r">\s*Who is this teammate\?\s*<", ">¿Quién es este compañero?<"),
-        (r">\s*ROUND BREAKDOWN\s*<", ">RESUMEN POR RONDA<"),
-        (r">\s*SUMMARY\s*</button>", ">RESUMEN</button>"),
-        (r">\s*MYSTERY PLAYER OF THE DAY\s*<", ">JUGADOR MISTERIOSO DEL DÍA<"),
-        (
-            r'<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>\s*SHARE',
-            '<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> COMPARTIR',
-        ),
-        (r">\s*THIS &amp; THAT\s*<", ">ESTO Y AQUELLO<"),
-        (r">\s*THIS & THAT\s*<", ">ESTO Y AQUELLO<"),
-        (r">\s*DUAL CRITERIA CHALLENGE\s*<", ">RETO DE DOBLE CRITERIO<"),
-        (r">\s*GIVE UP\?\s*<", ">¿RENDIRSE?<"),
-        (r">\s*Give Up\s*<", ">Rendirse<"),
-        (r'Solved:\s*<span id="found-count">', 'Aciertos: <span id="found-count">'),
-        (r">\s*Solved\s*</span>", ">Aciertos</span>"),
-        (r">\s*([0-3])/3\s+FOUND\s*<", r">\1/3 ENCONTRADOS<"),
-        (r">\s*([0-3])\s+MISSING\s*<", r">\1 FALTAN<"),
-        (
-            r">\s*Please select a footballer from the dropdown list\.\s*<",
-            ">Por favor selecciona un futbolista de la lista desplegable.<",
-        ),
-        (
-            r">\s*GUESS DESTINATION FOR STEP 1\s*<",
-            ">ADIVINA EL DESTINO DEL PASO 1<",
-        ),
-        (
-            r">\s*Loading\.\.\.\s*<",
-            ">Cargando...<",
-        ),
-        (
-            r">\s*FT\s*</span>",
-            ">FIN</span>",
-        ),
-        (
-            r">\s*Guessed In\s*<",
-            ">Adivinado en<",
-        ),
-        (
-            r">\s*ANCHOR CLUB\s*<",
-            ">CLUB ANCLA<",
-        ),
-        (
-            r">\s*Found\s*</span>",
-            ">Encontrados</span>",
-        ),
-        (r">\s*ANCHOR\s*<", ">BASE<"),
-        (r">\s*CHALLENGER\s*<", ">RETADOR<"),
-        (r">\s*Club Goals\s*<", ">Goles en Clubes<"),
-        (r">\s*International Caps\s*<", ">Partidos Internacionales<"),
-        (
-            r'(<strong\b[^>]*\bid="revealed-target-nat"[^>]*>)\s*Italy\s*(</strong>)',
-            r"\1Italia\2",
-        ),
-        (
-            r'(<strong\b[^>]*\bid="revealed-target-pos"[^>]*>)\s*Attack - Second Striker\s*(</strong>)',
-            r"\1Delantero - Segundo Delantero\2",
-        ),
-    ]
-
-    for seg_idx in range(0, len(body_segments), 2):
-        seg = body_segments[seg_idx]
-        for orig, rep in global_replacements:
-            seg = seg.replace(orig, rep)
-        seg = re.sub(r"(?<![A-Za-z0-9_$])Lives:", "Vidas:", seg)
-        for pattern, rep in regex_headings:
-            seg = re.sub(pattern, rep, seg)
-        body_segments[seg_idx] = seg
-
-    # 5. Dynamic game engine localization is handled at runtime via FootyI18n.t(...)
-    # in the externalized games/engines/*.min.js bundles; <script> blocks are not mutated.
-    es_html = "".join(body_segments)
-
-    # 6. Game Specific Titles, Descriptions & SEO Meta Tags
-    game_titles = {
-        "top_transfers": ("TOP TRANSFERS", "TOP FICHAJES"),
-        "transfer_destination": ("TRANSFER DESTINATION", "DESTINO DE FICHAJE"),
-        "top_scorers": ("TOP SCORERS", "MÁXIMOS GOLEADORES"),
-        "club_connect": ("CLUB CONNECT", "CONEXIÓN DE CLUBES"),
-        "player_chain": ("PLAYER CHAIN", "CADENA DE JUGADORES"),
-        "passport_fc": ("PASSPORT FC", "PASAPORTE FC"),
-        "played_with": ("PLAYED WITH", "JUGÓ CON"),
-        "this_and_that": ("THIS & THAT", "ESTO Y AQUELLO"),
-        "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
-        "linem_up": ("LIN'EM UP", "ONCE INICIAL"),
-        "teammates": ("TEAMMATES", "COMPAÑEROS"),
-        "more_or_less": ("MORE OR LESS", "MÁS O MENOS"),
-    }
-    if game_id in game_titles:
-        en_t, es_t = game_titles[game_id]
-        es_html = re.sub(rf">\s*{re.escape(en_t)}\s*<", f">{es_t}<", es_html)
-
-    game_intent_subtitles = {
-        "top_transfers": (
-            "Daily Football &amp; Soccer Transfer Quiz",
-            "Quiz Diario de Fichajes de Fútbol",
-        ),
-        "transfer_destination": (
-            "Daily Football &amp; Soccer Career Path Quiz",
-            "Quiz Diario de Trayectorias de Fútbol",
-        ),
-        "top_scorers": (
-            "Daily Football &amp; Soccer Top Scorers Quiz",
-            "Quiz Diario de Máximos Goleadores de Fútbol",
-        ),
-        "club_connect": (
-            "Daily Guess the Football &amp; Soccer Club Quiz",
-            "Quiz Diario: Adivina el Club de Fútbol",
-        ),
-        "player_chain": (
-            "Daily Football &amp; Soccer Wordle Career Chain",
-            "Wordle Diario de Fútbol por Clubes",
-        ),
-        "played_with": (
-            "Daily Guess the Footballer &amp; Soccer Teammates Quiz",
-            "Adivina el Futbolista por Compañeros",
-        ),
-        "passport_fc": (
-            "Daily Football &amp; Soccer Nationality Quiz",
-            "Quiz Diario de Nacionalidades de Fútbol",
-        ),
-        "this_and_that": (
-            "Daily Football &amp; Soccer Trivia Grid Quiz",
-            "Quiz Diario de Intersección de Fútbol",
-        ),
-        "anyone_but": (
-            "Daily Inverse Football &amp; Soccer Trivia Quiz",
-            "Trivia Inversa Diaria de Fútbol",
-        ),
-        "linem_up": (
-            "Daily Missing 11 Football &amp; Soccer Lineup Quiz",
-            "Quiz Diario de Alineaciones Históricas de Fútbol",
-        ),
-        "teammates": (
-            "Daily Football &amp; Soccer Teammate Portrait Quiz",
-            "Quiz Diario de Retratos de Compañeros de Fútbol",
-        ),
-        "more_or_less": (
-            "Daily Football &amp; Soccer Stats Higher or Lower Quiz",
-            "Quiz Diario de Estadísticas de Fútbol: Más o Menos",
-        ),
-    }
-    if game_id in game_intent_subtitles:
-        en_sub, es_sub = game_intent_subtitles[game_id]
-        es_html = es_html.replace(en_sub, es_sub)
-
-    game_h1_modifiers = {
-        "top_transfers": ("· Daily Football Transfer Quiz", "· Quiz de Fichajes de Fútbol"),
-        "transfer_destination": ("· Football Career Path Quiz", "· Trayectorias de Fútbol"),
-        "top_scorers": ("· Daily Football Top Scorers Quiz", "· Quiz de Goleadores de Fútbol"),
-        "club_connect": ("· Daily Football Club Quiz", "· Clubes de Fútbol"),
-        "player_chain": ("· Daily Football Career Trivia", "· Trivia de Fútbol"),
-        "played_with": ("· Daily Guess the Player Quiz", "· Quiz Diario Adivina el Jugador"),
-        "passport_fc": ("· Daily Football Nationality Quiz", "· Nacionalidades de Fútbol"),
-        "this_and_that": ("· Daily Football Trivia Grid", "· Trivia Cruzada de Fútbol"),
-        "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
-        "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
-        "teammates": (
-            "· Daily Football Teammates Photo Quiz",
-            "· Quiz Diario de Retratos de Compañeros",
-        ),
-        "more_or_less": ("· Football Higher or Lower Quiz", "· Quiz de Fútbol Mayor o Menor"),
-    }
-    if game_id in game_h1_modifiers:
-        en_mod, es_mod = game_h1_modifiers[game_id]
-        es_html = es_html.replace(en_mod, es_mod)
-
-    game_descriptions = {
-        "this_and_that": (
-            "Name all footballers who match BOTH statements simultaneously! Every correct guess reveals verified career records. Solve the full board before running out of lives.",
-            "¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente! Cada acierto revela registros oficiales de su carrera. ¡Completa el panel antes de quedarte sin vidas!",
-        ),
-        "top_transfers": (
-            'Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!',
-            'Completa la tabla de fichajes para el club o nacionalidad indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) o revela jugadores si te quedas atascado!',
-        ),
-        "transfer_destination": (
-            "Guess each previous club in the player's career, starting from their most recent destination back to where it all began!",
-            "¡Adivina cada club anterior en la carrera del jugador, empezando desde su destino más reciente hasta sus inicios!",
-        ),
-        "top_scorers": (
-            'Fill the scorers table below for the given league and season. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!',
-            'Completa la tabla de goleadores para la liga o competición indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) o revela jugadores si te quedas atascado!',
-        ),
-        "club_connect": (
-            "Players are revealed one by one — cheapest signing first. Guess the mystery club after each reveal. Wrong answer = next player unlocks &amp; 1 life lost.",
-            "Los jugadores se revelan uno a uno, del fichaje más barato al más caro. Adivina el club misterioso tras cada pista. Fallo = se desbloquea el siguiente jugador y pierdes 1 vida.",
-        ),
-        "player_chain": (
-            "Guess the mystery Player of the Day by identifying footballers across an expanding chain of career clubs.",
-            "Adivina al Jugador Misterioso del Día identificando futbolistas a lo largo de una cadena de clubes.",
-        ),
-        "passport_fc": (
-            "Name qualifying footballers across 4 progressive nationality tiers to fill today's club passport — from major talent pools down to rare 1-player unicorns.",
-            "Nombra futbolistas elegibles en 4 niveles progresivos de nacionalidad para completar el pasaporte del club de hoy — desde grandes potencias hasta unicornios de un solo jugador.",
-        ),
-        "played_with": (
-            "5 teammates revealed: 20th, 10th, 5th, 2nd, and #1 most appearances together. Deduce the mystery star!",
-            "5 compañeros revelados: 20º, 10º, 5º, 2º y #1 con más partidos juntos. ¡Deduce la estrella misteriosa!",
-        ),
-        "anyone_but": (
-            'Name players who satisfy the 3 criteria tables below. You can guess <strong class="text-white">ANYONE</strong> — except today\'s excluded star!',
-            'Nombra futbolistas que cumplan con las 3 tablas de criterios de abajo. ¡Puedes elegir a <strong class="text-white">CUALQUIERA</strong> — excepto a la estrella excluida de hoy!',
-        ),
-        "teammates": (
-            "Name 10 Teammates of Today's Star",
-            "Nombra 10 Compañeros de la Estrella de Hoy",
-        ),
-        "more_or_less": (
-            "Compare Verified Career Stats Across 10 Rounds",
-            "Compara Estadísticas Verificadas en 10 Rondas",
-        ),
-    }
-    if game_id in game_descriptions:
-        en_d, es_d = game_descriptions[game_id]
-        es_html = es_html.replace(en_d, es_d)
-
-    if game_id == "teammates":
-        es_html = es_html.replace("What is Teammates?", "¿Qué es Compañeros?")
-        es_html = es_html.replace(
-            "Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the player's name using fast autocomplete, or skip when stumped. Need a clue? Reveal the shared club or clubs where both footballers appeared together, along with their co-appearance count and playing position. Whether you follow Premier League, LaLiga, Bundesliga, Serie A, or Ligue 1, Teammates tests your memory of iconic dressing rooms and unexpected squad links across modern football history. Complete all 10 rounds to view your full round-by-round breakdown and share your emoji grid.",
-            "Compañeros es un reto diario de 10 rondas de retratos de fútbol y soccer de Playmaker. Cada día destaca a una estrella de las cinco grandes ligas de Europa y a 10 compañeros verificados de su carrera, ordenados de mayor a menor valor de mercado máximo desde la Ronda 1 (más fácil) hasta la Ronda 10 (más difícil). Examina cada retrato de Transfermarkt, escribe el nombre del futbolista con el autocompletado rápido o salta la ronda si te atascas. ¿Necesitas una pista? Revela el club o clubes compartidos donde jugaron juntos, además de sus partidos juntos y posición. Ya sigas la Premier League, LaLiga, Bundesliga, Serie A o Ligue 1, Compañeros pone a prueba tu memoria sobre vestuarios icónicos. Completa las 10 rondas para ver el desglose y compartir tu cuadrícula.",
+    if code != "en":
+        has_localized_trust = any(
+            p.endswith("about.html") for p in locale_cfg.get("staticPages", ())
         )
-        es_html = es_html.replace(
-            "<strong>Data Source:</strong> Verified Transfermarkt player portraits, valuations, and co-appearance records (updated June 2026).",
-            "<strong>Fuente de Datos:</strong> Retratos, valoraciones y registros de partidos juntos verificados en Transfermarkt (actualizado en junio de 2026).",
-        )
-        es_html = es_html.replace(
-            "<strong>Daily Reset:</strong> A new puzzle unlocks every day at 00:00 UTC with 7 days of archive challenges.",
-            "<strong>Reinicio Diario:</strong> Un nuevo puzzle se desbloquea cada día a las 00:00 UTC con 7 días de archivo jugable.",
-        )
+        if not has_localized_trust:
+            for trust_page in ("about.html", "contact.html", "privacy.html", "terms.html", "report-bug.html"):
+                body_html = body_html.replace(f'href="../{trust_page}"', f'href="/{trust_page}"')
+            body_html = body_html.replace('href="../"', f'href="{url_prefix}/"')
+            body_html = body_html.replace('href="/"', f'href="{url_prefix}/"')
 
-    # Localize Anyone But table criteria labels in compiled JSON data
-    if game_id == "anyone_but":
-
-        def _rep_label(match):
-            try:
-                decoded = json.loads(match.group(1))
-            except json.JSONDecodeError:
-                return match.group(0)
-            localized = localize_anyone_but_label_es(decoded)
-            safe_localized = _escape_inline_script_json(json.dumps(localized, ensure_ascii=False))
-            return f'"label": {safe_localized}'
-
-        es_html = re.sub(r'"label":\s*("(?:[^"\\]|\\.)*")', _rep_label, es_html)
-
-    # 7. Inject Spanish game note and language setter in JS data
-    safe_note_es = game_cfg.get("note_es", "").replace("\\", "\\\\").replace('"', '\\"')
-    if safe_note_es:
-        es_html = re.sub(
-            r'const GAME_NOTE = ".*";', f'const GAME_NOTE = "{safe_note_es}";', es_html
-        )
-
-    es_html = es_html.replace(
-        "const MAX_BACK_DAYS",
-        "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');\n        const MAX_BACK_DAYS",
+    # 5. Render #lang-switcher deterministically from data/locales.json
+    switcher_html = render_language_switcher(game_id, code, day_offset=day_offset)
+    body_html = re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        lambda _m: switcher_html,
+        body_html,
+        count=1,
+        flags=re.DOTALL | re.IGNORECASE,
     )
 
-    # 8. Inject canonical Spanish <article>, visible How-To/FAQ, and static sibling links in <body>
-    es_html = build_geo_surfaces.inject_game_geo_blocks(
-        es_html, game_cfg, lang="es", seo_metadata=seo_metadata
+    # 6. Inject locale-specific GAME_NOTE and FootyI18n.setLang('<locale>') for non-default locales
+    if code != "en":
+        locale_note = game_cfg.get(f"note_{code}", "")
+        if locale_note:
+            safe_locale_note = _escape_inline_script_json(
+                locale_note.replace("\\", "\\\\").replace('"', '\\"')
+            )
+            body_html = re.sub(
+                r'const GAME_NOTE = ".*";',
+                f'const GAME_NOTE = "{safe_locale_note}";',
+                body_html,
+            )
+        if f"FootyI18n.setLang('{code}')" not in body_html:
+            body_html = body_html.replace(
+                "const MAX_BACK_DAYS",
+                f"if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('{code}');\n        const MAX_BACK_DAYS",
+            )
+
+    # 7. Inject canonical GEO blocks and static sibling links for this locale
+    body_html = build_geo_surfaces.inject_game_geo_blocks(
+        body_html, game_cfg, lang=code, seo_metadata=seo_metadata
     )
     resolved_games = all_games if all_games is not None else load_all_games()
-    es_html = build_geo_surfaces.inject_game_static_links(
-        es_html, resolved_games, game_id, lang="es"
+    body_html = build_geo_surfaces.inject_game_static_links(
+        body_html, resolved_games, game_id, lang=code
     )
 
-    return head_html + es_html
+    return head_html + body_html
+
+
+def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
+    """Thin compatibility wrapper delegating to build-time render_game_html_for_locale(..., locale='es')."""
+    return render_game_html_for_locale(
+        html,
+        game_cfg,
+        "es",
+        puzzle_num,
+        is_back_in_time,
+        all_games=all_games,
+        day_offset=day_offset,
+    )
+
 
 
 def load_schedule_ledger(ledger_path=LEDGER_FILE):
@@ -3630,12 +2333,13 @@ def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chun
 
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
+    locale_alt = get_locale_regex_alternation()
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell)?\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     updated = pattern.sub(rf"\1?v={version}\2", html_text)
     inline_i18n_pattern = re.compile(
-        r'(["\'](?:\.\./|/)*games/footy-i18n(?:-shell)?\.(?:en|es)\.min\.js)(?:\?v=[^"\']*)?(["\'])'
+        rf'(["\'](?:\.\./|/)*games/footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js)(?:\?v=[^"\']*)?(["\'])'
     )
     return inline_i18n_pattern.sub(rf"\1?v={version}\2", updated)
 
@@ -3726,8 +2430,9 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             sw_text,
             count=1,
         )
+        locale_alt = get_locale_regex_alternation()
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell)?\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            rf"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -3763,22 +2468,11 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             with open(sw_path, "w", encoding="utf-8") as f:
                 f.write(sw_updated)
 
-    static_public_pages = (
-        "index.html",
-        os.path.join("es", "index.html"),
-        "about.html",
-        os.path.join("es", "about.html"),
-        "contact.html",
-        os.path.join("es", "contact.html"),
-        "report-bug.html",
-        os.path.join("es", "report-bug.html"),
-        "privacy.html",
-        os.path.join("es", "privacy.html"),
-        "terms.html",
-        os.path.join("es", "terms.html"),
-        "marketing.html",
-        os.path.join("es", "marketing.html"),
-        "404.html",
+    registry = load_locales_registry()
+    static_public_pages = tuple(
+        os.path.join(*page.split("/"))
+        for entry in registry.get("locales", ())
+        for page in entry.get("staticPages", ())
     )
     for rel_page in static_public_pages:
         page_path = os.path.join(root_dir, rel_page)
@@ -5574,9 +4268,23 @@ def expand_template_partials(html, game_cfg, partials_dir=None):
                 f"\n{slots['post_stats']}\n" if slots.get("post_stats", "").strip() else ""
             )
 
+            modal_attr_keys = {
+                "COMPLETED": "{{t.modal_attr_completed}}",
+                "PUZZLE COMPLETE!": "{{t.modal_attr_puzzle_complete}}",
+                "Guessed": "{{t.modal_attr_guessed}}",
+                "Score": "{{t.modal_attr_score}}",
+                "Solved": "{{t.modal_attr_solved}}",
+                "Clues": "{{t.modal_attr_clues}}",
+                "Steps": "{{t.modal_attr_steps}}",
+                "Stamps": "{{t.modal_attr_stamps}}",
+                "Players": "{{t.modal_attr_players}}",
+            }
+            rendered_title = modal_attr_keys.get(title, title)
+            rendered_score_label = modal_attr_keys.get(score_label, score_label)
+
             return (
-                result_tpl.replace("{{RESULT_MODAL_TITLE}}", title)
-                .replace("{{RESULT_MODAL_SCORE_LABEL}}", score_label)
+                result_tpl.replace("{{RESULT_MODAL_TITLE}}", rendered_title)
+                .replace("{{RESULT_MODAL_SCORE_LABEL}}", rendered_score_label)
                 .replace("{{RESULT_MODAL_SCORE_ID}}", score_id)
                 .replace("{{RESULT_MODAL_SCORE_INITIAL}}", score_initial)
                 .replace("{{RESULT_MODAL_EXTRA}}", extra_html)
@@ -5675,9 +4383,8 @@ def compile_game(
     else:
         safe_game_data_json = _escape_inline_script_json(json.dumps(game_data, ensure_ascii=False))
     resolved_games = all_games if all_games is not None else load_all_games()
-    seo_meta = load_seo_metadata()
 
-    def _render_en_and_es(is_archive_page, is_permalink_page=False):
+    def _render_locales(is_archive_page, is_permalink_page=False):
         if is_permalink_page:
             back_in_time_lines = (
                 f'        const PUZZLE_DATE      = "{resolved_puzzle_date}";\n'
@@ -5687,9 +4394,22 @@ def compile_game(
             back_in_time_lines = (
                 f"        const IS_BACK_IN_TIME  = {'true' if is_archive_page else 'false'};"
             )
-        injection = f"""
+
+        rendered_by_locale = {}
+        active_locales = get_locales_for_game(game_id)
+        for locale_entry in active_locales:
+            loc_code = locale_entry["code"]
+            if game_id == "anyone_but" and loc_code != "en":
+                loc_data = _localize_anyone_but_data(game_data, loc_code)
+                loc_game_json = _escape_inline_script_json(
+                    json.dumps(loc_data, ensure_ascii=False)
+                )
+            else:
+                loc_game_json = safe_game_data_json
+
+            injection = f"""
     <script id="daily-game-data">
-        const {data_var_name} = {safe_game_data_json};
+        const {data_var_name} = {loc_game_json};
 {chr(10).join(extra_lines)}
         const PUZZLE_NUMBER    = {puzzle_num};
         const PUZZLE_ID        = {content_id};
@@ -5698,115 +4418,47 @@ def compile_game(
         const DAY_OFFSET       = {day_offset};
     </script>
     """
+            marker = "<!-- Micro-interaction Script -->"
+            if marker in html:
+                loc_html = html.replace(marker, injection + "\n" + marker)
+            else:
+                loc_html = html.replace("</body>", injection + "\n</body>")
 
-        # Inject before the game-specific script (marker comment)
-        marker = "<!-- Micro-interaction Script -->"
-        if marker in html:
-            en_html = html.replace(marker, injection + "\n" + marker)
-        else:
-            en_html = html.replace("</body>", injection + "\n</body>")
-
-        # Inject canonical English <article>, visible How-To/FAQ, and static sibling links
-        en_html = build_geo_surfaces.inject_game_geo_blocks(
-            en_html, game_cfg, lang="en", seo_metadata=seo_meta
-        )
-        en_html = build_geo_surfaces.inject_game_static_links(
-            en_html, resolved_games, game_id, lang="en"
-        )
-
-        # Render English <head> metadata and JSON-LD from data/seo_metadata.json
-        en_html = render_head_metadata_and_jsonld(
-            en_html,
-            game_id,
-            lang="en",
-            seo_metadata=seo_meta,
-            puzzle_num=puzzle_num,
-            day_offset=day_offset,
-            is_back_in_time=is_archive_page,
-        )
-
-        # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
-        en_html = inject_asset_version(en_html, ASSET_VERSION)
-        en_html = inject_static_chunk_modulepreloads(en_html, ROOT_DIR)
-        en_html = inject_static_day_nav_hrefs(
-            en_html,
-            game_id=game_id,
-            day_offset=day_offset,
-            max_back_days=max_back_days,
-            puzzle_num=puzzle_num,
-            is_permalink_page=is_permalink_page,
-        )
-        en_html = inject_inline_consent_init(en_html, ROOT_DIR)
-        en_html = inject_inline_route_prefetch(en_html, ROOT_DIR)
-
-        # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
-        if is_archive_page:
-            en_html = re.sub(
-                r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
-                '<meta name="robots" content="noindex, follow"/>',
-                en_html,
-                count=1,
-                flags=re.IGNORECASE,
-            )
-            if not is_permalink_page and day_offset > 0:
-                en_html = _rewrite_lang_switcher_archive_hrefs(en_html, game_id, day_offset)
-
-        pt_html = None
-        if game_id in PT_PILOT_GAME_IDS:
-            pt_html = localize_for_portuguese(
-                en_html,
+            effective_day_offset = 0 if is_permalink_page else day_offset
+            loc_html = render_game_html_for_locale(
+                loc_html,
                 game_cfg,
-                puzzle_num,
-                is_archive_page,
+                loc_code,
+                puzzle_num=puzzle_num,
+                is_back_in_time=is_archive_page,
                 all_games=resolved_games,
-                day_offset=0 if is_permalink_page else day_offset,
+                day_offset=effective_day_offset,
             )
-            pt_html = inject_asset_version(pt_html, ASSET_VERSION)
-            pt_html = inject_static_chunk_modulepreloads(pt_html, ROOT_DIR)
-            pt_html = inject_inline_consent_init(pt_html, ROOT_DIR)
-            pt_html = inject_inline_route_prefetch(pt_html, ROOT_DIR)
+            loc_html = inject_asset_version(loc_html, ASSET_VERSION)
+            loc_html = inject_static_chunk_modulepreloads(loc_html, ROOT_DIR)
+            loc_html = inject_static_day_nav_hrefs(
+                loc_html,
+                game_id=game_id,
+                day_offset=day_offset,
+                max_back_days=max_back_days,
+                puzzle_num=puzzle_num,
+                is_permalink_page=is_permalink_page,
+            )
+            loc_html = inject_inline_consent_init(loc_html, ROOT_DIR)
+            loc_html = inject_inline_route_prefetch(loc_html, ROOT_DIR)
             if is_archive_page:
-                pt_html = re.sub(
+                loc_html = re.sub(
                     r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
                     '<meta name="robots" content="noindex, follow"/>',
-                    pt_html,
+                    loc_html,
                     count=1,
                     flags=re.IGNORECASE,
                 )
-            pt_html = compact_compiled_game_html(pt_html)
+            rendered_by_locale[loc_code] = compact_compiled_game_html(loc_html)
 
-        es_html = localize_for_spanish(
-            en_html,
-            game_cfg,
-            puzzle_num,
-            is_archive_page,
-            all_games=resolved_games,
-            day_offset=0 if is_permalink_page else day_offset,
-        )
-        es_html = inject_asset_version(es_html, ASSET_VERSION)
-        es_html = inject_static_chunk_modulepreloads(es_html, ROOT_DIR)
-        es_html = inject_inline_consent_init(es_html, ROOT_DIR)
-        es_html = inject_inline_route_prefetch(es_html, ROOT_DIR)
-        if is_archive_page:
-            es_html = re.sub(
-                r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
-                '<meta name="robots" content="noindex, follow"/>',
-                es_html,
-                count=1,
-                flags=re.IGNORECASE,
-            )
-        if game_id in PT_PILOT_GAME_IDS:
-            en_html = _inject_pt_pilot_head_and_switcher(
-                en_html, game_id, lang="en", day_offset=0 if is_permalink_page else day_offset
-            )
-            es_html = _inject_pt_pilot_head_and_switcher(
-                es_html, game_id, lang="es", day_offset=0 if is_permalink_page else day_offset
-            )
-        en_html = compact_compiled_game_html(en_html)
-        es_html = compact_compiled_game_html(es_html)
-        return en_html, es_html, pt_html
+        return rendered_by_locale
 
-    compiled, es_compiled, pt_compiled = _render_en_and_es(is_back_in_time)
+    rendered_locales = _render_locales(is_back_in_time)
 
     # Determine output filename
     if day_offset == 0:
@@ -5814,29 +4466,29 @@ def compile_game(
     else:
         out_name = f"{game_id}_d{day_offset}.html"
 
-    # Write English version
-    target_out_dir = output_dir if output_dir is not None else OUTPUT_DIR
-    out_path = os.path.join(target_out_dir, out_name)
-    os.makedirs(target_out_dir, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(compiled)
-
-    # Write Spanish version
-    target_es_out_dir = es_output_dir if es_output_dir is not None else ES_OUTPUT_DIR
-    es_out_path = os.path.join(target_es_out_dir, out_name)
-    os.makedirs(target_es_out_dir, exist_ok=True)
-    with open(es_out_path, "w", encoding="utf-8") as f:
-        f.write(es_compiled)
-
-    # Write Portuguese pilot version when enabled
-    if pt_compiled is not None and output_dir is None and es_output_dir is None:
-        pt_out_path = os.path.join(PT_OUTPUT_DIR, out_name)
-        os.makedirs(PT_OUTPUT_DIR, exist_ok=True)
-        with open(pt_out_path, "w", encoding="utf-8") as f:
-            f.write(pt_compiled)
+    written_paths = []
+    for locale_entry in get_locales_for_game(game_id):
+        loc_code = locale_entry["code"]
+        loc_html = rendered_locales.get(loc_code)
+        if loc_html is None:
+            continue
+        if loc_code == "en":
+            target_dir = output_dir if output_dir is not None else OUTPUT_DIR
+        elif loc_code == "es":
+            target_dir = es_output_dir if es_output_dir is not None else ES_OUTPUT_DIR
+        else:
+            if output_dir is not None or es_output_dir is not None:
+                continue
+            prefix_parts = [p for p in locale_entry["urlPrefix"].split("/") if p]
+            target_dir = os.path.join(*prefix_parts, "games") if prefix_parts else OUTPUT_DIR
+        out_path = os.path.join(target_dir, out_name)
+        os.makedirs(target_dir, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as f:
+            f.write(loc_html)
+        written_paths.append(out_path)
 
     back_label = f" (back-in-time d{day_offset})" if is_back_in_time else ""
-    print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}]")
+    print(f"  ✓ {' & '.join(written_paths)}  [puzzle #{puzzle_num}{back_label}]")
     return True
 
 

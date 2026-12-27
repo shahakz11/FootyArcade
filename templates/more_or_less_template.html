@@ -60,9 +60,9 @@
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=131" />
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=131" />
-    <link rel="modulepreload" href="../games/chunks/chunk-7PVAYCIO.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-FBHC4BSP.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-XI7352SI.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FHQYQCY2.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FLZP33KB.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SC6RI7HY.js"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=131"/>
     <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131" media="print" onload="this.media='all'"/>
     <noscript>
@@ -156,29 +156,29 @@
             <div class="flex flex-row items-center justify-between sm:justify-center gap-1.5 sm:gap-4">
                 <h1
                     class="font-headline text-lg sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none text-left sm:text-center min-w-0 pr-1">
-                    <span id="game-title-heading">MORE OR LESS</span> <span class="fa-h1-mod">· Football Higher or Lower Quiz</span>
+                    <span id="game-title-heading">{{t.tpl_more_or_less}}</span> <span class="fa-h1-mod">{{t.tpl_football_higher_or_lower_quiz}}</span>
                 </h1>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                     <a id="nav-back-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play previous puzzle (back in time)">
+                        {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_prev}}/span>
                     </a>
                     <span id="puzzle-badge"
                         class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background whitespace-nowrap"
-                        title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #1</span>
+                        {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>PUZZLE #1</span>
                     <a id="nav-front-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play newer/today's puzzle">
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                        {{t.tpl_title_play_newer_today_s_puzzle}}>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_next}}/span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
             <h2 id="game-subtitle-heading"
                 class="sr-only sm:not-sr-only font-title text-sm sm:text-base font-bold uppercase tracking-widest text-on-surface-variant">
-                Compare Verified Career Stats Across 10 Rounds
+                {{t.tpl_compare_verified_career_stats_across_10_ro}}
             </h2>
         </section>
 
@@ -197,7 +197,7 @@
             <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-mono">
                 <div class="flex items-center justify-between gap-2 sm:contents">
                     <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider whitespace-nowrap">
-                        Round <span id="current-round-num">1</span>/10
+                        {{t.tpl_round_1_10}}
                     </span>
                     <div class="flex items-center gap-1.5 sm:gap-2" data-fa-heart>
                         <span id="lives-label" class="hidden sm:inline text-on-surface-variant uppercase tracking-wider text-[11px]">Lives:</span>
@@ -208,24 +208,24 @@
                         </span>
                     </div>
                     <span id="score-counter-label" class="text-white font-bold uppercase tracking-wider whitespace-nowrap tabular-nums">
-                        Score: <span id="current-score-num">0</span>/10
+                        {{t.tpl_score_0_10}}
                     </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button id="give-up-btn" type="button"
                         class="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span>
-                        <span id="give-up-btn-label">Give Up</span>
+                        <span id="give-up-btn-label">{{t.tpl_give_up}}</span>
                     </button>
                     <button id="pnp-trigger-btn" type="button"
                         class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
-                        title="Local 2-Player Pass &amp; Play">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pass &amp; Play
+                        {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                     </button>
                 </div>
             </div>
             <div id="round-progress-bar" class="grid grid-cols-10 gap-1 sm:gap-1.5 min-h-[8px]" role="progressbar"
-                aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round progress">
+                aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" {{t.tpl_aria_label_10_round_progress}}>
             </div>
         </section>
 
@@ -233,7 +233,7 @@
         <section id="arena-section" class="space-y-2 sm:space-y-3 min-h-[320px] sm:min-h-[504px]">
             <p id="comparison-prompt" aria-live="polite"
                 class="text-center font-title text-xs sm:text-base leading-snug text-on-surface-variant px-1 sm:px-2 min-h-[40px] sm:min-h-[48px]">
-                Does the challenger have MORE or LESS?
+                {{t.tpl_does_the_challenger_have_more_or_less}}
             </p>
             <div id="error-message" role="alert" aria-atomic="true"
                 class="hidden text-center text-xs font-mono text-negative-text"></div>
@@ -253,7 +253,7 @@
                     <div class="col-start-1 row-start-1 row-span-2 sm:contents">
                         <div
                             class="mol-portrait-frame w-14 h-14 sm:w-28 sm:h-32 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-white/15 shadow-xl flex items-center justify-center shrink-0">
-                            <img loading="eager" id="anchor-img" src="" alt="Anchor player portrait" width="128" height="144"
+                            <img loading="eager" id="anchor-img" src="" {{t.tpl_alt_anchor_player_portrait}} width="128" height="144"
                                 class="w-full h-full object-cover object-top" />
                             <div id="anchor-img-fallback"
                                 class="hidden w-full h-full flex items-center justify-center text-on-surface-variant">
@@ -302,7 +302,7 @@
                     <div class="col-start-1 row-start-1 row-span-2 sm:contents">
                         <div
                             class="mol-portrait-frame w-14 h-14 sm:w-28 sm:h-32 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-accent/40 shadow-xl flex items-center justify-center shrink-0">
-                            <img loading="eager" id="challenger-img" src="" alt="Challenger player portrait" width="128" height="144"
+                            <img loading="eager" id="challenger-img" src="" {{t.tpl_alt_challenger_player_portrait}} width="128" height="144"
                                 class="w-full h-full object-cover object-top" />
                             <div id="challenger-img-fallback"
                                 class="hidden w-full h-full flex items-center justify-center text-on-surface-variant">
@@ -336,21 +336,21 @@
                             <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                 <path d="M12 4l-8 8h5v8h6v-8h5z" />
                             </svg>
-                            <span id="btn-more-label">MORE</span>
+                            <span id="btn-more-label"{{t.tpl_more}}/span>
                         </button>
                         <button id="btn-less" type="button"
                             class="h-12 px-3 bg-negative/20 hover:bg-negative/30 border border-negative-border/50 text-negative-text font-headline text-lg uppercase italic rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
                             <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                 <path d="M12 20l8-8h-5V4H9v8H4z" />
                             </svg>
-                            <span id="btn-less-label">LESS</span>
+                            <span id="btn-less-label"{{t.tpl_less}}/span>
                         </button>
                     </div>
                 </div>
             </div>
 
             <div id="kbd-hint" class="text-center text-[11px] font-mono text-on-surface-variant hidden sm:block">
-                Keyboard: ↑ / M for More · ↓ / L for Less
+                {{t.tpl_keyboard_m_for_more_l_for_less}}
             </div>
         </section>
 
@@ -359,7 +359,7 @@
             class="hidden bg-surface/80 border border-accent/25 rounded-2xl p-5 space-y-4 shadow-2xl animate-fadeIn">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">FINAL SCORE</div>
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold"{{t.tpl_final_score}}/div>
                     <div id="inline-score-display" class="font-headline text-3xl text-white">0/10</div>
                 </div>
                 <div class="flex gap-2">
@@ -377,7 +377,7 @@
         </section>
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-        <section class="max-w-3xl mx-auto px-1 mt-14 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-3xl mx-auto px-1 mt-14 space-y-8" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -538,10 +538,10 @@
 
     <!-- How To Play Modal -->
     <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-white font-title">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>
-                <p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger's stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>
-                <p><strong class="text-white font-title">3. Sliding Chain:</strong> After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat.</p>
-                <p><strong class="text-white font-title">4. 5 Lives &amp; 10 Rounds:</strong> Every matchup has a clear winner with zero ties. Complete all 10 rounds before losing 5 lives!</p>
+                {{t.tpl_1_goal_compare_the_anchor_player_s_reveale}}
+                {{t.tpl_2_pick_more_or_less_choose_whether_the_cha}}
+                {{t.tpl_3_sliding_chain_after_each_reveal_the_chal}}
+                {{t.tpl_4_5_lives_10_rounds_every_matchup_has_a_cl}}
             
     <!-- /PARTIAL:how_to_play_modal -->
 

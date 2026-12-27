@@ -1,6 +1,6 @@
     <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-            <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+            <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" {{t.tpl_aria_label_close_modal}}>
                 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
 
@@ -18,28 +18,28 @@
                     <span id="{{RESULT_MODAL_SCORE_ID}}" class="fa-modal-score-value font-headline text-2xl sm:text-3xl text-accent">{{RESULT_MODAL_SCORE_INITIAL}}</span>
                 </div>
                 <div>
-                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
+                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant"{{t.tpl_streak}}
                     <span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
                 </div>
                 <div>
-                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
+                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant"{{t.tpl_best}}
                     <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
                 </div>
             </div>
 {{RESULT_MODAL_POST_STATS}}
             <!-- Back in Time -->
             <div id="bit-wrapper" class="hidden space-y-2">
-                <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
+                <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant"{{t.tpl_play_past_puzzles}}
                 <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
             </div>
 
             <!-- Action Buttons -->
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                    <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
+                    <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> {{t.tpl_share_btn}}
                 </button>
                 <button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
-                    CLOSE
+                    {{t.tpl_close_btn}}
                 </button>
             </div>
         </div>

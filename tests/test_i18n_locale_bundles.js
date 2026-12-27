@@ -531,6 +531,121 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     loadI18n(PT_CODE, '/pt/selecoes/brasil/').i18n.getCounterpartUrl('es'),
     '/es/selecciones/brasil/'
   );
+  // 9. Shell + lazy modal i18n parity, size budgets, and cross-locale negative leakage checks
+  const localesReg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'locales.json'), 'utf8'));
+  const localeCodes = localesReg.locales.map((l) => l.code);
+  assert.deepStrictEqual(localeCodes, ['en', 'es', 'pt']);
+
+  const shellCodes = {};
+  const modalCodes = {};
+  for (const loc of localeCodes) {
+    const shellCode = fs.readFileSync(
+      path.join(ROOT, 'games', `footy-i18n-shell.${loc}.min.js`),
+      'utf8'
+    );
+    const modalCode = fs.readFileSync(
+      path.join(ROOT, 'games', `footy-i18n-modals.${loc}.min.js`),
+      'utf8'
+    );
+    shellCodes[loc] = shellCode;
+    modalCodes[loc] = modalCode;
+
+    const shellGz9 = zlib.gzipSync(Buffer.from(shellCode, 'utf8'), { level: 9 }).length;
+    assert.ok(
+      shellGz9 < 3500,
+      `games/footy-i18n-shell.${loc}.min.js gz9 size must stay < 3,500 B, got ${shellGz9} B`
+    );
+
+    const p = loc === 'en' ? '/' : `/${loc}/`;
+    const env = loadI18n(shellCode, p);
+    assert.strictEqual(env.i18n.getLang(), loc);
+    // Core shell keys present before modal chunk loads
+    assert.ok(env.i18n.TRANSLATIONS[loc].switch_to, `${loc} shell missing switch_to`);
+    assert.strictEqual(
+      env.i18n.TRANSLATIONS[loc].feedback_submit_btn,
+      undefined,
+      `${loc} shell must not eagerly bundle modal-only key feedback_submit_btn`
+    );
+
+    // Loading lazy modal chunk hydrates modal keys onto window.FootyI18n.TRANSLATIONS[loc]
+    vm.runInContext(modalCode, env.sandbox);
+    const catalog = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'data', 'i18n', `${loc}.json`), 'utf8')
+    );
+    for (const modalKey of [
+      'feedback_submit_btn',
+      'feedback_modal_title_general',
+      'pwa_badge_app',
+      'pwa_banner_desc',
+    ]) {
+      assert.strictEqual(
+        env.i18n.t(modalKey),
+        catalog.runtime[modalKey],
+        `${loc} modal chunk mismatch for key "${modalKey}"`
+      );
+    }
+
+    // Other locale dicts must remain empty
+    for (const other of localeCodes) {
+      if (other !== loc) {
+        assert.strictEqual(
+          Object.keys(env.i18n.TRANSLATIONS[other] || {}).length,
+          0,
+          `${loc} shell+modal bundle must keep TRANSLATIONS.${other} empty`
+        );
+      }
+    }
+  }
+
+  // Cross-locale negative leakage checks across full, shell, and modal bundles
+  const ptLeakStrings = ['Pontuação de Raridade', 'Voltar ao Arcade', 'Preferências de Cookies'];
+  for (const s of ptLeakStrings) {
+    assert.strictEqual(EN_CODE.includes(s), false, `PT string "${s}" leaked into EN bundle`);
+    assert.strictEqual(ES_CODE.includes(s), false, `PT string "${s}" leaked into ES bundle`);
+    assert.strictEqual(
+      shellCodes.en.includes(s) || modalCodes.en.includes(s),
+      false,
+      `PT string "${s}" leaked into EN shell/modal bundles`
+    );
+    assert.strictEqual(
+      shellCodes.es.includes(s) || modalCodes.es.includes(s),
+      false,
+      `PT string "${s}" leaked into ES shell/modal bundles`
+    );
+  }
+  const nonPtLeakStrings = [
+    'Puntuación de Rareza',
+    'Volver al Arcade',
+    'Preferencias de Cookies',
+    'Rarity Score',
+    'Back to Arcade',
+    'Cookie Preferences',
+  ];
+  for (const s of nonPtLeakStrings) {
+    assert.strictEqual(PT_CODE.includes(s), false, `Non-PT string "${s}" leaked into PT bundle`);
+    assert.strictEqual(
+      shellCodes.pt.includes(s) || modalCodes.pt.includes(s),
+      false,
+      `Non-PT string "${s}" leaked into PT shell/modal bundles`
+    );
+  }
+
+  // Dynamic locale resolution in src/footy-ui/js/shell.js (no hardcoded EN/ES ternary)
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell.js'), 'utf8');
+  assert.ok(
+    shellSrc.includes('resolveActiveLocale()'),
+    'src/footy-ui/js/shell.js must resolve active locale dynamically via resolveActiveLocale()'
+  );
+  assert.strictEqual(
+    shellSrc.includes("isSpanishLocale() ? 'es' : 'en'"),
+    false,
+    'src/footy-ui/js/shell.js must not hardcode isSpanishLocale() ? es : en'
+  );
+  assert.ok(
+    shellSrc.includes("_loadI18n('modals')"),
+    'src/footy-ui/js/shell.js must load lazy footy-i18n-modals.<locale>.min.js chunks on modal open'
+  );
+
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
   );

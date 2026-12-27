@@ -23,6 +23,7 @@ const FOOTY_UI_JS_MODULES = [
   'registry.js',
   'catalog.js',
   'accessibility.js',
+  'dialog.js',
   'notifications.js',
   'dropdown.js',
   'lives.js',
@@ -30,6 +31,7 @@ const FOOTY_UI_JS_MODULES = [
   'storage.js',
   'arcade-streak.js',
   'milestones.js',
+  'consent-ui.js',
   'consent.js',
   'analytics.js',
   'delegated-analytics.js',
@@ -66,11 +68,13 @@ const FOOTY_SHELL_JS_MODULES = [
   'lazy-utils.js',
   'registry.js',
   'accessibility.js',
+  'dialog.js',
   'notifications.js',
   'streak-core.js',
   'storage.js',
   'arcade-streak.js',
   'milestones.js',
+  'consent-ui.js',
   'consent.js',
   'analytics.js',
   'delegated-analytics.js',
@@ -105,54 +109,51 @@ const ENGINE_GAMES = [
   'transfer_destination',
 ];
 
+function loadLocalesRegistry(rootDir = ROOT) {
+  const regPath = path.join(rootDir, 'data', 'locales.json');
+  return JSON.parse(fs.readFileSync(regPath, 'utf8'));
+}
+
+function loadLocaleCatalog(locale, rootDir = ROOT) {
+  const catPath = path.join(rootDir, 'data', 'i18n', `${locale}.json`);
+  if (!fs.existsSync(catPath)) return null;
+  return JSON.parse(fs.readFileSync(catPath, 'utf8'));
+}
+
+const LOCALE_CODES = (() => {
+  const reg = loadLocalesRegistry(ROOT);
+  if (Array.isArray(reg.locales)) return reg.locales.map((l) => l.code).filter(Boolean);
+  return Object.keys(reg.locales || { en: {}, es: {}, pt: {} });
+})();
+
 const STANDALONE_TARGETS = [
   { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
   { src: 'games/footy-route-prefetch.js', out: 'games/footy-route-prefetch.min.js', js: true },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n.en.min.js',
-    js: true,
-    compactI18n: 'en',
-    charset: 'utf8',
-  },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n.es.min.js',
-    js: true,
-    compactI18n: 'es',
-    charset: 'utf8',
-  },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n.pt.min.js',
-    js: true,
-    compactI18n: 'pt',
-    charset: 'utf8',
-  },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n-shell.en.min.js',
-    js: true,
-    compactI18n: 'en',
-    shellOnly: true,
-    charset: 'utf8',
-  },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n-shell.es.min.js',
-    js: true,
-    compactI18n: 'es',
-    shellOnly: true,
-    charset: 'utf8',
-  },
-  {
-    src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n-shell.pt.min.js',
-    js: true,
-    compactI18n: 'pt',
-    shellOnly: true,
-    charset: 'utf8',
-  },
+  ...LOCALE_CODES.flatMap((locale) => [
+    {
+      src: 'games/footy-i18n.js',
+      out: `games/footy-i18n.${locale}.min.js`,
+      js: true,
+      compactI18n: locale,
+      charset: 'utf8',
+    },
+    {
+      src: 'games/footy-i18n.js',
+      out: `games/footy-i18n-shell.${locale}.min.js`,
+      js: true,
+      compactI18n: locale,
+      shellOnly: true,
+      charset: 'utf8',
+    },
+    {
+      src: 'games/footy-i18n.js',
+      out: `games/footy-i18n-modals.${locale}.min.js`,
+      js: true,
+      compactI18n: locale,
+      modalOnly: true,
+      charset: 'utf8',
+    },
+  ]),
   {
     src: 'games/footy-lobby.js',
     out: 'games/footy-lobby.min.js',
@@ -1786,22 +1787,25 @@ async function syncEsGlossaryInI18nSource(rawSource, glossary) {
   });
 }
 
-function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
-  const keys = new Set([
-    'switch_to',
-    'switch_to_en_title',
-    'switch_to_es_title',
-    'switch_to_pt_title',
-  ]);
-  const jsDir = path.join(rootDir, 'src', 'footy-ui', 'js');
-  const sourcePaths = [
-    ...FOOTY_SHELL_JS_MODULES.map((mod) => path.join(jsDir, mod)),
-    path.join(jsDir, 'shell.js'),
-    path.join(rootDir, 'games', 'footy-league-hub.js'),
-  ];
+const SHELL_MODAL_ONLY_MODULES = new Set([
+  'stats.js',
+  'leaderboard.js',
+  'settings.js',
+  'backup.js',
+  'reminders.js',
+  'feedback.js',
+  'pwa.js',
+  'milestones.js',
+  'lazy-utils.js',
+  'daily-scorecard-share.js',
+  'share-transport.js',
+]);
+
+function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
+  const keys = new Set();
   const callRe =
     /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
-  for (const filePath of sourcePaths) {
+  for (const filePath of filePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');
     for (const m of src.matchAll(callRe)) {
@@ -1811,6 +1815,86 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     }
   }
   return keys;
+}
+
+function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
+  const jsDir = path.join(rootDir, 'src', 'footy-ui', 'js');
+  const corePaths = [
+    ...FOOTY_SHELL_JS_MODULES.filter((mod) => !SHELL_MODAL_ONLY_MODULES.has(mod)).map((mod) =>
+      path.join(jsDir, mod)
+    ),
+    path.join(jsDir, 'shell.js'),
+    path.join(rootDir, 'games', 'footy-league-hub.js'),
+  ];
+  const modalPaths = FOOTY_SHELL_JS_MODULES.filter((mod) => SHELL_MODAL_ONLY_MODULES.has(mod)).map(
+    (mod) => path.join(jsDir, mod)
+  );
+  const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
+  for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
+    coreKeys.add(k);
+  }
+  const rawModalKeys = extractI18nKeysFromFiles(modalPaths, bilingualKeys);
+  const modalKeys = new Set();
+  for (const k of rawModalKeys) {
+    if (!coreKeys.has(k)) modalKeys.add(k);
+  }
+  return { coreKeys, modalKeys };
+}
+
+function packLocaleDictExpression(keys, localeDict) {
+  const canPack = keys.every(
+    (k) =>
+      /^[a-z0-9_]+$/.test(k) &&
+      localeDict[k] !== undefined &&
+      localeDict[k] !== '' &&
+      !String(localeDict[k]).includes('\t')
+  );
+  if (!canPack) return null;
+  let prevKey = '';
+  const packedKeys = keys.map((k) => {
+    let lcp = 0;
+    const maxLen = Math.min(prevKey.length, k.length, 27);
+    while (lcp < maxLen && prevKey[lcp] === k[lcp]) lcp++;
+    prevKey = k;
+    return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
+  });
+  const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
+  return parts.join('\t').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+}
+
+function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
+  const keys = Array.from(modalKeys)
+    .filter((k) => localeDict[k] !== undefined)
+    .sort();
+  const packed = packLocaleDictExpression(keys, localeDict);
+  if (packed !== null) {
+    return (
+      `(function (global) {\n` +
+      `  const api = global.FootyI18n;\n` +
+      `  if (!api || !api.TRANSLATIONS) return;\n` +
+      `  const dict = api.TRANSLATIONS[${JSON.stringify(locale)}] || (api.TRANSLATIONS[${JSON.stringify(locale)}] = {});\n` +
+      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  const _n = _p.length / 2;\n` +
+      `  let _pre = '';\n` +
+      `  for (let i = 0; i < _n; i++) {\n` +
+      `    let k = _p[i];\n` +
+      `    const _c = k.charCodeAt(0);\n` +
+      `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
+      `    _pre = k;\n` +
+      `    dict[k] = _p[i + _n];\n` +
+      `  }\n` +
+      `})(typeof window !== 'undefined' ? window : this);\n`
+    );
+  }
+  const filtered = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));
+  return (
+    `(function (global) {\n` +
+    `  const api = global.FootyI18n;\n` +
+    `  if (!api || !api.TRANSLATIONS) return;\n` +
+    `  const dict = api.TRANSLATIONS[${JSON.stringify(locale)}] || (api.TRANSLATIONS[${JSON.stringify(locale)}] = {});\n` +
+    `  Object.assign(dict, ${JSON.stringify(filtered)});\n` +
+    `})(typeof window !== 'undefined' ? window : this);\n`
+  );
 }
 
 function verifyShellI18nBundle(bundleCode, locale, requiredKeys) {
@@ -1861,42 +1945,29 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   vm.runInNewContext(rawSource, sb);
   const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
   if (!T || !T.en || !T.es) return rawSource;
+  const activeLocale = String(locale || 'en')
+    .trim()
+    .toLowerCase();
+  const catalog = loadLocaleCatalog(activeLocale, ROOT);
+  const localeDict = (catalog && catalog.runtime) || T[activeLocale] || T.en;
+  if (options && options.modalOnly) {
+    return buildModalI18nChunkSource(activeLocale, localeDict, options.allowedKeys || new Set());
+  }
   const startIdx = rawSource.indexOf('const TRANSLATIONS = {');
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const activeLocale = locale === 'pt' ? 'pt' : locale === 'es' ? 'es' : 'en';
-  const localeDict = T[activeLocale] || T.en;
   const shellOnly = Boolean(options && options.shellOnly);
   const allowedKeys = options && options.allowedKeys;
   const keys = Object.keys(localeDict)
     .filter((k) => !allowedKeys || allowedKeys.has(k))
     .sort();
-  const canPack = keys.every(
-    (k) =>
-      /^[a-z0-9_]+$/.test(k) &&
-      localeDict[k] !== undefined &&
-      localeDict[k] !== '' &&
-      !String(localeDict[k]).includes('\t')
-  );
+  const packed = packLocaleDictExpression(keys, localeDict);
+  const emptyLocalesObj = LOCALE_CODES.map((c) => `${c}: {}`).join(', ');
   let replacement;
-  if (canPack) {
-    let prevKey = '';
-    const packedKeys = keys.map((k) => {
-      let lcp = 0;
-      const maxLen = Math.min(prevKey.length, k.length, 27);
-      while (lcp < maxLen && prevKey[lcp] === k[lcp]) lcp++;
-      prevKey = k;
-      return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
-    });
-    const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
-    const packed = parts
-      .join('\t')
-      .replace(/\\/g, '\\\\')
-      .replace(/`/g, '\\`')
-      .replace(/\$\{/g, '\\${');
+  if (packed !== null) {
     replacement =
-      `const TRANSLATIONS = { en: {}, es: {}, pt: {} };\n` +
+      `const TRANSLATIONS = { ${emptyLocalesObj} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
@@ -1905,13 +1976,13 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       `    const _c = k.charCodeAt(0);\n` +
       `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
       `    _pre = k;\n` +
-      `    TRANSLATIONS.${activeLocale}[k] = _p[i + _n];\n` +
+      `    TRANSLATIONS[${JSON.stringify(activeLocale)}][k] = _p[i + _n];\n` +
       `  }`;
   } else {
     const filteredDict = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));
     replacement =
-      `const TRANSLATIONS = { en: {}, es: {}, pt: {} };\n` +
-      `  Object.assign(TRANSLATIONS.${activeLocale}, ${JSON.stringify(filteredDict)});`;
+      `const TRANSLATIONS = { ${emptyLocalesObj} };\n` +
+      `  Object.assign(TRANSLATIONS[${JSON.stringify(activeLocale)}], ${JSON.stringify(filteredDict)});`;
   }
   let output =
     rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
@@ -1973,7 +2044,11 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       return output;
     }
     const resolvedGlossary =
-      activeLocale === 'pt' ? loadPtGlossary(ROOT) : glossary || loadEsGlossary(ROOT);
+      (catalog &&
+        catalog.glossary &&
+        Object.keys(catalog.glossary).length > 0 &&
+        catalog.glossary) ||
+      (activeLocale === 'pt' ? loadPtGlossary(ROOT) : glossary || loadEsGlossary(ROOT));
     if (activeLocale === 'en') {
       const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
       const packedNatKeys = natKeys
@@ -2021,9 +2096,11 @@ function minifyInlineStyleTemplates(rawSource) {
   );
 }
 
-function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
+function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeySets) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
+  const coreShellKeys = shellI18nKeySets && shellI18nKeySets.coreKeys;
+  const modalShellKeys = shellI18nKeySets && shellI18nKeySets.modalKeys;
   let result;
   if (
     target.compactI18n ||
@@ -2035,7 +2112,8 @@ function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
     if (target.compactI18n) {
       compacted = compactI18nSource(compacted, target.compactI18n, glossary, {
         shellOnly: Boolean(target.shellOnly),
-        allowedKeys: target.shellOnly ? shellI18nKeys : null,
+        modalOnly: Boolean(target.modalOnly),
+        allowedKeys: target.shellOnly ? coreShellKeys : target.modalOnly ? modalShellKeys : null,
       });
     }
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
@@ -2051,8 +2129,8 @@ function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
       ...(target.charset ? { charset: target.charset } : {}),
     });
     let content = compactMinJsInlineStyles(compactHtmlTemplateWhitespace(result.code));
-    if (target.shellOnly && shellI18nKeys) {
-      verifyShellI18nBundle(content, target.compactI18n, shellI18nKeys);
+    if (target.shellOnly && coreShellKeys) {
+      verifyShellI18nBundle(content, target.compactI18n, coreShellKeys);
     }
     return [{ relOut: target.out, absOut: outfile, content }];
   }

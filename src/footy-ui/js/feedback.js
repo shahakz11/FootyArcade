@@ -14,7 +14,7 @@ import {
 } from './core.js';
 import { runtimeState } from './state.js';
 import { getGameDisplayName } from './registry.js';
-import { FootyDialog, setFieldInvalid } from './accessibility.js';
+import { FootyDialog, setFieldInvalid } from './dialog.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';

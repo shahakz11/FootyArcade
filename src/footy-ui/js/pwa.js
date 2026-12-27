@@ -7,12 +7,8 @@ const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
 const _PWA_ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
 const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
 const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
-import {
-  FootyAnnouncer,
-  FootyDialog,
-  moveFocusSafely,
-  preserveFocusOnRemoval,
-} from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
+import { FootyDialog, moveFocusSafely, preserveFocusOnRemoval } from './dialog.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';

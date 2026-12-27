@@ -13,7 +13,8 @@ const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
 const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
 import { isVarSupportedGame } from './registry.js';
 import { runtimeState, varState, activeWrongGuessesInstances, buildVarCheckKey } from './state.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
+import { FootyDialog } from './dialog.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
 import {

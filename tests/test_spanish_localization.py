@@ -1535,7 +1535,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
 
     def test_body_replacements_do_not_corrupt_head_metadata(self):
-        """Verify UI string replacements in localize_for_spanish are scoped strictly to <body> and never corrupt <head>."""
+        """Verify build-time {{t.key}} template rendering in localize_for_spanish localizes <body> without corrupting <head>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
             "<title>This &amp; That — Daily Football Intersection Quiz | Playmaker</title>"
@@ -1548,7 +1548,7 @@ class TestSpanishLocalization(unittest.TestCase):
             '<meta name="twitter:title" content="This &amp; That"/>'
             '<meta name="twitter:description" content="Name all footballers who match BOTH statements simultaneously!"/>'
             '<meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>'
-            "</head><body><p>Name all footballers who match BOTH statements simultaneously!</p></body></html>"
+            "</head><body><p>{{t.tpl_name_all_footballers_who_match_both_statem}}</p></body></html>"
         )
         result = fetch_daily.localize_for_spanish(
             sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False
@@ -1937,13 +1937,13 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertIn(key, tpl, f"src/engines/passport_fc.js must reference {key}")
 
     def test_localize_for_spanish_does_not_corrupt_script_identifiers(self):
-        """Verify HTML-only replacements in localize_for_spanish never mutate JavaScript keys inside <script> blocks."""
+        """Verify build-time {{t.key}} template rendering in localize_for_spanish never mutates JavaScript keys inside <script> blocks."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
             "<title>Transfer Destination | Playmaker</title>"
             "</head><body>"
-            "<div>Lives: 5</div>"
-            "<div>Step: 1</div>"
+            "<div>{{t.tpl_lives}}5</div>"
+            "<div>{{t.tpl_step}} 1</div>"
             "<script>"
             "const state = { activeStep: activeStep, initialLives: INITIAL_LIVES, Step: 1, Lives: 5 };"
             "const label = `PUZZLE #${puzzleNum} — PAST`;"
@@ -1964,8 +1964,8 @@ class TestSpanishLocalization(unittest.TestCase):
         script_text = script_match.group(1)
         non_script_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", body, flags=re.IGNORECASE)
 
-        # HTML tokens are translated outside <script>
-        self.assertIn("<div>Vidas: 5</div>", non_script_html)
+        # HTML template tokens are rendered outside <script>
+        self.assertIn("<div>Vidas:&nbsp;5</div>", non_script_html)
         self.assertIn("<div>Paso: 1</div>", non_script_html)
 
         # JS object keys remain intact inside <script>
@@ -3066,8 +3066,8 @@ class TestSpanishLocalization(unittest.TestCase):
         pc_cfg = next(g for g in self.live_games if g["id"] == "player_chain")
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head><title>Player Chain</title></head><body>'
-            '<span>Nationality: <strong id="revealed-target-nat" class="font-bold">Italy</strong></span>'
-            '<span>Position: <strong id="revealed-target-pos" class="font-bold">Attack - Second Striker</strong></span>'
+            '{{t.tpl_nationality_strong_id_revealed_target_nat}} class="font-bold">{{t.tpl_revealed_target_nat_placeholder}}</strong></span>'
+            '{{t.tpl_position_strong_id_revealed_target_pos}} class="font-bold">{{t.tpl_revealed_target_pos_placeholder}}</strong></span>'
             "<p>Italy</p>"
             '<script>const sample = { nat: "Italy", pos: "Attack - Second Striker" };</script>'
             "</body></html>"

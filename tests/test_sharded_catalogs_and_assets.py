@@ -959,7 +959,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Game-only selector {game_only_deferred_token} must not appear in games/footy-ui-deferred.min.css",
             )
         # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
-        for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
+        # for EVERY locale registered in data/locales.json (including pt).
+        with open(os.path.join(ROOT_DIR, "data", "locales.json"), encoding="utf-8") as lf:
+            locales_registry = json.load(lf)
+        registered_locales = [entry["code"] for entry in locales_registry["locales"]]
+        self.assertGreaterEqual(len(registered_locales), 3)
+        for loc_code in registered_locales:
+            shell_i18n_name = f"footy-i18n-shell.{loc_code}.min.js"
             shell_i18n_path = os.path.join(ROOT_DIR, "games", shell_i18n_name)
             self.assertTrue(os.path.isfile(shell_i18n_path), f"Missing games/{shell_i18n_name}")
             with open(shell_i18n_path, "rb") as sf:
@@ -983,6 +989,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                     shell_i18n_text,
                     f"games/{shell_i18n_name} must omit glossary map {forbidden_glossary}",
                 )
+            modal_i18n_name = f"footy-i18n-modals.{loc_code}.min.js"
+            self.assertTrue(
+                os.path.isfile(os.path.join(ROOT_DIR, "games", modal_i18n_name)),
+                f"Missing lazy modal i18n chunk games/{modal_i18n_name}",
+            )
         for critical_strip_selector in (
             ".fa-daily-strip{",
             ".fa-daily-strip-main{",

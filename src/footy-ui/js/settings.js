@@ -16,7 +16,8 @@ import {
   setDisplayPrefs,
   applyDisplayPrefs,
 } from './core.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
+import { FootyDialog } from './dialog.js';
 import { trackEvent } from './analytics.js';
 import { runtimeState } from './state.js';
 import {

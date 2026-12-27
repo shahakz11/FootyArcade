@@ -2505,7 +2505,7 @@ async function run() {
       path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
       'utf8'
     );
-    assert.ok(lbSrc.includes("import { FootyDialog, setFieldInvalid } from './accessibility.js';"));
+    assert.ok(lbSrc.includes("import { FootyDialog, setFieldInvalid } from './dialog.js';"));
     assert.ok(
       lbSrc.includes(
         'id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region"'

@@ -62,9 +62,9 @@
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=131"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=131" />
-    <link rel="modulepreload" href="../games/chunks/chunk-7PVAYCIO.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-FBHC4BSP.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-XI7352SI.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FHQYQCY2.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-FLZP33KB.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SC6RI7HY.js"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=131"/>
     <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131" media="print" onload="this.media='all'"/>
     <noscript>
@@ -117,34 +117,34 @@
             <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
                 <h1
                     class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
-                    <span>PLAYED WITH</span> <span class="fa-h1-mod">· Daily Guess the Player Quiz</span>
+                    <span>{{t.tpl_played_with}}</span> <span class="fa-h1-mod">{{t.tpl_daily_guess_the_player_quiz}}</span>
                 </h1>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                     <a id="nav-back-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play previous puzzle (back in time)">
+                        {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
                         <span
-                            class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                            class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_prev}}/span>
                     </a>
                     <span id="puzzle-badge"
                         class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background"
-                        title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #1</span>
+                        {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>PUZZLE #1</span>
                     <a id="nav-front-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play newer/today's puzzle">
+                        {{t.tpl_title_play_newer_today_s_puzzle}}>
                         <span
-                            class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                            class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_next}}/span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
-            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Guess the Footballer &amp; Soccer Teammates Quiz</p>
+            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">{{t.tpl_daily_guess_the_footballer_soccer_teammate}}</p>
             <h2 class="sr-only sm:not-sr-only font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">
-                Guess the Mystery Player
+                {{t.tpl_guess_the_mystery_player}}
             </h2>
             <p class="hidden sm:block text-on-surface-variant text-sm max-w-lg mx-auto">
-                5 teammates revealed by appearances together from least to most frequent. Deduce the mystery star!
+                {{t.tpl_5_teammates_revealed_by_appearances_togeth}}
             </p>
         </section>
 
@@ -163,21 +163,21 @@
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                         <span class="material-symbols-outlined fill-current text-lg" id="fa-heart-icon" aria-hidden="true">favorite</span>
-                        <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span
+                        <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">{{t.tpl_lives}}<span
                                 id="lives-counter">5</span></span>
                     </div>
                     <button id="add-life-btn"
                         class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> {{t.tpl_1_life}}
                     </button>
                     <button id="give-up-btn"
                         class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> {{t.tpl_give_up}}
                     </button>
                     <button id="pnp-trigger-btn" type="button"
                         class="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
-                        title="Local 2-Player Pass &amp; Play">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pass &amp; Play
+                        {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                     </button>
                 </div>
                 <div class="text-accent font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
@@ -196,7 +196,7 @@
                 <div
                     class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-widest shadow-lg">
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">person_search</span>
-                    <span>Mystery Player of the Day</span>
+                    <span{{t.tpl_mystery_player_of_the_day}}/span>
                 </div>
                 <h3 id="mystery-player-display"
                     class="font-headline text-2xl sm:text-4xl text-on-background uppercase italic tracking-wide py-0 sm:py-1">
@@ -209,9 +209,9 @@
                     <div id="hint-nat-container">
                         <button id="hint-nat-btn" type="button"
                             class="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
-                            title="Reveal player nationality">
+                            {{t.tpl_title_reveal_player_nationality}}>
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">public</span>
-                            <span>Hint: Nationality</span>
+                            {{t.tpl_hint_nationality}}
                             <span class="material-symbols-outlined text-xs opacity-50" aria-hidden="true">visibility</span>
                         </button>
                         <span id="player-nat-badge"
@@ -225,9 +225,9 @@
                     <div id="hint-pos-container">
                         <button id="hint-pos-btn" type="button"
                             class="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
-                            title="Reveal player position">
+                            {{t.tpl_title_reveal_player_position}}>
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">sports_soccer</span>
-                            <span>Hint: Position</span>
+                            {{t.tpl_hint_position}}
                             <span class="material-symbols-outlined text-xs opacity-50" aria-hidden="true">visibility</span>
                         </button>
                         <span id="player-pos-badge"
@@ -251,7 +251,7 @@
             <div class="flex items-center justify-between">
                 <label id="active-step-label" for="guess-input"
                     class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
-                    GUESS THE MYSTERY PLAYER:
+                    {{t.tpl_guess_the_mystery_player_ca005f}}
                 </label>
             </div>
 
@@ -259,7 +259,7 @@
                 <div class="flex-grow relative">
                     <input id="guess-input"
                         class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
-                        placeholder="Search footballer..." type="text" autocomplete="off" autocorrect="off"
+                        placeholder="{{t.tpl_search_footballer}}" type="text" autocomplete="off" autocorrect="off"
                         autocapitalize="off" spellcheck="false" inputmode="text" />
                     <div id="autocomplete-list"
                         class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden">
@@ -271,13 +271,13 @@
                 </button>
                 <button id="skip-clue-btn"
                     class="h-12 px-3 sm:px-4 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center gap-1 shrink-0 font-mono text-xs uppercase tracking-wider cursor-pointer"
-                    title="Reveal next teammate clue">
+                    title="{{t.tpl_reveal_next_teammate_clue}}">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">skip_next</span>
-                    <span class="hidden sm:inline">Skip</span>
+                    <span class="hidden sm:inline">{{t.tpl_skip_772b61}}
                 </button>
             </div>
             <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">
-                Please pick a footballer from the dropdown list.
+                {{t.tpl_please_pick_a_footballer_from_the_d_1951ac}}
             </div>
         </section>
 
@@ -290,12 +290,12 @@
         </section>
 
         <!-- 5 Progressive Teammate Clue Cards Section -->
-        <section class="space-y-3" id="clue-cards-section" aria-label="Teammate Clue Cards">
+        <section class="space-y-3" id="clue-cards-section" {{t.tpl_aria_label_teammate_clue_cards}}>
             <div class="fa-skeleton h-20"></div>
         </section>
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -456,22 +456,17 @@
 
     <!-- How To Play Modal (Standard Playmaker layout with working close handlers) -->
     <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-white font-title">1. Goal:</strong> Deduce today's Mystery Player using 5
-                    teammate clues revealed one by one.</p>
+                {{t.tpl_1_goal_deduce_today_s_mystery_player_using}}
                 <div class="space-y-1.5 pl-3 border-l-2 border-accent/40 font-mono text-xs text-white/90">
-                    <div>🔥 <strong>Clue 1:</strong> 20th most frequent teammate</div>
-                    <div>🧠 <strong>Clue 2:</strong> 10th most frequent teammate</div>
-                    <div>⚡ <strong>Clue 3:</strong> 5th most frequent teammate</div>
-                    <div>🎯 <strong>Clue 4:</strong> 2nd most frequent teammate</div>
-                    <div>🎁 <strong>Clue 5:</strong> #1 most frequent teammate</div>
+                    {{t.tpl_clue_1_20th_most_frequent_teammate}}
+                    {{t.tpl_clue_2_10th_most_frequent_teammate}}
+                    {{t.tpl_clue_3_5th_most_frequent_teammate}}
+                    {{t.tpl_clue_4_2nd_most_frequent_teammate}}
+                    {{t.tpl_clue_5_1_most_frequent_teammate}}
                 </div>
-                <p><strong class="text-white font-title">2. Lives & Guesses:</strong> You have 5 lives. An incorrect
-                    guess deducts 1 life and reveals the next teammate card. You can also skip to reveal the next clue
-                    without losing a life.</p>
-                <p><strong class="text-white font-title">3. Hints:</strong> Click the lightbulb on any revealed card to
-                    reveal the exact number of matches shared together.</p>
-                <p><strong class="text-white font-title">4. Scoring:</strong> Solving on Clue 1 awards a perfect 5/5
-                    score ⭐⭐⭐⭐⭐!</p>
+                {{t.tpl_2_lives_guesses_you_have_5_lives_an_incorr}}
+                {{t.tpl_3_hints_click_the_lightbulb_on_any_reveale}}
+                {{t.tpl_4_scoring_solving_on_clue_1_awards_a_perfe}}
             
     <!-- /PARTIAL:how_to_play_modal -->
 
@@ -480,14 +475,14 @@
     <!-- SLOT:extra -->
             <!-- Mystery Player reveal card -->
             <div class="bg-background/50 border border-accent/20 rounded-2xl p-4 text-center space-y-1">
-                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
+                <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">{{t.tpl_the_mystery_player_was}}</span>
                 <span id="modal-mystery-player" class="font-headline text-2xl text-accent uppercase italic tracking-wider block neon-text-glow">...</span>
                 <div id="modal-player-meta" class="text-xs font-mono text-on-surface-variant">...</div>
             </div>
 
             <!-- Giphy GIF Element -->
             <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
+                <img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" {{t.tpl_alt_player_celebration_gif}} />
             </div>
     <!-- /SLOT:extra -->
     <!-- /PARTIAL:result_modal -->

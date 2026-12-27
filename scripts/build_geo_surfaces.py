@@ -557,54 +557,47 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Trivia Bank & Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated pages):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         f"- **Full Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
-        "",
-        "## Daily Game Modes (English)",
-        "",
-        "| Game Mode | Lives | Direct URL |",
-        "|---|:---:|---|",
     ]
+    try:
+        from scripts.i18n_locale import load_locales_registry
+    except ImportError:
+        from i18n_locale import load_locales_registry
 
-    for g in live_games:
-        gid = g["id"]
-        lives_str = format_lives_label(g, lang="en")
-        lines.append(f"| **{g['name']}** | {lives_str} | {SITE_URL}/games/{gid}.html |")
+    locales_reg = load_locales_registry(
+        os.path.join(root_dir, "data", "locales.json") if root_dir else None
+    ) if root_dir and os.path.exists(os.path.join(root_dir, "data", "locales.json")) else load_locales_registry()
+    games_by_id = {g["id"]: g for g in live_games}
 
-    lines.extend(
-        [
-            "",
-            "## Modos de Juego Diarios (Español)",
-            "",
-            "| Modo de Juego | Vidas | URL Directa |",
-            "|---|:---:|---|",
-        ]
-    )
-
-    for g in live_games:
-        gid = g["id"]
-        lives_str = format_lives_label(g, lang="es")
-        lines.append(f"| **{g['name_es']}** | {lives_str} | {SITE_URL}/es/games/{gid}.html |")
-
-    pt_pilot_rows = [
-        ("top_transfers", "Top Transferências", "5 Vidas"),
-        ("transfer_destination", "Destino da Transferência", "5 Vidas"),
-        ("top_scorers", "Artilheiros", "5 Vidas"),
-        ("linem_up", "Escalação", "5 Vidas"),
-        ("passport_fc", "Passaporte FC", "5 Vidas"),
-        ("more_or_less", "Mais ou Menos", "10 Rodadas"),
-    ]
-    lines.extend(
-        [
-            "",
-            "## Modos Diários Piloto (Português PT-BR)",
-            "",
-            "| Modo de Jogo | Formato | URL Direta |",
-            "|---|:---:|---|",
-            *[
-                f"| **{pt_name}** | {fmt} | {SITE_URL}/pt/games/{gid}.html |"
-                for gid, pt_name, fmt in pt_pilot_rows
-            ],
-        ]
-    )
+    for loc_entry in locales_reg.get("locales", ()):
+        loc_code = loc_entry["code"]
+        llms_cfg = loc_entry.get("llms", {})
+        url_prefix = loc_entry.get("urlPrefix", "")
+        active_ids = set(loc_entry.get("activeGames", ()))
+        game_names = llms_cfg.get("gameNames", {})
+        section_heading = llms_cfg.get("sectionHeading", f"## Daily Game Modes ({loc_code.upper()})")
+        mode_col = llms_cfg.get("modeColumn", "Game Mode")
+        lives_col = llms_cfg.get("livesColumn", "Lives")
+        url_col = llms_cfg.get("urlColumn", "Direct URL")
+        lines.extend(
+            [
+                "",
+                section_heading,
+                "",
+                f"| {mode_col} | {lives_col} | {url_col} |",
+                "|---|:---:|---|",
+            ]
+        )
+        ordered_gids = [g["id"] for g in live_games if g["id"] in active_ids]
+        for gid in ordered_gids:
+            g = games_by_id[gid]
+            if loc_code == "en":
+                gname = g["name"]
+            elif loc_code == "es":
+                gname = g.get("name_es", g["name"])
+            else:
+                gname = game_names.get(gid) or g.get(f"name_{loc_code}") or g["name"]
+            lives_str = format_lives_label(g, lang=loc_code)
+            lines.append(f"| **{gname}** | {lives_str} | {SITE_URL}{url_prefix}/games/{gid}.html |")
 
     lines.extend(
         [
@@ -663,6 +656,145 @@ def render_llms_txt(games, root_dir=None, build_date=None):
 def write_llms_txt(games, root_dir, build_date=None):
     out_path = os.path.join(root_dir, "llms.txt")
     content = render_llms_txt(games, root_dir=root_dir, build_date=build_date)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return out_path
+
+
+def render_robots_txt(root_dir=None):
+    """Deterministically renders robots.txt from data/locales.json so all active locales stay in sync."""
+    try:
+        from scripts.i18n_locale import load_locales_registry
+    except ImportError:
+        from i18n_locale import load_locales_registry
+
+    locales_path = os.path.join(root_dir, "data", "locales.json") if root_dir else None
+    registry = (
+        load_locales_registry(locales_path)
+        if locales_path and os.path.exists(locales_path)
+        else load_locales_registry()
+    )
+    locales = registry.get("locales", ())
+
+    manifest_allows = [entry["manifestPath"] for entry in locales if entry.get("manifestPath")]
+    game_wildcard_allows = [
+        f"{entry.get('urlPrefix', '')}/games/*.html$" for entry in locales
+    ]
+    transfer_dest_allows = [
+        f"{entry.get('urlPrefix', '')}/games/transfer_destination.html$"
+        for entry in locales
+        if "transfer_destination" in entry.get("activeGames", ())
+    ]
+
+    hub_allows = []
+    seen_hub = set(manifest_allows + game_wildcard_allows + transfer_dest_allows)
+    for entry in locales:
+        for pat in entry.get("robotsAllow", ()):
+            if pat not in seen_hub:
+                seen_hub.add(pat)
+                hub_allows.append(pat)
+
+    ai_allows = []
+    seen_ai = set()
+    for entry in locales:
+        for pat in entry.get("robotsAiAllow", ()):
+            if pat not in seen_ai:
+                seen_ai.add(pat)
+                ai_allows.append(pat)
+
+    disallow_params = [
+        "/*?c=",
+        "/*&c=",
+        "/*?challenge=",
+        "/*&challenge=",
+        "/*?league=",
+        "/*&league=",
+        "/*?d=",
+        "/*&d=",
+        "/*?utm_",
+        "/*&utm_",
+        "/*?oc=",
+        "/*&oc=",
+        "/*?mode=",
+        "/*&mode=",
+        "/*?p=",
+        "/*&p=",
+    ]
+    disallow_internal = [
+        "/templates/",
+        "/data/",
+        "/reports/",
+        "/mockups/",
+        "/video_engine/",
+        "/gas/",
+        "/gas_outreach/",
+        "/docs/",
+        "/scripts/",
+        "/*.csv$",
+        "/*.py$",
+        "/*.ipynb$",
+        "/*.pkl$",
+    ]
+
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "",
+        "# Allow PWA manifests, game list JSON, and llms.txt / llms-full.txt for search engines and AI crawlers",
+        *[f"Allow: {p}" for p in manifest_allows],
+        "Allow: /games.json",
+        "Allow: /games.json?*",
+        "Allow: /llms.txt",
+        "Allow: /llms-full.txt",
+        *[f"Allow: {p}" for p in game_wildcard_allows],
+        "",
+        "# Explicitly allow canonical game endpoints, league hubs, evergreen guides, trivia banks, and answer hubs",
+        *[f"Allow: {p}" for p in transfer_dest_allows],
+        *[f"Allow: {p}" for p in hub_allows],
+        "",
+        "# Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget",
+        *[f"Disallow: {p}" for p in disallow_params],
+        "",
+        "# Block internal build artifacts and non-public directories from crawling",
+        *[f"Disallow: {p}" for p in disallow_internal],
+        "",
+        "# ── AI Search Engine Crawlers (Explicitly Allowed for GEO Citations) ──",
+        "User-agent: GPTBot",
+        "User-agent: OAI-SearchBot",
+        "User-agent: ChatGPT-User",
+        "User-agent: ClaudeBot",
+        "User-agent: Claude-SearchBot",
+        "User-agent: Claude-User",
+        "User-agent: PerplexityBot",
+        "User-agent: Perplexity-User",
+        "User-agent: Applebot-Extended",
+        "User-agent: Google-Extended",
+        "Allow: /",
+        "Allow: /llms.txt$",
+        "Allow: /llms-full.txt$",
+        *[f"Allow: {p}" for p in ai_allows],
+        *[f"Disallow: {p}" for p in disallow_params],
+        *[f"Disallow: {p}" for p in disallow_internal],
+        "",
+        "# ── Bulk Training Crawlers ──",
+        "User-agent: CCBot",
+        "Disallow: /",
+        "",
+        "User-agent: anthropic-ai",
+        "Disallow: /",
+        "",
+        "User-agent: Bytespider",
+        "Disallow: /",
+        "",
+        f"Sitemap: {SITE_URL}/sitemap.xml",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_robots_txt(root_dir):
+    out_path = os.path.join(root_dir, "robots.txt")
+    content = render_robots_txt(root_dir=root_dir)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(content)
     return out_path
@@ -3814,7 +3946,8 @@ def sync_game_template(
 
 
 def generate_all_geo_surfaces(games, root_dir, build_date=None):
-    """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from games.json."""
+    """Regenerates robots.txt, llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from data/locales.json and games.json."""
+    robots_path = write_robots_txt(root_dir)
     llms_path = write_llms_txt(games, root_dir, build_date=build_date)
     llms_full_path = write_llms_full_txt(games, root_dir, build_date=build_date)
     en_home = sync_homepage(
@@ -3824,6 +3957,7 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
         games, os.path.join(root_dir, "es", "index.html"), lang="es", build_date=build_date
     )
     outputs = {
+        "robots": robots_path,
         "llms": llms_path,
         "llms_full": llms_full_path,
         "en_home": en_home,
