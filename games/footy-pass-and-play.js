@@ -254,7 +254,7 @@
     const path = (global.location && global.location.pathname) || '';
     if (path.includes('/es/ligas/')) return '../../../../games/';
     if (path.includes('/leagues/')) return '../../../games/';
-    if (path.includes('/es/games/')) return '../../games/';
+    if (/\/(?:es|pt)\/games\//.test(path)) return '../../games/';
     return '../games/';
   }
 

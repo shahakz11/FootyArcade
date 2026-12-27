@@ -236,11 +236,11 @@ export function resolveScorecardImageUrl() {
     }
   }
   const pathname = String(loc?.pathname || '');
-  const rel = pathname.includes('/es/games/')
+  const rel = /\/(?:es|pt)\/games\//.test(pathname)
     ? '../../games/footy-scorecard-image.min.js'
     : pathname.includes('/games/')
       ? './footy-scorecard-image.min.js'
-      : pathname.includes('/es/')
+      : /\/(?:es|pt)\//.test(pathname)
         ? '../games/footy-scorecard-image.min.js'
         : 'games/footy-scorecard-image.min.js';
   if (loc?.href) {

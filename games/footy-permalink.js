@@ -74,7 +74,7 @@
     const path = getLoc()?.pathname || '';
     cachedLeagueScriptUrl = src
       ? src.replace(/footy-permalink(?:\.min)?\.js/, 'footy-league-mode.min.js')
-      : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-league-mode.min.js`;
+      : `${/\/(?:es|pt)\/games\//.test(path) ? '../../games/' : '../games/'}footy-league-mode.min.js`;
     return cachedLeagueScriptUrl;
   }
 
@@ -131,7 +131,7 @@
         : typeof window !== 'undefined' && window.location && window.location.pathname
           ? window.location.pathname
           : '';
-    const match = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
+    const match = path.match(/\/(?:(?:es|pt)\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
     if (!match) return null;
     const puzzleNum = parseInt(match[2], 10);
     return Number.isFinite(puzzleNum) ? { gameId: match[1], puzzleNum } : null;
@@ -178,7 +178,7 @@
       if (typeof catBase === 'string' && /\/catalog\/?$/.test(catBase)) {
         base = catBase.replace(/\/catalog\/?$/, '/puzzles');
       } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-        base = window.location.pathname.includes('/es/games/')
+        base = /\/(?:es|pt)\/games\//.test(window.location.pathname)
           ? '../../games/puzzles'
           : '../games/puzzles';
       }

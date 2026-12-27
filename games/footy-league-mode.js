@@ -345,7 +345,7 @@
         base = '../../../../games/league-packs';
       } else if (pathname.includes('/leagues/')) {
         base = '../../../games/league-packs';
-      } else if (pathname.includes('/es/games/')) {
+      } else if (/\/(?:es|pt)\/games\//.test(pathname)) {
         base = '../../games/league-packs';
       } else {
         const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
