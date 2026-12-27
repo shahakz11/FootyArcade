@@ -422,7 +422,7 @@ async function runTests() {
       env.sandbox.FootyLobby.calculateGlobalStats(res && res.statsByGameId);
       await res.refreshPromise;
 
-      const maxGetItems = state === 'completed_today' ? liveCount + 1 : liveCount * 2 + 1;
+      const maxGetItems = state === 'completed_today' ? liveCount + 2 : liveCount * 2 + 2;
       const maxParses = state === 'in_progress_today' ? liveCount * 2 : liveCount;
 
       assert.strictEqual(

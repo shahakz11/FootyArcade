@@ -843,13 +843,24 @@ async function runScenario(name) {
       'Banner must not render before lazy pwa.js resolves'
     );
 
-    // Fire DOMContentLoaded and let lazy import('./pwa.js') -> initPWAInstall(true) resolve
+    // Clean first visit: DOMContentLoaded must keep banner deferred while keeping prompt buffered
     env.fireDomReady();
+    await flushMicrotasks();
+
+    assert.strictEqual(
+      env.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      `${entryFile}: clean first visit must defer #fa-pwa-banner-wrap until 1 puzzle or 2nd UTC day`
+    );
+
+    // Unlock eligibility via prior UTC day and trigger lazy pwa handoff
+    env.win.localStorage.setItem('playmaker_pwa_first_visit_utc', '2020-01-01');
+    await env.win.FootyUI.initPWAInstall(true);
     await flushMicrotasks();
 
     assert.ok(
       env.doc.getElementById('fa-pwa-banner-wrap'),
-      `${entryFile}: buffered beforeinstallprompt must render #fa-pwa-banner-wrap after initPWAInstall(true)`
+      `${entryFile}: buffered beforeinstallprompt must render #fa-pwa-banner-wrap once eligible`
     );
     assert.strictEqual(
       (env.winListeners.beforeinstallprompt || []).length,
