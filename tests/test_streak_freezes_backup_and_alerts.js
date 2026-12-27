@@ -867,6 +867,259 @@ test('exports and restores PM1. backup code and JSON in merge and replace modes 
   assert.strictEqual(h2.FootyUI.parseAndValidateBackup(oversized).code, 'too_large');
 });
 
+test('exports, round-trips PM1., merges, and replace-clears milestones, private leagues, and leaderboard nickname', () => {
+  const h1 = createHarness({
+    initialStore: {
+      footy_v2_milestones: JSON.stringify({
+        version: 1,
+        backfilledAt: '2026-10-01',
+        unlocked: {
+          streak_3: { unlockedAt: '2026-10-05', backfilled: true },
+          wins_10: { unlockedAt: '2026-10-12' },
+        },
+        cleanSweepDates: ['2026-10-10', '2026-10-02'],
+      }),
+      fa_private_leagues_v1: JSON.stringify([
+        { code: 'abc123', name: 'Office XI', joinedAt: '2026-10-01T10:00:00.000Z' },
+        { code: 'DEF456', name: 'Sunday League', joinedAt: '2026-10-05T10:00:00.000Z' },
+      ]),
+      fa_daily_lb_nickname: 'Zizou10',
+      unrelated_secret: 'must_not_export',
+    },
+  });
+
+  // Allowlist accepts the 3 newly added static keys while blocking non-allowlisted keys
+  assert.strictEqual(h1.FootyUI.isAllowedBackupKey('footy_v2_milestones'), true);
+  assert.strictEqual(h1.FootyUI.isAllowedBackupKey('fa_private_leagues_v1'), true);
+  assert.strictEqual(h1.FootyUI.isAllowedBackupKey('fa_daily_lb_nickname'), true);
+  assert.strictEqual(h1.FootyUI.isAllowedBackupKey('fa_unknown_key'), false);
+  assert.strictEqual(h1.FootyUI.isAllowedBackupKey('__proto__'), false);
+
+  const payload = h1.FootyUI.exportBackupPayload();
+  assert.strictEqual(payload.v, 1);
+  assert.strictEqual(payload.keys.fa_daily_lb_nickname, 'Zizou10');
+  assert.strictEqual(Array.isArray(payload.keys.fa_private_leagues_v1), true);
+  assert.strictEqual(payload.keys.fa_private_leagues_v1.length, 2);
+  assert.strictEqual(payload.keys.fa_private_leagues_v1[0].code, 'ABC123');
+  assert.ok(payload.keys.footy_v2_milestones.unlocked.wins_10);
+  assert.strictEqual(payload.keys.unrelated_secret, undefined);
+
+  // PM1. round-trip
+  const code = h1.FootyUI.encodeBackupCode(payload);
+  assert.ok(code.startsWith('PM1.'));
+  const decoded = JSON.parse(h1.FootyUI.decodeBackupCode(code));
+  assert.strictEqual(decoded.keys.fa_daily_lb_nickname, 'Zizou10');
+  assert.strictEqual(decoded.keys.fa_private_leagues_v1.length, 2);
+
+  // Merge mode into a second browser with overlapping milestones, 9 existing leagues, and an existing nickname
+  const existingLeagues = [
+    { code: 'ABC123', name: 'Office XI', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00002', name: 'League 2', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00003', name: 'League 3', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00004', name: 'League 4', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00005', name: 'League 5', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00006', name: 'League 6', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00007', name: 'League 7', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00008', name: 'League 8', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00009', name: 'League 9', joinedAt: '2026-10-02T10:00:00.000Z' },
+    { code: 'L00010', name: 'League 10', joinedAt: '2026-10-02T10:00:00.000Z' },
+  ];
+  const h2 = createHarness({
+    initialStore: {
+      footy_v2_milestones: JSON.stringify({
+        version: 1,
+        backfilledAt: '2026-10-03',
+        unlocked: {
+          streak_3: { unlockedAt: '2026-10-08' }, // real unlock vs incoming backfilled
+          sweep_1: { unlockedAt: '2026-10-09' },
+        },
+        cleanSweepDates: ['2026-10-09', '2026-10-02'],
+      }),
+      fa_private_leagues_v1: JSON.stringify(existingLeagues),
+      fa_daily_lb_nickname: 'OldNick',
+    },
+  });
+
+  const mergeRes = h2.FootyUI.restoreBackup(code, { mode: 'merge' });
+  assert.strictEqual(mergeRes.ok, true);
+
+  // Milestones merge: union unlocked, earliest unlockedAt, real unlock beats backfilled, sorted cleanSweepDates
+  const mergedMs = JSON.parse(h2.localStore.get('footy_v2_milestones'));
+  assert.strictEqual(mergedMs.unlocked.streak_3.unlockedAt, '2026-10-05');
+  assert.strictEqual(
+    mergedMs.unlocked.streak_3.backfilled,
+    undefined,
+    'Real unlock must override backfilled flag during merge'
+  );
+  assert.strictEqual(mergedMs.unlocked.wins_10.unlockedAt, '2026-10-12');
+  assert.strictEqual(mergedMs.unlocked.sweep_1.unlockedAt, '2026-10-09');
+  assert.deepStrictEqual(mergedMs.cleanSweepDates, ['2026-10-02', '2026-10-09', '2026-10-10']);
+
+  // Private leagues merge: deduplicated by normalized code and capped at 10
+  const mergedLeagues = JSON.parse(h2.localStore.get('fa_private_leagues_v1'));
+  assert.strictEqual(mergedLeagues.length, 10, 'Merged private leagues must cap at 10');
+  assert.strictEqual(
+    mergedLeagues.filter((l) => l.code === 'ABC123').length,
+    1,
+    'Duplicate league code must be deduplicated'
+  );
+
+  // Nickname written as raw string without JSON quotes
+  assert.strictEqual(
+    h2.localStore.get('fa_daily_lb_nickname'),
+    'Zizou10',
+    'Nickname must be written as raw text without JSON quotes'
+  );
+
+  // Merge with older payload omitting nickname retains existing nickname
+  const legacyPayload = {
+    v: 1,
+    app: 'playmaker',
+    keys: {
+      footy_v2_top_transfers: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-11-01',
+        lastPuzzleNum: 1,
+        history: { 1: { won: true, score: 5, maxScore: 5, date: '2026-11-01' } },
+      },
+    },
+  };
+  assert.strictEqual(
+    h2.FootyUI.restoreBackup(JSON.stringify(legacyPayload), { mode: 'merge' }).ok,
+    true
+  );
+  assert.strictEqual(h2.localStore.get('fa_daily_lb_nickname'), 'Zizou10');
+
+  // Replace mode with payload omitting milestones, private leagues, and nickname clears all 3
+  const replaceRes = h2.FootyUI.restoreBackup(JSON.stringify(legacyPayload), { mode: 'replace' });
+  assert.strictEqual(replaceRes.ok, true);
+  assert.strictEqual(h2.localStore.has('footy_v2_milestones'), false);
+  assert.strictEqual(h2.localStore.has('fa_private_leagues_v1'), false);
+  assert.strictEqual(h2.localStore.has('fa_daily_lb_nickname'), false);
+});
+
+test('rejects disallowed keys with disallowed_key and malformed arrays/nicknames with invalid_value', () => {
+  const h = createHarness();
+  const v = (keys) =>
+    h.FootyUI.parseAndValidateBackup(JSON.stringify({ v: 1, app: 'playmaker', keys }));
+
+  assert.strictEqual(v({ evil_key: { a: 1 } }).code, 'disallowed_key');
+  assert.strictEqual(v({ fa_unknown_static: { a: 1 } }).code, 'disallowed_key');
+  assert.strictEqual(v({ footy_v2_not_a_game: { a: 1 } }).code, 'disallowed_key');
+
+  // Malformed private leagues
+  assert.strictEqual(v({ fa_private_leagues_v1: { code: 'ABC123' } }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_private_leagues_v1: ['ABC123'] }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_private_leagues_v1: [{ code: 'BAD' }] }).code, 'invalid_value');
+  assert.strictEqual(
+    v({
+      fa_private_leagues_v1: Array.from({ length: 11 }, (_, i) => ({
+        code: `AAA0${String(i).padStart(2, '0')}`,
+        name: `L${i}`,
+        joinedAt: '',
+      })),
+    }).code,
+    'invalid_value'
+  );
+
+  // Malformed leaderboard nicknames
+  assert.strictEqual(v({ fa_daily_lb_nickname: 12345 }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_daily_lb_nickname: '' }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_daily_lb_nickname: 'A' }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_daily_lb_nickname: 'ThisNicknameIsWayTooLong' }).code, 'invalid_value');
+  assert.strictEqual(v({ fa_daily_lb_nickname: '<script>x</script>' }).code, 'invalid_value');
+
+  // Malformed milestones
+  assert.strictEqual(v({ footy_v2_milestones: ['not', 'an', 'object'] }).code, 'invalid_value');
+});
+
+test('localizes all backup error codes in plain-language EN and ES with zero raw jargon leaks', () => {
+  const allErrorCodes = [
+    'empty',
+    'too_large',
+    'invalid_code',
+    'invalid_json',
+    'invalid_type',
+    'invalid_schema',
+    'unsupported_version',
+    'invalid_app',
+    'invalid_keys',
+    'too_many_keys',
+    'disallowed_key',
+    'invalid_value',
+    'storage_unavailable',
+    'storage_write_failed',
+  ];
+
+  const hEn = createHarness({ pathname: '/index.html' });
+  const hEs = createHarness({ pathname: '/es/index.html' });
+
+  for (const code of allErrorCodes) {
+    const key = `backup_error_${code}`;
+    const enMsg = hEn.window.FootyI18n.t(key);
+    const esMsg = hEs.window.FootyI18n.t(key);
+    assert.ok(enMsg && enMsg !== key, `Missing EN translation for ${key}`);
+    assert.ok(esMsg && esMsg !== key, `Missing ES translation for ${key}`);
+    assert.notStrictEqual(esMsg, enMsg, `ES translation for ${key} must not equal EN`);
+    assert.strictEqual(
+      /footy_v2_|fa_private_leagues|fa_daily_lb_nickname|JSON object|schema|payload/i.test(enMsg),
+      false,
+      `EN message for ${key} must avoid internal storage/schema jargon: ${enMsg}`
+    );
+    assert.strictEqual(
+      /footy_v2_|fa_private_leagues|fa_daily_lb_nickname|Backup code|Disallowed|Unsupported|Invalid|JSON object|schema|payload/i.test(
+        esMsg
+      ),
+      false,
+      `ES message for ${key} must not leak English or internal jargon: ${esMsg}`
+    );
+  }
+
+  // Verify live Settings modal UI in ES renders plain-language Spanish for invalid code, disallowed key, and invalid value
+  hEs.FootyUI.openSettingsModal();
+  const modalEs = hEs.document.getElementById('fa-settings-modal');
+  assert.ok(
+    modalEs.innerHTML.includes('logros') && modalEs.innerHTML.includes('ligas privadas'),
+    'ES Settings backup_desc must mention logros and ligas privadas'
+  );
+  const inputEs = hEs.document.getElementById('fa-backup-code-input');
+  const restoreBtnEs = hEs.document.getElementById('fa-backup-restore-btn');
+  const statusEs = hEs.document.getElementById('fa-backup-status');
+
+  const cases = [
+    { input: 'PM1.!!!broken!!!', expected: hEs.window.FootyI18n.t('backup_error_invalid_code') },
+    {
+      input: JSON.stringify({ v: 1, app: 'playmaker', keys: { evil_key: { a: 1 } } }),
+      expected: hEs.window.FootyI18n.t('backup_error_disallowed_key'),
+    },
+    {
+      input: JSON.stringify({ v: 1, app: 'playmaker', keys: { fa_daily_lb_nickname: 'A' } }),
+      expected: hEs.window.FootyI18n.t('backup_error_invalid_value'),
+    },
+  ];
+  for (const tc of cases) {
+    inputEs.value = tc.input;
+    restoreBtnEs.click();
+    assert.strictEqual(statusEs.textContent, tc.expected);
+    assert.strictEqual(statusEs.classList.contains('is-error'), true);
+    assert.strictEqual(statusEs.textContent.includes('evil_key'), false);
+    assert.strictEqual(statusEs.textContent.includes('fa_daily_lb_nickname'), false);
+  }
+  hEs.FootyUI.closeSettingsModal();
+
+  // Verify EN Settings modal backup_desc mentions milestones and private leagues
+  hEn.FootyUI.openSettingsModal();
+  const modalEn = hEn.document.getElementById('fa-settings-modal');
+  assert.ok(
+    modalEn.innerHTML.includes('milestones') && modalEn.innerHTML.includes('private leagues'),
+    'EN Settings backup_desc must mention milestones and private leagues'
+  );
+  hEn.FootyUI.closeSettingsModal();
+});
+
 // ────────────────────────────────────────────────────────
 // 5. Timezone-aware reminders & local reset time copy
 // ────────────────────────────────────────────────────────

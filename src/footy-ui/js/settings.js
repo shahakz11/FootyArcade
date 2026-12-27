@@ -91,6 +91,85 @@ export function closeSettingsModal() {
 
 const _sKey = (key, fallback, vars) => _tKey(key, fallback, vars) || fallback;
 
+const _BACKUP_ERROR_FALLBACKS = {
+  empty: {
+    en: 'Paste a backup code or import a JSON file first.',
+    es: 'Pega un código de copia o selecciona un archivo JSON.',
+  },
+  too_large: {
+    en: 'This backup is too large to import. Try copying a fresh code.',
+    es: 'Esta copia es demasiado grande. Intenta copiar un código nuevo.',
+  },
+  invalid_code: {
+    en: 'That backup code looks incomplete or damaged. Copy the full code and try again.',
+    es: 'Ese código parece incompleto o dañado. Copia el código completo e inténtalo de nuevo.',
+  },
+  invalid_json: {
+    en: 'Could not read that backup. Check that you pasted the full code or chose a Playmaker file.',
+    es: 'No pudimos leer esa copia. Comprueba que pegaste el código completo o elegiste un archivo de Playmaker.',
+  },
+  invalid_type: {
+    en: 'Unsupported backup format. Paste a Playmaker code or choose a backup file.',
+    es: 'Este formato de copia no es compatible. Pega un código de Playmaker o elige un archivo de copia.',
+  },
+  invalid_schema: {
+    en: 'This does not look like a Playmaker backup. Copy a fresh code from Settings.',
+    es: 'Esto no parece una copia de Playmaker. Copia un código nuevo desde Ajustes.',
+  },
+  unsupported_version: {
+    en: 'This backup was made with a newer version of Playmaker. Refresh the page and try again.',
+    es: 'Esta copia se creó con una versión más reciente de Playmaker. Recarga la página e inténtalo de nuevo.',
+  },
+  invalid_app: {
+    en: 'This file is not a Playmaker backup. Choose a backup exported from Playmaker.',
+    es: 'Este archivo no es una copia de Playmaker. Elige una copia exportada desde Playmaker.',
+  },
+  invalid_keys: {
+    en: 'This backup is missing your saved progress. Export a fresh backup and try again.',
+    es: 'A esta copia le falta tu progreso guardado. Exporta una copia nueva e inténtalo de nuevo.',
+  },
+  too_many_keys: {
+    en: 'This backup has too many entries to restore. Export a fresh backup and try again.',
+    es: 'Esta copia tiene demasiados registros para restaurar. Exporta una copia nueva e inténtalo de nuevo.',
+  },
+  disallowed_key: {
+    en: 'This backup contains unrecognized data and cannot be restored. Export a fresh backup.',
+    es: 'Esta copia contiene datos no reconocidos y no se puede restaurar. Exporta una copia nueva.',
+  },
+  invalid_value: {
+    en: 'Some saved progress in this backup is damaged. Export a fresh backup and try again.',
+    es: 'Algunos datos guardados en esta copia están dañados. Exporta una copia nueva e inténtalo de nuevo.',
+  },
+  storage_unavailable: {
+    en: 'Browser storage is unavailable. Allow site data or exit private browsing and try again.',
+    es: 'El almacenamiento del navegador no está disponible. Permite datos del sitio o sal del modo privado e inténtalo de nuevo.',
+  },
+  storage_write_failed: {
+    en: 'Could not save restored progress. Free up browser storage space and try again.',
+    es: 'No se pudo guardar el progreso restaurado. Libera espacio en el navegador e inténtalo de nuevo.',
+  },
+  export_code: {
+    en: 'Could not create your backup code right now. Please try again.',
+    es: 'No se pudo crear tu código de copia ahora mismo. Inténtalo de nuevo.',
+  },
+  export_json: {
+    en: 'Could not download your backup file right now. Please try again.',
+    es: 'No se pudo descargar tu archivo de copia ahora mismo. Inténtalo de nuevo.',
+  },
+  file_read: {
+    en: 'Could not read the selected file. Please choose your backup file again.',
+    es: 'No se pudo leer el archivo seleccionado. Vuelve a elegir tu archivo de copia.',
+  },
+};
+
+export function resolveBackupErrorMessage(code, isEs = isSpanishLocale()) {
+  const key = Object.prototype.hasOwnProperty.call(_BACKUP_ERROR_FALLBACKS, code)
+    ? code
+    : 'invalid_schema';
+  const entry = _BACKUP_ERROR_FALLBACKS[key];
+  return _sKey(`backup_error_${key}`, isEs ? entry.es : entry.en);
+}
+
 export function openSettingsModal(triggerEl, opts = {}) {
   if (typeof document === 'undefined' || !document.body) return;
   const modal = _ensureSettingsModal();
@@ -121,8 +200,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const backupDesc = _sKey(
     'backup_desc',
     isEs
-      ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
-      : 'Save or move your game history and streaks across devices with no account.'
+      ? 'Guarda o mueve tu historial, rachas, logros y ligas privadas entre dispositivos sin crear cuenta.'
+      : 'Save or move your history, streaks, milestones, and private leagues across devices with no account.'
   );
   const copyCodeLbl = _sKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
   const exportJsonLbl = _sKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
@@ -418,10 +497,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
         onCopied();
       }
     } catch (err) {
-      showBackupStatus(
-        err?.message || (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
-        'error'
-      );
+      const code = /maximum size/i.test(String(err?.message || '')) ? 'too_large' : 'export_code';
+      showBackupStatus(resolveBackupErrorMessage(code, isEs), 'error');
       trackEvent('backup_export_error', {
         method: 'code',
         reason: 'export_failed',
@@ -442,11 +519,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
         'success'
       );
       trackEvent('backup_export', { method: 'json', entry_source });
-    } catch (err) {
-      showBackupStatus(
-        err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
-        'error'
-      );
+    } catch (_) {
+      showBackupStatus(resolveBackupErrorMessage('export_json', isEs), 'error');
       trackEvent('backup_export_error', {
         method: 'json',
         reason: 'export_failed',
@@ -458,15 +532,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const runRestoreFromText = (rawText, backupSource = 'code') => {
     const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
     if (!String(rawText || '').trim()) {
-      showBackupStatus(
-        _tKey(
-          'backup_error_empty',
-          isEs
-            ? 'Pega un código de copia o selecciona un archivo JSON.'
-            : 'Paste a backup code or import a JSON file first.'
-        ),
-        'error'
-      );
+      showBackupStatus(resolveBackupErrorMessage('empty', isEs), 'error');
       trackEvent('backup_restore_error', {
         method: mode,
         backup_source: backupSource,
@@ -491,10 +557,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     replaceConfirmed = false;
     const res = restoreBackup(rawText, { mode });
     if (!res.ok) {
-      showBackupStatus(
-        res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
-        'error'
-      );
+      showBackupStatus(resolveBackupErrorMessage(res.code, isEs), 'error');
       trackEvent('backup_restore_error', {
         method: mode,
         backup_source: backupSource,
@@ -547,10 +610,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       };
       reader.onerror = () => {
         const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
-        showBackupStatus(
-          isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
-          'error'
-        );
+        showBackupStatus(resolveBackupErrorMessage('file_read', isEs), 'error');
         trackEvent('backup_restore_error', {
           method: mode,
           backup_source: 'file',
