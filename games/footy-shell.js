@@ -19,6 +19,9 @@
     refreshModalChallengeCards: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
+    hasPendingVarLoss: false,
+    forceGameEndBeacon: false,
+    gameEndTrackedCount: 0,
   };
 
   let bootBitVal = null;
@@ -2421,9 +2424,14 @@
   const _UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
   const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
   const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
-  const _trackStreakEvent = (name, params) => {
+  const _trackStreakEvent = (name, saved, dateKey, src) => {
     try {
-      trackEvent(name, params);
+      trackEvent(name, {
+        arcade_streak: saved.current,
+        streak_freezes_remaining: saved.freezes,
+        date_key: dateKey,
+        trigger_source: src,
+      });
     } catch (_) {}
   };
   const _isUtc = (v) => typeof v === 'string' && _UTC_RE.test(v);
@@ -2508,21 +2516,19 @@
       if (e?.d) records.push(e.d);
     }
     try {
-      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (
-            !key ||
-            seen.has(key) ||
-            !key.startsWith('footy_v2_') ||
-            /_(inprogress|league_)|_htp_seen$/.test(key)
-          ) {
-            continue;
-          }
-          const d = rc(key, nm)?.d;
-          if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-            records.push(d);
-          }
+      for (let i = 0; i < (localStorage.length || 0); i++) {
+        const key = localStorage.key?.(i);
+        if (
+          !key ||
+          seen.has(key) ||
+          !key.startsWith('footy_v2_') ||
+          /_(inprogress|league_)|_htp_seen$/.test(key)
+        ) {
+          continue;
+        }
+        const d = rc(key, nm)?.d;
+        if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
+          records.push(d);
         }
       }
     } catch (_) {}
@@ -2545,18 +2551,11 @@
     return best;
   }
 
-  function _walkStreak(startDate, playedSet, frozenSet, shift) {
-    let cursor = startDate;
+  function _walkStreak(cursor, playedSet, frozenSet, shift) {
     let count = 0;
-    while (cursor) {
-      if (playedSet.has(cursor)) {
-        count++;
-        cursor = shift(cursor, -1);
-      } else if (frozenSet.has(cursor)) {
-        cursor = shift(cursor, -1);
-      } else {
-        break;
-      }
+    while (cursor && (playedSet.has(cursor) || frozenSet.has(cursor))) {
+      if (playedSet.has(cursor)) count++;
+      cursor = shift(cursor, -1);
     }
     return count;
   }
@@ -2577,12 +2576,10 @@
     const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
     const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
 
-    let currentArcadeStreak = 0;
-    if (playedToday) {
-      currentArcadeStreak = _walkStreak(today, playedSet, frozenSet, shift);
-    } else if (playedYesterday) {
-      currentArcadeStreak = _walkStreak(yesterday, playedSet, frozenSet, shift);
-    }
+    let currentArcadeStreak =
+      playedToday || playedYesterday
+        ? _walkStreak(playedToday ? today : yesterday, playedSet, frozenSet, shift)
+        : 0;
     if (!currentArcadeStreak && state.current > 0 && state.lastPlayedDate) {
       const diff = udiff(state.lastPlayedDate, today);
       if (diff === 0 || diff === 1) currentArcadeStreak = state.current;
@@ -2599,23 +2596,16 @@
         const diff = udiff(state.lastPlayedDate, today);
         if (diff === 2) gapStreak = state.current;
       }
-      if (gapStreak > 0) {
-        if (!playedToday) {
-          missedDate = yesterday;
-          recoverableStreak = gapStreak;
-          isRecoverable = true;
-          if (frozenYesterday) {
-            currentArcadeStreak = gapStreak;
-            comebackStatus = 'frozen_grace';
-          } else if (state.freezes > 0) {
-            comebackStatus = 'freeze_ready';
-          } else {
-            comebackStatus = 'repair_available';
-          }
-        } else if (!frozenYesterday && state.freezes === 0) {
-          missedDate = yesterday;
-          recoverableStreak = gapStreak;
-          isRecoverable = true;
+      if (gapStreak > 0 && (!playedToday || (!frozenYesterday && state.freezes === 0))) {
+        missedDate = yesterday;
+        recoverableStreak = gapStreak;
+        isRecoverable = true;
+        if (!playedToday && frozenYesterday) {
+          currentArcadeStreak = gapStreak;
+          comebackStatus = 'frozen_grace';
+        } else if (!playedToday && state.freezes > 0) {
+          comebackStatus = 'freeze_ready';
+        } else {
           comebackStatus = 'repair_available';
         }
       }
@@ -2645,15 +2635,19 @@
     };
   }
 
-  function _awardFreeze(state) {
+  function _awardFreeze(state, useStep) {
+    const step = useStep
+      ? Math.floor(state.current / FREEZE_EARN_INTERVAL) * FREEZE_EARN_INTERVAL
+      : state.current;
     if (
-      state.current >= FREEZE_EARN_INTERVAL &&
-      state.current % FREEZE_EARN_INTERVAL === 0 &&
-      state.lastEarnedAtStreak !== state.current
+      step >= FREEZE_EARN_INTERVAL &&
+      (useStep
+        ? step > state.lastEarnedAtStreak
+        : step % FREEZE_EARN_INTERVAL === 0 && state.lastEarnedAtStreak !== step)
     ) {
-      state.lastEarnedAtStreak = state.current;
+      state.lastEarnedAtStreak = step;
       if (state.freezes < MAX_STREAK_FREEZES) {
-        state.freezes = Math.min(MAX_STREAK_FREEZES, state.freezes + 1);
+        state.freezes++;
         return true;
       }
     }
@@ -2703,33 +2697,17 @@
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
       state.current = Math.max(1, state.current + 1);
       freezeUsed = true;
-    } else if (diff === 2 && yesterday) {
-      state.current = 1;
     } else {
       state.current = 1;
-      state.lastEarnedAtStreak = 0;
+      if (diff !== 2 || !yesterday) state.lastEarnedAtStreak = 0;
     }
 
     const freezeEarned = _awardFreeze(state);
     state.lastPlayedDate = today;
     state.best = Math.max(state.best, state.current);
     const saved = saveArcadeStreakState(state);
-    if (freezeUsed) {
-      _trackStreakEvent('streak_freeze_used', {
-        arcade_streak: saved.current,
-        streak_freezes_remaining: saved.freezes,
-        date_key: yesterday,
-        trigger_source: 'daily_play',
-      });
-    }
-    if (freezeEarned) {
-      _trackStreakEvent('streak_freeze_earned', {
-        arcade_streak: saved.current,
-        streak_freezes_remaining: saved.freezes,
-        date_key: today,
-        trigger_source: 'daily_play',
-      });
-    }
+    if (freezeUsed) _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
+    if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
     return _emit(saved, {
       freezeUsed,
       freezeEarned,
@@ -2739,9 +2717,10 @@
 
   function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
     const today = _refDate(referenceDate);
-    const pathname = (typeof window !== 'undefined' && window.location?.pathname) || '';
-    if (/_d1\.html$/.test(pathname)) return true;
-    if (/_d([2-9]|\d{2,})\.html$/.test(pathname)) return false;
+    const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
+      /_d([1-9]\d*)\.html$/
+    );
+    if (m) return m[1] === '1';
     const d =
       (_isObj(extra) && _isUtc(extra.puzzleDate) && extra.puzzleDate) ||
       (typeof window !== 'undefined' && _isUtc(window.PUZZLE_DATE) && window.PUZZLE_DATE);
@@ -2782,60 +2761,34 @@
     if (wasFrozen) {
       state.frozenDates = state.frozenDates.filter((d) => d !== yesterday);
       if (state.freezes < MAX_STREAK_FREEZES) {
-        state.freezes = Math.min(MAX_STREAK_FREEZES, state.freezes + 1);
+        state.freezes++;
         freezeRefunded = true;
       }
     }
 
     state.repairedDates = _dates([...state.repairedDates, yesterday]);
     const metrics = computeArcadeStreakMetrics(records, today, state);
-    const retain = Boolean(
+    const retain =
       prevLast &&
       (udiff(prevLast, yesterday) === 1 ||
         (prevLast === today &&
           (wasFrozen || alreadyRepaired || metrics.currentArcadeStreak > prevCur)) ||
-        (prevLast === yesterday && alreadyRepaired))
-    );
-    if (retain) {
-      state.current = Math.max(metrics.currentArcadeStreak, prevCur > 0 ? prevCur : 1);
-    } else {
-      state.current = metrics.currentArcadeStreak;
-      state.lastEarnedAtStreak = 0;
-    }
+        (prevLast === yesterday && alreadyRepaired));
+    state.current = retain
+      ? Math.max(metrics.currentArcadeStreak, prevCur || 1)
+      : metrics.currentArcadeStreak;
+    if (!retain) state.lastEarnedAtStreak = 0;
     state.best = Math.max(state.best, metrics.bestArcadeStreak, state.current);
     if (!state.lastPlayedDate || udiff(state.lastPlayedDate, yesterday) > 0) {
       state.lastPlayedDate = metrics.playedToday ? today : yesterday;
     }
 
-    let freezeEarned = false;
-    if (!alreadyRepaired) {
-      const step = Math.floor(state.current / FREEZE_EARN_INTERVAL) * FREEZE_EARN_INTERVAL;
-      if (step >= FREEZE_EARN_INTERVAL && step > state.lastEarnedAtStreak) {
-        if (state.freezes < MAX_STREAK_FREEZES) {
-          state.freezes = Math.min(MAX_STREAK_FREEZES, state.freezes + 1);
-          freezeEarned = true;
-        }
-        state.lastEarnedAtStreak = step;
-      }
-    }
+    const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
     const saved = saveArcadeStreakState(state);
-    if (!alreadyRepaired) {
-      _trackStreakEvent('streak_repaired', {
-        arcade_streak: saved.current,
-        streak_freezes_remaining: saved.freezes,
-        date_key: yesterday,
-        trigger_source: 'yesterday_archive',
-      });
-    }
-    if (freezeEarned) {
-      _trackStreakEvent('streak_freeze_earned', {
-        arcade_streak: saved.current,
-        streak_freezes_remaining: saved.freezes,
-        date_key: today,
-        trigger_source: 'yesterday_archive',
-      });
-    }
+    if (!alreadyRepaired)
+      _trackStreakEvent('streak_repaired', saved, yesterday, 'yesterday_archive');
+    if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'yesterday_archive');
     return _emit(saved, {
       alreadyCounted: alreadyRepaired,
       freezeEarned,
@@ -3231,7 +3184,21 @@
           state.elapsedSec ??
             (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
         );
-        if (es !== null) payloadState = { ...state, elapsedSec: es };
+        const p = state.pendingLoss;
+        const lv = state.lives;
+        const delP = p === false || (p !== undefined && p !== true && lv > 0);
+        const keepP =
+          p !== true &&
+          p !== false &&
+          typeof lv === 'number' &&
+          lv <= 0 &&
+          this.getInProgress(puzzleNum, am)?.pendingLoss;
+        if (es !== null || delP || keepP) {
+          payloadState = { ...state };
+          if (es !== null) payloadState.elapsedSec = es;
+          if (delP) delete payloadState.pendingLoss;
+          else if (keepP) payloadState.pendingLoss = true;
+        }
       }
       if (am || isPersistentPack) {
         withIp(puzzleNum, am, (map, key) => {
@@ -3254,6 +3221,32 @@
         state: payloadState,
       });
     };
+
+    /** Mark a provisional pendingLoss on the in-progress state when the final life drops */
+    this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
+      const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
+      this.saveInProgress(
+        puzzleNum,
+        { ...base, lives: base.lives < 0 ? base.lives : 0, pendingLoss: true },
+        am
+      );
+      return true;
+    };
+
+    /** Clear any provisional pendingLoss flag from the in-progress state (e.g. after VAR overturn) */
+    this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      const cur = this.getInProgress(puzzleNum, am);
+      if (!isPlainObj(cur) || !cur.pendingLoss) return false;
+      this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am);
+      return true;
+    };
+
+    /** Returns true if a provisional pendingLoss marker is persisted for the puzzle */
+    this.hasPendingLoss = (puzzleNum, isBackInTime = false) =>
+      Boolean(this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss);
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
@@ -3331,26 +3324,25 @@
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
-      const isYesterdayRepairCandidate =
+      const isDaily = !isPersistentPack && !archiveMode;
+      const isRepair =
         !isPersistentPack && archiveMode && isYesterdayArchivePlay(gameId, puzzleNum, today, extra);
       const preSaveMilestoneOpts =
-        !isPersistentPack && (!archiveMode || isYesterdayRepairCandidate)
+        isDaily || isRepair
           ? {
               preSaveRecord: {
                 gameId: scopedGameId,
                 record: cloneMain(d),
                 arcadeStreak: getArcadeStreakState(),
               },
-              ...(isYesterdayRepairCandidate ? { archiveMode: true, repairedYesterday: true } : {}),
+              repairedYesterday: isRepair,
             }
           : null;
 
       let arcadeStreakUpdate = null;
 
       if (!archiveMode) {
-        if (!isPersistentPack) {
-          arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
-        }
+        if (isDaily) arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
         const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
         const isConsecutiveDay =
           dayDiff === 1 ||
@@ -3389,20 +3381,17 @@
         : null;
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
-      if (isYesterdayRepairCandidate) {
-        arcadeStreakUpdate = recordYesterdayRepair(today);
-      }
+      if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
       const result = withActiveStreak(d);
-      if (!isPersistentPack && !archiveMode) {
-        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
-        if (u?.length) result.newlyUnlockedMilestones = u;
-      } else if (
-        isYesterdayRepairCandidate &&
-        arcadeStreakUpdate?.repaired &&
-        !arcadeStreakUpdate.alreadyCounted &&
-        (arcadeStreakUpdate.current || 0) >= 3
+      if (
+        isDaily ||
+        (arcadeStreakUpdate?.repaired &&
+          !arcadeStreakUpdate.alreadyCounted &&
+          arcadeStreakUpdate.current >= 3)
       ) {
-        const u = runMilestoneHook((m) => m.e?.(today, preSaveMilestoneOpts));
+        const u = runMilestoneHook((m) =>
+          m.e?.(archiveMode ? today : recordDate, preSaveMilestoneOpts)
+        );
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
@@ -3930,7 +3919,7 @@
   }
 
   function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
-    const isYesterdayRepairArchive = Boolean(opts?.archiveMode && opts?.repairedYesterday);
+    const isYesterdayRepairArchive = Boolean(opts?.repairedYesterday);
     if (
       (opts?.archiveMode && !isYesterdayRepairArchive) ||
       opts?.isPersistentPack ||
@@ -5419,7 +5408,13 @@
       payload.is_replay = true;
     }
 
-    const useBeacon = !!(NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive);
+    if (eventName === 'game_end') runtimeState.gameEndTrackedCount++;
+    const useBeacon = !!(
+      NAVIGATION_EVENTS.has(eventName) ||
+      params.useBeacon ||
+      params.keepalive ||
+      (eventName === 'game_end' && runtimeState.forceGameEndBeacon)
+    );
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")

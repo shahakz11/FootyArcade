@@ -6028,6 +6028,55 @@ class TestB(unittest.TestCase):
         self.assertIn("./.github/actions/leaky-action", joined)
         self.assertNotIn("non_pr_job", joined)
 
+    def test_compile_and_stage_enforces_league_drift_gate_after_fetch_daily(self):
+        from scripts.check_league_drift import check_league_drift
+
+        compile_checks = STAGES["compile_and_stage"]
+        fetch_idx = next(
+            idx
+            for idx, check in enumerate(compile_checks)
+            if check.args == ("fetch_daily.py", "--max-back-days", "7")
+        )
+        drift_check = compile_checks[fetch_idx + 1]
+        self.assertEqual(
+            drift_check.args,
+            ("scripts/check_league_drift.py",),
+            "compile_and_stage must run scripts/check_league_drift.py immediately after fetch_daily.py",
+        )
+
+        # Clean case: git diff exits 0
+        stdout = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.check_league_drift.subprocess.run",
+                return_value=subprocess.CompletedProcess(["git"], 0),
+            ) as mock_run,
+            redirect_stdout(stdout),
+        ):
+            self.assertEqual(check_league_drift(REPO_ROOT), 0)
+        self.assertEqual(
+            mock_run.call_args.args[0],
+            ["git", "diff", "--exit-code", "--", "leagues/", "es/ligas/"],
+        )
+
+        # Drifted case: git diff exits 1 and drifted file is reported on stderr
+        stderr = io.StringIO()
+        side_effects = [
+            subprocess.CompletedProcess(["git"], 1),
+            subprocess.CompletedProcess(
+                ["git"],
+                0,
+                stdout="leagues/europa-league/more-or-less/index.html\n",
+            ),
+        ]
+        with (
+            mock.patch("scripts.check_league_drift.subprocess.run", side_effect=side_effects),
+            redirect_stderr(stderr),
+        ):
+            rc = check_league_drift(REPO_ROOT)
+        self.assertEqual(rc, 1)
+        self.assertIn("leagues/europa-league/more-or-less/index.html", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

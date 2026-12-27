@@ -469,6 +469,8 @@ FootyUI.bootGamePermalink(
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
             onEndGame: () => endGame(false, false),
+            onPendingLossStart: () => persistence.savePendingLoss(),
+            onPendingLossClear: () => persistence.clearPendingLoss(),
           })
         : null;
     let didInstantWin = false;
@@ -483,6 +485,8 @@ FootyUI.bootGamePermalink(
       isBackInTime: () => isBackInTime,
       maxBackDays: () => maxBackDays,
       isGameOver: () => gameOver,
+      varLifecycle: () => varLifecycle,
+      onPendingLoss: () => endGame(false, false),
       buildState: () => {
         const hints = [];
         const natBadge = document.getElementById('player-nat-badge');

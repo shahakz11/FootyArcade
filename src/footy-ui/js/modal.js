@@ -912,6 +912,9 @@ export function FootyModal(cfg, facade) {
         : storageStats && typeof storageStats.streak === 'number'
           ? storageStats.streak
           : 0;
+    if (opts._alreadyTrackedGameEnd) {
+      hasTrackedGameEnd = true;
+    }
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
       const leagueSlug = activeLeague?.slug || '';

@@ -56,19 +56,19 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=112" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=112" />
-<link rel="modulepreload" href="../games/chunks/chunk-LPE2QIKT.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-TH6FJ2AD.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-WBB5W5CW.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=112"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=112" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=113" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=113" />
+<link rel="modulepreload" href="../games/chunks/chunk-3OG44QPQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-BZQT4LRG.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-U5VU23OQ.js"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=113"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=113" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=112"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=113"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=112" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=113" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=112"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=113"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -906,9 +906,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=112"></script>
-<script type="module" src="../games/footy-ui.min.js?v=112"></script>
-<script defer src="../games/footy-permalink.min.js?v=112"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=113"></script>
+<script type="module" src="../games/footy-ui.min.js?v=113"></script>
+<script defer src="../games/footy-permalink.min.js?v=113"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 4, "main_player": {"player_id": 288230, "name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "peak_value_eur": 120000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/288230-1684148641.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 40, "flag": "🇫🇷"}, {"player_id": 646740, "name": "Gavi", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/646740-1682685701.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 63, "flag": "🇪🇸"}, {"player_id": 69751, "name": "Jordi Alba", "nationality": "Spain", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69751-1740774854.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 110, "flag": "🇪🇸"}, {"player_id": 636688, "name": "Alejandro Balde", "nationality": "Spain", "position": "Defender", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/636688-1662836200.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 31, "flag": "🇪🇸"}, {"player_id": 112515, "name": "Marcos Alonso", "nationality": "Spain", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/112515-1694505734.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 25, "flag": "🇪🇸"}, {"player_id": 282041, "name": "Presnel Kimpembe", "nationality": "France", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/282041-1672304083.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 284854, "name": "Carles Aleñá", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/284854-1669364902.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 16, "flag": "🇪🇸"}, {"player_id": 16922, "name": "Kevin-Prince Boateng", "nationality": "Ghana", "position": "Midfield", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/16922-1657098909.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 3, "flag": "🇬🇭"}, {"player_id": 111819, "name": "Neto", "nationality": "Brazil", "position": "Goalkeeper", "peak_value_eur": 18000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/111819-1725051877.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 12, "flag": "🇧🇷"}, {"player_id": 223725, "name": "Munir El Haddadi", "nationality": "Morocco", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/223725-1687272900.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 8, "flag": "🇲🇦"}]};
@@ -929,7 +929,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=112"></script>
-<script defer src="../games/engines/teammates.min.js?v=112"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=113"></script>
+<script defer src="../games/engines/teammates.min.js?v=113"></script>
 </body>
 </html>

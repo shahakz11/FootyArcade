@@ -351,7 +351,7 @@ export function ensureMilestonesBackfilled(referenceDate, opts = {}) {
 }
 
 export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
-  const isYesterdayRepairArchive = Boolean(opts?.archiveMode && opts?.repairedYesterday);
+  const isYesterdayRepairArchive = Boolean(opts?.repairedYesterday);
   if (
     (opts?.archiveMode && !isYesterdayRepairArchive) ||
     opts?.isPersistentPack ||

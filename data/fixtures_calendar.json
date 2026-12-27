@@ -113,13 +113,13 @@
   },
   {
     "date": "2026-08-28",
-    "clash_name": "Bayern Munich vs VfB Stuttgart",
+    "clash_name": "Bayern Munich vs Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Bayern Munich",
     "away_club": "Stuttgart",
     "hashtags": [
       "#BayernMunich",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -253,13 +253,13 @@
   },
   {
     "date": "2026-09-05",
-    "clash_name": "Roma vs Atalanta BC",
+    "clash_name": "Roma vs Atalanta",
     "competition": "Serie A",
     "home_club": "Roma",
     "away_club": "Atalanta",
     "hashtags": [
       "#Roma",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -296,7 +296,7 @@
   },
   {
     "date": "2026-09-06",
-    "clash_name": "Milan vs Juventus",
+    "clash_name": "AC Milan vs Juventus",
     "competition": "Serie A",
     "home_club": "Juventus",
     "away_club": "AC Milan",
@@ -430,13 +430,13 @@
   },
   {
     "date": "2026-09-12",
-    "clash_name": "Lazio vs Milan",
+    "clash_name": "Lazio vs AC Milan",
     "competition": "Serie A",
     "home_club": "Lazio",
     "away_club": "AC Milan",
     "hashtags": [
       "#Lazio",
-      "#Milan",
+      "#ACMilan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -487,14 +487,14 @@
   },
   {
     "date": "2026-09-16",
-    "clash_name": "Milan vs Benfica",
+    "clash_name": "AC Milan vs Benfica",
     "competition": "Europa League",
     "home_club": "AC Milan",
     "away_club": "Benfica",
     "hashtags": [
       "#UEL",
       "#EuropaLeague",
-      "#Milan",
+      "#ACMilan",
       "#Benfica"
     ],
     "hook": "⭐ EUROPA LEAGUE NIGHT!",
@@ -502,12 +502,12 @@
   },
   {
     "date": "2026-09-19",
-    "clash_name": "VfB Stuttgart vs Borussia Dortmund",
+    "clash_name": "Stuttgart vs Borussia Dortmund",
     "competition": "Bundesliga",
     "home_club": "Stuttgart",
     "away_club": "Borussia Dortmund",
     "hashtags": [
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#BorussiaDortmund",
       "#Bundesliga"
     ],
@@ -588,13 +588,13 @@
   },
   {
     "date": "2026-09-20",
-    "clash_name": "Bayer Leverkusen vs Leipzig",
+    "clash_name": "Bayer Leverkusen vs RB Leipzig",
     "competition": "Bundesliga",
     "home_club": "Bayer Leverkusen",
     "away_club": "RB Leipzig",
     "hashtags": [
       "#BayerLeverkusen",
-      "#Leipzig",
+      "#RBLeipzig",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -630,13 +630,13 @@
   },
   {
     "date": "2026-09-20",
-    "clash_name": "Juventus vs Atalanta BC",
+    "clash_name": "Juventus vs Atalanta",
     "competition": "Serie A",
     "home_club": "Juventus",
     "away_club": "Atalanta",
     "hashtags": [
       "#Juventus",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -644,12 +644,12 @@
   },
   {
     "date": "2026-10-10",
-    "clash_name": "Leipzig vs Eintracht Frankfurt",
+    "clash_name": "RB Leipzig vs Eintracht Frankfurt",
     "competition": "Bundesliga",
     "home_club": "RB Leipzig",
     "away_club": "Eintracht Frankfurt",
     "hashtags": [
-      "#Leipzig",
+      "#RBLeipzig",
       "#EintrachtFrankfurt",
       "#Bundesliga"
     ],
@@ -732,14 +732,14 @@
   },
   {
     "date": "2026-10-13",
-    "clash_name": "Leipzig vs PSV Eindhoven",
+    "clash_name": "RB Leipzig vs PSV Eindhoven",
     "competition": "Champions League",
     "home_club": "RB Leipzig",
     "away_club": "PSV Eindhoven",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#Leipzig",
+      "#RBLeipzig",
       "#PSVEindhoven"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
@@ -807,13 +807,13 @@
   },
   {
     "date": "2026-10-17",
-    "clash_name": "Bayern Munich vs Leipzig",
+    "clash_name": "Bayern Munich vs RB Leipzig",
     "competition": "Bundesliga",
     "home_club": "Bayern Munich",
     "away_club": "RB Leipzig",
     "hashtags": [
       "#BayernMunich",
-      "#Leipzig",
+      "#RBLeipzig",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -877,13 +877,13 @@
   },
   {
     "date": "2026-10-18",
-    "clash_name": "Juventus vs Lazio",
+    "clash_name": "AC Milan vs Atalanta",
     "competition": "Serie A",
-    "home_club": "Juventus",
-    "away_club": "Lazio",
+    "home_club": "AC Milan",
+    "away_club": "Atalanta",
     "hashtags": [
-      "#Juventus",
-      "#Lazio",
+      "#ACMilan",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -891,13 +891,13 @@
   },
   {
     "date": "2026-10-18",
-    "clash_name": "Milan vs Atalanta BC",
+    "clash_name": "Juventus vs Lazio",
     "competition": "Serie A",
-    "home_club": "AC Milan",
-    "away_club": "Atalanta",
+    "home_club": "Juventus",
+    "away_club": "Lazio",
     "hashtags": [
-      "#Milan",
-      "#AtalantaBC",
+      "#Juventus",
+      "#Lazio",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -950,14 +950,14 @@
   },
   {
     "date": "2026-10-20",
-    "clash_name": "VfB Stuttgart vs Atletico Madrid",
+    "clash_name": "Stuttgart vs Atletico Madrid",
     "competition": "Champions League",
     "home_club": "Stuttgart",
     "away_club": "Atletico Madrid",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#AtleticoMadrid"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
@@ -995,7 +995,7 @@
   },
   {
     "date": "2026-10-21",
-    "clash_name": "Real Madrid vs Leipzig",
+    "clash_name": "Real Madrid vs RB Leipzig",
     "competition": "Champions League",
     "home_club": "Real Madrid",
     "away_club": "RB Leipzig",
@@ -1003,14 +1003,14 @@
       "#UCL",
       "#ChampionsLeague",
       "#RealMadrid",
-      "#Leipzig"
+      "#RBLeipzig"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
   },
   {
     "date": "2026-10-22",
-    "clash_name": "Ajax vs Atalanta BC",
+    "clash_name": "Ajax vs Atalanta",
     "competition": "Conference League",
     "home_club": "Ajax",
     "away_club": "Atalanta",
@@ -1018,7 +1018,7 @@
       "#UECL",
       "#ConferenceLeague",
       "#Ajax",
-      "#AtalantaBC"
+      "#Atalanta"
     ],
     "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
@@ -1154,13 +1154,13 @@
   },
   {
     "date": "2026-10-29",
-    "clash_name": "Fiorentina vs Atalanta BC",
+    "clash_name": "Fiorentina vs Atalanta",
     "competition": "Serie A",
     "home_club": "Fiorentina",
     "away_club": "Atalanta",
     "hashtags": [
       "#Fiorentina",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -1200,13 +1200,13 @@
   },
   {
     "date": "2026-10-31",
-    "clash_name": "Bayer Leverkusen vs VfB Stuttgart",
+    "clash_name": "Bayer Leverkusen vs Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Bayer Leverkusen",
     "away_club": "Stuttgart",
     "hashtags": [
       "#BayerLeverkusen",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -1364,21 +1364,6 @@
   },
   {
     "date": "2026-11-04",
-    "clash_name": "Leipzig vs Manchester City",
-    "competition": "Champions League",
-    "home_club": "RB Leipzig",
-    "away_club": "Manchester City",
-    "hashtags": [
-      "#UCL",
-      "#ChampionsLeague",
-      "#Leipzig",
-      "#ManchesterCity"
-    ],
-    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
-    "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
-  },
-  {
-    "date": "2026-11-04",
     "clash_name": "Porto vs Napoli",
     "competition": "Champions League",
     "home_club": "Porto",
@@ -1388,6 +1373,21 @@
       "#ChampionsLeague",
       "#Porto",
       "#Napoli"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2026-11-04",
+    "clash_name": "RB Leipzig vs Manchester City",
+    "competition": "Champions League",
+    "home_club": "RB Leipzig",
+    "away_club": "Manchester City",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#RBLeipzig",
+      "#ManchesterCity"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
@@ -1598,12 +1598,12 @@
   },
   {
     "date": "2026-11-22",
-    "clash_name": "Atalanta BC vs Inter",
+    "clash_name": "Atalanta vs Inter",
     "competition": "Serie A",
     "home_club": "Atalanta",
     "away_club": "Inter",
     "hashtags": [
-      "#AtalantaBC",
+      "#Atalanta",
       "#Inter",
       "#SerieA"
     ],
@@ -1672,7 +1672,7 @@
   },
   {
     "date": "2026-11-25",
-    "clash_name": "Inter vs VfB Stuttgart",
+    "clash_name": "Inter vs Stuttgart",
     "competition": "Champions League",
     "home_club": "Inter",
     "away_club": "Stuttgart",
@@ -1680,7 +1680,7 @@
       "#UCL",
       "#ChampionsLeague",
       "#Inter",
-      "#VfBStuttgart"
+      "#Stuttgart"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
@@ -1732,12 +1732,12 @@
   },
   {
     "date": "2026-11-28",
-    "clash_name": "VfB Stuttgart vs Eintracht Frankfurt",
+    "clash_name": "Stuttgart vs Eintracht Frankfurt",
     "competition": "Bundesliga",
     "home_club": "Stuttgart",
     "away_club": "Eintracht Frankfurt",
     "hashtags": [
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#EintrachtFrankfurt",
       "#Bundesliga"
     ],
@@ -1918,13 +1918,13 @@
   },
   {
     "date": "2026-12-06",
-    "clash_name": "Lazio vs Atalanta BC",
+    "clash_name": "Lazio vs Atalanta",
     "competition": "Serie A",
     "home_club": "Lazio",
     "away_club": "Atalanta",
     "hashtags": [
       "#Lazio",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -1962,7 +1962,7 @@
   },
   {
     "date": "2026-12-08",
-    "clash_name": "Manchester United vs Leipzig",
+    "clash_name": "Manchester United vs RB Leipzig",
     "competition": "Champions League",
     "home_club": "Manchester United",
     "away_club": "RB Leipzig",
@@ -1970,7 +1970,7 @@
       "#UCL",
       "#ChampionsLeague",
       "#ManchesterUnited",
-      "#Leipzig"
+      "#RBLeipzig"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
@@ -2052,14 +2052,14 @@
   },
   {
     "date": "2026-12-09",
-    "clash_name": "VfB Stuttgart vs Lille",
+    "clash_name": "Stuttgart vs Lille",
     "competition": "Champions League",
     "home_club": "Stuttgart",
     "away_club": "Lille",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#Lille"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
@@ -2125,13 +2125,13 @@
   },
   {
     "date": "2026-12-13",
-    "clash_name": "Napoli vs Milan",
+    "clash_name": "Napoli vs AC Milan",
     "competition": "Serie A",
     "home_club": "Napoli",
     "away_club": "AC Milan",
     "hashtags": [
       "#Napoli",
-      "#Milan",
+      "#ACMilan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -2153,12 +2153,12 @@
   },
   {
     "date": "2026-12-19",
-    "clash_name": "Leipzig vs Borussia Dortmund",
+    "clash_name": "RB Leipzig vs Borussia Dortmund",
     "competition": "Bundesliga",
     "home_club": "RB Leipzig",
     "away_club": "Borussia Dortmund",
     "hashtags": [
-      "#Leipzig",
+      "#RBLeipzig",
       "#BorussiaDortmund",
       "#Bundesliga"
     ],
@@ -2225,12 +2225,12 @@
   },
   {
     "date": "2026-12-20",
-    "clash_name": "Atalanta BC vs Napoli",
+    "clash_name": "Atalanta vs Napoli",
     "competition": "Serie A",
     "home_club": "Atalanta",
     "away_club": "Napoli",
     "hashtags": [
-      "#AtalantaBC",
+      "#Atalanta",
       "#Napoli",
       "#SerieA"
     ],
@@ -2352,12 +2352,12 @@
   },
   {
     "date": "2027-01-05",
-    "clash_name": "Milan vs Fiorentina",
+    "clash_name": "AC Milan vs Fiorentina",
     "competition": "Serie A",
     "home_club": "AC Milan",
     "away_club": "Fiorentina",
     "hashtags": [
-      "#Milan",
+      "#ACMilan",
       "#Fiorentina",
       "#SerieA"
     ],
@@ -2394,13 +2394,13 @@
   },
   {
     "date": "2027-01-09",
-    "clash_name": "Roma vs Milan",
+    "clash_name": "Roma vs AC Milan",
     "competition": "Serie A",
     "home_club": "Roma",
     "away_club": "AC Milan",
     "hashtags": [
       "#Roma",
-      "#Milan",
+      "#ACMilan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -2438,13 +2438,13 @@
   },
   {
     "date": "2027-01-12",
-    "clash_name": "Leipzig vs VfB Stuttgart",
+    "clash_name": "RB Leipzig vs Stuttgart",
     "competition": "Bundesliga",
     "home_club": "RB Leipzig",
     "away_club": "Stuttgart",
     "hashtags": [
-      "#Leipzig",
-      "#VfBStuttgart",
+      "#RBLeipzig",
+      "#Stuttgart",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -2480,12 +2480,12 @@
   },
   {
     "date": "2027-01-15",
-    "clash_name": "Atalanta BC vs Roma",
+    "clash_name": "Atalanta vs Roma",
     "competition": "Serie A",
     "home_club": "Atalanta",
     "away_club": "Roma",
     "hashtags": [
-      "#AtalantaBC",
+      "#Atalanta",
       "#Roma",
       "#SerieA"
     ],
@@ -2625,12 +2625,12 @@
   },
   {
     "date": "2027-01-23",
-    "clash_name": "VfB Stuttgart vs Bayern Munich",
+    "clash_name": "Stuttgart vs Bayern Munich",
     "competition": "Bundesliga",
     "home_club": "Stuttgart",
     "away_club": "Bayern Munich",
     "hashtags": [
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#BayernMunich",
       "#Bundesliga"
     ],
@@ -2711,7 +2711,7 @@
   },
   {
     "date": "2027-01-27",
-    "clash_name": "Feyenoord vs Leipzig",
+    "clash_name": "Feyenoord vs RB Leipzig",
     "competition": "Champions League",
     "home_club": "Feyenoord",
     "away_club": "RB Leipzig",
@@ -2719,7 +2719,7 @@
       "#UCL",
       "#ChampionsLeague",
       "#Feyenoord",
-      "#Leipzig"
+      "#RBLeipzig"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
@@ -2741,7 +2741,7 @@
   },
   {
     "date": "2027-01-27",
-    "clash_name": "PSV Eindhoven vs VfB Stuttgart",
+    "clash_name": "PSV Eindhoven vs Stuttgart",
     "competition": "Champions League",
     "home_club": "PSV Eindhoven",
     "away_club": "Stuttgart",
@@ -2749,7 +2749,7 @@
       "#UCL",
       "#ChampionsLeague",
       "#PSVEindhoven",
-      "#VfBStuttgart"
+      "#Stuttgart"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
@@ -2887,21 +2887,7 @@
   },
   {
     "date": "2027-01-31",
-    "clash_name": "Atalanta BC vs Fiorentina",
-    "competition": "Serie A",
-    "home_club": "Atalanta",
-    "away_club": "Fiorentina",
-    "hashtags": [
-      "#AtalantaBC",
-      "#Fiorentina",
-      "#SerieA"
-    ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
-  },
-  {
-    "date": "2027-01-31",
-    "clash_name": "Milan vs Juventus",
+    "clash_name": "AC Milan vs Juventus",
     "competition": "Serie A",
     "home_club": "AC Milan",
     "away_club": "Juventus",
@@ -2913,6 +2899,20 @@
     ],
     "hook": "⚔️ SERIE A CLASSIC SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!"
+  },
+  {
+    "date": "2027-01-31",
+    "clash_name": "Atalanta vs Fiorentina",
+    "competition": "Serie A",
+    "home_club": "Atalanta",
+    "away_club": "Fiorentina",
+    "hashtags": [
+      "#Atalanta",
+      "#Fiorentina",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
     "date": "2027-01-31",
@@ -2991,12 +2991,12 @@
   },
   {
     "date": "2027-02-07",
-    "clash_name": "Atalanta BC vs Lazio",
+    "clash_name": "Atalanta vs Lazio",
     "competition": "Serie A",
     "home_club": "Atalanta",
     "away_club": "Lazio",
     "hashtags": [
-      "#AtalantaBC",
+      "#Atalanta",
       "#Lazio",
       "#SerieA"
     ],
@@ -3034,13 +3034,13 @@
   },
   {
     "date": "2027-02-13",
-    "clash_name": "Borussia Dortmund vs VfB Stuttgart",
+    "clash_name": "Borussia Dortmund vs Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Borussia Dortmund",
     "away_club": "Stuttgart",
     "hashtags": [
       "#BorussiaDortmund",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -3048,12 +3048,12 @@
   },
   {
     "date": "2027-02-13",
-    "clash_name": "Leipzig vs Bayer Leverkusen",
+    "clash_name": "RB Leipzig vs Bayer Leverkusen",
     "competition": "Bundesliga",
     "home_club": "RB Leipzig",
     "away_club": "Bayer Leverkusen",
     "hashtags": [
-      "#Leipzig",
+      "#RBLeipzig",
       "#BayerLeverkusen",
       "#Bundesliga"
     ],
@@ -3133,14 +3133,44 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-02-16",
+    "clash_name": "UEFA Champions League Knockout Play-offs",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLKnockouts"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CHAMPIONS!"
+  },
+  {
+    "date": "2027-02-18",
+    "clash_name": "UEFA Europa League Knockout Play-offs",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELKnockouts"
+    ],
+    "hook": "⭐ EUROPA LEAGUE KNOCKOUT NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-02-20",
-    "clash_name": "Eintracht Frankfurt vs Leipzig",
+    "clash_name": "Eintracht Frankfurt vs RB Leipzig",
     "competition": "Bundesliga",
     "home_club": "Eintracht Frankfurt",
     "away_club": "RB Leipzig",
     "hashtags": [
       "#EintrachtFrankfurt",
-      "#Leipzig",
+      "#RBLeipzig",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -3218,13 +3248,43 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-02-23",
+    "clash_name": "UEFA Champions League Knockout Play-offs (2nd Leg)",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLKnockouts"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE DECIDER NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DECISIVA DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-02-25",
+    "clash_name": "UEFA Conference League Knockout Play-offs",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLKnockouts"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE KNOCKOUT NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CONFERENCE LEAGUE!"
+  },
+  {
     "date": "2027-02-27",
-    "clash_name": "Leipzig vs Bayern Munich",
+    "clash_name": "RB Leipzig vs Bayern Munich",
     "competition": "Bundesliga",
     "home_club": "RB Leipzig",
     "away_club": "Bayern Munich",
     "hashtags": [
-      "#Leipzig",
+      "#RBLeipzig",
       "#BayernMunich",
       "#Bundesliga"
     ],
@@ -3319,13 +3379,13 @@
   },
   {
     "date": "2027-02-28",
-    "clash_name": "Inter vs Atalanta BC",
+    "clash_name": "Inter vs Atalanta",
     "competition": "Serie A",
     "home_club": "Inter",
     "away_club": "Atalanta",
     "hashtags": [
       "#Inter",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -3377,12 +3437,12 @@
   },
   {
     "date": "2027-03-06",
-    "clash_name": "VfB Stuttgart vs Bayer Leverkusen",
+    "clash_name": "Stuttgart vs Bayer Leverkusen",
     "competition": "Bundesliga",
     "home_club": "Stuttgart",
     "away_club": "Bayer Leverkusen",
     "hashtags": [
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#BayerLeverkusen",
       "#Bundesliga"
     ],
@@ -3474,6 +3534,36 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-03-09",
+    "clash_name": "UEFA Champions League Round of 16",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLR16"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16!",
+    "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-03-11",
+    "clash_name": "UEFA Europa League Round of 16",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELR16"
+    ],
+    "hook": "⭐ EUROPA LEAGUE ROUND OF 16!",
+    "hook_es": "⭐ ¡OCTAVOS DE FINAL DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-03-13",
     "clash_name": "Marseille vs AS Monaco",
     "competition": "Ligue 1",
@@ -3531,6 +3621,36 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-03-16",
+    "clash_name": "UEFA Champions League Round of 16 (2nd Leg)",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLR16"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16 DECIDER!",
+    "hook_es": "⭐ ¡VUELTA DE OCTAVOS DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-03-18",
+    "clash_name": "UEFA Conference League Round of 16",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLR16"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE ROUND OF 16!",
+    "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CONFERENCE LEAGUE!"
+  },
+  {
     "date": "2027-03-20",
     "clash_name": "Manchester Derby",
     "competition": "Premier League",
@@ -3561,13 +3681,13 @@
   },
   {
     "date": "2027-03-21",
-    "clash_name": "Atalanta BC vs Milan",
+    "clash_name": "Atalanta vs AC Milan",
     "competition": "Serie A",
     "home_club": "Atalanta",
     "away_club": "AC Milan",
     "hashtags": [
-      "#AtalantaBC",
-      "#Milan",
+      "#Atalanta",
+      "#ACMilan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -3619,13 +3739,13 @@
   },
   {
     "date": "2027-04-03",
-    "clash_name": "Eintracht Frankfurt vs VfB Stuttgart",
+    "clash_name": "Eintracht Frankfurt vs Stuttgart",
     "competition": "Bundesliga",
     "home_club": "Eintracht Frankfurt",
     "away_club": "Stuttgart",
     "hashtags": [
       "#EintrachtFrankfurt",
-      "#VfBStuttgart",
+      "#Stuttgart",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -3675,6 +3795,36 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
   },
   {
+    "date": "2027-04-06",
+    "clash_name": "UEFA Champions League Quarter-Finals",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLQF"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINALS!",
+    "hook_es": "⭐ ¡CUARTOS DE FINAL DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-04-08",
+    "clash_name": "UEFA Europa League Quarter-Finals",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELQF"
+    ],
+    "hook": "⭐ EUROPA LEAGUE QUARTER-FINALS!",
+    "hook_es": "⭐ ¡CUARTOS DE FINAL DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-04-10",
     "clash_name": "Liverpool vs Newcastle United",
     "competition": "Premier League",
@@ -3704,13 +3854,13 @@
   },
   {
     "date": "2027-04-11",
-    "clash_name": "Fiorentina vs Milan",
+    "clash_name": "Fiorentina vs AC Milan",
     "competition": "Serie A",
     "home_club": "Fiorentina",
     "away_club": "AC Milan",
     "hashtags": [
       "#Fiorentina",
-      "#Milan",
+      "#ACMilan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -3729,6 +3879,36 @@
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+  },
+  {
+    "date": "2027-04-13",
+    "clash_name": "UEFA Champions League Quarter-Finals (2nd Leg)",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLQF"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINAL DECIDER!",
+    "hook_es": "⭐ ¡VUELTA DE CUARTOS DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-04-15",
+    "clash_name": "UEFA Conference League Quarter-Finals",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLQF"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE QUARTER-FINALS!",
+    "hook_es": "⭐ ¡CUARTOS DE FINAL DE CONFERENCE LEAGUE!"
   },
   {
     "date": "2027-04-17",
@@ -3817,12 +3997,12 @@
   },
   {
     "date": "2027-04-18",
-    "clash_name": "Milan vs Napoli",
+    "clash_name": "AC Milan vs Napoli",
     "competition": "Serie A",
     "home_club": "AC Milan",
     "away_club": "Napoli",
     "hashtags": [
-      "#Milan",
+      "#ACMilan",
       "#Napoli",
       "#SerieA"
     ],
@@ -3845,13 +4025,13 @@
   },
   {
     "date": "2027-04-24",
-    "clash_name": "Borussia Dortmund vs Leipzig",
+    "clash_name": "Borussia Dortmund vs RB Leipzig",
     "competition": "Bundesliga",
     "home_club": "Borussia Dortmund",
     "away_club": "RB Leipzig",
     "hashtags": [
       "#BorussiaDortmund",
-      "#Leipzig",
+      "#RBLeipzig",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -3915,6 +4095,36 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-04-27",
+    "clash_name": "UEFA Champions League Semi-Finals",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLSF"
+    ],
+    "hook": "🏆 CHAMPIONS LEAGUE SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-04-29",
+    "clash_name": "UEFA Europa League Semi-Finals",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELSF"
+    ],
+    "hook": "🏆 EUROPA LEAGUE SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-05-01",
     "clash_name": "North London Derby",
     "competition": "Premier League",
@@ -3976,13 +4186,13 @@
   },
   {
     "date": "2027-05-02",
-    "clash_name": "Atalanta BC vs Juventus",
+    "clash_name": "AC Milan vs Lazio",
     "competition": "Serie A",
-    "home_club": "Atalanta",
-    "away_club": "Juventus",
+    "home_club": "AC Milan",
+    "away_club": "Lazio",
     "hashtags": [
-      "#AtalantaBC",
-      "#Juventus",
+      "#ACMilan",
+      "#Lazio",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -3990,13 +4200,13 @@
   },
   {
     "date": "2027-05-02",
-    "clash_name": "Milan vs Lazio",
+    "clash_name": "Atalanta vs Juventus",
     "competition": "Serie A",
-    "home_club": "AC Milan",
-    "away_club": "Lazio",
+    "home_club": "Atalanta",
+    "away_club": "Juventus",
     "hashtags": [
-      "#Milan",
-      "#Lazio",
+      "#Atalanta",
+      "#Juventus",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -4015,6 +4225,36 @@
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+  },
+  {
+    "date": "2027-05-04",
+    "clash_name": "UEFA Champions League Semi-Finals (2nd Leg)",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLSF"
+    ],
+    "hook": "🏆 ROAD TO MADRID — UCL SEMI-FINALS!",
+    "hook_es": "🏆 ¡RUMBO A MADRID — SEMIFINALES DE CHAMPIONS!"
+  },
+  {
+    "date": "2027-05-06",
+    "clash_name": "UEFA Conference League Semi-Finals",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLSF"
+    ],
+    "hook": "🏆 CONFERENCE LEAGUE SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE CONFERENCE LEAGUE!"
   },
   {
     "date": "2027-05-08",
@@ -4119,13 +4359,13 @@
   },
   {
     "date": "2027-05-15",
-    "clash_name": "VfB Stuttgart vs Leipzig",
+    "clash_name": "Stuttgart vs RB Leipzig",
     "competition": "Bundesliga",
     "home_club": "Stuttgart",
     "away_club": "RB Leipzig",
     "hashtags": [
-      "#VfBStuttgart",
-      "#Leipzig",
+      "#Stuttgart",
+      "#RBLeipzig",
       "#Bundesliga"
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
@@ -4191,12 +4431,12 @@
   },
   {
     "date": "2027-05-16",
-    "clash_name": "Milan vs Roma",
+    "clash_name": "AC Milan vs Roma",
     "competition": "Serie A",
     "home_club": "AC Milan",
     "away_club": "Roma",
     "hashtags": [
-      "#Milan",
+      "#ACMilan",
       "#Roma",
       "#SerieA"
     ],
@@ -4275,6 +4515,21 @@
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-05-26",
+    "clash_name": "UEFA Europa League Final (Frankfurt)",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UELFinal",
+      "#UEL",
+      "#EuropaLeague"
+    ],
+    "hook": "🏆 EUROPA LEAGUE FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-05-30",
     "clash_name": "Real Betis vs Atletico Madrid",
     "competition": "La Liga",
@@ -4332,121 +4587,166 @@
   },
   {
     "date": "2027-05-30",
-    "clash_name": "Napoli vs Atalanta BC",
+    "clash_name": "Napoli vs Atalanta",
     "competition": "Serie A",
     "home_club": "Napoli",
     "away_club": "Atalanta",
     "hashtags": [
       "#Napoli",
-      "#AtalantaBC",
+      "#Atalanta",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
+    "date": "2027-06-02",
+    "clash_name": "UEFA Conference League Final (Istanbul)",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECLFinal",
+      "#UECL",
+      "#ConferenceLeague"
+    ],
+    "hook": "🏆 CONFERENCE LEAGUE FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-06-05",
+    "clash_name": "UEFA Champions League Final (Madrid)",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCLFinal",
+      "#UCL",
+      "#ChampionsLeague"
+    ],
+    "hook": "🏆 CHAMPIONS LEAGUE FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE CHAMPIONS LEAGUE!"
+  },
+  {
     "date": "2027-06-11",
-    "clash_name": "Scotland vs Switzerland",
+    "clash_name": "Spain vs England",
     "competition": "International",
-    "home_club": "Scotland",
-    "away_club": "Switzerland",
+    "home_club": "Spain",
+    "away_club": "England",
     "hashtags": [
       "#EURO2028",
-      "#Scotland",
-      "#Switzerland",
-      "#SCOSUI"
+      "#Spain",
+      "#England",
+      "#ESPENG"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!"
   },
   {
     "date": "2027-06-14",
-    "clash_name": "Denmark vs Scotland",
+    "clash_name": "France vs Italy",
     "competition": "International",
-    "home_club": "Denmark",
-    "away_club": "Scotland",
+    "home_club": "France",
+    "away_club": "Italy",
     "hashtags": [
       "#EURO2028",
-      "#Denmark",
-      "#Scotland",
-      "#DENSCO"
+      "#France",
+      "#Italy",
+      "#FRAITA"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!"
+  },
+  {
+    "date": "2027-08-11",
+    "clash_name": "UEFA Super Cup (Salzburg)",
+    "competition": "UEFA Super Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#SuperCup",
+      "#UEFASuperCup",
+      "#UCL"
+    ],
+    "hook": "🏆 UEFA SUPER CUP SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL SUPERCOPA DE EUROPA!"
   },
   {
     "date": "2027-09-23",
-    "clash_name": "Switzerland vs Denmark",
+    "clash_name": "Germany vs Netherlands",
     "competition": "International",
-    "home_club": "Switzerland",
-    "away_club": "Denmark",
+    "home_club": "Germany",
+    "away_club": "Netherlands",
     "hashtags": [
       "#EURO2028",
-      "#Switzerland",
-      "#Denmark",
-      "#SUIDEN"
+      "#Germany",
+      "#Netherlands",
+      "#GERNED"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
+    "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!"
   },
   {
     "date": "2027-09-27",
-    "clash_name": "Croatia vs Austria",
+    "clash_name": "Portugal vs Brazil",
     "competition": "International",
-    "home_club": "Croatia",
-    "away_club": "Austria",
+    "home_club": "Portugal",
+    "away_club": "Brazil",
     "hashtags": [
-      "#EURO2028",
-      "#Croatia",
-      "#Austria",
-      "#CROAUT"
+      "#InternationalBreak",
+      "#Portugal",
+      "#Brazil",
+      "#PORBRA"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!"
   },
   {
     "date": "2027-10-04",
-    "clash_name": "Austria vs Croatia",
+    "clash_name": "England vs Argentina",
     "competition": "International",
-    "home_club": "Austria",
-    "away_club": "Croatia",
+    "home_club": "England",
+    "away_club": "Argentina",
     "hashtags": [
-      "#EURO2028",
-      "#Austria",
-      "#Croatia",
-      "#AUTCRO"
+      "#InternationalBreak",
+      "#England",
+      "#Argentina",
+      "#ENGARG"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
+    "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!"
   },
   {
     "date": "2027-11-15",
-    "clash_name": "Denmark vs Switzerland",
+    "clash_name": "Spain vs Germany",
     "competition": "International",
-    "home_club": "Denmark",
-    "away_club": "Switzerland",
+    "home_club": "Spain",
+    "away_club": "Germany",
     "hashtags": [
       "#EURO2028",
-      "#Denmark",
-      "#Switzerland",
-      "#DENSUI"
+      "#Spain",
+      "#Germany",
+      "#ESPGER"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!"
   },
   {
     "date": "2027-11-16",
-    "clash_name": "Czech Republic vs Poland",
+    "clash_name": "Italy vs France",
     "competition": "International",
-    "home_club": "Czech Republic",
-    "away_club": "Poland",
+    "home_club": "Italy",
+    "away_club": "France",
     "hashtags": [
       "#EURO2028",
-      "#CzechRepublic",
-      "#Poland",
-      "#CZEPOL"
+      "#Italy",
+      "#France",
+      "#ITAFRA"
     ],
-    "hook": "🌍 EURO 2028 QUALIFIER!",
-    "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!"
+    "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!"
   }
 ]
