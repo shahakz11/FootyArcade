@@ -77,7 +77,7 @@
       '.fa-lm-hub-track{width:9rem;height:6px;flex-shrink:0}' +
       '.fa-lm-hub-fill{background:var(--fa-correct-hex)}' +
       '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:var(--fa-text-muted)}' +
-      '.fa-lm-hub-cta{gap:.45rem;min-height:36px;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;font-size:.75rem;font-weight:800;letter-spacing:.04em;text-decoration:none;box-shadow:var(--fa-cta-shadow);transition:filter .15s ease}' +
+      '.fa-lm-hub-cta{gap:.45rem;min-height:44px;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;font-size:.75rem;font-weight:800;letter-spacing:.04em;text-decoration:none;box-shadow:var(--fa-cta-shadow);transition:filter .15s ease}' +
       '.fa-lm-hub-cta:hover{filter:brightness(1.1)}' +
       '.fa-lm-card-progress{margin-bottom:.75rem}' +
       '.fa-lm-card-track{flex:1 1 auto;height:4px}' +
@@ -87,7 +87,7 @@
       '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}' +
       '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid currentColor;font-size:.625rem;font-weight:800;letter-spacing:.06em}' +
       '.fa-lm-completed-badge[class*="fa-accent-badge-"]{border-color:currentColor}' +
-      '@media(max-width:639px){#fa-league-hub-progress{padding:.85rem 1rem}.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%}.fa-lm-hub-track{flex:1 1 auto;width:auto}}';
+      '@media(max-width:639px){#fa-league-hub-progress{padding:.65rem .875rem;gap:.5rem .75rem}.fa-lm-hub-left{gap:.4rem .75rem}.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%}.fa-lm-hub-track{flex:1 1 auto;width:auto}}';
     document.head.appendChild(style);
   }
 

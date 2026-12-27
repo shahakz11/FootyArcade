@@ -2410,9 +2410,9 @@ def render_homepage_faqs(games, lang="en", indent="        "):
     for faq in faqs_src:
         items.extend(
             [
-                '        <details class="glass-card rounded-xl p-4 group">',
-                f'            <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_escape_text(faq["question"])}</summary>',
-                '            <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">',
+                '        <details class="glass-card rounded-xl px-4 py-1.5 group">',
+                f'            <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_escape_text(faq["question"])}</summary>',
+                '            <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">',
                 f"                <p>{_escape_text(faq['answer'])}</p>",
                 "            </div>",
                 "        </details>",
