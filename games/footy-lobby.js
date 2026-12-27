@@ -472,7 +472,7 @@
     'onboarding-EZXMTHR7.js',
     'settings-BEPVPZ27.js',
     'share-USRQR74F.js',
-    'stats-P5KAOL2G.js',
+    'stats-L6O6MS7U.js',
     'var-E3THD624.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
