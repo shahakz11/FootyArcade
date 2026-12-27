@@ -1164,7 +1164,9 @@ _EMPTY_TBODY_RE = re.compile(r"<tbody\b[^>]*>\s*</tbody>", re.IGNORECASE)
 _JSONLD_SCRIPT_RE = re.compile(
     r'<script\s+type="application/ld\+json"\s*>(.*?)</script>', re.DOTALL | re.IGNORECASE
 )
-_SUMMARY_TAG_RE = re.compile(r"<summary\b[^>]*>(.*?)</summary>", re.DOTALL | re.IGNORECASE)
+_DETAILS_SUMMARY_RE = re.compile(
+    r"<details([^>]*)>.*?<summary\b[^>]*>(.*?)</summary>", re.DOTALL | re.IGNORECASE
+)
 
 
 def _verify_entity_hubs(dist_dir: Path) -> list[str]:
@@ -1295,18 +1297,16 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
                     faq_nodes = [
                         n for n in graph if isinstance(n, dict) and n.get("@type") == "FAQPage"
                     ]
-                    if faq_nodes and rel_path not in (
-                        "/leagues/europa-league/",
-                        "/es/ligas/europa-league/",
-                    ):
+                    if faq_nodes:
                         ld_qs = [
                             str(item.get("name", "")).strip()
                             for item in faq_nodes[0].get("mainEntity", [])
                             if isinstance(item, dict)
                         ]
                         visible_qs = [
-                            _html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-                            for m in _SUMMARY_TAG_RE.finditer(html_text)
+                            _html.unescape(re.sub(r"<[^>]+>", "", m.group(2))).strip()
+                            for m in _DETAILS_SUMMARY_RE.finditer(html_text)
+                            if "data-quiz-crawlable" not in m.group(1)
                         ]
                         if len(ld_qs) != len(visible_qs) or ld_qs != visible_qs:
                             errors.append(
