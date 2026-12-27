@@ -194,6 +194,7 @@ function loadSandbox({
   const menuItems = [];
   const lockEvents = [];
   const flushCalls = [];
+  const logMessages = [];
   const triggers = initialTriggers.map((t) => ({ ...t }));
   let quotaCounter = remainingQuota;
   let quotaCalls = 0;
@@ -244,7 +245,11 @@ function loadSandbox({
 
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
-    Logger: { log: () => {} },
+    Logger: {
+      log: (msg) => {
+        logMessages.push(String(msg));
+      },
+    },
     Utilities: Object.assign(
       {
         sleep: (ms) => {
@@ -435,6 +440,7 @@ function loadSandbox({
     threadLookupIds,
     sleepCalls,
     flushCalls,
+    logMessages,
     getQuotaCalls: () => quotaCalls,
     uiAlerts,
     menuItems,
@@ -2582,6 +2588,330 @@ function runTests() {
 
     console.log(
       '  ✓ sendDueFollowUps in-memory quota tracking (1 preflight RPC), batched row writes (0 setValue), deferred error flushes, quota-bounded windows, and threadId dedup verified'
+    );
+  }
+
+  // 11. Post-send sheet writeback failures record sent counts, suppression, cap enforcement, and pacing
+  {
+    const nowMs = Date.parse('2026-12-22T09:00:00.000Z');
+
+    // 11a: Duplicate recipient rows when row 2 post-send writeback throws -> only 1 email sent to duplicate recipient, pacing runs, and error is logged
+    {
+      const thrDup1 = createMockThread('thr_wb_dup_1', [
+        createMockMessage('ops@playmaker.best', 'Initial pitch 1'),
+      ]);
+      const thrDup2 = createMockThread('thr_wb_dup_2', [
+        createMockMessage('ops@playmaker.best', 'Initial pitch 2'),
+      ]);
+      const thrOther = createMockThread('thr_wb_other', [
+        createMockMessage('ops@playmaker.best', 'Initial pitch 3'),
+      ]);
+
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Dup Partner Row 2',
+          'Editorial',
+          'dup@partner.example',
+          'Web',
+          'https://partner.example',
+          'Pitch 1',
+          'Body 1',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_wb_dup_1',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'Dup Partner Row 3',
+          'Editorial',
+          'dup@partner.example',
+          'Web',
+          'https://partner.example',
+          'Pitch 2',
+          'Body 2',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note 2',
+          'thr_wb_dup_2',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'Other Partner Row 4',
+          'Editorial',
+          'other@partner.example',
+          'Web',
+          'https://other.example',
+          'Pitch 3',
+          'Body 3',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note 3',
+          'thr_wb_other',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      const origGetRange = enSheet.getRange;
+      enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+        const range = origGetRange(r, c, nr, nc);
+        if (r === 2 && c >= 10) {
+          return Object.assign({}, range, {
+            setValue: () => {
+              throw new Error('Sheets API writeback timeout on row 2');
+            },
+            setValues: () => {
+              throw new Error('Sheets API writeback timeout on row 2');
+            },
+          });
+        }
+        return range;
+      };
+
+      const { sandbox, sentEmails, sleepCalls, logMessages } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '5' },
+        threadsById: {
+          thr_wb_dup_1: thrDup1,
+          thr_wb_dup_2: thrDup2,
+          thr_wb_other: thrOther,
+        },
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps({ startTimeMs: nowMs, maxSends: 5 });
+      assert.strictEqual(
+        sentEmails.filter((e) => e.recipient === 'dup@partner.example').length,
+        1,
+        'Duplicate recipient must not be emailed a second time after row 2 writeback throws'
+      );
+      assert.strictEqual(sentEmails.length, 2, 'Row 2 and non-duplicate row 4 should send');
+      assert.strictEqual(
+        res.sent,
+        2,
+        'Delivered follow-ups must be counted even on writeback error'
+      );
+      assert.strictEqual(res.sentEn, 2);
+      assert.strictEqual(res.sentEs, 0);
+      assert.strictEqual(res.skipped, 1, 'Duplicate row 3 must be skipped via suppression sets');
+      assert.strictEqual(res.errors, 1, 'Writeback failure must still increment errorCount');
+      assert.strictEqual(
+        sleepCalls.length,
+        2,
+        'paceOutreachSend_ must run after both delivered emails, including the writeback-failed row'
+      );
+      assert.ok(
+        logMessages.some((m) => m.includes('Post-send sheet writeback failed for follow-up')),
+        'Post-send writeback error must be explicitly logged'
+      );
+      // Row 2 remains unupdated (no error backoff written after delivery)
+      assert.strictEqual(enSheet._rows[1][11], 1);
+      assert.strictEqual(enSheet._rows[1][12], '2026-12-20');
+      // Row 4 updated normally
+      assert.strictEqual(enSheet._rows[3][11], 2);
+      assert.strictEqual(enSheet._rows[3][12], '');
+    }
+
+    // 11b: maxSends = 1 with post-send writeback error stops at daily_cap and feeds runDailyOutreachPipeline with remainingDailyCap = 0
+    {
+      const thrCap1 = createMockThread('thr_wb_cap_1', [
+        createMockMessage('ops@playmaker.best', 'Initial cap 1'),
+      ]);
+      const thrCap2 = createMockThread('thr_wb_cap_2', [
+        createMockMessage('ops@playmaker.best', 'Initial cap 2'),
+      ]);
+
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Cap Row 2',
+          'Editorial',
+          'cap1@partner.example',
+          'Web',
+          'https://cap1.example',
+          'Cap Pitch 1',
+          'Body 1',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_wb_cap_1',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'Cap Row 3',
+          'Editorial',
+          'cap2@partner.example',
+          'Web',
+          'https://cap2.example',
+          'Cap Pitch 2',
+          'Body 2',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_wb_cap_2',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'READY',
+          'Fresh Initial Lead',
+          'Editorial',
+          'fresh@initial.example',
+          'Web',
+          'https://initial.example',
+          'Initial Subject',
+          'Initial Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const origGetRange = enSheet.getRange;
+      enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+        const range = origGetRange(r, c, nr, nc);
+        if (r === 2 && c >= 10) {
+          return Object.assign({}, range, {
+            setValue: () => {
+              throw new Error('Sheets API transient failure');
+            },
+            setValues: () => {
+              throw new Error('Sheets API transient failure');
+            },
+          });
+        }
+        return range;
+      };
+
+      const { sandbox, sentEmails, draftSends, sleepCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '1',
+        },
+        threadsById: {
+          thr_wb_cap_1: thrCap1,
+          thr_wb_cap_2: thrCap2,
+        },
+        dateNow: () => nowMs,
+      });
+
+      const pipeRes = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(
+        sentEmails.length,
+        1,
+        'sendDueFollowUps must enforce maxSends = 1 even when row 2 writeback throws'
+      );
+      assert.strictEqual(pipeRes.followups.sent, 1);
+      assert.strictEqual(pipeRes.followups.sentEn, 1);
+      assert.strictEqual(pipeRes.followups.errors, 1);
+      assert.strictEqual(pipeRes.followups.stoppedReason, 'daily_cap');
+      assert.strictEqual(
+        sleepCalls.length,
+        0,
+        'Stopping at daily_cap after row 2 must break before paceOutreachSend_'
+      );
+      assert.strictEqual(
+        draftSends.length,
+        0,
+        'runDailyOutreachPipeline must not send initial outreach when follow-up hit dailyCap'
+      );
+      assert.strictEqual(pipeRes.sent, 0);
+      assert.strictEqual(pipeRes.stoppedReason, 'daily_cap');
+    }
+
+    // 11c: Pre-send GmailApp.sendEmail failure does NOT increment sent counts, suppress recipient, or pace, and still writes error backoff
+    {
+      const thrFail1 = createMockThread('thr_presend_fail_1', [
+        createMockMessage('ops@playmaker.best', 'Initial fail 1'),
+      ]);
+      const thrFail2 = createMockThread('thr_presend_fail_2', [
+        createMockMessage('ops@playmaker.best', 'Initial fail 2'),
+      ]);
+
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'PreSend Fail Row 2',
+          'Editorial',
+          'flaky@partner.example',
+          'Web',
+          'https://flaky.example',
+          'Flaky 1',
+          'Body 1',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_presend_fail_1',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'PreSend Fail Row 3',
+          'Editorial',
+          'flaky@partner.example',
+          'Web',
+          'https://flaky.example',
+          'Flaky 2',
+          'Body 2',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note 2',
+          'thr_presend_fail_2',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      let sendAttempts = 0;
+      const { sandbox, sentEmails, sleepCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '5' },
+        threadsById: {
+          thr_presend_fail_1: thrFail1,
+          thr_presend_fail_2: thrFail2,
+        },
+        dateNow: () => nowMs,
+        sendEmailError: () => {
+          sendAttempts++;
+          return new Error('Gmail temporary backend error');
+        },
+      });
+
+      const res = sandbox.sendDueFollowUps({ startTimeMs: nowMs, maxSends: 5 });
+      assert.strictEqual(sendAttempts, 2, 'Pre-send failure must not suppress the recipient');
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(res.sentEn, 0);
+      assert.strictEqual(res.sentEs, 0);
+      assert.strictEqual(res.errors, 2);
+      assert.strictEqual(res.stoppedReason, 'completed');
+      assert.strictEqual(
+        sleepCalls.length,
+        0,
+        'Pre-send failure must not invoke paceOutreachSend_'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][12],
+        '2026-12-25',
+        'Pre-send failure must still write FOLLOWUP_ERROR_BACKOFF_DAYS backoff date'
+      );
+      assert.ok(
+        String(enSheet._rows[1][9]).includes('Follow-up send error (backoff until 2026-12-25)'),
+        'Pre-send failure must still record error backoff note'
+      );
+    }
+
+    console.log(
+      '  ✓ Post-send sheet writeback failures record counts/suppression, enforce daily_cap across runDailyOutreachPipeline, pace sends, and preserve pre-send error backoff'
     );
   }
 
