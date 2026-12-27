@@ -946,6 +946,9 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(playerOrName, res) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
+        return false;
+      }
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
         const reason = String(res.reason || '').trim();

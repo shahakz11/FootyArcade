@@ -70,6 +70,30 @@ FootyUI.bootGamePermalink(
         );
       }
     }
+    function isSoloInitialPuzzle() {
+      return (
+        Boolean(initialGameData) &&
+        puzzleId === initialPuzzleId &&
+        !(typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive())
+      );
+    }
+
+    function mirrorClubOverrideToInitial(clubName) {
+      const cleaned = clubName != null ? String(clubName).trim() : '';
+      if (!cleaned || !isSoloInitialPuzzle()) return;
+      if (!Array.isArray(initialGameData.accepted_clubs)) {
+        initialGameData.accepted_clubs = [];
+      }
+      const alreadyMirrored = initialGameData.accepted_clubs.some((c) =>
+        FootyUI.isClubMatch
+          ? FootyUI.isClubMatch(c, cleaned)
+          : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(cleaned)
+      );
+      if (!alreadyMirrored) {
+        initialGameData.accepted_clubs.push(cleaned);
+      }
+    }
+
     syncActiveGameData(activeGameData);
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
@@ -241,7 +265,15 @@ FootyUI.bootGamePermalink(
         restoreInProgressState();
       }
       if (typeof FootyUI.syncPuzzleOverrides === 'function') {
-        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+        const bootPuzzleId = puzzleId;
+        FootyUI.syncPuzzleOverrides(GAME_ID, bootPuzzleId, (overrides) => {
+          if (
+            puzzleId !== bootPuzzleId ||
+            (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) ||
+            gameOver
+          ) {
+            return;
+          }
           if (!Array.isArray(overrides)) return;
           overrides.forEach((ov) => {
             const clubName = String(
@@ -254,6 +286,7 @@ FootyUI.bootGamePermalink(
                 : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(clubName)
             );
             if (!alreadyAccepted) acceptedClubOverrides.push(clubName);
+            mirrorClubOverrideToInitial(clubName);
             const inPool = activeClubs.some((c) =>
               FootyUI.isClubMatch
                 ? FootyUI.isClubMatch(c, clubName)
@@ -787,6 +820,9 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(guessedName, cardsAtGuess, res) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
+        return false;
+      }
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
         const alreadyAccepted = acceptedClubOverrides.some((c) =>
@@ -795,6 +831,7 @@ FootyUI.bootGamePermalink(
             : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(guessedName)
         );
         if (!alreadyAccepted) acceptedClubOverrides.push(guessedName);
+        mirrorClubOverrideToInitial(guessedName);
         livesCtrl.add(1, 'var');
         if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
           wrongGuesses.delete(guessedName);

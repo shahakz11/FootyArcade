@@ -26362,6 +26362,7 @@
    * @param {object} opts
    */
   function startVarReview(opts) {
+    if (isPassAndPlayActive()) return;
     const lc = resolveLivesCtrl(opts);
     if (isMatchOver(opts, lc)) {
       refreshAllWrongGuessVarButtons();
@@ -26369,6 +26370,7 @@
     }
 
     const meta = getActiveGameMetadata();
+    const startMetaPuzzleId = meta.puzzleId;
     const gameId = opts.gameId || meta.gameId;
     const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
     const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
@@ -26660,6 +26662,19 @@
           trackEvent('var_decision', { ...baseTrack, isCorrect: clientAccepted, extraDetails });
         }
       };
+      if (clientAccepted) {
+        const currentMeta = getActiveGameMetadata();
+        const currentPuzzleId = currentMeta?.puzzleId;
+        const isStalePuzzle =
+          currentPuzzleId !== startMetaPuzzleId ||
+          (Boolean(currentPuzzleId) &&
+            puzzleId != null &&
+            String(currentPuzzleId) !== String(puzzleId));
+        if (isPassAndPlayActive() || isStalePuzzle) {
+          clientAccepted = false;
+          rejectedByClient = true;
+        }
+      }
       if (clientAccepted && typeof opts.onVarAccepted === 'function') {
         withEventHold(() => {
           const callbackOutcome = opts.onVarAccepted(result);
