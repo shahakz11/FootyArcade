@@ -403,7 +403,11 @@ def build_quiz_jsonld_node(
         "educationalAlignment": {
             "@type": "AlignmentObject",
             "alignmentType": "educationalSubject",
-            "targetName": f"{league_name} Football Trivia",
+            "targetName": (
+                f"Trivia de Fútbol de {league_name}"
+                if is_es
+                else f"{league_name} Football Trivia"
+            ),
         },
         "numberOfQuestions": len(parts),
         "isAccessibleForFree": True,

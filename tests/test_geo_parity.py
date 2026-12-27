@@ -1545,7 +1545,6 @@ class TestGeoParity(unittest.TestCase):
         import xml.etree.ElementTree as ET
 
         org_id = f"{SITE_URL}/#organization"
-        website_id = f"{SITE_URL}/#website"
         date_re = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
         # 1. Verify FOOTER_HUB_LINKS includes localized fact-check guide in EN and ES
@@ -1657,9 +1656,22 @@ class TestGeoParity(unittest.TestCase):
                         if "dateModified" in node:
                             date_modified_vals.append(node["dateModified"])
 
-            # Canonical #organization & #website nodes defined and 0 unresolved @id refs
+            # Canonical #organization & locale-scoped #website nodes defined and 0 unresolved @id refs
+            expected_website_id = (
+                jsonld_graph.get_website_id("es")
+                if rel.startswith("es/")
+                else (
+                    jsonld_graph.get_website_id("pt")
+                    if rel.startswith("pt/")
+                    else jsonld_graph.get_website_id("en")
+                )
+            )
             self.assertIn(org_id, defined_ids, f"{rel} missing canonical {org_id} node")
-            self.assertIn(website_id, defined_ids, f"{rel} missing canonical {website_id} node")
+            self.assertIn(
+                expected_website_id,
+                defined_ids,
+                f"{rel} missing canonical {expected_website_id} node",
+            )
             dangling = referenced_ids - defined_ids
             self.assertEqual(dangling, set(), f"{rel} has unresolved @id references: {dangling}")
 
@@ -2341,6 +2353,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         )
         self.assertEqual(list(es_node.keys()), expected_keys)
         self.assertEqual(es_node["inLanguage"], "es")
+        self.assertEqual(es_node["isPartOf"], {"@id": jsonld_graph.get_website_id("es")})
         self.assertEqual(es_node["datePublished"], "2026-12-19")
         self.assertEqual(es_node["dateModified"], "2026-12-19")
 
@@ -2437,6 +2450,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         )
         self.assertEqual(list(es_node.keys()), expected_keys)
         self.assertEqual(es_node["inLanguage"], "es")
+        self.assertEqual(es_node["isPartOf"], {"@id": jsonld_graph.get_website_id("es")})
         self.assertEqual(es_node["datePublished"], "2026-07-15")
         self.assertEqual(es_node["image"], custom_img)
 
@@ -2946,13 +2960,70 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             self.assertIn("18 insignias", lower, f"{rel} missing 18 insignias copy")
             self.assertIn("vitrina de trofeos", lower, f"{rel} missing Vitrina de Trofeos copy")
 
-        # GEO-ANALYSIS.md live 516-URL canonical inventory parity
+        # GEO-ANALYSIS.md live 612-URL canonical inventory parity
         geo_analysis = open(os.path.join(ROOT_DIR, "GEO-ANALYSIS.md"), encoding="utf-8").read()
-        self.assertIn("516", geo_analysis)
-        self.assertIn("336", geo_analysis)
+        self.assertIn("612", geo_analysis)
+        self.assertIn("432", geo_analysis)
         self.assertIn("180", geo_analysis)
+        self.assertNotIn("516 canonical URLs", geo_analysis)
+        self.assertNotIn("516-URL", geo_analysis)
         self.assertNotIn("222 canonical URLs", geo_analysis)
         self.assertNotIn("222-URL", geo_analysis)
+
+    def test_geo_manifests_ballon_dor_europa_league_footer_dedupe_and_website_ids(self):
+        """Verify Ballon d'Or/Turn-by-Turn/World Cup notes in llms.txt, 8 leagues & 18 guides in llms-full.txt, unique footer hrefs, and distinct EN/ES/PT #website @ids."""
+        llms_txt = open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8").read()
+        self.assertIn(f"{SITE_URL}/awards/ballon-dor/", llms_txt)
+        self.assertIn(f"{SITE_URL}/es/premios/balon-de-oro/", llms_txt)
+        self.assertIn("Turn-by-Turn", llms_txt)
+        self.assertIn("World Cup Packs", llms_txt)
+        self.assertLess(len(llms_txt.encode("utf-8")), 10240)
+
+        llms_full = open(os.path.join(ROOT_DIR, "llms-full.txt"), encoding="utf-8").read()
+        self.assertIn("## League & Competition Hubs (8 Bilingual Pairs)", llms_full)
+        self.assertIn("Directory of all 8 Transfermarkt-grounded", llms_full)
+        self.assertIn("Directory of all 18 bilingual editorial", llms_full)
+        league_section = llms_full.split("## League & Competition Hubs (8 Bilingual Pairs)", 1)[
+            1
+        ].split("## Editorial Guides", 1)[0]
+        self.assertIn(f"{SITE_URL}/leagues/europa-league/", league_section)
+        self.assertIn(f"{SITE_URL}/es/ligas/europa-league/", league_section)
+
+        # Zero duplicate hrefs in FOOTER_HUB_LINKS
+        for lang_key in ("en", "es"):
+            hrefs = [href for href, _ in build_geo_surfaces.FOOTER_HUB_LINKS[lang_key]]
+            self.assertEqual(
+                len(hrefs),
+                len(set(hrefs)),
+                f"Duplicate hrefs found in FOOTER_HUB_LINKS['{lang_key}']",
+            )
+
+        # Distinct locale-scoped #website @id across EN, ES, PT
+        self.assertEqual(jsonld_graph.get_website_id("en"), f"{SITE_URL}/#website")
+        self.assertEqual(jsonld_graph.get_website_id("es"), f"{SITE_URL}/es/#website")
+        self.assertEqual(jsonld_graph.get_website_id("pt"), f"{SITE_URL}/pt/#website")
+
+        en_home_blocks = _extract_jsonld(
+            open(os.path.join(ROOT_DIR, "index.html"), encoding="utf-8").read()
+        )
+        es_home_blocks = _extract_jsonld(
+            open(os.path.join(ROOT_DIR, "es", "index.html"), encoding="utf-8").read()
+        )
+        en_ws = next(
+            n
+            for b in en_home_blocks
+            for n in json.loads(b).get("@graph", [])
+            if isinstance(n, dict) and n.get("@type") == "WebSite"
+        )
+        es_ws = next(
+            n
+            for b in es_home_blocks
+            for n in json.loads(b).get("@graph", [])
+            if isinstance(n, dict) and n.get("@type") == "WebSite"
+        )
+        self.assertEqual(en_ws.get("@id"), f"{SITE_URL}/#website")
+        self.assertEqual(es_ws.get("@id"), f"{SITE_URL}/es/#website")
+        self.assertNotEqual(en_ws.get("@id"), es_ws.get("@id"))
 
 
 if __name__ == "__main__":
