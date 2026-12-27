@@ -44,6 +44,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("fetch_daily.py", "--max-back-days", "7"),
         ),
         Check(
+            name="Verify league pages have zero compiler drift",
+            runtime="python",
+            args=("scripts/check_league_drift.py",),
+        ),
+        Check(
             name="Verify analytics event tracking",
             runtime="python",
             args=(

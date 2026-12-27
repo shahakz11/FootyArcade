@@ -1234,7 +1234,8 @@ async function runTests() {
     };
     const snapshot = { completed: 4, total: liveCount, games: [] };
 
-    // 17a. Native web share success
+    // 17a. Native web share success (mobile/touch device)
+    env.sandbox.navigator.maxTouchPoints = 5;
     env.sandbox.navigator.share = async () => {};
     await env.sandbox.FootyLobby.shareDailyScorecard({
       snapshot,

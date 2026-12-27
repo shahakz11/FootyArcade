@@ -88,6 +88,8 @@ FootyUI.bootGamePermalink(
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
             onEndGame: () => endGame(false),
+            onPendingLossStart: () => persistence.savePendingLoss(),
+            onPendingLossClear: () => persistence.clearPendingLoss(),
           })
         : null;
 
@@ -101,6 +103,8 @@ FootyUI.bootGamePermalink(
       isBackInTime: () => isBackInTime,
       maxBackDays: () => maxBackDays,
       isGameOver: () => gameOver,
+      varLifecycle: () => varLifecycle,
+      onPendingLoss: () => endGame(false),
       buildState: () => {
         const serializableSolved = {};
         for (const key in solvedAnswers) {

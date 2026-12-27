@@ -285,15 +285,10 @@ export function initGameSuggestions(opts = {}) {
     });
   });
 
-  if (typeof stopSuggestionsRollover === 'function') {
-    try {
-      stopSuggestionsRollover();
-    } catch (_) {}
-    stopSuggestionsRollover = null;
-  }
-  stopSuggestionsRollover = FootyDailyProgress.startUtcCountdown(null, 60000, () => {
-    initGameSuggestions({ containerId, currentGame });
-  });
+  stopSuggestionsRollover?.();
+  stopSuggestionsRollover = FootyDailyProgress.startUtcCountdown(null, 60000, () =>
+    initGameSuggestions({ containerId, currentGame })
+  );
 }
 
 export const autoInitSuggestions = () => initGameSuggestions();

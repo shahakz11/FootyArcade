@@ -5874,6 +5874,199 @@ async function run() {
     );
   });
 
+  await test('Client: shareGlobalLeaderboardRankText & inviteFriendsToLeaderboard gate Web Share on mobile/touch, strip trailing URL, emit utm_source=web_share, and fall back to clipboard on desktop', async () => {
+    const snapshot = {
+      status: 'success',
+      period: 'daily',
+      date: '2026-12-26',
+      maxGames: 12,
+      totalPlayers: 50,
+      entries: [
+        { rank: 1, nickname: 'ElMaestro', gamesCompleted: 12, totalPoints: 1180, isMe: false },
+      ],
+      me: { rank: 4, nickname: 'Striker99', gamesCompleted: 10, totalPoints: 940 },
+    };
+
+    for (const lang of ['en', 'es']) {
+      const { ctx, localStorage } = createMiniDom(lang);
+      ctx.location.hostname = 'playmaker.best';
+      localStorage.setItem('playmaker_cookie_consent', 'granted');
+      localStorage.setItem(
+        'fa_cookie_consent_v1',
+        JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+      );
+      const events = [];
+      ctx.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') events.push({ name: eventName, params });
+      };
+      const clipboardWrites = [];
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      // 1. Desktop (maxTouchPoints=0, desktop UA) with navigator.share present -> falls back to clipboard
+      let desktopShareCalled = false;
+      const desktopNav = {
+        maxTouchPoints: 0,
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        share: async () => {
+          desktopShareCalled = true;
+        },
+        clipboard: {
+          writeText: async (t) => {
+            clipboardWrites.push(t);
+          },
+        },
+      };
+
+      const deskRank = await ui.shareGlobalLeaderboardRankText({
+        snapshot,
+        period: 'daily',
+        lang,
+        shareSurface: 'lobby_leaderboard',
+        navigatorObj: desktopNav,
+      });
+      assert.strictEqual(
+        desktopShareCalled,
+        false,
+        `${lang}: desktop rank share must not call navigator.share`
+      );
+      assert.strictEqual(deskRank.method, 'clipboard');
+      assert.ok(
+        deskRank.url.includes('utm_source=copy'),
+        `${lang}: desktop rank share must use utm_source=copy`
+      );
+      assert.ok(
+        deskRank.text.includes(deskRank.url),
+        `${lang}: clipboard text must embed share URL`
+      );
+
+      const deskInvite = await ui.inviteFriendsToLeaderboard({
+        period: 'weekly',
+        lang,
+        shareSurface: 'leaderboard_modal',
+        navigatorObj: desktopNav,
+      });
+      assert.strictEqual(
+        desktopShareCalled,
+        false,
+        `${lang}: desktop invite must not call navigator.share`
+      );
+      assert.strictEqual(deskInvite.method, 'clipboard');
+      assert.ok(
+        deskInvite.url.includes('utm_source=invite'),
+        `${lang}: desktop invite must use utm_source=invite`
+      );
+
+      // 2. Mobile/touch device -> invokes navigator.share with URL-stripped text and utm_source=web_share
+      const sharedPayloads = [];
+      const mobileNav = {
+        maxTouchPoints: 5,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+        share: async (payload) => {
+          sharedPayloads.push(payload);
+        },
+        clipboard: {
+          writeText: async (t) => {
+            clipboardWrites.push(t);
+          },
+        },
+      };
+
+      const mobRank = await ui.shareGlobalLeaderboardRankText({
+        snapshot,
+        period: 'daily',
+        lang,
+        shareSurface: 'lobby_leaderboard',
+        navigatorObj: mobileNav,
+      });
+      assert.strictEqual(mobRank.method, 'web_share');
+      assert.strictEqual(sharedPayloads.length, 1);
+      assert.ok(
+        sharedPayloads[0].url.includes('utm_source=web_share'),
+        `${lang}: mobile rank Web Share must emit utm_source=web_share, got ${sharedPayloads[0].url}`
+      );
+      assert.ok(
+        !sharedPayloads[0].text.includes(sharedPayloads[0].url),
+        `${lang}: mobile rank Web Share text must strip trailing URL to avoid duplication`
+      );
+      assert.ok(
+        !sharedPayloads[0].text.includes('🔗'),
+        `${lang}: mobile rank Web Share text must not leave dangling link icon`
+      );
+
+      const mobInvite = await ui.inviteFriendsToLeaderboard({
+        period: 'weekly',
+        lang,
+        shareSurface: 'leaderboard_modal',
+        navigatorObj: mobileNav,
+      });
+      assert.strictEqual(mobInvite.method, 'web_share');
+      assert.strictEqual(sharedPayloads.length, 2);
+      assert.ok(
+        sharedPayloads[1].url.includes('utm_source=web_share') &&
+          sharedPayloads[1].url.includes('utm_campaign=global_leaderboard_invite'),
+        `${lang}: mobile invite Web Share must emit utm_source=web_share & global_leaderboard_invite, got ${sharedPayloads[1].url}`
+      );
+      assert.ok(
+        !sharedPayloads[1].text.includes(sharedPayloads[1].url),
+        `${lang}: mobile invite Web Share text must strip trailing URL`
+      );
+
+      // 3. AbortError cancellation -> returns cancelled without clipboard fallback
+      const beforeClipLen = clipboardWrites.length;
+      const cancelNav = {
+        maxTouchPoints: 5,
+        userAgent: 'iPhone',
+        share: async () => {
+          const e = new Error('Cancelled');
+          e.name = 'AbortError';
+          throw e;
+        },
+        clipboard: {
+          writeText: async (t) => {
+            clipboardWrites.push(t);
+          },
+        },
+      };
+      const cancelRes = await ui.shareGlobalLeaderboardRankText({
+        snapshot,
+        period: 'daily',
+        lang,
+        navigatorObj: cancelNav,
+      });
+      assert.strictEqual(cancelRes.method, 'cancelled');
+      assert.strictEqual(clipboardWrites.length, beforeClipLen);
+      assert.ok(
+        events.some(
+          (e) =>
+            e.name === 'daily_leaderboard_shared' && e.params.method === 'native_share_cancelled'
+        )
+      );
+
+      // 4. Non-abort error on mobile -> falls back to clipboard with utm_source=copy
+      const errNav = {
+        maxTouchPoints: 5,
+        userAgent: 'iPhone',
+        share: async () => {
+          throw new Error('Share failed');
+        },
+        clipboard: {
+          writeText: async (t) => {
+            clipboardWrites.push(t);
+          },
+        },
+      };
+      const fallbackRes = await ui.shareGlobalLeaderboardRankText({
+        snapshot,
+        period: 'daily',
+        lang,
+        navigatorObj: errNav,
+      });
+      assert.strictEqual(fallbackRes.method, 'clipboard');
+      assert.ok(fallbackRes.url.includes('utm_source=copy'));
+    }
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 

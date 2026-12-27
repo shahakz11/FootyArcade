@@ -1522,6 +1522,47 @@ class TestStageHostingDist(unittest.TestCase):
             milan_en.write_text(orig_milan, encoding="utf-8")
             alemania_es.write_text(orig_alemania, encoding="utf-8")
 
+    def test_verify_entity_hubs_enforces_europa_league_faqpage_parity_without_exemption(self):
+        """Europa League EN/ES hubs pass FAQPage parity with zero hardcoded exemptions and fail if a FAQ question drifts."""
+        from scripts.stage_hosting_dist import _verify_entity_hubs
+
+        stage_src = (REPO_ROOT / "scripts" / "stage_hosting_dist.py").read_text(encoding="utf-8")
+        self.assertNotIn(
+            'if faq_nodes and rel_path not in (\n                        "/leagues/europa-league/",',
+            stage_src,
+            "scripts/stage_hosting_dist.py must not exempt Europa League from FAQPage parity",
+        )
+
+        dist_dir = self._get_real_dist_dir()
+        self.assertEqual(_verify_entity_hubs(dist_dir), [])
+
+        for rel_path, file_path, sample_q in (
+            (
+                "/leagues/europa-league/",
+                dist_dir / "leagues" / "europa-league" / "index.html",
+                "How many UEFA Europa League Top Scorers seasons are verified in Playmaker?",
+            ),
+            (
+                "/es/ligas/europa-league/",
+                dist_dir / "es" / "ligas" / "europa-league" / "index.html",
+                "¿Cuántas temporadas de goleadores de la UEFA Europa League están verificadas?",
+            ),
+        ):
+            orig = file_path.read_text(encoding="utf-8")
+            try:
+                mutated = orig.replace(
+                    f">{sample_q}</summary>", f">{sample_q} (drifted)</summary>", 1
+                )
+                self.assertNotEqual(mutated, orig, f"Expected FAQ summary question in {rel_path}")
+                file_path.write_text(mutated, encoding="utf-8")
+                errors = _verify_entity_hubs(dist_dir)
+                self.assertTrue(
+                    any("FAQPage JSON-LD mismatch" in err and rel_path in err for err in errors),
+                    f"Expected FAQPage parity failure for {rel_path}, got: {errors}",
+                )
+            finally:
+                file_path.write_text(orig, encoding="utf-8")
+
     def test_verify_puzzle_archive_requires_today_puzzle_and_allows_prelaunch(self):
         """_verify_puzzle_archive_dir rejects missing today's live puzzle after rollover and allows today_puzzle_num == 0."""
         from datetime import date

@@ -1256,6 +1256,9 @@ export function FootyModal(cfg, facade) {
         : storageStats && typeof storageStats.streak === 'number'
           ? storageStats.streak
           : 0;
+    if (opts._alreadyTrackedGameEnd) {
+      hasTrackedGameEnd = true;
+    }
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
       const leagueSlug = activeLeague?.slug || '';
@@ -2824,7 +2827,10 @@ export function FootyModal(cfg, facade) {
           const copyBtn = qId(ocEl, 'fa-open-challenge-copy-link-btn');
           if (copyBtn) {
             copyBtn.onclick = () => {
-              const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, challenge);
+              const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, {
+                ...challenge,
+                utmSource: 'copy_link',
+              });
               Promise.resolve(challengeApi.copyTextToClipboard?.(shareUrl)).then((copied) => {
                 if (copied) {
                   trackEvent('open_challenge_shared', {

@@ -5,6 +5,7 @@ import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 import { getArcadeStreakState } from './streak-core.js';
+import { appendSocialUtm, copyTextWithFallback, executeWebShareOrCopy } from './share-transport.js';
 
 const _ui = () =>
   typeof window !== 'undefined' && window.FootyUI
@@ -79,7 +80,11 @@ function _trackScorecardShare(
 
 export function buildDailyScorecardUrl(lang, utmSource) {
   const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
-  return `${base}?utm_source=${encodeURIComponent(utmSource || 'clipboard')}&utm_medium=social_share&utm_campaign=daily_scorecard`;
+  return appendSocialUtm(base, {
+    utmSource: utmSource || 'clipboard',
+    utmMedium: 'social_share',
+    utmCampaign: 'daily_scorecard',
+  });
 }
 
 export function buildDailyScorecardText(opts) {
@@ -130,26 +135,11 @@ export function buildDailyScorecardText(opts) {
   return lines.join('\n');
 }
 
-export function copyScorecardText(text) {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true);
-  }
-  try {
-    if (typeof document !== 'undefined' && document.body && document.createElement) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      if (ta.style) ta.style.cssText = 'position:fixed;opacity:0';
-      document.body.appendChild(ta);
-      ta.select?.();
-      const ok = document.execCommand ? Boolean(document.execCommand('copy')) : true;
-      ta.remove ? ta.remove() : document.body.removeChild?.(ta);
-      return Promise.resolve(ok);
-    }
-  } catch (_) {}
-  return Promise.resolve(false);
+export function copyScorecardText(text, navObj) {
+  return copyTextWithFallback(text, navObj);
 }
 
-export function shareDailyScorecard(opts) {
+export async function shareDailyScorecard(opts) {
   const cfg = opts || {};
   const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
   const isEs = lang === 'es';
@@ -164,6 +154,14 @@ export function shareDailyScorecard(opts) {
     null,
     lang
   );
+  const failedMsg = _scTr(
+    'daily_scorecard_copy_failed',
+    isEs
+      ? 'No se pudo copiar ahora mismo. Inténtalo de nuevo.'
+      : 'Could not copy right now. Please try again.',
+    null,
+    lang
+  );
   const mkText = (utmSource, includeUrl) =>
     buildDailyScorecardText({
       snapshot,
@@ -174,37 +172,42 @@ export function shareDailyScorecard(opts) {
       includeUrl,
     });
 
-  const performClipboardFallback = () => {
-    const clipboardUrl = buildDailyScorecardUrl(lang, 'clipboard');
-    const text = mkText('clipboard', true);
-    return copyScorecardText(text).then((copied) => {
-      if (copied) {
-        (_ui()?.toast || toast)?.(copiedMsg, 'success');
-        trackShare('clipboard', 'clipboard', clipboardUrl);
-      }
-      return { method: 'clipboard', copied, text };
+  const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
+  const shareBody = mkText('web_share', false);
+  const clipboardUrl = buildDailyScorecardUrl(lang, 'clipboard');
+  const clipboardText = mkText('clipboard', true);
+
+  try {
+    const res = await executeWebShareOrCopy({
+      title: _scTitle(lang),
+      shareText: shareBody,
+      shareUrl,
+      clipboardText,
+      clipboardUrl,
+      forceClipboard: Boolean(cfg.forceClipboard),
+      navigatorObj: cfg.navigatorObj,
+      windowObj: cfg.windowObj,
     });
-  };
 
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-    const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
-    const shareBody = mkText('web_share', false);
-    return Promise.resolve()
-      .then(() => navigator.share({ title: _scTitle(lang), text: shareBody, url: shareUrl }))
-      .then(() => {
-        trackShare('web_share', 'web_share', shareUrl);
-        return { method: 'web_share', text: shareBody, url: shareUrl };
-      })
-      .catch((err) => {
-        if (err?.name === 'AbortError') {
-          trackShare('native_share_cancelled', 'web_share', shareUrl);
-          return { method: 'cancelled' };
-        }
-        return performClipboardFallback();
-      });
+    if (res.method === 'web_share') {
+      trackShare('web_share', 'web_share', res.url);
+      return { method: 'web_share', text: res.text, url: res.url };
+    }
+    if (res.method === 'cancelled') {
+      trackShare('native_share_cancelled', 'web_share', res.url);
+      return { method: 'cancelled' };
+    }
+    if (res.copied) {
+      (_ui()?.toast || toast)?.(copiedMsg, 'success');
+      trackShare('clipboard', 'clipboard', res.url);
+      return { method: 'clipboard', copied: true, text: res.text };
+    }
+    (_ui()?.toast || toast)?.(failedMsg, 'error');
+    return { method: 'clipboard', copied: false, text: res.text };
+  } catch (_) {
+    (_ui()?.toast || toast)?.(failedMsg, 'error');
+    return { method: 'clipboard', copied: false, text: clipboardText };
   }
-
-  return performClipboardFallback();
 }
 
 let _dailyScorecardImagePromise = null;
