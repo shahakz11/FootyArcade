@@ -50,10 +50,10 @@
     "games/footy-league-mode.min.js": "cacdb9d971dd3c0c",
     "games/footy-league-hub.min.js": "a2328287235bc110",
     "games/footy-engine-kit.min.js": "2d4e9bb7234bcc7a",
-    "games/footy-top10-engine.min.js": "1b7c7d18b175d5f1",
+    "games/footy-top10-engine.min.js": "82b110e5b74b7ab2",
     "games/footy-scorecard-image.min.js": "c88628840798b465",
     "games/footy-pass-and-play.min.js": "82bb5cfc6003ff56",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "03fd29a809d03752"
+  "runtimeFingerprint": "7bf99db5dc2c40c6"
 }
