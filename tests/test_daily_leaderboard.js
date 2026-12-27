@@ -3198,6 +3198,31 @@ async function run() {
     assert.strictEqual(snapLater.entries[0].nickname, 'LaterNick');
     assert.strictEqual(snapLater.entries[0].totalPoints, 170);
     assert.strictEqual(snapLater.me.nickname, 'LaterNick');
+
+    // 4. Same-millisecond tie: Joined At === Daily_Leaderboard_Entries Updated At preserves member nickname
+    const tieIso = new Date(nowMs + 2 * 3600 * 1000).toISOString();
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_nick_tie',
+      'StaleSameMs',
+      'top_transfers',
+      6,
+      10,
+      60,
+      tieIso,
+    ]);
+    mSheet.appendRow([code, 'p_nick_tie', 'RejoinedSameMs', tieIso, 'active']);
+    ctx.invalidatePrivateLeagueCache_(code, todayUtc);
+
+    const snapTie = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_nick_tie',
+    });
+    assert.strictEqual(snapTie.status, 'success');
+    assert.strictEqual(snapTie.me.nickname, 'RejoinedSameMs');
+    assert.strictEqual(snapTie.me.totalPoints, 60);
   });
 
   await test('GAS Private Leagues: create & join reuse post-write rows, mark touched cache, eliminate post-lock Sheets v4 reads, and match cold-cache rebuilds across all paths', () => {

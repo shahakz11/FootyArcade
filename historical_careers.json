@@ -3476,17 +3476,20 @@
     "wikidata_qid": "Q54084"
   },
   "Jorginho": {
-    "nationality": "Italy",
-    "position": "Midfield",
+    "nationality": "Brazil",
+    "position": "Defender",
     "clubs": [
-      "Verona",
-      "Sambonifacese",
-      "Napoli",
-      "Chelsea",
-      "Arsenal"
+      "America-RJ",
+      "Flamengo",
+      "Bayer Leverkusen",
+      "Bayern Munich",
+      "Kashima Antlers",
+      "São Paulo",
+      "Vasco Da Gama",
+      "Fluminense"
     ],
-    "player_id": 102017,
-    "wikidata_qid": "Q3810078"
+    "player_id": 17166,
+    "wikidata_qid": "Q163750"
   },
   "Kalidou Koulibaly": {
     "nationality": "Senegal",
@@ -7403,5 +7406,603 @@
     ],
     "player_id": "custom:player:stanley-matthews-england-attack",
     "wikidata_qid": "Q216140"
+  },
+  "Andreas Köpke": {
+    "nationality": "Germany",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Holstein Kiel",
+      "Hertha Berlin",
+      "Nuremberg",
+      "Eintracht Frankfurt",
+      "Marseille"
+    ],
+    "player_id": "custom:player:andreas-kopke-germany-goalkeeper",
+    "wikidata_qid": "Q154856"
+  },
+  "Bodo Illgner": {
+    "nationality": "Germany",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Köln",
+      "Real Madrid"
+    ],
+    "player_id": "custom:player:bodo-illgner-germany-goalkeeper",
+    "wikidata_qid": "Q833002"
+  },
+  "Frank Mill": {
+    "nationality": "Germany",
+    "position": "Attack",
+    "clubs": [
+      "Rot-Weiss Essen",
+      "Borussia Mönchengladbach",
+      "Borussia Dortmund",
+      "Fortuna Düsseldorf"
+    ],
+    "player_id": "custom:player:frank-mill-germany-attack",
+    "wikidata_qid": "Q550144"
+  },
+  "Guido Buchwald": {
+    "nationality": "Germany",
+    "position": "Defender",
+    "clubs": [
+      "Stuttgarter Kickers",
+      "Stuttgart",
+      "Urawa Red Diamonds",
+      "Karlsruher"
+    ],
+    "player_id": "custom:player:guido-buchwald-germany-defender",
+    "wikidata_qid": "Q77305"
+  },
+  "Günter Hermann": {
+    "nationality": "Germany",
+    "position": "Midfield",
+    "clubs": [
+      "Werder Bremen",
+      "Wattenscheid 09",
+      "Hannover 96"
+    ],
+    "player_id": "custom:player:gunter-hermann-germany-midfield",
+    "wikidata_qid": "Q694904"
+  },
+  "Hans Pflügler": {
+    "nationality": "Germany",
+    "position": "Defender",
+    "clubs": [
+      "Bayern Munich"
+    ],
+    "player_id": "custom:player:hans-pflugler-germany-defender",
+    "wikidata_qid": "Q551633"
+  },
+  "Olaf Thon": {
+    "nationality": "Germany",
+    "position": "Midfield",
+    "clubs": [
+      "Schalke",
+      "Bayern Munich"
+    ],
+    "player_id": "custom:player:olaf-thon-germany-midfield",
+    "wikidata_qid": "Q366493"
+  },
+  "Paul Steiner": {
+    "nationality": "Germany",
+    "position": "Defender",
+    "clubs": [
+      "Waldhof Mannheim",
+      "MSV Duisburg",
+      "Köln"
+    ],
+    "player_id": "custom:player:paul-steiner-germany-defender",
+    "wikidata_qid": "Q698937"
+  },
+  "Pierre Littbarski": {
+    "nationality": "Germany",
+    "position": "Midfield",
+    "clubs": [
+      "Köln",
+      "Paris",
+      "JEF Utd. Chiba",
+      "Vegalta Sendai"
+    ],
+    "player_id": "custom:player:pierre-littbarski-germany-midfield",
+    "wikidata_qid": "Q47516"
+  },
+  "Raimond Aumann": {
+    "nationality": "Germany",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Bayern Munich",
+      "Besiktas"
+    ],
+    "player_id": "custom:player:raimond-aumann-germany-goalkeeper",
+    "wikidata_qid": "Q380629"
+  },
+  "Rudi Völler": {
+    "nationality": "Germany",
+    "position": "Attack",
+    "clubs": [
+      "K. Offenbach",
+      "1860 Munich",
+      "Werder Bremen",
+      "Roma",
+      "Marseille",
+      "Bayer Leverkusen"
+    ],
+    "player_id": "custom:player:rudi-voller-germany-attack",
+    "wikidata_qid": "Q44464"
+  },
+  "Thomas Berthold": {
+    "nationality": "Germany",
+    "position": "Defender",
+    "clubs": [
+      "Eintracht Frankfurt",
+      "Verona",
+      "Roma",
+      "Bayern Munich",
+      "Stuttgart",
+      "Adanaspor"
+    ],
+    "player_id": "custom:player:thomas-berthold-germany-defender",
+    "wikidata_qid": "Q57433"
+  },
+  "Thomas Häßler": {
+    "nationality": "Germany",
+    "position": "Midfield",
+    "clubs": [
+      "Köln",
+      "Juventus",
+      "Roma",
+      "Karlsruher",
+      "Borussia Dortmund",
+      "1860 Munich",
+      "Salzburg"
+    ],
+    "player_id": "custom:player:thomas-hassler-germany-midfield",
+    "wikidata_qid": "Q155911"
+  },
+  "Uwe Bein": {
+    "nationality": "Germany",
+    "position": "Midfield",
+    "clubs": [
+      "K. Offenbach",
+      "Köln",
+      "Hamburger",
+      "Eintracht Frankfurt",
+      "Urawa Red Diamonds"
+    ],
+    "player_id": "custom:player:uwe-bein-germany-midfield",
+    "wikidata_qid": "Q455161"
+  },
+  "Bebeto": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "EC Vitória",
+      "Flamengo",
+      "Vasco Da Gama",
+      "Dep. La Coruña",
+      "Sevilla",
+      "Cruzeiro",
+      "Botafogo",
+      "Toros Neza",
+      "Kashima Antlers",
+      "Al-Ittihad"
+    ],
+    "player_id": 26541,
+    "wikidata_qid": "Q204825"
+  },
+  "Branco": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "Internacional",
+      "Fluminense",
+      "Brescia",
+      "Porto",
+      "Genoa",
+      "Grêmio",
+      "Corinthians",
+      "Flamengo",
+      "Middlesbrough",
+      "New York Red Bulls",
+      "Mogi Mirim"
+    ],
+    "player_id": "custom:player:branco-brazil-defender",
+    "wikidata_qid": "Q351827"
+  },
+  "Cláudio Taffarel": {
+    "nationality": "Brazil",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Internacional",
+      "Parma",
+      "Reggiana",
+      "Atlético-MG",
+      "Galatasaray"
+    ],
+    "player_id": "custom:player:claudio-taffarel-brazil-goalkeeper",
+    "wikidata_qid": "Q295891"
+  },
+  "Gilmar Rinaldi": {
+    "nationality": "Brazil",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Internacional",
+      "São Paulo",
+      "Flamengo",
+      "Cerezo Osaka"
+    ],
+    "player_id": 102585,
+    "wikidata_qid": "Q2015814"
+  },
+  "Mauro Silva": {
+    "nationality": "Brazil",
+    "position": "Midfield",
+    "clubs": [
+      "Guarani",
+      "Bragantino",
+      "Dep. La Coruña"
+    ],
+    "player_id": 15476,
+    "wikidata_qid": "Q342457"
+  },
+  "Mazinho": {
+    "nationality": "Brazil",
+    "position": "Midfield",
+    "clubs": [
+      "Santa Cruz",
+      "Vasco Da Gama",
+      "Lecce",
+      "Fiorentina",
+      "Palmeiras",
+      "Valencia",
+      "Celta Vigo",
+      "Elche",
+      "EC Vitória"
+    ],
+    "player_id": 102588,
+    "wikidata_qid": "Q350761"
+  },
+  "Márcio Santos": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "Novorizontino",
+      "Internacional",
+      "Botafogo",
+      "Bordeaux",
+      "Fiorentina",
+      "Ajax",
+      "Atlético-MG",
+      "São Paulo",
+      "Santos",
+      "Gama",
+      "Shandong",
+      "Bolívar"
+    ],
+    "player_id": "custom:player:marcio-santos-brazil-defender",
+    "wikidata_qid": "Q1526974"
+  },
+  "Müller": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "São Paulo",
+      "Torino",
+      "Kashiwa Reysol",
+      "Palmeiras",
+      "Perugia",
+      "Santos",
+      "Cruzeiro",
+      "Corinthians",
+      "São Caetano",
+      "Portuguesa"
+    ],
+    "player_id": "custom:player:muller-brazil-attack",
+    "wikidata_qid": "Q381729"
+  },
+  "Paulo Sérgio": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "Corinthians",
+      "Novorizontino",
+      "Bayer Leverkusen",
+      "Roma",
+      "Bayern Munich",
+      "Al-Wahda",
+      "EC Bahia"
+    ],
+    "player_id": "custom:player:paulo-sergio-brazil-attack",
+    "wikidata_qid": "Q316229"
+  },
+  "Ricardo Rocha": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "Santa Cruz",
+      "Guarani",
+      "Sporting CP",
+      "São Paulo",
+      "Real Madrid",
+      "Santos",
+      "Vasco Da Gama",
+      "Fluminense",
+      "Newell's Old Boys",
+      "Flamengo"
+    ],
+    "player_id": "custom:player:ricardo-rocha-brazil-defender",
+    "wikidata_qid": "Q428431"
+  },
+  "Ronaldão": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "Rio Preto",
+      "São Paulo",
+      "Shimizu S-Pulse",
+      "Flamengo",
+      "Santos",
+      "Coritiba",
+      "Ponte Preta"
+    ],
+    "player_id": 102589,
+    "wikidata_qid": "Q929023"
+  },
+  "Viola": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "Corinthians",
+      "São José",
+      "Olimpia",
+      "Valencia",
+      "Palmeiras",
+      "Santos",
+      "Vasco Da Gama",
+      "Gaziantepspor",
+      "Guarani",
+      "EC Bahia"
+    ],
+    "player_id": "custom:player:viola-brazil-attack",
+    "wikidata_qid": "Q509812"
+  },
+  "Zetti": {
+    "nationality": "Brazil",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Palmeiras",
+      "Londrina",
+      "Guarani",
+      "São Paulo",
+      "Santos",
+      "Fluminense",
+      "Sport Recife"
+    ],
+    "player_id": "custom:player:zetti-brazil-goalkeeper",
+    "wikidata_qid": "Q196897"
+  },
+  "Zinho": {
+    "nationality": "Brazil",
+    "position": "Midfield",
+    "clubs": [
+      "Flamengo",
+      "Palmeiras",
+      "Grêmio",
+      "Cruzeiro",
+      "Nova Iguaçu",
+      "Miami FC"
+    ],
+    "player_id": 27766,
+    "wikidata_qid": "Q204555"
+  },
+  "Alain Boghossian": {
+    "nationality": "France",
+    "position": "Midfield",
+    "clubs": [
+      "Marseille",
+      "Istres",
+      "Napoli",
+      "Sampdoria",
+      "Parma",
+      "Espanyol"
+    ],
+    "player_id": "custom:player:alain-boghossian-france-midfield",
+    "wikidata_qid": "Q350738"
+  },
+  "Bernard Diomède": {
+    "nationality": "France",
+    "position": "Attack",
+    "clubs": [
+      "Auxerre",
+      "Liverpool",
+      "Ajaccio",
+      "Créteil",
+      "Clermont Foot"
+    ],
+    "player_id": "custom:player:bernard-diomede-france-attack",
+    "wikidata_qid": "Q372046"
+  },
+  "Christophe Dugarry": {
+    "nationality": "France",
+    "position": "Attack",
+    "clubs": [
+      "Bordeaux",
+      "AC Milan",
+      "Barcelona",
+      "Marseille",
+      "Birmingham",
+      "Qatar SC"
+    ],
+    "player_id": "custom:player:christophe-dugarry-france-attack",
+    "wikidata_qid": "Q176755"
+  },
+  "Emmanuel Petit": {
+    "nationality": "France",
+    "position": "Midfield",
+    "clubs": [
+      "AS Monaco",
+      "Arsenal",
+      "Barcelona",
+      "Chelsea"
+    ],
+    "player_id": "custom:player:emmanuel-petit-france-midfield",
+    "wikidata_qid": "Q269883"
+  },
+  "Stéphane Guivarc'h": {
+    "nationality": "France",
+    "position": "Attack",
+    "clubs": [
+      "Brest",
+      "Guingamp",
+      "Auxerre",
+      "Rennes",
+      "Newcastle United",
+      "Rangers"
+    ],
+    "player_id": "custom:player:stephane-guivarch-france-attack",
+    "wikidata_qid": "Q125669"
+  },
+  "Denílson": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "São Paulo",
+      "Real Betis",
+      "Flamengo",
+      "Bordeaux",
+      "Al-Nassr",
+      "Dallas",
+      "Palmeiras"
+    ],
+    "player_id": 7660,
+    "wikidata_qid": "Q311641"
+  },
+  "Edílson": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "Guarani",
+      "Palmeiras",
+      "Benfica",
+      "Kashiwa Reysol",
+      "Corinthians",
+      "Flamengo",
+      "Cruzeiro",
+      "EC Vitória",
+      "Al-Ain",
+      "São Caetano",
+      "Vasco Da Gama",
+      "Nagoya Grampus",
+      "EC Bahia"
+    ],
+    "player_id": 130295,
+    "wikidata_qid": "Q535429"
+  },
+  "Júnior": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "EC Vitória",
+      "Palmeiras",
+      "Parma",
+      "Siena",
+      "São Paulo",
+      "Atlético-MG",
+      "Goiás"
+    ],
+    "player_id": 5861,
+    "wikidata_qid": "Q1990849"
+  },
+  "Ricardinho": {
+    "nationality": "Brazil",
+    "position": "Midfield",
+    "clubs": [
+      "Paraná",
+      "Bordeaux",
+      "Corinthians",
+      "São Paulo",
+      "Middlesbrough",
+      "Santos",
+      "Besiktas",
+      "Al-Rayyan",
+      "Atlético-MG",
+      "EC Bahia"
+    ],
+    "player_id": 13833,
+    "wikidata_qid": "Q72886"
+  },
+  "Rogério Ceni": {
+    "nationality": "Brazil",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Sinop",
+      "São Paulo"
+    ],
+    "player_id": "custom:player:rogerio-ceni-brazil-goalkeeper",
+    "wikidata_qid": "Q1249859"
+  },
+  "Vampeta": {
+    "nationality": "Brazil",
+    "position": "Midfield",
+    "clubs": [
+      "EC Vitória",
+      "PSV Eindhoven",
+      "VVV-Venlo",
+      "Fluminense",
+      "Corinthians",
+      "Inter",
+      "Paris Saint-Germain",
+      "Flamengo",
+      "Brasiliense",
+      "Goiás"
+    ],
+    "player_id": "custom:player:vampeta-brazil-midfield",
+    "wikidata_qid": "Q1982869"
+  },
+  "Anderson Polga": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "Grêmio",
+      "Sporting CP",
+      "Corinthians"
+    ],
+    "player_id": "custom:player:anderson-polga-brazil-defender",
+    "wikidata_qid": "Q252711"
+  },
+  "Massimo Oddo": {
+    "nationality": "Italy",
+    "position": "Defender",
+    "clubs": [
+      "AC Milan",
+      "Fiorenzuola",
+      "Monza",
+      "Prato",
+      "Lecco",
+      "Napoli",
+      "Verona",
+      "Lazio",
+      "Bayern Munich",
+      "Lecce"
+    ],
+    "player_id": "custom:player:massimo-oddo-italy-defender",
+    "wikidata_qid": "Q125438"
+  },
+  "Simone Barone": {
+    "nationality": "Italy",
+    "position": "Midfield",
+    "clubs": [
+      "Parma",
+      "Padova",
+      "Alzano Virescit",
+      "Chievo",
+      "Palermo",
+      "Torino",
+      "Cagliari",
+      "Livorno"
+    ],
+    "player_id": 5866,
+    "wikidata_qid": "Q299105"
   }
 }

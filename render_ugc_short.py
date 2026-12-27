@@ -12,8 +12,6 @@ import sys
 import json
 import random
 import argparse
-import subprocess
-import tempfile
 import cv2
 import pandas as pd
 from PIL import Image, ImageDraw
@@ -31,7 +29,6 @@ from scripts.brand_tokens import (
     SAFE_RIGHT,
     TEXT_CRISP_RGBA,
 )
-from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
 from scripts.video_copy_i18n import (
     format_ugc_nationality_caption_lead,
@@ -45,9 +42,12 @@ from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
+    dispatch_short_uploads,
     draw_fitted_text,
     fit_text_to_box,
     open_rawvideo_ffmpeg_pipe,
+    resolve_short_puzzle_ids,
+    run_rawvideo_audio_render_pipeline,
 )
 
 WIDTH = 1080
@@ -66,8 +66,8 @@ def get_today_puzzle_day(game_id, target_date=None):
     """Resolves the puzzle content ID for target_date (default: Asia/Jerusalem operational date) via schedule_resolver."""
     if target_date is None:
         target_date = get_operational_date()
-    _, content_id = resolve_game_puzzle_ids(game_id, target_date=target_date)
-    return content_id if content_id is not None else 1
+    _, content_id = resolve_short_puzzle_ids(game_id, target_date=target_date)
+    return content_id
 
 
 def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None):
@@ -383,10 +383,6 @@ def render_ugc_video(
     if not cap.isOpened():
         raise OSError(f"❌ Could not open background video: {bg_video_path}")
 
-    out_dir = os.path.dirname(os.path.abspath(output_path))
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
-
     static_overlay = build_ugc_static_overlay(data, lang=norm_lang)
 
     bed_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
@@ -404,48 +400,30 @@ def render_ugc_video(
         ("tick_1", effective_duration * 0.75),
     ]
 
-    try:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            master_wav = os.path.join(temp_dir, "master_audio.wav")
-            build_audio_track(
-                sfx_events,
-                effective_duration,
-                master_wav,
-                music_bed_path=bed_audio,
-            )
-            cmd = build_rawvideo_pipe_cmd(
-                output_path,
-                width=WIDTH,
-                height=HEIGHT,
-                fps=fps,
-                audio_input=master_wav,
-                loop_audio=False,
-                faststart=True,
-                ffmpeg_exe=FFMPEG_EXE,
-            )
-            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-                for frame_idx in range(total_frames):
-                    if frame_idx % 45 == 0:
-                        print(
-                            f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)"
-                        )
+    def _render_ugc_frame(frame, _frame_idx: int) -> Image.Image:
+        bg_img = Image.fromarray(
+            cv2.cvtColor(center_crop_and_fill(frame, WIDTH, HEIGHT), cv2.COLOR_BGR2RGB)
+        )
+        bg_img.paste(static_overlay, (0, 0), static_overlay)
+        return bg_img
 
-                    ret, frame = cap.read()
-                    if not ret:
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        ret, frame = cap.read()
-
-                    if not ret:
-                        raise OSError("❌ Failed to read frame from background video")
-
-                    # Smart center-crop to 1080x1920
-                    cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
-                    frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
-                    bg_img = Image.fromarray(frame_rgb)
-                    bg_img.paste(static_overlay, (0, 0), static_overlay)
-                    pipe_stdin.write(bg_img.tobytes())
-    finally:
-        cap.release()
+    run_rawvideo_audio_render_pipeline(
+        output_path,
+        fps=fps,
+        total_frames=total_frames,
+        duration=effective_duration,
+        sfx_events=sfx_events,
+        render_frame=_render_ugc_frame,
+        cap=cap,
+        require_capture=True,
+        capture_error_message="❌ Failed to read frame from background video",
+        music_bed_path=bed_audio,
+        progress_interval=45,
+        ffmpeg_exe=FFMPEG_EXE,
+        audio_builder=build_audio_track,
+        pipe_cmd_builder=build_rawvideo_pipe_cmd,
+        pipe_opener=open_rawvideo_ffmpeg_pipe,
+    )
 
     print(
         f"🎉 Successfully generated UGC video: {output_path} (Music: {os.path.basename(audio_path) if audio_path else 'None'})"
@@ -599,8 +577,6 @@ def main():
     print("---------------------------------------------\n")
 
     if args.upload:
-        print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
-
         is_nat = data["mode"] == "passport_fc" or bool(data.get("is_country"))
         yt_title = format_ugc_youtube_title(
             data["entity_1"],
@@ -608,36 +584,13 @@ def main():
             is_nationality=is_nat,
             lang=args.lang,
         )
-
-        cmd_yt = [
-            sys.executable,
-            os.path.join(BASE_DIR, "scripts", "youtube_uploader.py"),
-            "--file",
+        dispatch_short_uploads(
             output_path,
-            "--title",
-            yt_title,
-            "--privacy",
-            "public",
-            "--lang",
-            args.lang,
-        ]
-        try:
-            subprocess.run(cmd_yt, check=True)
-        except Exception as e:
-            print(f"⚠️ YouTube upload error: {e}")
-
-        cmd_ig = [
-            sys.executable,
-            os.path.join(BASE_DIR, "scripts", "instagram_uploader.py"),
-            "--file",
-            output_path,
-            "--caption",
-            caption,
-        ]
-        try:
-            subprocess.run(cmd_ig, check=True)
-        except Exception as e:
-            print(f"⚠️ Instagram upload error: {e}")
+            youtube_title=yt_title,
+            caption=caption,
+            lang=args.lang,
+            base_dir=BASE_DIR,
+        )
 
 
 if __name__ == "__main__":

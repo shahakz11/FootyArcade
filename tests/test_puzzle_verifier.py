@@ -6929,6 +6929,57 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 f"Expected missing Ballon d'Or winner completeness error for {omitted_qid}, got: {errors}",
             )
 
+    def test_audit_master_entities_flags_missing_verified_world_cup_winners_on_full_catalog(self):
+        """audit_master_entities logs a Tier 1 ERROR when any verified 1990-2026 World Cup winner QID is missing on a full catalog."""
+        from scripts.verify_daily_puzzles import VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS
+
+        self.assertEqual(len(VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS), 231)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            with open(
+                os.path.join(PROJECT_ROOT, "data", "honours_registry.json"), encoding="utf-8"
+            ) as f:
+                live_hr = json.load(f)
+
+            # Drop one verified 1990 winner (Rudi Völler, Q44464) from world_cup_winner
+            omitted_qid = "Q44464"
+            for h_obj in live_hr.get("honours", []):
+                if h_obj.get("id") == "world_cup_winner":
+                    h_obj["entries"] = [
+                        e for e in h_obj.get("entries", []) if e.get("wikidata_qid") != omitted_qid
+                    ]
+                    h_obj["players"] = [p for p in h_obj.get("players", []) if p != "Rudi Völler"]
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump(live_hr, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            # Populate >= 1000 players so the full-catalog completeness gate triggers
+            verifier.all_players = [
+                {
+                    "player_id": 1000000 + i,
+                    "Name": f"Synthetic Player {i}",
+                    "Nationality": "England",
+                    "Position": "Midfield",
+                    "MarketValue": 1000000,
+                }
+                for i in range(1000)
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier._career_db_entities_cache = ({}, {}, {})
+            verifier.audit_master_entities()
+
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    f"missing 1 of {len(VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS)}" in msg
+                    and omitted_qid in msg
+                    for msg in errors
+                ),
+                f"Expected missing World Cup winner completeness error for {omitted_qid}, got: {errors}",
+            )
+
     def test_audit_master_entities_fails_when_stats_summary_player_has_empty_senior_clubs(self):
         """audit_master_entities fails Tier 1 when a verified senior player in player_career_stats_summary.json has empty senior clubs."""
         with tempfile.TemporaryDirectory() as tmpdir:
