@@ -446,43 +446,6 @@ input.fa-has-clear-btn {
   border-radius: 4px;
 }
 @media (max-width: 400px) {
-  table.fa-leaderboard-table {
-    table-layout: fixed;
-    width: 100%;
-  }
-  .fa-leaderboard-table thead th {
-    font-size: 0.625rem;
-    letter-spacing: 0.03em;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-  .fa-leaderboard-table th:first-child,
-  .fa-leaderboard-table td:first-child {
-    width: 28px;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-  .fa-leaderboard-table th:nth-child(2),
-  .fa-leaderboard-table td:nth-child(2) {
-    padding-left: 6px;
-    padding-right: 6px;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .fa-leaderboard-table th.text-right,
-  .fa-leaderboard-table td.text-right {
-    width: 60px;
-    padding-left: 4px;
-    padding-right: 4px;
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
-  }
-  .fa-leaderboard-table th:last-child,
-  .fa-leaderboard-table td:last-child {
-    width: 104px;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
   .fa-leaderboard-table .fa-outcome-badge {
     padding: 2px 5px;
     gap: 2.5px;
@@ -495,16 +458,6 @@ input.fa-has-clear-btn {
   .fa-leaderboard-table .redacted-box {
     width: 100%;
     max-width: 7rem;
-  }
-  .fa-leaderboard-table td:last-child > div {
-    gap: 6px;
-  }
-  .fa-leaderboard-table td:last-child button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
   }
 }
 @media (max-width: 640px), (pointer: coarse) {
