@@ -2827,6 +2827,40 @@ async function runTests() {
     assert.ok(privateEsCanvas._texts.includes('TÚ'));
     assert.ok(privateEsCanvas._texts.some((t) => t.includes('Código K7P9M2')));
     assert.ok(!privateEsCanvas._texts.includes('TOP SEMANAL GLOBAL'));
+
+    // 6. Tied players past index 4 (6+ entries tied at rank 1, isMe at index 5) must still pin meRow
+    const tiedEntries = [
+      { rank: 1, nickname: 'Alice', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Bruno', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Carla', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Diego', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Elena', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'ZizouZero', gamesCompleted: 0, totalPoints: 0, isMe: true },
+    ];
+    for (const tiedLang of ['en', 'es']) {
+      const tiedCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+        {
+          period: 'daily',
+          utcDate: '2026-12-26',
+          lang: tiedLang,
+          totalPlayers: 6,
+          maxGames: 12,
+          league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+          entries: tiedEntries,
+          me: tiedEntries[5],
+          theme: 'dark',
+        },
+        factory
+      );
+      assert.ok(
+        tiedCanvas._texts.includes('ZizouZero'),
+        `Expected tied rank-1 player at index 5 to be pinned in ${tiedLang} Rank PNG`
+      );
+      assert.ok(
+        tiedCanvas._texts.includes(tiedLang === 'es' ? 'TÚ' : 'YOU'),
+        `Expected ${tiedLang === 'es' ? 'TÚ' : 'YOU'} badge on pinned tied player row`
+      );
+    }
   }
 
   // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
