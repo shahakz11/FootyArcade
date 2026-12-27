@@ -1229,3 +1229,62 @@
     transition: none !important;
   }
 }
+
+/* ── Back-in-time pill links (End-game result modal) ─────── */
+.fa-bit-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-secondary);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s;
+}
+.fa-bit-link:hover {
+  border-color: rgba(var(--fa-accent-rgb), 0.4);
+  color: rgb(var(--fa-accent-rgb));
+  background: rgba(var(--fa-accent-rgb), 0.06);
+}
+.fa-bit-link--today {
+  border-color: rgba(var(--fa-accent-rgb), 0.5);
+  background: rgba(var(--fa-accent-rgb), 0.1);
+  color: var(--fa-text-strong);
+}
+.fa-bit-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.fa-bit-status--won {
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  color: var(--fa-positive-text, #065f46);
+}
+.fa-bit-status--partial {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--fa-partial-text, #92400e);
+}
+.fa-bit-status--loss {
+  background: rgba(255, 77, 77, 0.16);
+  color: var(--fa-error-text, #991b1b);
+}
+.fa-bit-status--in_progress {
+  background: rgba(249, 115, 22, 0.16);
+  color: var(--fa-in-progress-text, #9a3412);
+}
