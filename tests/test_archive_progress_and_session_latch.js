@@ -671,11 +671,11 @@ function run() {
     );
   }
 
-  // 5. NEXT_PRIORITY ranks in_progress ahead of unplayed (even isNew) and uses resume_next_game CTA copy
+  // 5. NEXT_PRIORITY ranks unplayed ahead of in_progress, and falls back to RESUME/REANUDAR when zero unplayed remain
   {
-    for (const [lang, pathname, expectedPrefix] of [
-      ['en', '/', 'RESUME:'],
-      ['es', '/es/', 'REANUDAR:'],
+    for (const [lang, pathname, expectedPlayPrefix, expectedResumePrefix] of [
+      ['en', '/', 'PLAY NEXT:', 'RESUME:'],
+      ['es', '/es/', 'SIGUIENTE:', 'REANUDAR:'],
     ]) {
       const stripEl = createDomElement('DIV', 'fa-daily-progress-strip');
       const gridEl = createDomElement('DIV', 'games-grid');
@@ -699,24 +699,52 @@ function run() {
       });
       const { FootyUI, FootyLobby } = env.sandbox;
 
-      // Mark an older non-new game (club_connect) as in_progress while newer games (isNew) remain unplayed
+      // Mark club_connect as in_progress while unplayed games remain -> unplayed must outrank in_progress
       const ccNum = FootyUI.getGamePuzzleNum('club_connect');
       new FootyUI.FootyStorage('club_connect').saveInProgress(ccNum, { step: 1 }, false);
 
-      const snap = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang });
+      const snapMixed = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang });
       assert.strictEqual(
-        snap.nextGame.id,
-        'club_connect',
-        `${lang}: in_progress club_connect must rank ahead of unplayed isNew games`
+        snapMixed.nextGame.status,
+        'unplayed',
+        `${lang}: unplayed game must rank ahead of in_progress club_connect`
       );
-      assert.strictEqual(snap.nextGame.status, 'in_progress');
+      assert.notStrictEqual(snapMixed.nextGame.id, 'club_connect');
+      assert.strictEqual(snapMixed.nextCandidates.length, 3);
+      assert.strictEqual(snapMixed.nextCandidates[0].id, snapMixed.nextGame.id);
+
+      FootyLobby.loadGames({ lang });
+      assert.ok(
+        stripEl.innerHTML.includes(expectedPlayPrefix) &&
+          !stripEl.innerHTML.includes('data-cta-mode="resume"'),
+        `${lang}: lobby CTA must display ${expectedPlayPrefix} while unplayed games remain, got ${stripEl.innerHTML}`
+      );
+
+      // Now complete all other daily games so only in_progress club_connect remains
+      const todayIso = new env.FakeDate().toISOString().slice(0, 10);
+      FootyUI.GAMES_REGISTRY.forEach((g) => {
+        if (g.id !== 'club_connect') {
+          const pNum = FootyUI.getGamePuzzleNum(g.id);
+          new FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win', {
+            puzzleDate: todayIso,
+          });
+        }
+      });
+
+      const snapResume = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang });
+      assert.strictEqual(
+        snapResume.nextGame.id,
+        'club_connect',
+        `${lang}: in_progress club_connect must become nextGame when zero unplayed remain`
+      );
+      assert.strictEqual(snapResume.nextGame.status, 'in_progress');
 
       // Lobby strip CTA uses localized resume_next_game copy + data-cta-mode="resume"
       FootyLobby.loadGames({ lang });
       assert.ok(
-        stripEl.innerHTML.includes(expectedPrefix) &&
+        stripEl.innerHTML.includes(expectedResumePrefix) &&
           stripEl.innerHTML.includes('data-cta-mode="resume"'),
-        `${lang}: lobby CTA must display ${expectedPrefix} with data-cta-mode="resume", got ${stripEl.innerHTML}`
+        `${lang}: lobby CTA must display ${expectedResumePrefix} with data-cta-mode="resume", got ${stripEl.innerHTML}`
       );
 
       // End-game modal CTA uses localized resume_next_game copy + data-cta-mode="resume"
@@ -734,13 +762,13 @@ function run() {
       const ctaWrap = modalCard.querySelector('#fa-modal-next-game-wrap');
       assert.ok(
         ctaWrap &&
-          ctaWrap.innerHTML.includes(expectedPrefix) &&
+          ctaWrap.innerHTML.includes(expectedResumePrefix) &&
           ctaWrap.innerHTML.includes('data-cta-mode="resume"'),
-        `${lang}: modal CTA must display ${expectedPrefix} with data-cta-mode="resume"`
+        `${lang}: modal CTA must display ${expectedResumePrefix} with data-cta-mode="resume"`
       );
     }
     console.log(
-      '  ✓ 5. NEXT_PRIORITY prioritizes in_progress ahead of unplayed/isNew with EN & ES RESUME/REANUDAR CTA copy'
+      '  ✓ 5. NEXT_PRIORITY prioritizes unplayed ahead of in_progress and falls back to EN & ES RESUME/REANUDAR when zero unplayed remain'
     );
   }
 

@@ -1873,18 +1873,18 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 guard.assert_no_errors(f"lobby label-in-name {lang} {theme}")
 
     def test_lobby_and_modal_resume_cta_priority_en_and_es(self):
-        """Seeding an in_progress game alongside unplayed games renders RESUME:/REANUDAR: with data-cta-mode=resume in lobby and result modal."""
+        """Unplayed games outrank in_progress in lobby/modal with 2 modal quick-pick chips; RESUME:/REANUDAR: activates when zero unplayed remain."""
         cases = (
-            ("en", "/index.html", "/games/played_with.html", "RESUME:"),
-            ("es", "/es/index.html", "/es/games/played_with.html", "REANUDAR:"),
+            ("en", "/index.html", "/games/played_with.html", "PLAY NEXT:", "RESUME:"),
+            ("es", "/es/index.html", "/es/games/played_with.html", "SIGUIENTE:", "REANUDAR:"),
         )
-        for lang, lobby_route, game_route, expected_prefix in cases:
+        for lang, lobby_route, game_route, expected_play_prefix, expected_resume_prefix in cases:
             with self.subTest(lang=lang):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
-                # Seed top_scorers as in_progress while top_transfers (earlier in registry) remains unplayed
+                # Phase 1: Seed top_scorers as in_progress while other games remain unplayed
                 page.evaluate(
                     """() => {
                         const pNum = window.FootyUI.getGamePuzzleNum('top_scorers');
@@ -1899,23 +1899,23 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertTrue(
                     hub_cta.is_visible(), f"{lobby_route}: #fa-hub-next-game-cta must be visible"
                 )
-                self.assertEqual(
+                self.assertNotEqual(
                     hub_cta.get_attribute("data-game-id"),
                     "top_scorers",
-                    f"{lobby_route}: in_progress game must outrank unplayed games in hub CTA",
+                    f"{lobby_route}: unplayed games must outrank in_progress top_scorers in hub CTA",
                 )
-                self.assertEqual(
+                self.assertNotEqual(
                     hub_cta.get_attribute("data-cta-mode"),
                     "resume",
-                    f"{lobby_route}: #fa-hub-next-game-cta must set data-cta-mode='resume'",
+                    f"{lobby_route}: #fa-hub-next-game-cta must not use resume mode while unplayed remain",
                 )
                 hub_title = hub_cta.locator(".fa-daily-strip-cta-title").inner_text().strip()
                 self.assertTrue(
-                    hub_title.upper().startswith(expected_prefix),
-                    f"{lobby_route}: expected hub CTA title starting with {expected_prefix!r}, got {hub_title!r}",
+                    hub_title.upper().startswith(expected_play_prefix),
+                    f"{lobby_route}: expected hub CTA title starting with {expected_play_prefix!r}, got {hub_title!r}",
                 )
 
-                # Navigate to another game, finish it, and verify #fa-modal-next-game-cta also prioritizes resume
+                # Navigate to another game, finish it, and verify modal primary CTA + 2 quick-pick chips
                 page.goto(f"{self.base_url}{game_route}", wait_until="domcontentloaded")
                 page.wait_for_selector("#clue-cards-section > div", timeout=5000)
                 page.locator("#give-up-btn").click()
@@ -1925,10 +1925,100 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 modal_cta = page.locator("#fa-modal-next-game-cta")
                 modal_cta.wait_for(state="visible", timeout=5000)
+                self.assertNotEqual(
+                    modal_cta.get_attribute("data-game-id"),
+                    "top_scorers",
+                    f"{game_route}: unplayed games must outrank in_progress top_scorers in modal CTA",
+                )
+                self.assertEqual(modal_cta.get_attribute("data-cta-slot"), "primary")
+                self.assertEqual(modal_cta.get_attribute("data-pick-rank"), "1")
+                modal_title = modal_cta.locator(".fa-modal-next-cta-title").inner_text().strip()
+                self.assertTrue(
+                    modal_title.upper().startswith(expected_play_prefix),
+                    f"{game_route}: expected modal CTA title starting with {expected_play_prefix!r}, got {modal_title!r}",
+                )
+
+                quick_picks = page.locator("#fa-modal-quick-picks a.fa-modal-quick-pick")
+                self.assertEqual(
+                    quick_picks.count(),
+                    2,
+                    f"{game_route}: expected 2 quick-pick chips beneath primary CTA",
+                )
+                chip2 = page.locator("#fa-modal-quick-pick-2")
+                chip3 = page.locator("#fa-modal-quick-pick-3")
+                self.assertEqual(chip2.get_attribute("data-cta-slot"), "quick_pick")
+                self.assertEqual(chip2.get_attribute("data-pick-rank"), "2")
+                self.assertEqual(chip3.get_attribute("data-cta-slot"), "quick_pick")
+                self.assertEqual(chip3.get_attribute("data-pick-rank"), "3")
+                target_chip2_href = chip2.get_attribute("href") or ""
+                target_chip2_id = chip2.get_attribute("data-game-id") or ""
+                self.assertTrue(target_chip2_href.endswith(".html"))
+
+                # Verify touch target ergonomics (>= 44px after modal entrance animation) and click navigation on quick-pick #2
+                page.wait_for_function(
+                    "() => (document.getElementById('fa-modal-quick-pick-2')?.getBoundingClientRect().height || 0) >= 44",
+                    timeout=3000,
+                )
+                chip2_box = chip2.bounding_box()
+                self.assertIsNotNone(chip2_box)
+                self.assertGreaterEqual(
+                    chip2_box["height"],
+                    44,
+                    f"{game_route}: quick-pick chip must meet >= 44px touch target height",
+                )
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                    chip2.click()
+                self.assertIn(
+                    target_chip2_href.split("?")[0],
+                    page.url,
+                    f"{game_route}: clicking quick-pick #2 ({target_chip2_id}) must navigate to {target_chip2_href!r}",
+                )
+
+                # Phase 2: Complete all other games so zero unplayed remain and only top_scorers is in_progress
+                page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+                page.evaluate(
+                    """() => {
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        window.FootyUI.GAMES_REGISTRY.forEach((g) => {
+                            if (g.id !== 'top_scorers') {
+                                const pNum = window.FootyUI.getGamePuzzleNum(g.id);
+                                new window.FootyUI.FootyStorage(g.id).recordResult(
+                                    pNum, true, 5, 5, false, 'win', { puzzleDate: todayIso }
+                                );
+                            }
+                        });
+                    }"""
+                )
+                page.reload(wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                hub_cta = page.locator("#fa-hub-next-game-cta")
+                self.assertEqual(
+                    hub_cta.get_attribute("data-game-id"),
+                    "top_scorers",
+                    f"{lobby_route}: in_progress game must become hub CTA when zero unplayed remain",
+                )
+                self.assertEqual(
+                    hub_cta.get_attribute("data-cta-mode"),
+                    "resume",
+                    f"{lobby_route}: #fa-hub-next-game-cta must set data-cta-mode='resume'",
+                )
+                hub_title = hub_cta.locator(".fa-daily-strip-cta-title").inner_text().strip()
+                self.assertTrue(
+                    hub_title.upper().startswith(expected_resume_prefix),
+                    f"{lobby_route}: expected hub CTA title starting with {expected_resume_prefix!r}, got {hub_title!r}",
+                )
+
+                # Revisit completed game_route -> restored result modal must show RESUME:/REANUDAR: top_scorers
+                page.goto(f"{self.base_url}{game_route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)
+                modal_cta = page.locator("#fa-modal-next-game-cta")
+                modal_cta.wait_for(state="visible", timeout=5000)
                 self.assertEqual(
                     modal_cta.get_attribute("data-game-id"),
                     "top_scorers",
-                    f"{game_route}: in_progress game must outrank unplayed games in modal CTA",
+                    f"{game_route}: in_progress game must become modal CTA when zero unplayed remain",
                 )
                 self.assertEqual(
                     modal_cta.get_attribute("data-cta-mode"),
@@ -1937,8 +2027,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 modal_title = modal_cta.locator(".fa-modal-next-cta-title").inner_text().strip()
                 self.assertTrue(
-                    modal_title.upper().startswith(expected_prefix),
-                    f"{game_route}: expected modal CTA title starting with {expected_prefix!r}, got {modal_title!r}",
+                    modal_title.upper().startswith(expected_resume_prefix),
+                    f"{game_route}: expected modal CTA title starting with {expected_resume_prefix!r}, got {modal_title!r}",
                 )
 
                 guard.assert_no_errors(f"resume CTA priority {lang}")
