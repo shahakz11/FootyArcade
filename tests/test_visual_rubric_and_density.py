@@ -1755,6 +1755,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 if (!modal) return false;
                                 const card = modal.querySelector('.fa-modal-card, .modal-content, :scope > div');
                                 if (!card) return true;
+                                const anims = [
+                                    ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
+                                    ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
+                                ];
+                                if (anims.some((a) => a.playState !== 'finished' && a.playState !== 'idle')) {
+                                    return false;
+                                }
                                 const tf = getComputedStyle(card).transform;
                                 return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
                             }""",
