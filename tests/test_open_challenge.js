@@ -3239,6 +3239,20 @@ function createClientEnv({
     assert.strictEqual(directSub.synced, false);
     assert.strictEqual(directSub.pendingSync, true);
 
+    // Reset joined record to idle before testing end-game modal initial submit failure
+    // (because modal.show now skips auto-submit when already pending_sync).
+    const joinedKey = `fa_oc_joined_${ocId}`;
+    const joinedRec = JSON.parse(env.window.localStorage.getItem(joinedKey));
+    env.window.localStorage.setItem(
+      joinedKey,
+      JSON.stringify({
+        participantId: joinedRec.participantId,
+        playerName: joinedRec.playerName,
+        submitted: false,
+        syncStatus: 'idle',
+      })
+    );
+
     const modal = new env.FootyUI.FootyModal({
       modalId: 'result-modal',
       iconId: 'modal-icon',
@@ -3350,8 +3364,11 @@ function createClientEnv({
     const retryBtn = env.document.getElementById('fa-open-challenge-retry-btn');
     assert.ok(retryBtn, 'End-game modal must render explicit Retry CTA when pending_sync');
 
-    // Server busy also remains pending_sync
+    // Server busy also remains pending_sync (advance past initial backoff cooldown for auto_retry)
     failMode = 'busy';
+    const pendingBeforeBusy = JSON.parse(env.localStorageStore['fa_oc_joined_' + ocId]);
+    pendingBeforeBusy.nextRetryAt = Date.now() - 1000;
+    env.localStorageStore['fa_oc_joined_' + ocId] = JSON.stringify(pendingBeforeBusy);
     const busyRes = await env.FootyUI.retryPendingOpenChallengeSync(ocId);
     assert.strictEqual(busyRes.status, 'pending_sync');
     assert.strictEqual(env.FootyUI.hasSubmittedOpenChallenge(ocId), false);
@@ -3389,7 +3406,7 @@ function createClientEnv({
           solveTimeSec: 70,
           submittedAt: '2026-12-23T10:10:00Z',
         },
-        joinedAt: '2026-12-23T10:05:00Z',
+        joinedAt: new Date(Date.now() - 60 * 1000).toISOString(),
       }),
     };
     const reloadEnv = createClientEnv({
@@ -4132,6 +4149,12 @@ function createClientEnv({
         lives: 3,
         outcome: 'win',
       });
+      // Advance past initial backoff cooldown so dashboard open auto-retries
+      const queuedJoined = JSON.parse(
+        env.window.localStorage.getItem(`fa_oc_joined_${baseRoom.id}`)
+      );
+      queuedJoined.nextRetryAt = Date.now() - 1000;
+      env.window.localStorage.setItem(`fa_oc_joined_${baseRoom.id}`, JSON.stringify(queuedJoined));
       webhookEvents.length = 0;
 
       // Open pending_sync dashboard -> auto-retry succeeds and redraws, but leaderboard_viewed fires ONLY ONCE
@@ -4590,7 +4613,7 @@ function createClientEnv({
           outcome: 'win',
           solveTimeSec: 42,
         },
-        joinedAt: '2026-12-23T10:00:00Z',
+        joinedAt: new Date(Date.now() - 60 * 1000).toISOString(),
       }),
       ...extra,
     });
@@ -7267,6 +7290,501 @@ function createClientEnv({
       assert.strictEqual(endCopied.searchParams.get('utm_medium'), 'social_share');
       assert.strictEqual(endCopied.searchParams.get('utm_campaign'), 'open_challenge');
     }
+  });
+
+  await test('Client: modal skips auto-submit on terminal_error and pending_sync across reopen and reload', async () => {
+    const room = {
+      id: 'oc_guard01',
+      createdAt: new Date().toISOString(),
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorName: 'HostOne',
+      creatorParticipantId: 'p_host',
+      lang: 'en',
+      entries: [],
+    };
+    const terminalCodes = ['not_found', 'scope_mismatch', 'participant_limit', 'invalid_payload'];
+    for (const code of terminalCodes) {
+      let submitCalls = 0;
+      const events = [];
+      const env = createClientEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        localStore: {
+          playmaker_cookie_consent: 'granted',
+          fa_oc_participant_id: 'p_guard_u1',
+          fa_open_challenges_v1: JSON.stringify({ [room.id]: room }),
+          [`fa_oc_joined_${room.id}`]: JSON.stringify({
+            participantId: 'p_guard_u1',
+            playerName: 'Sam',
+            submitted: false,
+            syncStatus: 'terminal_error',
+            syncErrorCode: code,
+            pendingEntry: null,
+            joinedAt: new Date().toISOString(),
+          }),
+        },
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              submitCalls += 1;
+            } else if (body.type === 'analytics_batch' && Array.isArray(body.events)) {
+              events.push(...body.events);
+            } else if (body.eventName) {
+              events.push(body);
+            }
+          }
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: room }),
+          });
+        },
+      });
+      env.window.sessionStorage.setItem('fa_oc_scope_top_transfers_97', room.id);
+      const modal = new env.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        won: true,
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        submitCalls,
+        0,
+        `terminal_error (${code}) must emit 0 submit_open_challenge_entry calls on modal open/reload`
+      );
+      assert.strictEqual(
+        events.filter((e) => e.eventName === 'open_challenge_sync_failed').length,
+        0,
+        `terminal_error (${code}) must emit 0 open_challenge_sync_failed events on modal open/reload`
+      );
+    }
+
+    // Also verify pending_sync skips auto-submit on modal reopen
+    let pendingSubmitCalls = 0;
+    const pendingEvents = [];
+    const pendingEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      localStore: {
+        playmaker_cookie_consent: 'granted',
+        fa_oc_participant_id: 'p_guard_u2',
+        fa_open_challenges_v1: JSON.stringify({ [room.id]: room }),
+        [`fa_oc_joined_${room.id}`]: JSON.stringify({
+          participantId: 'p_guard_u2',
+          playerName: 'Sam',
+          submitted: false,
+          syncStatus: 'pending_sync',
+          syncErrorCode: 'transient',
+          retryCount: 0,
+          nextRetryAt: Date.now() + 30000,
+          pendingSince: Date.now(),
+          pendingEntry: {
+            participantId: 'p_guard_u2',
+            playerName: 'Sam',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            outcome: 'win',
+          },
+          joinedAt: new Date().toISOString(),
+        }),
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const body = JSON.parse(opts.body);
+          if (body.type === 'submit_open_challenge_entry') pendingSubmitCalls += 1;
+          else if (body.type === 'analytics_batch' && Array.isArray(body.events)) {
+            pendingEvents.push(...body.events);
+          } else if (body.eventName) pendingEvents.push(body);
+        }
+        return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
+      },
+    });
+    pendingEnv.window.sessionStorage.setItem('fa_oc_scope_top_transfers_97', room.id);
+    const pendingModal = new pendingEnv.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      titleId: 'modal-title',
+    });
+    pendingModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(pendingSubmitCalls, 0, 'pending_sync must skip auto-submit on modal reopen');
+    assert.strictEqual(
+      pendingEvents.filter((e) => e.eventName === 'open_challenge_sync_failed').length,
+      0
+    );
+  });
+
+  await test('Client: sync backoff, 5-retry cap, 24h TTL expiry, legacy fallback, and deduplicated retry telemetry', async () => {
+    const room = {
+      id: 'oc_back01',
+      createdAt: new Date().toISOString(),
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorName: 'HostOne',
+      creatorParticipantId: 'p_host',
+      lang: 'en',
+      entries: [],
+    };
+    let submitCalls = 0;
+    const webhookEvents = [];
+    const gtagEvents = [];
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      localStore: {
+        playmaker_cookie_consent: 'granted',
+        fa_oc_participant_id: 'p_back_u1',
+        fa_open_challenges_v1: JSON.stringify({ [room.id]: room }),
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const body = JSON.parse(opts.body);
+          if (body.type === 'submit_open_challenge_entry') {
+            submitCalls += 1;
+            return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
+          }
+          if (body.type === 'analytics_batch' && Array.isArray(body.events)) {
+            webhookEvents.push(...body.events);
+          } else if (body.eventName) {
+            webhookEvents.push(body);
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ status: 'success', challenge: room }),
+        });
+      },
+    });
+    env.window.gtag = (cmd, name, params) => {
+      if (cmd === 'event') gtagEvents.push({ name, params });
+    };
+
+    // 1. Initial transient failure -> retryCount: 0, 30s backoff, 1 open_challenge_sync_failed
+    const t0 = Date.now();
+    const initialRes = await env.FootyUI.submitOpenChallengeEntry(room.id, {
+      playerName: 'BackoffPlayer',
+      score: 7,
+      maxScore: 10,
+      lives: 2,
+      outcome: 'partial',
+    });
+    assert.strictEqual(initialRes.status, 'pending_sync');
+    assert.strictEqual(initialRes.retryCount, 0);
+    assert.ok(initialRes.nextRetryAt >= t0 + 29000, 'Initial failure must schedule >=30s backoff');
+    assert.strictEqual(
+      webhookEvents.filter((e) => e.eventName === 'open_challenge_sync_failed').length,
+      1
+    );
+
+    // 2. Auto-retry during cooldown is skipped (0 network calls, 0 events)
+    webhookEvents.length = 0;
+    gtagEvents.length = 0;
+    const callsBeforeSkip = submitCalls;
+    const stateCooling = env.FootyUI.getOpenChallengeSyncState(room.id);
+    assert.strictEqual(stateCooling.status, 'pending_sync');
+    assert.strictEqual(stateCooling.canAutoRetry, false);
+    assert.strictEqual(stateCooling.canManualRetry, true);
+    const skippedRes = await env.FootyUI.retryPendingOpenChallengeSync(room.id, {
+      method: 'auto_retry',
+      shareSurface: 'header_btn',
+    });
+    assert.strictEqual(skippedRes, null, 'Auto-retry must skip while Date.now() < nextRetryAt');
+    assert.strictEqual(submitCalls, callsBeforeSkip, 'Skipped auto-retry must make 0 POST calls');
+
+    // 3. Step through 5 failed auto-retries -> verify backoff schedule, deduplicated telemetry, and retry_exhausted
+    const expectedDelaysMs = [120000, 600000, 1800000, 3600000];
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const rec = JSON.parse(env.window.localStorage.getItem(`fa_oc_joined_${room.id}`));
+      rec.nextRetryAt = Date.now() - 1000;
+      env.window.localStorage.setItem(`fa_oc_joined_${room.id}`, JSON.stringify(rec));
+
+      webhookEvents.length = 0;
+      gtagEvents.length = 0;
+      const beforeAttemptMs = Date.now();
+      const retryRes = await env.FootyUI.retryPendingOpenChallengeSync(room.id, {
+        method: 'auto_retry',
+        shareSurface: 'init_scoped',
+      });
+      assert.strictEqual(
+        webhookEvents.filter((e) => e.eventName === 'open_challenge_sync_failed').length,
+        0,
+        `Attempt ${attempt}: failed retry must emit ZERO open_challenge_sync_failed events`
+      );
+      const retryEvs = webhookEvents.filter((e) => e.eventName === 'open_challenge_sync_retry');
+      assert.strictEqual(
+        retryEvs.length,
+        1,
+        `Attempt ${attempt}: failed retry must emit EXACTLY ONE open_challenge_sync_retry event`
+      );
+      assert.strictEqual(retryEvs[0].retry_count, attempt);
+      const gtagRetry = gtagEvents.find((e) => e.name === 'open_challenge_sync_retry');
+      assert.ok(gtagRetry, 'GA4 must receive open_challenge_sync_retry');
+      assert.strictEqual(gtagRetry.params.retry_count, attempt);
+
+      if (attempt < 5) {
+        assert.strictEqual(retryRes.status, 'pending_sync');
+        assert.strictEqual(retryRes.retryCount, attempt);
+        assert.ok(
+          retryRes.nextRetryAt >= beforeAttemptMs + expectedDelaysMs[attempt - 1] - 1000,
+          `Attempt ${attempt}: expected >= ${expectedDelaysMs[attempt - 1]}ms backoff`
+        );
+      } else {
+        assert.strictEqual(retryRes.terminal, true, '5th failed retry must become terminal_error');
+        assert.strictEqual(retryRes.errorCode, 'retry_exhausted');
+        assert.strictEqual(retryEvs[0].outcome_reason, 'terminal_error');
+        assert.strictEqual(retryEvs[0].reason, 'retry_exhausted');
+        const finalState = env.FootyUI.getOpenChallengeSyncState(room.id);
+        assert.strictEqual(finalState.status, 'terminal_error');
+        assert.strictEqual(finalState.errorCode, 'retry_exhausted');
+        assert.strictEqual(finalState.canAutoRetry, false);
+        assert.strictEqual(finalState.canManualRetry, false);
+      }
+    }
+
+    // 4. 24-hour TTL expiry transitions legacy record (updatedAt fallback) to sync_expired without POST
+    const callsBeforeExpiry = submitCalls;
+    env.window.localStorage.setItem(
+      `fa_oc_joined_${room.id}`,
+      JSON.stringify({
+        participantId: 'p_back_u1',
+        playerName: 'BackoffPlayer',
+        submitted: false,
+        syncStatus: 'pending_sync',
+        pendingEntry: {
+          participantId: 'p_back_u1',
+          playerName: 'BackoffPlayer',
+          score: 7,
+          maxScore: 10,
+          lives: 2,
+          outcome: 'partial',
+        },
+        updatedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+      })
+    );
+    const expiredRes = await env.FootyUI.retryPendingOpenChallengeSync(room.id, {
+      method: 'manual_retry',
+      shareSurface: 'oc_dashboard',
+    });
+    assert.strictEqual(submitCalls, callsBeforeExpiry, 'Expired entry must not issue POST');
+    assert.strictEqual(expiredRes.terminal, true);
+    assert.strictEqual(expiredRes.errorCode, 'sync_expired');
+    const expiredState = env.FootyUI.getOpenChallengeSyncState(room.id);
+    assert.strictEqual(expiredState.status, 'terminal_error');
+    assert.strictEqual(expiredState.errorCode, 'sync_expired');
+  });
+
+  await test('Client: 429 classification on submit/refresh/next-round and parent_challenge_id rematch lineage', async () => {
+    const room = {
+      id: 'oc_rl0001',
+      nextChallengeId: 'oc_rl0002',
+      createdAt: new Date().toISOString(),
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorName: 'HostOne',
+      creatorParticipantId: 'p_host',
+      lang: 'en',
+      entries: [
+        {
+          participantId: 'p_host',
+          playerName: 'HostOne',
+          score: 8,
+          maxScore: 10,
+          lives: 2,
+          outcome: 'win',
+          solveTimeSec: 40,
+        },
+      ],
+    };
+    const webhookEvents = [];
+    const gtagEvents = [];
+    const toasts = [];
+    let submitCalls = 0;
+
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      localStore: {
+        playmaker_cookie_consent: 'granted',
+        fa_oc_participant_id: 'p_rl_u1',
+        fa_open_challenges_v1: JSON.stringify({ [room.id]: room }),
+        [`fa_oc_joined_${room.id}`]: JSON.stringify({
+          participantId: 'p_rl_u1',
+          playerName: 'RatePlayer',
+          submitted: false,
+          syncStatus: 'idle',
+          joinedAt: new Date().toISOString(),
+        }),
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const body = JSON.parse(opts.body);
+          if (body.type === 'submit_open_challenge_entry') {
+            submitCalls += 1;
+            return Promise.resolve({
+              ok: false,
+              status: 429,
+              json: () =>
+                Promise.resolve({
+                  status: 'rate_limited',
+                  retryAfterSec: 90,
+                  message: 'Too many requests',
+                }),
+            });
+          }
+          if (body.type === 'create_open_challenge') {
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () =>
+                Promise.resolve({
+                  status: 'success',
+                  challenge: Object.assign({}, room, {
+                    id: 'oc_rem002',
+                    parentChallengeId: body.parentChallengeId,
+                  }),
+                }),
+            });
+          }
+          if (body.type === 'analytics_batch' && Array.isArray(body.events)) {
+            webhookEvents.push(...body.events);
+          } else if (body.eventName) {
+            webhookEvents.push(body);
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 429,
+          json: () =>
+            Promise.resolve({
+              status: 'rate_limited',
+              retryAfterSec: 42,
+              message: 'Too many requests',
+            }),
+        });
+      },
+    });
+    env.window.gtag = (cmd, name, params) => {
+      if (cmd === 'event') gtagEvents.push({ name, params });
+    };
+    env.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+    env.window.sessionStorage.setItem('fa_oc_scope_top_transfers_97', room.id);
+
+    // 1. End-game modal submit 429 -> reason: rate_limited, nextRetryAt honors retryAfterSec (90s), rate-limit toast
+    const before429 = Date.now();
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      titleId: 'modal-title',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 9,
+      maxScore: 10,
+      lives: 3,
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const fail429 = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_sync_failed' && e.reason === 'rate_limited'
+    );
+    assert.ok(fail429, 'Submit 429 must emit open_challenge_sync_failed with reason: rate_limited');
+    assert.strictEqual(fail429.retry_after_sec, 90);
+    const gtagFail429 = gtagEvents.find(
+      (e) => e.name === 'open_challenge_sync_failed' && e.params.reason === 'rate_limited'
+    );
+    assert.ok(gtagFail429, 'GA4 must receive retry_after_sec on submit 429');
+    assert.strictEqual(gtagFail429.params.retry_after_sec, 90);
+    assert.ok(
+      toasts.some((t) => t.msg.includes('90s') && t.type === 'error'),
+      `Result modal toast must show localized rate-limit copy with 90s, got: ${JSON.stringify(toasts)}`
+    );
+    const rlState = env.FootyUI.getOpenChallengeSyncState(room.id);
+    assert.ok(rlState.nextRetryAt >= before429 + 89000, 'nextRetryAt must honor retryAfterSec=90s');
+    assert.strictEqual(
+      rlState.canManualRetry,
+      false,
+      'Manual retry must honor retryAfterSec cooldown'
+    );
+
+    // Manual retry while in retryAfterSec cooldown skips network POST
+    const callsBeforeManualRl = submitCalls;
+    const manualRlRes = await env.FootyUI.retryPendingOpenChallengeSync(room.id, {
+      method: 'manual_retry',
+      shareSurface: 'oc_dashboard',
+    });
+    assert.strictEqual(submitCalls, callsBeforeManualRl);
+    assert.strictEqual(manualRlRes.errorCode, 'rate_limited');
+    assert.strictEqual(manualRlRes.skipped, true);
+
+    // 2. Dashboard Refresh 429 & Next Round 429 -> emit open_challenge_rate_limited
+    webhookEvents.length = 0;
+    gtagEvents.length = 0;
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: room,
+      skipAutoRetry: true,
+      shareSurface: 'header_btn',
+    });
+    await env.document.getElementById('fa-oc-refresh-btn').onclick();
+    const refreshRlEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_rate_limited' && e.method === 'refresh'
+    );
+    assert.ok(refreshRlEv, 'Dashboard Refresh 429 must emit open_challenge_rate_limited');
+    assert.strictEqual(refreshRlEv.challenge_id, room.id);
+    assert.strictEqual(refreshRlEv.share_surface, 'oc_dashboard_refresh');
+    assert.strictEqual(refreshRlEv.retry_after_sec, 42);
+    const gtagRefreshRl = gtagEvents.find(
+      (e) => e.name === 'open_challenge_rate_limited' && e.params.method === 'refresh'
+    );
+    assert.ok(gtagRefreshRl, 'GA4 must receive open_challenge_rate_limited for refresh');
+    assert.strictEqual(gtagRefreshRl.params.retry_after_sec, 42);
+
+    await env.document.getElementById('fa-oc-next-round-btn').onclick();
+    const nextRoundRlEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_rate_limited' && e.method === 'next_round'
+    );
+    assert.ok(nextRoundRlEv, 'Next Round 429 must emit open_challenge_rate_limited');
+    assert.strictEqual(nextRoundRlEv.challenge_id, 'oc_rl0002');
+    assert.strictEqual(nextRoundRlEv.share_surface, 'oc_dashboard_next_round');
+    assert.strictEqual(nextRoundRlEv.retry_after_sec, 42);
+
+    // 3. Rematch creation includes parent_challenge_id on open_challenge_created (GAS & GA4)
+    webhookEvents.length = 0;
+    gtagEvents.length = 0;
+    const createdRes = await env.FootyUI.createOpenChallenge({
+      creatorName: 'HostOne',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      entrySource: 'oc_rematch',
+      parentChallengeId: 'oc_rl0001',
+    });
+    assert.strictEqual(createdRes.status, 'success');
+    const createdEv = webhookEvents.find((e) => e.eventName === 'open_challenge_created');
+    assert.ok(createdEv, 'open_challenge_created must fire on rematch create');
+    assert.strictEqual(createdEv.parent_challenge_id, 'oc_rl0001');
+    assert.ok(createdEv.extraDetails.includes('parent_challenge_id: oc_rl0001'));
+    const gtagCreated = gtagEvents.find((e) => e.name === 'open_challenge_created');
+    assert.ok(gtagCreated, 'GA4 must receive parent_challenge_id via EXTRA_EVENT_KEYS');
+    assert.strictEqual(gtagCreated.params.parent_challenge_id, 'oc_rl0001');
   });
 
   await test('GAS: non-participant cannot write Column K on parent challenge and receives rematchLinkStatus=not_participant', () => {

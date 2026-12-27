@@ -1288,6 +1288,16 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(joined_before["syncStatus"], "pending_sync")
 
                 backend.fail_submit = False
+                page.evaluate(
+                    """
+                    (cid) => {
+                      const k = `fa_oc_joined_${cid}`;
+                      const rec = JSON.parse(localStorage.getItem(k) || 'null');
+                      if (rec) { rec.nextRetryAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(rec)); }
+                    }
+                    """,
+                    challenge_id,
+                )
                 reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
                 page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
@@ -1611,8 +1621,18 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(joined_pending["pendingEntry"]["playerName"], joiner_name)
                 self.assertEqual(len(backend.rooms[challenge_id]["entries"]), 1)
 
-                # Restore mock backend and reload -> initOpenChallenge() automatically retries and syncs
+                # Restore mock backend, advance past initial backoff, and reload -> initOpenChallenge() automatically retries and syncs
                 fail_submit["fail"] = False
+                page.evaluate(
+                    """
+                    (cid) => {
+                      const k = `fa_oc_joined_${cid}`;
+                      const rec = JSON.parse(localStorage.getItem(k) || 'null');
+                      if (rec) { rec.nextRetryAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(rec)); }
+                    }
+                    """,
+                    challenge_id,
+                )
                 reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
 
@@ -1866,7 +1886,17 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                     initial_fail_events[-1]["params"].get("outcome_reason"), "pending_sync"
                 )
 
-                page.evaluate("() => localStorage.removeItem('fa_open_challenges_v1')")
+                page.evaluate(
+                    """
+                    (cid) => {
+                      localStorage.removeItem('fa_open_challenges_v1');
+                      const k = `fa_oc_joined_${cid}`;
+                      const rec = JSON.parse(localStorage.getItem(k) || 'null');
+                      if (rec) { rec.nextRetryAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(rec)); }
+                    }
+                    """,
+                    challenge_id,
+                )
                 reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
                 page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
@@ -1885,13 +1915,16 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 events = self._read_datalayer_events(page)
                 sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
                 sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
-                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
-                self.assertEqual(sync_failed[-1]["params"].get("reason"), "transient")
-                self.assertEqual(sync_failed[-1]["params"].get("outcome_reason"), "pending_sync")
+                self.assertEqual(
+                    sync_failed,
+                    [],
+                    f"Failed auto_retry must NOT emit duplicate open_challenge_sync_failed: {events}",
+                )
                 self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
                 self.assertEqual(sync_retry[-1]["params"].get("method"), "auto_retry")
                 self.assertEqual(sync_retry[-1]["params"].get("share_surface"), "oc_returning_link")
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "pending_sync")
+                self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
                 self.assert_no_page_errors(guard, context=f"reload_transient_fallback_{lang}")
 
             # Branch 2: terminal_error response -> GET fallback + error notice (no retry button)
@@ -1905,6 +1938,16 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 backend.fail_submit = True
                 backend.fail_submit_message = "Participant limit reached"
+                page.evaluate(
+                    """
+                    (cid) => {
+                      const k = `fa_oc_joined_${cid}`;
+                      const rec = JSON.parse(localStorage.getItem(k) || 'null');
+                      if (rec) { rec.nextRetryAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(rec)); }
+                    }
+                    """,
+                    challenge_id,
+                )
                 reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
                 page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
@@ -1933,12 +1976,15 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 events = self._read_datalayer_events(page)
                 sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
                 sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
-                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
-                self.assertEqual(sync_failed[-1]["params"].get("reason"), "participant_limit")
-                self.assertEqual(sync_failed[-1]["params"].get("outcome_reason"), "terminal_error")
+                self.assertEqual(
+                    sync_failed,
+                    [],
+                    f"Terminal auto_retry must NOT emit duplicate open_challenge_sync_failed: {events}",
+                )
                 self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
                 self.assertEqual(sync_retry[-1]["params"].get("reason"), "participant_limit")
+                self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
                 self.assert_no_page_errors(guard, context=f"reload_terminal_error_{lang}")
 
             # Branch 3: not_found response -> invalid link banner with zero fallback GET calls
@@ -1952,6 +1998,16 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 backend.fail_submit = False
                 backend.rooms.pop(challenge_id, None)
+                page.evaluate(
+                    """
+                    (cid) => {
+                      const k = `fa_oc_joined_${cid}`;
+                      const rec = JSON.parse(localStorage.getItem(k) || 'null');
+                      if (rec) { rec.nextRetryAt = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(rec)); }
+                    }
+                    """,
+                    challenge_id,
+                )
                 reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
                 page.locator("#fa-challenge-banner.fa-challenge-banner--invalid").wait_for(
@@ -1978,11 +2034,15 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 events = self._read_datalayer_events(page)
                 sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
                 sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
-                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
-                self.assertEqual(sync_failed[-1]["params"].get("reason"), "not_found")
+                self.assertEqual(
+                    sync_failed,
+                    [],
+                    f"not_found auto_retry must NOT emit duplicate open_challenge_sync_failed: {events}",
+                )
                 self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
                 self.assertEqual(sync_retry[-1]["params"].get("reason"), "not_found")
+                self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
                 self.assert_no_page_errors(guard, context=f"reload_not_found_{lang}")
 
     def test_end_modal_create_open_challenge_and_telemetry_en_and_es(self) -> None:
