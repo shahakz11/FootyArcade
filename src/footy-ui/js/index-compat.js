@@ -141,7 +141,7 @@ import {
   shareOpenChallengeImage,
 } from './share.js';
 import { showFeedback, startVarReview } from './var.js';
-import { FootyModal, confirmModal } from './modal.js';
+import { FootyModal, confirmModal, spawnWinConfetti } from './modal.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
   createAutoInitHowToPlay,
@@ -216,6 +216,7 @@ function initFootyUIRuntime(global) {
       reportCatalogError,
       FootyLives,
       FootyModal,
+      spawnWinConfetti,
       FootyWrongGuesses,
       buildBackInTimeLinks,
       initGameNote,
