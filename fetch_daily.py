@@ -764,39 +764,513 @@ def localize_for_portuguese(
         flags=re.DOTALL | re.IGNORECASE,
     )
 
-    # 4. Localize core visible HTML UI copy (outside <script> blocks)
+    # 4. Localize visible HTML UI copy and attributes (strictly outside <script> and <head> blocks)
     ui_replacements = [
-        ("DAILY ARCADE", "ARCADE DIÁRIO"),
-        ("How to Play", "Como Jogar"),
-        ("Give Up", "Desistir"),
-        ("Check VAR", "Revisar VAR"),
-        ("Report Bug", "Reportar Erro"),
-        ("Privacy Policy", "Política de Privacidade"),
-        ("Terms &amp; Conditions", "Termos de Uso"),
-        ("Cookie Preferences", "Preferências de Cookies"),
-        ("ALL RIGHTS RESERVED.", "TODOS OS DIREITOS RESERVADOS."),
+        # How to Play Modal content (all 6 PT-BR pilot games)
+        # Top Transfers
+        (
+            '<p><strong class="text-on-background font-title">Goal:</strong> Uncover the top 10 most expensive transfer signings for today\'s featured club or nationality.</p>',
+            '<p><strong class="text-on-background font-title">Objetivo:</strong> Descubra as 10 contratações mais caras do clube ou nacionalidade em destaque hoje.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">1. Search &amp; Guess:</strong> Type and select any footballer from the search bar. If they are among the top 10 record signings, their row is revealed and your score increases!</p>',
+            '<p><strong class="text-on-background font-title">1. Buscar e Chutar:</strong> Digite e selecione qualquer jogador na barra de busca. Se ele estiver entre as 10 contratações recordes, sua linha é revelada e sua pontuação aumenta!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">2. Free Clues &amp; Reveals:</strong> Click the lightbulb icon on any row to reveal transfer fee, year, and previous club clues. Click the eye icon to reveal the player if you are stuck.</p>',
+            '<p><strong class="text-on-background font-title">2. Dicas e Revelações:</strong> Clique no ícone de lâmpada em qualquer linha para revelar valor da transferência, ano e clube anterior. Clique no ícone de olho para revelar o jogador se travar.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">3. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player belongs in the top 10 rankings, submit a VAR appeal for automated review.</p>',
+            '<p><strong class="text-on-background font-title">3. Vidas e VAR:</strong> Palpites incorretos descontam 1 vida. Se você acredita que seu jogador pertence ao top 10, envie um recurso ao VAR para revisão automática.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">4. Winning:</strong> Discover all 10 record signings before running out of lives to achieve a Mastermind victory!</p>',
+            '<p><strong class="text-on-background font-title">4. Vitória:</strong> Descubra todas as 10 contratações recordes antes de ficar sem vidas para conquistar a vitória!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">5. Database Scope:</strong> Covers confirmed senior incoming transfers in the modern era (2012–Present) sourced from official transfer records.</p>',
+            '<p><strong class="text-on-background font-title">5. Base de Dados:</strong> Cobre transferências profissionais confirmadas na era moderna (2012–Presente) obtidas em registros oficiais.</p>',
+        ),
+        # Transfer Destination
+        (
+            '<p><strong class="text-on-background font-title">Goal:</strong> Retrace the featured footballer\'s career path club-by-club back to where it all began!</p>',
+            '<p><strong class="text-on-background font-title">Objetivo:</strong> Reconstrua a carreira do jogador em destaque clube por clube até onde tudo começou!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">1. Reverse Chronology:</strong> Start at the player\'s most recent club and work backwards. For each step, identify the previous club they transferred from.</p>',
+            '<p><strong class="text-on-background font-title">1. Ordem Cronológica Inversa:</strong> Comece pelo clube mais recente do jogador e volte no tempo. Em cada etapa, identifique o clube anterior de onde ele se transferiu.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">2. Timeline Clues:</strong> Each card displays the transfer year and fee. The destination club is visible—your mission is to name the originating club.</p>',
+            '<p><strong class="text-on-background font-title">2. Pistas da Linha do Tempo:</strong> Cada cartão exibe o ano e o valor da transferência. O clube de destino fica visível — sua missão é acertar o clube de origem.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">3. Step Reveals:</strong> Stuck on a difficult club? Click the reveal icon to uncover the step and keep moving back in time.</p>',
+            '<p><strong class="text-on-background font-title">3. Revelar Etapas:</strong> Travou em um clube difícil? Clique no ícone de revelar para descobrir a etapa e continuar voltando no tempo.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">4. Lives:</strong> Incorrect club guesses deduct 1 life. The game ends if your lives reach 0.</p>',
+            '<p><strong class="text-on-background font-title">4. Vidas:</strong> Palpites incorretos de clube descontam 1 vida. O jogo termina se suas vidas chegarem a 0.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">5. Winning:</strong> Successfully navigate the player\'s entire career history from start to finish!</p>',
+            '<p><strong class="text-on-background font-title">5. Vitória:</strong> Percorra com sucesso toda a trajetória do jogador do início ao fim!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Covers verified paid permanent senior transfers updated to June 2026 (excludes loans and free transfers).</p>',
+            '<p><strong class="text-on-background font-title">6. Base de Dados:</strong> Cobre transferências definitivas pagas verificadas atualizadas até junho de 2026 (exclui empréstimos e transferências livres).</p>',
+        ),
+        # Top Scorers
+        (
+            '<p><strong class="text-on-background font-title">Goal:</strong> Name the top 10 goalscorers for today\'s featured league and season.</p>',
+            '<p><strong class="text-on-background font-title">Objetivo:</strong> Nomeie os 10 maiores artilheiros da liga e temporada em destaque hoje.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">1. Search &amp; Guess:</strong> Type and select players from the search bar. Any correct player in the top 10 rankings instantly populates their leaderboard row!</p>',
+            '<p><strong class="text-on-background font-title">1. Buscar e Chutar:</strong> Digite e selecione jogadores na barra de busca. Qualquer acerto no top 10 preenche instantaneamente sua linha na tabela!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">2. Free Clues &amp; Reveals:</strong> Click the lightbulb icon on any row to uncover nationality, club, and appearance hints. Click the eye icon to reveal the player if you are stuck.</p>',
+            '<p><strong class="text-on-background font-title">2. Dicas e Revelações:</strong> Clique no ícone de lâmpada em qualquer linha para revelar dicas de nacionalidade, clube e jogos. Clique no ícone de olho para revelar o jogador se travar.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">3. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If your player scored enough goals to qualify, appeal the decision via official VAR review.</p>',
+            '<p><strong class="text-on-background font-title">3. Vidas e VAR:</strong> Palpites incorretos descontam 1 vida. Se o seu jogador marcou gols suficientes para entrar, recorra à revisão oficial do VAR.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">4. Winning:</strong> Identify all 10 top goalscorers before running out of lives to clear the board!</p>',
+            '<p><strong class="text-on-background font-title">4. Vitória:</strong> Identifique todos os 10 maiores artilheiros antes de ficar sem vidas para completar a tabela!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">5. Database Scope:</strong> Includes official league goals scored across the designated season or tournament.</p>',
+            '<p><strong class="text-on-background font-title">5. Base de Dados:</strong> Inclui gols oficiais marcados na liga durante a temporada ou torneio indicado.</p>',
+        ),
+        # Lin'em Up
+        (
+            '<strong class="text-white">Objective:</strong> Guess the 6 missing starting players (3 from each team) from today\'s featured historic football match.',
+            '<strong class="text-white">Objetivo:</strong> Adivinhe os 6 titulares que faltam (3 de cada time) da partida histórica em destaque hoje.',
+        ),
+        (
+            '<strong class="text-white">1. The Match:</strong> Every day features an iconic historic clash (Champions League Finals, El Clásicos, title deciders) with 22 starting players.',
+            '<strong class="text-white">1. A Partida:</strong> Todo dia traz um confronto histórico marcante (Finais da Liga dos Campeões, clássicos, decisões de título) com 22 titulares.',
+        ),
+        (
+            '<strong class="text-white">2. The Lineup:</strong> The starting 11 for both teams are displayed in their tactical positions. The 8 revealed players have their names displayed; the 3 missing players per team are displayed in blank.',
+            '<strong class="text-white">2. A Escalação:</strong> Os 11 titulares de ambos os times aparecem em suas posições táticas. Os 8 jogadores revelados exibem seus nomes; os 3 faltantes por time aparecem em branco.',
+        ),
+        (
+            '<strong class="text-white">3. Guessing:</strong> Type a footballer\'s name in the search bar. Guesses apply to both teams! Correct guesses slot in automatically with their name and position.',
+            '<strong class="text-white">3. Palpites:</strong> Digite o nome de um jogador na barra de busca. Os palpites valem para os dois times! Acertos entram automaticamente com nome e posição.',
+        ),
+        (
+            '<strong class="text-white">4. Win Condition:</strong> Identify all 6 missing starters before losing 5 lives.',
+            '<strong class="text-white">4. Vitória:</strong> Identifique todos os 6 titulares que faltam antes de perder 5 vidas.',
+        ),
+        # Passport FC
+        (
+            '<p><strong class="text-on-background font-title">Goal:</strong> Fill today\'s club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>',
+            '<p><strong class="text-on-background font-title">Objetivo:</strong> Complete o passaporte do clube hoje reunindo os 4 carimbos de nacionalidade do <strong class="text-on-background font-title">Clube-Base</strong> em destaque.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">1. Progressive Stamps:</strong> Name any qualifying footballer who played for today\'s anchor club and represented the designated nationality. Each destination unlocks once you solve the previous one!</p>',
+            '<p><strong class="text-on-background font-title">1. Carimbos Progressivos:</strong> Nomeie qualquer jogador válido que atuou pelo clube-base de hoje e representou a nacionalidade pedida. Cada destino desbloqueia ao acertar o anterior!</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">2. Escalating Difficulty:</strong> The passport starts with major footballing nations (large talent pool) and ascends to <em>The Unicorn</em> — a rare nation with only 1 or 2 eligible legends in club history.</p>',
+            '<p><strong class="text-on-background font-title">2. Dificuldade Crescente:</strong> O passaporte começa com grandes seleções (muitos jogadores elegíveis) e sobe até <em>O Unicórnio</em> — uma nacionalidade rara com apenas 1 ou 2 lendas na história do clube.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">3. Any Valid Player Works:</strong> If Barcelona &amp; France is active, you can name any French player who wore the Blaugrana shirt (e.g. Henry, Griezmann, Dembélé, Thuram, Umtiti, or Koundé).</p>',
+            '<p><strong class="text-on-background font-title">3. Qualquer Jogador Válido Serve:</strong> Se o desafio for Barcelona e França, você pode citar qualquer francês que vestiu a camisa blaugrana (ex.: Henry, Griezmann, Dembélé, Thuram, Umtiti ou Koundé).</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Incorrect guesses deduct 1 life. If you believe your player qualifies, appeal the decision via official VAR review.</p>',
+            '<p><strong class="text-on-background font-title">4. Vidas e VAR:</strong> Palpites incorretos descontam 1 vida. Se você acredita que seu jogador se qualifica, recorra à revisão oficial do VAR.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">5. Hints &amp; Skip:</strong> Reveal position clues if you need guidance, or skip ahead to the next destination without losing a life.</p>',
+            '<p><strong class="text-on-background font-title">5. Dicas e Pular:</strong> Revele dicas de posição se precisar de ajuda, ou pule para o próximo destino sem perder vidas.</p>',
+        ),
+        (
+            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout club history (updated to June 2026).</p>',
+            '<p><strong class="text-on-background font-title">6. Base de Dados:</strong> Inclui jogos e transferências oficiais no profissional desde 1990 além de lendas históricas verificadas na história do clube (atualizado até junho de 2026).</p>',
+        ),
+        # More or Less
+        (
+            "<p><strong class=\"text-white font-title\">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>",
+            '<p><strong class="text-white font-title">1. Objetivo:</strong> Compare a estatística revelada do jogador Base com a estatística oculta do Desafiante ao longo de 10 rodadas.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger\'s stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>',
+            '<p><strong class="text-white font-title">2. Escolha Mais ou Menos:</strong> Decida se a estatística do Desafiante é maior ou menor (ou use ↑/M e ↓/L no teclado).</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">3. Sliding Chain:</strong> After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat.</p>',
+            '<p><strong class="text-white font-title">3. Corrente Deslizante:</strong> Após cada revelação, o Desafiante passa para a posição de Base contra um novo jogador e uma nova estatística.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">4. 5 Lives &amp; 10 Rounds:</strong> Every matchup has a clear winner with zero ties. Complete all 10 rounds before losing 5 lives!</p>',
+            '<p><strong class="text-white font-title">4. 5 Vidas e 10 Rodadas:</strong> Todo duelo tem um vencedor claro, sem empates. Complete todas as 10 rodadas antes de perder 5 vidas!</p>',
+        ),
+        # Game Descriptions & Intro Copy
+        (
+            'Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!',
+            'Preencha a tabela de transferências abaixo para o clube ou nacionalidade indicado. Use a barra de busca para chutar jogadores. Apenas jogadores da lista suspensa podem ser escolhidos. Use as dicas (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) ou revele jogadores individuais se travar!',
+        ),
+        (
+            'Fill the scorers table below for the given league and season. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!',
+            'Preencha a tabela de artilheiros abaixo para a liga e temporada indicadas. Use a barra de busca para chutar jogadores. Apenas jogadores da lista suspensa podem ser escolhidos. Use as dicas (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) ou revele jogadores individuais se travar!',
+        ),
+        (
+            "Guess each previous club in the player's career, starting from their most recent destination back to where it all began!",
+            "Adivinhe cada clube anterior na carreira do jogador, começando do destino mais recente até onde tudo começou!",
+        ),
+        (
+            "Name qualifying footballers across 4 progressive nationality tiers to fill today's club passport — from major talent pools down to rare 1-player unicorns.",
+            "Nomeie jogadores elegíveis em 4 níveis progressivos de nacionalidade para preencher o passaporte do clube de hoje — de grandes seleções a raros unicórnios de 1 jogador.",
+        ),
+        (
+            "Compare Verified Career Stats Across 10 Rounds",
+            "Compare Estatísticas Verificadas de Carreira em 10 Rodadas",
+        ),
+        # H1 intent subtitles & modifiers (must precede short game titles via longest-first sort)
+        ("Daily Football &amp; Soccer Transfer Quiz", "Quiz Diário de Transferências de Futebol"),
+        ("Daily Football &amp; Soccer Career Path Quiz", "Quiz Diário de Carreira no Futebol"),
+        ("Daily Football &amp; Soccer Top Scorers Quiz", "Quiz Diário de Artilheiros de Futebol"),
+        (
+            "Daily Missing 11 Football &amp; Soccer Lineup Quiz",
+            "Quiz Diário de Escalações Históricas de Futebol",
+        ),
+        (
+            "Daily Football &amp; Soccer Nationality Quiz",
+            "Quiz Diário de Nacionalidades de Futebol",
+        ),
+        (
+            "Daily Football &amp; Soccer Stats Higher or Lower Quiz",
+            "Quiz Diário de Estatísticas de Futebol: Mais ou Menos",
+        ),
+        ("· Daily Football Transfer Quiz", "· Quiz Diário de Transferências"),
+        ("· Football Career Path Quiz", "· Quiz Diário de Carreira"),
+        ("· Daily Football Career Path Quiz", "· Quiz Diário de Carreira"),
+        ("· Daily Football Top Scorers Quiz", "· Quiz Diário de Artilheiros"),
+        ("· Missing XI Football Quiz", "· Quiz Diário de Escalações"),
+        ("· Daily Football Starting XI Quiz", "· Quiz Diário de Escalações"),
+        ("· Daily Football Nationality Quiz", "· Quiz Diário de Nacionalidades"),
+        ("· Football Higher or Lower Quiz", "· Quiz de Futebol Mais ou Menos"),
+        # Game titles (uppercase & title-case)
+        (">TOP TRANSFERS<", ">TOP TRANSFERÊNCIAS<"),
+        (">TRANSFER DESTINATION<", ">DESTINO DA TRANSFERÊNCIA<"),
+        (">TOP SCORERS<", ">ARTILHEIROS<"),
+        (">LIN'EM UP<", ">ESCALAÇÃO<"),
+        (">PASSPORT FC<", ">PASSAPORTE FC<"),
+        (">MORE OR LESS<", ">MAIS OU MENOS<"),
         ("Top Transfers", "Top Transferências"),
         ("Transfer Destination", "Destino da Transferência"),
         ("Top Scorers", "Artilheiros"),
         ("Lin'em Up", "Escalação"),
         ("Passport FC", "Passaporte FC"),
         ("More or Less", "Mais ou Menos"),
-        ("· Daily Football Transfer Quiz", "· Quiz Diário de Transferências"),
-        ("· Daily Football Career Path Quiz", "· Quiz Diário de Carreira"),
-        ("· Daily Football Top Scorers Quiz", "· Quiz Diário de Artilheiros"),
-        ("· Daily Football Starting XI Quiz", "· Quiz Diário de Escalações"),
-        ("· Daily Football Nationality Quiz", "· Quiz Diário de Nacionalidades"),
-        ("· Football Higher or Lower Quiz", "· Quiz de Futebol Mais ou Menos"),
+        # Sub-headings & banners
+        (
+            "Top Modern Era Signings (2012–Present)",
+            "Maiores Contratações da Era Moderna (2012–Presente)",
+        ),
+        ("Top Scorers per League &amp; Season", "Artilheiros por Liga e Temporada"),
+        ("Top Scorers per League & Season", "Artilheiros por Liga e Temporada"),
+        ("Career Path Challenge", "Desafio de Carreira"),
+        ("Stamp The Club Passport", "Carimbe o Passaporte do Clube"),
+        ("RECORD SIGNINGS FOR", "CONTRATAÇÕES RECORDES DE"),
+        ("TOP 10 SCORERS IN", "TOP 10 ARTILHEIROS EM"),
+        (">Player of the Day<", ">Jogador do Dia<"),
+        (">TODAY'S CLUB PASSPORT<", ">PASSAPORTE DO CLUBE DE HOJE<"),
+        ("Collect all 4 nationality stamps for", "Colecione os 4 carimbos de nacionalidade de"),
+        ("STEP 1 — NAME A QUALIFYING FOOTBALLER:", "ETAPA 1 — NOMEIE UM JOGADOR ELEGÍVEL:"),
+        ("The Nationality Ladder", "A Escada de Nacionalidades"),
+        ("Large Pool &rarr; Rare Unicorn", "Grande Seleção &rarr; Unicórnio Raro"),
+        ("Large Pool → Rare Unicorn", "Grande Seleção → Unicórnio Raro"),
+        ("Complete Ladder &amp; Answers", "Escada Completa e Respostas"),
+        ("Complete Ladder & Answers", "Escada Completa e Respostas"),
+        (
+            "Explore all eligible footballers who played for the anchor club for each nation.",
+            "Explore todos os jogadores elegíveis que atuaram pelo clube-base em cada nacionalidade.",
+        ),
+        ("GAME COMPLETED", "JOGO CONCLUÍDO"),
+        ("View Results", "Ver Resultados"),
+        ("GUESS DESTINATION FOR STEP 1", "ADIVINHE O DESTINO DA ETAPA 1"),
+        (
+            "GUESS ANY MISSING STARTER FROM EITHER TEAM",
+            "ADIVINHE QUALQUER TITULAR FALTANDO DE AMBOS OS TIMES",
+        ),
+        ("MATCH COMPLETED", "PARTIDA ENCERRADA"),
+        (
+            "Review all 22 starters from this historic clash below.",
+            "Veja todos os 22 titulares deste confronto histórico abaixo.",
+        ),
+        ("VIEW RESULTS &amp; SHARE", "VER RESULTADOS E COMPARTILHAR"),
+        ("VIEW RESULTS & SHARE", "VER RESULTADOS E COMPARTILHAR"),
+        ("INCORRECT GUESSES", "PALPITES INCORRETOS"),
+        ("Does the challenger have MORE or LESS?", "O desafiante tem MAIS ou MENOS?"),
+        (
+            "Keyboard: ↑ / M for More · ↓ / L for Less",
+            "Teclado: ↑ / M para Mais · ↓ / L para Menos",
+        ),
+        (">ANCHOR<", ">BASE<"),
+        (">CHALLENGER<", ">DESAFIANTE<"),
+        (">Club Goals<", ">Gols por Clubes<"),
+        (">International Caps<", ">Jogos pela Seleção<"),
+        (">MORE<", ">MAIS<"),
+        (">LESS<", ">MENOS<"),
+        (">FINAL SCORE<", ">PLACAR FINAL<"),
+        (">SUMMARY<", ">RESUMO<"),
+        (">ROUND BREAKDOWN<", ">RESUMO POR RODADA<"),
+        # Header / Footer links & global chrome
+        ("DAILY ARCADE", "ARCADE DIÁRIO"),
+        ("How to Play", "Como Jogar"),
+        (">HOW TO PLAY<", ">COMO JOGAR<"),
+        (">GOT IT<", ">ENTENDI<"),
+        ("Give Up", "Desistir"),
+        (">GIVE UP<", ">DESISTIR<"),
+        ("Check VAR", "Revisar VAR"),
+        ("Report Bug", "Reportar Erro"),
+        ("Privacy Policy", "Política de Privacidade"),
+        ("Terms &amp; Conditions", "Termos de Uso"),
+        ("Cookie Preferences", "Preferências de Cookies"),
+        ("ALL RIGHTS RESERVED.", "TODOS OS DIREITOS RESERVADOS."),
+        (">About</a>", ">Sobre</a>"),
+        (">Contact</a>", ">Contato</a>"),
+        (">All Games</a>", ">Todos os Jogos</a>"),
+        # Controls, counters, buttons & labels
+        (">Prev<", ">Ant.<"),
+        (">Next<", ">Próx.<"),
+        ("PUZZLE #", "DESAFIO #"),
+        ("Lives:&nbsp;", "Vidas:&nbsp;"),
+        ("Lives:", "Vidas:"),
+        (">LIVES<", ">VIDAS<"),
+        (">SOLVED<", ">ACERTOS<"),
+        ("+1 Life", "+1 Vida"),
+        ("Pass &amp; Play", "Passar e Jogar"),
+        ("Pass & Play", "Passar e Jogar"),
+        ("Guessed:&nbsp;", "Acertos:&nbsp;"),
+        ("Guessed:", "Acertos:"),
+        ("Progress:&nbsp;", "Progresso:&nbsp;"),
+        ("Progress:", "Progresso:"),
+        ("Stamp:&nbsp;", "Carimbo:&nbsp;"),
+        ("Stamp:", "Carimbo:"),
+        ("Round ", "Rodada "),
+        ("Score:&nbsp;", "Placar:&nbsp;"),
+        ("Score:", "Placar:"),
+        (">SOLVED<", ">ACERTOS<"),
+        (">Guess player</label>", ">Adivinhar jogador</label>"),
+        (">GUESS<", ">CHUTAR<"),
+        (">SUBMIT<", ">ENVIAR<"),
+        (">Skip<", ">Pular<"),
+        (">Hint<", ">Dica<"),
+        ("Position: Forward", "Posição: Atacante"),
+        (">Loading...<", ">Carregando...<"),
+        # Table headers
+        (
+            '<th scope="col" class="py-3 px-3">Player</th>',
+            '<th scope="col" class="py-3 px-3">Jogador</th>',
+        ),
+        (
+            '<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>',
+            '<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">Clube de Origem</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 text-right">Fee</th>',
+            '<th scope="col" class="py-3 px-3 text-right">Valor</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Year</th>',
+            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Ano</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 text-right">Goals</th>',
+            '<th scope="col" class="py-3 px-3 text-right">Gols</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>',
+            '<th scope="col" class="py-3 px-3 hidden sm:table-cell">Clube</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Apps</th>',
+            '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Jogos</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nationality</th>',
+            '<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nacionalidade</th>',
+        ),
+        (
+            '<th scope="col" class="py-3 px-3 w-24 text-center">Actions</th>',
+            '<th scope="col" class="py-3 px-3 w-24 text-center">Ações</th>',
+        ),
+        # Error messages
+        (
+            "Please select a player name from the dropdown.",
+            "Por favor, selecione o nome de um jogador na lista.",
+        ),
+        (
+            "Please select a club from the autocomplete list.",
+            "Por favor, selecione um clube na lista suspensa.",
+        ),
+        (
+            "Please select a footballer from the dropdown list.",
+            "Por favor, selecione um jogador na lista suspensa.",
+        ),
+        (
+            "Please pick a footballer from the dropdown.",
+            "Por favor, escolha um jogador na lista suspensa.",
+        ),
+        # Result modal
+        (">COMPLETED<", ">CONCLUÍDO<"),
+        (">LINEUPS SOLVED!<", ">ESCALAÇÕES COMPLETAS!<"),
+        (">THE PLAYER WAS<", ">O JOGADOR ERA<"),
+        (">ANCHOR CLUB<", ">CLUBE-BASE<"),
+        (">Guessed</span>", ">Acertos</span>"),
+        (">Found</span>", ">Encontrados</span>"),
+        (">Steps</span>", ">Etapas</span>"),
+        (">Score</span>", ">Placar</span>"),
+        (">Streak</span>", ">Sequência</span>"),
+        (">Best</span>", ">Recorde</span>"),
+        (">Play Past Puzzles<", ">Jogar Desafios Anteriores<"),
+        (">SHARE<", ">COMPARTILHAR<"),
+        (">CLOSE<", ">FECHAR<"),
+        # HTML Attributes (placeholder, aria-label, title, alt)
+        (
+            'placeholder="Type and select player name..."',
+            'placeholder="Digite e selecione o jogador..."',
+        ),
+        ('placeholder="Type and select club..."', 'placeholder="Digite e selecione o clube..."'),
+        ('placeholder="Search player..."', 'placeholder="Buscar jogador..."'),
+        ('placeholder="Type footballer name..."', 'placeholder="Digite o nome do jogador..."'),
+        ('placeholder="Type player name..."', 'placeholder="Digite o nome do jogador..."'),
+        ('aria-label="Back to game lobby"', 'aria-label="Voltar ao lobby de jogos"'),
+        ('aria-label="How to play instructions"', 'aria-label="Instruções de como jogar"'),
+        ('aria-label="Report puzzle issue"', 'aria-label="Reportar problema no desafio"'),
+        ('aria-label="Playmaker on Instagram"', 'aria-label="Playmaker no Instagram"'),
+        ('aria-label="Playmaker on TikTok"', 'aria-label="Playmaker no TikTok"'),
+        ('aria-label="Playmaker on YouTube"', 'aria-label="Playmaker no YouTube"'),
+        ('aria-label="Close how to play modal"', 'aria-label="Fechar janela de como jogar"'),
+        ('aria-label="Close modal"', 'aria-label="Fechar janela"'),
+        (
+            'aria-label="Game Guide and More Challenges"',
+            'aria-label="Guia do jogo e mais desafios"',
+        ),
+        (
+            'aria-label="Reveal this step (costs 1 life)"',
+            'aria-label="Revelar esta etapa (custa 1 vida)"',
+        ),
+        ('aria-label="10-round progress"', 'aria-label="Progresso de 10 rodadas"'),
+        ('title="Switch to English"', 'title="Mudar para Inglês"'),
+        ('title="Cambiar a Español"', 'title="Mudar para Espanhol"'),
+        ('title="How to play"', 'title="Como jogar"'),
+        ('title="Report puzzle issue"', 'title="Reportar problema no desafio"'),
+        ('title="Local 2-Player Pass &amp; Play"', 'title="2 Jogadores Locais (Passar e Jogar)"'),
+        ('title="Local 2-Player Pass & Play"', 'title="2 Jogadores Locais (Passar e Jogar)"'),
+        (
+            'title="Daily puzzle number. Use arrows to play past puzzles!"',
+            'title="Número do desafio diário. Use as setas para jogar desafios anteriores!"',
+        ),
+        (
+            'title="Play previous puzzle (back in time)"',
+            'title="Jogar desafio anterior (voltar no tempo)"',
+        ),
+        ('title="Play newer/today\'s puzzle"', 'title="Jogar desafio mais recente / de hoje"'),
+        ('title="Play previous puzzle"', 'title="Jogar desafio anterior"'),
+        ('title="Play newer puzzle"', 'title="Jogar desafio mais recente"'),
+        ('title="Reveal this step (costs 1 life)"', 'title="Revelar esta etapa (custa 1 vida)"'),
+        ('title="Skip this nationality stamp"', 'title="Pular este carimbo de nacionalidade"'),
+        ('alt="Giphy GIF"', 'alt="GIF animado do Giphy"'),
+        ('alt="Player celebration GIF"', 'alt="GIF de comemoração do jogador"'),
+        ('alt="Anchor player portrait"', 'alt="Retrato do jogador base"'),
+        ('alt="Challenger player portrait"', 'alt="Retrato do jogador desafiante"'),
     ]
+    # Sort descending by source string length so multi-word phrases always match before shorter tokens.
+    ui_replacements.sort(key=lambda pair: len(pair[0]), reverse=True)
+
+    regex_pt_replacements = [
+        (r">\s*TOP TRANSFERS\s*<", ">TOP TRANSFERÊNCIAS<"),
+        (r">\s*TRANSFER DESTINATION\s*<", ">DESTINO DA TRANSFERÊNCIA<"),
+        (r">\s*TOP SCORERS\s*<", ">ARTILHEIROS<"),
+        (r">\s*LIN'EM UP\s*<", ">ESCALAÇÃO<"),
+        (r">\s*PASSPORT FC\s*<", ">PASSAPORTE FC<"),
+        (r">\s*MORE OR LESS\s*<", ">MAIS OU MENOS<"),
+        (r">\s*HOW TO PLAY\s*<", ">COMO JOGAR<"),
+        (r">\s*GOT IT\s*</button>", ">ENTENDI</button>"),
+        (r">\s*CLOSE\s*</button>", ">FECHAR</button>"),
+        (r">\s*SHARE\s*</button>", ">COMPARTILHAR</button>"),
+        (
+            r'<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>\s*SHARE',
+            '<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> COMPARTILHAR',
+        ),
+        (r">\s*GUESS\s*</button>", ">CHUTAR</button>"),
+        (r">\s*SUBMIT\s*</button>", ">ENVIAR</button>"),
+        (r">\s*SUMMARY\s*</button>", ">RESUMO</button>"),
+        (r">\s*GIVE UP\s*</button>", ">DESISTIR</button>"),
+        (r">\s*GIVE UP\s*<", ">DESISTIR<"),
+        (r">\s*LIVES\s*</span>", ">VIDAS</span>"),
+        (r">\s*SOLVED\s*</span>", ">ACERTOS</span>"),
+        (r">\s*([0-3])/3\s+FOUND\s*<", r">\1/3 ENCONTRADOS<"),
+        (r">\s*([0-3])\s+MISSING\s*<", r">\1 FALTANDO<"),
+        (r">\s*FT\s*</span>", ">FIM</span>"),
+        (r">\s*MATCH\s+COMPLETED\s*<", ">PARTIDA ENCERRADA<"),
+        (r">\s*THE\s+PLAYER\s+WAS\s*<", ">O JOGADOR ERA<"),
+        (r">\s*ANCHOR\s+CLUB\s*<", ">CLUBE-BASE<"),
+        (r">\s*INCORRECT\s+GUESSES\s*<", ">PALPITES INCORRETOS<"),
+        (r">\s*GUESS\s+DESTINATION\s+FOR\s+STEP\s+1\s*<", ">ADIVINHE O DESTINO DA ETAPA 1<"),
+        (r">\s*Loading\.\.\.\s*<", ">Carregando...<"),
+        (r">\s*ANCHOR\s*<", ">BASE<"),
+        (r">\s*CHALLENGER\s*<", ">DESAFIANTE<"),
+        (r">\s*MORE\s*<", ">MAIS<"),
+        (r">\s*LESS\s*<", ">MENOS<"),
+        (r">\s*FINAL\s+SCORE\s*<", ">PLACAR FINAL<"),
+        (r">\s*ROUND\s+BREAKDOWN\s*<", ">RESUMO POR RODADA<"),
+        (r">\s*Club Goals\s*<", ">Gols por Clubes<"),
+        (r">\s*International Caps\s*<", ">Jogos pela Seleção<"),
+        (r">\s*Stamp The Club Passport\s*<", ">Carimbe o Passaporte do Clube<"),
+        (r">\s*Career Path Challenge\s*<", ">Desafio de Carreira<"),
+        (
+            r">\s*Top Modern Era Signings \(2012–Present\)\s*<",
+            ">Maiores Contratações da Era Moderna (2012–Presente)<",
+        ),
+        (
+            r">\s*Top Scorers per League &amp; Season\s*<",
+            ">Artilheiros por Liga e Temporada<",
+        ),
+        (r">\s*Top Scorers per League & Season\s*<", ">Artilheiros por Liga e Temporada<"),
+        (
+            r">\s*Review all 22 starters from this historic clash below\.\s*<",
+            ">Veja todos os 22 titulares deste confronto histórico abaixo.<",
+        ),
+        (
+            r">\s*Explore all eligible footballers who played for the anchor club for each nation\.\s*<",
+            ">Explore todos os jogadores elegíveis que atuaram pelo clube-base em cada nacionalidade.<",
+        ),
+        (
+            r">\s*Please select a footballer from the dropdown list\.\s*<",
+            ">Por favor, selecione um jogador na lista suspensa.<",
+        ),
+        (r">\s*Round\s*<span", ">Rodada <span"),
+    ]
+
     segments = _split_script_segments(pt_html)
     for idx in range(0, len(segments), 2):
         seg = segments[idx]
         for en_str, pt_str in ui_replacements:
             seg = seg.replace(en_str, pt_str)
+        for pattern, rep in regex_pt_replacements:
+            seg = re.sub(pattern, rep, seg)
         segments[idx] = seg
     pt_html = "".join(segments)
 
-    # 5. Inject FootyI18n.setLang('pt') before MAX_BACK_DAYS
+    # 5. Inject Portuguese GAME_NOTE and FootyI18n.setLang('pt') before MAX_BACK_DAYS
+    safe_note_pt = game_cfg.get("note_pt", "").replace("\\", "\\\\").replace('"', '\\"')
+    if safe_note_pt:
+        pt_html = re.sub(
+            r'const GAME_NOTE = ".*";', f'const GAME_NOTE = "{safe_note_pt}";', pt_html
+        )
+
     pt_html = pt_html.replace(
         "const MAX_BACK_DAYS",
         "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('pt');\n        const MAX_BACK_DAYS",
