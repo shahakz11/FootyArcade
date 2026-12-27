@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=103"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=103"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=104"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=104"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-6KCLPACW.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=103" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=103"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=104"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=103" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=103"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=104"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -778,11 +778,11 @@ Ediciones por Liga · Top Fichajes
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=103"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=103"></script>
-<script defer src="../../games/footy-permalink.min.js?v=103"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=103"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=103"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=104"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=104"></script>
+<script defer src="../../games/footy-permalink.min.js?v=104"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=104"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=104"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Denmark", "transfers": [{"player_id": 610442, "player_name": "Rasmus Højlund", "nationality": "Denmark", "from_club_name": "Atalanta", "to_club_name": "Manchester United", "transfer_fee": "79800000.0", "transfer_date": "2023-08-05"}, {"player_id": 926952, "player_name": "Patrick Dorgu", "nationality": "Denmark", "from_club_name": "Lecce", "to_club_name": "Manchester United", "transfer_fee": "30000000.0", "transfer_date": "2025-02-02"}, {"player_id": 513245, "player_name": "Jesper Lindstrøm", "nationality": "Denmark", "from_club_name": "Eintracht Frankfurt", "to_club_name": "Napoli", "transfer_fee": "30000000.0", "transfer_date": "2023-08-29"}, {"player_id": 260827, "player_name": "Joachim Andersen", "nationality": "Denmark", "from_club_name": "Crystal Palace", "to_club_name": "Fulham", "transfer_fee": "29500000.0", "transfer_date": "2024-08-23"}, {"player_id": 406634, "player_name": "Matt O'Riley", "nationality": "Denmark", "from_club_name": "Celtic", "to_club_name": "Brighton", "transfer_fee": "29500000.0", "transfer_date": "2024-08-26"}, {"player_id": 69633, "player_name": "Christian Eriksen", "nationality": "Denmark", "from_club_name": "Tottenham", "to_club_name": "Inter", "transfer_fee": "27000000.0", "transfer_date": "2020-01-28"}, {"player_id": 99331, "player_name": "Jannik Vestergaard", "nationality": "Denmark", "from_club_name": "Borussia Mönchengladbach", "to_club_name": "Southampton", "transfer_fee": "25000000.0", "transfer_date": "2018-07-13"}, {"player_id": 585323, "player_name": "Filip Jørgensen", "nationality": "Denmark", "from_club_name": "Villarreal", "to_club_name": "Chelsea", "transfer_fee": "24500000.0", "transfer_date": "2024-07-30"}, {"player_id": 807386, "player_name": "Conrad Harder", "nationality": "Denmark", "from_club_name": "Sporting CP", "to_club_name": "RB Leipzig", "transfer_fee": "24000000.0", "transfer_date": "2025-09-01"}, {"player_id": 400536, "player_name": "Mads Hermansen", "nationality": "Denmark", "from_club_name": "Leicester City", "to_club_name": "West Ham United", "transfer_fee": "20800000.0", "transfer_date": "2025-08-09"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -794,6 +794,6 @@ Ediciones por Liga · Top Fichajes
         const DAY_OFFSET       = 7;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=103"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=104"></script>
 </body>
 </html>

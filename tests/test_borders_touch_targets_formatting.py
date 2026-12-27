@@ -192,14 +192,18 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             "Unscoped header img[src*='playmaker_header_logo'] 16px/12px mobile cap must not exist",
         )
 
-        # Info pages (EN & ES) must carry .fa-social-link in both header and footer (6 links total)
+        # Info & legal pages (EN & ES) must carry .fa-social-link in both header and footer (6 links total)
         for rel in (
             "contact.html",
             "about.html",
             "report-bug.html",
+            "privacy.html",
+            "terms.html",
             "es/contact.html",
             "es/about.html",
             "es/report-bug.html",
+            "es/privacy.html",
+            "es/terms.html",
         ):
             html = read_file(rel)
             header_m = re.search(r"<header\b[\s\S]*?</header>", html)

@@ -1872,6 +1872,131 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 guard.assert_no_errors(f"lobby label-in-name {lang} {theme}")
 
+    def test_lobby_and_modal_resume_cta_priority_en_and_es(self):
+        """Seeding an in_progress game alongside unplayed games renders RESUME:/REANUDAR: with data-cta-mode=resume in lobby and result modal."""
+        cases = (
+            ("en", "/index.html", "/games/played_with.html", "RESUME:"),
+            ("es", "/es/index.html", "/es/games/played_with.html", "REANUDAR:"),
+        )
+        for lang, lobby_route, game_route, expected_prefix in cases:
+            with self.subTest(lang=lang):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                # Seed top_scorers as in_progress while top_transfers (earlier in registry) remains unplayed
+                page.evaluate(
+                    """() => {
+                        const pNum = window.FootyUI.getGamePuzzleNum('top_scorers');
+                        const storage = new window.FootyUI.FootyStorage('top_scorers');
+                        storage.saveInProgress(pNum, { probe: true }, false);
+                    }"""
+                )
+                page.reload(wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                hub_cta = page.locator("#fa-hub-next-game-cta")
+                self.assertTrue(
+                    hub_cta.is_visible(), f"{lobby_route}: #fa-hub-next-game-cta must be visible"
+                )
+                self.assertEqual(
+                    hub_cta.get_attribute("data-game-id"),
+                    "top_scorers",
+                    f"{lobby_route}: in_progress game must outrank unplayed games in hub CTA",
+                )
+                self.assertEqual(
+                    hub_cta.get_attribute("data-cta-mode"),
+                    "resume",
+                    f"{lobby_route}: #fa-hub-next-game-cta must set data-cta-mode='resume'",
+                )
+                hub_title = hub_cta.locator(".fa-daily-strip-cta-title").inner_text().strip()
+                self.assertTrue(
+                    hub_title.upper().startswith(expected_prefix),
+                    f"{lobby_route}: expected hub CTA title starting with {expected_prefix!r}, got {hub_title!r}",
+                )
+
+                # Navigate to another game, finish it, and verify #fa-modal-next-game-cta also prioritizes resume
+                page.goto(f"{self.base_url}{game_route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                page.locator("#give-up-btn").click()
+                page.locator("#fa-confirm-ok").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-confirm-ok").click()
+                page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)
+
+                modal_cta = page.locator("#fa-modal-next-game-cta")
+                modal_cta.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    modal_cta.get_attribute("data-game-id"),
+                    "top_scorers",
+                    f"{game_route}: in_progress game must outrank unplayed games in modal CTA",
+                )
+                self.assertEqual(
+                    modal_cta.get_attribute("data-cta-mode"),
+                    "resume",
+                    f"{game_route}: #fa-modal-next-game-cta must set data-cta-mode='resume'",
+                )
+                modal_title = modal_cta.locator(".fa-modal-next-cta-title").inner_text().strip()
+                self.assertTrue(
+                    modal_title.upper().startswith(expected_prefix),
+                    f"{game_route}: expected modal CTA title starting with {expected_prefix!r}, got {modal_title!r}",
+                )
+
+                guard.assert_no_errors(f"resume CTA priority {lang}")
+
+    def test_lobby_archive_overflow_to_permalink_when_all_seven_days_completed_en_and_es(self):
+        """Completing all 7 recent archive days (_d1.._d7) for a game with puzzleNum > 8 links to _p{N-8}.html."""
+        cases = (
+            ("en", "/index.html"),
+            ("es", "/es/index.html"),
+        )
+        for lang, lobby_route in cases:
+            with self.subTest(lang=lang, route=lobby_route):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                puzzle_num = page.evaluate(
+                    """() => {
+                        const pNum = window.FootyUI.getGamePuzzleNum('top_transfers');
+                        const storage = new window.FootyUI.FootyStorage('top_transfers');
+                        for (let d = 1; d <= 7; d++) {
+                            storage.recordResult(pNum - d, true, 10, 10, true, 'win');
+                        }
+                        return pNum;
+                    }"""
+                )
+                self.assertGreater(
+                    puzzle_num,
+                    8,
+                    f"{lobby_route}: expected top_transfers puzzleNum > 8, got {puzzle_num}",
+                )
+
+                page.reload(wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                archive_link = page.locator(
+                    'a.fa-card-archive-link[data-archive-game-id="top_transfers"]'
+                )
+                archive_link.wait_for(state="visible", timeout=5000)
+                href = archive_link.get_attribute("href") or ""
+                expected_suffix = f"top_transfers_p{puzzle_num - 8}.html"
+                self.assertTrue(
+                    href.endswith(expected_suffix),
+                    f"{lobby_route}: expected 7/7 archive link ending with {expected_suffix!r}, got {href!r}",
+                )
+                self.assertNotIn(
+                    "_d1.html",
+                    href,
+                    f"{lobby_route}: 7/7 archive link must not wrap back to _d1.html: {href!r}",
+                )
+                self.assertEqual(archive_link.get_attribute("data-days-ago"), "8")
+
+                progress_el = archive_link.locator('[data-archive-progress="true"]')
+                self.assertEqual(progress_el.inner_text().strip(), "7/7")
+                self.assertIn("is-complete", (progress_el.get_attribute("class") or "").split())
+
+                guard.assert_no_errors(f"lobby 7/7 archive overflow {lang}")
+
 
 if __name__ == "__main__":
     unittest.main()
