@@ -356,7 +356,15 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         marketing_md = (REPO_ROOT / "MARKETING.md").read_text(encoding="utf-8")
 
         self.assertEqual(manifest["theme"], "Editorial Emerald")
-        for color_hex in ("#10B981", "#059669", "#0F172A", "#1E293B", "#F8FAFC", "#94A3B8", "#020617"):
+        for color_hex in (
+            "#10B981",
+            "#059669",
+            "#0F172A",
+            "#1E293B",
+            "#F8FAFC",
+            "#94A3B8",
+            "#020617",
+        ):
             self.assertIn(color_hex, manifest["colors"].values())
             self.assertIn(color_hex, marketing_md, f"Missing {color_hex} in MARKETING.md")
 
@@ -373,7 +381,9 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         ):
             self.assertIn(token, carousel, f"Missing token {token!r} in h2h_carousel_template.html")
 
-        self.assertIn("brand_tokens.json", theme_ts, "theme.ts must consume shared brand_tokens.json")
+        self.assertIn(
+            "brand_tokens.json", theme_ts, "theme.ts must consume shared brand_tokens.json"
+        )
         for key in (
             "DARK_EMERALD",
             "EDITORIAL_EMERALD",
