@@ -895,7 +895,7 @@ class TestOutreachProspector(unittest.TestCase):
                 },
             ]
 
-        def fake_scan(domain, *, language="es", source="manual"):
+        def fake_scan(domain, *, language="es", source="manual", category_bucket=""):
             return {
                 "domain": domain,
                 "company": domain.split(".")[0].title(),
@@ -1015,7 +1015,7 @@ class TestOutreachProspector(unittest.TestCase):
                 }
             ]
 
-        def fake_scan(domain, *, language="en", source="manual"):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket=""):
             return {
                 "domain": domain,
                 "company": "Fresh Footy Quiz",
@@ -1343,7 +1343,7 @@ class TestOutreachProspector(unittest.TestCase):
             }
 
         # 1. Partial summary flushed when an unexpected exception aborts scanning
-        def fake_scan_raises(domain, *, language="en", source="manual"):
+        def fake_scan_raises(domain, *, language="en", source="manual", category_bucket=""):
             if domain == "secondfooty.example":
                 raise RuntimeError("simulated scan crash")
             return _ok_scan_result(domain, language, source)
@@ -1377,7 +1377,7 @@ class TestOutreachProspector(unittest.TestCase):
         if hasattr(signal, "SIGTERM"):
             prev_handler = signal.getsignal(signal.SIGTERM)
 
-            def fake_scan_sigterm(domain, *, language="en", source="manual"):
+            def fake_scan_sigterm(domain, *, language="en", source="manual", category_bucket=""):
                 if domain == "secondfooty.example":
                     os.kill(os.getpid(), signal.SIGTERM)
                 return _ok_scan_result(domain, language, source)
@@ -1574,7 +1574,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-futbol-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             call_log.append(("scan", [domain]))
             # Expire time budget right after scanning the first Spanish domain
             if domain == "es-futbol-1.example":
@@ -1872,7 +1872,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             scan_deadlines[language] = deadline
             scanned_domains.append(domain)
             if domain == "en-1.example":
@@ -1941,7 +1941,9 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-slow-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan_2(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan_2(
+            domain, *, language="en", source="manual", category_bucket="", deadline=None
+        ):
             scan_deadlines2[language] = deadline
             scanned2.append(domain)
             if domain == "en-fast.example":
@@ -2049,7 +2051,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": f"{lang}-cand-2.example", "language": lang, "source": "curated"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             self.assertIsNotNone(deadline)
             self.assertGreater(deadline, clock["now"])
             scanned_by_lang[language].append(domain)
@@ -2351,6 +2353,89 @@ class TestOutreachProspector(unittest.TestCase):
             }
         )
         self.assertEqual(editorial_payload["categoryKey"], "editorial")
+
+    def test_derive_prospect_category_key_shared_parity_fixtures(self):
+        fixtures_path = REPO_ROOT / "tests" / "fixtures" / "outreach_category_fixtures.json"
+        fixtures = json.loads(fixtures_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(fixtures), 10)
+
+        for case in fixtures:
+            with self.subTest(case=case["name"], domain=case["domain"]):
+                actual = outreach_prospector.derive_prospect_category_key(
+                    source=case.get("source", ""),
+                    category_bucket=case.get("category_bucket", ""),
+                    domain=case.get("domain", ""),
+                    company=case.get("company", ""),
+                    html=case.get("html", ""),
+                )
+                self.assertEqual(
+                    actual,
+                    case["expected"],
+                    f"{case['name']} ({case['domain']}): expected {case['expected']}, got {actual}",
+                )
+
+    def test_run_discovery_pipeline_propagates_category_bucket_to_scan_prospect_domain(self):
+        seen_scan_calls = []
+
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {
+                    "domain": "charladefutbol.com",
+                    "source": "curated_directory",
+                    "region": "LATAM",
+                    "category_bucket": "latam_podcast",
+                },
+                {
+                    "domain": "scoutfantasy.example",
+                    "source": "curated_directory",
+                    "region": "GB",
+                    "category_bucket": "football_media",
+                },
+            ]
+
+        real_scan = outreach_prospector.scan_prospect_domain
+
+        def spy_scan(domain, **kwargs):
+            seen_scan_calls.append((domain, dict(kwargs)))
+            return real_scan(domain, **kwargs)
+
+        def fake_fetch(url, **_kwargs):
+            if "charladefutbol.com" in url:
+                return (
+                    '<html lang="es"><head><title>Charla de Fútbol</title></head>'
+                    "<body><main><h1>Actualidad del fútbol y Liga</h1>"
+                    "<p>Contacto: hola@charladefutbol.com</p></main></body></html>",
+                    "https://charladefutbol.com",
+                )
+            return (
+                '<html lang="es"><head><title>Scout Fantasy</title></head>'
+                "<body><main><h1>Fantasy Premier League y fútbol</h1>"
+                "<p>Contacto: team@scoutfantasy.example</p></main>"
+                "<footer><a href='https://youtube.com/@scoutfantasy'>YouTube</a></footer></body></html>",
+                "https://scoutfantasy.example",
+            )
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=spy_scan),
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("es",), max_prospects=5, dry_run=True
+            )
+
+        self.assertEqual(len(seen_scan_calls), 2)
+        self.assertEqual(seen_scan_calls[0][0], "charladefutbol.com")
+        self.assertEqual(seen_scan_calls[0][1].get("category_bucket"), "latam_podcast")
+        self.assertEqual(seen_scan_calls[1][0], "scoutfantasy.example")
+        self.assertEqual(seen_scan_calls[1][1].get("category_bucket"), "football_media")
+
+        by_domain = {p["domain"]: p for p in summary["prospects"]}
+        self.assertEqual(by_domain["charladefutbol.com"]["categoryKey"], "creator")
+        self.assertEqual(by_domain["scoutfantasy.example"]["categoryKey"], "fantasy")
 
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)

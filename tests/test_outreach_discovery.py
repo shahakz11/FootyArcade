@@ -734,7 +734,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 },
             ]
 
-        def fake_scan(domain, *, language="en", source="discovery"):
+        def fake_scan(domain, *, language="en", source="discovery", category_bucket=""):
             return {
                 "domain": domain,
                 "company": domain.split(".")[0].title(),
