@@ -155,6 +155,244 @@ VERIFIED_BALLON_DOR_WINNER_QIDS = frozenset(
     }
 )
 
+# Canonical set of all 231 distinct FIFA World Cup winner Wikidata QIDs (1990–2026).
+# Used by audit_master_entities() to enforce full 1990–2026 squad completeness in world_cup_winner.
+VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS = frozenset(
+    {
+        "Q159045",  # 1990 Andreas Brehme
+        "Q154856",  # 1990 Andreas Köpke
+        "Q155919",  # 1990 Andreas Möller
+        "Q833002",  # 1990 Bodo Illgner
+        "Q550144",  # 1990 Frank Mill
+        "Q77305",  # 1990 Guido Buchwald
+        "Q694904",  # 1990 Günter Hermann
+        "Q551633",  # 1990 Hans Pflügler
+        "Q57079",  # 1990 Jürgen Klinsmann
+        "Q308925",  # 1990 Jürgen Kohler
+        "Q159951",  # 1990 Karl-Heinz Riedle
+        "Q159948",  # 1990 Klaus Augenthaler
+        "Q36386",  # 1990 Lothar Matthäus
+        "Q366493",  # 1990 Olaf Thon
+        "Q698937",  # 1990 Paul Steiner
+        "Q47516",  # 1990 Pierre Littbarski
+        "Q380629",  # 1990 Raimond Aumann
+        "Q44464",  # 1990 Rudi Völler
+        "Q327285",  # 1990 Stefan Reuter
+        "Q57433",  # 1990 Thomas Berthold
+        "Q155911",  # 1990 Thomas Häßler
+        "Q455161",  # 1990 Uwe Bein
+        "Q297721",  # 1994 Aldair
+        "Q204825",  # 1994 Bebeto
+        "Q351827",  # 1994 Branco
+        "Q178683",  # 1994, 2002 Cafu
+        "Q295891",  # 1994 Cláudio Taffarel
+        "Q215890",  # 1994 Dunga
+        "Q2015814",  # 1994 Gilmar Rinaldi
+        "Q163750",  # 1994 Jorginho
+        "Q46741",  # 1994 Leonardo
+        "Q342457",  # 1994 Mauro Silva
+        "Q350761",  # 1994 Mazinho
+        "Q1526974",  # 1994 Márcio Santos
+        "Q381729",  # 1994 Müller
+        "Q316229",  # 1994 Paulo Sérgio
+        "Q312895",  # 1994 Raí
+        "Q428431",  # 1994 Ricardo Rocha
+        "Q178649",  # 1994 Romário
+        "Q529207",  # 1994, 2002 Ronaldo
+        "Q929023",  # 1994 Ronaldão
+        "Q509812",  # 1994 Viola
+        "Q196897",  # 1994 Zetti
+        "Q204555",  # 1994 Zinho
+        "Q350738",  # 1998 Alain Boghossian
+        "Q372046",  # 1998 Bernard Diomède
+        "Q314328",  # 1998 Bernard Lama
+        "Q44073",  # 1998 Bixente Lizarazu
+        "Q286511",  # 1998 Christian Karembeu
+        "Q176755",  # 1998 Christophe Dugarry
+        "Q183967",  # 1998 David Trezeguet
+        "Q508711",  # 1998 Didier Deschamps
+        "Q269883",  # 1998 Emmanuel Petit
+        "Q191139",  # 1998 Fabien Barthez
+        "Q290769",  # 1998 Frank Leboeuf
+        "Q1839",  # 1998 Laurent Blanc
+        "Q180326",  # 1998 Lilian Thuram
+        "Q2332935",  # 1998 Lionel Charbonnier
+        "Q193625",  # 1998 Marcel Desailly
+        "Q46347",  # 1998 Patrick Vieira
+        "Q113156",  # 1998 Robert Pires
+        "Q125669",  # 1998 Stéphane Guivarc'h
+        "Q45901",  # 1998 Thierry Henry
+        "Q299624",  # 1998 Vincent Candela
+        "Q217482",  # 1998 Youri Djorkaeff
+        "Q1835",  # 1998 Zinedine Zidane
+        "Q252711",  # 2002 Anderson Polga
+        "Q311641",  # 2002 Denílson
+        "Q188544",  # 2002 Dida
+        "Q296058",  # 2002 Edmílson
+        "Q535429",  # 2002 Edílson
+        "Q190142",  # 2002 Gilberto Silva
+        "Q237561",  # 2002 Juliano Belletti
+        "Q318184",  # 2002 Juninho Paulista
+        "Q1990849",  # 2002 Júnior
+        "Q531814",  # 2002 Kaká
+        "Q311035",  # 2002 Kléberson
+        "Q350756",  # 2002 Luizão
+        "Q156822",  # 2002 Lúcio
+        "Q342474",  # 2002 Marcos
+        "Q72886",  # 2002 Ricardinho
+        "Q483577",  # 2002 Rivaldo
+        "Q429039",  # 2002 Roberto Carlos
+        "Q1249859",  # 2002 Rogério Ceni
+        "Q39444",  # 2002 Ronaldinho
+        "Q315831",  # 2002 Roque Júnior
+        "Q1982869",  # 2002 Vampeta
+        "Q182451",  # 2006 Alberto Gilardino
+        "Q624",  # 2006 Alessandro Del Piero
+        "Q227892",  # 2006 Alessandro Nesta
+        "Q107051",  # 2006 Andrea Barzagli
+        "Q43926",  # 2006 Andrea Pirlo
+        "Q294565",  # 2006 Angelo Peruzzi
+        "Q154478",  # 2006 Cristian Zaccardo
+        "Q168497",  # 2006 Daniele De Rossi
+        "Q102027",  # 2006 Fabio Cannavaro
+        "Q230529",  # 2006 Fabio Grosso
+        "Q126503",  # 2006 Filippo Inzaghi
+        "Q20110",  # 2006 Francesco Totti
+        "Q116980",  # 2006 Gennaro Gattuso
+        "Q182907",  # 2006 Gianluca Zambrotta
+        "Q68060",  # 2006 Gianluigi Buffon
+        "Q186478",  # 2006 Luca Toni
+        "Q234866",  # 2006 Marco Amelia
+        "Q185081",  # 2006 Marco Materazzi
+        "Q125438",  # 2006 Massimo Oddo
+        "Q189716",  # 2006 Mauro Camoranesi
+        "Q299105",  # 2006 Simone Barone
+        "Q232789",  # 2006 Simone Perrotta
+        "Q191869",  # 2006 Vincenzo Iaquinta
+        "Q43729",  # 2010 Andrés Iniesta
+        "Q17158",  # 2010 Carles Puyol
+        "Q186415",  # 2010 Carlos Marchena
+        "Q17499",  # 2010 Cesc Fàbregas
+        "Q161069",  # 2010 David Silva
+        "Q83006",  # 2010 David Villa
+        "Q187891",  # 2010 Fernando Llorente
+        "Q42731",  # 2010 Fernando Torres
+        "Q17507",  # 2010 Gerard Piqué
+        "Q11584",  # 2010 Iker Casillas
+        "Q201752",  # 2010 Javi Martínez
+        "Q185093",  # 2010 Jesús Navas
+        "Q188793",  # 2010 Joan Capdevila
+        "Q168740",  # 2010 Juan Mata
+        "Q179773",  # 2010 Pedro
+        "Q163666",  # 2010 Pepe Reina
+        "Q4599",  # 2010 Raúl Albiol
+        "Q49704",  # 2010 Sergio Busquets
+        "Q483309",  # 2010 Sergio Ramos
+        "Q47548",  # 2010 Víctor Valdés
+        "Q208104",  # 2010 Xabi Alonso
+        "Q17500",  # 2010 Xavi
+        "Q250901",  # 2010 Álvaro Arbeloa
+        "Q58377",  # 2014 André Schürrle
+        "Q44298",  # 2014 Bastian Schweinsteiger
+        "Q152897",  # 2014 Benedikt Höwedes
+        "Q1085348",  # 2014 Christoph Kramer
+        "Q823064",  # 2014 Erik Durm
+        "Q315697",  # 2014 Julian Draxler
+        "Q151260",  # 2014 Jérôme Boateng
+        "Q158367",  # 2014 Kevin Großkreutz
+        "Q134976",  # 2014 Lukas Podolski
+        "Q107365",  # 2014 Manuel Neuer
+        "Q104454",  # 2014 Mario Götze
+        "Q110053",  # 2014 Mats Hummels
+        "Q129109",  # 2014 Matthias Ginter
+        "Q83488",  # 2014 Mesut Özil
+        "Q80471",  # 2014 Miroslav Klose
+        "Q70550",  # 2014 Per Mertesacker
+        "Q43682",  # 2014 Philipp Lahm
+        "Q154397",  # 2014 Roman Weidenfeller
+        "Q155049",  # 2014 Ron-Robert Zieler
+        "Q54094",  # 2014 Sami Khedira
+        "Q694014",  # 2014 Shkodran Mustafi
+        "Q43666",  # 2014 Thomas Müller
+        "Q131234",  # 2014 Toni Kroos
+        "Q1909",  # 2018 Adil Rami
+        "Q2839693",  # 2018 Alphonse Areola
+        "Q455462",  # 2018 Antoine Griezmann
+        "Q2896171",  # 2018 Benjamin Mendy
+        "Q19599124",  # 2018 Benjamin Pavard
+        "Q1921",  # 2018 Blaise Matuidi
+        "Q15406583",  # 2018 Corentin Tolisso
+        "Q66737676",  # 2018 Djibril Sidibé
+        "Q27476",  # 2018 Florian Thauvin
+        "Q1907",  # 2018 Hugo Lloris
+        "Q21621995",  # 2018 Kylian Mbappé
+        "Q18924954",  # 2018 Lucas Hernández
+        "Q16665941",  # 2018 N'Golo Kanté
+        "Q14778629",  # 2018 Nabil Fekir
+        "Q1911",  # 2018 Olivier Giroud
+        "Q20851003",  # 2018 Ousmane Dembélé
+        "Q129027",  # 2018 Paul Pogba
+        "Q18325379",  # 2018 Presnel Kimpembe
+        "Q489039",  # 2018 Raphaël Varane
+        "Q13308",  # 2018 Samuel Umtiti
+        "Q1924",  # 2018 Steve Mandanda
+        "Q442492",  # 2018 Steven Nzonzi
+        "Q15081905",  # 2018 Thomas Lemar
+        "Q33297140",  # 2022 Alexis Mac Allister
+        "Q28058687",  # 2022 Cristian Romero
+        "Q3275904",  # 2022 Emiliano Martínez
+        "Q96105248",  # 2022 Enzo Fernández
+        "Q19345715",  # 2022 Exequiel Palacios
+        "Q5484508",  # 2022 Franco Armani
+        "Q3761173",  # 2022 Germán Pezzella
+        "Q5879014",  # 2022 Gerónimo Rulli
+        "Q26255087",  # 2022 Gonzalo Montiel
+        "Q18224850",  # 2022 Guido Rodríguez
+        "Q29841260",  # 2022 Juan Foyth
+        "Q59381180",  # 2022 Julián Alvarez
+        "Q21484126",  # 2022 Lautaro Martínez
+        "Q630170",  # 2022 Leandro Paredes
+        "Q615",  # 2022 Lionel Messi
+        "Q30881092",  # 2022 Lisandro Martínez
+        "Q17462635",  # 2022 Marcos Acuña
+        "Q22082590",  # 2022 Nahuel Molina
+        "Q182063",  # 2022 Nicolás Otamendi
+        "Q3876530",  # 2022 Nicolás Tagliafico
+        "Q965846",  # 2022 Papu Gómez
+        "Q166317",  # 2022 Paulo Dybala
+        "Q6110670",  # 2022 Rodrigo De Paul
+        "Q57293140",  # 2022 Thiago Almada
+        "Q10855654",  # 2022 Ángel Correa
+        "Q251683",  # 2022 Ángel Di María
+        "Q921324",  # 2026 Alejandro Grimaldo
+        "Q3855340",  # 2026 Aymeric Laporte
+        "Q18719485",  # 2026 Borja Iglesias
+        "Q19560313",  # 2026 Dani Olmo
+        "Q19665907",  # 2026 David Raya
+        "Q59938996",  # 2026 Eric García
+        "Q18637930",  # 2026 Fabián Ruiz
+        "Q44297797",  # 2026 Ferran Torres
+        "Q108111889",  # 2026 Gavi
+        "Q110258306",  # 2026 Joan García
+        "Q113704154",  # 2026 Lamine Yamal
+        "Q22082505",  # 2026 Marc Cucurella
+        "Q110220404",  # 2026 Marc Pubill
+        "Q21130285",  # 2026 Marcos Llorente
+        "Q63384759",  # 2026 Martín Zubimendi
+        "Q17612631",  # 2026 Mikel Merino
+        "Q21195147",  # 2026 Mikel Oyarzabal
+        "Q104414736",  # 2026 Nico Williams
+        "Q118473161",  # 2026 Pau Cubarsí
+        "Q66606355",  # 2026 Pedri
+        "Q44080929",  # 2026 Pedro Porro
+        "Q20994118",  # 2026 Rodri
+        "Q23908113",  # 2026 Unai Simón
+        "Q121422889",  # 2026 Víctor Muñoz
+        "Q100735281",  # 2026 Yéremy Pino
+        "Q97404267",  # 2026 Álex Baena
+    }
+)
+
 
 def _find_unnormalized_club_label_issue(label: str) -> str | None:
     """Return a diagnostic message if a club label contains non-Latin scripts or unnormalized legal prefixes."""
@@ -3092,6 +3330,27 @@ class PuzzleVerifier:
                                     f"data/honours_registry.json (ballon_dor): missing {len(missing_qids)} "
                                     f"of {len(VERIFIED_BALLON_DOR_WINNER_QIDS)} verified Ballon d'Or winners "
                                     f"({', '.join(missing_qids)})",
+                                    "player",
+                                    "honours_registry.json",
+                                )
+                    elif hid == "world_cup_winner":
+                        resolved_qids = {
+                            str(e.get("wikidata_qid") or "").strip()
+                            for e in entries
+                            if isinstance(e, dict) and str(e.get("wikidata_qid") or "").strip()
+                        }
+                        if len(self.all_players) >= 1000:
+                            missing_qids = sorted(
+                                VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS - resolved_qids
+                            )
+                            if missing_qids:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json (world_cup_winner): missing {len(missing_qids)} "
+                                    f"of {len(VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS)} verified 1990–2026 "
+                                    f"FIFA World Cup winners ({', '.join(missing_qids)})",
                                     "player",
                                     "honours_registry.json",
                                 )
