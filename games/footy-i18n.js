@@ -58,6 +58,8 @@
       streak_comeback_repair_desc:
         'Complete 1 yesterday archive puzzle before {resetTime} to restore your streak.',
       streak_comeback_repair_cta: "Repair Yesterday's Puzzle",
+      streak_modal_repair_prompt: 'Restore your {count}-day streak',
+      streak_modal_repair_cta: 'Repair Yesterday',
       rem_desc_local: 'Choose when to get reminded before the {resetTime} reset',
       backup_section_title: 'BACKUP & RESTORE',
       backup_desc: 'Save or move your game history and streaks across devices with no account.',
@@ -737,6 +739,8 @@
       streak_comeback_repair_desc:
         'Completa 1 puzzle del archivo de ayer antes de {resetTime} para restaurar tu racha.',
       streak_comeback_repair_cta: 'Reparar puzzle de ayer',
+      streak_modal_repair_prompt: 'Restaura tu racha de {count} días',
+      streak_modal_repair_cta: 'Reparar ayer',
       rem_desc_local: 'Elige cuándo recibir aviso antes del reinicio {resetTime}',
       backup_section_title: 'COPIA DE SEGURIDAD Y RESTAURACIÓN',
       backup_desc: 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.',
