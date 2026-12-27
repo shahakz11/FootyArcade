@@ -1540,6 +1540,142 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             finally:
                 context.close()
 
+    def test_pass_and_play_club_connect_and_played_with_turns_to_win_en_and_es(self) -> None:
+        """Pass & Play club_connect and played_with execute wrong and correct turns through a win in EN/ES without mutating solo localStorage."""
+        cases = (
+            (
+                "en",
+                "games/club_connect.html?mode=pass-and-play",
+                "club_connect",
+                "ALEX'S TURN",
+                "SAM'S TURN",
+                "SAM WINS!",
+            ),
+            (
+                "es",
+                "es/games/club_connect.html?mode=pass-and-play",
+                "club_connect",
+                "TURNO DE ALEX",
+                "TURNO DE SAM",
+                "¡GANA SAM!",
+            ),
+            (
+                "en",
+                "games/played_with.html?mode=pass-and-play",
+                "played_with",
+                "ALEX'S TURN",
+                "SAM'S TURN",
+                "SAM WINS!",
+            ),
+            (
+                "es",
+                "es/games/played_with.html?mode=pass-and-play",
+                "played_with",
+                "TURNO DE ALEX",
+                "TURNO DE SAM",
+                "¡GANA SAM!",
+            ),
+        )
+
+        for locale, rel_url, mode, p1_turn, p2_turn, expected_win_title in cases:
+            with self.subTest(locale=locale, mode=mode):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(rel_url), wait_until="domcontentloaded")
+                    _assert_setup_visible_and_onboarding_suppressed(page)
+
+                    ls_before = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-pnp-turn-0")).to_have_text(p1_turn, timeout=5000)
+
+                    initial_p1_lives = page.evaluate(
+                        "() => window.FootyPassAndPlay.getState().players[0].lives"
+                    )
+
+                    # Resolve the exact correct answer and a guaranteed wrong catalog answer
+                    answers = page.evaluate(
+                        """(modeId) => {
+                            if (modeId === 'club_connect') {
+                                const correct = (typeof DAILY_CLUBCONNECT_GAME !== 'undefined' && DAILY_CLUBCONNECT_GAME.club) || '';
+                                const wrongCandidates = ['Arsenal', 'Ajax', 'Benfica', 'Porto', 'Celtic', 'Sevilla'];
+                                const wrong = wrongCandidates.find(
+                                    (c) => c.toLowerCase() !== String(correct).trim().toLowerCase()
+                                );
+                                return { correct, wrong };
+                            }
+                            const correct = (typeof DAILY_PLAYEDWITH_GAME !== 'undefined' && DAILY_PLAYEDWITH_GAME.mystery_player) || '';
+                            const wrongCandidates = ['Lionel Messi', 'Cristiano Ronaldo', 'Luka Modric', 'Manuel Neuer', 'Gianluigi Buffon'];
+                            const wrong = wrongCandidates.find(
+                                (p) => p.toLowerCase() !== String(correct).trim().toLowerCase()
+                            );
+                            return { correct, wrong };
+                        }""",
+                        mode,
+                    )
+                    self.assertTrue(answers["correct"], f"[{locale}/{mode}] Missing live answer")
+                    self.assertTrue(answers["wrong"], f"[{locale}/{mode}] Missing wrong candidate")
+
+                    def _submit_pnp_guess(text: str) -> None:
+                        guess_input = page.locator("#guess-input")
+                        expect(guess_input).to_be_visible(timeout=5000)
+                        guess_input.fill(text)
+                        page.locator("#submit-btn").click()
+
+                    # Turn 1 (Alex): wrong guess deducts 1 life, keeps score 0, passes turn to Sam
+                    _submit_pnp_guess(answers["wrong"])
+                    expect(page.locator("#fa-pnp-turn-1")).to_have_text(p2_turn, timeout=5000)
+                    expect(page.locator("#fa-pnp-score-0")).to_have_text("0", timeout=5000)
+                    p1_lives_after_wrong = page.evaluate(
+                        "() => window.FootyPassAndPlay.getState().players[0].lives"
+                    )
+                    self.assertEqual(p1_lives_after_wrong, initial_p1_lives - 1)
+
+                    # Turn 2 (Sam): correct guess scores points and finishes match with Sam winning
+                    _submit_pnp_guess(answers["correct"])
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-pnp-result-title")).to_have_text(
+                        expected_win_title, timeout=5000
+                    )
+                    p2_score = int(page.locator("#fa-pnp-score-1").inner_text().strip())
+                    self.assertGreater(
+                        p2_score,
+                        0,
+                        f"[{locale}/{mode}] Expected Sam score > 0 after winning guess, got {p2_score}",
+                    )
+                    expect(page.locator("#fa-pnp-score-0")).to_have_text("0", timeout=5000)
+
+                    # Dismiss modal, exit to solo, and verify solo localStorage remained completely untouched
+                    page.keyboard.press("Escape")
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+                    page.locator("#fa-pnp-exit-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+
+                    ls_after = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+                    self.assertEqual(
+                        ls_after,
+                        ls_before,
+                        f"[{locale}/{mode}] Pass & Play guess turns mutated solo localStorage",
+                    )
+
+                    guard.assert_no_errors(
+                        context=f"pass_and_play {mode} guess turns to win [{locale}]"
+                    )
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

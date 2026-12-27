@@ -677,8 +677,19 @@ def is_parked_html(html: str) -> bool:
     return find_parked_html_signature(html) is not None
 
 
-def select_primary_email(emails: list[str] | set[str]) -> tuple[str, list[str]]:
+def select_primary_email(
+    emails: list[str] | set[str],
+    prospect_domain: str | None = None,
+) -> tuple[str, list[str]]:
     """Filters out blocked prefixes / parked domains and selects the best outreach inbox.
+
+    When prospect_domain is provided, accepted emails are prioritized by domain affinity:
+      1. Same domain or subdomain of prospect_domain
+      2. Public webmail domains (PUBLIC_WEBMAIL_DOMAINS)
+      3. Unrelated third-party domains
+
+    Within the highest available tier, PREFERRED_EMAIL_LOCAL_PREFIXES ordering and
+    alphabetical tie-breaking are preserved.
 
     Returns (primary_email_or_empty, rejected_emails).
     """
@@ -697,13 +708,37 @@ def select_primary_email(emails: list[str] | set[str]) -> tuple[str, list[str]]:
     if not accepted:
         return "", rejected
 
-    for prefix in PREFERRED_EMAIL_LOCAL_PREFIXES:
+    clean_prospect = str(prospect_domain or "").strip().lower().rstrip(".")
+    if clean_prospect.startswith("www."):
+        clean_prospect = clean_prospect[4:]
+
+    if clean_prospect:
+        same_domain_tier: list[str] = []
+        webmail_tier: list[str] = []
+        third_party_tier: list[str] = []
+
         for em in accepted:
+            em_domain = em.rsplit("@", 1)[1].strip().rstrip(".")
+            if em_domain == clean_prospect or em_domain.endswith(f".{clean_prospect}"):
+                same_domain_tier.append(em)
+            elif any(
+                em_domain == wm or em_domain.endswith(f".{wm}") for wm in PUBLIC_WEBMAIL_DOMAINS
+            ):
+                webmail_tier.append(em)
+            else:
+                third_party_tier.append(em)
+
+        pool = same_domain_tier or webmail_tier or third_party_tier
+    else:
+        pool = accepted
+
+    for prefix in PREFERRED_EMAIL_LOCAL_PREFIXES:
+        for em in pool:
             local = em.rsplit("@", 1)[0]
             if local == prefix or local.startswith(f"{prefix}.") or local.startswith(f"{prefix}_"):
                 return em, rejected
 
-    return accepted[0], rejected
+    return pool[0], rejected
 
 
 def score_football_relevance(

@@ -677,6 +677,140 @@ class TestPermalinksE2E(unittest.TestCase):
                 self.assertEqual(saved.get("played"), 1)
                 guard.assert_no_errors(f"same-day permalink UTC rollover latch {route}")
 
+    def test_day_navigation_status_dots_and_aria_labels_en_and_es(self):
+        """Daily, _d1, and _p{N} nav buttons render data-nav-status, .fa-nav-status-dot, and localized aria-labels for all 5 states."""
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        self.assertGreater(today_num, 6, f"Expected top_transfers puzzleNum > 6, got {today_num}")
+
+        locale_cases = (
+            (
+                "en",
+                "/games",
+                {
+                    "won": "Solved",
+                    "partial": "Partial",
+                    "loss": "Missed",
+                    "in_progress": "In progress",
+                    "unplayed": "Unplayed",
+                },
+                ("Previous puzzle", "Next puzzle", "Today's puzzle"),
+            ),
+            (
+                "es",
+                "/es/games",
+                {
+                    "won": "Resuelto",
+                    "partial": "Parcial",
+                    "loss": "Fallado",
+                    "in_progress": "En curso",
+                    "unplayed": "Sin jugar",
+                },
+                ("Puzzle anterior", "Siguiente puzzle", "Puzzle de hoy"),
+            ),
+        )
+
+        for lang, prefix, labels, (prev_lbl, next_lbl, today_lbl) in locale_cases:
+            with self.subTest(lang=lang):
+                page, guard = self._new_page()
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    """
+                )
+
+                # Load daily route once to seed all 5 statuses across today..today-4
+                page.goto(
+                    f"http://127.0.0.1:{self.port}{prefix}/top_transfers.html",
+                    wait_until="networkidle",
+                )
+                page.evaluate(
+                    """(todayNum) => {
+                        const s = new window.FootyUI.FootyStorage('top_transfers');
+                        s.recordResult(todayNum, true, 10, 10, false, 'win');
+                        s.recordResult(todayNum - 1, false, 6, 10, true, 'partial');
+                        s.recordResult(todayNum - 2, false, 0, 10, true, 'loss');
+                        // todayNum - 3 intentionally left unplayed
+                        s.saveInProgress(todayNum - 4, { probe: true }, true);
+                    }""",
+                    today_num,
+                )
+
+                def _inspect_btn(btn_id: str) -> dict:
+                    return page.evaluate(
+                        """(id) => {
+                            const btn = document.getElementById(id);
+                            const dot = btn ? btn.querySelector('.fa-nav-status-dot') : null;
+                            return {
+                                status: btn ? btn.getAttribute('data-nav-status') : null,
+                                ariaLabel: btn ? btn.getAttribute('aria-label') : null,
+                                ariaDisabled: btn ? btn.getAttribute('aria-disabled') : null,
+                                dotClasses: dot ? Array.from(dot.classList) : [],
+                                dotAriaHidden: dot ? dot.getAttribute('aria-hidden') : null,
+                            };
+                        }""",
+                        btn_id,
+                    )
+
+                route_checks = (
+                    (
+                        f"{prefix}/top_transfers.html",
+                        ("partial", f"{prev_lbl} #{today_num - 1} — {labels['partial']}"),
+                        None,
+                    ),
+                    (
+                        f"{prefix}/top_transfers_d1.html",
+                        ("loss", f"{prev_lbl} #{today_num - 2} — {labels['loss']}"),
+                        ("won", f"{today_lbl} — {labels['won']}"),
+                    ),
+                    (
+                        f"{prefix}/top_transfers_p{today_num - 3}.html",
+                        (
+                            "in_progress",
+                            f"{prev_lbl} #{today_num - 4} — {labels['in_progress']}",
+                        ),
+                        ("loss", f"{next_lbl} #{today_num - 2} — {labels['loss']}"),
+                    ),
+                    (
+                        f"{prefix}/top_transfers_p{today_num - 4}.html",
+                        ("unplayed", f"{prev_lbl} #{today_num - 5} — {labels['unplayed']}"),
+                        ("unplayed", f"{next_lbl} #{today_num - 3} — {labels['unplayed']}"),
+                    ),
+                )
+
+                for route, expected_back, expected_front in route_checks:
+                    with self.subTest(lang=lang, route=route):
+                        page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="networkidle")
+                        page.wait_for_function(
+                            "() => Boolean(document.getElementById('nav-back-btn')?.getAttribute('data-nav-status'))",
+                            timeout=5000,
+                        )
+
+                        back_info = _inspect_btn("nav-back-btn")
+                        exp_b_status, exp_b_aria = expected_back
+                        self.assertEqual(back_info["status"], exp_b_status)
+                        self.assertEqual(back_info["ariaLabel"], exp_b_aria)
+                        self.assertIn("fa-nav-status-dot", back_info["dotClasses"])
+                        self.assertIn(f"fa-nav-status-dot--{exp_b_status}", back_info["dotClasses"])
+                        self.assertEqual(back_info["dotAriaHidden"], "true")
+
+                        front_info = _inspect_btn("nav-front-btn")
+                        if expected_front is None:
+                            self.assertIsNone(front_info["status"])
+                            self.assertEqual(front_info["ariaDisabled"], "true")
+                            self.assertEqual(front_info["dotClasses"], [])
+                        else:
+                            exp_f_status, exp_f_aria = expected_front
+                            self.assertEqual(front_info["status"], exp_f_status)
+                            self.assertEqual(front_info["ariaLabel"], exp_f_aria)
+                            self.assertIn("fa-nav-status-dot", front_info["dotClasses"])
+                            self.assertIn(
+                                f"fa-nav-status-dot--{exp_f_status}", front_info["dotClasses"]
+                            )
+                            self.assertEqual(front_info["dotAriaHidden"], "true")
+
+                guard.assert_no_errors(f"nav status dots {lang}")
+
 
 if __name__ == "__main__":
     unittest.main()

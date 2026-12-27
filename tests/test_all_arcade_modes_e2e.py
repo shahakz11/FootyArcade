@@ -9,8 +9,10 @@ and one shared headless Chromium browser per test class.
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Literal
 
 from playwright.sync_api import Page, expect
@@ -1051,6 +1053,355 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                         )
 
                     guard.assert_no_errors(context=f"compiled bundle normalization [{locale}]")
+                finally:
+                    context.close()
+
+    def test_player_chain_reopen_modal_refreshes_daily_progress_and_archive_pills_en_and_es(
+        self,
+    ) -> None:
+        """Clicking #reopen-modal-btn on player_chain rebuilds modal daily progress and archive pills from fresh storage."""
+        cases = (
+            (
+                "en",
+                "games/player_chain.html",
+                "1 / 12 PLAYED TODAY",
+                "2 / 12 PLAYED TODAY",
+                "Solved",
+            ),
+            (
+                "es",
+                "es/games/player_chain.html",
+                "1 / 12 JUGADOS HOY",
+                "2 / 12 JUGADOS HOY",
+                "Resuelto",
+            ),
+        )
+        for locale, route, initial_progress, updated_progress, expected_bit_badge in cases:
+            with self.subTest(locale=locale, route=route):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(
+                        COOKIE_CONSENT_INIT_SCRIPT
+                        + "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
+                    )
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
+
+                    _solve_mode_to_win(page, "player_chain")
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-modal-daily-progress")).to_contain_text(
+                        initial_progress, timeout=5000
+                    )
+
+                    d1_pill = page.locator('#back-in-time-container a[data-days-ago="1"]')
+                    expect(d1_pill).to_be_visible(timeout=5000)
+                    expect(d1_pill).to_have_attribute("data-bit-status", "unplayed", timeout=5000)
+
+                    # Dismiss modal, then mutate localStorage for another daily game and yesterday's archive
+                    page.keyboard.press("Escape")
+                    expect(page.locator("#result-modal")).to_be_hidden(timeout=5000)
+
+                    page.evaluate(
+                        """() => {
+                            const ttNum = window.FootyUI.getGamePuzzleNum('top_transfers');
+                            new window.FootyUI.FootyStorage('top_transfers').recordResult(
+                                ttNum, true, 10, 10, false, 'win'
+                            );
+                            const pcNum = typeof PUZZLE_NUMBER === 'number'
+                                ? PUZZLE_NUMBER
+                                : window.FootyUI.getGamePuzzleNum('player_chain');
+                            new window.FootyUI.FootyStorage('player_chain').recordResult(
+                                pcNum - 1, true, 5, 5, true, 'win'
+                            );
+                        }"""
+                    )
+
+                    reopen_btn = page.locator("#reopen-modal-btn")
+                    expect(reopen_btn).to_be_visible(timeout=5000)
+                    reopen_btn.click()
+
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-modal-daily-progress")).to_contain_text(
+                        updated_progress, timeout=5000
+                    )
+                    refreshed_d1_pill = page.locator('#back-in-time-container a[data-days-ago="1"]')
+                    expect(refreshed_d1_pill).to_have_attribute(
+                        "data-bit-status", "won", timeout=5000
+                    )
+                    expect(refreshed_d1_pill.locator(".fa-bit-status--won")).to_have_text(
+                        expected_bit_badge, timeout=5000
+                    )
+
+                    guard.assert_no_errors(context=f"player_chain reopen modal [{locale}]")
+                finally:
+                    context.close()
+
+    def test_player_chain_cross_midnight_utc_restore_preserves_result_en_and_es(self) -> None:
+        """Advancing Date across UTC midnight and reloading restores completed player_chain summary and modal."""
+        html_text = (REPO_ROOT / "games/player_chain.html").read_text(encoding="utf-8")
+        match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+        self.assertIsNotNone(match, "Could not find PUZZLE_NUMBER in games/player_chain.html")
+        puzzle_num = int(match.group(1))
+
+        pc_entry = next(g for g in _load_games_registry() if g["id"] == "player_chain")
+        puzzle_date = (
+            date.fromisoformat(pc_entry["launchDate"]) + timedelta(days=puzzle_num - 1)
+        ).isoformat()
+        next_utc_date = (date.fromisoformat(puzzle_date) + timedelta(days=1)).isoformat()
+
+        cases = (
+            ("en", "games/player_chain.html", "INSTANT WIN!"),
+            ("es", "es/games/player_chain.html", "¡VICTORIA DIRECTA!"),
+        )
+        for locale, route, expected_title in cases:
+            with self.subTest(locale=locale, route=route):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(
+                        COOKIE_CONSENT_INIT_SCRIPT
+                        + "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
+                    )
+                    page.clock.install(time=f"{puzzle_date}T23:59:55Z")
+                    page.clock.pause_at(f"{puzzle_date}T23:59:55Z")
+
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    expect(page.locator("#puzzle-badge")).to_contain_text(
+                        f"#{puzzle_num}", timeout=10000
+                    )
+
+                    _solve_mode_to_win(page, "player_chain")
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#modal-title")).to_have_text(expected_title, timeout=5000)
+
+                    # Cross UTC midnight and reload the same daily route
+                    page.clock.fast_forward(10000)
+                    page.reload(wait_until="domcontentloaded")
+
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=10000)
+                    expect(page.locator("#modal-title")).to_have_text(expected_title, timeout=5000)
+
+                    restored_state = page.evaluate(
+                        """(pNum) => {
+                            const raw = localStorage.getItem('footy_v2_player_chain');
+                            const parsed = raw ? JSON.parse(raw) : null;
+                            const panel = document.getElementById('fa-guess-panel');
+                            const reopenBtn = document.getElementById('reopen-modal-btn');
+                            return {
+                                utcDate: new Date().toISOString().slice(0, 10),
+                                historyEntry: parsed && parsed.history ? parsed.history[String(pNum)] : null,
+                                guessPanelDisplay: panel ? panel.style.display : null,
+                                hasReopenBtn: Boolean(reopenBtn),
+                            };
+                        }""",
+                        puzzle_num,
+                    )
+                    self.assertEqual(restored_state["utcDate"], next_utc_date)
+                    self.assertIsNotNone(
+                        restored_state["historyEntry"],
+                        f"{route}: cross-midnight reload discarded saved history[{puzzle_num}]",
+                    )
+                    self.assertTrue(restored_state["historyEntry"].get("won"))
+                    self.assertEqual(restored_state["guessPanelDisplay"], "none")
+                    self.assertTrue(restored_state["hasReopenBtn"])
+
+                    guard.assert_no_errors(
+                        context=f"player_chain cross-midnight restore [{locale}]"
+                    )
+                finally:
+                    context.close()
+
+    def test_homonym_resolver_and_anyone_but_index_keyed_slots_en_and_es(self) -> None:
+        """FootyUI.resolveBoardAwarePlayer matches board homonym targets and anyone_but keys solvedAnswers/hints by slot index."""
+        fixture_by_locale = {
+            "en": {
+                "excluded_player": "Lionel Messi",
+                "excluded_player_id": 28003,
+                "total_tables": 2,
+                "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95],
+                "tables": [
+                    {
+                        "table_number": 1,
+                        "label": "Homonym Test Club",
+                        "answer_count": 2,
+                        "answers": ["Rodri", "Rodri"],
+                        "rarity_weights": "55",
+                        "answer_player_ids": [357565, 1004017],
+                    },
+                    {
+                        "table_number": 2,
+                        "label": "Control Table",
+                        "answer_count": 1,
+                        "answers": ["Luka Modrić"],
+                        "rarity_weights": "5",
+                        "answer_player_ids": [27992],
+                    },
+                ],
+            },
+            "es": {
+                "excluded_player": "Lionel Messi",
+                "excluded_player_id": 28003,
+                "total_tables": 2,
+                "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95],
+                "tables": [
+                    {
+                        "table_number": 1,
+                        "label": "Club Prueba Homónimos",
+                        "answer_count": 2,
+                        "answers": ["Rodri", "Rodri"],
+                        "rarity_weights": "55",
+                        "answer_player_ids": [357565, 1004017],
+                    },
+                    {
+                        "table_number": 2,
+                        "label": "Tabla de Control",
+                        "answer_count": 1,
+                        "answers": ["Luka Modrić"],
+                        "rarity_weights": "5",
+                        "answer_player_ids": [27992],
+                    },
+                ],
+            },
+        }
+
+        for locale, route in (
+            ("en", "games/anyone_but.html"),
+            ("es", "es/games/anyone_but.html"),
+        ):
+            with self.subTest(locale=locale, route=route):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(
+                        COOKIE_CONSENT_INIT_SCRIPT
+                        + "localStorage.setItem('footy_v2_anyone_but_htp_seen', '1');"
+                    )
+                    fixture_json = json.dumps(fixture_by_locale[locale], ensure_ascii=False)
+
+                    def _make_injector(payload_json: str):
+                        def _inject(req_route) -> None:
+                            resp = req_route.fetch()
+                            patched_html, count = re.subn(
+                                r"const\s+DAILY_ANYONEBUT_GAME\s*=\s*.*?;",
+                                lambda _m: f"const DAILY_ANYONEBUT_GAME = {payload_json};",
+                                resp.text(),
+                                count=1,
+                            )
+                            if count != 1:
+                                raise AssertionError(
+                                    "Failed to inject DAILY_ANYONEBUT_GAME fixture"
+                                )
+                            req_route.fulfill(
+                                status=200,
+                                content_type="text/html; charset=utf-8",
+                                body=patched_html,
+                            )
+
+                        return _inject
+
+                    page.route(f"**/{route}*", _make_injector(fixture_json))
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#tables-container > *').length === 2",
+                        timeout=10000,
+                    )
+
+                    # 1. Direct contract check on FootyUI.resolveBoardAwarePlayer with homonym pool
+                    resolver_res = page.evaluate(
+                        """async () => {
+                            const pool = [
+                                { Name: 'Rodri', player_id: 357565, Nationality: 'Spain', Position: 'Midfield' },
+                                { Name: 'Rodri', player_id: 1004017, Nationality: 'Spain', Position: 'Defender' },
+                            ];
+                            const primary = await window.FootyUI.resolveBoardAwarePlayer({
+                                rawGuess: 'Rodri',
+                                selected: null,
+                                targets: [{ Name: 'Rodri', player_id: 1004017 }],
+                                secondaryTargets: [{ Name: 'Rodri', player_id: 357565 }],
+                                pools: [pool],
+                                fallback: async () => pool[0],
+                            });
+                            const secondary = await window.FootyUI.resolveBoardAwarePlayer({
+                                rawGuess: 'Rodri',
+                                selected: null,
+                                targets: [{ Name: 'Luka Modrić', player_id: 27992 }],
+                                secondaryTargets: [{ Name: 'Rodri', player_id: 1004017 }],
+                                pools: [pool],
+                                fallback: async () => pool[0],
+                            });
+                            const fallbackRes = await window.FootyUI.resolveBoardAwarePlayer({
+                                rawGuess: 'Nonexistent Homonym',
+                                selected: null,
+                                targets: [{ Name: 'Rodri', player_id: 1004017 }],
+                                pools: [pool],
+                                fallback: async () => ({ Name: 'Fallback Player', player_id: 999999 }),
+                            });
+                            return {
+                                primaryId: primary ? primary.player_id : null,
+                                secondaryId: secondary ? secondary.player_id : null,
+                                fallbackId: fallbackRes ? fallbackRes.player_id : null,
+                            };
+                        }"""
+                    )
+                    self.assertEqual(resolver_res["primaryId"], 1004017)
+                    self.assertEqual(resolver_res["secondaryId"], 1004017)
+                    self.assertEqual(resolver_res["fallbackId"], 999999)
+
+                    # 2. Independent hinting on homonym slot 1 (leaving slot 0 masked)
+                    table0_slots = page.locator("#table-slots-0 > div")
+                    self.assertEqual(table0_slots.count(), 2)
+                    table0_slots.nth(1).locator("button[data-pnp-hint-btn='true']").click()
+
+                    self.assertIn("? ? ? ? ?", table0_slots.nth(0).inner_text())
+                    self.assertNotIn("? ? ? ? ?", table0_slots.nth(1).inner_text())
+                    self.assertIn("R...", table0_slots.nth(1).inner_text())
+
+                    # 3. Solve first homonym slot via plain text submission -> only slot 0 solves
+                    _submit_exact_answer(page, "Rodri")
+                    expect(table0_slots.nth(0)).to_contain_text("Rodri", timeout=5000)
+                    self.assertIn("R...", table0_slots.nth(1).inner_text())
+
+                    inprogress_before = page.evaluate(
+                        "() => JSON.parse(localStorage.getItem('footy_v2_anyone_but_inprogress') || 'null')"
+                    )
+                    self.assertIsNotNone(inprogress_before)
+                    state_before = inprogress_before.get("state") or {}
+                    self.assertEqual(state_before.get("solvedAnswers", {}).get("0"), [0])
+                    self.assertEqual(state_before.get("hints"), ["0_1"])
+
+                    # 4. Reload and verify index-keyed solvedAnswers and hints persist independently
+                    page.reload(wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#tables-container > *').length === 2",
+                        timeout=10000,
+                    )
+                    reloaded_slots = page.locator("#table-slots-0 > div")
+                    expect(reloaded_slots.nth(0)).to_contain_text("Rodri", timeout=5000)
+                    self.assertIn("R...", reloaded_slots.nth(1).inner_text())
+
+                    # 5. Submit "Rodri" again -> resolveBoardAwarePlayer resolves second homonym (1004017)
+                    _submit_exact_answer(page, "Rodri")
+                    expect(reloaded_slots.nth(1)).to_contain_text("Rodri", timeout=5000)
+
+                    inprogress_after = page.evaluate(
+                        "() => JSON.parse(localStorage.getItem('footy_v2_anyone_but_inprogress') || 'null')"
+                    )
+                    self.assertEqual(
+                        (inprogress_after.get("state") or {}).get("solvedAnswers", {}).get("0"),
+                        [0, 1],
+                    )
+
+                    guard.assert_no_errors(context=f"homonym resolver & anyone_but [{locale}]")
                 finally:
                     context.close()
 

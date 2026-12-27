@@ -6834,6 +6834,11 @@ function sendDueFollowUps(options) {
                 });
                 emailSent = true;
                 remainingQuota = Math.max(0, remainingQuota - 1);
+                totalSent++;
+                if (isSpanish) sentEs++;
+                else sentEn++;
+                followedUpThisRun.add(recipient);
+                blockedRecipients.add(recipient);
 
                 const sentAtMs = Date.now();
                 const existingNotes = String(row.notes || '').trim();
@@ -6870,12 +6875,6 @@ function sendDueFollowUps(options) {
                   notes: sanitizedMergedNotes,
                 });
 
-                totalSent++;
-                if (isSpanish) sentEs++;
-                else sentEn++;
-                followedUpThisRun.add(recipient);
-                blockedRecipients.add(recipient);
-
                 Logger.log(
                   'Sent 7-day follow-up [' +
                     tabName +
@@ -6885,19 +6884,22 @@ function sendDueFollowUps(options) {
                     threadId +
                     ')'
                 );
-
-                if (totalSent >= maxSends) {
-                  stoppedReason = 'daily_cap';
-                  break;
-                }
-
-                paceOutreachSend_(startedAt);
               } catch (sendErr) {
                 errorCount++;
-                Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
                 if (emailSent) {
+                  Logger.log(
+                    'Post-send sheet writeback failed for follow-up [' +
+                      tabName +
+                      '] row ' +
+                      rowIndex +
+                      ' (' +
+                      recipient +
+                      '; email already sent): ' +
+                      sendErr
+                  );
                   invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
                 } else {
+                  Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
                   try {
                     const errAtMs = Date.now();
                     const backoffDate = computeNextActionDateIso(
@@ -6937,6 +6939,15 @@ function sendDueFollowUps(options) {
                     );
                   }
                 }
+              }
+
+              if (emailSent) {
+                if (totalSent >= maxSends) {
+                  stoppedReason = 'daily_cap';
+                  break;
+                }
+
+                paceOutreachSend_(startedAt);
               }
             }
           }

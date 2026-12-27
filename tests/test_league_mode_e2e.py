@@ -1194,6 +1194,96 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 )
                 guard.assert_no_errors(f"league hub lazy CSS ({locale})")
 
+    def test_spanish_mundial_normalization_replay_badge_and_club_connect_exclusion(self):
+        """?league=mundial normalizes to world-cup, renders accented REPETICIÓN replay badge, and excludes club_connect."""
+        supported_wc_modes = tuple(m for m in ALL_12_MODES if m != "club_connect")
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+
+        # 1. All 11 supported Spanish Mundial routes normalize to world-cup and point to /es/ligas/mundial/
+        for mode in supported_wc_modes:
+            route = f"/es/games/{mode}.html?league=mundial"
+            guard.clear()
+            page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+            page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+            page.wait_for_function(
+                "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                timeout=10000,
+            )
+            snapshot = page.evaluate(
+                """() => {
+                    const active = window.FootyLeagueMode && window.FootyLeagueMode.active;
+                    const bar = document.getElementById('fa-league-mode-bar');
+                    const hub = document.getElementById('fa-lm-hub');
+                    return {
+                        slug: active ? active.slug : null,
+                        gameId: active ? active.gameId : null,
+                        total: active ? active.total : 0,
+                        barLeague: bar ? bar.getAttribute('data-league') : null,
+                        hubHref: hub ? hub.getAttribute('href') : null,
+                        errorBannerCount: document.querySelectorAll('#fa-league-error-banner').length,
+                    };
+                }"""
+            )
+            with self.subTest(phase="mundial_normalize", mode=mode):
+                guard.assert_no_errors(route)
+                self.assertEqual(snapshot["slug"], "world-cup")
+                self.assertEqual(snapshot["gameId"], mode)
+                self.assertGreaterEqual(snapshot["total"], 1)
+                self.assertEqual(snapshot["barLeague"], "world-cup")
+                self.assertEqual(snapshot["hubHref"], "/es/ligas/mundial/")
+                self.assertEqual(snapshot["errorBannerCount"], 0)
+
+        # 2. Replay routes render accented REPETICIÓN in ES (?league=mundial&p=1&replay=1) and REPLAY in EN
+        replay_cases = (
+            ("es", "/es/games/played_with.html?league=mundial&p=1&replay=1", "REPETICIÓN"),
+            ("es", "/es/games/more_or_less.html?league=mundial&p=1&replay=1", "REPETICIÓN"),
+            ("en", "/games/played_with.html?league=world-cup&p=1&replay=1", "REPLAY"),
+        )
+        for locale, route, expected_badge in replay_cases:
+            with self.subTest(phase="replay_badge", locale=locale, route=route):
+                guard.clear()
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active && window.FootyLeagueMode.active.isReplay)",
+                    timeout=10000,
+                )
+                badge = page.locator("#fa-lm-replay-badge")
+                badge.wait_for(state="visible", timeout=5000)
+                self.assertEqual(badge.inner_text().strip(), expected_badge)
+                self.assertEqual(
+                    page.evaluate("() => window.FootyLeagueMode.active.slug"),
+                    "world-cup",
+                )
+                guard.assert_no_errors(route)
+
+        # 3. Excluded club_connect?league=mundial falls back cleanly to daily mode without league bar
+        for locale, route in (
+            ("es", "/es/games/club_connect.html?league=mundial"),
+            ("en", "/games/club_connect.html?league=mundial"),
+        ):
+            with self.subTest(phase="club_connect_excluded", locale=locale, route=route):
+                guard.clear()
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                page.wait_for_selector("#cards-grid > *", timeout=10000)
+                _dismiss_htp_if_visible(page)
+
+                self.assertIsNone(
+                    page.evaluate(
+                        "() => (window.FootyLeagueMode ? window.FootyLeagueMode.active : null)"
+                    ),
+                    f"{route}: club_connect must not activate World Cup league mode",
+                )
+                self.assertEqual(
+                    page.locator("#fa-league-mode-bar").count(),
+                    0,
+                    f"{route}: #fa-league-mode-bar must not render for excluded club_connect",
+                )
+                self.assertEqual(page.locator("#fa-league-error-banner").count(), 0)
+                self.assertIn("#", page.locator("#puzzle-badge").inner_text())
+                self.assertGreaterEqual(page.locator("#cards-grid > *").count(), 5)
+                guard.assert_no_errors(route)
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUNBUFFERED", "1")
