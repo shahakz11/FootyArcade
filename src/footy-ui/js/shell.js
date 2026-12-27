@@ -96,7 +96,10 @@ bootstrapFootyRuntime(
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
-    [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
+    [
+      loadPwa,
+      'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
+    ],
     [
       loadLeaderboard,
       'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
@@ -112,25 +115,26 @@ bootstrapFootyRuntime(
           '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
         );
         if (!el) return;
-        const action = el.getAttribute?.('data-action');
-        const isTrophy = action === 'open-trophy-shelf';
-        if (el.id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
+        const id = el.id,
+          action = el.getAttribute?.('data-action'),
+          isTrophy = action === 'open-trophy-shelf';
+        if (id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
-          const view = isTrophy ? 'trophies' : el.dataset?.view || undefined;
+          const ds = el.dataset;
+          const view = isTrophy ? 'trophies' : ds?.view || undefined;
           const entrySource =
-            el.dataset?.entrySource ||
+            ds?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
             (isTrophy
               ? 'trophy_shelf_trigger'
-              : el.id === 'lobby-stats-btn'
+              : id === 'lobby-stats-btn'
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
-          _open(loadStats, (m) =>
+          return _open(loadStats, (m) =>
             m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
           );
-          return;
         }
-        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+        if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
       });
     }
