@@ -117,11 +117,11 @@
             <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                 <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                    <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_prev}}/span>
+                    <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_prev}}</span>
                 </a>
                 <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background whitespace-nowrap" {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>{{t.tpl_puzzle_hash}}0</span>
                 <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_newer_today_s_puzzle}}>
-                    <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_next}}/span>
+                    <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_next}}</span>
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                 </a>
             </div>
@@ -157,7 +157,7 @@
             <div class="relative z-10 flex flex-col items-center gap-1 sm:gap-2">
                 <div class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[10px] sm:text-[11px] uppercase font-bold tracking-widest shadow-lg">
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">star</span>
-                    <span{{t.tpl_mystery_player_of_the_day}}/span>
+                    <span>{{t.tpl_mystery_player_of_the_day}}</span>
                 </div>
                 <h2 id="player-name-display" class="font-headline text-2xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
                     ??? ??????
@@ -194,7 +194,7 @@
 
                 <div class="hidden sm:flex mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 items-center gap-1.5 justify-center">
                     <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
-                    <span><strong class="text-amber-400 font-bold uppercase tracking-wider"{{t.tpl_instant_win}} {{t.tpl_guess_this_mystery_player_at_any_stage_to_}}</span>
+                    <span><strong class="text-amber-400 font-bold uppercase tracking-wider">{{t.tpl_instant_win}}</strong> {{t.tpl_guess_this_mystery_player_at_any_stage_to_}}</span>
                 </div>
             </div>
         </section>
@@ -239,9 +239,9 @@
             <div class="flex items-center justify-between px-1">
                 <div class="flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-accent text-base" aria-hidden="true">link</span>
-                    <h3 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant"{{t.tpl_career_chain_progression}}/h3>
+                    <h3 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{{t.tpl_career_chain_progression}}</h3>
                 </div>
-                <span class="text-[11px] font-mono text-on-surface-variant"{{t.tpl_no_repeat_guesses}}/span>
+                <span class="text-[11px] font-mono text-on-surface-variant">{{t.tpl_no_repeat_guesses}}</span>
             </div>
 
             <!-- Steps Container (Only past steps and the current active step are revealed) -->
@@ -272,7 +272,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-accent"></span>
-                        <span class="text-[10px] font-mono tracking-widest text-accent uppercase font-bold"{{t.tpl_career_recap}}/span>
+                        <span class="text-[10px] font-mono tracking-widest text-accent uppercase font-bold">{{t.tpl_career_recap}}</span>
                     </div>
                     <h3 class="font-headline text-2xl sm:text-3xl text-on-background uppercase italic tracking-wide mt-0.5">
                         Full Career Path &amp; Answers
@@ -283,7 +283,7 @@
                 </div>
                 <button id="reopen-modal-btn" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-accent text-black font-headline text-sm uppercase italic hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-accent/10 cursor-pointer">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">emoji_events</span>
-                    <span{{t.tpl_view_results}}/span>
+                    <span>{{t.tpl_view_results}}</span>
                 </button>
             </div>
 
@@ -293,7 +293,7 @@
                     <span class="material-symbols-outlined text-3xl" aria-hidden="true">sports_soccer</span>
                 </div>
                 <div class="min-w-0">
-                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold"{{t.tpl_mystery_player_of_the_day_5ffa09}}/div>
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">{{t.tpl_mystery_player_of_the_day_5ffa09}}</div>
                     <div id="revealed-target-name" class="font-headline text-2xl sm:text-3xl text-on-background uppercase italic tracking-wide fa-wrap-text py-0.5">
                         Roberto Baggio
                     </div>
@@ -309,9 +309,9 @@
                 <div class="flex items-center justify-between px-1">
                     <div class="flex items-center gap-1.5">
                         <span class="material-symbols-outlined text-base text-accent" aria-hidden="true">rule</span>
-                        <h4 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant"{{t.tpl_step_by_step_breakdown}}/h4>
+                        <h4 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{{t.tpl_step_by_step_breakdown}}</h4>
                     </div>
-                    <span class="text-[11px] font-mono text-on-surface-variant"{{t.tpl_click_any_step_to_view_valid_answers}}/span>
+                    <span class="text-[11px] font-mono text-on-surface-variant">{{t.tpl_click_any_step_to_view_valid_answers}}</span>
                 </div>
                 <div id="summary-steps-container" class="space-y-3">
                     <!-- Populated via JS -->

@@ -28,7 +28,9 @@ _FORMATION_MOD_RE = re.compile(
     re.IGNORECASE,
 )
 
-_SWITCHER_ACTIVE_CLS = "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+_SWITCHER_ACTIVE_CLS = (
+    "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+)
 _SWITCHER_IDLE_CLS = "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
 
 
@@ -74,9 +76,7 @@ def get_active_games(locale: str, path: str = LOCALES_PATH) -> tuple[str, ...]:
 def get_locales_for_game(game_id: str, path: str = LOCALES_PATH) -> tuple[dict, ...]:
     registry = load_locales_registry(path)
     return tuple(
-        entry
-        for entry in registry.get("locales", ())
-        if game_id in entry.get("activeGames", ())
+        entry for entry in registry.get("locales", ()) if game_id in entry.get("activeGames", ())
     )
 
 
@@ -105,9 +105,7 @@ def get_glossary_maps(locale: str, root_dir: str = _ROOT_DIR) -> dict[str, dict[
     core_nat = dict(glossary.get("nationalities", {}))
     extra_nat = dict(glossary.get("additional_nationalities", {}))
     demonyms_en_key = f"demonyms_en_to_{normalize_locale_code(locale)}"
-    demonyms_en = dict(
-        glossary.get("demonyms_en_to_locale") or glossary.get(demonyms_en_key, {})
-    )
+    demonyms_en = dict(glossary.get("demonyms_en_to_locale") or glossary.get(demonyms_en_key, {}))
     return {
         "positions": dict(glossary.get("positions", {})),
         "core_nationalities": core_nat,
@@ -187,10 +185,14 @@ def translate_match_round(round_str: str, locale: str = "es") -> str:
     tx = match_rounds.get(base.lower())
     if tx:
         suffix = (
-            patterns.get("leg1", " (1st leg)")
-            if leg.group(1).startswith("1")
-            else patterns.get("leg2", " (2nd leg)")
-        ) if leg else ""
+            (
+                patterns.get("leg1", " (1st leg)")
+                if leg.group(1).startswith("1")
+                else patterns.get("leg2", " (2nd leg)")
+            )
+            if leg
+            else ""
+        )
         return f"{tx}{suffix}"
 
     g = re.match(r"^group\s+([a-z0-9]+)$", raw, re.IGNORECASE)
@@ -312,10 +314,12 @@ def render_language_switcher(
         elif code == "pt" and active_code == "es":
             title = "Cambiar a Portugués"
 
-        inner = f'<span lang="en">{label}</span>' if (code == "en" and active_code != "en") else label
+        inner = (
+            f'<span lang="en">{label}</span>' if (code == "en" and active_code != "en") else label
+        )
         lang_attr = "" if is_active or code == "en" else f' lang="{hreflang}"'
         items.append(
-            f'<a href="{href}" onclick="if(typeof FootyI18n!==\'undefined\')FootyI18n.setLang(\'{code}\')" '
+            f"<a href=\"{href}\" onclick=\"if(typeof FootyI18n!=='undefined')FootyI18n.setLang('{code}')\" "
             f'class="{cls}" title="{title}" hreflang="{hreflang}"{lang_attr}>{inner}</a>'
         )
 

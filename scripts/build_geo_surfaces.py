@@ -562,9 +562,11 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     except ImportError:
         from i18n_locale import load_locales_registry
 
-    locales_reg = load_locales_registry(
-        os.path.join(root_dir, "data", "locales.json") if root_dir else None
-    ) if root_dir and os.path.exists(os.path.join(root_dir, "data", "locales.json")) else load_locales_registry()
+    locales_reg = (
+        load_locales_registry(os.path.join(root_dir, "data", "locales.json") if root_dir else None)
+        if root_dir and os.path.exists(os.path.join(root_dir, "data", "locales.json"))
+        else load_locales_registry()
+    )
     games_by_id = {g["id"]: g for g in live_games}
 
     for loc_entry in locales_reg.get("locales", ()):
@@ -573,7 +575,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         url_prefix = loc_entry.get("urlPrefix", "")
         active_ids = set(loc_entry.get("activeGames", ()))
         game_names = llms_cfg.get("gameNames", {})
-        section_heading = llms_cfg.get("sectionHeading", f"## Daily Game Modes ({loc_code.upper()})")
+        section_heading = llms_cfg.get(
+            "sectionHeading", f"## Daily Game Modes ({loc_code.upper()})"
+        )
         mode_col = llms_cfg.get("modeColumn", "Game Mode")
         lives_col = llms_cfg.get("livesColumn", "Lives")
         url_col = llms_cfg.get("urlColumn", "Direct URL")
@@ -676,9 +680,7 @@ def render_robots_txt(root_dir=None):
     locales = registry.get("locales", ())
 
     manifest_allows = [entry["manifestPath"] for entry in locales if entry.get("manifestPath")]
-    game_wildcard_allows = [
-        f"{entry.get('urlPrefix', '')}/games/*.html$" for entry in locales
-    ]
+    game_wildcard_allows = [f"{entry.get('urlPrefix', '')}/games/*.html$" for entry in locales]
     transfer_dest_allows = [
         f"{entry.get('urlPrefix', '')}/games/transfer_destination.html$"
         for entry in locales

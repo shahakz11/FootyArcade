@@ -65,8 +65,12 @@ class TestRulesModalNavigation(unittest.TestCase):
             tmpl_path = os.path.join(self.root_dir, "templates", tmpl_file)
             self.assertTrue(os.path.exists(tmpl_path), f"Template {tmpl_file} must exist")
 
+            from scripts.i18n_locale import render_template_i18n
+
             with open(tmpl_path, encoding="utf-8") as f:
-                content = fetch_daily.expand_template_partials(f.read(), game)
+                content = render_template_i18n(
+                    fetch_daily.expand_template_partials(f.read(), game), "en"
+                )
 
             self._assert_how_to_play_button_has_icon(content, tmpl_file)
             self.assertIn(

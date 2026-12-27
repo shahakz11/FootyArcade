@@ -208,9 +208,11 @@ def inspect_file(rel_path):
         content = f.read()
     if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
         import fetch_daily
+        from scripts.i18n_locale import render_template_i18n
 
         game_id = os.path.basename(rel_path).removesuffix("_template.html")
         content = fetch_daily.expand_template_partials(content, {"id": game_id})
+        content = render_template_i18n(content, "en")
     parser = SemanticHTMLInspector()
     parser.feed(content)
     return parser

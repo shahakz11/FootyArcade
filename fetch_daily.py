@@ -687,8 +687,6 @@ def _inject_pt_pilot_head_and_switcher(html, game_id, lang="en", day_offset=0):
     )
 
 
-
-
 def generate_pt_manifest(root_dir=ROOT_DIR):
     """Writes pt/manifest.json for the staged Brazilian Portuguese PWA scope."""
     manifest = {
@@ -1101,7 +1099,9 @@ def _inject_locale_hreflangs(head_html, game_id):
     for entry in active_locales:
         prefix = entry["urlPrefix"]
         href = f"https://playmaker.best{prefix}/games/{game_id}.html"
-        alt_lines.append(f'    <link rel="alternate" hreflang="{entry["hreflang"]}" href="{href}"/>')
+        alt_lines.append(
+            f'    <link rel="alternate" hreflang="{entry["hreflang"]}" href="{href}"/>'
+        )
         if entry["code"] == "en":
             default_url = href
     alt_lines.append(f'    <link rel="alternate" hreflang="x-default" href="{default_url}"/>')
@@ -1233,7 +1233,13 @@ def render_game_html_for_locale(
             p.endswith("about.html") for p in locale_cfg.get("staticPages", ())
         )
         if not has_localized_trust:
-            for trust_page in ("about.html", "contact.html", "privacy.html", "terms.html", "report-bug.html"):
+            for trust_page in (
+                "about.html",
+                "contact.html",
+                "privacy.html",
+                "terms.html",
+                "report-bug.html",
+            ):
                 body_html = body_html.replace(f'href="../{trust_page}"', f'href="/{trust_page}"')
             body_html = body_html.replace('href="../"', f'href="{url_prefix}/"')
             body_html = body_html.replace('href="/"', f'href="{url_prefix}/"')
@@ -1303,7 +1309,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         all_games=all_games,
         day_offset=day_offset,
     )
-
 
 
 def load_schedule_ledger(ledger_path=LEDGER_FILE):
@@ -4481,9 +4486,7 @@ def compile_game(
             loc_code = locale_entry["code"]
             if game_id == "anyone_but" and loc_code != "en":
                 loc_data = _localize_anyone_but_data(game_data, loc_code)
-                loc_game_json = _escape_inline_script_json(
-                    json.dumps(loc_data, ensure_ascii=False)
-                )
+                loc_game_json = _escape_inline_script_json(json.dumps(loc_data, ensure_ascii=False))
             else:
                 loc_game_json = safe_game_data_json
 
@@ -4560,7 +4563,15 @@ def compile_game(
             if output_dir is not None or es_output_dir is not None:
                 continue
             prefix_parts = [p for p in locale_entry["urlPrefix"].split("/") if p]
-            target_dir = os.path.join(*prefix_parts, "games") if prefix_parts else OUTPUT_DIR
+            if loc_code == "pt" and PT_OUTPUT_DIR != os.path.join("pt", "games"):
+                target_dir = PT_OUTPUT_DIR
+            elif OUTPUT_DIR != "games" or ES_OUTPUT_DIR != os.path.join("es", "games"):
+                base_dir = os.path.dirname(OUTPUT_DIR)
+                target_dir = (
+                    os.path.join(base_dir, *prefix_parts, "games") if prefix_parts else OUTPUT_DIR
+                )
+            else:
+                target_dir = os.path.join(*prefix_parts, "games") if prefix_parts else OUTPUT_DIR
         out_path = os.path.join(target_dir, out_name)
         os.makedirs(target_dir, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:

@@ -242,11 +242,11 @@
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                     <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_prev}}/span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_prev}}</span>
                     </a>
                     <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>{{t.tpl_puzzle_hash}}0</span>
                     <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_newer_today_s_puzzle}}>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline"{{t.tpl_next}}/span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_next}}</span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
@@ -297,7 +297,7 @@
         <!-- Guess Input -->
         <section class="max-w-md mx-auto space-y-3 relative z-20">
             <div class="space-y-1.5" id="fa-guess-panel">
-                <label for="guess-input" data-i18n="label_guess_club" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left"{{t.tpl_guess_club}}
+                <label for="guess-input" data-i18n="label_guess_club" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">{{t.tpl_guess_club}}</label>
                 <div class="flex gap-2">
                     <div class="flex-grow relative">
                         <input
@@ -309,7 +309,7 @@
                         />
                         <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
                     </div>
-                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all"{{t.tpl_guess}}/button>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">{{t.tpl_guess}}</button>
                 </div>
             </div>
             <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">{{t.tpl_please_select_a_club_from_the_dropdown}}</div>
@@ -317,7 +317,7 @@
 
         <!-- Wrong Guesses Feed -->
         <section id="wrong-guesses-section" class="max-w-md mx-auto space-y-2 hidden">
-            <h3 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center"{{t.tpl_incorrect_guesses}}/h3>
+            <h3 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">{{t.tpl_incorrect_guesses}}</h3>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
 
@@ -502,7 +502,7 @@
     <!-- SLOT:extra -->
             <!-- Answer reveal in modal -->
             <div id="modal-answer-block" class="hidden bg-black/30 border border-accent/20 rounded-2xl p-4 space-y-1">
-                <span id="modal-answer-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant"{{t.tpl_the_mystery_club_was}}/span>
+                <span id="modal-answer-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">{{t.tpl_the_mystery_club_was}}</span>
                 <span id="modal-club-name" class="font-headline text-2xl sm:text-3xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">—</span>
             </div>
     <!-- /SLOT:extra -->
