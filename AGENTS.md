@@ -205,20 +205,20 @@ Notes:
    npm ci --no-audit --no-fund
 
    # Shard 1 (contrast-a11y-1)
-   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
-     tests.test_contrast_accessibility.TestContrastAccessibilityCore
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
+     tests.test_contrast_accessibility.TestContrastAccessibilityCore \
+     tests/test_open_challenge_e2e.py \
+     tests/test_daily_leaderboard_e2e.py
 
    # Shard 2 (contrast-a11y-2)
-   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
-     tests.test_contrast_accessibility.TestContrastAccessibilityThemesAndOverlays
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
+     tests.test_contrast_accessibility.TestContrastAccessibilityThemesAndOverlays \
+     tests/test_interactive_ui_flows_e2e.py \
+     tests/test_challenge_links_e2e.py
 
    # Shard 3 (gameplay-e2e — no npm ci / axe-core required; uploads visual rubric PNG artifacts in CI)
-   python3 scripts/run_unittest.py --fail-on-skip \
+   python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
      tests/test_all_arcade_modes_e2e.py \
-     tests/test_challenge_links_e2e.py \
-     tests/test_daily_leaderboard_e2e.py \
-     tests/test_open_challenge_e2e.py \
-     tests/test_interactive_ui_flows_e2e.py \
      tests/test_played_with_e2e.py \
      tests/test_milestone_badges_e2e.py \
      tests/test_teammates_e2e.py \
@@ -229,7 +229,7 @@ Notes:
      tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
 
    # Shard 4 (focus-layout-e2e)
-   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
      tests/test_hint_focus_preservation.py \
      tests/test_text_spacing.py \
      tests/test_responsive_reflow.py \
