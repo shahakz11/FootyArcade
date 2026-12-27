@@ -1077,10 +1077,12 @@
         padding: 1rem;
       }
       .fa-pnp-dialog {
+        position: relative;
         width: 100%;
         max-width: 26rem;
         max-height: 94vh;
         overflow-y: auto;
+        overflow-x: hidden;
         border-radius: 1.25rem;
         background: var(--fa-pnp-dialog-bg);
         border: 1px solid var(--fa-pnp-dialog-border);
@@ -1212,6 +1214,7 @@
       .fa-pnp-switcher-row .fa-pnp-select {
         flex: 1 1 auto;
         min-width: 0;
+        min-height: 44px;
         padding: 0.5rem 0.7rem;
         font-size: 0.82rem;
       }
@@ -1386,6 +1389,99 @@
         font-weight: 600;
         color: var(--fa-pnp-text-secondary);
       }
+      .fa-pnp-dialog.is-pnp-win {
+        border-top: 3px solid #059669;
+      }
+      .fa-pnp-dialog.is-pnp-win > *:not(.fa-win-confetti) {
+        position: relative;
+        z-index: 1;
+      }
+      .fa-pnp-trophy-crest {
+        width: 3rem;
+        height: 3rem;
+        margin: 0 auto 0.25rem;
+        border-radius: 9999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, #059669 0%, #047857 100%);
+        color: #fcca66;
+        box-shadow:
+          0 0 0 3px rgba(245, 158, 11, 0.28),
+          0 8px 18px -4px rgba(5, 150, 105, 0.5);
+        animation: fa-pnp-trophy-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+      }
+      html[data-theme="light"] .fa-pnp-trophy-crest {
+        background: #0b6e4f;
+        color: #fcca66;
+        box-shadow:
+          0 0 0 3px #ffffff,
+          0 8px 16px -4px rgba(11, 110, 79, 0.35);
+      }
+      .fa-pnp-dialog.is-pnp-win-static .fa-pnp-trophy-crest {
+        animation: none !important;
+      }
+      @keyframes fa-pnp-trophy-reveal {
+        0% {
+          opacity: 0;
+          transform: scale(0.72) translateY(8px);
+        }
+        65% {
+          opacity: 1;
+          transform: scale(1.07) translateY(-2px);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+        }
+      }
+      .fa-pnp-dialog .fa-win-confetti {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 150px;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 2;
+      }
+      .fa-pnp-dialog .fa-confetti-piece {
+        position: absolute;
+        top: 44px;
+        left: 50%;
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.4);
+        animation: fa-pnp-confetti-burst 1.55s cubic-bezier(0.16, 0.88, 0.32, 1) 1 forwards;
+        animation-delay: var(--fa-delay, 0ms);
+        will-change: transform, opacity;
+      }
+      @keyframes fa-pnp-confetti-burst {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+        }
+        18% {
+          opacity: 1;
+          transform: translate(
+              calc(-50% + var(--fa-cx, 0px) * 0.72),
+              calc(-50% + var(--fa-cy, 0px) * 0.72)
+            )
+            scale(1.05) rotate(calc(var(--fa-rot, 0deg) * 0.6));
+        }
+        72% {
+          opacity: 0.95;
+          transform: translate(calc(-50% + var(--fa-cx, 0px)), calc(-50% + var(--fa-cy, 0px) + 18px))
+            scale(1) rotate(var(--fa-rot, 0deg));
+        }
+        100% {
+          opacity: 0;
+          transform: translate(
+              calc(-50% + var(--fa-cx, 0px) * 1.08),
+              calc(-50% + var(--fa-cy, 0px) + 46px)
+            )
+            scale(0.7) rotate(calc(var(--fa-rot, 0deg) * 1.35));
+        }
+      }
       .fa-pnp-res-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1540,6 +1636,13 @@
         color: #0f172a;
       }
       @media (prefers-reduced-motion: reduce) {
+        .fa-pnp-trophy-crest,
+        .fa-pnp-dialog .fa-confetti-piece {
+          animation: none !important;
+        }
+        .fa-pnp-dialog .fa-win-confetti {
+          display: none !important;
+        }
         html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
           background: rgba(220, 38, 38, 0.2);
           color: #7f1d1d;
@@ -2244,8 +2347,36 @@
     }
   }
 
+  let activeResultConfetti = null;
+  let resultConfettiSeq = 0;
+
+  function isReducedMotionPreferred() {
+    if (typeof global.FootyUI?.prefersReducedMotion === 'function') {
+      return Boolean(global.FootyUI.prefersReducedMotion());
+    }
+    try {
+      return Boolean(global.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearResultConfetti() {
+    resultConfettiSeq += 1;
+    if (activeResultConfetti) {
+      activeResultConfetti.cleanup?.();
+      activeResultConfetti = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.getElementById('fa-pnp-win-confetti')?.remove?.();
+    }
+  }
+
   const closeSetupModal = (opts) => closeModal('setup', opts);
-  const closeResultModal = (opts) => closeModal('result', opts);
+  const closeResultModal = (opts) => {
+    clearResultConfetti();
+    closeModal('result', opts);
+  };
 
   function isControlFocusable(el) {
     if (!el || typeof el.focus !== 'function' || el.disabled || el.isConnected === false) {
@@ -3348,9 +3479,21 @@
       )
       .join('');
 
+    const isDecisiveWin = !isDraw;
+    const reducedMotion = isReducedMotionPreferred();
+    const dialogWinClass = isDecisiveWin
+      ? reducedMotion
+        ? ' is-pnp-win is-pnp-win-static'
+        : ' is-pnp-win'
+      : '';
+    const trophyCrestHtml = isDecisiveWin
+      ? `<div class="fa-pnp-trophy-crest" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg></div>`
+      : '';
+
     backdrop.innerHTML = `
-      <div class="fa-pnp-dialog">
+      <div class="fa-pnp-dialog${dialogWinClass}">
         <div class="fa-pnp-dialog-header">
+          ${trophyCrestHtml}
           <span class="fa-pnp-result-kicker">${te('matchOverSub')}</span>
           <h2 id="fa-pnp-result-title" class="fa-pnp-result-title ${titleVariant}">${escapeHtml(titleText)}</h2>
           ${tiebreakerText ? `<span id="fa-pnp-tiebreaker-badge" class="fa-pnp-tiebreaker-pill">${escapeHtml(tiebreakerText)}</span>` : ''}
@@ -3384,6 +3527,21 @@
     `;
 
     document.body.appendChild(backdrop);
+
+    if (isDecisiveWin && !reducedMotion && typeof global.FootyUI?.spawnWinConfetti === 'function') {
+      const dialogEl = backdrop.querySelector?.('.fa-pnp-dialog') || backdrop;
+      const token = ++resultConfettiSeq;
+      Promise.resolve(global.FootyUI.spawnWinConfetti(dialogEl, { id: 'fa-pnp-win-confetti' }))
+        .then((handle) => {
+          if (!handle) return;
+          if (token !== resultConfettiSeq || !document.getElementById('fa-pnp-result-modal')) {
+            handle.cleanup?.();
+            return;
+          }
+          activeResultConfetti = handle;
+        })
+        .catch(() => {});
+    }
 
     const shareOpts = buildShareOptions({ winnerIndex, winner, isDraw, tiebreaker });
     const shareBtn = document.getElementById('fa-pnp-share-btn');

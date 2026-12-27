@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=107"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=107"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=108"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=108"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-6KCLPACW.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=107" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=107"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=107" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=107"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -779,11 +779,11 @@ Ediciones por Liga · Máximos Goleadores
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=107"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=107"></script>
-<script defer src="../../games/footy-permalink.min.js?v=107"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=107"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=107"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=108"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=108"></script>
+<script defer src="../../games/footy-permalink.min.js?v=108"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=108"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=108"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Premier League 2017/18", "scorers": [{"player_id": 148455, "player_name": "Mohamed Salah", "club_name": "Liverpool", "goals": 32, "appearances": 36, "nationality": "Egypt"}, {"player_id": 132098, "player_name": "Harry Kane", "club_name": "Tottenham", "goals": 30, "appearances": 37, "nationality": "England"}, {"player_id": 26399, "player_name": "Sergio Agüero", "club_name": "Manchester City", "goals": 21, "appearances": 25, "nationality": "Argentina"}, {"player_id": 197838, "player_name": "Jamie Vardy", "club_name": "Leicester City", "goals": 20, "appearances": 37, "nationality": "England"}, {"player_id": 134425, "player_name": "Raheem Sterling", "club_name": "Manchester City", "goals": 18, "appearances": 33, "nationality": "England"}, {"player_id": 96341, "player_name": "Romelu Lukaku", "club_name": "Manchester United", "goals": 16, "appearances": 34, "nationality": "Belgium"}, {"player_id": 131789, "player_name": "Roberto Firmino", "club_name": "Liverpool", "goals": 15, "appearances": 37, "nationality": "Brazil"}, {"player_id": 93720, "player_name": "Alexandre Lacazette", "club_name": "Arsenal", "goals": 14, "appearances": 32, "nationality": "France"}, {"player_id": 363205, "player_name": "Gabriel Jesus", "club_name": "Manchester City", "goals": 13, "appearances": 29, "nationality": "Brazil"}, {"player_id": 50202, "player_name": "Eden Hazard", "club_name": "Chelsea", "goals": 12, "appearances": 34, "nationality": "Belgium"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -795,6 +795,6 @@ Ediciones por Liga · Máximos Goleadores
         const DAY_OFFSET       = 1;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_scorers.min.js?v=107"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=108"></script>
 </body>
 </html>
