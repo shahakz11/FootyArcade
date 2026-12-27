@@ -794,6 +794,163 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertTrue(any("exceeds dataset cutoff" in m for m in msgs), msgs)
         self.assertTrue(any("Duplicate (from_club, to_club) pair" in m for m in msgs), msgs)
 
+    def test_transfer_csvs_have_no_flat_6m_clusters_fee_conflicts_or_theme_drift(self):
+        """Verify repository transfer CSVs have zero flat €6M clusters, zero cross-CSV fee conflicts, and zero repeated-theme drift."""
+        import csv
+        from collections import defaultdict
+
+        # 1. Zero >= 5 flat 6.0M clusters and zero 5-identical bottom-fee days in daily_transfer_games.csv
+        by_day = defaultdict(list)
+        with open("daily_transfer_games.csv", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                by_day[int(row["game_day"])].append(row)
+
+        for day, rows in sorted(by_day.items()):
+            fees = sorted(float(r["transfer_fee"]) for r in rows)
+            flat_6m = sum(1 for fee in fees if abs(fee - 6_000_000.0) < 1e-6)
+            self.assertLess(
+                flat_6m,
+                5,
+                f"Day {day} ({rows[0]['selected_club']}) has {flat_6m}/10 flat €6.0M fees",
+            )
+            self.assertGreater(
+                len(set(fees[:5])),
+                1,
+                f"Day {day} ({rows[0]['selected_club']}) has 5 identical lowest fees ({fees[:5]})",
+            )
+
+        # 2. Zero cross-CSV transfer_fee conflicts on (player_id, transfer_date[:10])
+        fees_by_transfer = defaultdict(set)
+        for path in (
+            "daily_transfer_games.csv",
+            "daily_nationality_transfer_games.csv",
+            "daily_destination_games.csv",
+        ):
+            with open(path, encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    pid = str(row.get("player_id") or "").strip()
+                    dt = str(row.get("transfer_date") or "").strip()[:10]
+                    if pid and dt:
+                        fees_by_transfer[(pid, dt)].add(round(float(row["transfer_fee"]), 2))
+
+        fee_conflicts = {k: sorted(v) for k, v in fees_by_transfer.items() if len(v) > 1}
+        self.assertEqual(fee_conflicts, {}, f"Found cross-CSV fee conflicts: {fee_conflicts}")
+
+        # 3. Zero repeated-theme top-10 drift across club and nationality transfer CSVs
+        for path, col in (
+            ("daily_transfer_games.csv", "selected_club"),
+            ("daily_nationality_transfer_games.csv", "selected_nationality"),
+        ):
+            theme_days = defaultdict(list)
+            with open(path, encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    theme_days[(row[col].strip(), int(row["game_day"]))].append(row)
+            sigs_by_theme = defaultdict(set)
+            for (theme, _day), rows in theme_days.items():
+                sig = tuple(
+                    sorted(
+                        (
+                            str(r["player_id"]).strip(),
+                            r["player_name"].strip(),
+                            round(float(r["transfer_fee"]), 2),
+                        )
+                        for r in rows
+                    )
+                )
+                sigs_by_theme[theme].add(sig)
+            drifting = {t: len(s) for t, s in sigs_by_theme.items() if len(s) > 1}
+            self.assertEqual(drifting, {}, f"Found repeated-theme drift in {path}: {drifting}")
+
+    def test_verifier_flags_flat_fee_clusters_cross_csv_fee_mismatch_and_club_drift(self):
+        """Verify PuzzleVerifier fails on synthetic flat €6M clusters, 5-identical Club Connect clues, cross-CSV fee mismatch, and repeated-theme drift."""
+        from unittest import mock
+
+        # 1. Flat €6.0M cluster in _validate_top_transfers_puzzle
+        verifier = PuzzleVerifier()
+        bad_top_transfers = {
+            "mode": "club",
+            "name": "Arsenal",
+            "transfers": [
+                {
+                    "player_id": 1000 + i,
+                    "player_name": f"Player {i}",
+                    "from_club_name": "Chelsea",
+                    "to_club_name": "Arsenal",
+                    "transfer_fee": 6_000_000.0 if i < 5 else 10_000_000.0 + i * 1_000_000.0,
+                    "transfer_date": "2023-07-01",
+                }
+                for i in range(10)
+            ],
+        }
+        verifier._validate_top_transfers_puzzle(999, bad_top_transfers)
+        msgs = [i["message"] for i in verifier.issues]
+        self.assertTrue(any("flat €6,000,000 fee cluster" in m for m in msgs), msgs)
+
+        # 2. Five identical fees in audit_club_connect
+        verifier_cc = PuzzleVerifier()
+        bad_cc = {
+            "club": "Arsenal",
+            "accepted_clubs": ["Arsenal"],
+            "players": [
+                {
+                    "player_name": f"Player {i}",
+                    "from_club_name": "Chelsea",
+                    "transfer_fee": 6_000_000.0,
+                }
+                for i in range(5)
+            ],
+        }
+        with mock.patch(
+            "scripts.verify_daily_puzzles.load_club_connect", return_value=(bad_cc, None)
+        ):
+            verifier_cc.audit_club_connect(999)
+        cc_msgs = [i["message"] for i in verifier_cc.issues]
+        self.assertTrue(any("5 identical transfer fees" in m for m in cc_msgs), cc_msgs)
+
+        # 3. Cross-CSV fee conflict on (player_id, transfer_date[:10])
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            csv_a = os.path.join(tmp_dir, "daily_transfer_games.csv")
+            csv_b = os.path.join(tmp_dir, "daily_destination_games.csv")
+            with open(csv_a, "w", encoding="utf-8") as f:
+                f.write(
+                    "game_day,selected_club,player_id,player_name,from_club_name,to_club_name,transfer_fee,transfer_date\n"
+                    "1,Stade Reims,683895,Emmanuel Agbadou,KAS Eupen,Stade Reims,6000000.0,2022-07-01\n"
+                )
+            with open(csv_b, "w", encoding="utf-8") as f:
+                f.write(
+                    "game_day,player_id,player_name,from_club_name,to_club_name,transfer_fee,transfer_date\n"
+                    "286,683895,Emmanuel Agbadou,KAS Eupen,Stade Reims,2600000.0,2022-07-01\n"
+                )
+            verifier_x = PuzzleVerifier()
+            conflicts = verifier_x.audit_cross_csv_transfer_club_names((csv_a, csv_b))
+            self.assertGreaterEqual(conflicts, 1)
+            x_msgs = [i["message"] for i in verifier_x.issues]
+            self.assertTrue(any("Cross-CSV transfer_fee conflict" in m for m in x_msgs), x_msgs)
+
+            # 4. Repeated-club and repeated-nationality drift in audit_all_transfer_csv_days
+            club_csv = os.path.join(tmp_dir, "club_drift.csv")
+            nat_csv = os.path.join(tmp_dir, "nat_drift.csv")
+            with open(club_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "game_day,selected_club,player_id,player_name,from_club_name,to_club_name,transfer_fee,transfer_date\n"
+                    "1,Salzburg,101,Player A,Basel,Salzburg,12000000.0,2022-07-01\n"
+                    "2,Salzburg,102,Player B,Liverpool,Salzburg,11800000.0,2024-08-22\n"
+                )
+            with open(nat_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "game_day,selected_nationality,player_id,player_name,nationality_name,from_club_name,to_club_name,transfer_fee,transfer_date\n"
+                    "1,Turkey,201,Player C,Turkey,Benfica,Fenerbahçe,22500000.0,2025-09-01\n"
+                    "2,Turkey,202,Player D,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01\n"
+                )
+            verifier_d = PuzzleVerifier()
+            verifier_d.audit_all_transfer_csv_days(
+                club_csv_path=club_csv,
+                nationality_csv_path=nat_csv,
+            )
+            d_msgs = [i["message"] for i in verifier_d.issues]
+            self.assertTrue(any("Repeated club 'Salzburg'" in m for m in d_msgs), d_msgs)
+            self.assertTrue(any("Repeated nationality 'Turkey'" in m for m in d_msgs), d_msgs)
+
 
 if __name__ == "__main__":
     unittest.main()
