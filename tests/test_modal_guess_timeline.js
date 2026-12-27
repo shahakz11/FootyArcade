@@ -226,6 +226,7 @@ function createSandbox({ lang = 'en' } = {}) {
     addEventListener() {},
   };
 
+  store.set('playmaker_cookie_consent', 'granted');
   const localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
@@ -233,16 +234,19 @@ function createSandbox({ lang = 'en' } = {}) {
     clear: () => store.clear(),
   };
 
+  const webhookEvents = [];
+  const gtagCalls = [];
   const windowObj = {
     document,
     localStorage,
     sessionStorage: localStorage,
     location: {
+      hostname: 'playmaker.best',
       pathname: lang === 'es' ? '/es/games/played_with.html' : '/games/played_with.html',
       href:
         lang === 'es'
-          ? 'https://playmaker.local/es/games/played_with.html'
-          : 'https://playmaker.local/games/played_with.html',
+          ? 'https://playmaker.best/es/games/played_with.html'
+          : 'https://playmaker.best/games/played_with.html',
       search: '',
       hash: '',
     },
@@ -258,7 +262,22 @@ function createSandbox({ lang = 'en' } = {}) {
       this.type = type;
       this.detail = detail;
     },
-    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+    gtag: (...args) => {
+      gtagCalls.push(args);
+    },
+    fetch: (_url, init) => {
+      if (init && init.body) {
+        try {
+          const parsed = JSON.parse(init.body);
+          if (parsed && Array.isArray(parsed.events)) {
+            for (const ev of parsed.events) webhookEvents.push(ev);
+          } else if (parsed && parsed.eventName) {
+            webhookEvents.push(parsed);
+          }
+        } catch (_) {}
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
     console,
   };
   windowObj.window = windowObj;
@@ -270,7 +289,7 @@ function createSandbox({ lang = 'en' } = {}) {
   vm.runInContext(FOOTY_UI_CODE, ctx);
   vm.runInContext(ENGINE_KIT_CODE, ctx);
 
-  return { ctx, document, modalEl, modalBox, localStorage };
+  return { ctx, document, modalEl, modalBox, localStorage, webhookEvents, gtagCalls };
 }
 
 function runTests() {
@@ -336,9 +355,9 @@ function runTests() {
     assert.strictEqual(summary.turningPointVal, 'Clue 2', 'Turning point should be Clue 2');
   }
 
-  // 2. renderModalGuessTimeline DOM, ARIA, click toggle, and EN/ES copy
+  // 2. renderModalGuessTimeline DOM, ARIA, click toggle, telemetry, and EN/ES copy
   {
-    const { ctx, document } = createSandbox({ lang: 'en' });
+    const { ctx, document, webhookEvents, gtagCalls } = createSandbox({ lang: 'en' });
     const modalApi = ctx.FootyUI.FootyModal;
     const host = document.createElement('div');
     host.id = 'modal-guess-timeline';
@@ -347,6 +366,7 @@ function runTests() {
     modalApi.renderModalGuessTimeline(host, {
       gameId: 'played_with',
       won: true,
+      outcome: 'win',
       guessHistory: [
         {
           action: 'guess',
@@ -392,6 +412,29 @@ function runTests() {
       'Collapses on second click'
     );
     assert.strictEqual(drawer.hasAttribute('inert'), true, 'Drawer regains inert when collapsed');
+
+    ctx.FootyUI.flushAnalyticsBatch();
+    const toggleEvents = webhookEvents.filter((e) => e.eventName === 'guess_timeline_toggle');
+    assert.strictEqual(toggleEvents.length, 2, 'Expected 2 guess_timeline_toggle webhook events');
+    assert.strictEqual(toggleEvents[0].gameId, 'played_with');
+    assert.strictEqual(toggleEvents[0].value, 'expand');
+    assert.strictEqual(toggleEvents[0].total_count, 2);
+    assert.strictEqual(toggleEvents[0].won, true);
+    assert.strictEqual(toggleEvents[0].outcome, 'win');
+    assert.strictEqual(toggleEvents[1].gameId, 'played_with');
+    assert.strictEqual(toggleEvents[1].value, 'collapse');
+    assert.strictEqual(toggleEvents[1].total_count, 2);
+    assert.strictEqual(toggleEvents[1].won, true);
+    assert.strictEqual(toggleEvents[1].outcome, 'win');
+
+    const gaToggles = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'guess_timeline_toggle');
+    assert.strictEqual(gaToggles.length, 2, 'Expected 2 guess_timeline_toggle GA4 events');
+    assert.strictEqual(gaToggles[0][2].value, 'expand');
+    assert.strictEqual(gaToggles[0][2].total_count, 2);
+    assert.strictEqual(gaToggles[0][2].won, true);
+    assert.strictEqual(gaToggles[0][2].outcome, 'win');
+    assert.strictEqual(gaToggles[1][2].value, 'collapse');
+    assert.strictEqual(gaToggles[1][2].total_count, 2);
 
     // Spanish localization check
     const esEnv = createSandbox({ lang: 'es' });

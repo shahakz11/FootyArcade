@@ -3793,7 +3793,7 @@ class PuzzleVerifier:
         return None
 
     def audit_cross_csv_transfer_club_names(self, csv_paths=None):
-        """Flag identical (player_id, transfer_date, transfer_fee) rows with conflicting club names across transfer CSVs."""
+        """Flag identical (player_id, transfer_date, transfer_fee) rows with conflicting club names and identical (player_id, transfer_date) rows with conflicting fees across transfer CSVs."""
         if csv_paths is None:
             csv_paths = (
                 "daily_transfer_games.csv",
@@ -3801,6 +3801,7 @@ class PuzzleVerifier:
                 "daily_destination_games.csv",
             )
         by_key = {}
+        fees_by_transfer = {}
         for path in csv_paths:
             if not os.path.exists(path):
                 continue
@@ -3821,6 +3822,8 @@ class PuzzleVerifier:
                         entry["from"].add(fc)
                     if tc:
                         entry["to"].add(tc)
+                    fee_sources = fees_by_transfer.setdefault((pid, dt), {})
+                    fee_sources.setdefault(round(fee, 2), set()).add(os.path.basename(path))
 
         conflicts = 0
         for (pid, dt, fee), clubs in sorted(by_key.items()):
@@ -3839,6 +3842,19 @@ class PuzzleVerifier:
                     0,
                     "ERROR",
                     f"Cross-CSV to_club_name conflict for player_id={pid} on {dt} (€{fee:,.0f}): {sorted(clubs['to'])}",
+                )
+        for (pid, dt), fee_sources in sorted(fees_by_transfer.items()):
+            if len(fee_sources) > 1:
+                conflicts += 1
+                details = ", ".join(
+                    f"€{fee:,.0f} ({'/'.join(sorted(srcs))})"
+                    for fee, srcs in sorted(fee_sources.items())
+                )
+                self.log_issue(
+                    "top_transfers",
+                    0,
+                    "ERROR",
+                    f"Cross-CSV transfer_fee conflict for player_id={pid} on {dt}: {details}",
                 )
         return conflicts
 
@@ -3880,11 +3896,14 @@ class PuzzleVerifier:
                 )
 
         summary_lines = []
+        flat_6m_count = 0
         for tr in transfers:
             p_name = tr.get("player_name", "")
             fc = tr.get("from_club_name", "")
             tc = tr.get("to_club_name", "")
             fee = float(tr.get("transfer_fee", 0) or 0)
+            if abs(fee - 6_000_000.0) < 1e-6:
+                flat_6m_count += 1
             date = tr.get("transfer_date", "")
             date_iso = str(date or "").strip()[:10]
             is_override = self._is_approved_override(
@@ -3982,6 +4001,15 @@ class PuzzleVerifier:
 
             summary_lines.append(f"- {p_name} | Fee: €{fee:,.0f} | From: {fc} -> To: {tc} ({date})")
 
+        if flat_6m_count >= 5:
+            self.log_issue(
+                "top_transfers",
+                puzzle_num,
+                "ERROR",
+                f"Suspicious flat €6,000,000 fee cluster for {mode} '{name}': "
+                f"{flat_6m_count}/{len(transfers)} transfers share exact €6,000,000 fee",
+            )
+
         question = f"Are these the top record signings for {mode.upper()} '{name}'?"
         summary_str = f"Target {mode}: {name}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "standard"}
@@ -4009,6 +4037,16 @@ class PuzzleVerifier:
                         day_num = 0
                     rows_by_day.setdefault(day_num, []).append(row)
 
+            if self._override_ledger_index is None:
+                self._override_ledger_index = load_approved_override_index(
+                    ledger_path=self._override_ledger_path
+                )
+            overridden_days = {
+                key[1]
+                for key in (self._override_ledger_index or ())
+                if len(key) >= 2 and key[0] == "top_transfers"
+            }
+            seen_themes = {}
             for day_num in sorted(rows_by_day.keys()):
                 day_rows = rows_by_day[day_num]
                 theme_name = ""
@@ -4027,6 +4065,28 @@ class PuzzleVerifier:
                             "transfer_date": r.get("transfer_date", ""),
                         }
                     )
+                if theme_name and day_num not in overridden_days:
+                    signature = tuple(
+                        sorted(
+                            (
+                                str(tr["player_id"] or ""),
+                                tr["player_name"],
+                                round(float(tr["transfer_fee"] or 0), 2),
+                            )
+                            for tr in transfers
+                        )
+                    )
+                    if theme_name not in seen_themes:
+                        seen_themes[theme_name] = (day_num, signature)
+                    elif seen_themes[theme_name][1] != signature:
+                        first_day, _ = seen_themes[theme_name]
+                        self.log_issue(
+                            "top_transfers",
+                            day_num,
+                            "ERROR",
+                            f"Repeated {mode} '{theme_name}' on Day {day_num} differs from Day {first_day} "
+                            f"(conflicting top-10 player set or transfer fees)",
+                        )
                 self._validate_top_transfers_puzzle(
                     day_num,
                     {"mode": mode, "name": theme_name, "transfers": transfers},
@@ -4532,6 +4592,16 @@ class PuzzleVerifier:
                 "ERROR",
                 f"Club Connect has fewer than 5 players ({len(players)})",
             )
+        else:
+            clue_fees = [round(float(p.get("transfer_fee", 0) or 0), 2) for p in players[:5]]
+            if len(set(clue_fees)) == 1:
+                self.log_issue(
+                    "club_connect",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club Connect '{club}' has 5 identical transfer fees (€{clue_fees[0]:,.0f}), "
+                    f"breaking least-to-most-expensive ordering",
+                )
 
         summary_lines = []
         for p in players:
@@ -4562,6 +4632,63 @@ class PuzzleVerifier:
         clubs_by_pid = load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
         self._entity_senior_clubs_cache = clubs_by_pid
         return clubs_by_pid
+
+    def _get_entity_senior_club_keys_map(self):
+        """
+        Returns a cached mapping {str(entity_id): frozenset[str]} of normalized canonical
+        club keys (via scripts.alias_utils.canonicalize_club_key) for deterministic
+        career-club membership checks.
+        """
+        if hasattr(self, "_entity_senior_club_keys_cache"):
+            return self._entity_senior_club_keys_cache
+        from scripts.alias_utils import canonicalize_club_key
+
+        clubs_by_pid = self._get_entity_senior_clubs_map()
+        club_keys_by_pid = {
+            str(pid_key).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
+            for pid_key, clubs in clubs_by_pid.items()
+        }
+        self._entity_senior_club_keys_cache = club_keys_by_pid
+        return club_keys_by_pid
+
+    def _verify_shared_club_career_membership(
+        self,
+        game_id,
+        puzzle_num,
+        club_label,
+        player_a_id,
+        player_a_name,
+        player_b_id,
+        player_b_name,
+        *,
+        context_label="",
+    ):
+        """Verify via canonical player_id and club key that both players played for club_label."""
+        if not club_label:
+            return
+        from scripts.alias_utils import canonicalize_club_key
+
+        ckey = canonicalize_club_key(club_label)
+        if not ckey:
+            return
+        club_keys_by_pid = self._get_entity_senior_club_keys_map()
+        if not club_keys_by_pid:
+            return
+        for raw_pid, pname in ((player_a_id, player_a_name), (player_b_id, player_b_name)):
+            pid_str = "" if raw_pid is None else str(raw_pid).strip()
+            if not pid_str:
+                continue
+            known_clubs = club_keys_by_pid.get(pid_str)
+            if known_clubs is not None and ckey not in known_clubs:
+                self.log_issue(
+                    game_id,
+                    puzzle_num,
+                    "ERROR",
+                    f"{context_label}shared club '{club_label}' is not in career clubs for "
+                    f"'{pname}' (player_id={pid_str})",
+                    "club",
+                    club_label,
+                )
 
     @staticmethod
     def _fuzzy_legend_name_match(name_a, name_b):
@@ -5927,6 +6054,8 @@ class PuzzleVerifier:
             )
 
         mystery_norm = normalize_str(mystery_player)
+        mystery_id = game_data.get("mystery_id")
+        mystery_id_str = "" if mystery_id is None else str(mystery_id).strip()
         seen_teammates = set()
         prev_step_num = 0
         prev_apps = None
@@ -6002,6 +6131,7 @@ class PuzzleVerifier:
                     "played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has no shared clubs"
                 )
             else:
+                t_id_for_career = st.get("teammate_id")
                 for club_name in shared_clubs:
                     club_label_issue = _find_unnormalized_club_label_issue(club_name)
                     if club_label_issue:
@@ -6012,6 +6142,16 @@ class PuzzleVerifier:
                             f"Step {idx} ({t_name}) shared_clubs entry {club_label_issue}",
                         )
                     self.ensure_club_exists(club_name, "played_with", puzzle_num)
+                    self._verify_shared_club_career_membership(
+                        "played_with",
+                        puzzle_num,
+                        club_name,
+                        mystery_id_str,
+                        mystery_player,
+                        t_id_for_career,
+                        t_name,
+                        context_label=f"Step {idx} ({t_name}): ",
+                    )
 
             if apps <= 0:
                 self.log_issue(
@@ -9226,6 +9366,17 @@ class PuzzleVerifier:
                             "ERROR",
                             f"Teammate '{t_name}' at round {idx} shared_clubs entry {club_label_issue}",
                         )
+                    self.ensure_club_exists(club_label, "teammates", puzzle_num)
+                    self._verify_shared_club_career_membership(
+                        "teammates",
+                        puzzle_num,
+                        club_label,
+                        main_id_str,
+                        main_name,
+                        t_id_str,
+                        t_name,
+                        context_label=f"Round {idx} ({t_name}): ",
+                    )
             if shared_clubs and main_norm and t_norm:
                 pair_key = tuple(sorted((main_norm, t_norm)))
                 pw_clubs = pw_pair_clubs.get(pair_key)

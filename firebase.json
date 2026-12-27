@@ -922,6 +922,16 @@
         "type": 301
       },
       {
+        "source": "/es/ligas/world-cup",
+        "destination": "/es/ligas/mundial/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/",
+        "destination": "/es/ligas/mundial/",
+        "type": 301
+      },
+      {
         "source": "/es/ligas/world-cup/top-fichajes",
         "destination": "/es/ligas/mundial/top-fichajes/",
         "type": 301

@@ -196,10 +196,94 @@ class TestPlayedWithDataset(unittest.TestCase):
                     "102,10,3,90\n"
                     "102,20,3,90\n"
                 )
-            p_info, _targets, _matrix, shared = bpw.load_dataset(dc_path=tmpdir)
+            p_info, _targets, _matrix, shared = bpw.load_dataset(
+                dc_path=tmpdir, career_club_index={}
+            )
             self.assertEqual(shared[10][20], {"Roma", "Lazio", "Club Brugge"})
             self.assertEqual(p_info[10]["current_club"], "Club Brugge")
             self.assertEqual(p_info[20]["current_club"], "Roma")
+
+    def test_load_dataset_reconciles_swapped_lineup_and_excludes_non_career_clubs(self):
+        import tempfile
+        import build_played_with_datasets as bpw
+
+        if bpw.pd is None:
+            return
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "clubs.csv"), "w", encoding="utf-8") as f:
+                f.write("club_id,name\n1,Arsenal FC\n2,Vorskla Poltava\n3,Chelsea FC\n")
+            with open(os.path.join(tmpdir, "players.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,current_club_name,image_url\n"
+                    "392765,Emile Smith Rowe,England,Midfield,Attacking Midfield,40000000,Arsenal FC,https://img.a.com/392765.jpg\n"
+                    "433177,Bukayo Saka,England,Attack,Right Winger,140000000,Arsenal FC,https://img.a.com/433177.jpg\n"
+                    "900010,Vorskla Opponent,Ukraine,Defender,Centre-Back,5000000,Vorskla Poltava,https://img.a.com/900010.jpg\n"
+                )
+            # Match 200: Smith Rowe and Saka corrupted as Vorskla Poltava (2) in appearances,
+            # but Arsenal (1) in game_lineups.
+            # Match 201: No lineup row, Smith Rowe and Saka corrupted as Chelsea (3) outside career DB.
+            with open(os.path.join(tmpdir, "appearances.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_id,player_id,player_club_id,minutes_played\n"
+                    "200,392765,2,90\n"
+                    "200,433177,2,90\n"
+                    "200,900010,2,90\n"
+                    "201,392765,3,90\n"
+                    "201,433177,3,90\n"
+                )
+            with open(os.path.join(tmpdir, "game_lineups.csv"), "w", encoding="utf-8") as f:
+                f.write("game_id,player_id,club_id\n200,392765,1\n200,433177,1\n200,900010,2\n")
+            career_index = {
+                "392765": frozenset({"Arsenal", "Fulham", "RB Leipzig"}),
+                "433177": frozenset({"Arsenal"}),
+                "900010": frozenset({"Vorskla Poltava"}),
+            }
+            _p_info, _targets, matrix, shared = bpw.load_dataset(
+                dc_path=tmpdir, career_club_index=career_index
+            )
+            # Smith Rowe and Saka are reconciled to Arsenal only (no Vorskla Poltava, no Chelsea)
+            self.assertEqual(shared[392765][433177], {"Arsenal"})
+            self.assertEqual(matrix[392765][433177], 1)
+            self.assertNotIn(900010, matrix[392765])
+
+    def test_committed_played_with_shared_clubs_match_career_index(self):
+        import json
+        from scripts.alias_utils import canonicalize_club_key
+        from scripts.player_catalog_cache import load_cached_career_club_index
+
+        e2c = load_cached_career_club_index()["entity_to_clubs"]
+        norm_e2c = {
+            str(pid).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
+            for pid, clubs in e2c.items()
+        }
+        mismatches = []
+        with open(CSV_PATH, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                mpid = str(row["mystery_id"]).strip()
+                tpid = str(row["teammate_id"]).strip()
+                mclubs = norm_e2c.get(mpid)
+                tclubs = norm_e2c.get(tpid)
+                for club in json.loads(row["shared_clubs"]):
+                    self.assertNotEqual(
+                        club,
+                        "Vorskla Poltava",
+                        f"Played With day {row['game_day']} still lists Vorskla Poltava",
+                    )
+                    ck = canonicalize_club_key(club)
+                    if (mclubs is not None and ck not in mclubs) or (
+                        tclubs is not None and ck not in tclubs
+                    ):
+                        mismatches.append(
+                            (
+                                row["game_day"],
+                                row["step_number"],
+                                row["mystery_player"],
+                                row["teammate_name"],
+                                club,
+                            )
+                        )
+        self.assertEqual(mismatches, [], f"Non-career shared_clubs found: {mismatches[:10]}")
 
 
 if __name__ == "__main__":
