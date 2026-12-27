@@ -39,7 +39,7 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/og/club-barcelona-es.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Trivia del Barcelona: Fichajes Récord"/>
 
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=typeof document<"u"?document:0,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",u,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),u=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",u?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",f={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(f.analytics_storage=i),gtag("consent","default",f),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:premier-league|champions-league|europa-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(g,w)=>{const h=new URLSearchParams(g);if(w&&h.has("c"))return"";const m=[];for(const d of h)!/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(d[0])&&(d[0]!=="league"||t.test(d[1].trim()))&&m.push(d);return m.length<h.size?""+new URLSearchParams(m):g};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",m,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),m=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",m?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",u={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=i),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(f,w)=>{if(!f.includes("="))return f;const d=new URLSearchParams(f);if(w&&d.has("c"))return"";for(const[h,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(h)||h==="league"&&!t.test(g.trim()))&&d.delete(h,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -49,14 +49,14 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=114"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=114"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-CKITXB2M.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-KJJ75KMT.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-R3MATZKW.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=114" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=117"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=117"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-F4CTLVEM.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-I7CZKN25.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-LDVXUIID.js"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=114"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=117"/>
     </noscript>
     <style>
         :root {
@@ -79,6 +79,10 @@
           "@type": "Organization",
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
+          "alternateName": [
+            "Playmaker Juego de Fútbol",
+            "Playmaker Trivia"
+          ],
           "url": "https://playmaker.best/",
           "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.",
           "logo": {
@@ -107,6 +111,10 @@
           "@type": "WebSite",
           "@id": "https://playmaker.best/#website",
           "name": "Playmaker",
+          "alternateName": [
+            "Playmaker Juego de Fútbol",
+            "Playmaker Trivia"
+          ],
           "url": "https://playmaker.best/es/",
           "inLanguage": "es",
           "publisher": {
@@ -121,7 +129,7 @@
           "url": "https://playmaker.best/es/clubes/barcelona/",
           "inLanguage": "es",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-26",
+          "dateModified": "2026-12-27",
           "isPartOf": {
             "@id": "https://playmaker.best/#website"
           },
@@ -174,7 +182,7 @@
             "url": "https://www.transfermarkt.com/"
           },
           "temporalCoverage": "1990/2026-06",
-          "dateModified": "2026-12-26",
+          "dateModified": "2026-12-27",
           "keywords": [
             "trivia de fútbol",
             "Transfermarkt",
@@ -701,7 +709,7 @@
         <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=114"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=114"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=117"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=117"></script>
 </body>
 </html>

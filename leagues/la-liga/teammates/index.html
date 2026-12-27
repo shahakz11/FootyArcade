@@ -42,7 +42,7 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
 <meta name="twitter:image" content="https://playmaker.best/assets/og/game-teammates-en.png" />
 <meta name="twitter:image:alt" content="La Liga Teammates – Football Quiz | Playmaker"/>
 
-<script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=typeof document<"u"?document:0,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",u,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),u=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",u?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",f={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(f.analytics_storage=i),gtag("consent","default",f),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:premier-league|champions-league|europa-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(g,w)=>{const h=new URLSearchParams(g);if(w&&h.has("c"))return"";const m=[];for(const d of h)!/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(d[0])&&(d[0]!=="league"||t.test(d[1].trim()))&&m.push(d);return m.length<h.size?""+new URLSearchParams(m):g};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
+<script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",m,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),m=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",m?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",u={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=i),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(f,w)=>{if(!f.includes("="))return f;const d=new URLSearchParams(f);if(w&&d.has("c"))return"";for(const[h,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(h)||h==="league"&&!t.test(g.trim()))&&d.delete(h,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -53,21 +53,21 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=114" />
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=114" />
-<link rel="modulepreload" href="../../../games/chunks/chunk-CKITXB2M.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-KJJ75KMT.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-R3MATZKW.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=114"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=114" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=117" />
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=117" />
+<link rel="modulepreload" href="../../../games/chunks/chunk-F4CTLVEM.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-I7CZKN25.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-LDVXUIID.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=117"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=114"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=117"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=114" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=117" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=114"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=117"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=114",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=d033e0cd57ad",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=117",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=d033e0cd57ad",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -90,6 +90,10 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
       "@type": "Organization",
       "@id": "https://playmaker.best/#organization",
       "name": "Playmaker",
+      "alternateName": [
+        "Playmaker Football Trivia",
+        "Playmaker Soccer Trivia"
+      ],
       "url": "https://playmaker.best/",
       "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.",
       "logo": {
@@ -118,6 +122,10 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
       "@type": "WebSite",
       "@id": "https://playmaker.best/#website",
       "name": "Playmaker",
+      "alternateName": [
+        "Playmaker Football Trivia",
+        "Playmaker Soccer Trivia"
+      ],
       "url": "https://playmaker.best/",
       "inLanguage": "en",
       "publisher": {
@@ -1198,10 +1206,10 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=114"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=114"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=114"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=114"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=117"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=117"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=117"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=117"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Player portraits and co-appearances sourced from Transfermarkt records.";
@@ -1220,7 +1228,7 @@ CLOSE
         
     </script>
 
-<script defer src="../../../games/footy-engine-kit.min.js?v=114"></script>
-<script defer src="../../../games/engines/teammates.min.js?v=114"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=117"></script>
+<script defer src="../../../games/engines/teammates.min.js?v=117"></script>
 </body>
 </html>

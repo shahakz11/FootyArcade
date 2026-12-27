@@ -301,11 +301,9 @@ export const FootyDialog = (() => {
 
       if (!savedSiblingStates.has(child)) {
         savedSiblingStates.set(child, {
-          hadInertAttr:
-            typeof child.hasAttribute === 'function' ? child.hasAttribute('inert') : false,
+          hadInertAttr: !!child.hasAttribute?.('inert'),
           prevInert: Boolean(child.inert),
-          prevAriaHidden:
-            typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null,
+          prevAriaHidden: child.getAttribute?.('aria-hidden') ?? null,
         });
       }
       applyInertToSibling(child);
@@ -649,14 +647,9 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   // Priority 2: Next (or previous if last) focusable control in DOM order within container
   const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
   if (postContainer) {
-    if (
-      nextSiblingEl &&
-      nextSiblingEl !== resolvedTrigger &&
-      isElementFocusableTarget(nextSiblingEl) &&
-      tryFocus(nextSiblingEl)
-    ) {
-      return result;
-    }
+    const trySib = (el) =>
+      el && el !== resolvedTrigger && isElementFocusableTarget(el) && tryFocus(el);
+    if (trySib(nextSiblingEl)) return result;
     const postList = queryContainerFocusables(postContainer, opts.itemSelector);
     if (
       postList.length > 0 &&
@@ -664,14 +657,7 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     ) {
       return result;
     }
-    if (
-      prevSiblingEl &&
-      prevSiblingEl !== resolvedTrigger &&
-      isElementFocusableTarget(prevSiblingEl) &&
-      tryFocus(prevSiblingEl)
-    ) {
-      return result;
-    }
+    if (trySib(prevSiblingEl)) return result;
   }
 
   // Priority 3: Fallback selectors (defaults to '#guess-input')

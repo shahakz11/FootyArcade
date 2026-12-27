@@ -27,6 +27,7 @@ const ATTRIBUTION_STORAGE_KEYS = [
 export const W = () => (typeof window < 'u' ? window : null);
 export const D = () => (typeof document < 'u' ? document : null);
 const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
+const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
 const withSession = (fn, fb = '') =>
   safeTry(() => {
@@ -73,13 +74,7 @@ function resolveReferrerSource() {
   return refHost.replace(/^www\./, '');
 }
 
-const emptyAttr = () => ({
-  urlSource: '',
-  utmMedium: '',
-  utmCampaign: '',
-  utmContent: '',
-  utmTerm: '',
-});
+const emptyAttr = () => kv('urlSource:,utmMedium:,utmCampaign:,utmContent:,utmTerm:');
 
 const readRawParam = (key, hashFirst, loc = W()?.location || null) =>
   safeTry(() => {
@@ -92,6 +87,10 @@ const readRawParam = (key, hashFirst, loc = W()?.location || null) =>
 export const readRawChallengeParam = (loc) => readRawParam('c', true, loc);
 
 export const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc);
+
+const CLICK_ID_MAP = kv(
+  'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
+);
 
 /**
  * Captures and returns non-identifying landing campaign attribution
@@ -106,9 +105,7 @@ function getAttributionContext() {
     const g = (k) => params.get(k);
     let explicitUrlSource = trimLow(g('utm_source') || g('ref') || g('source') || g('referrer'));
     if (!explicitUrlSource) {
-      const hit = csv('gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing')
-        .map((p) => p.split(':'))
-        .find(([k]) => g(k));
+      const hit = Object.entries(CLICK_ID_MAP).find(([k]) => g(k));
       if (hit) explicitUrlSource = hit[1];
     }
 
@@ -119,16 +116,13 @@ function getAttributionContext() {
     if (!urlSource) {
       const rawC = readRawChallengeParam();
       const rawOc = !rawC && readRawOpenChallengeParam();
-      const rawLeague = !rawC && !rawOc && readRawParam('league', false, loc);
-      const trimmedLeague = rawLeague ? rawLeague.trim() : '';
+      const rawLeague = !rawC && !rawOc && (readRawParam('league', false, loc) || '').trim();
       urlSource =
         rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
           ? 'challenge_link'
           : rawOc && /^[\w-]{6,24}$/.test(rawOc.trim())
             ? 'open_challenge_link'
-            : trimmedLeague &&
-                /^[a-z0-9]{6}$/i.test(trimmedLeague) &&
-                !normalizeLeagueId(trimmedLeague)
+            : rawLeague && /^[a-z0-9]{6}$/i.test(rawLeague) && !normalizeLeagueId(rawLeague)
               ? 'private_league_invite'
               : '';
       isChallengeFallback = !!urlSource;
@@ -182,8 +176,7 @@ function getOrCreateStorageId(storage, key, prefix) {
   return id;
 }
 
-export const getVisitorId = () =>
-  getOrCreateStorageId(typeof localStorage < 'u' ? localStorage : null, 'footy_visitor_id', 'v_');
+export const getVisitorId = () => getOrCreateStorageId(LS(), 'footy_visitor_id', 'v_');
 
 export const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id', 's_');
 
@@ -222,10 +215,7 @@ export const pathSeg2 = (p) => {
 };
 export const resolveArchiveDateSlug = (p) => trimLow(p).match(ARCHIVE_DATE_RE)?.[1] || '';
 
-export const trimLow = (v) =>
-  String(v || '')
-    .trim()
-    .toLowerCase();
+export const trimLow = (v) => `${v || ''}`.trim().toLowerCase();
 
 const LEAGUE_SLUGS = new Set(
   csv('premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup')
@@ -248,29 +238,26 @@ export function normalizeLeagueId(raw) {
   return LEAGUE_SLUGS.has(mapped) ? mapped : '';
 }
 
-export function sanitizeAnalyticsUrl(rawUrl) {
+function sanitizeAnalyticsUrl(rawUrl) {
   if (!isAStr(rawUrl) || !rawUrl) return '';
   return safeTry(() => {
-    const u = new URL(rawUrl, 'https://playmaker.best');
+    const u = new URL(rawUrl, 'https://a');
     u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
     const scrub = (q, h) => {
+      if (!q.includes('=')) return q;
       const sp = new URLSearchParams(q);
       if (h && sp.has('c')) return '';
-      const out = new URLSearchParams();
-      let ch = 0;
-      for (const [k, v] of sp) {
-        if (
-          /^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(k) ||
-          (k === 'league' && !normalizeLeagueId(v))
-        )
-          ch = 1;
-        else out.append(k, v);
+      for (const [k, v] of [...sp]) {
+        const kl = k.toLowerCase();
+        if (kl === 'c' || kl in CLICK_ID_MAP || (kl === 'league' && !normalizeLeagueId(v))) {
+          sp.delete(k, v);
+        }
       }
-      return ch ? out.toString() : q;
+      return `${sp}`;
     };
     if (u.search) u.search = scrub(u.search.slice(1));
     if (u.hash) u.hash = scrub(u.hash.slice(1), 1);
-    return rawUrl[0] === '/' && rawUrl[1] !== '/' ? u.pathname + u.search + u.hash : u.toString();
+    return rawUrl[0] === '/' && rawUrl[1] !== '/' ? u.pathname + u.search + u.hash : `${u}`;
   }, rawUrl);
 }
 
@@ -405,22 +392,18 @@ function hydratePreConsentQueue() {
   if (preConsentHydrated) return;
   preConsentHydrated = true;
   const raw = getSess(PRE_CONSENT_QUEUE_KEY);
-  if (raw) {
-    safeTry(() => {
-      const parsed = JSON.parse(raw);
-      if (isAArr(parsed)) {
-        for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-          if (isAArr(it) && isAStr(it[0]) && it[0]) {
-            preConsentQueue.push([
-              it[0],
-              isAObj(it[1]) ? it[1] : {},
-              isAStr(it[2]) ? it[2] : nowIso(),
-              1,
-            ]);
-          }
-        }
+  const parsed = raw && safeTry(() => JSON.parse(raw));
+  if (isAArr(parsed)) {
+    for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+      if (isAArr(it) && isAStr(it[0]) && it[0]) {
+        preConsentQueue.push([
+          it[0],
+          isAObj(it[1]) ? it[1] : {},
+          isAStr(it[2]) ? it[2] : nowIso(),
+          1,
+        ]);
       }
-    });
+    }
   }
 }
 
@@ -470,6 +453,7 @@ function dispatchBatchPayload(serializedPayload, useBeacon) {
   } else {
     const ac = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ac ? setTimeout(() => safeTry(() => ac.abort()), 10000) : null;
+    const onErr = (err) => (console.error('Track:', err), false);
     t?.unref?.();
     try {
       p = fetch(FEEDBACK_WEBHOOK_URL, {
@@ -480,15 +464,11 @@ function dispatchBatchPayload(serializedPayload, useBeacon) {
         body: serializedPayload,
         ...(ac ? { signal: ac.signal } : null),
       })
-        .then(
-          () => true,
-          (err) => (console.error('Track:', err), false)
-        )
+        .then(() => true, onErr)
         .finally(() => t && clearTimeout(t));
     } catch (err) {
       if (t) clearTimeout(t);
-      console.error('Track:', err);
-      p = Promise.resolve(false);
+      p = Promise.resolve(onErr(err));
     }
   }
   activeReplayPromises?.push(p);
@@ -593,18 +573,13 @@ export function withEventHold(fn, beforeFlush) {
 export function replayOfflineTelemetryQueue() {
   const c = FootyConsent.getConsent(),
     qKey = 'playmaker_offline_telemetry_queue',
-    rm = () => safeTry(() => localStorage.removeItem(qKey));
-  if (c === 'denied') return (rm(), 0);
+    rm = () => (safeTry(() => LS()?.removeItem(qKey)), 0);
+  if (c === 'denied') return rm();
   if (c !== 'granted' || navigator?.onLine === false) return 0;
-  const raw = safeTry(() => localStorage.getItem(qKey));
+  const raw = safeTry(() => LS()?.getItem(qKey));
   if (!raw) return 0;
-  let items;
-  try {
-    items = JSON.parse(raw);
-  } catch (_) {
-    return (rm(), 0);
-  }
-  if (!isAArr(items)) return (rm(), 0);
+  const items = safeTry(() => JSON.parse(raw));
+  if (!isAArr(items)) return rm();
   const now = Date.now(),
     n0 = (v) => (typeof v === 'number' ? v : 0),
     valid = items
@@ -612,7 +587,7 @@ export function replayOfflineTelemetryQueue() {
         (it) => isAStr(it?.eventName) && it.eventName && now - Date.parse(it.timestamp) <= 6048e5
       )
       .slice(-20);
-  if (!valid.length) return (rm(), 0);
+  if (!valid.length) return rm();
   const deliveries = [];
   activeReplayPromises = deliveries;
   try {
@@ -707,14 +682,14 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     heldEvents.push([eventName, { ...params }, queuedTimestamp]);
     return;
   }
+  const isPageView = eventName === 'page_view';
+  const isStart = eventName === 'game_start';
   const consent = FootyConsent.getConsent();
   if (consent !== 'granted') {
     if (consent === 'denied') {
       clearPreConsentEvents();
     } else if (consent === null) {
       hydratePreConsentQueue();
-      const isPageView = eventName === 'page_view';
-      const isStart = eventName === 'game_start';
       if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
       if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
       if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
@@ -737,12 +712,12 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
 
   if (!canDispatchAnalytics()) return;
 
-  if (eventName === 'page_view') {
+  if (isPageView) {
     if (runtimeState.hasTrackedPageView) return;
     runtimeState.hasTrackedPageView = true;
   }
 
-  if (eventName === 'game_start') {
+  if (isStart) {
     if (!replayingPriorPreConsent) {
       if (runtimeState.hasTrackedGameStart) return;
       runtimeState.hasTrackedGameStart = true;
@@ -762,8 +737,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     trackEvent('game_start', startParams, queuedTimestamp);
   }
 
-  const isOff = replayingOffline;
-  const meta = isOff
+  const meta = replayingOffline
     ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
     : getActiveGameMetadata();
   const attrCtx = getAttributionContext();
@@ -794,7 +768,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     }
   }
 
-  const cleanEventUrl = sanitizeAnalyticsUrl((isOff && params.url) || window.location.href);
+  const cleanEventUrl = sanitizeAnalyticsUrl(
+    (replayingOffline && params.url) || window.location.href
+  );
 
   const payload = {
     type: 'event',
@@ -828,7 +804,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -845,19 +821,20 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     payload.is_replay = true;
   }
 
-  if (eventName === 'game_end') runtimeState.gameEndTrackedCount++;
+  const isEnd = eventName === 'game_end';
+  if (isEnd) runtimeState.gameEndTrackedCount++;
   const useBeacon = !!(
     NAVIGATION_EVENTS.has(eventName) ||
     params.useBeacon ||
     params.keepalive ||
-    (eventName === 'game_end' && runtimeState.forceGameEndBeacon)
+    (isEnd && runtimeState.forceGameEndBeacon)
   );
 
   // Bridge to Google Analytics 4 (gtag)
   // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
   // already emits an automatic GA4 page_view on every public page load.
   const gtagFn = W()?.gtag;
-  if (eventName !== 'page_view' && isAnalyticsFn(gtagFn)) {
+  if (!isPageView && isAnalyticsFn(gtagFn)) {
     safeTry(() => {
       const gtagParams = {};
       for (const [keys, mode] of [
@@ -882,7 +859,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     });
   }
 
-  enqueueAnalyticsEvent(payload, useBeacon, eventName === 'game_end' || useBeacon);
+  enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
 }
 
 // Auto game start detection
@@ -898,14 +875,16 @@ function detectGameStart(e) {
 
 export const bindGameStartListeners = () => toggleStartListeners('addEventListener');
 
+const DAY_RE = /_d(\d+)\.html$/i;
+
 export function resolveHeaderArchiveDaysAgo(control, direction, href) {
   const h = stripQH(href);
-  const m = h.match(/_d(\d+)\.html$/i);
+  const m = h.match(DAY_RE);
   if (m) return +m[1];
   if (direction === 'next' && /(?:^|\/)[\w-]+\.html$/i.test(h) && !/_(?:d|p)\d+\.html$/i.test(h)) {
     return 0;
   }
-  const d = getPathname().match(/_d(\d+)\.html$/i);
+  const d = getPathname().match(DAY_RE);
   const o = +W()?.DAY_OFFSET;
   const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
   return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);

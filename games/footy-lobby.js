@@ -473,25 +473,25 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-3ZF6XFVK.js',
-    'chunk-CECLMIDO.js',
+    'chunk-2RF7WHXI.js',
+    'chunk-4JBMJEWF.js',
+    'chunk-5NU3R3GA.js',
     'chunk-D5AEM6ST.js',
-    'chunk-EXRSJ27H.js',
+    'chunk-DJQUV3ON.js',
     'chunk-HHMCCGHL.js',
-    'chunk-IHHXL5MM.js',
     'chunk-J344KZ37.js',
-    'chunk-NHPB66YN.js',
+    'chunk-KN245PKO.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-TZMS7X3N.js',
+    'chunk-SZJJZKUF.js',
     'chunk-Z7H34UFK.js',
-    'daily-scorecard-share-LDY4QNOA.js',
-    'modal-L5LRRB3M.js',
-    'onboarding-TIYHRK7T.js',
-    'settings-IFS6WWJD.js',
-    'share-6HKQPZX3.js',
-    'stats-AZSM345L.js',
-    'var-HH3VY4H3.js',
+    'daily-scorecard-share-MBFJMTXD.js',
+    'modal-Y6MW47ZL.js',
+    'onboarding-4M6EFECN.js',
+    'settings-GAFMJ5IH.js',
+    'share-IWWULFIP.js',
+    'stats-LS6GO4K2.js',
+    'var-3RGMI4OZ.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -987,21 +987,28 @@
     let missedDate = null;
     let isRecoverable = false;
 
-    if (!playedToday && !playedYesterday && yesterday) {
+    if (!playedYesterday && yesterday) {
       let gapStreak = twoDaysAgo ? walkFrom(twoDaysAgo) : 0;
-      if (gapStreak === 0 && storedCurrent > 0 && storedDiff === 2) {
+      if (!playedToday && gapStreak === 0 && storedCurrent > 0 && storedDiff === 2) {
         gapStreak = storedCurrent;
       }
       if (gapStreak > 0) {
-        missedDate = yesterday;
-        recoverableStreak = gapStreak;
-        isRecoverable = true;
-        if (frozenYesterday) {
-          streak = gapStreak;
-          comebackStatus = 'frozen_grace';
-        } else if (freezes > 0) {
-          comebackStatus = 'freeze_ready';
-        } else {
+        if (!playedToday) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
+          if (frozenYesterday) {
+            streak = gapStreak;
+            comebackStatus = 'frozen_grace';
+          } else if (freezes > 0) {
+            comebackStatus = 'freeze_ready';
+          } else {
+            comebackStatus = 'repair_available';
+          }
+        } else if (!frozenYesterday && freezes === 0) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
           comebackStatus = 'repair_available';
         }
       }
@@ -1173,10 +1180,19 @@
       statsByGameId = null,
     } = opts;
     const isEs = lang === 'es';
-    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     const isComeback = comebackStatus !== 'none' && displayStreak > 0;
 
-    if ((!isComeback && arcadeStreak < 2) || completed > 0 || isStreakRiskDismissedTodayLocal()) {
+    if (
+      (!isComeback && arcadeStreak < 2) ||
+      (completed > 0 && !isRepairAvailable) ||
+      isStreakRiskDismissedTodayLocal()
+    ) {
       existing?.remove?.();
       return;
     }
@@ -1447,7 +1463,12 @@
       typeof cfg.recoverableStreak === 'number'
         ? cfg.recoverableStreak
         : streakSummary.recoverableStreak || 0;
-    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     renderLobbyStreakRiskBanner(strip, {
       arcadeStreak,
       completed: snapshot.completed,
@@ -1467,7 +1488,9 @@
       lang
     );
     const isComebackPill =
-      comebackStatus !== 'none' && displayStreak > 0 && snapshot.completed === 0;
+      comebackStatus !== 'none' &&
+      displayStreak > 0 &&
+      (snapshot.completed === 0 || isRepairAvailable);
     const isRepairPill = isComebackPill && comebackStatus === 'repair_available';
     const milestoneTier =
       !isComebackPill && displayStreak >= 30

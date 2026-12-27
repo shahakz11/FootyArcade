@@ -226,6 +226,8 @@ def verify_puzzle_table(
     review_queue_path=None,
     report_sheet=False,
     dry_run=False,
+    health_tracker=None,
+    rate_limiter=None,
 ):
     """
     Asks Gemini to identify all senior professional footballers (1990–June 2026)
@@ -257,9 +259,22 @@ def verify_puzzle_table(
         f"Do NOT include {excluded_star}."
     )
 
-    res = call_gemini(system_prompt, user_prompt, use_search=True, api_key=api_key)
-    if res.get("status") == "error":
-        return "error", [], res.get("reason", "API error")
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
+    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
+    res = call_gemini(
+        system_prompt,
+        user_prompt,
+        use_search=True,
+        api_key=api_key,
+        rate_limiter=limiter,
+        health_tracker=tracker,
+    )
+    if res is None or res.get("status") in ("error", "skipped"):
+        return (
+            (res or {}).get("status", "error"),
+            [],
+            (res or {}).get("reason", "API error"),
+        )
 
     qualifying = res.get("qualifying_players", [])
     if not isinstance(qualifying, list):
@@ -317,6 +332,8 @@ def verify_puzzle(
     report_sheet=False,
     review_queue_path=DEFAULT_REVIEW_QUEUE_PATH,
     audit_fn=None,
+    health_tracker=None,
+    rate_limiter=None,
 ):
     game_data, _ = load_anyone_but(puzzle_num, csv_path=csv_path)
     if not game_data:
@@ -326,6 +343,8 @@ def verify_puzzle(
     if api_key and not os.environ.get("GEMINI_API_KEY"):
         os.environ["GEMINI_API_KEY"] = api_key
 
+    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
     catalog_lookup = _build_catalog_lookup(catalog)
     excluded = game_data.get("excluded_player", "Unknown")
     tables = game_data.get("tables", [])
@@ -350,11 +369,16 @@ def verify_puzzle(
                 t_num,
                 criteria_desc,
                 list(answers),
+                health_tracker=tracker,
+                rate_limiter=limiter,
                 catalog_lookup=catalog_lookup,
             )
             res_status = (res or {}).get("status", "error")
             if res_status in ("error", "skipped"):
-                print(f"  ⚠️  AI Verification skipped: {(res or {}).get('reason', 'API error')}")
+                print(
+                    f"  ⚠️  AI Verification {res_status}: {(res or {}).get('reason', 'API error')}"
+                )
+                all_ok = False
                 continue
             if res_status == "complete":
                 print(
@@ -396,10 +420,13 @@ def verify_puzzle(
                 puzzle_num=puzzle_num,
                 table_num=t_num,
                 review_records=table_reviews,
+                health_tracker=tracker,
+                rate_limiter=limiter,
             )
             all_review_records.extend(table_reviews)
-            if status == "error":
-                print(f"  ⚠️  AI Verification skipped: {model_used}")
+            if status in ("error", "skipped"):
+                print(f"  ⚠️  AI Verification {status}: {model_used}")
+                all_ok = False
                 continue
 
         if not missing:
@@ -495,15 +522,29 @@ def main():
         limit = args.limit or 3
         puzzles = list(range(1, limit + 1))
 
+    health_tracker = ModelHealthTracker()
+    rate_limiter = ProviderRateLimiter()
+    failed_puzzles = []
     for p in puzzles:
-        verify_puzzle(
+        ok = verify_puzzle(
             p,
             fix=args.fix,
             dry_run=args.dry_run,
             api_key=api_key,
             csv_path=args.csv,
             report_sheet=args.report_sheet,
+            health_tracker=health_tracker,
+            rate_limiter=rate_limiter,
         )
+        if not ok:
+            failed_puzzles.append(p)
+
+    if failed_puzzles:
+        print(
+            f"\n❌ Verification failed for {len(failed_puzzles)}/{len(puzzles)} puzzle(s): "
+            f"{failed_puzzles}"
+        )
+        sys.exit(1)
 
     print("\n✅ Verification run complete.")
 

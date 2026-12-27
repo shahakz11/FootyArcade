@@ -74,16 +74,12 @@ const shiftUtcDateStr = (s, d) => {
   const ms = parseUtcDate(s);
   return ms === null ? null : new Date(ms + d * MS_DAY).toISOString().slice(0, 10);
 };
+const getArcadeRaw = () => readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
 const isDateProtected = (d) => {
-  if (!d) return false;
-  const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+  const s = d && getArcadeRaw();
   return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
 };
-
-const hasBankedStreakFreeze = () => {
-  const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-  return !!(s && Number(s.freezes) > 0);
-};
+const hasBankedStreakFreeze = () => Number(getArcadeRaw()?.freezes) > 0;
 
 const getActiveStreak = (d) => {
   const t = todayStr();
@@ -516,23 +512,25 @@ export function FootyStorage(gameId, opts) {
     }
     const resolvedOutcome = outcome || (won ? 'win' : 'loss');
     const isPartial = resolvedOutcome === 'partial';
+    const isDaily = !isPersistentPack && !archiveMode;
+    const isRepair =
+      !isPersistentPack && archiveMode && isYesterdayArchivePlay(gameId, puzzleNum, today, extra);
     const preSaveMilestoneOpts =
-      !isPersistentPack && !archiveMode
+      isDaily || isRepair
         ? {
             preSaveRecord: {
               gameId: scopedGameId,
               record: cloneMain(d),
               arcadeStreak: getArcadeStreakState(),
             },
+            repairedYesterday: isRepair,
           }
         : null;
 
     let arcadeStreakUpdate = null;
 
     if (!archiveMode) {
-      if (!isPersistentPack) {
-        arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
-      }
+      if (isDaily) arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
       const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
       const isConsecutiveDay =
         dayDiff === 1 ||
@@ -569,16 +567,17 @@ export function FootyStorage(gameId, opts) {
       : null;
     d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
-    if (
-      !isPersistentPack &&
-      archiveMode &&
-      isYesterdayArchivePlay(gameId, puzzleNum, today, extra)
-    ) {
-      arcadeStreakUpdate = recordYesterdayRepair(today);
-    }
+    if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
     const result = withActiveStreak(d);
-    if (!isPersistentPack && !archiveMode) {
-      const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
+    if (
+      isDaily ||
+      (arcadeStreakUpdate?.repaired &&
+        !arcadeStreakUpdate.alreadyCounted &&
+        arcadeStreakUpdate.current >= 3)
+    ) {
+      const u = runMilestoneHook((m) =>
+        m.e?.(archiveMode ? today : recordDate, preSaveMilestoneOpts)
+      );
       if (u?.length) result.newlyUnlockedMilestones = u;
     }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;

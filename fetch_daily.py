@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "114"
+ASSET_VERSION = "117"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -232,6 +232,32 @@ def compact_compiled_game_html(html_text):
                     f"{style_match.group(1)}{_compact_inline_css(style_match.group(2))}{style_match.group(3)}"
                 )
                 continue
+            data_match = re.fullmatch(
+                r'(<script\b[^>]*\bid=["\']daily-game-data["\'][^>]*>)(.*?)(</script>)',
+                part,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if data_match:
+                lines = []
+                for raw_line in data_match.group(2).splitlines():
+                    s = raw_line.strip()
+                    if not s:
+                        continue
+                    cm = re.fullmatch(r"(const\s+[A-Z0-9_]+\s*=\s*)([{\[].+);", s)
+                    if cm:
+                        try:
+                            val = json.dumps(
+                                json.loads(cm.group(2)),
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                            )
+                            s = f"{cm.group(1)}{val};"
+                        except Exception:
+                            pass
+                    lines.append(s)
+                sep = "" if lines and all(line.endswith(";") for line in lines) else "\n"
+                out.append(f"{data_match.group(1)}{sep.join(lines)}{data_match.group(3)}")
+                continue
             out.append(part)
         else:
             cleaned = re.sub(
@@ -244,6 +270,18 @@ def compact_compiled_game_html(html_text):
             cleaned = re.sub(r"\s*\n\s*", " ", cleaned)
             cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
             cleaned = re.sub(r" +(/?>)", r"\1", cleaned)
+            cleaned = re.sub(
+                r"(<(?:html|head|body|title|p|h[1-6]|ul|ol|li|dl|dt|dd|summary|details|div|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|form|fieldset|figure|figcaption|blockquote)\b[^>]*>)\s+",
+                r"\1",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+            cleaned = re.sub(
+                r"\s+(</(?:html|head|body|title|p|h[1-6]|ul|ol|li|dl|dt|dd|summary|details|div|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|form|fieldset|figure|figcaption|blockquote)>)",
+                r"\1",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
             cleaned = cleaned.strip()
             cleaned = re.sub(
                 r">(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)",

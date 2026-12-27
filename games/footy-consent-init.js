@@ -10,7 +10,7 @@ window.gtag = gtag;
 
 (() => {
   const w = window;
-  const d = typeof document < 'u' ? document : 0;
+  const d = w.document;
   const sa = (el, k, v) => el?.setAttribute?.(k, v);
   let t = 'light';
   let hi;
@@ -59,18 +59,18 @@ window.gtag = gtag;
     const u = new URL(w.location.href);
     u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
     const pub =
-      /^(?:premier-league|champions-league|europa-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i;
+      /^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i;
     const scrub = (q, h) => {
+      if (!q.includes('=')) return q;
       const sp = new URLSearchParams(q);
       if (h && sp.has('c')) return '';
-      const keep = [];
-      for (const e of sp)
+      for (const [k, v] of [...sp])
         if (
-          !/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(e[0]) &&
-          (e[0] !== 'league' || pub.test(e[1].trim()))
+          /^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(k) ||
+          (k === 'league' && !pub.test(v.trim()))
         )
-          keep.push(e);
-      return keep.length < sp.size ? '' + new URLSearchParams(keep) : q;
+          sp.delete(k, v);
+      return '' + sp;
     };
     if (u.search) u.search = scrub(u.search.slice(1));
     if (u.hash) u.hash = scrub(u.hash.slice(1), 1);
