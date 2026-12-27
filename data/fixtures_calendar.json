@@ -57,6 +57,21 @@
   },
   {
     "date": "2026-08-24",
+    "clash_name": "West London Derby",
+    "competition": "Premier League",
+    "home_club": "Fulham",
+    "away_club": "Chelsea",
+    "hashtags": [
+      "#WestLondonDerby",
+      "#Chelsea",
+      "#Fulham",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ WEST LONDON DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL OESTE DE LONDRES!"
+  },
+  {
+    "date": "2026-08-24",
     "clash_name": "Roma vs Fiorentina",
     "competition": "Serie A",
     "home_club": "Roma",
@@ -244,12 +259,13 @@
     "home_club": "Inter",
     "away_club": "Napoli",
     "hashtags": [
+      "#InterNapoli",
       "#Inter",
       "#Napoli",
       "#SerieA"
     ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+    "hook": "⚔️ SERIE A TITLE CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE POR EL TÍTULO DE LA SERIE A!"
   },
   {
     "date": "2026-09-05",
@@ -496,6 +512,81 @@
       "#EuropaLeague",
       "#ACMilan",
       "#Benfica"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-16",
+    "clash_name": "Anderlecht vs Lyon",
+    "competition": "Europa League",
+    "home_club": "Anderlecht",
+    "away_club": "Lyon",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Anderlecht",
+      "#Lyon"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-16",
+    "clash_name": "Bayer Leverkusen vs NK Celje",
+    "competition": "Europa League",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "NK Celje",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#BayerLeverkusen",
+      "#NKCelje"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-17",
+    "clash_name": "Besiktas vs Marseille",
+    "competition": "Europa League",
+    "home_club": "Besiktas",
+    "away_club": "Marseille",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Besiktas",
+      "#Marseille"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-17",
+    "clash_name": "Juventus vs NEC Nijmegen",
+    "competition": "Europa League",
+    "home_club": "Juventus",
+    "away_club": "NEC Nijmegen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Juventus",
+      "#NECNijmegen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-17",
+    "clash_name": "Real Sociedad vs Bournemouth",
+    "competition": "Europa League",
+    "home_club": "Real Sociedad",
+    "away_club": "Bournemouth",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#RealSociedad",
+      "#Bournemouth"
     ],
     "hook": "⭐ EUROPA LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
@@ -806,6 +897,156 @@
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-10-15",
+    "clash_name": "Atalanta vs Pafos",
+    "competition": "Conference League",
+    "home_club": "Atalanta",
+    "away_club": "Pafos",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Atalanta",
+      "#Pafos"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "CSKA-Sofia vs AS Monaco",
+    "competition": "Conference League",
+    "home_club": "CSKA-Sofia",
+    "away_club": "AS Monaco",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#CSKA-Sofia",
+      "#ASMonaco"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Hajduk Split vs Ajax",
+    "competition": "Conference League",
+    "home_club": "Hajduk Split",
+    "away_club": "Ajax",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#HajdukSplit",
+      "#Ajax"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Benfica vs Celtic",
+    "competition": "Europa League",
+    "home_club": "Benfica",
+    "away_club": "Celtic",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Benfica",
+      "#Celtic"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Celta Vigo vs Juventus",
+    "competition": "Europa League",
+    "home_club": "Celta Vigo",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#CeltaVigo",
+      "#Juventus"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Lech Poznan vs Bayer Leverkusen",
+    "competition": "Europa League",
+    "home_club": "Lech Poznan",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#LechPoznan",
+      "#BayerLeverkusen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Lyon vs Crystal Palace",
+    "competition": "Europa League",
+    "home_club": "Lyon",
+    "away_club": "Crystal Palace",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Lyon",
+      "#CrystalPalace"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Marseille vs Olympiacos",
+    "competition": "Europa League",
+    "home_club": "Marseille",
+    "away_club": "Olympiacos",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Marseille",
+      "#Olympiacos"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Salzburg vs AC Milan",
+    "competition": "Europa League",
+    "home_club": "Salzburg",
+    "away_club": "AC Milan",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Salzburg",
+      "#ACMilan"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-15",
+    "clash_name": "Union SG vs Real Sociedad",
+    "competition": "Europa League",
+    "home_club": "Union SG",
+    "away_club": "Real Sociedad",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UnionSG",
+      "#RealSociedad"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2026-10-17",
     "clash_name": "Bayern Munich vs RB Leipzig",
     "competition": "Bundesliga",
@@ -1024,6 +1265,126 @@
     "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
   },
   {
+    "date": "2026-10-22",
+    "clash_name": "AS Monaco vs Freiburg",
+    "competition": "Conference League",
+    "home_club": "AS Monaco",
+    "away_club": "Freiburg",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#ASMonaco",
+      "#Freiburg"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Bournemouth vs AC Milan",
+    "competition": "Europa League",
+    "home_club": "Bournemouth",
+    "away_club": "AC Milan",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Bournemouth",
+      "#ACMilan"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Hoffenheim vs Lyon",
+    "competition": "Europa League",
+    "home_club": "Hoffenheim",
+    "away_club": "Lyon",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Hoffenheim",
+      "#Lyon"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Juventus vs Rennes",
+    "competition": "Europa League",
+    "home_club": "Juventus",
+    "away_club": "Rennes",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Juventus",
+      "#Rennes"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Lillestrøm vs Real Sociedad",
+    "competition": "Europa League",
+    "home_club": "Lillestrøm",
+    "away_club": "Real Sociedad",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Lillestrøm",
+      "#RealSociedad"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "OFI Crete vs Bayer Leverkusen",
+    "competition": "Europa League",
+    "home_club": "OFI Crete",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#OFICrete",
+      "#BayerLeverkusen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Omonia Nicosia vs Benfica",
+    "competition": "Europa League",
+    "home_club": "Omonia Nicosia",
+    "away_club": "Benfica",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#OmoniaNicosia",
+      "#Benfica"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-10-22",
+    "clash_name": "Sturm Graz vs Marseille",
+    "competition": "Europa League",
+    "home_club": "Sturm Graz",
+    "away_club": "Marseille",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#SturmGraz",
+      "#Marseille"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2026-10-24",
     "clash_name": "Valencian Community Derby",
     "competition": "La Liga",
@@ -1037,6 +1398,21 @@
     ],
     "hook": "⚔️ VALENCIAN DERBY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DEL DERBI VALENCIANO!"
+  },
+  {
+    "date": "2026-10-24",
+    "clash_name": "Derby del Sole",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Roma",
+    "hashtags": [
+      "#DerbyDelSole",
+      "#Napoli",
+      "#Roma",
+      "#SerieA"
+    ],
+    "hook": "⚔️ DERBY DEL SOLE SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL SOL!"
   },
   {
     "date": "2026-10-24",
@@ -1080,20 +1456,6 @@
     ],
     "hook": "⚔️ LONDON DERBY CLASH!",
     "hook_es": "⚔️ ¡CHOQUE DEL DERBI DE LONDRES!"
-  },
-  {
-    "date": "2026-10-24",
-    "clash_name": "Napoli vs Roma",
-    "competition": "Serie A",
-    "home_club": "Napoli",
-    "away_club": "Roma",
-    "hashtags": [
-      "#Napoli",
-      "#Roma",
-      "#SerieA"
-    ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
   },
   {
     "date": "2026-10-25",
@@ -1145,12 +1507,13 @@
     "home_club": "Paris Saint-Germain",
     "away_club": "Lyon",
     "hashtags": [
-      "#ParisSaint-Germain",
-      "#Lyon",
+      "#PSGOL",
+      "#PSG",
+      "#OL",
       "#Ligue1"
     ],
-    "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
+    "hook": "⚔️ LIGUE 1 GIANTS SHOWDOWN!",
+    "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA LIGUE 1!"
   },
   {
     "date": "2026-10-29",
@@ -1265,12 +1628,13 @@
     "home_club": "Juventus",
     "away_club": "Napoli",
     "hashtags": [
+      "#JuveNapoli",
       "#Juventus",
       "#Napoli",
       "#SerieA"
     ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+    "hook": "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!",
+    "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA SERIE A!"
   },
   {
     "date": "2026-11-03",
@@ -1418,6 +1782,96 @@
       "#EuropaLeague",
       "#RealSociedad",
       "#Lyon"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "AS Monaco vs Nordsjaelland",
+    "competition": "Conference League",
+    "home_club": "AS Monaco",
+    "away_club": "Nordsjaelland",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#ASMonaco",
+      "#Nordsjaelland"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Atalanta vs Kairat Almaty",
+    "competition": "Conference League",
+    "home_club": "Atalanta",
+    "away_club": "Kairat Almaty",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Atalanta",
+      "#KairatAlmaty"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Midtjylland vs Ajax",
+    "competition": "Conference League",
+    "home_club": "Midtjylland",
+    "away_club": "Ajax",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Midtjylland",
+      "#Ajax"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "AC Milan vs Ferencváros",
+    "competition": "Europa League",
+    "home_club": "AC Milan",
+    "away_club": "Ferencváros",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#ACMilan",
+      "#Ferencváros"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "AZ Alkmaar vs Juventus",
+    "competition": "Europa League",
+    "home_club": "AZ Alkmaar",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#AZAlkmaar",
+      "#Juventus"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Benfica vs Lech Poznan",
+    "competition": "Europa League",
+    "home_club": "Benfica",
+    "away_club": "Lech Poznan",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Benfica",
+      "#LechPoznan"
     ],
     "hook": "⭐ EUROPA LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
@@ -1731,6 +2185,156 @@
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-11-26",
+    "clash_name": "Ajax vs Thun",
+    "competition": "Conference League",
+    "home_club": "Ajax",
+    "away_club": "Thun",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Ajax",
+      "#Thun"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "B. Banja Luka vs Atalanta",
+    "competition": "Conference League",
+    "home_club": "B. Banja Luka",
+    "away_club": "Atalanta",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#B.BanjaLuka",
+      "#Atalanta"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Heart of Midlothian vs AS Monaco",
+    "competition": "Conference League",
+    "home_club": "Heart of Midlothian",
+    "away_club": "AS Monaco",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#HeartofMidlothian",
+      "#ASMonaco"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Crystal Palace vs Real Sociedad",
+    "competition": "Europa League",
+    "home_club": "Crystal Palace",
+    "away_club": "Real Sociedad",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#CrystalPalace",
+      "#RealSociedad"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Dinamo Zagreb vs Bayer Leverkusen",
+    "competition": "Europa League",
+    "home_club": "Dinamo Zagreb",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#DinamoZagreb",
+      "#BayerLeverkusen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Juventus vs Omonia Nicosia",
+    "competition": "Europa League",
+    "home_club": "Juventus",
+    "away_club": "Omonia Nicosia",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Juventus",
+      "#OmoniaNicosia"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Lyon vs Lillestrøm",
+    "competition": "Europa League",
+    "home_club": "Lyon",
+    "away_club": "Lillestrøm",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Lyon",
+      "#Lillestrøm"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Marseille vs Levski Sofia",
+    "competition": "Europa League",
+    "home_club": "Marseille",
+    "away_club": "Levski Sofia",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Marseille",
+      "#LevskiSofia"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Olympiacos vs AC Milan",
+    "competition": "Europa League",
+    "home_club": "Olympiacos",
+    "away_club": "AC Milan",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Olympiacos",
+      "#ACMilan"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-11-26",
+    "clash_name": "Viktoria Plzen vs Benfica",
+    "competition": "Europa League",
+    "home_club": "Viktoria Plzen",
+    "away_club": "Benfica",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#ViktoriaPlzen",
+      "#Benfica"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2026-11-28",
     "clash_name": "Stuttgart vs Eintracht Frankfurt",
     "competition": "Bundesliga",
@@ -1743,6 +2347,21 @@
     ],
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
+  },
+  {
+    "date": "2026-11-29",
+    "clash_name": "Merseyside Derby",
+    "competition": "Premier League",
+    "home_club": "Everton",
+    "away_club": "Liverpool",
+    "hashtags": [
+      "#MerseysideDerby",
+      "#LFC",
+      "#EFC",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ MERSEYSIDE DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MERSEYSIDE!"
   },
   {
     "date": "2026-11-29",
@@ -1800,6 +2419,34 @@
     ],
     "hook": "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!"
+  },
+  {
+    "date": "2026-12-02",
+    "clash_name": "Bayer Leverkusen vs RB Leipzig",
+    "competition": "DFB-Pokal",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "RB Leipzig",
+    "hashtags": [
+      "#BayerLeverkusen",
+      "#RBLeipzig",
+      "#DFB-Pokal"
+    ],
+    "hook": "⚔️ DFB-POKAL MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!"
+  },
+  {
+    "date": "2026-12-02",
+    "clash_name": "Eintracht Frankfurt vs Borussia Dortmund",
+    "competition": "DFB-Pokal",
+    "home_club": "Eintracht Frankfurt",
+    "away_club": "Borussia Dortmund",
+    "hashtags": [
+      "#EintrachtFrankfurt",
+      "#BorussiaDortmund",
+      "#DFB-Pokal"
+    ],
+    "hook": "⚔️ DFB-POKAL MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!"
   },
   {
     "date": "2026-12-02",
@@ -2066,6 +2713,156 @@
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-12-10",
+    "clash_name": "Brighton vs AS Monaco",
+    "competition": "Conference League",
+    "home_club": "Brighton",
+    "away_club": "AS Monaco",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Brighton",
+      "#ASMonaco"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Riga vs Atalanta",
+    "competition": "Conference League",
+    "home_club": "Riga",
+    "away_club": "Atalanta",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Riga",
+      "#Atalanta"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Sint-Truidense VV vs Ajax",
+    "competition": "Conference League",
+    "home_club": "Sint-Truidense VV",
+    "away_club": "Ajax",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Sint-TruidenseVV",
+      "#Ajax"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "AC Milan vs Sunderland AFC",
+    "competition": "Europa League",
+    "home_club": "AC Milan",
+    "away_club": "Sunderland AFC",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#ACMilan",
+      "#SunderlandAFC"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Bayer Leverkusen vs Besiktas",
+    "competition": "Europa League",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Besiktas",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#BayerLeverkusen",
+      "#Besiktas"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Benfica vs OFI Crete",
+    "competition": "Europa League",
+    "home_club": "Benfica",
+    "away_club": "OFI Crete",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Benfica",
+      "#OFICrete"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "H. Beer Sheva vs Juventus",
+    "competition": "Europa League",
+    "home_club": "H. Beer Sheva",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#H.BeerSheva",
+      "#Juventus"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Lyon vs Union SG",
+    "competition": "Europa League",
+    "home_club": "Lyon",
+    "away_club": "Union SG",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Lyon",
+      "#UnionSG"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Marseille vs Celta Vigo",
+    "competition": "Europa League",
+    "home_club": "Marseille",
+    "away_club": "Celta Vigo",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Marseille",
+      "#CeltaVigo"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-12-10",
+    "clash_name": "Real Sociedad vs Torreense",
+    "competition": "Europa League",
+    "home_club": "Real Sociedad",
+    "away_club": "Torreense",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#RealSociedad",
+      "#Torreense"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
     "date": "2026-12-12",
     "clash_name": "Chelsea vs Manchester City",
     "competition": "Premier League",
@@ -2079,6 +2876,21 @@
     ],
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
     "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2026-12-13",
+    "clash_name": "Olympico",
+    "competition": "Ligue 1",
+    "home_club": "Lyon",
+    "away_club": "Marseille",
+    "hashtags": [
+      "#Olympico",
+      "#OM",
+      "#OL",
+      "#Ligue1"
+    ],
+    "hook": "⚔️ OLYMPICO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL OLYMPICO!"
   },
   {
     "date": "2026-12-13",
@@ -2111,20 +2923,6 @@
   },
   {
     "date": "2026-12-13",
-    "clash_name": "Lyon vs Marseille",
-    "competition": "Ligue 1",
-    "home_club": "Lyon",
-    "away_club": "Marseille",
-    "hashtags": [
-      "#Lyon",
-      "#Marseille",
-      "#Ligue1"
-    ],
-    "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
-  },
-  {
-    "date": "2026-12-13",
     "clash_name": "Napoli vs AC Milan",
     "competition": "Serie A",
     "home_club": "Napoli",
@@ -2136,6 +2934,65 @@
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+  },
+  {
+    "date": "2026-12-16",
+    "clash_name": "Napoli vs Fiorentina",
+    "competition": "Coppa Italia",
+    "home_club": "Napoli",
+    "away_club": "Fiorentina",
+    "hashtags": [
+      "#Napoli",
+      "#Fiorentina",
+      "#CoppaItalia"
+    ],
+    "hook": "⚔️ COPPA ITALIA MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!"
+  },
+  {
+    "date": "2026-12-17",
+    "clash_name": "AS Monaco vs Lincoln",
+    "competition": "Conference League",
+    "home_club": "AS Monaco",
+    "away_club": "Lincoln",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#ASMonaco",
+      "#Lincoln"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-12-17",
+    "clash_name": "Ajax vs Getafe",
+    "competition": "Conference League",
+    "home_club": "Ajax",
+    "away_club": "Getafe",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Ajax",
+      "#Getafe"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2026-12-17",
+    "clash_name": "Atalanta vs Mjällby AIF",
+    "competition": "Conference League",
+    "home_club": "Atalanta",
+    "away_club": "Mjällby AIF",
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#Atalanta",
+      "#MjällbyAIF"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
   },
   {
     "date": "2026-12-19",
@@ -2295,6 +3152,21 @@
   },
   {
     "date": "2027-01-02",
+    "clash_name": "Derbi Barceloní",
+    "competition": "La Liga",
+    "home_club": "Espanyol",
+    "away_club": "Barcelona",
+    "hashtags": [
+      "#DerbiBarceloni",
+      "#FCBarcelona",
+      "#Espanyol",
+      "#LaLiga"
+    ],
+    "hook": "⚔️ DERBI BARCELONÍ SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI BARCELONÍ!"
+  },
+  {
+    "date": "2027-01-02",
     "clash_name": "Fiorentina vs Lazio",
     "competition": "Serie A",
     "home_club": "Fiorentina",
@@ -2366,6 +3238,21 @@
   },
   {
     "date": "2027-01-06",
+    "clash_name": "Derby della Mole",
+    "competition": "Serie A",
+    "home_club": "Juventus",
+    "away_club": "Torino",
+    "hashtags": [
+      "#DerbyDellaMole",
+      "#Juventus",
+      "#Torino",
+      "#SerieA"
+    ],
+    "hook": "⚔️ DERBY DELLA MOLE SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE TURÍN!"
+  },
+  {
+    "date": "2027-01-06",
     "clash_name": "Lazio vs Inter",
     "competition": "Serie A",
     "home_club": "Lazio",
@@ -2424,6 +3311,20 @@
   },
   {
     "date": "2027-01-10",
+    "clash_name": "Chelsea vs Manchester United",
+    "competition": "FA Cup",
+    "home_club": "Chelsea",
+    "away_club": "Manchester United",
+    "hashtags": [
+      "#Chelsea",
+      "#ManchesterUnited",
+      "#FACup"
+    ],
+    "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA FA CUP!"
+  },
+  {
+    "date": "2027-01-10",
     "clash_name": "Athletic Club vs Villarreal",
     "competition": "La Liga",
     "home_club": "Athletic Club",
@@ -2457,12 +3358,13 @@
     "home_club": "Bayern Munich",
     "away_club": "Bayer Leverkusen",
     "hashtags": [
+      "#FCBB04",
       "#BayernMunich",
       "#BayerLeverkusen",
       "#Bundesliga"
     ],
-    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
+    "hook": "⚔️ BUNDESLIGA TITANS CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA BUNDESLIGA!"
   },
   {
     "date": "2027-01-15",
@@ -2622,6 +3524,111 @@
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Bayer Leverkusen vs Salzburg",
+    "competition": "Europa League",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Salzburg",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#BayerLeverkusen",
+      "#Salzburg"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Celtic vs Marseille",
+    "competition": "Europa League",
+    "home_club": "Celtic",
+    "away_club": "Marseille",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Celtic",
+      "#Marseille"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Ferencváros vs Juventus",
+    "competition": "Europa League",
+    "home_club": "Ferencváros",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Ferencváros",
+      "#Juventus"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Jagiellonia Bialystok vs Lyon",
+    "competition": "Europa League",
+    "home_club": "Jagiellonia Bialystok",
+    "away_club": "Lyon",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#JagielloniaBialystok",
+      "#Lyon"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Levski Sofia vs AC Milan",
+    "competition": "Europa League",
+    "home_club": "Levski Sofia",
+    "away_club": "AC Milan",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#LevskiSofia",
+      "#ACMilan"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "NEC Nijmegen vs Benfica",
+    "competition": "Europa League",
+    "home_club": "NEC Nijmegen",
+    "away_club": "Benfica",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#NECNijmegen",
+      "#Benfica"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-21",
+    "clash_name": "Real Sociedad vs Viktoria Plzen",
+    "competition": "Europa League",
+    "home_club": "Real Sociedad",
+    "away_club": "Viktoria Plzen",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#RealSociedad",
+      "#ViktoriaPlzen"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
   },
   {
     "date": "2027-01-23",
@@ -2815,6 +3822,66 @@
     "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
   },
   {
+    "date": "2027-01-28",
+    "clash_name": "AC Milan vs Ararat-Armenia",
+    "competition": "Europa League",
+    "home_club": "AC Milan",
+    "away_club": "Ararat-Armenia",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#ACMilan",
+      "#Ararat-Armenia"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-28",
+    "clash_name": "Benfica vs AZ Alkmaar",
+    "competition": "Europa League",
+    "home_club": "Benfica",
+    "away_club": "AZ Alkmaar",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Benfica",
+      "#AZAlkmaar"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-28",
+    "clash_name": "Marseille vs Anderlecht",
+    "competition": "Europa League",
+    "home_club": "Marseille",
+    "away_club": "Anderlecht",
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#Marseille",
+      "#Anderlecht"
+    ],
+    "hook": "⭐ EUROPA LEAGUE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-01-30",
+    "clash_name": "Merseyside Derby",
+    "competition": "Premier League",
+    "home_club": "Liverpool",
+    "away_club": "Everton",
+    "hashtags": [
+      "#MerseysideDerby",
+      "#LFC",
+      "#EFC",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ MERSEYSIDE DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MERSEYSIDE!"
+  },
+  {
     "date": "2027-01-30",
     "clash_name": "AS Monaco vs Paris Saint-Germain",
     "competition": "Ligue 1",
@@ -2921,12 +3988,13 @@
     "home_club": "Napoli",
     "away_club": "Inter",
     "hashtags": [
-      "#Napoli",
+      "#InterNapoli",
       "#Inter",
+      "#Napoli",
       "#SerieA"
     ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+    "hook": "⚔️ SERIE A TITLE CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE POR EL TÍTULO DE LA SERIE A!"
   },
   {
     "date": "2027-02-06",
@@ -3125,12 +4193,13 @@
     "home_club": "Napoli",
     "away_club": "Juventus",
     "hashtags": [
-      "#Napoli",
+      "#JuveNapoli",
       "#Juventus",
+      "#Napoli",
       "#SerieA"
     ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
+    "hook": "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!",
+    "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA SERIE A!"
   },
   {
     "date": "2027-02-16",
@@ -3667,17 +4736,18 @@
   },
   {
     "date": "2027-03-21",
-    "clash_name": "Marseille vs Lyon",
+    "clash_name": "Olympico",
     "competition": "Ligue 1",
     "home_club": "Marseille",
     "away_club": "Lyon",
     "hashtags": [
-      "#Marseille",
-      "#Lyon",
+      "#Olympico",
+      "#OM",
+      "#OL",
       "#Ligue1"
     ],
-    "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
+    "hook": "⚔️ OLYMPICO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL OLYMPICO!"
   },
   {
     "date": "2027-03-21",
@@ -3768,6 +4838,21 @@
   },
   {
     "date": "2027-04-04",
+    "clash_name": "Derby della Mole",
+    "competition": "Serie A",
+    "home_club": "Torino",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#DerbyDellaMole",
+      "#Juventus",
+      "#Torino",
+      "#SerieA"
+    ],
+    "hook": "⚔️ DERBY DELLA MOLE SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE TURÍN!"
+  },
+  {
+    "date": "2027-04-04",
     "clash_name": "Barcelona vs Sevilla",
     "competition": "La Liga",
     "home_club": "Barcelona",
@@ -3823,6 +4908,21 @@
     ],
     "hook": "⭐ EUROPA LEAGUE QUARTER-FINALS!",
     "hook_es": "⭐ ¡CUARTOS DE FINAL DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-04-10",
+    "clash_name": "West London Derby",
+    "competition": "Premier League",
+    "home_club": "Chelsea",
+    "away_club": "Fulham",
+    "hashtags": [
+      "#WestLondonDerby",
+      "#Chelsea",
+      "#Fulham",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ WEST LONDON DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL OESTE DE LONDRES!"
   },
   {
     "date": "2027-04-10",
@@ -3966,6 +5066,21 @@
     ],
     "hook": "⚔️ DERBY DELLA CAPITALE SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!"
+  },
+  {
+    "date": "2027-04-18",
+    "clash_name": "Derbi Barceloní",
+    "competition": "La Liga",
+    "home_club": "Barcelona",
+    "away_club": "Espanyol",
+    "hashtags": [
+      "#DerbiBarceloni",
+      "#FCBarcelona",
+      "#Espanyol",
+      "#LaLiga"
+    ],
+    "hook": "⚔️ DERBI BARCELONÍ SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI BARCELONÍ!"
   },
   {
     "date": "2027-04-18",
@@ -4172,6 +5287,21 @@
   },
   {
     "date": "2027-05-02",
+    "clash_name": "Derby del Sole",
+    "competition": "Serie A",
+    "home_club": "Roma",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#DerbyDelSole",
+      "#Napoli",
+      "#Roma",
+      "#SerieA"
+    ],
+    "hook": "⚔️ DERBY DEL SOLE SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL SOL!"
+  },
+  {
+    "date": "2027-05-02",
     "clash_name": "Real Betis vs Valencia",
     "competition": "La Liga",
     "home_club": "Real Betis",
@@ -4207,20 +5337,6 @@
     "hashtags": [
       "#Atalanta",
       "#Juventus",
-      "#SerieA"
-    ],
-    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
-  },
-  {
-    "date": "2027-05-02",
-    "clash_name": "Roma vs Napoli",
-    "competition": "Serie A",
-    "home_club": "Roma",
-    "away_club": "Napoli",
-    "hashtags": [
-      "#Roma",
-      "#Napoli",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
@@ -4322,12 +5438,13 @@
     "home_club": "Lyon",
     "away_club": "Paris Saint-Germain",
     "hashtags": [
-      "#Lyon",
-      "#ParisSaint-Germain",
+      "#PSGOL",
+      "#PSG",
+      "#OL",
       "#Ligue1"
     ],
-    "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
+    "hook": "⚔️ LIGUE 1 GIANTS SHOWDOWN!",
+    "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA LIGUE 1!"
   },
   {
     "date": "2027-05-09",
@@ -4350,12 +5467,13 @@
     "home_club": "Bayer Leverkusen",
     "away_club": "Bayern Munich",
     "hashtags": [
-      "#BayerLeverkusen",
+      "#FCBB04",
       "#BayernMunich",
+      "#BayerLeverkusen",
       "#Bundesliga"
     ],
-    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
+    "hook": "⚔️ BUNDESLIGA TITANS CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA BUNDESLIGA!"
   },
   {
     "date": "2027-05-15",
