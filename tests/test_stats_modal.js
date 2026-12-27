@@ -1196,4 +1196,55 @@ test('keeps repair_available comeback CTA and recoverableStreak visible after to
   h.FootyUI.closeStatsModal();
 });
 
+test('computeLobbyStatsData emits root-relative URLs and localized Spanish titles on nested EN/ES routes', () => {
+  const enH = createHarness('/awards/ballon-dor/');
+  const enData = enH.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(enData.games.length, 12);
+  for (const g of enData.games) {
+    assert.strictEqual(
+      g.href,
+      `/games/${g.id}.html`,
+      `EN nested route must emit root-relative /games/${g.id}.html`
+    );
+  }
+
+  const esH = createHarness('/es/premios/balon-de-oro/');
+  // Load the actual built compact Spanish shell i18n bundle to verify game_<id> keys are present
+  const esShellI18nCode = fs.readFileSync(
+    path.join(ROOT_DIR, 'games/footy-i18n-shell.es.min.js'),
+    'utf8'
+  );
+  const esShellSb = {
+    window: {},
+    document: {},
+    location: { pathname: '/es/premios/balon-de-oro/' },
+  };
+  vm.runInNewContext(esShellI18nCode, esShellSb);
+  const esShellDict = esShellSb.window.FootyI18n.TRANSLATIONS.es;
+  const esData = esH.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(esData.games.length, 12);
+  for (const g of esData.games) {
+    assert.strictEqual(
+      g.href,
+      `/es/games/${g.id}.html`,
+      `ES nested route must emit root-relative /es/games/${g.id}.html`
+    );
+    const expectedName = esShellDict[`game_${g.id}`];
+    assert.ok(
+      typeof expectedName === 'string' && expectedName.length > 0,
+      `footy-i18n-shell.es.min.js must include game_${g.id}`
+    );
+    assert.strictEqual(
+      g.name,
+      expectedName,
+      `ES nested route must localize ${g.id} to "${expectedName}"`
+    );
+  }
+  assert.strictEqual(
+    esData.games.find((g) => g.id === 'top_transfers')?.name,
+    'Top Fichajes',
+    'top_transfers should render as Top Fichajes on Spanish routes'
+  );
+});
+
 console.log(`\nAll ${passed} tests passed!`);
