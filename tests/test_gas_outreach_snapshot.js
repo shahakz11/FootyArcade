@@ -603,7 +603,7 @@ function runTests() {
       sheets: { 'Outreach - English': enSheet },
       dateNow: () => todayMs,
       flushHandler: () => {
-        if (failFlush) {
+        if (failFlush && enSheet._rows[1][0] === 'SENT') {
           throw new Error('Simulated Sheets flush failure');
         }
       },

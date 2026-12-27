@@ -2431,19 +2431,29 @@ function runTests() {
       );
     }
 
-    // 2 immediate SENT flushes (per-row flushes skipped on ERROR rows; all preceding ERROR rows flushed on 1st SENT)
+    // 2 * (pre-send SENDING claim flush + immediate post-send SENT flush) = 4 flushes
     assert.strictEqual(
       flushEvents.length,
-      2,
-      'Expected immediate flush after every SENT write and no redundant per-row flushes on ERROR writes'
+      4,
+      'Expected pre-send SENDING claim flush and post-send SENT flush for each sent row'
     );
     assert.strictEqual(
       flushEvents[0].sentSoFar,
+      0,
+      'First SENDING claim flush must occur immediately before 1st send'
+    );
+    assert.strictEqual(
+      flushEvents[1].sentSoFar,
       1,
       'First SENT flush must occur immediately after 1st send'
     );
     assert.strictEqual(
-      flushEvents[1].sentSoFar,
+      flushEvents[2].sentSoFar,
+      1,
+      'Second SENDING claim flush must occur immediately before 2nd send'
+    );
+    assert.strictEqual(
+      flushEvents[3].sentSoFar,
       2,
       'Second SENT flush must occur immediately after 2nd send'
     );
@@ -3074,7 +3084,7 @@ function runTests() {
       assert.strictEqual(callOrder[1], 'detectAndMarkBounces');
       assert.ok(callOrder[2].startsWith('send:'));
       assert.strictEqual(sentEmails.length, 4);
-      assert.strictEqual(flushEvents.length, 4);
+      assert.strictEqual(flushEvents.length, 8);
       assert.strictEqual(sleepCalls.length, 3);
       assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired));
       assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));
@@ -3590,16 +3600,16 @@ function runTests() {
         ],
       ]);
 
-      let flushThrows = true;
+      let postSendFlushFailures = 2;
       const { sandbox, sentEmails } = loadOutreachSandbox({
         apiToken: VALID_TOKEN,
         sheets: {
           'Outreach - English': enSheet,
           'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
         },
-        flushHandler: () => {
-          if (flushThrows) {
-            flushThrows = false;
+        flushHandler: ({ sentSoFar }) => {
+          if (sentSoFar > 0 && postSendFlushFailures > 0) {
+            postSendFlushFailures--;
             throw new Error('SpreadsheetApp.flush transient timeout');
           }
         },

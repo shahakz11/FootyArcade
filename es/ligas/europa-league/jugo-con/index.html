@@ -53,21 +53,21 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=104"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=104" />
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=106"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=106" />
 <link rel="modulepreload" href="../../../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-6KCLPACW.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=104"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=106"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=106" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=104"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=106"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=106" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=104"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=106"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/europa-league/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=104",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b41ee51cbfeb",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/europa-league/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=106",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b41ee51cbfeb",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
@@ -172,7 +172,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
       },
       "image": "https://playmaker.best/assets/og/game-played_with-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-26"
+      "dateModified": "2026-12-27"
     },
     {
       "@type": "BreadcrumbList",
@@ -338,7 +338,7 @@ Adivina el Jugador Misterioso
 </p>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-xl mx-auto">
 <div
 class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -464,6 +464,7 @@ Por favor selecciona un futbolista de la lista desplegable.
 </section>
 
 <section class="space-y-3" id="clue-cards-section" aria-label="Tarjetas de pistas de compañeros">
+<div class="fa-skeleton h-20"></div>
 </section>
 
 <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
@@ -1169,10 +1170,10 @@ Por favor selecciona un futbolista de la lista desplegable.
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=104"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=104"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=104"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=104"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=106"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=106"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=106"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=106"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).";
@@ -1192,7 +1193,7 @@ Por favor selecciona un futbolista de la lista desplegable.
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=104"></script>
-<script defer src="../../../../games/engines/played_with.min.js?v=104"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=106"></script>
+<script defer src="../../../../games/engines/played_with.min.js?v=106"></script>
 </body>
 </html>

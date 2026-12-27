@@ -1273,5 +1273,600 @@
         "nationality": "Germany"
       }
     ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1962",
+    "scorers": [
+      {
+        "player_id": "custom:player:garrincha-brazil-attack",
+        "player_name": "Garrincha",
+        "club_name": "Botafogo",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:vava-brazil-attack",
+        "player_name": "Vavá",
+        "club_name": "Palmeiras",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:leonel-sanchez-chile-attack",
+        "player_name": "Leonel Sánchez",
+        "club_name": "Universidad de Chile",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Chile"
+      },
+      {
+        "player_id": "custom:player:florian-albert-hungary-attack",
+        "player_name": "Flórián Albert",
+        "club_name": "Ferencváros",
+        "goals": 4,
+        "appearances": 3,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:valentin-ivanov-russia-attack",
+        "player_name": "Valentin Ivanov",
+        "club_name": "Torpedo Moscow",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Russia"
+      },
+      {
+        "player_id": "custom:player:drazan-jerkovic-croatia-attack",
+        "player_name": "Dražan Jerković",
+        "club_name": "Dinamo Zagreb",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Croatia"
+      },
+      {
+        "player_id": "custom:player:amarildo-tavares-brazil-attack",
+        "player_name": "Amarildo Tavares",
+        "club_name": "Botafogo",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:adolf-scherer-slovakia-attack",
+        "player_name": "Adolf Scherer",
+        "club_name": "ČH Bratislava",
+        "goals": 3,
+        "appearances": 6,
+        "nationality": "Slovakia"
+      },
+      {
+        "player_id": "custom:player:lajos-tichy-hungary-attack",
+        "player_name": "Lajos Tichy",
+        "club_name": "Honvéd",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:milan-galic-serbia-attack",
+        "player_name": "Milan Galić",
+        "club_name": "Partizan",
+        "goals": 3,
+        "appearances": 5,
+        "nationality": "Serbia"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1958",
+    "scorers": [
+      {
+        "player_id": "custom:player:just-fontaine-france-attack",
+        "player_name": "Just Fontaine",
+        "club_name": "Reims",
+        "goals": 13,
+        "appearances": 6,
+        "nationality": "France"
+      },
+      {
+        "player_id": "custom:player:pele-brazil-attack",
+        "player_name": "Pelé",
+        "club_name": "Santos",
+        "goals": 6,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:helmut-rahn-germany-attack",
+        "player_name": "Helmut Rahn",
+        "club_name": "Rot-Weiss Essen",
+        "goals": 6,
+        "appearances": 6,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:vava-brazil-attack",
+        "player_name": "Vavá",
+        "club_name": "Vasco da Gama",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:peter-mcparland-northern-ireland-attack",
+        "player_name": "Peter McParland",
+        "club_name": "Aston Villa",
+        "goals": 5,
+        "appearances": 5,
+        "nationality": "Northern Ireland"
+      },
+      {
+        "player_id": "custom:player:zdenek-zikan-czech-republic-attack",
+        "player_name": "Zdeněk Zikán",
+        "club_name": "Dukla Pardubice",
+        "goals": 4,
+        "appearances": 3,
+        "nationality": "Czech Republic"
+      },
+      {
+        "player_id": "custom:player:lajos-tichy-hungary-attack",
+        "player_name": "Lajos Tichy",
+        "club_name": "Honvéd",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:kurt-hamrin-sweden-attack",
+        "player_name": "Kurt Hamrin",
+        "club_name": "Padova",
+        "goals": 4,
+        "appearances": 5,
+        "nationality": "Sweden"
+      },
+      {
+        "player_id": "custom:player:agne-simonsson-sweden-attack",
+        "player_name": "Agne Simonsson",
+        "club_name": "Örgryte",
+        "goals": 4,
+        "appearances": 5,
+        "nationality": "Sweden"
+      },
+      {
+        "player_id": "custom:player:raymond-kopa-france-midfield",
+        "player_name": "Raymond Kopa",
+        "club_name": "Real Madrid",
+        "goals": 3,
+        "appearances": 6,
+        "nationality": "France"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1954",
+    "scorers": [
+      {
+        "player_id": "custom:player:sandor-kocsis-hungary-attack",
+        "player_name": "Sándor Kocsis",
+        "club_name": "Honvéd",
+        "goals": 11,
+        "appearances": 5,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:erich-probst-austria-attack",
+        "player_name": "Erich Probst",
+        "club_name": "Rapid Vienna",
+        "goals": 6,
+        "appearances": 5,
+        "nationality": "Austria"
+      },
+      {
+        "player_id": "custom:player:josef-hugi-switzerland-attack",
+        "player_name": "Josef Hügi",
+        "club_name": "Basel",
+        "goals": 6,
+        "appearances": 3,
+        "nationality": "Switzerland"
+      },
+      {
+        "player_id": "custom:player:max-morlock-germany-attack",
+        "player_name": "Max Morlock",
+        "club_name": "Nuremberg",
+        "goals": 6,
+        "appearances": 5,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:helmut-rahn-germany-attack",
+        "player_name": "Helmut Rahn",
+        "club_name": "Rot-Weiss Essen",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:hans-schafer-germany-attack",
+        "player_name": "Hans Schäfer",
+        "club_name": "Köln",
+        "goals": 4,
+        "appearances": 5,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:ottmar-walter-germany-attack",
+        "player_name": "Ottmar Walter",
+        "club_name": "Kaiserslautern",
+        "goals": 4,
+        "appearances": 5,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:nandor-hidegkuti-hungary-attack",
+        "player_name": "Nándor Hidegkuti",
+        "club_name": "MTK Budapest",
+        "goals": 4,
+        "appearances": 5,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:ferenc-puskas-hungary-attack",
+        "player_name": "Ferenc Puskás",
+        "club_name": "Honvéd",
+        "goals": 4,
+        "appearances": 3,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:robert-ballaman-switzerland-attack",
+        "player_name": "Robert Ballaman",
+        "club_name": "Grasshopper",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Switzerland"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1950",
+    "scorers": [
+      {
+        "player_id": "custom:player:ademir-de-menezes-brazil-attack",
+        "player_name": "Ademir de Menezes",
+        "club_name": "Vasco da Gama",
+        "goals": 8,
+        "appearances": 6,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:oscar-miguez-uruguay-attack",
+        "player_name": "Óscar Míguez",
+        "club_name": "Peñarol",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:alcides-ghiggia-uruguay-attack",
+        "player_name": "Alcides Ghiggia",
+        "club_name": "Peñarol",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:chico-aramburu-brazil-attack",
+        "player_name": "Chico Aramburu",
+        "club_name": "Vasco da Gama",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:estanislao-basora-spain-attack",
+        "player_name": "Estanislao Basora",
+        "club_name": "Barcelona",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Spain"
+      },
+      {
+        "player_id": "custom:player:telmo-zarra-spain-attack",
+        "player_name": "Telmo Zarra",
+        "club_name": "Athletic Club",
+        "goals": 4,
+        "appearances": 6,
+        "nationality": "Spain"
+      },
+      {
+        "player_id": "custom:player:juan-alberto-schiaffino-uruguay-midfield",
+        "player_name": "Juan Alberto Schiaffino",
+        "club_name": "Peñarol",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:karl-erik-palmer-sweden-midfield",
+        "player_name": "Karl-Erik Palmér",
+        "club_name": "Malmö FF",
+        "goals": 3,
+        "appearances": 5,
+        "nationality": "Sweden"
+      },
+      {
+        "player_id": "custom:player:stig-sundqvist-sweden-attack",
+        "player_name": "Stig Sundqvist",
+        "club_name": "Norrköping",
+        "goals": 3,
+        "appearances": 5,
+        "nationality": "Sweden"
+      },
+      {
+        "player_id": "custom:player:zizinho-brazil-midfield",
+        "player_name": "Zizinho",
+        "club_name": "Bangu",
+        "goals": 2,
+        "appearances": 4,
+        "nationality": "Brazil"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1938",
+    "scorers": [
+      {
+        "player_id": "custom:player:leonidas-da-silva-brazil-attack",
+        "player_name": "Leônidas da Silva",
+        "club_name": "Flamengo",
+        "goals": 7,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:gyula-zsengeller-hungary-attack",
+        "player_name": "Gyula Zsengellér",
+        "club_name": "Újpest",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:gyorgy-sarosi-hungary-attack",
+        "player_name": "György Sárosi",
+        "club_name": "Ferencváros",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Hungary"
+      },
+      {
+        "player_id": "custom:player:silvio-piola-italy-attack",
+        "player_name": "Silvio Piola",
+        "club_name": "Lazio",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:gino-colaussi-italy-attack",
+        "player_name": "Gino Colaussi",
+        "club_name": "Triestina",
+        "goals": 4,
+        "appearances": 3,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:ernest-wilimowski-poland-attack",
+        "player_name": "Ernest Wilimowski",
+        "club_name": "Ruch Chorzów",
+        "goals": 4,
+        "appearances": 1,
+        "nationality": "Poland"
+      },
+      {
+        "player_id": "custom:player:peracio-brazil-attack",
+        "player_name": "Perácio",
+        "club_name": "Botafogo",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:romeu-pellicciari-brazil-midfield",
+        "player_name": "Romeu Pellicciari",
+        "club_name": "Fluminense",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:tore-keller-sweden-attack",
+        "player_name": "Tore Keller",
+        "club_name": "IK Sleipner",
+        "goals": 3,
+        "appearances": 2,
+        "nationality": "Sweden"
+      },
+      {
+        "player_id": "custom:player:arne-nyberg-sweden-attack",
+        "player_name": "Arne Nyberg",
+        "club_name": "Göteborg",
+        "goals": 3,
+        "appearances": 3,
+        "nationality": "Sweden"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1934",
+    "scorers": [
+      {
+        "player_id": "custom:player:oldrich-nejedly-czech-republic-attack",
+        "player_name": "Oldřich Nejedlý",
+        "club_name": "Sparta Prague",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Czech Republic"
+      },
+      {
+        "player_id": "custom:player:edmund-conen-germany-attack",
+        "player_name": "Edmund Conen",
+        "club_name": "FV Saarbrücken",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:angelo-schiavio-italy-attack",
+        "player_name": "Angelo Schiavio",
+        "club_name": "Bologna",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:raimundo-orsi-italy-attack",
+        "player_name": "Raimundo Orsi",
+        "club_name": "Juventus",
+        "goals": 3,
+        "appearances": 5,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:leopold-kielholz-switzerland-attack",
+        "player_name": "Leopold Kielholz",
+        "club_name": "Servette",
+        "goals": 3,
+        "appearances": 2,
+        "nationality": "Switzerland"
+      },
+      {
+        "player_id": "custom:player:antonin-puc-czech-republic-attack",
+        "player_name": "Antonín Puč",
+        "club_name": "Slavia Prague",
+        "goals": 2,
+        "appearances": 4,
+        "nationality": "Czech Republic"
+      },
+      {
+        "player_id": "custom:player:giovanni-ferrari-italy-midfield",
+        "player_name": "Giovanni Ferrari",
+        "club_name": "Juventus",
+        "goals": 2,
+        "appearances": 4,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:giuseppe-meazza-italy-attack",
+        "player_name": "Giuseppe Meazza",
+        "club_name": "Inter",
+        "goals": 2,
+        "appearances": 5,
+        "nationality": "Italy"
+      },
+      {
+        "player_id": "custom:player:karl-hohmann-germany-attack",
+        "player_name": "Karl Hohmann",
+        "club_name": "Benrath",
+        "goals": 2,
+        "appearances": 2,
+        "nationality": "Germany"
+      },
+      {
+        "player_id": "custom:player:sven-jonasson-sweden-attack",
+        "player_name": "Sven Jonasson",
+        "club_name": "Elfsborg",
+        "goals": 2,
+        "appearances": 2,
+        "nationality": "Sweden"
+      }
+    ]
+  },
+  {
+    "selected_target": "FIFA World Cup 1930",
+    "scorers": [
+      {
+        "player_id": "custom:player:guillermo-stabile-argentina-attack",
+        "player_name": "Guillermo Stábile",
+        "club_name": "Huracan",
+        "goals": 8,
+        "appearances": 4,
+        "nationality": "Argentina"
+      },
+      {
+        "player_id": "custom:player:pedro-cea-uruguay-attack",
+        "player_name": "Pedro Cea",
+        "club_name": "Nacional",
+        "goals": 5,
+        "appearances": 4,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:bert-patenaude-united-states-attack",
+        "player_name": "Bert Patenaude",
+        "club_name": "Fall River Marksmen",
+        "goals": 4,
+        "appearances": 3,
+        "nationality": "United States"
+      },
+      {
+        "player_id": "custom:player:carlos-peucelle-argentina-attack",
+        "player_name": "Carlos Peucelle",
+        "club_name": "Sportivo Buenos Aires",
+        "goals": 3,
+        "appearances": 4,
+        "nationality": "Argentina"
+      },
+      {
+        "player_id": "custom:player:preguinho-brazil-attack",
+        "player_name": "Preguinho",
+        "club_name": "Fluminense",
+        "goals": 3,
+        "appearances": 2,
+        "nationality": "Brazil"
+      },
+      {
+        "player_id": "custom:player:peregrino-anselmo-uruguay-attack",
+        "player_name": "Peregrino Anselmo",
+        "club_name": "Peñarol",
+        "goals": 3,
+        "appearances": 2,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:ivan-bek-serbia-attack",
+        "player_name": "Ivan Bek",
+        "club_name": "Sète",
+        "goals": 3,
+        "appearances": 3,
+        "nationality": "Serbia"
+      },
+      {
+        "player_id": "custom:player:hector-castro-uruguay-attack",
+        "player_name": "Héctor Castro",
+        "club_name": "Nacional",
+        "goals": 2,
+        "appearances": 2,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:pablo-dorado-uruguay-attack",
+        "player_name": "Pablo Dorado",
+        "club_name": "Bella Vista",
+        "goals": 2,
+        "appearances": 3,
+        "nationality": "Uruguay"
+      },
+      {
+        "player_id": "custom:player:santos-iriarte-uruguay-attack",
+        "player_name": "Santos Iriarte",
+        "club_name": "Racing de Montevideo",
+        "goals": 2,
+        "appearances": 4,
+        "nationality": "Uruguay"
+      }
+    ]
   }
 ]
