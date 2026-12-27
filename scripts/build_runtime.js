@@ -1972,6 +1972,25 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     'a11y_hint_revealed',
     'a11y_player_revealed',
     'a11y_step_revealed',
+    'b_as',
+    'b_ca',
+    'b_ls',
+    'b_p',
+    'b_rk',
+    'b_t',
+    'b_wr',
+    'back_to_playmaker',
+    'badge_failed',
+    'badge_in_progress',
+    'badge_new',
+    'badge_partial',
+    'badge_solved',
+    'best_streak',
+    'feedback_archive_badge',
+    'feedback_guess_label',
+    'feedback_modal_title_puzzle',
+    'more_daily_challenges',
+    'puzzle_pill',
   ]);
   for (const filePath of sourcePaths) {
     if (!fs.existsSync(filePath)) continue;
@@ -1979,6 +1998,17 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     for (const m of src.matchAll(callRe)) {
       for (const q of m[1].matchAll(/['"]([a-z][a-z0-9_]{1,60})['"]/g)) {
         if (bilingualKeys.has(q[1]) && !GAMEPLAY_ONLY_KEYS.has(q[1])) keys.add(q[1]);
+      }
+    }
+  }
+  const registryPath = path.join(jsDir, 'registry.js');
+  if (fs.existsSync(registryPath)) {
+    const regSrc = fs.readFileSync(registryPath, 'utf8');
+    const regMatch = regSrc.match(/export\s+const\s+GAMES_REGISTRY\s*=\s*\[([\s\S]*?)\];/);
+    if (regMatch) {
+      for (const idMatch of regMatch[1].matchAll(/\bid\s*:\s*['"]([a-z][a-z0-9_]{1,60})['"]/g)) {
+        const gameKey = `game_${idMatch[1]}`;
+        if (bilingualKeys.has(gameKey) && !GAMEPLAY_ONLY_KEYS.has(gameKey)) keys.add(gameKey);
       }
     }
   }
@@ -2859,6 +2889,7 @@ module.exports = {
   loadEsGlossary,
   buildEsGlossaryMapsSource,
   syncEsGlossaryInI18nSource,
+  collectShellI18nKeys,
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
   OFFLINE_ESSENTIAL_CHUNK_PREFIXES,

@@ -11604,7 +11604,7 @@
       if (context === 'game') {
         return `${/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath()) ? `${prefix}/games/` : ''}${file}${suffix}`;
       }
-      return `${context === 'hub' ? 'games/' : `${prefix || '..'}/games/`}${file}${suffix}`;
+      return `${prefix}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
