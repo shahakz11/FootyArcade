@@ -2085,7 +2085,7 @@ function ensureVarReviewsHeaders(sheet) {
       { name: 'Fee Amount', includes: ['fee'] },
       { name: 'Year', exact: ['year'] },
       { name: 'From Club', includes: ['from'] },
-      { name: 'To Club', includes: ['to'], excludeIncludes: ['visitor'] },
+      { name: 'To Club', exact: ['to', 'to_club'], includes: ['to club'] },
       { name: 'Goals', includes: ['goal'] },
       { name: 'Appearances', includes: ['app'] },
       { name: 'Nationality', includes: ['nation'] },
@@ -2133,13 +2133,13 @@ function buildVarReviewsRow(headers, data) {
     if (h === 'stat' || (h.includes('stat') && !h.includes('status'))) return data.stat || '';
     if (h.includes('fee')) return data.fee_amount || 0;
     if (h === 'year') return data.year || '';
+    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('from')) return data.from_club || '';
-    if (h.includes('to') && !h.includes('visitor')) return data.to_club || '';
+    if (h.includes('to club') || h === 'to_club' || h === 'to') return data.to_club || '';
     if (h.includes('goal')) return data.goals || 0;
     if (h.includes('app')) return data.appearances || '';
     if (h.includes('nation')) return data.nationality || '';
     if (h.includes('model')) return data.modelUsed || '';
-    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('response') || h.includes('raw')) return data.rawResponse || '';
     if (h.includes('payload') || h.includes('request')) return data.requestPayload || '';
     if (h.includes('error') || h.includes('exception')) return data.errorDetails || '';
