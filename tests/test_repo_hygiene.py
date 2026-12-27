@@ -124,6 +124,7 @@ BLOCKED_PATHS: tuple[str, ...] = (
     "assets/camp_nou_aerial.jpg",
     "assets/camp_nou_full.jpg",
     "assets/map/earth_lights_2048.png",
+    "supabase/.temp/linked-project.json",
 )
 
 REQUIRED_KEPT_PATHS: tuple[str, ...] = (
@@ -167,6 +168,7 @@ class TestRepoHygiene(unittest.TestCase):
             "assets/camp_nou_aerial.jpg",
             "assets/camp_nou_full.jpg",
             "assets/map/earth_lights_2048.png",
+            "supabase/.temp/",
         ]
         result = subprocess.run(
             ["git", "ls-files", "--", *patterns],
@@ -190,6 +192,7 @@ class TestRepoHygiene(unittest.TestCase):
         }
         self.assertIn(".firebase/", gitignore_lines)
         self.assertIn("preview_career_flight_*.jpg", gitignore_lines)
+        self.assertIn("supabase/.temp/", gitignore_lines)
 
     def test_career_flight_preview_writes_to_output_shorts(self):
         source = (REPO_ROOT / "render_career_flight_short.py").read_text(encoding="utf-8")
