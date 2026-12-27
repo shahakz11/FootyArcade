@@ -338,6 +338,15 @@ class TestLinemUp360Days(unittest.TestCase):
         with self.assertRaises(ValueError):
             format_competition_name("unknown-super-cup-slug", lang="en", strict=True)
 
+    def test_linem_up_types_ts_clean_outro_cta_and_mixed_forward_label(self):
+        types_src = (ROOT_DIR / "video_engine" / "src" / "types.ts").read_text(encoding="utf-8")
+        self.assertIn("'FORWARD FIREPOWER CLASH': 'DUELO DE ATACANTES'", types_src)
+        self.assertIn("url: 'https://playmaker.best'", types_src)
+        self.assertIn("url: 'https://playmaker.best/es'", types_src)
+        self.assertNotIn("url: 'https://playmaker.best/games/linem_up.html'", types_src)
+        self.assertNotIn("url: 'https://playmaker.best/es/games/linem_up.html'", types_src)
+        self.assertIn("cleanOutroUrl", types_src)
+
 
 class TestCtaAndStaticGuardrails(unittest.TestCase):
     def test_bilingual_cta_urls_and_this_and_that_footer_btn(self):
