@@ -12,6 +12,7 @@
  */
 
 import {
+  $el,
   _once,
   bootLazyModules,
   isSpanishLocale,
@@ -49,19 +50,10 @@ const _resolveShellI18nSrc = () => {
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.FootyI18n) {
-        resolve(window.FootyI18n);
-        return;
-      }
-      if (
-        typeof document === 'undefined' ||
-        !document.head ||
-        typeof HTMLScriptElement === 'undefined'
-      ) {
-        reject(new Error('i18n_unavailable'));
-        return;
-      }
-      const s = document.createElement('script');
+      if (window.FootyI18n) return resolve(window.FootyI18n);
+      if (typeof document > 'u' || !document.head || typeof HTMLScriptElement > 'u')
+        return reject(new Error('i18n_unavailable'));
+      const s = $el('script');
       let done = false;
       const finish = (ok, err) => {
         if (done) return;
@@ -69,20 +61,18 @@ const loadShellI18n = _once(
         clearTimeout(timer);
         s.remove?.();
         if (ok && window.FootyI18n) resolve(window.FootyI18n);
-        else reject(new Error(err));
+        else reject(new Error(`i18n_${err}`));
       };
-      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      const timer = setTimeout(() => finish(0, 'timeout'), 3000);
       s.src = _resolveShellI18nSrc();
       s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      s.onload = () => finish(1, 'missing');
+      s.onerror = () => finish(0, 'load_failed');
       document.head.appendChild(s);
     })
 );
 const _ensureShellI18n = () =>
-  typeof window !== 'undefined' && window.FootyI18n
-    ? Promise.resolve(window.FootyI18n)
-    : loadShellI18n().catch(_noop);
+  window.FootyI18n ? Promise.resolve(window.FootyI18n) : loadShellI18n().catch(_noop);
 const _open = (load, fn) =>
   Promise.all([load(), _ensureShellI18n()]).then(([m]) => fn(m), notifyLoadError);
 const loadFeedback = _once(() => import('./feedback.js'));
@@ -138,28 +128,26 @@ bootstrapFootyRuntime(
           '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
         );
         if (!el) return;
-        const action = el.getAttribute?.('data-action');
-        if (
-          el.id === 'lobby-stats-btn' ||
-          action === 'open-lobby-stats' ||
-          action === 'open-trophy-shelf'
-        ) {
+        const id = el.id,
+          action = el.getAttribute?.('data-action'),
+          isTrophy = action === 'open-trophy-shelf';
+        if (id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
-          const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
+          const ds = el.dataset;
+          const view = isTrophy ? 'trophies' : ds?.view || undefined;
           const entrySource =
-            el.dataset?.entrySource ||
+            ds?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
-            (action === 'open-trophy-shelf'
+            (isTrophy
               ? 'trophy_shelf_trigger'
-              : el.id === 'lobby-stats-btn'
+              : id === 'lobby-stats-btn'
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
-          _open(loadStats, (m) =>
+          return _open(loadStats, (m) =>
             m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
           );
-          return;
         }
-        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+        if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
       });
     }
@@ -180,12 +168,8 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    const startDelegatedAnalytics = () =>
+    const run = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
-    } else {
-      setTimeout(startDelegatedAnalytics, 1);
-    }
+    window.requestIdleCallback?.(run, { timeout: 2000 }) ?? setTimeout(run, 1);
   }
 );

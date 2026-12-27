@@ -474,23 +474,23 @@
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-2RF7WHXI.js',
+    'chunk-7PEIASLN.js',
+    'chunk-B5UNCTES.js',
     'chunk-D5AEM6ST.js',
-    'chunk-DAZSFRXG.js',
-    'chunk-HDXMXO24.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
+    'chunk-JTGG2RYG.js',
     'chunk-NWOGPJ3Z.js',
-    'chunk-OOU4GGGH.js',
     'chunk-OS7GAGEE.js',
-    'chunk-TIUAFDX3.js',
     'chunk-Z7H34UFK.js',
-    'daily-scorecard-share-ZEXMF5UT.js',
-    'modal-NOCFBOD6.js',
-    'onboarding-SU6LQON5.js',
-    'settings-WEBVW6VX.js',
-    'share-SYL3Y5AP.js',
-    'stats-XDXZ5RQQ.js',
-    'var-26VIN3VQ.js',
+    'chunk-ZRGWWQ27.js',
+    'daily-scorecard-share-TQT36RAV.js',
+    'modal-PJWI2DMO.js',
+    'onboarding-VEERWLBD.js',
+    'settings-SNUY2KKM.js',
+    'share-HN2E24NB.js',
+    'stats-YU2KXWPF.js',
+    'var-LMTVGLQ7.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1167,19 +1167,28 @@
 
   function hasActiveReminderLocal() {
     try {
-      if (typeof ui()?.getReminderPrefs === 'function') {
-        const p = ui().getReminderPrefs();
-        if (p && typeof p.addedAt === 'string' && p.addedAt) return true;
+      const raw = localStorage.getItem('footy_v2_reminder_prefs');
+      const p = ui()?.getReminderPrefs?.() || (raw ? JSON.parse(raw) : null);
+      return Boolean(typeof p?.addedAt === 'string' && p.addedAt);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function bindRemindCta(btn, completed, lang, isEs, source, stopProp) {
+    btn?.addEventListener?.('click', (e) => {
+      if (stopProp) {
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
       }
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem('footy_v2_reminder_prefs');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return Boolean(typeof parsed?.addedAt === 'string' && parsed.addedAt);
-        }
-      }
-    } catch (_) {}
-    return false;
+      ui()?.trackEvent?.('reminder_cta_click', {
+        from_game: 'lobby',
+        daily_completed: completed,
+        locale: lang || (isEs ? 'es' : 'en'),
+        entry_source: source,
+      });
+      ui()?.openSettingsModal?.(btn, { focusSection: 'reminders', entrySource: source });
+    });
   }
 
   function renderLobbyStreakRiskBanner(strip, opts) {
@@ -1413,32 +1422,20 @@
       banner.remove?.();
       document.getElementById('stats-streak-risk-banner')?.remove?.();
     });
-    const remindBtn = banner.querySelector('#fa-streak-risk-remind-btn');
-    remindBtn?.addEventListener('click', () => {
-      ui()?.trackEvent?.('reminder_cta_click', {
-        from_game: 'lobby',
-        daily_completed: completed,
-        locale: lang || (isEs ? 'es' : 'en'),
-        entry_source: 'lobby_streak_risk_banner',
-      });
-      ui()?.openSettingsModal?.(remindBtn, {
-        focusSection: 'reminders',
-        entrySource: 'lobby_streak_risk_banner',
-      });
-    });
-    const comebackRemindBtn = banner.querySelector('#fa-streak-comeback-remind-btn');
-    comebackRemindBtn?.addEventListener('click', () => {
-      ui()?.trackEvent?.('reminder_cta_click', {
-        from_game: 'lobby',
-        daily_completed: completed,
-        locale: lang || (isEs ? 'es' : 'en'),
-        entry_source: 'lobby_comeback_banner',
-      });
-      ui()?.openSettingsModal?.(comebackRemindBtn, {
-        focusSection: 'reminders',
-        entrySource: 'lobby_comeback_banner',
-      });
-    });
+    bindRemindCta(
+      banner.querySelector('#fa-streak-risk-remind-btn'),
+      completed,
+      lang,
+      isEs,
+      'lobby_streak_risk_banner'
+    );
+    bindRemindCta(
+      banner.querySelector('#fa-streak-comeback-remind-btn'),
+      completed,
+      lang,
+      isEs,
+      'lobby_comeback_banner'
+    );
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
@@ -1705,18 +1702,9 @@
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
-    const bellSvg =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.27 13a2 2 0 0 1-3.46 0"/></svg>';
-    const reminderChipLabel = tr('lobby_reminder_chip', isEs ? 'Aviso' : 'Remind', null, lang);
-    const reminderChipAria = tr(
-      'lobby_reminder_chip_aria',
-      isEs ? 'Aviso diario' : 'Remind me daily',
-      null,
-      lang
-    );
     const reminderChipHtml = hasActiveReminderLocal()
       ? ''
-      : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAria}">${bellSvg}<span>${reminderChipLabel}</span></button>`;
+      : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${isEs ? 'Aviso diario' : 'Remind me daily'}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${isEs ? 'Aviso' : 'Remind'}</span></button>`;
 
     strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
     strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}${reminderChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
@@ -1733,21 +1721,14 @@
         entrySource: 'lobby_badges_chip',
       });
     });
-    const reminderChipEl = findEl('fa-hub-reminder-chip');
-    reminderChipEl?.addEventListener?.('click', (e) => {
-      e?.preventDefault?.();
-      e?.stopPropagation?.();
-      ui()?.trackEvent?.('reminder_cta_click', {
-        from_game: 'lobby',
-        daily_completed: snapshot.completed,
-        locale: lang || (isEs ? 'es' : 'en'),
-        entry_source: 'lobby_progress_strip',
-      });
-      ui()?.openSettingsModal?.(reminderChipEl, {
-        focusSection: 'reminders',
-        entrySource: 'lobby_progress_strip',
-      });
-    });
+    bindRemindCta(
+      findEl('fa-hub-reminder-chip'),
+      snapshot.completed,
+      lang,
+      isEs,
+      'lobby_progress_strip',
+      true
+    );
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
       const currentVersion = resolveAssetVersion();

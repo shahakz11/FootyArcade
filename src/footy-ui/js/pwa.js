@@ -1,7 +1,7 @@
 // PWA Service Worker registration & install prompt UI
 import '../css/lazy-tokens.css';
 import '../css/pwa.css';
-import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE } from './core.js';
+import { $id, $el, uiT, faIconSvg, getDisplayMode, isSpanishLocale, ICON_CLOSE } from './core.js';
 
 const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
 const _PWA_ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
@@ -16,15 +16,7 @@ import {
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
-import {
-  consumeBufferedInstallPrompt,
-  hasCompletedAnyPuzzleInStorage,
-  hasPwaAutoPromptEligibility,
-  isPwaInstalledInSession,
-  markPwaInstalledInSession,
-  peekBufferedInstallPrompt,
-  recordPwaFirstVisitUtc,
-} from './pwa-prompt-buffer.js';
+import { consumeBufferedInstallPrompt, hasPwaAutoPromptEligibility } from './pwa-prompt-buffer.js';
 
 // ────────────────────────────────────────────────────────
 // PWA Service Worker & Install Prompt System
@@ -37,7 +29,7 @@ let manualPrompting = false;
 function isAppInstalled() {
   return (
     getDisplayMode() === 'standalone' ||
-    (typeof isPwaInstalledInSession === 'function' && isPwaInstalledInSession())
+    Boolean(typeof runtimeState !== 'undefined' && runtimeState?._pi)
   );
 }
 
@@ -168,20 +160,17 @@ export function showIOSInstallSheet(opts = {}) {
         ? opts.entry_source.trim()
         : '';
   const iosBrowser = getIOSBrowser();
+  const isEs = typeof isSpanishLocale === 'function' && isSpanishLocale();
   const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
   const step1PostHtml =
     iosBrowser === 'chrome'
-      ? uiT(
-          'pwa_ios_step1_post_chrome',
-          { icon: shareIconHtml },
-          `button ${shareIconHtml} in Chrome's address bar`
-        )
+      ? isEs
+        ? `${shareIconHtml} en la barra de Chrome`
+        : `button ${shareIconHtml} in Chrome's address bar`
       : iosBrowser === 'firefox'
-        ? uiT(
-            'pwa_ios_step1_post_firefox',
-            { icon: shareIconHtml },
-            `button ${shareIconHtml} in Firefox's toolbar`
-          )
+        ? isEs
+          ? `${shareIconHtml} en la barra de Firefox`
+          : `button ${shareIconHtml} in Firefox's toolbar`
         : uiT(
             'pwa_ios_step1_post',
             { icon: shareIconHtml },
@@ -307,7 +296,7 @@ export function renderPWABanner() {
 export function getPWAInstallState() {
   const buffered =
     deferredInstallPrompt ||
-    (typeof peekBufferedInstallPrompt === 'function' ? peekBufferedInstallPrompt() : null) ||
+    (typeof runtimeState !== 'undefined' && runtimeState?._pp) ||
     (typeof window !== 'undefined' && window.__faPwaBuffer?.prompt) ||
     null;
   return {
@@ -332,7 +321,7 @@ export function triggerManualPWAInstall(opts = {}) {
   } else if (!deferredInstallPrompt) {
     const { bufferedPrompt, bufferedInstalled } = _drainBufferedEvents();
     if (bufferedInstalled) {
-      if (typeof markPwaInstalledInSession === 'function') markPwaInstalledInSession();
+      if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
       removePWABanner();
       return Promise.resolve({ status: 'installed' });
     }
@@ -387,7 +376,7 @@ export function triggerManualPWAInstall(opts = {}) {
 
 export function initPWAInstall(skipSwReg) {
   if (typeof window === 'undefined') return;
-  if (!hasCompletedAnyPuzzleInStorage()) recordPwaFirstVisitUtc();
+  hasPwaAutoPromptEligibility();
 
   // Register Service Worker
   if (!skipSwReg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -407,7 +396,7 @@ export function initPWAInstall(skipSwReg) {
 
   const handleAppInstalled = () => {
     deferredInstallPrompt = null;
-    if (typeof markPwaInstalledInSession === 'function') markPwaInstalledInSession();
+    if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
     trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
     removePWABanner();
   };
@@ -431,7 +420,7 @@ export function initPWAInstall(skipSwReg) {
     window.addEventListener('appinstalled', handleAppInstalled);
   }
   if (typeof runtimeState !== 'undefined' && runtimeState) {
-    runtimeState._onPwaPuzzleCompleted = handlePuzzleCompleted;
+    runtimeState._pc = handlePuzzleCompleted;
   }
 
   if (bufferedInstalled) {

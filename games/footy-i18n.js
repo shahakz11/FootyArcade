@@ -518,8 +518,6 @@
       pwa_ios_step1_pre: 'Tap the',
       pwa_ios_step1_share: 'Share',
       pwa_ios_step1_post: "button {icon} in Safari's toolbar",
-      pwa_ios_step1_post_chrome: "button {icon} in Chrome's address bar",
-      pwa_ios_step1_post_firefox: "button {icon} in Firefox's toolbar",
       pwa_ios_step2_pre: 'Scroll down and tap',
       pwa_ios_step2_add: 'Add to Home Screen',
       pwa_ios_done: 'Got It!',
@@ -528,14 +526,6 @@
       pwa_install_btn: 'Install',
       pwa_fallback_guidance:
         'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".',
-      settings_install_app_label: 'Install App',
-      settings_install_app_desc: 'Add Playmaker to your home screen for offline play.',
-      settings_install_app_installed_badge: 'Installed',
-      settings_install_app_installed_desc: 'Installed on your home screen.',
-      settings_install_app_installed_announce: 'Playmaker installed.',
-      rem_active_badge: 'Active · {time}',
-      lobby_reminder_chip: 'Remind',
-      lobby_reminder_chip_aria: 'Remind me daily',
 
       // Extracted Game Engine Dynamic Copy
       top_transfers_win_title: 'MASTERMIND',
@@ -1215,8 +1205,6 @@
       pwa_ios_step1_pre: 'Pulsa el botón',
       pwa_ios_step1_share: 'Compartir',
       pwa_ios_step1_post: '{icon} en la barra de Safari',
-      pwa_ios_step1_post_chrome: '{icon} en la barra de Chrome',
-      pwa_ios_step1_post_firefox: '{icon} en la barra de Firefox',
       pwa_ios_step2_pre: 'Desliza hacia abajo y pulsa',
       pwa_ios_step2_add: 'Añadir a pantalla de inicio',
       pwa_ios_done: '¡Entendido!',
@@ -1224,15 +1212,7 @@
       pwa_banner_desc: '¡Instálala para jugar los retos diarios al instante y seguir tu racha!',
       pwa_install_btn: 'Instalar',
       pwa_fallback_guidance:
-        'Abre el menú del navegador (⋮) y pulsa "Instalar app" o "Añadir a inicio".',
-      settings_install_app_label: 'Instalar App',
-      settings_install_app_desc: 'Añade Playmaker a tu pantalla de inicio.',
-      settings_install_app_installed_badge: 'Instalada',
-      settings_install_app_installed_desc: 'Instalada en tu pantalla de inicio.',
-      settings_install_app_installed_announce: 'Playmaker instalada.',
-      rem_active_badge: 'Activo · {time}',
-      lobby_reminder_chip: 'Aviso',
-      lobby_reminder_chip_aria: 'Aviso diario',
+        'Abre el menú del navegador (⋮) y selecciona "Instalar aplicación" o "Añadir a pantalla de inicio".',
 
       // Extracted Game Engine Dynamic Copy
       top_transfers_win_title: '¡GENIO TOTAL!',

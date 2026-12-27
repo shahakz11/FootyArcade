@@ -18,7 +18,7 @@ import {
 } from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { trackEvent } from './analytics.js';
-import { isPwaInstalledInSession, markPwaInstalledInSession } from './pwa-prompt-buffer.js';
+import { runtimeState } from './state.js';
 import {
   getReminderPrefs,
   setReminderPrefs,
@@ -139,36 +139,23 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
   const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
-  const isInstalled =
-    getDisplayMode() === 'standalone' ||
-    (typeof isPwaInstalledInSession === 'function' && isPwaInstalledInSession());
-  const installAppLabel = _sKey(
-    'settings_install_app_label',
-    isEs ? 'Instalar App' : 'Install App'
-  );
+  const isInstalled = getDisplayMode() === 'standalone' || Boolean(runtimeState._pi);
+  const installAppLabel = isEs ? 'Instalar App' : 'Install App';
   const installAppDesc = isInstalled
-    ? _sKey(
-        'settings_install_app_installed_desc',
-        isEs ? 'Instalada en tu pantalla de inicio.' : 'Installed on your home screen.'
-      )
-    : _sKey(
-        'settings_install_app_desc',
-        isEs
-          ? 'Añade Playmaker a tu pantalla de inicio para jugar sin conexión.'
-          : 'Add Playmaker to your home screen for instant offline access.'
-      );
+    ? isEs
+      ? 'Instalada en tu pantalla de inicio.'
+      : 'Installed on your home screen.'
+    : isEs
+      ? 'Añade Playmaker a tu pantalla de inicio.'
+      : 'Add Playmaker to your home screen for offline play.';
   const installAppBtnLabel = _sKey('pwa_install_btn', isEs ? 'Instalar' : 'Install');
-  const installedBadgeLabel = _sKey(
-    'settings_install_app_installed_badge',
-    isEs ? 'Instalada' : 'Installed'
-  );
+  const installedBadgeLabel = isEs ? 'Instalada' : 'Installed';
   const renderInstallControl = (installed) =>
     installed
       ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
       : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
 
-  const formatActiveReminderBadge = (time) =>
-    _sKey('rem_active_badge', isEs ? `Activo · ${time}` : `Active · ${time}`, { time });
+  const formatActiveReminderBadge = (time) => (isEs ? `Activo · ${time}` : `Active · ${time}`);
   const hasActiveReminder = Boolean(reminderPrefs.addedAt);
   const activeReminderBadgeText = hasActiveReminder
     ? formatActiveReminderBadge(reminderPrefs.time)
@@ -258,25 +245,18 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const installBtnEl = modal.querySelector('#fa-settings-install-btn');
 
   const syncInstallRowToInstalled = (announce) => {
-    if (typeof markPwaInstalledInSession === 'function') markPwaInstalledInSession();
+    runtimeState._pi = true;
     installRowEl?.setAttribute?.('data-install-state', 'installed');
     if (installDescEl) {
-      installDescEl.textContent = _sKey(
-        'settings_install_app_installed_desc',
-        isEs ? 'Instalada en tu pantalla de inicio.' : 'Installed on your home screen.'
-      );
+      installDescEl.textContent = isEs
+        ? 'Instalada en tu pantalla de inicio.'
+        : 'Installed on your home screen.';
     }
     if (installCtrlEl) {
       installCtrlEl.innerHTML = renderInstallControl(true);
     }
     if (announce) {
-      FootyAnnouncer.announce(
-        _tKey(
-          'settings_install_app_installed_announce',
-          isEs ? 'Playmaker instalada en tu dispositivo.' : 'Playmaker installed on your device.'
-        ),
-        'polite'
-      );
+      FootyAnnouncer.announce(isEs ? 'Playmaker instalada.' : 'Playmaker installed.', 'polite');
     }
   };
 

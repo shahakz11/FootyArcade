@@ -1,5 +1,5 @@
 // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
-import { $id, isSpanishLocale, uiT, _tKey } from './core.js';
+import { $id, isSpanishLocale, todayStr, uiT, _tKey } from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -50,19 +50,14 @@ export const FootyDailyProgress = (() => {
   }
 
   function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-    let resolvedInterval = 1000;
-    let rolloverCb = null;
-    if (typeof intervalMs === 'function') {
-      rolloverCb = intervalMs;
-    } else if (intervalMs && typeof intervalMs === 'object') {
-      if (typeof intervalMs.intervalMs === 'number') resolvedInterval = intervalMs.intervalMs;
-      if (typeof intervalMs.onRollover === 'function') rolloverCb = intervalMs.onRollover;
-    } else {
-      if (typeof intervalMs === 'number') resolvedInterval = intervalMs;
-      if (typeof onRollover === 'function') rolloverCb = onRollover;
-    }
+    const isObj = intervalMs && typeof intervalMs === 'object';
+    const iv = isObj ? intervalMs.intervalMs : intervalMs;
+    const cb =
+      typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover;
+    const resolvedInterval = typeof iv === 'number' ? iv : 1000;
+    const rolloverCb = typeof cb === 'function' ? cb : null;
 
-    let lastDateStr = new Date().toISOString().slice(0, 10);
+    let lastDateStr = todayStr();
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
     const timerId = setInterval(() => {
@@ -86,9 +81,11 @@ export const FootyDailyProgress = (() => {
     return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
   };
 
+  const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
+
   function inferContext(opts = {}) {
     if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-    const p = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
+    const p = winPath();
     return p.includes('/games/')
       ? 'game'
       : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
@@ -116,8 +113,7 @@ export const FootyDailyProgress = (() => {
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
-      const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
-      return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
+      return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
     }
     if (context === 'hub') return `games/${file}${suffix}`;
     return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;

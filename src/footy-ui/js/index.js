@@ -335,21 +335,22 @@ bootstrapFootyRuntime(
       const action = el.getAttribute?.('data-action');
       if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
       if (id !== 'fa-feedback-btn') e.preventDefault?.();
-      const isLobbyStats =
-        id === 'lobby-stats-btn' || action === 'open-lobby-stats' || action === 'open-trophy-shelf';
+      const isTrophy = action === 'open-trophy-shelf';
+      const isLobbyStats = id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy;
       _openWithOverride(isLobbyStats ? loadStats : loadFeedback, (m, b, o) => {
         if (!m.openStatsModal) return m.openFeedback(b, o);
-        const view = action === 'open-trophy-shelf' ? 'trophies' : b.dataset?.view || undefined;
+        const ds = b.dataset;
+        const view = isTrophy ? 'trophies' : ds?.view || undefined;
         const entrySource =
-          b.dataset?.entrySource ||
+          ds?.entrySource ||
           b.getAttribute?.('data-entry-source') ||
-          (action === 'open-trophy-shelf'
+          (isTrophy
             ? 'trophy_shelf_trigger'
             : id === 'lobby-stats-btn'
               ? 'lobby_stats_btn'
               : 'lobby_stats_trigger');
         return m.openStatsModal('lobby', b, {
-          ...b.dataset,
+          ...ds,
           ...(view ? { view } : {}),
           entrySource,
           ...o,
