@@ -427,45 +427,31 @@
     }
   }
 
-  function isOfflineStorageError(error) {
-    const text = String(error || '').toLowerCase();
-    return (
-      text.includes('quota') ||
-      text.includes('security') ||
-      text.includes('storage') ||
-      text.includes('notallowed')
-    );
+  function isOfflineStorageError(err) {
+    return /quota|security|storage|notallowed/i.test(String(err || ''));
   }
 
-  function getOfflinePackErrorToast(lang, error) {
-    const isEs = lang === 'es';
-    if (isOfflineStorageError(error)) {
-      return isEs
-        ? 'No se pudo guardar sin conexión. Revisa el almacenamiento del navegador.'
-        : "Couldn't save offline. Check browser storage settings or free space.";
-    }
-    return isEs
-      ? 'No se pudo guardar sin conexión. Inténtalo de nuevo.'
-      : "Couldn't save offline. Please try again.";
+  function getOfflinePackErrorToast(lang, err) {
+    return lang === 'es'
+      ? `No se pudo guardar sin conexión. ${isOfflineStorageError(err) ? 'Revisa el almacenamiento del navegador.' : 'Inténtalo de nuevo.'}`
+      : `Couldn't save offline. ${isOfflineStorageError(err) ? 'Check browser storage settings or free space.' : 'Please try again.'}`;
   }
 
   function resolveAssetVersion() {
     if (typeof document === 'undefined') return '';
     try {
       let fb = '';
+      const qv = (u) => (u || '').match(/[?&]v=([^&]+)/)?.[1];
       for (let s = document.scripts || [], i = s.length - 1; i >= 0; i--) {
-        const src = s[i]?.getAttribute?.('src') || s[i]?.src || '';
-        const m = src.match(/[?&]v=([^&]+)/);
+        const src = s[i]?.getAttribute?.('src') || s[i]?.src || '',
+          m = qv(src);
         if (!m) continue;
-        if (/(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(src)) return decodeURIComponent(m[1]);
-        if (!fb && /(?:^|\/)footy-(?:lobby|shell)(?:\.min)?\.js(?:\?|$)/.test(src))
-          fb = decodeURIComponent(m[1]);
+        if (/(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(src)) return decodeURIComponent(m);
+        if (!fb && /(?:^|\/)footy-(?:lobby|shell)(?:\.min)?\.js(?:\?|$)/.test(src)) fb = m;
       }
-      if (fb) return fb;
-      const cm = (
-        document.querySelector?.('link[href*="footy-ui"]')?.getAttribute?.('href') || ''
-      ).match(/[?&]v=([^&]+)/);
-      return cm ? decodeURIComponent(cm[1]) : '';
+      const cm =
+        fb || qv(document.querySelector?.('link[href*="footy-ui"]')?.getAttribute?.('href'));
+      return cm ? decodeURIComponent(cm) : '';
     } catch (_) {
       return '';
     }
@@ -473,25 +459,25 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-2V7SRLVY.js',
-    'chunk-3DBCHPCT.js',
-    'chunk-4NSTIAUU.js',
+    'chunk-2W2D3L3Y.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
+    'chunk-JSTQAAMR.js',
     'chunk-NHPB66YN.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-QHYAKQ5Z.js',
+    'chunk-QE7BQ66N.js',
+    'chunk-VGAWE6HZ.js',
+    'chunk-WMVBMYLP.js',
     'chunk-Z7H34UFK.js',
-    'chunk-ZOVN5AHJ.js',
-    'daily-scorecard-share-N2BLFXEI.js',
-    'modal-UXV4VHM2.js',
-    'onboarding-EBR44M7R.js',
-    'settings-QQKG3MMX.js',
-    'share-K3TZ6VDL.js',
-    'stats-BBL7VYPS.js',
-    'var-GFDZOVU5.js',
+    'daily-scorecard-share-T7JXU2JU.js',
+    'modal-2OKL3Y4F.js',
+    'onboarding-ST43RNVX.js',
+    'settings-4R7WY44V.js',
+    'share-BOKEHJE4.js',
+    'stats-2H35PLYZ.js',
+    'var-PGYZ2YOX.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -537,19 +523,11 @@
     `${l}|${v || ''}|${getUtcTodayStr(dateKey)}`;
   function readOfflinePackMap() {
     try {
-      const raw = global.localStorage?.getItem?.(OFFLINE_PACK_KEY);
-      if (!raw) return {};
-      const trimmed = String(raw).trim();
-      if (!trimmed.startsWith('{')) return {};
-      const parsed = JSON.parse(trimmed);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-      const map = {};
-      for (const key of ['en', 'es']) {
-        if (typeof parsed[key] === 'string' && parsed[key]) {
-          map[key] = parsed[key];
-        }
-      }
-      return map;
+      const p = JSON.parse(String(global.localStorage?.getItem?.(OFFLINE_PACK_KEY) || '').trim());
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
+      const m = {};
+      for (const k of ['en', 'es']) if (typeof p[k] === 'string' && p[k]) m[k] = p[k];
+      return m;
     } catch (_) {
       return {};
     }
@@ -634,6 +612,25 @@
       dateKey: initialDateKey,
     };
 
+    const normReason = (e, fb) =>
+      String(typeof e === 'string' ? e : (e?.name !== 'Error' && e?.name) || e?.message || '')
+        .split(':')[0]
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '')
+        .slice(0, 64) || fb;
+    const emitPack = (locale, ready, dateKey, source, extra) =>
+      ui()?.trackEvent?.('offline_pack_ready', {
+        locale,
+        ready,
+        date_key: dateKey,
+        trigger_source: source,
+        method: source,
+        ...extra,
+        extraDetails: 'surface: lobby_offline_pack',
+      });
+
     if (!offlineSwListenerBound && sw.addEventListener) {
       offlineSwListenerBound = true;
       sw.addEventListener('message', (ev) => {
@@ -664,16 +661,20 @@
         if (!ready && triggerSource === 'manual' && !wasTimedOut) {
           ui()?.toast?.(getOfflinePackErrorToast(offlinePackState.lang, m.error), 'error');
         }
-        ui()?.trackEvent?.('offline_pack_ready', {
-          locale: offlinePackState.lang,
-          ready,
-          cached_count: cachedCount,
-          total_count: totalCount,
-          date_key: dateKey,
-          trigger_source: triggerSource,
-          method: triggerSource,
-          extraDetails: 'surface: lobby_offline_pack',
-        });
+        if (ready || !wasTimedOut) {
+          emitPack(offlinePackState.lang, ready, dateKey, triggerSource, {
+            cached_count: cachedCount,
+            total_count: totalCount,
+            ...(!ready
+              ? {
+                  outcome_reason: normReason(
+                    m.error,
+                    cachedCount < totalCount ? 'partial_cache' : 'cache_failed'
+                  ),
+                }
+              : null),
+          });
+        }
       });
     }
 
@@ -693,28 +694,29 @@
       offlinePackLastSource = triggerSource;
       offlinePackState = { status: 'saving', lang: l, version: currentVersion, dateKey: today };
       syncOfflinePillDom(l);
+      const resetSave = (err, reason) => {
+        offlinePackState = { status: 'save', lang: l, version: currentVersion, dateKey: today };
+        syncOfflinePillDom(l);
+        if (triggerSource === 'manual') ui()?.toast?.(getOfflinePackErrorToast(l, err), 'error');
+        emitPack(l, false, today, triggerSource, {
+          cached_count: 0,
+          total_count: urls.length,
+          outcome_reason: reason,
+        });
+      };
       offlinePackTimer = setTimeout(() => {
         if (offlinePackActiveRequestId !== requestId) return;
         offlinePackTimer = null;
         offlinePackActiveRequestId = 0;
         offlinePackTimedOut = true;
         if (offlinePackState.status !== 'saving') return;
-        offlinePackState = {
-          ...offlinePackState,
-          status: 'save',
-          lang: l,
-          version: currentVersion,
-        };
-        syncOfflinePillDom(l);
-        if (triggerSource === 'manual') {
-          ui()?.toast?.(getOfflinePackErrorToast(l), 'error');
-        }
+        resetSave(undefined, 'timeout');
       }, OFFLINE_PACK_TIMEOUT_MS);
       Promise.resolve(sw.ready)
         .then((reg) => {
           if (offlinePackActiveRequestId !== requestId) return;
           const target = reg?.active || sw.controller;
-          if (!target?.postMessage) throw new Error('ServiceWorkerUnavailable');
+          if (!target?.postMessage) throw 0;
           target.postMessage({ type: 'CACHE_DAILY_PACK', urls, dateKey: today });
         })
         .catch((err) => {
@@ -722,16 +724,10 @@
           clearOfflinePackTimer();
           offlinePackActiveRequestId = 0;
           offlinePackTimedOut = false;
-          offlinePackState = {
-            ...offlinePackState,
-            status: 'save',
-            lang: l,
-            version: currentVersion,
-          };
-          syncOfflinePillDom(l);
-          if (triggerSource === 'manual') {
-            ui()?.toast?.(getOfflinePackErrorToast(l, err?.name || err?.message || err), 'error');
-          }
+          resetSave(
+            err?.name || err?.message || err,
+            normReason(err, 'service_worker_unavailable')
+          );
         });
       return true;
     };
@@ -742,16 +738,21 @@
       .then(() => {
         const currentVersion = resolveAssetVersion();
         const today = getUtcTodayStr();
-        const ready = isPackReady(l, currentVersion, today);
-        if (ready) {
+        if (isPackReady(l, currentVersion, today)) {
           offlinePackState = { status: 'ready', lang: l, version: currentVersion, dateKey: today };
-        } else if (
-          offlinePackState.lang !== l ||
-          offlinePackState.version !== currentVersion ||
-          offlinePackState.dateKey !== today ||
-          offlinePackState.status !== 'saving'
-        ) {
-          offlinePackState = { status: 'save', lang: l, version: currentVersion, dateKey: today };
+          const stamp = packStamp(l, currentVersion, today);
+          if (scheduleDailyOfflinePrefetch._rk !== stamp) {
+            let tracked = false;
+            try {
+              const ss = global.sessionStorage;
+              if (ss?.getItem?.('fa_pack_reuse') === stamp) tracked = true;
+              else ss?.setItem?.('fa_pack_reuse', stamp);
+            } catch (_) {}
+            scheduleDailyOfflinePrefetch._rk = stamp;
+            if (!tracked) emitPack(l, true, today, 'cache_reuse');
+          }
+        } else {
+          syncOfflinePackStateForToday(l);
         }
         syncOfflinePillDom(l);
       })
@@ -779,7 +780,7 @@
 
   function isNewGameFn(game, targetDate) {
     try {
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.isNewGame === 'function') {
+      if (typeof FootyUI < 'u' && FootyUI.isNewGame) {
         return targetDate !== undefined
           ? FootyUI.isNewGame(game, targetDate)
           : FootyUI.isNewGame(game);
@@ -801,11 +802,8 @@
 
   function getPuzzleNumFn(g, targetDate) {
     try {
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.getGamePuzzleNum === 'function') {
-        return targetDate !== undefined
-          ? FootyUI.getGamePuzzleNum(g, targetDate)
-          : FootyUI.getGamePuzzleNum(g);
-      }
+      const fn = ui()?.getGamePuzzleNum;
+      if (fn) return targetDate !== undefined ? fn(g, targetDate) : fn(g);
     } catch (_) {}
     if (!g) return 0;
     if (typeof g === 'string') {
@@ -833,14 +831,11 @@
 
   function collectPlayedDatesFromRecord(data, dateSet) {
     if (!data || typeof data !== 'object') return;
-    if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
-      dateSet.add(data.lastPlayedDate);
-    }
+    const add = (d) => typeof d === 'string' && UTC_DATE_RE.test(d) && dateSet.add(d);
+    add(data.lastPlayedDate);
     if (data.history && typeof data.history === 'object') {
       for (const k of Object.keys(data.history)) {
-        if (k.startsWith('bit_')) continue;
-        const d = data.history[k]?.date;
-        if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
+        if (!k.startsWith('bit_')) add(data.history[k]?.date);
       }
     }
   }

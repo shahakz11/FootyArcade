@@ -68,15 +68,12 @@ export function enforceCanonicalDomain() {
   const loc = typeof window !== 'undefined' && window.location;
   if (!loc) return false;
   const { hostname: h, pathname: p } = loc;
-  if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
-    loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
-    return true;
-  }
-  if (p.startsWith('/templates/') || p.includes('_template.html')) {
-    loc.replace('https://playmaker.best/');
-    return true;
-  }
-  return false;
+  const redir = /^footyarcade\.(?:web\.app|firebaseapp\.com)$/.test(h)
+    ? `${p}${loc.search}${loc.hash}`
+    : p.startsWith('/templates/') || p.includes('_template.html')
+      ? '/'
+      : '';
+  return redir ? (loc.replace(`https://playmaker.best${redir}`), true) : false;
 }
 
 export const isSpanishLocale = () => {

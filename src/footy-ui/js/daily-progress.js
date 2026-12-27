@@ -50,17 +50,12 @@ export const FootyDailyProgress = (() => {
   }
 
   function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-    let resolvedInterval = 1000;
-    let rolloverCb = null;
-    if (typeof intervalMs === 'function') {
-      rolloverCb = intervalMs;
-    } else if (intervalMs && typeof intervalMs === 'object') {
-      if (typeof intervalMs.intervalMs === 'number') resolvedInterval = intervalMs.intervalMs;
-      if (typeof intervalMs.onRollover === 'function') rolloverCb = intervalMs.onRollover;
-    } else {
-      if (typeof intervalMs === 'number') resolvedInterval = intervalMs;
-      if (typeof onRollover === 'function') rolloverCb = onRollover;
-    }
+    const isObj = intervalMs && typeof intervalMs === 'object';
+    const rawInt = isObj ? intervalMs.intervalMs : intervalMs;
+    const rawCb =
+      typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover;
+    const resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000;
+    const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
     let lastDateStr = new Date().toISOString().slice(0, 10);
     onTick?.(formatUtcCountdown());
