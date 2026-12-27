@@ -2036,33 +2036,34 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertEqual(checked, 3)
 
     def test_deploy_workflow_cleanup_matches_allowed_public_dirs(self):
-        """Pre-unpack rm -rf in .github/workflows/deploy.yml cleans every ALLOWED_PUBLIC_DIRS entry except assets."""
+        """deploy.yml packages full staged dist/ (including assets), extracts directly into clean dist/, and runs --verify-only."""
         import re
 
         deploy_yml = (REPO_ROOT / ".github" / "workflows" / "deploy.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn(
+            "tar -czf /tmp/compiled-site.tar.gz -C dist .",
+            deploy_yml,
+            "Expected compiled-site.tar.gz packaging to include the full staged dist/ directory",
+        )
+        self.assertNotIn(
             "--exclude='./assets'",
             deploy_yml,
-            "Expected compiled-site.tar.gz packaging to exclude ./assets",
+            "Expected compiled-site.tar.gz packaging not to exclude ./assets",
         )
         match = re.search(
-            r"^\s*rm -rf\s+([^\n]+)\n\s*tar -xzf /tmp/compiled-site/compiled-site\.tar\.gz -C \.",
+            r"^\s*rm -rf dist && mkdir -p dist\n"
+            r"\s*tar -xzf /tmp/compiled-site/compiled-site\.tar\.gz -C dist\n"
+            r"\s*cp /tmp/compiled-site/firebase\.json \./firebase\.json\n"
+            r"\s*python scripts/stage_hosting_dist\.py --verify-only\s*$",
             deploy_yml,
             flags=re.MULTILINE,
         )
         self.assertIsNotNone(
             match,
-            "Expected pre-unpack 'rm -rf ...' line immediately before compiled-site.tar.gz extraction",
-        )
-        cleaned_dirs = match.group(1).split()
-        expected_dirs = set(ALLOWED_PUBLIC_DIRS) - {"assets"}
-        self.assertNotIn("assets", cleaned_dirs)
-        self.assertEqual(
-            set(cleaned_dirs),
-            expected_dirs,
-            f"deploy.yml cleanup dirs {cleaned_dirs} must match ALLOWED_PUBLIC_DIRS - {{'assets'}} ({sorted(expected_dirs)})",
+            "Expected deploy.yml to reset dist/, extract compiled-site.tar.gz directly into dist, "
+            "restore firebase.json, and run stage_hosting_dist.py --verify-only",
         )
 
     def test_compact_html_whitespace_strips_indentation_and_preserves_protected_blocks(self):
