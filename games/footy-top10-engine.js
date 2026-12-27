@@ -288,6 +288,26 @@
       }
     }
 
+    function sanitizeRestoredGuessHistory(entries) {
+      if (!Array.isArray(entries)) return [];
+      const normalized = global.FootyEngineKit?.normalizeGuessHistory
+        ? global.FootyEngineKit.normalizeGuessHistory(entries)
+        : entries.slice(-40);
+      const promptName = String((activeGameData && activeGameData.name) || '')
+        .trim()
+        .toLowerCase();
+      return normalized.map((step) => {
+        if (!step || typeof step !== 'object' || !step.target) return step;
+        const targetNorm = String(step.target).trim().toLowerCase();
+        if (step.action === 'guess' || (promptName && targetNorm === promptName)) {
+          const cleaned = { ...step };
+          delete cleaned.target;
+          return cleaned;
+        }
+        return step;
+      });
+    }
+
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
     const storage = new FootyUI.FootyStorage(GAME_ID);
@@ -327,11 +347,7 @@
 
       gameOver = true;
       score = result.score;
-      guessHistory = Array.isArray(result.guessHistory)
-        ? global.FootyEngineKit?.normalizeGuessHistory
-          ? global.FootyEngineKit.normalizeGuessHistory(result.guessHistory)
-          : result.guessHistory.slice(-40)
-        : [];
+      guessHistory = sanitizeRestoredGuessHistory(result.guessHistory);
       $('score-counter').textContent = score;
 
       // Reveal all rows
@@ -481,9 +497,7 @@
         wrongGuesses.restore(saved.wrongGuesses);
       }
       if (Array.isArray(saved.guessHistory)) {
-        guessHistory = global.FootyEngineKit?.normalizeGuessHistory
-          ? global.FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
-          : saved.guessHistory.slice(-40);
+        guessHistory = sanitizeRestoredGuessHistory(saved.guessHistory);
       }
 
       // Apply visual updates to rows
@@ -931,7 +945,6 @@
           livesLeft: livesCtrl.get(),
           clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
           totalClues: items.length,
-          target: puzzleTarget,
         });
         checkWinLoss();
         saveCurrentProgress();
@@ -974,7 +987,6 @@
           livesLeft: remainingLives,
           clueNum: score,
           totalClues: items.length,
-          target: puzzleTarget,
         });
         if (varLifecycle) {
           varLifecycle.handleLifeLoss({
@@ -1104,7 +1116,6 @@
           livesLeft: livesCtrl.get(),
           clueNum: insertedIndex + 1,
           totalClues: items.length,
-          target: activeGameData.name || '',
         });
 
         checkWinLoss();

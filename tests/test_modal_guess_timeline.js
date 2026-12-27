@@ -601,6 +601,478 @@ function runTests() {
     }
   }
 
+  // 6. Top 10 regression: EN/ES wrong guesses omit target and render no Answer/Respuesta line
+  {
+    for (const cfg of [
+      {
+        lang: 'en',
+        gameId: 'top_transfers',
+        context: 'Not in top 10 (0/10)',
+      },
+      {
+        lang: 'es',
+        gameId: 'top_scorers',
+        context: 'Fuera del top 10 (0/10)',
+      },
+    ]) {
+      const { ctx, document } = createSandbox({ lang: cfg.lang });
+      const host = document.createElement('div');
+      host.id = 'modal-guess-timeline';
+      document.body.appendChild(host);
+      ctx.FootyUI.FootyModal.renderModalGuessTimeline(host, {
+        gameId: cfg.gameId,
+        won: false,
+        outcome: 'loss',
+        guessHistory: [
+          {
+            action: 'guess',
+            outcome: 'wrong',
+            label: 'Keylor Navas',
+            context: cfg.context,
+            livesLeft: 4,
+            clueNum: 0,
+            totalClues: 10,
+          },
+        ],
+      });
+      const targetNodes = host.querySelectorAll('.fa-timeline-step-target');
+      assert.strictEqual(
+        targetNodes.length,
+        0,
+        `${cfg.gameId} (${cfg.lang}) wrong guess without target must render 0 .fa-timeline-step-target nodes`
+      );
+      const ctxNodes = host.querySelectorAll('.fa-timeline-step-context');
+      assert.strictEqual(ctxNodes.length, 1, 'Wrong guess must still render rank context');
+      assert.strictEqual(ctxNodes[0].textContent, cfg.context);
+    }
+  }
+
+  // 7. Top 10 engine runtime: new guesses/VAR omit target, manual reveals keep player target,
+  //    trackGuess preserves puzzleTarget, and checkAlreadyPlayed / restoreInProgressState sanitize legacy targets
+  {
+    const TOP10_CODE = fs.readFileSync(
+      path.join(REPO_ROOT, 'games', 'footy-top10-engine.js'),
+      'utf8'
+    );
+
+    function createTop10Harness({
+      gameId = 'top_transfers',
+      lang = 'en',
+      puzzleNum = 42,
+      puzzleName = 'Newcastle United',
+      seedStorage = null,
+    } = {}) {
+      const env = createSandbox({ lang });
+      const { ctx, document } = env;
+      ctx.document.readyState = 'complete';
+
+      const requiredIds = [
+        'puzzle-badge',
+        'target-name',
+        'total-rows-counter',
+        'score-counter',
+        'table-body',
+        'fa-guess-panel',
+        'guess-input',
+        'error-message',
+        'autocomplete-list',
+        'submit-btn',
+        'give-up-btn',
+        'modal-best',
+        'wrong-guesses-section',
+        'wrong-guesses-container',
+        'lives-counter',
+        'fa-heart-icon',
+      ];
+      for (const id of requiredIds) {
+        if (!document.getElementById(id)) {
+          const el = createNode(id === 'guess-input' ? 'INPUT' : 'DIV', id);
+          if (id === 'autocomplete-list') el.classList.add('hidden');
+          document.body.appendChild(el);
+        }
+      }
+
+      const trackedGuesses = [];
+      const shownModals = [];
+      const origTrackGuess = ctx.FootyUI.trackGuess;
+      ctx.FootyUI.trackGuess = (payload) => {
+        trackedGuesses.push(payload);
+        if (typeof origTrackGuess === 'function') origTrackGuess(payload);
+      };
+      ctx.FootyUI.confirm = (opts) => {
+        if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+      };
+      ctx.FootyUI.showFeedback = () => {};
+      ctx.FootyUI.toast = () => {};
+      ctx.FootyUI.scrollToElement = () => {};
+      ctx.FootyUI.announceReveal = () => {};
+      ctx.FootyUI.announceHint = () => {};
+      ctx.FootyUI.initGameNote = () => {};
+      ctx.FootyUI.initAccentColor = () => {};
+      ctx.FootyUI.initHowToPlay = () => {};
+      ctx.FootyUI.initDayNavigation = () => {};
+      ctx.FootyUI.syncPuzzleOverrides = () => {};
+      ctx.FootyUI.buildBackInTimeLinks = () => [];
+      ctx.FootyUI.createSolveTimer = () => ({
+        start() {},
+        restore() {},
+        destroy() {},
+        getElapsedSec: () => 12,
+      });
+      ctx.FootyUI.createVarLifecycleController = null;
+      ctx.FootyUI.FootyLives = function () {
+        let lives = 5;
+        return {
+          get: () => lives,
+          set: (v) => {
+            lives = v;
+          },
+          lose: () => {
+            lives = Math.max(0, lives - 1);
+          },
+          add: (n) => {
+            lives += n;
+          },
+          isDead: () => lives <= 0,
+        };
+      };
+      ctx.FootyUI.FootyDropdown = function () {
+        let selected = null;
+        return {
+          getSelected: () => selected,
+          setSelected: (v) => {
+            selected = v;
+          },
+          clearSelection: () => {
+            selected = null;
+          },
+          setData: () => {},
+          reset: () => {},
+        };
+      };
+      ctx.FootyUI.FootyWrongGuesses = function () {
+        const items = [];
+        return {
+          add: (p) => items.push(p),
+          delete: () => {},
+          has: (p) => items.some((x) => x.Name === p.Name),
+          clear: () => {
+            items.length = 0;
+          },
+          getAll: () => items.slice(),
+          restore: (arr) => {
+            items.length = 0;
+            if (Array.isArray(arr)) items.push(...arr);
+          },
+          refreshVarButtons: () => {},
+        };
+      };
+      const OrigModal = ctx.FootyUI.FootyModal;
+      ctx.FootyUI.FootyModal = function (opts) {
+        const inst = new OrigModal(opts);
+        const origShow = inst.show.bind(inst);
+        inst.show = (payload) => {
+          shownModals.push(payload);
+          return origShow(payload);
+        };
+        return inst;
+      };
+      ctx.FootyUI.FootyModal.renderModalGuessTimeline = OrigModal.renderModalGuessTimeline;
+      ctx.FootyUI.FootyModal.computeGuessTimelineSummary = OrigModal.computeGuessTimelineSummary;
+
+      if (typeof seedStorage === 'function') {
+        const storage = new ctx.FootyUI.FootyStorage(gameId);
+        seedStorage(storage);
+      }
+
+      vm.runInContext(TOP10_CODE, ctx, { filename: 'games/footy-top10-engine.js' });
+
+      const gameData = {
+        name: puzzleName,
+        transfers: [
+          { player_id: 101, player_name: 'Alexander Isak', nationality: 'Sweden', fee: '€70M' },
+          { player_id: 102, player_name: 'Bruno Guimaraes', nationality: 'Brazil', fee: '€42M' },
+          { player_id: 103, player_name: 'Joelinton', nationality: 'Brazil', fee: '€40M' },
+        ],
+      };
+      const allPlayers = [
+        { player_id: 101, Name: 'Alexander Isak', Nationality: 'Sweden' },
+        { player_id: 102, Name: 'Bruno Guimaraes', Nationality: 'Brazil' },
+        { player_id: 103, Name: 'Joelinton', Nationality: 'Brazil' },
+        { player_id: 999, Name: 'Keylor Navas', Nationality: 'Costa Rica' },
+        { player_id: 888, Name: 'Sandro Tonali', Nationality: 'Italy' },
+      ];
+
+      const instance = ctx.FootyTop10.init({
+        gameId,
+        accentHex: '#059669',
+        initialLives: 5,
+        dataKey: 'transfers',
+        varStoragePrefix: 'test_var',
+        getGameData: () => gameData,
+        allPlayers,
+        puzzleNum,
+        puzzleId: puzzleNum,
+        isBackInTime: false,
+        maxBackDays: 7,
+        renderRow: (item, i) => {
+          const tr = document.createElement('tr');
+          tr.id = `row-${i}`;
+          const nameCell = document.createElement('td');
+          nameCell.id = `name-${i}`;
+          tr.appendChild(nameCell);
+          return tr;
+        },
+        parseVarApproval: (playerName) => ({
+          record: { player_id: 888, player_name: playerName, nationality: 'Italy', fee: '€64M' },
+          sortValue: 64,
+        }),
+        getSortValue: (item) => parseFloat(String(item.fee || '0').replace(/[^0-9.]/g, '')) || 0,
+        getEndModalCopy: ({ isFullWin, score, total }) => ({
+          title: isFullWin ? 'COMPLETED' : 'GAME OVER',
+          message: `Score ${score}/${total}`,
+        }),
+      });
+
+      return { ...env, instance, trackedGuesses, shownModals };
+    }
+
+    // 7a. New wrong guess, correct guess, VAR approval omit target; manual reveal keeps player target
+    {
+      const h = createTop10Harness({ puzzleName: 'Newcastle United' });
+      const input = h.document.getElementById('guess-input');
+
+      // Wrong guess
+      input.value = 'Keylor Navas';
+      h.instance.submitGuess();
+      // Correct guess
+      input.value = 'Alexander Isak';
+      h.instance.submitGuess();
+      // VAR approval
+      h.instance.handleVarApproved({ player_id: 888, Name: 'Sandro Tonali' }, { ok: true });
+      // Manual row reveal (index 2 after Sandro Tonali inserted at index 1)
+      h.instance.revealPlayerRow(2);
+
+      // End game (already ended by reveal or call endGame if still active)
+      if (!h.instance.getState().gameOver) h.instance.endGame(false);
+
+      assert.ok(h.shownModals.length >= 1, 'Expected result modal to be shown');
+      const finalModal = h.shownModals[h.shownModals.length - 1];
+      const steps = finalModal.guessHistory;
+      assert.ok(
+        Array.isArray(steps) && steps.length === 4,
+        `Expected 4 steps, got ${steps.length}`
+      );
+
+      const wrongStep = steps.find((s) => s.label === 'Keylor Navas');
+      const correctStep = steps.find((s) => s.label === 'Alexander Isak');
+      const varStep = steps.find((s) => s.label === 'Sandro Tonali');
+      const revealStep = steps.find((s) => s.action === 'reveal');
+
+      assert.strictEqual(wrongStep.target, undefined, 'Wrong guess must omit target');
+      assert.strictEqual(correctStep.target, undefined, 'Correct guess must omit target');
+      assert.strictEqual(varStep.target, undefined, 'VAR approval must omit target');
+      assert.strictEqual(
+        revealStep.target,
+        'Bruno Guimaraes',
+        'Manual row reveal must keep player_name target'
+      );
+
+      // Analytics trackGuess must still carry target: puzzleTarget
+      assert.ok(h.trackedGuesses.length >= 2, 'Expected trackGuess calls for wrong & correct');
+      for (const tg of h.trackedGuesses) {
+        assert.strictEqual(
+          tg.target,
+          'Newcastle United',
+          'FootyUI.trackGuess must preserve puzzleTarget for analytics'
+        );
+      }
+
+      // Rendered modal drawer must have zero .fa-timeline-step-target nodes
+      const targetNodes = h.modalBox.querySelectorAll('.fa-timeline-step-target');
+      assert.strictEqual(
+        targetNodes.length,
+        0,
+        'Top 10 modal timeline must render 0 .fa-timeline-step-target nodes'
+      );
+    }
+
+    // 7b. Legacy restored history in checkAlreadyPlayed strips legacy prompt target
+    {
+      const legacyHistory = [
+        {
+          step: 1,
+          action: 'guess',
+          outcome: 'wrong',
+          label: 'Keylor Navas',
+          context: 'Not in top 10 (0/10)',
+          livesLeft: 4,
+          clueNum: 0,
+          totalClues: 10,
+          target: 'Newcastle United',
+        },
+        {
+          step: 2,
+          action: 'guess',
+          outcome: 'correct',
+          label: 'Alexander Isak',
+          context: 'Rank #1 (1/10)',
+          livesLeft: 4,
+          clueNum: 1,
+          totalClues: 10,
+          target: 'Newcastle United',
+        },
+        {
+          step: 3,
+          action: 'reveal',
+          outcome: 'revealed',
+          label: 'Gave up',
+          context: '1/10',
+          livesLeft: 4,
+          totalClues: 10,
+          target: 'Newcastle United',
+        },
+        {
+          step: 4,
+          action: 'reveal',
+          outcome: 'revealed',
+          label: 'Bruno Guimaraes',
+          context: 'Revealed row #2',
+          livesLeft: 4,
+          clueNum: 2,
+          totalClues: 10,
+          target: 'Bruno Guimaraes',
+        },
+      ];
+
+      const h = createTop10Harness({
+        gameId: 'top_transfers',
+        puzzleNum: 77,
+        puzzleName: 'Newcastle United',
+        seedStorage: (storage) => {
+          storage.recordResult(77, false, 1, 10, false, 'loss', { guessHistory: legacyHistory });
+        },
+      });
+
+      assert.strictEqual(h.shownModals.length, 1, 'checkAlreadyPlayed must open result modal');
+      const restoredSteps = h.shownModals[0].guessHistory;
+      assert.strictEqual(restoredSteps[0].target, undefined, 'Legacy wrong guess target stripped');
+      assert.strictEqual(
+        restoredSteps[1].target,
+        undefined,
+        'Legacy correct guess target stripped'
+      );
+      assert.strictEqual(
+        restoredSteps[2].target,
+        undefined,
+        'Legacy reveal matching puzzle name stripped'
+      );
+      assert.strictEqual(
+        restoredSteps[3].target,
+        'Bruno Guimaraes',
+        'Manual row reveal player target preserved'
+      );
+      assert.strictEqual(
+        h.modalBox.querySelectorAll('.fa-timeline-step-target').length,
+        0,
+        'Reopened legacy puzzle must render 0 .fa-timeline-step-target nodes'
+      );
+    }
+
+    // 7c. Legacy restored history in restoreInProgressState strips legacy prompt target
+    {
+      const legacyInProgressHistory = [
+        {
+          step: 1,
+          action: 'guess',
+          outcome: 'wrong',
+          label: 'Keylor Navas',
+          context: 'Fuera del top 10 (0/10)',
+          livesLeft: 4,
+          clueNum: 0,
+          totalClues: 10,
+          target: 'Manchester City (2012-2026)',
+        },
+      ];
+
+      const h = createTop10Harness({
+        gameId: 'top_scorers',
+        lang: 'es',
+        puzzleNum: 88,
+        puzzleName: 'Manchester City (2012-2026)',
+        seedStorage: (storage) => {
+          storage.saveInProgress(
+            88,
+            {
+              score: 0,
+              lives: 4,
+              guessedPlayers: [],
+              manuallyRevealed: [],
+              revealedHints: [],
+              wrongGuesses: [],
+              guessHistory: legacyInProgressHistory,
+            },
+            false
+          );
+        },
+      });
+
+      h.instance.endGame(false);
+      assert.strictEqual(
+        h.shownModals.length,
+        1,
+        'endGame after restoreInProgressState opens modal'
+      );
+      const steps = h.shownModals[0].guessHistory;
+      assert.strictEqual(steps.length, 1, 'Restored in-progress step preserved');
+      assert.strictEqual(
+        steps[0].target,
+        undefined,
+        'restoreInProgressState must strip legacy target on guess step'
+      );
+      assert.strictEqual(
+        h.modalBox.querySelectorAll('.fa-timeline-step-target').length,
+        0,
+        'Restored in-progress ES Top Scorers puzzle must render 0 .fa-timeline-step-target nodes'
+      );
+    }
+
+    // 7d. Static engine contract for games/footy-top10-engine.js
+    {
+      const callMatches = TOP10_CODE.match(/recordTimelineStep\(\{[\s\S]*?\}\);/g) || [];
+      assert.ok(callMatches.length >= 5, 'Expected >= 5 recordTimelineStep calls in top10 engine');
+      const guessCalls = callMatches.filter((blk) => /action:\s*['"]guess['"]/.test(blk));
+      assert.strictEqual(guessCalls.length, 3, 'Expected 3 guess/VAR recordTimelineStep calls');
+      for (const blk of guessCalls) {
+        assert.ok(
+          !/\btarget\s*:/.test(blk),
+          `Top 10 guess/VAR recordTimelineStep must omit target:\n${blk}`
+        );
+      }
+      const manualRevealCalls = callMatches.filter(
+        (blk) => /action:\s*['"]reveal['"]/.test(blk) && blk.includes('item.player_name')
+      );
+      assert.strictEqual(manualRevealCalls.length, 1, 'Expected 1 manual row reveal call');
+      assert.ok(
+        /target:\s*item\.player_name\s*\|\|\s*''/.test(manualRevealCalls[0]),
+        'Manual row reveal must keep target: item.player_name || ""'
+      );
+      assert.ok(
+        TOP10_CODE.includes('target: puzzleTarget'),
+        'FootyUI.trackGuess must keep target: puzzleTarget'
+      );
+      assert.ok(
+        TOP10_CODE.includes("target: (activeGameData && activeGameData.name) || ''"),
+        'FootyUI.trackGiveUp must keep activeGameData.name target'
+      );
+      assert.ok(
+        TOP10_CODE.includes('sanitizeRestoredGuessHistory(result.guessHistory)') &&
+          TOP10_CODE.includes('sanitizeRestoredGuessHistory(saved.guessHistory)'),
+        'checkAlreadyPlayed and restoreInProgressState must sanitize restored guessHistory'
+      );
+    }
+  }
+
   console.log('✓ test_modal_guess_timeline.js: all assertions passed');
 }
 
