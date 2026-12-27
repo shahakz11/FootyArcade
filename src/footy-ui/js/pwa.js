@@ -1,7 +1,7 @@
 // PWA Service Worker registration & install prompt UI
 import '../css/lazy-tokens.css';
 import '../css/pwa.css';
-import { $id, $el, uiT, faIconSvg, getDisplayMode, isSpanishLocale, ICON_CLOSE } from './core.js';
+import { $id, $el, uiT, faIconSvg, getDisplayMode, getLocale, ICON_CLOSE } from './core.js';
 
 const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
 const _PWA_ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
@@ -160,17 +160,19 @@ export function showIOSInstallSheet(opts = {}) {
         ? opts.entry_source.trim()
         : '';
   const iosBrowser = getIOSBrowser();
-  const isEs = typeof isSpanishLocale === 'function' && isSpanishLocale();
+  const lang = getLocale();
   const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
   const step1PostHtml =
     iosBrowser === 'chrome'
-      ? isEs
-        ? `${shareIconHtml} en la barra de Chrome`
-        : `button ${shareIconHtml} in Chrome's address bar`
+      ? ({
+          es: `${shareIconHtml} en la barra de Chrome`,
+          pt: `${shareIconHtml} na barra do Chrome`,
+        }[lang] || `button ${shareIconHtml} in Chrome's address bar`)
       : iosBrowser === 'firefox'
-        ? isEs
-          ? `${shareIconHtml} en la barra de Firefox`
-          : `button ${shareIconHtml} in Firefox's toolbar`
+        ? ({
+            es: `${shareIconHtml} en la barra de Firefox`,
+            pt: `${shareIconHtml} na barra do Firefox`,
+          }[lang] || `button ${shareIconHtml} in Firefox's toolbar`)
         : uiT(
             'pwa_ios_step1_post',
             { icon: shareIconHtml },

@@ -7,7 +7,8 @@ import '../css/modal-leaderboard-card.css';
 import {
   $id,
   $el,
-  isSpanishLocale,
+  getLocale,
+  getLocalePrefix,
   uiT,
   _tKey,
   escapeStatsHtml,
@@ -72,10 +73,12 @@ function _normalizeTimelineSteps(entries) {
   return Array.isArray(entries) ? entries.filter((e) => e && typeof e === 'object' && e.label) : [];
 }
 
+const _mPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+
 function computeGuessTimelineSummary(history, opts) {
   const steps = _normalizeTimelineSteps(history);
   const cfg = opts || {};
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const gameId = String(cfg.gameId || '').toLowerCase();
   const isClueMode = TIMELINE_CLUE_MODES.has(gameId);
   const isRoundMode = TIMELINE_ROUND_MODES.has(gameId);
@@ -90,7 +93,10 @@ function computeGuessTimelineSummary(history, opts) {
   let cluesLabel;
   let cluesVal;
   if (isClueMode) {
-    cluesLabel = _tlLoc('timeline_clues_used', isEs ? 'Pistas usadas' : 'Clues Used');
+    cluesLabel = _tlLoc(
+      'timeline_clues_used',
+      _mPick(lang, 'Clues Used', 'Pistas usadas', 'Dicas usadas')
+    );
     const maxClue = steps.reduce((acc, s) => Math.max(acc, s.clueNum || 0), 0);
     const totalClues =
       steps.reduce((acc, s) => Math.max(acc, s.totalClues || 0), 0) ||
@@ -100,15 +106,18 @@ function computeGuessTimelineSummary(history, opts) {
     const used = Math.max(1, Math.min(totalClues, maxClue || 1));
     cluesVal = `${used}/${totalClues}`;
   } else {
-    cluesLabel = _tlLoc('timeline_hints_used', isEs ? 'Pistas usadas' : 'Hints Used');
+    cluesLabel = _tlLoc(
+      'timeline_hints_used',
+      _mPick(lang, 'Hints Used', 'Pistas usadas', 'Dicas usadas')
+    );
     const hintCount = steps.filter((s) => s.action === 'hint' || s.action === 'reveal').length;
     cluesVal = String(hintCount);
   }
 
   const fmtUnit = (num) => {
-    if (isClueMode) return isEs ? `Pista ${num}` : `Clue ${num}`;
-    if (isRoundMode) return isEs ? `Ronda ${num}` : `Round ${num}`;
-    return isEs ? `Paso ${num}` : `Step ${num}`;
+    if (isClueMode) return _mPick(lang, `Clue ${num}`, `Pista ${num}`, `Dica ${num}`);
+    if (isRoundMode) return _mPick(lang, `Round ${num}`, `Ronda ${num}`, `Rodada ${num}`);
+    return _mPick(lang, `Step ${num}`, `Paso ${num}`, `Passo ${num}`);
   };
 
   let turningPointVal = '—';
@@ -132,11 +141,14 @@ function computeGuessTimelineSummary(history, opts) {
 
   return {
     steps,
-    accuracyLabel: _tlLoc('timeline_accuracy', isEs ? 'Precisión' : 'Accuracy'),
+    accuracyLabel: _tlLoc('timeline_accuracy', _mPick(lang, 'Accuracy', 'Precisión', 'Precisão')),
     accuracyVal,
     cluesLabel,
     cluesVal,
-    turningPointLabel: _tlLoc('timeline_turning_point', isEs ? 'Punto clave' : 'Turning Point'),
+    turningPointLabel: _tlLoc(
+      'timeline_turning_point',
+      _mPick(lang, 'Turning Point', 'Punto clave', 'Momento chave')
+    ),
     turningPointVal,
   };
 }
@@ -166,19 +178,28 @@ function renderModalGuessTimeline(container, opts) {
     return;
   }
 
-  const isEs = isSpanishLocale();
-  const titleText = _tlLoc('timeline_title', isEs ? 'Revisa tu partida' : 'Review Your Run');
+  const lang = getLocale();
+  const titleText = _tlLoc(
+    'timeline_title',
+    _mPick(lang, 'Review Your Run', 'Revisa tu partida', 'Revise sua partida')
+  );
   const stepCountText =
     summary.steps.length === 1
-      ? isEs
-        ? '1 paso'
-        : '1 step'
-      : isEs
-        ? `${summary.steps.length} pasos`
-        : `${summary.steps.length} steps`;
+      ? _mPick(lang, '1 step', '1 paso', '1 passo')
+      : _mPick(
+          lang,
+          `${summary.steps.length} steps`,
+          `${summary.steps.length} pasos`,
+          `${summary.steps.length} passos`
+        );
   const listRegionLabel = _tlLoc(
     'timeline_region_label',
-    isEs ? 'Historial cronológico de intentos y pistas' : 'Chronological guess and clue timeline'
+    _mPick(
+      lang,
+      'Chronological guess and clue timeline',
+      'Historial cronológico de intentos y pistas',
+      'Linha do tempo de palpites e dicas'
+    )
   );
 
   container.classList?.remove('hidden');
@@ -259,13 +280,13 @@ function renderModalGuessTimeline(container, opts) {
 
   const list = _tlMk('ol', 'fa-timeline-list', null, scrollWrap);
   const outcomeCopy = (s) => {
-    if (s.outcome === 'correct') return isEs ? 'Acierto' : 'Correct solve';
-    if (s.outcome === 'wrong') return isEs ? 'Fallo' : 'Wrong guess';
-    if (s.outcome === 'skipped') return isEs ? 'Saltado' : 'Skipped';
-    if (s.action === 'hint') return isEs ? 'Pista' : 'Hint used';
-    return isEs ? 'Revelado' : 'Revealed';
+    if (s.outcome === 'correct') return _mPick(lang, 'Correct solve', 'Acierto', 'Acerto');
+    if (s.outcome === 'wrong') return _mPick(lang, 'Wrong guess', 'Fallo', 'Erro');
+    if (s.outcome === 'skipped') return _mPick(lang, 'Skipped', 'Saltado', 'Pulado');
+    if (s.action === 'hint') return _mPick(lang, 'Hint used', 'Pista', 'Dica');
+    return _mPick(lang, 'Revealed', 'Revelado', 'Revelado');
   };
-  const answerPrefix = isEs ? 'Respuesta' : 'Answer';
+  const answerPrefix = _mPick(lang, 'Answer', 'Respuesta', 'Resposta');
 
   summary.steps.forEach((s, idx) => {
     const isWinningHighlight =
@@ -698,14 +719,13 @@ export function FootyModal(cfg, facade) {
   const self = this;
   const host = facade || self;
 
-  const formatLeftLabel = (n, isEs) =>
+  const formatLeftLabel = (n) =>
     n === 1
-      ? uiT('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
-      : uiT('daily_left_count', { count: n }, isEs ? `${n} RESTANTES` : `${n} LEFT`);
+      ? uiT('daily_left_one', '1 LEFT')
+      : uiT('daily_left_count', { count: n }, `${n} LEFT`);
 
   function resolveNextGameCta(ctx = {}) {
-    const isEs = typeof ctx.isEs === 'boolean' ? ctx.isEs : isSpanishLocale();
-    const lang = ctx.lang || (isEs ? 'es' : 'en');
+    const lang = ctx.lang || (ctx.isEs === true ? 'es' : getLocale());
     const activeGameId = ctx.activeGameId || getActiveGameMetadata().gameId || '';
     const isArchivePath = Boolean(ctx.isArchivePath);
     const leagueApi =
@@ -745,18 +765,15 @@ export function FootyModal(cfg, facade) {
       );
       const remaining = Math.max(0, total - solved);
       const isPackComplete = Boolean(p.allCompleted) || remaining === 0;
-      const hubUrl = activeLeague.hubUrl || (isEs ? '/es/' : '/');
+      const hubUrl = activeLeague.hubUrl || getLocalePrefix(lang);
       const dailyUrl =
-        activeLeague.dailyUrl || (activeGameId ? `${activeGameId}.html` : isEs ? '/es/' : '/');
+        activeLeague.dailyUrl || (activeGameId ? `${activeGameId}.html` : getLocalePrefix(lang));
       const hubLabel = uiT(
         'league_back_to_hub',
         { league: leagueName },
-        isEs ? `VOLVER AL HUB DE ${leagueName}` : `BACK TO ${leagueName} HUB`
+        `BACK TO ${leagueName} HUB`
       );
-      const dailyLabel = uiT(
-        'league_play_daily_puzzle',
-        isEs ? 'JUGAR RETO DIARIO' : 'PLAY DAILY PUZZLE'
-      );
+      const dailyLabel = uiT('league_play_daily_puzzle', 'PLAY DAILY PUZZLE');
       const nextHref =
         p.nextHref ??
         activeLeague.nextHref ??
@@ -778,19 +795,15 @@ export function FootyModal(cfg, facade) {
           ? uiT(
               'league_play_next',
               { league: leagueName, num: nextNum },
-              isEs ? `SIGUIENTE: ${leagueName} #${nextNum}` : `PLAY NEXT: ${leagueName} #${nextNum}`
+              `PLAY NEXT: ${leagueName} #${nextNum}`
             )
-          : uiT(
-              'play_next_game',
-              { game: leagueName },
-              isEs ? `SIGUIENTE: ${leagueName}` : `PLAY NEXT: ${leagueName}`
-            );
+          : uiT('play_next_game', { game: leagueName }, `PLAY NEXT: ${leagueName}`);
         return {
           mode: 'league',
           kind: 'league_next',
           href: nextHref,
           title,
-          pill: formatLeftLabel(remaining, isEs),
+          pill: formatLeftLabel(remaining),
           slug,
           leagueName,
           total,
@@ -851,22 +864,14 @@ export function FootyModal(cfg, facade) {
       const nextGame = snapshot.nextGame;
       const isResume = nextGame.status === 'in_progress';
       const title = isResume
-        ? uiT(
-            'resume_next_game',
-            { game: nextGame.title },
-            isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`
-          )
-        : uiT(
-            'play_next_game',
-            { game: nextGame.title },
-            isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`
-          );
+        ? uiT('resume_next_game', { game: nextGame.title }, `RESUME: ${nextGame.title}`)
+        : uiT('play_next_game', { game: nextGame.title }, `PLAY NEXT: ${nextGame.title}`);
       return {
         mode: 'daily',
         kind: 'daily_next',
         href: nextGame.url,
         title,
-        pill: formatLeftLabel(snapshot.remaining, isEs),
+        pill: formatLeftLabel(snapshot.remaining),
         isResume,
         gameId: nextGame.id,
         snapshot,
@@ -881,10 +886,7 @@ export function FootyModal(cfg, facade) {
 
     if (snapshot.allCompleted) {
       const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-      const title = uiT(
-        'daily_all_done_cta',
-        isEs ? 'TODO LISTO — IR AL INICIO' : 'ALL DONE — BACK TO HUB'
-      );
+      const title = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
       return {
         mode: 'daily',
         kind: 'daily_all_done',
@@ -953,11 +955,10 @@ export function FootyModal(cfg, facade) {
   }
 
   function ensurePostGameBar(ctaContext = {}) {
-    const isEs = typeof ctaContext.isEs === 'boolean' ? ctaContext.isEs : isSpanishLocale();
-    const lang = ctaContext.lang || (isEs ? 'es' : 'en');
+    const lang = ctaContext.lang || (ctaContext.isEs === true ? 'es' : getLocale());
     const activeGameId = ctaContext.activeGameId || getActiveGameMetadata().gameId || '';
     const isPnp = Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
-    const nextCta = isPnp ? null : resolveNextGameCta({ ...ctaContext, isEs, lang, activeGameId });
+    const nextCta = isPnp ? null : resolveNextGameCta({ ...ctaContext, lang, activeGameId });
 
     const existingBar = $id('fa-post-game-bar');
     if (hasVisibleTemplateReopenButton()) {
@@ -1040,10 +1041,13 @@ export function FootyModal(cfg, facade) {
       return;
     }
 
-    const statusText = _tKey('post_game_completed', isEs ? 'Juego Completado' : 'Game Completed');
+    const statusText = _tKey(
+      'post_game_completed',
+      _mPick(lang, 'Game Completed', 'Juego Completado', 'Jogo Concluído')
+    );
     const reopenText = _tKey(
       'view_results_share',
-      isEs ? 'Ver Resultados y Compartir' : 'View Results & Share'
+      _mPick(lang, 'View Results & Share', 'Ver Resultados y Compartir', 'Ver Resultados e Compartilhar')
     );
 
     let bar = existingBar;
@@ -1107,10 +1111,13 @@ export function FootyModal(cfg, facade) {
   function ensureModalCloseLabel() {
     const closeBtn = modal?.querySelector?.('#modal-close-btn');
     if (!closeBtn?.setAttribute) return;
-    const isEs = isSpanishLocale();
+    const lang = getLocale();
     const cur = closeBtn.getAttribute?.('aria-label');
-    if (!cur || (isEs && cur === 'Close modal')) {
-      closeBtn.setAttribute('aria-label', isEs ? 'Cerrar ventana' : 'Close modal');
+    if (!cur || (lang !== 'en' && cur === 'Close modal')) {
+      closeBtn.setAttribute(
+        'aria-label',
+        _mPick(lang, 'Close modal', 'Cerrar ventana', 'Fechar janela')
+      );
     }
   }
 
@@ -1193,8 +1200,7 @@ export function FootyModal(cfg, facade) {
 
   this.show = (opts) => {
     opts = opts || {};
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
+    const lang = getLocale();
     clearCelebrationEffects();
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isWin = outcome === 'win';
@@ -1645,7 +1651,12 @@ export function FootyModal(cfg, facade) {
         }
       }
       cleanSheetEl.classList?.remove?.('hidden');
-      const cleanSheetCopy = isEs ? 'PORTERÍA A CERO · SIN FALLOS' : 'CLEAN SHEET · ZERO MISTAKES';
+      const cleanSheetCopy = _mPick(
+        lang,
+        'CLEAN SHEET · ZERO MISTAKES',
+        'PORTERÍA A CERO · SIN FALLOS',
+        'BALIZA A ZERO · SEM ERROS'
+      );
       cleanSheetEl.textContent = _tKey('clean_sheet_badge', cleanSheetCopy);
     } else if (cleanSheetEl) {
       cleanSheetEl.classList?.add?.('hidden');
@@ -1697,9 +1708,9 @@ export function FootyModal(cfg, facade) {
       const streakLabelEl = streakEl.previousElementSibling;
       if (
         streakLabelEl &&
-        /^(streak|racha)$/i.test(String(streakLabelEl.textContent || '').trim())
+        /^(streak|racha|sequência)$/i.test(String(streakLabelEl.textContent || '').trim())
       ) {
-        streakLabelEl.textContent = uiT('win_streak', isEs ? 'Racha Ganada' : 'Win Streak');
+        streakLabelEl.textContent = uiT('win_streak', 'Win Streak');
       }
       // Subtle +1 streak increment pill on fresh win
       let deltaEl = $id('fa-modal-streak-delta');
@@ -1757,7 +1768,7 @@ export function FootyModal(cfg, facade) {
         !isStreakRiskDismissedToday()
       );
       const repairTarget = showModalRepairStrip
-        ? resolveComebackCtaTarget('repair_available', { lang: isEs ? 'es' : 'en' })
+        ? resolveComebackCtaTarget('repair_available', { lang })
         : null;
 
       let arcadeRow = $id('modal-arcade-streak-row');
@@ -1778,28 +1789,28 @@ export function FootyModal(cfg, facade) {
         }
         if (arcadeRow) {
           arcadeRow.classList?.remove('hidden');
-          const playedStreakLbl = uiT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
-          const bestShortLbl = uiT('best_short', isEs ? 'Mejor' : 'Best');
-          const freezeLbl = uiT('streak_freezes_label', isEs ? 'Escudos' : 'Freezes');
+          const playedStreakLbl = uiT('played_streak', 'Played Streak');
+          const bestShortLbl = uiT('best_short', 'Best');
+          const freezeLbl = uiT('streak_freezes_label', 'Freezes');
           const statusTags = [];
           if (lastUpdate?.freezeUsed) {
             statusTags.push(
               `<span class="fa-modal-streak-pill is-freeze">❄️ ${escapeStatsHtml(
-                uiT('streak_freeze_used', isEs ? 'Escudo aplicado' : 'Freeze applied')
+                uiT('streak_freeze_used', 'Freeze applied')
               )}</span>`
             );
           }
           if (lastUpdate?.freezeEarned) {
             statusTags.push(
               `<span class="fa-modal-streak-pill is-earned">✨ ${escapeStatsHtml(
-                uiT('streak_freeze_earned', isEs ? '+1 Escudo ganado' : '+1 Freeze earned')
+                uiT('streak_freeze_earned', '+1 Freeze earned')
               )}</span>`
             );
           }
           if (lastUpdate?.repaired) {
             statusTags.push(
               `<span class="fa-modal-streak-pill is-repaired">🔧 ${escapeStatsHtml(
-                uiT('streak_repaired_msg', isEs ? 'Ayer reparado' : 'Yesterday repaired')
+                uiT('streak_repaired_msg', 'Yesterday repaired')
               )}</span>`
             );
           }
@@ -1808,14 +1819,9 @@ export function FootyModal(cfg, facade) {
             const repairPrompt = uiT(
               'streak_modal_repair_prompt',
               { count: metrics.recoverableStreak },
-              isEs
-                ? `Restaura tu racha de ${metrics.recoverableStreak} días`
-                : `Restore your ${metrics.recoverableStreak}-day streak`
+              `Restore your ${metrics.recoverableStreak}-day streak`
             );
-            const repairCtaLabel = uiT(
-              'streak_modal_repair_cta',
-              isEs ? 'Reparar ayer' : 'Repair Yesterday'
-            );
+            const repairCtaLabel = uiT('streak_modal_repair_cta', 'Repair Yesterday');
             repairStripHtml =
               `<div id="modal-arcade-repair-strip" class="fa-modal-repair-strip" data-comeback-status="repair_available" role="status">` +
               `<span class="fa-modal-repair-copy"><span aria-hidden="true">🛠️</span> ${escapeStatsHtml(repairPrompt)}</span>` +
@@ -1859,7 +1865,7 @@ export function FootyModal(cfg, facade) {
                   surface: 'end_modal',
                   arcade_streak: metrics.recoverableStreak,
                   to_game: repairTarget.gameId || '',
-                  locale: isEs ? 'es' : 'en',
+                  locale: lang,
                   date_key: todayKey,
                   extraDetails: 'comeback_status: repair_available',
                   ...(activeGameId ? { gameId: activeGameId } : {}),
@@ -1903,7 +1909,7 @@ export function FootyModal(cfg, facade) {
       }
       if (timeWrap) {
         timeWrap.classList?.remove('hidden');
-        const timeLabel = uiT('modal_time_label', isEs ? 'Tiempo' : 'Time');
+        const timeLabel = _tKey('modal_time_label', _mPick(getLocale(), 'Time', 'Tiempo', 'Tempo'));
         timeWrap.innerHTML =
           `<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">${escapeStatsHtml(timeLabel)}</span>` +
           `<span id="modal-time" class="font-headline text-2xl sm:text-3xl text-accent tabular-nums">${formatSolveTime(resolvedSolveTimeSec)}</span>`;
@@ -2018,10 +2024,7 @@ export function FootyModal(cfg, facade) {
         }
       }
       if (benchBox) {
-        benchBox.setAttribute?.(
-          'aria-label',
-          uiT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community")
-        );
+        benchBox.setAttribute?.('aria-label', uiT('b_t', "Today's Community"));
         benchBox.classList?.add('hidden');
         benchBox.innerHTML = '';
         if (isLiveBenchmarkEligible) {
@@ -2092,7 +2095,7 @@ export function FootyModal(cfg, facade) {
               surface: 'post_game_modal',
               reason: bench.ready ? 'ready' : 'low_sample',
               method: bench._fromCache ? 'cache_hit' : 'network',
-              locale: isEs ? 'es' : 'en',
+              locale: lang,
               is_live_rarity: Boolean(opts.isLiveRarity),
             });
           });
@@ -2212,36 +2215,32 @@ export function FootyModal(cfg, facade) {
             ? uiT(
                 'share_card_league_permalink',
                 { league: safeLeagueName, num: resolvedPuzzleNum },
-                isEs
-                  ? `${safeLeagueName} · #${resolvedPuzzleNum} ENLACE`
-                  : `${safeLeagueName} · #${resolvedPuzzleNum} PERMALINK`
+                `${safeLeagueName} · #${resolvedPuzzleNum} PERMALINK`
               )
             : uiT(
                 'share_card_permalink',
                 { num: resolvedPuzzleNum },
-                isEs
-                  ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
-                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`
+                `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`
               )
-          : isEs
-            ? 'Tu Tarjeta para Compartir'
-            : 'Your Share Card';
+          : _mPick(lang, 'Your Share Card', 'Tu Tarjeta para Compartir', 'Seu Cartão de Resultado');
       const linkGlyph =
         resolvedPuzzleNum > 0
           ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
           : '';
-      const pngBadgeLabel = isEs ? 'TARJETA PNG' : 'PNG CARD';
-      const pngReadyLabel = isEs ? 'LISTA' : 'READY';
-      const pngOpenAria = uiT(
-        'png_preview_open_aria',
-        isEs ? 'Abrir vista previa de tarjeta PNG' : 'Open PNG scorecard preview'
-      );
+      const pngBadgeLabel = _mPick(lang, 'PNG CARD', 'TARJETA PNG', 'CARTÃO PNG');
+      const pngReadyLabel = _mPick(lang, 'READY', 'LISTA', 'PRONTO');
+      const pngOpenAria = uiT('png_preview_open_aria', 'Open PNG scorecard preview');
       const scoreBadge =
         opts.score !== undefined && opts.maxScore !== undefined
           ? `${opts.score}/${opts.maxScore}`
           : 'PNG';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
-      emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
+      emojiPreviewEl.title = _mPick(
+        lang,
+        'Click to share result',
+        'Clic para compartir resultado',
+        'Clique para compartilhar resultado'
+      );
       emojiPreviewEl.onclick = () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
@@ -2262,11 +2261,17 @@ export function FootyModal(cfg, facade) {
     const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
-      const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
-      const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE').toUpperCase();
-      const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
-      const xLabel = uiT('x_btn', isEs ? 'PUBLICAR EN X' : 'POST ON X').toUpperCase();
-      const xAria = uiT('x_btn_aria', isEs ? 'Publicar resultado en X' : 'Post result on X');
+      const shareLabel = uiT('share', 'SHARE').toUpperCase();
+      const imageLabel = uiT('img_btn', 'IMAGE').toUpperCase();
+      const copyLabel = uiT('copy_btn', 'COPY');
+      const xLabel = uiT(
+        'x_btn',
+        _mPick(lang, 'POST ON X', 'PUBLICAR EN X', 'PUBLICAR NO X')
+      ).toUpperCase();
+      const xAria = uiT(
+        'x_btn_aria',
+        _mPick(lang, 'Post result on X', 'Publicar resultado en X', 'Publicar resultado no X')
+      );
       const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
       const xIconSvg =
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -2343,11 +2348,8 @@ export function FootyModal(cfg, facade) {
       if (modalCard && typeof document.createElement === 'function') {
         const nameAnchor = inCard(bitWrapper) ? bitWrapper : null;
         const nameWrap = ensureBox('fa-challenge-name-wrap', 'fa-challenge-name-wrap', nameAnchor);
-        const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
-        const namePlaceholder = uiT(
-          'challenge_name_placeholder',
-          isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)'
-        );
+        const nameLabel = uiT('challenge_name_label', 'Your name');
+        const namePlaceholder = uiT('challenge_name_placeholder', 'Optional (max 16)');
         nameWrap.innerHTML =
           `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
           `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
@@ -2406,35 +2408,21 @@ export function FootyModal(cfg, facade) {
           const safeFriendName = comparison.challengerName
             ? escapeStatsHtml(comparison.challengerName)
             : '';
-          const friendLabel = safeFriendName || uiT('challenge_friend', isEs ? 'Amigo' : 'Friend');
-          const youLabel = uiT('challenge_you', isEs ? 'Tú' : 'You');
+          const friendLabel = safeFriendName || uiT('challenge_friend', 'Friend');
+          const youLabel = uiT('challenge_you', 'You');
           const v = comparison.verdict;
           const verdictText =
             v === 'tie'
-              ? uiT('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
+              ? uiT('challenge_h2h_tie', "It's a tie!")
               : v === 'win'
                 ? safeFriendName
-                  ? uiT(
-                      'challenge_h2h_win_named',
-                      { name: safeFriendName },
-                      isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
-                    )
-                  : uiT('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
+                  ? uiT('challenge_h2h_win_named', { name: safeFriendName }, `You beat ${safeFriendName}!`)
+                  : uiT('challenge_h2h_win', 'You won the challenge!')
                 : safeFriendName
-                  ? uiT(
-                      'challenge_h2h_loss_named',
-                      { name: safeFriendName },
-                      isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
-                    )
-                  : uiT('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
-          const challengeBackLabel = uiT(
-            'challenge_back_btn',
-            isEs ? 'Retar de Vuelta' : 'Challenge Back'
-          );
-          const h2hImageLabel = uiT(
-            'challenge_h2h_image_btn',
-            isEs ? 'Compartir Imagen' : 'Share Image'
-          );
+                  ? uiT('challenge_h2h_loss_named', { name: safeFriendName }, `${safeFriendName} wins!`)
+                  : uiT('challenge_h2h_loss', 'Challenger wins!');
+          const challengeBackLabel = uiT('challenge_back_btn', 'Challenge Back');
+          const h2hImageLabel = uiT('challenge_h2h_image_btn', 'Share Image');
 
           if (!h2hEl) {
             h2hEl = ensureBox(
@@ -2449,10 +2437,10 @@ export function FootyModal(cfg, facade) {
             h2hEl.setAttribute?.('role', 'region');
           }
           const tb = comparison.tieBreaker;
-          const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+          const h2hRarityLabel = _mPick(lang, 'Rarity', 'Rareza', 'Raridade');
           const tieNote =
             tb === 'rarity' || tb === 'time'
-              ? ` (${v === 'win' ? (isEs ? 'Ganado' : 'Won') : isEs ? 'Perdido' : 'Lost'} ${isEs ? 'por' : 'on'} ${tb === 'rarity' ? h2hRarityLabel : isEs ? 'Tiempo' : 'Time'})`
+              ? ` (${v === 'win' ? _mPick(lang, 'Won', 'Ganado', 'Venceu') : _mPick(lang, 'Lost', 'Perdido', 'Perdeu')} ${_mPick(lang, 'on', 'por', 'por')} ${tb === 'rarity' ? h2hRarityLabel : _mPick(lang, 'Time', 'Tiempo', 'Tempo')})`
               : '';
           const h2hCol = (lbl, sc, lv, out, r, tSec) => {
             const normOut = String(out || '')
@@ -2503,8 +2491,8 @@ export function FootyModal(cfg, facade) {
               e?.preventDefault?.();
               if (h2hImgBtn.disabled) return;
               const defaultHtml = h2hImgBtn.innerHTML;
-              const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-              const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+              const waitLabel = uiT('img_wait', 'CREATING...');
+              const savedLabel = uiT('img_saved', 'SAVED!');
               h2hImgBtn.disabled = true;
               h2hImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(waitLabel)}</span>`;
               Promise.resolve(
@@ -2625,36 +2613,43 @@ export function FootyModal(cfg, facade) {
             cardOpts?.needsName && cardOpts?.pendingEntry && !myRow && !isPending && !isTerminalErr
           );
 
+          const _ocUiT = (k, en, es, pt, v) =>
+            v ? uiT(k, v, _mPick(lang, en, es, pt)) : uiT(k, _mPick(lang, en, es, pt));
           const rankLabel = isPending
-            ? uiT('oc_pending_badge', isEs ? 'Sincronización pendiente' : 'Pending sync')
+            ? _ocUiT('oc_pending_badge', 'Pending sync', 'Pendiente de sincronizar', 'Sincronização pendente')
             : myRow
-              ? uiT(
+              ? _ocUiT(
                   'oc_modal_rank_of',
-                  { rank: myRow.rank, total },
-                  isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
+                  `Rank #${myRow.rank} of ${total}`,
+                  `Puesto #${myRow.rank} de ${total}`,
+                  `Posição #${myRow.rank} de ${total}`,
+                  { rank: myRow.rank, total }
                 )
               : needsName
-                ? uiT('oc_claim_badge', isEs ? 'Publica tu puntuación' : 'Post your score')
-                : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
-          const boardLabel = uiT('oc_view_board', isEs ? 'Ver Clasificación' : 'View Leaderboard');
-          const ocImageLabel = uiT('oc_share_image', isEs ? 'Compartir Imagen' : 'Share Image');
-          const copyLabel = uiT('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link');
-          const retryLabel = uiT('oc_retry_cta', isEs ? 'Reintentar' : 'Retry Sync');
-          const creatorSub = uiT(
+                ? _ocUiT('oc_claim_badge', 'Post your score', 'Sube tu puntuación', 'Envie sua pontuação')
+                : _ocUiT('oc_title', 'Open Challenge', 'Reto Abierto', 'Desafio Aberto');
+          const boardLabel = _ocUiT('oc_view_board', 'View Leaderboard', 'Ver Clasificación', 'Ver Ranking');
+          const ocImageLabel = uiT('oc_share_image', 'Share Image');
+          const copyLabel = _ocUiT('oc_copy_link', 'Copy Link', 'Copiar Enlace', 'Copiar Link');
+          const retryLabel = _ocUiT('oc_retry_cta', 'Retry Sync', 'Reintentar', 'Tentar novamente');
+          const creatorSub = _ocUiT(
             'oc_created_by',
-            { name: challenge.creatorName || '' },
-            isEs
-              ? `Creado por ${challenge.creatorName || ''}`
-              : `Created by ${challenge.creatorName || ''}`
+            `Created by ${challenge.creatorName || ''}`,
+            `Creado por ${challenge.creatorName || ''}`,
+            `Criado por ${challenge.creatorName || ''}`,
+            { name: challenge.creatorName || '' }
           );
 
           let syncNoticeHtml = '';
           if (isPending) {
             const pendingMsg =
               challengeApi.getOpenChallengeSyncCopy?.('transient') ||
-              (isEs
-                ? 'Puntuación guardada localmente — aún no se pudo conectar con la clasificación.'
-                : 'Score saved locally — couldn’t reach the leaderboard yet.');
+              _mPick(
+                lang,
+                'Score saved locally — couldn’t reach the leaderboard yet.',
+                'Puntuación guardada localmente — aún no se pudo conectar con la clasificación.',
+                'Pontuação salva localmente — ainda não foi possível conectar ao ranking.'
+              );
             syncNoticeHtml =
               `<div class="fa-modal-oc-sync-notice is-pending" role="status">` +
               `<span class="fa-modal-oc-sync-text">${escapeStatsHtml(pendingMsg)}</span>` +
@@ -2664,9 +2659,12 @@ export function FootyModal(cfg, facade) {
             const errMsg =
               syncResult?.message ||
               challengeApi.getOpenChallengeSyncCopy?.(errCode) ||
-              (isEs
-                ? 'No se pudo añadir tu puntuación a la clasificación.'
-                : 'Your score couldn’t be added to the leaderboard.');
+              _mPick(
+                lang,
+                'Your score couldn’t be added to the leaderboard.',
+                'No se pudo añadir tu puntuación a la clasificación.',
+                'Não foi possível adicionar sua pontuação ao ranking.'
+              );
             syncNoticeHtml =
               `<div class="fa-modal-oc-sync-notice is-error" role="alert">` +
               `${faIconSvg(ICON_WARNING, 15, 'shrink-0')}` +
@@ -2676,21 +2674,25 @@ export function FootyModal(cfg, facade) {
 
           let claimPromptHtml = '';
           if (needsName) {
-            const claimPrompt = uiT(
+            const claimPrompt = _ocUiT(
               'oc_claim_prompt',
-              isEs
-                ? 'Introduce tu nombre para subir tu puntuación a la clasificación en vivo.'
-                : 'Enter your name to post your score to the live leaderboard.'
+              'Enter your name to post your score to the live leaderboard.',
+              'Introduce tu nombre para subir tu puntuación a la clasificación en vivo.',
+              'Digite seu nome para enviar sua pontuação ao ranking ao vivo.'
             );
-            const nameLabel = uiT('oc_name_label', isEs ? 'Tu nombre' : 'Your display name');
-            const namePh = uiT(
+            const nameLabel = _ocUiT('oc_name_label', 'Your display name', 'Tu nombre', 'Seu nome');
+            const namePh = _ocUiT(
               'oc_name_placeholder',
-              isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)'
+              'Enter your name (max 16)',
+              'Escribe tu nombre (máx. 16)',
+              'Digite seu nome (máx. 16)'
             );
-            const submitCta = uiT('oc_claim_submit', isEs ? 'Subir' : 'Post Score');
-            const openJoinLabel = uiT(
+            const submitCta = _ocUiT('oc_claim_submit', 'Post Score', 'Subir', 'Enviar');
+            const openJoinLabel = _ocUiT(
               'oc_claim_open_join',
-              isEs ? 'O abrir el diálogo para unirte' : 'Or open the Join dialog'
+              'Or open the Join dialog',
+              'O abrir el diálogo para unirte',
+              'Ou abrir a janela para entrar'
             );
             claimPromptHtml =
               `<div class="fa-modal-oc-claim">` +
@@ -2773,10 +2775,7 @@ export function FootyModal(cfg, facade) {
                 const origSubmitText = claimSubmitBtn?.textContent || '';
                 if (claimSubmitBtn) {
                   claimSubmitBtn.disabled = true;
-                  claimSubmitBtn.textContent = uiT(
-                    'oc_claim_submitting',
-                    isEs ? 'Enviando...' : 'Posting...'
-                  );
+                  claimSubmitBtn.textContent = _ocUiT('oc_claim_submitting', 'Posting...', 'Enviando...', 'Enviando...');
                 }
                 ocSubmittedForId = challenge.id;
                 const payloadWithName = Object.assign({}, cardOpts.pendingEntry, {
@@ -2802,11 +2801,11 @@ export function FootyModal(cfg, facade) {
                         window.FootyUI?.toast?.(
                           res.errorCode === 'rate_limited' && res.message
                             ? res.message
-                            : uiT(
+                            : _ocUiT(
                                 'oc_submit_unsynced',
-                                isEs
-                                  ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                                  : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                                "Score saved on this device, but couldn't sync to the live leaderboard right now.",
+                                'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.',
+                                'Pontuação salva neste dispositivo, mas não foi possível sincronizar com o ranking ao vivo.'
                               ),
                           'error'
                         );
@@ -2824,11 +2823,11 @@ export function FootyModal(cfg, facade) {
                       if (claimErrEl) {
                         claimErrEl.textContent =
                           res?.message ||
-                          uiT(
+                          _ocUiT(
                             'oc_name_required',
-                            isEs
-                              ? 'Escribe tu nombre para continuar.'
-                              : 'Please enter your name to continue.'
+                            'Please enter your name to continue.',
+                            'Por favor, introduce tu nombre para continuar.',
+                            'Por favor, digite seu nome para continuar.'
                           );
                         claimErrEl.classList?.remove('hidden');
                       }
@@ -2852,7 +2851,7 @@ export function FootyModal(cfg, facade) {
           if (retryBtn) {
             retryBtn.onclick = () => {
               retryBtn.disabled = true;
-              retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(uiT('oc_retrying', isEs ? 'Sincronizando...' : 'Syncing...'))}</span>`;
+              retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(_ocUiT('oc_retrying', 'Syncing...', 'Sincronizando...', 'Sincronizando...'))}</span>`;
               Promise.resolve(
                 challengeApi.retryPendingOpenChallengeSync?.(challenge.id, {
                   method: 'manual_retry',
@@ -2864,11 +2863,11 @@ export function FootyModal(cfg, facade) {
                     challengeApi.renderOpenChallengeBanner?.(res.challenge);
                     drawActiveCard(res.challenge, res);
                     window.FootyUI?.toast?.(
-                      uiT(
+                      _ocUiT(
                         'oc_sync_success',
-                        isEs
-                          ? '¡Puntuación sincronizada en la clasificación!'
-                          : 'Score synced to the leaderboard!'
+                        'Score synced to the leaderboard!',
+                        '¡Puntuación sincronizada con la clasificación!',
+                        'Pontuação sincronizada com o ranking!'
                       )
                     );
                   } else {
@@ -2876,11 +2875,11 @@ export function FootyModal(cfg, facade) {
                     window.FootyUI?.toast?.(
                       res?.terminal || (res?.errorCode === 'rate_limited' && res?.message)
                         ? res.message
-                        : uiT(
+                        : _ocUiT(
                             'oc_sync_still_pending',
-                            isEs
-                              ? 'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
-                              : 'Still couldn’t sync. We’ll keep your score queued.'
+                            'Still couldn’t sync. We’ll keep your score queued.',
+                            'Aún no se pudo sincronizar. Seguiremos intentando.',
+                            'Ainda não foi possível sincronizar. Vamos manter sua pontuação na fila.'
                           ),
                       res?.errorCode === 'rate_limited' ? 'error' : undefined
                     );
@@ -2907,8 +2906,8 @@ export function FootyModal(cfg, facade) {
               e?.preventDefault?.();
               if (ocImgBtn.disabled) return;
               const defaultHtml = ocImgBtn.innerHTML;
-              const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-              const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+              const waitLabel = uiT('img_wait', 'CREATING...');
+              const savedLabel = uiT('img_saved', 'SAVED!');
               ocImgBtn.disabled = true;
               ocImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(waitLabel)}</span>`;
               const latestChallenge = runtimeState.activeOpenChallenge || challenge;
@@ -3032,9 +3031,7 @@ export function FootyModal(cfg, facade) {
                           ? res.message
                           : uiT(
                               'oc_submit_unsynced',
-                              isEs
-                                ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                                : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                              "Score saved on this device, but couldn't sync to the live leaderboard right now."
                             ),
                         'error'
                       );
@@ -3045,10 +3042,7 @@ export function FootyModal(cfg, facade) {
             }
           }
         } else {
-          const createLabel = uiT(
-            'oc_modal_create_cta',
-            isEs ? 'Crear Reto Abierto' : 'Create Open Challenge'
-          );
+          const createLabel = uiT('oc_modal_create_cta', 'Create Open Challenge');
           ocEl.className = 'fa-modal-open-challenge is-cta';
           ocEl.innerHTML =
             `<button id="fa-open-challenge-create-btn" type="button" class="fa-modal-oc-create-btn">` +
@@ -3150,7 +3144,7 @@ export function FootyModal(cfg, facade) {
           const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
           if (isOnline) {
             lbEl.classList?.remove?.('hidden');
-            const lbLang = lang === 'es' || lang === 'en' ? lang : isEs ? 'es' : 'en';
+            const lbLang = lang;
             const lbOpts = {
               lang: lbLang,
               gameId: activeGameId,
@@ -3306,18 +3300,12 @@ export function FootyModal(cfg, facade) {
         return;
       }
 
-      const previewTitle = uiT('png_preview_title', isEs ? 'TU TARJETA' : 'YOUR SHARE CARD');
-      const loadingLabel = uiT(
-        'png_preview_loading',
-        isEs ? 'Generando tarjeta PNG…' : 'Rendering PNG scorecard…'
-      );
-      const saveLabel = uiT('png_save_btn', isEs ? 'GUARDAR PNG' : 'SAVE PNG');
-      const shareImgLabel = uiT('png_share_btn', isEs ? 'COMPARTIR IMAGEN' : 'SHARE IMAGE');
-      const closeAria = uiT(
-        'png_preview_close',
-        isEs ? 'Cerrar vista previa PNG' : 'Close PNG preview'
-      );
-      const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
+      const previewTitle = uiT('png_preview_title', 'YOUR SHARE CARD');
+      const loadingLabel = uiT('png_preview_loading', 'Rendering PNG scorecard…');
+      const saveLabel = uiT('png_save_btn', 'SAVE PNG');
+      const shareImgLabel = uiT('png_share_btn', 'SHARE IMAGE');
+      const closeAria = uiT('png_preview_close', 'Close PNG preview');
+      const errLabel = uiT('img_err', 'PNG error.');
 
       let sheet = $id('fa-png-preview-sheet');
       if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
@@ -3509,11 +3497,21 @@ export function FootyModal(cfg, facade) {
           activeLeague
             ? uiT(
                 'modal_league_action_zone_label',
-                isEs ? 'Progreso del pack y siguiente juego' : 'Pack progress and next puzzle'
+                _mPick(
+                  lang,
+                  'Pack progress and next puzzle',
+                  'Progreso de liga y siguiente juego',
+                  'Progresso da liga e próximo desafio'
+                )
               )
             : uiT(
                 'modal_action_zone_label',
-                isEs ? 'Progreso diario y siguiente juego' : 'Daily progress and next puzzle'
+                _mPick(
+                  lang,
+                  'Daily progress and next puzzle',
+                  'Progreso diario y siguiente juego',
+                  'Progresso diário e próximo desafio'
+                )
               )
         );
         if (actionAnchor) {
@@ -3571,11 +3569,11 @@ export function FootyModal(cfg, facade) {
         if (pendingUnlocks.length > 0 && allowMilestoneBanner) {
           const primary = pendingUnlocks[0];
           const copy = getMilestoneCopy(primary, {
-            lang: isEs ? 'es' : 'en',
+            lang,
             cleanSweepCount: primary.cleanSweepCount,
           });
-          const eyebrow = uiT('m_eb', isEs ? 'LOGRO DESBLOQUEADO' : 'MILESTONE UNLOCKED');
-          const shareBadgeLbl = uiT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+          const eyebrow = uiT('m_eb', 'MILESTONE UNLOCKED');
+          const shareBadgeLbl = uiT('m_sb', 'Share Badge');
           const moreCount = pendingUnlocks.length - 1;
           const morePillHtml =
             moreCount > 0 ? `<span class="fa-milestone-more-pill">+${moreCount}</span>` : '';
@@ -3613,7 +3611,7 @@ export function FootyModal(cfg, facade) {
             target: primary.id,
             total_count: pendingUnlocks.length,
             ...(primary.category ? { extraDetails: `category: ${primary.category}` } : {}),
-            locale: isEs ? 'es' : 'en',
+            locale: lang,
           });
           const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
           if (msShareBtn) {
@@ -3621,13 +3619,11 @@ export function FootyModal(cfg, facade) {
               if (msShareBtn.disabled) return;
               const prevText = msShareBtn.textContent;
               msShareBtn.disabled = true;
-              msShareBtn.textContent = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-              Promise.resolve(
-                shareMilestoneCard(primary, { lang: isEs ? 'es' : 'en', shareSurface: 'end_modal' })
-              )
+              msShareBtn.textContent = uiT('img_wait', 'CREATING...');
+              Promise.resolve(shareMilestoneCard(primary, { lang, shareSurface: 'end_modal' }))
                 .then((res) => {
                   if (res && res.method !== 'error' && res.method !== 'cancelled') {
-                    msShareBtn.textContent = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                    msShareBtn.textContent = uiT('img_saved', 'SAVED!');
                     setTimeout(() => {
                       msShareBtn.textContent = prevText;
                       msShareBtn.disabled = false;
@@ -3715,7 +3711,6 @@ export function FootyModal(cfg, facade) {
             activeLeague,
             leagueApi,
             lang,
-            isEs,
             getActiveLobbyState,
           });
           const slug = leagueCta.slug;
@@ -3727,18 +3722,16 @@ export function FootyModal(cfg, facade) {
             ? uiT(
                 'league_pack_complete',
                 { league: leagueName, completed: solved, total },
-                isEs ? `${leagueName} · PACK COMPLETADO` : `${leagueName} · PACK COMPLETE`
+                `${leagueName} · PACK COMPLETE`
               )
             : uiT(
                 'league_pack_progress_played',
                 { league: leagueName, completed: solved, total },
-                isEs
-                  ? `${leagueName} · ${solved} / ${total} JUGADOS`
-                  : `${leagueName} · ${solved} / ${total} PLAYED`
+                `${leagueName} · ${solved} / ${total} PLAYED`
               );
           const progressRightLabel = isPackComplete
             ? `${solved} / ${total}`
-            : uiT('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
+            : uiT('league_pack_progress_label', 'PACK PROGRESS');
 
           progressEl.setAttribute?.('data-league', slug);
           progressEl.innerHTML = renderBar(
@@ -3831,19 +3824,19 @@ export function FootyModal(cfg, facade) {
             const showSweepShareCtas = isDailySweep && !isBackInTimeModal;
 
             const playedLabel = isDailySweep
-              ? isEs
-                ? `PLENO DIARIO ${snapshot.completed}/${snapshot.total}`
-                : `DAILY SWEEP ${snapshot.completed}/${snapshot.total}`
+              ? _mPick(
+                  lang,
+                  `DAILY SWEEP ${snapshot.completed}/${snapshot.total}`,
+                  `PLENO DIARIO ${snapshot.completed}/${snapshot.total}`,
+                  `PLENO DIÁRIO ${snapshot.completed}/${snapshot.total}`
+                )
               : uiT(
                   'daily_progress_played',
                   { completed: snapshot.completed, total: snapshot.total },
                   `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
                 );
             const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
-            const reminderLabel = uiT(
-              'rem_cta',
-              isEs ? 'Recordatorio Diario' : 'Set Daily Reminder'
-            );
+            const reminderLabel = uiT('rem_cta', 'Set Daily Reminder');
             const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
             progressEl.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep');
@@ -3908,7 +3901,6 @@ export function FootyModal(cfg, facade) {
                     activeLeague,
                     leagueApi,
                     lang,
-                    isEs,
                     snapshotOpts,
                     getActiveLobbyState,
                   });
@@ -3947,7 +3939,6 @@ export function FootyModal(cfg, facade) {
               activeLeague: null,
               leagueApi,
               lang,
-              isEs,
               snapshot,
             });
             if (dailyCta && dailyCta.kind === 'daily_next') {
@@ -3955,10 +3946,13 @@ export function FootyModal(cfg, facade) {
               const quickPicks = Array.isArray(snapshot.nextCandidates)
                 ? snapshot.nextCandidates.slice(1, 3)
                 : [];
-              const inProgressTag = isEs ? 'EN CURSO' : 'IN PROGRESS';
-              const quickPicksAriaLabel = isEs
-                ? 'Más juegos diarios rápidos'
-                : 'More daily quick picks';
+              const inProgressTag = _mPick(lang, 'IN PROGRESS', 'EN CURSO', 'EM ANDAMENTO');
+              const quickPicksAriaLabel = _mPick(
+                lang,
+                'More daily quick picks',
+                'Más juegos diarios rápidos',
+                'Mais jogos diários rápidos'
+              );
               const quickPicksHtml = quickPicks.length
                 ? `<div id="fa-modal-quick-picks" class="fa-modal-quick-picks${quickPicks.length === 1 ? ' fa-modal-quick-picks--single' : ''}" role="group" aria-label="${escapeStatsHtml(quickPicksAriaLabel)}">` +
                   quickPicks
@@ -4006,13 +4000,10 @@ export function FootyModal(cfg, facade) {
               if (showSweepShareCtas) {
                 const shareScorecardLabel = uiT(
                   'modal_share_daily_scorecard_btn',
-                  isEs ? 'COMPARTIR RESUMEN DIARIO' : 'SHARE DAILY SCORECARD'
+                  'SHARE DAILY SCORECARD'
                 );
-                const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE');
-                const backToHubLabel = uiT(
-                  'modal_back_to_hub_cta',
-                  isEs ? 'IR AL INICIO' : 'BACK TO HUB'
-                );
+                const imageLabel = uiT('img_btn', 'IMAGE');
+                const backToHubLabel = uiT('modal_back_to_hub_cta', 'BACK TO HUB');
                 const downloadIconHtml = faIconSvg(ICON_DOWNLOAD, 16, 'shrink-0');
                 ctaWrap.innerHTML =
                   `<div class="fa-modal-sweep-cta-row">` +
@@ -4037,8 +4028,8 @@ export function FootyModal(cfg, facade) {
                 sweepImageBtn?.addEventListener?.('click', () => {
                   if (sweepImageBtn.disabled) return;
                   const defaultHtml = sweepImageBtn.innerHTML;
-                  const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-                  const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                  const waitLabel = uiT('img_wait', 'CREATING...');
+                  const savedLabel = uiT('img_saved', 'SAVED!');
                   const restore = () => {
                     sweepImageBtn.innerHTML = defaultHtml;
                     sweepImageBtn.disabled = false;
@@ -4087,17 +4078,14 @@ export function FootyModal(cfg, facade) {
                     todayNum > nextArchiveNum
                       ? todayNum - nextArchiveNum
                       : Math.max(1, curNum - nextArchiveNum);
-                  const nextArchiveText = isEs
-                    ? `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`
-                    : `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`;
-                  const archivePillText = uiT(
-                    'feedback_archive_badge',
-                    isEs ? 'Archivo' : 'Archive'
-                  ).toUpperCase();
-                  const backToHubLabel = uiT(
-                    'modal_back_to_hub_cta',
-                    isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                  const nextArchiveText = _mPick(
+                    lang,
+                    `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`,
+                    `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`,
+                    `PRÓXIMO ARQUIVO: DESAFIO #${nextArchiveNum}`
                   );
+                  const archivePillText = uiT('feedback_archive_badge', 'Archive').toUpperCase();
+                  const backToHubLabel = uiT('modal_back_to_hub_cta', 'BACK TO HUB');
                   ctaWrap.innerHTML =
                     renderCta(
                       'fa-modal-next-archive-cta',
@@ -4139,10 +4127,10 @@ export function FootyModal(cfg, facade) {
       const container = $id(cfg.backInTimeContainerId);
       if (container) {
         const bitBadgeLabels = {
-          won: isEs ? 'Resuelto' : 'Solved',
-          partial: isEs ? 'Parcial' : 'Partial',
-          loss: isEs ? 'Fallado' : 'Missed',
-          in_progress: isEs ? 'En curso' : 'In progress',
+          won: _mPick(lang, 'Solved', 'Resuelto', 'Resolvido'),
+          partial: _mPick(lang, 'Partial', 'Parcial', 'Parcial'),
+          loss: _mPick(lang, 'Missed', 'Fallado', 'Errado'),
+          in_progress: _mPick(lang, 'In progress', 'En curso', 'Em andamento'),
         };
         container.innerHTML = '';
         opts.backInTimeLinks.forEach((link, idx) => {
@@ -4196,7 +4184,6 @@ export function FootyModal(cfg, facade) {
       activeLeague,
       leagueApi,
       lang,
-      isEs,
       snapshot: dailySnapshot,
       snapshotOpts,
       getActiveLobbyState,
@@ -4217,13 +4204,10 @@ export function FootyModal(cfg, facade) {
       const parts = [resolvedTitle];
       if (opts.score !== undefined && opts.maxScore !== undefined) {
         parts.push(
-          _tKey(
-            'a11y_modal_score',
-            isEs
-              ? `Puntuación final ${opts.score} de ${opts.maxScore}.`
-              : `Final score ${opts.score} out of ${opts.maxScore}.`,
-            { score: opts.score, maxScore: opts.maxScore }
-          )
+          _tKey('a11y_modal_score', `Final score ${opts.score} out of ${opts.maxScore}.`, {
+            score: opts.score,
+            maxScore: opts.maxScore,
+          })
         );
       } else if (resolvedMsg) {
         parts.push(resolvedMsg);
@@ -4234,9 +4218,9 @@ export function FootyModal(cfg, facade) {
 }
 
 export function confirmModal(opts) {
-  const isEs = isSpanishLocale();
-  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
-  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+  const lang = getLocale();
+  const defaultCancel = _mPick(lang, 'CANCEL', 'CANCELAR', 'CANCELAR');
+  const defaultConfirm = _mPick(lang, 'CONFIRM', 'CONFIRMAR', 'CONFIRMAR');
 
   const backdrop = $el('div');
   backdrop.className = 'fa-confirm-backdrop';

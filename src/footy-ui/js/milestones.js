@@ -1,5 +1,5 @@
 // Shared Milestone Badge Engine, One-Time Backfill, and Shareable Milestone Card Helpers
-import { todayStr, isSpanishLocale, uiT, getDisplayPrefs } from './core.js';
+import { todayStr, getLocale, getLocalePrefix, uiT, getDisplayPrefs } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { computeArcadeStreakMetrics } from './arcade-streak.js';
@@ -467,70 +467,98 @@ const _MONTHS_ES = [
   'Dic',
 ];
 
-export function formatMilestoneDate(dateStr, isEs) {
+const _MONTHS_PT = [
+  'Jan',
+  'Fev',
+  'Mar',
+  'Abr',
+  'Mai',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Set',
+  'Out',
+  'Nov',
+  'Dez',
+];
+
+export function formatMilestoneDate(dateStr, langOrIsEs) {
   if (typeof dateStr !== 'string' || !_MS_UTC_DATE_RE.test(dateStr)) return '';
   const m = Number(dateStr.slice(5, 7)) - 1;
   const d = Number(dateStr.slice(8, 10));
-  const months = isEs ? _MONTHS_ES : _MONTHS_EN;
-  return isEs ? `${d} ${months[m] || ''}` : `${months[m] || ''} ${d}`;
+  const lang =
+    typeof langOrIsEs === 'boolean'
+      ? langOrIsEs
+        ? 'es'
+        : 'en'
+      : getLocale(langOrIsEs);
+  const months = lang === 'pt' ? _MONTHS_PT : lang === 'es' ? _MONTHS_ES : _MONTHS_EN;
+  return lang === 'en' ? `${months[m] || ''} ${d}` : `${d} ${months[m] || ''}`;
 }
 
 export function getMilestoneCopy(badge, opts = {}) {
-  const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+  const lang = getLocale(opts.lang);
+  const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
   const def = badge.target == null ? MILESTONE_CATALOG.find((d) => d.id === badge.id) : null;
   const t = badge.target ?? badge.threshold ?? badge.tier ?? def?.target;
   const sweepCount = opts.cleanSweepCount ?? badge.cleanSweepCount ?? 0;
 
   if (badge.category === 'streak') {
     return {
-      title: uiT('m_s', { count: t }, isEs ? `Racha de ${t} Días` : `${t}-Day Streak`),
-      criteria: isEs ? `${t} días seguidos` : `${t} consecutive days`,
-      unit: isEs ? 'días' : 'days',
+      title: uiT('m_s', { count: t }, `${t}-Day Streak`),
+      criteria: pick(`${t} consecutive days`, `${t} días seguidos`, `${t} dias seguidos`),
+      unit: pick('days', 'días', 'dias'),
     };
   }
   if (badge.category === 'wins') {
     return {
-      title: uiT('m_w', { count: t }, isEs ? `${t} Victorias` : `${t} Wins`),
-      criteria: isEs ? `${t} victorias diarias` : `${t} daily wins`,
-      unit: isEs ? 'victorias' : 'wins',
+      title: uiT('m_w', { count: t }, `${t} Wins`),
+      criteria: pick(`${t} daily wins`, `${t} victorias diarias`, `${t} vitórias diárias`),
+      unit: pick('wins', 'victorias', 'vitórias'),
     };
   }
   if (badge.category === 'sweep') {
     const title =
-      t === 1
-        ? uiT('m_sw', isEs ? 'Pleno Diario' : 'Clean Sweep')
-        : uiT('m_swn', { count: t }, isEs ? `Pleno Diario ×${t}` : `Clean Sweep ×${t}`);
+      t === 1 ? uiT('m_sw', 'Clean Sweep') : uiT('m_swn', { count: t }, `Clean Sweep ×${t}`);
     const baseDesc =
       t === 1
-        ? isEs
-          ? 'Los 12 modos en 1 día'
-          : 'All 12 modes in 1 day'
-        : isEs
-          ? `Los 12 modos en ${t} días`
-          : `All 12 modes on ${t} days`;
+        ? pick('All 12 modes in 1 day', 'Los 12 modos en 1 día', 'Todos os 12 modos em 1 dia')
+        : pick(
+            `All 12 modes on ${t} days`,
+            `Los 12 modos en ${t} días`,
+            `Todos os 12 modos em ${t} dias`
+          );
     const criteria = t === 1 && sweepCount > 1 ? `${baseDesc} · ${sweepCount}x` : baseDesc;
     return {
       title,
       criteria,
-      unit: isEs ? 'plenos' : 'sweeps',
+      unit: pick('sweeps', 'plenos', 'gabaritos'),
     };
   }
   if (badge.category === 'precision') {
     return {
-      title: uiT('m_p', { count: t }, isEs ? `Precisión ×${t}` : `Precision ×${t}`),
-      criteria: isEs ? `${t} perfectos o en 1 pista` : `${t} perfect or 1-clue wins`,
-      unit: isEs ? 'perfectos' : 'perfect',
+      title: uiT('m_p', { count: t }, `Precision ×${t}`),
+      criteria: pick(
+        `${t} perfect or 1-clue wins`,
+        `${t} perfectos o en 1 pista`,
+        `${t} perfeitos ou em 1 dica`
+      ),
+      unit: pick('perfect', 'perfectos', 'perfeitos'),
     };
   }
   return {
-    title: uiT('m_ex', isEs ? 'Explorador Total' : 'Mode Explorer'),
-    criteria: isEs ? 'Ganaste los 12 modos diarios' : 'Won all 12 daily modes',
-    unit: isEs ? 'modos' : 'modes',
+    title: uiT('m_ex', 'Mode Explorer'),
+    criteria: pick(
+      'Won all 12 daily modes',
+      'Ganaste los 12 modos diarios',
+      'Venceu todos os 12 modos diários'
+    ),
+    unit: pick('modes', 'modos', 'modos'),
   };
 }
 
 export function getTrophyShelfData(opts = {}) {
-  const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+  const lang = getLocale(opts.lang);
   const state = ensureMilestonesBackfilled(opts.referenceDate);
   const metrics = computeMilestoneMetrics(opts.referenceDate);
   const sweepCount = state.cleanSweepDates.length;
@@ -546,7 +574,7 @@ export function getTrophyShelfData(opts = {}) {
       const record = state.unlocked[badge.id];
       const current = _categoryValue(cat, metrics, sweepCount);
       const copy = getMilestoneCopy(badge, {
-        lang: isEs ? 'es' : 'en',
+        lang,
         cleanSweepCount: sweepCount,
       });
       const percent = Math.min(
@@ -560,10 +588,8 @@ export function getTrophyShelfData(opts = {}) {
         earnedLabel: record
           ? uiT(
               'm_er',
-              { date: formatMilestoneDate(record.unlockedAt, isEs) },
-              isEs
-                ? `Logrado el ${formatMilestoneDate(record.unlockedAt, isEs)}`
-                : `Earned ${formatMilestoneDate(record.unlockedAt, isEs)}`
+              { date: formatMilestoneDate(record.unlockedAt, lang) },
+              `Earned ${formatMilestoneDate(record.unlockedAt, lang)}`
             )
           : '',
         title: copy.title,
@@ -617,8 +643,7 @@ function _loadMilestoneRenderer() {
 }
 
 export async function shareMilestoneCard(badgeOrId, opts = {}) {
-  const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
+  const lang = getLocale(opts.lang);
   const shelf = getTrophyShelfData({ lang });
   const badgeId = typeof badgeOrId === 'string' ? badgeOrId : badgeOrId?.id;
   const resolved =
@@ -638,10 +663,8 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
       (resolved.unlockedAt
         ? uiT(
             'm_er',
-            { date: formatMilestoneDate(resolved.unlockedAt, isEs) },
-            isEs
-              ? `Logrado el ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
-              : `Earned ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
+            { date: formatMilestoneDate(resolved.unlockedAt, lang) },
+            `Earned ${formatMilestoneDate(resolved.unlockedAt, lang)}`
           )
         : ''),
     unlockedCount: shelf.unlockedCount,
@@ -656,11 +679,15 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
       typeof opts.loadRenderer === 'function'
         ? await opts.loadRenderer()
         : await _loadMilestoneRenderer();
-    const baseUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const baseUrl = `https://playmaker.best${getLocalePrefix(lang)}/`;
     const shareUrl = `${baseUrl}?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=${encodeURIComponent(resolved.id)}`;
-    const shareText = isEs
-      ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
-      : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
+    const shareText = `🏆 ${
+      lang === 'pt'
+        ? `Desbloqueei "${cardData.title}" no Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} conquistas)`
+        : lang === 'es'
+          ? `¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)`
+          : `I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)`
+    }\n${shareUrl}`;
     const result = await renderer.renderAndShareMilestoneCard(cardData, {
       filename: `playmaker-badge-${resolved.id}.png`,
       title: `Playmaker · ${cardData.title}`,
@@ -684,14 +711,14 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
       });
     } else if (result.method === 'web_share_image' || result.downloaded !== false) {
       if (result.method !== 'web_share_image') {
-        toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
+        toast(uiT('img_ok', 'PNG saved!'), 'success');
       }
       trackEvent('milestone_badge_share', {
         ...baseTelemetry,
         method: result.method || 'image_download',
       });
     } else {
-      toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      toast(uiT('img_err', 'PNG error.'), 'error');
       trackEvent('image_download_failed', {
         ...baseTelemetry,
         method: result.method || 'image_download',
@@ -704,7 +731,7 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
       String(err?.name || 'unknown_error')
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(0, 48) || 'unknown_error';
-    toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+    toast(uiT('img_err', 'PNG error.'), 'error');
     trackEvent('image_error', {
       target: resolved.id,
       extraDetails: `category: ${resolved.category}`,

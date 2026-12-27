@@ -1,5 +1,5 @@
 // Client-side recurring daily calendar reminders (.ics RFC 5545 + Google Calendar deep link)
-import { isSpanishLocale } from './core.js';
+import { getLocale, getLocalePrefix } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { trackEvent } from './analytics.js';
 
@@ -44,8 +44,26 @@ export function setReminderPrefs(partial) {
   return { ...next };
 }
 
-export function getReminderSiteUrl(isEs = isSpanishLocale(), opts = {}) {
-  const base = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+const _remLang = (o) =>
+  typeof o === 'boolean'
+    ? o
+      ? 'es'
+      : 'en'
+    : typeof o === 'string' && o
+      ? getLocale(o)
+      : o?.lang
+        ? getLocale(o.lang)
+        : typeof o?.isEs === 'boolean'
+          ? o.isEs
+            ? 'es'
+            : 'en'
+          : getLocale();
+
+const _pickRem = (l, en, es, pt) => (l === 'es' ? es : l === 'pt' ? pt : en);
+
+export function getReminderSiteUrl(langOrIsEs = getLocale(), opts = {}) {
+  const lang = _remLang(langOrIsEs);
+  const base = `https://playmaker.best${getLocalePrefix(lang)}/`;
   const raw = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
   const content = typeof raw === 'string' ? raw.trim() : '';
   return `${base}?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder${content ? `&utm_content=${encodeURIComponent(content)}` : ''}`;
@@ -99,7 +117,7 @@ export function resolveLocalTimeZone(explicitTz) {
 }
 
 export function formatLocalUtcResetTime(opts = {}) {
-  const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+  const lang = _remLang(opts);
   const tz = resolveLocalTimeZone(opts.timeZone);
   const now = opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
   const nextUtcMidnight = new Date(
@@ -110,17 +128,14 @@ export function formatLocalUtcResetTime(opts = {}) {
     if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
       const fmtOpts = { hour: '2-digit', minute: '2-digit' };
       if (tz) fmtOpts.timeZone = tz;
-      localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', fmtOpts).format(
-        nextUtcMidnight
-      );
+      const fmtLocale = lang === 'pt' ? 'pt-BR' : lang === 'es' ? 'es-ES' : 'en-US';
+      localTime = new Intl.DateTimeFormat(fmtLocale, fmtOpts).format(nextUtcMidnight);
     }
   } catch (_) {
     localTime = `${_p2(nextUtcMidnight.getHours())}:${_p2(nextUtcMidnight.getMinutes())}`;
   }
   const label = localTime
-    ? isEs
-      ? `00:00 UTC (${localTime} hora local)`
-      : `00:00 UTC (${localTime} local)`
+    ? `00:00 UTC (${localTime} ${_pickRem(lang, 'local', 'hora local', 'horário local')})`
     : '00:00 UTC';
   return { localTime, timeZone: tz, label };
 }
@@ -150,26 +165,31 @@ function _resolveReminderDates(time, now = new Date()) {
 }
 
 function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
-  const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+  const lang = _remLang(opts);
   const url =
     opts.url ||
-    getReminderSiteUrl(isEs, {
+    getReminderSiteUrl(lang, {
       utm_content: opts.utm_content ?? opts.utmContent ?? defaultUtmContent,
     });
   const title =
-    opts.title || (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
-  const resetInfo = formatLocalUtcResetTime({
-    isEs,
-    timeZone: opts.timeZone,
-    now: opts.now,
-  });
+    opts.title ||
+    _pickRem(
+      lang,
+      'Playmaker Daily Football Trivia',
+      'Playmaker Trivia Diario de Fútbol',
+      'Playmaker Quiz Diário de Futebol'
+    );
+  const resetInfo = formatLocalUtcResetTime({ lang, timeZone: opts.timeZone, now: opts.now });
   const description =
     opts.description ||
-    (isEs
-      ? `Juega los 12 retos diarios antes de ${resetInfo.label}: ${url}`
-      : `Play today's 12 daily games before ${resetInfo.label}: ${url}`);
+    `${_pickRem(
+      lang,
+      "Play today's 12 daily games before",
+      'Juega los 12 retos diarios antes de',
+      'Jogue os 12 desafios diários antes de'
+    )} ${resetInfo.label}: ${url}`;
   return {
-    isEs,
+    lang,
     url,
     title,
     description,
@@ -179,7 +199,7 @@ function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
 }
 
 export function buildDailyReminderIcs(opts = {}) {
-  const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
+  const { lang, url, title, description } = _resolveReminderCopy(opts, 'ics');
   const { base, start, end } = _resolveReminderDates(
     opts.time ?? getReminderPrefs().time,
     opts.now
@@ -193,7 +213,7 @@ export function buildDailyReminderIcs(opts = {}) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
+    `UID:playmaker-daily-reminder-${lang}@playmaker.best`,
     `DTSTAMP:${_fmtDt(base, 1)}`,
     dtStartLine,
     dtEndLine,
@@ -220,22 +240,23 @@ export function buildGoogleCalendarUrl(opts = {}) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}${ctzParam}`;
 }
 
-function _resolveEntrySource(opts) {
-  const snake = typeof opts?.entry_source === 'string' ? opts.entry_source.trim() : '';
-  if (snake) return snake;
-  const camel = typeof opts?.entrySource === 'string' ? opts.entrySource.trim() : '';
-  return camel;
+function _finishReminderAction(opts, lang, time, method, evName, msg) {
+  setReminderPrefs({ time, addedAt: new Date().toISOString() });
+  FootyAnnouncer.announce(msg, 'polite');
+  const entrySource =
+    (typeof opts?.entry_source === 'string' && opts.entry_source.trim()) ||
+    (typeof opts?.entrySource === 'string' && opts.entrySource.trim()) ||
+    '';
+  trackEvent(evName, entrySource ? { method, value: time, entry_source: entrySource } : { method, value: time });
 }
 
 export function downloadDailyReminderIcs(opts = {}) {
-  const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+  const lang = _remLang(opts);
   const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
-  const ics = buildDailyReminderIcs({ ...opts, time, isEs });
-  setReminderPrefs({ time, addedAt: new Date().toISOString() });
+  const ics = buildDailyReminderIcs({ ...opts, time, lang });
 
   if (typeof document !== 'undefined' && typeof Blob === 'function' && typeof URL !== 'undefined') {
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const objectUrl = URL.createObjectURL?.(blob);
+    const objectUrl = URL.createObjectURL?.(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     if (objectUrl) {
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -244,42 +265,38 @@ export function downloadDailyReminderIcs(opts = {}) {
       document.body?.appendChild?.(link);
       link.click?.();
       link.remove?.();
-      if (typeof setTimeout === 'function') {
-        setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
-      } else {
-        URL.revokeObjectURL?.(objectUrl);
-      }
+      if (typeof setTimeout === 'function') setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
+      else URL.revokeObjectURL?.(objectUrl);
     }
   }
 
-  FootyAnnouncer.announce(
-    isEs ? 'Recordatorio diario descargado.' : 'Daily reminder downloaded.',
-    'polite'
+  _finishReminderAction(
+    opts,
+    lang,
+    time,
+    'ics',
+    'daily_reminder_ics_download',
+    _pickRem(lang, 'Daily reminder downloaded.', 'Recordatorio diario descargado.', 'Lembrete diário baixado.')
   );
-  const entrySource = _resolveEntrySource(opts);
-  const eventParams = { method: 'ics', value: time };
-  if (entrySource) eventParams.entry_source = entrySource;
-  trackEvent('daily_reminder_ics_download', eventParams);
   return ics;
 }
 
 export function openGoogleCalendarReminder(opts = {}) {
-  const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+  const lang = _remLang(opts);
   const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
-  const gcalUrl = buildGoogleCalendarUrl({ ...opts, time, isEs });
-  setReminderPrefs({ time, addedAt: new Date().toISOString() });
+  const gcalUrl = buildGoogleCalendarUrl({ ...opts, time, lang });
 
   if (!opts.skipOpen && typeof window !== 'undefined' && typeof window.open === 'function') {
     window.open(gcalUrl, '_blank', 'noopener,noreferrer');
   }
 
-  FootyAnnouncer.announce(
-    isEs ? 'Abriendo Google Calendar.' : 'Opening Google Calendar.',
-    'polite'
+  _finishReminderAction(
+    opts,
+    lang,
+    time,
+    'gcal',
+    'daily_reminder_gcal_click',
+    _pickRem(lang, 'Opening Google Calendar.', 'Abriendo Google Calendar.', 'Abrindo o Google Agenda.')
   );
-  const entrySource = _resolveEntrySource(opts);
-  const eventParams = { method: 'gcal', value: time };
-  if (entrySource) eventParams.entry_source = entrySource;
-  trackEvent('daily_reminder_gcal_click', eventParams);
   return gcalUrl;
 }

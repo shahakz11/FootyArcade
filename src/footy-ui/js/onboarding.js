@@ -1,6 +1,6 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
 import '../css/onboarding.css';
-import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
+import { $id, $el, getLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
 import { runtimeState } from './state.js';
 import { isVarSupportedGame } from './registry.js';
 import { FootyDialog } from './accessibility.js';
@@ -8,16 +8,28 @@ import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
 
 // ── Centralized Onboarding Controller & Visual Rules Registry ──
-const biPick = (v, es) => {
+const LOC_IDX = { en: 0, es: 1, pt: 2 };
+const biPick = (v, langOrIdx) => {
   const p = String(v ?? '').split('|');
-  return p[es ? 1 : 0] ?? p[0];
+  const idx =
+    typeof langOrIdx === 'number'
+      ? langOrIdx
+      : typeof langOrIdx === 'boolean'
+        ? langOrIdx
+          ? 1
+          : 0
+        : (LOC_IDX[langOrIdx] ?? 0);
+  return p[idx] ?? p[0];
 };
-const mkB = (en, es) => `**${en}.**|**${es}.**`;
-const mkVar = (n) => `**${n} lives.** **VAR** on.|**${n} vidas.** **VAR** activo.`;
-const mkMiss = (n) => `**${n} lives.** Misses open hints.|**${n} vidas.** Fallos abren pistas.`;
+const mkB = (en, es, pt) => `**${en}.**|**${es}.**|**${pt}.**`;
+const mkVar = (n) =>
+  `**${n} lives.** **VAR** on.|**${n} vidas.** **VAR** activo.|**${n} vidas.** **VAR** ativo.`;
+const mkMiss = (n) =>
+  `**${n} lives.** Misses open hints.|**${n} vidas.** Fallos abren pistas.|**${n} vidas.** Erros abrem dicas.`;
 const v5 = mkVar(5);
-const l5 = mkB('5 lives', '5 vidas');
-const tapH = (en, es) => `**Tap ${en}** for hints.|**Toca ${es}** para pistas.`;
+const l5 = mkB('5 lives', '5 vidas', '5 vidas');
+const tapH = (en, es, pt) =>
+  `**Tap ${en}** for hints.|**Toca ${es}** para pistas.|**Toque ${pt}** para dicas.`;
 const kb = 'K. Benzema';
 const lf = 'L. Figo';
 const rm = 'Real Madrid';
@@ -27,19 +39,19 @@ const mkTop = (h, a, b) => ({
   r: [
     ['#1', kb, a, 'h'],
     ['#2', lf, b, 'h'],
-    ['#3', '???', 'Hint|Pista'],
+    ['#3', '???', 'Hint|Pista|Dica'],
   ],
 });
 const mkClue = (h, a, b, c) => ({
   h,
   t: [
-    [a, 'Open|Visible', 'h'],
-    [b, 'Locked|Oculto'],
-    [c, 'Locked|Oculto'],
+    [a, 'Open|Visible|Aberto', 'h'],
+    [b, 'Locked|Oculto|Bloqueado'],
+    [c, 'Locked|Oculto|Bloqueado'],
   ],
 });
 const mkPlus = (h, n) => ({ h, n, ar: '+', res: `${lf} ✓` });
-const r10 = '10 ROUNDS|10 RONDAS';
+const r10 = '10 ROUNDS|10 RONDAS|10 RODADAS';
 export const ONBOARDING_REGISTRY = {};
 [
   [
@@ -47,17 +59,17 @@ export const ONBOARDING_REGISTRY = {};
     5,
     'anyone_but',
     {
-      ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
+      ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo|EXCLUÍDO: Cristiano Ronaldo',
       t: [
         [rm, kb, 'h'],
-        ["Ballon d'Or|Balón de Oro", kb, 'h'],
+        ["Ballon d'Or|Balón de Oro|Bola de Ouro", kb, 'h'],
         ['100+ UCL', '-'],
       ],
-      c: 'Multi-Hit: 1 = 2|Acierto múltiple: 1 = 2',
+      c: 'Multi-Hit: 1 = 2|Acierto múltiple: 1 = 2|Acerto múltiplo: 1 = 2',
     },
     [
-      '**Fill 3 tables**, skip excluded.|**Llena 3 tablas** sin excluido.',
-      '**Multi-Hit:** 1 fills tables.|**Acierto múltiple:** llena tablas.',
+      '**Fill 3 tables**, skip excluded.|**Llena 3 tablas** sin excluido.|**Preencha 3 tabelas** sem o excluído.',
+      '**Multi-Hit:** 1 fills tables.|**Acierto múltiple:** llena tablas.|**Acerto múltiplo:** preenche tabelas.',
       v5,
     ],
   ],
@@ -65,8 +77,12 @@ export const ONBOARDING_REGISTRY = {};
     'club_connect',
     3,
     'tiles',
-    mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
-    [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkVar(3)],
+    mkClue('5 SIGNINGS|5 FICHAJES|5 CONTRATAÇÕES', '#1 €12M', '#2 €35M', '#5 €60M'),
+    [
+      mkB('Guess club (5)', 'Adivina club (5)', 'Adivinhe o clube (5)'),
+      mkB('Cheapest first', 'Menor coste', 'Mais barato primeiro'),
+      mkVar(3),
+    ],
   ],
   [
     'passport_fc',
@@ -82,48 +98,68 @@ export const ONBOARDING_REGISTRY = {};
         ['T4', '?'],
       ],
     },
-    [mkB('Club & nation', 'Club y país'), mkB('4 tiers', '4 niveles'), v5],
+    [
+      mkB('Club & nation', 'Club y país', 'Clube e país'),
+      mkB('4 tiers', '4 niveles', '4 níveis'),
+      v5,
+    ],
   ],
   [
     'top_transfers',
     5,
     'rows',
     mkTop(rm, '€35M', '€60M'),
-    [mkB('Top 10 signings', 'Top 10 fichajes'), tapH('rows', 'filas'), v5],
+    [
+      mkB('Top 10 signings', 'Top 10 fichajes', 'Top 10 contratações'),
+      tapH('rows', 'filas', 'nas linhas'),
+      v5,
+    ],
   ],
   [
     'top_scorers',
     6,
     'rows',
     mkTop('LALIGA', '30', '18'),
-    [mkB('Top 10 scorers', 'Top 10 goles'), tapH('rows', 'filas'), mkVar(6)],
+    [
+      mkB('Top 10 scorers', 'Top 10 goles', 'Top 10 artilheiros'),
+      tapH('rows', 'filas', 'nas linhas'),
+      mkVar(6),
+    ],
   ],
   [
     'transfer_destination',
     5,
     'chain',
-    { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
-    [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), v5],
+    { h: 'CAREER|CARRERA|CARREIRA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
+    [
+      mkB('Trace clubs back', 'Retrocede clubes', 'Volte pelos clubes'),
+      mkB('Year hints', 'Pistas de año', 'Dicas de ano'),
+      v5,
+    ],
   ],
   [
     'player_chain',
     5,
     'chain',
-    mkPlus('CHAIN|CADENA', [
+    mkPlus('CHAIN|CADENA|CORRENTE', [
       [fcb, 'h'],
       [rm, 'h'],
       ['Inter', 'a'],
     ]),
-    [mkB('Match clubs', 'Cumple clubes'), mkB('Guess star', 'Adivina estrella'), v5],
+    [
+      mkB('Match clubs', 'Cumple clubes', 'Conecte clubes'),
+      mkB('Guess star', 'Adivina estrella', 'Adivinhe o craque'),
+      v5,
+    ],
   ],
   [
     'played_with',
     5,
     'tiles',
-    mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
+    mkClue('TEAMMATES|COMPAÑEROS|COMPANHEIROS', '#20', '#10', '#1'),
     [
-      mkB('Guess star (5)', 'Adivina estrella (5)'),
-      mkB('Skip / hints', 'Salta / pistas'),
+      mkB('Guess star (5)', 'Adivina estrella (5)', 'Adivinhe o craque (5)'),
+      mkB('Skip / hints', 'Salta / pistas', 'Pule / dicas'),
       mkMiss(5),
     ],
   ],
@@ -131,39 +167,51 @@ export const ONBOARDING_REGISTRY = {};
     'this_and_that',
     5,
     'chain',
-    mkPlus('BOTH|AMBAS', [
+    mkPlus('BOTH|AMBAS|AMBOS', [
       [rm, 'h'],
       [fcb, 'h'],
     ]),
-    [mkB('Match BOTH', 'Cumple AMBAS'), tapH('slots', 'casillas'), v5],
+    [
+      mkB('Match BOTH', 'Cumple AMBAS', 'Cumpra AMBOS'),
+      tapH('slots', 'casillas', 'nas casas'),
+      v5,
+    ],
   ],
   [
     'linem_up',
     5,
     'tiles',
     {
-      h: '6 STARTERS|6 TITULARES',
+      h: '6 STARTERS|6 TITULARES|6 TITULARES',
       t: [
         ['XI 1', kb, 'h'],
         ['XI 2', lf, 'h'],
         ['?', '#9', 'a'],
       ],
     },
-    [mkB('6 starters', '6 titulares'), tapH('slots', 'casillas'), l5],
+    [
+      mkB('6 starters', '6 titulares', '6 titulares'),
+      tapH('slots', 'casillas', 'nas casas'),
+      l5,
+    ],
   ],
   [
     'teammates',
     0,
     'chain',
     {
-      h: 'EASIEST → HARDEST|MÁS FÁCIL → MÁS DIFÍCIL',
+      h: 'EASIEST → HARDEST|MÁS FÁCIL → MÁS DIFÍCIL|MAIS FÁCIL → MAIS DIFÍCIL',
       n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']],
       ar: '→',
     },
     [
-      mkB('10 teammates', '10 compañeros'),
-      tapH('Hint', 'Pista'),
-      mkB('Unlimited guesses or skip', 'Intentos ilimitados o salta'),
+      mkB('10 teammates', '10 compañeros', '10 companheiros'),
+      tapH('Hint', 'Pista', 'em Dica'),
+      mkB(
+        'Unlimited guesses or skip',
+        'Intentos ilimitados o salta',
+        'Palpites ilimitados ou pule'
+      ),
     ],
     r10,
   ],
@@ -172,15 +220,29 @@ export const ONBOARDING_REGISTRY = {};
     5,
     'chain',
     { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
-    [mkB('More or Less', 'Más o Menos'), mkB('Challenger slides left', 'Retador pasa a base'), l5],
+    [
+      mkB('More or Less', 'Más o Menos', 'Mais ou Menos'),
+      mkB('Challenger slides left', 'Retador pasa a base', 'Desafiante vira a base'),
+      l5,
+    ],
   ],
 ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
   ONBOARDING_REGISTRY[id] = {
     initialLives,
     hasVar: isVarSupportedGame(id),
     example: { kind, ...ex },
-    rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
-    ...(lbl ? { livesLabel: biPick(lbl, 0), livesLabelEs: biPick(lbl, 1) } : {}),
+    rules: {
+      en: rulesBi.map((r) => biPick(r, 0)),
+      es: rulesBi.map((r) => biPick(r, 1)),
+      pt: rulesBi.map((r) => biPick(r, 2)),
+    },
+    ...(lbl
+      ? {
+          livesLabel: biPick(lbl, 0),
+          livesLabelEs: biPick(lbl, 1),
+          livesLabelPt: biPick(lbl, 2),
+        }
+      : {}),
   };
 });
 
@@ -228,8 +290,8 @@ function hydrateHowToPlayModal(htpModal, gameId) {
   const titleEl = card?.querySelector?.('#how-to-play-title');
   if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
 
-  const es = isSpanishLocale();
-  const p = (v) => escapeStatsHtml(biPick(v, es));
+  const lang = getLocale();
+  const p = (v) => escapeStatsHtml(biPick(v, lang));
   const m = (s) => (s ? ` htp-c-${s}` : '');
 
   htpModal.classList?.add('htp-ov');
@@ -243,12 +305,22 @@ function hydrateHowToPlayModal(htpModal, gameId) {
           cfg.initialLives > 0 ? 'favorite' : 'timelapse',
           'htp-a',
           cfg.livesLabel
-            ? (es && cfg.livesLabelEs) || cfg.livesLabel
-            : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`
+            ? (lang === 'pt' && cfg.livesLabelPt) ||
+                (lang === 'es' && cfg.livesLabelEs) ||
+                cfg.livesLabel
+            : `${cfg.initialLives} ${lang === 'en' ? 'LIVES' : 'VIDAS'}`
         )
       : '';
   const varBadge = cfg.hasVar
-    ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON')
+    ? badge(
+        'live_tv',
+        'htp-g',
+        lang === 'pt'
+          ? 'APELAÇÃO VAR ATIVA'
+          : lang === 'es'
+            ? 'APELACIÓN VAR ACTIVA'
+            : 'VAR APPEALS ON'
+      )
     : '';
   const badges = livesBadge || varBadge ? `<div class="htp-w">${livesBadge}${varBadge}</div>` : '';
 
@@ -261,7 +333,8 @@ function hydrateHowToPlayModal(htpModal, gameId) {
     const k = ex.kind;
     let b = '';
     if (k === 'anyone_but') {
-      b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
+      const noLbl = lang === 'pt' ? 'Não' : 'No';
+      b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">${noLbl}</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
     } else if (k === 'tiles') {
       b = `${hd}${tiles(ex.t, ex.cols)}`;
     } else if (k === 'rows') {
@@ -273,7 +346,7 @@ function hydrateHowToPlayModal(htpModal, gameId) {
     if (b) exHtml = `<div class="htp-b">${b}</div>`;
   }
 
-  const rules = (es ? cfg.rules.es : cfg.rules.en)
+  const rules = (cfg.rules[lang] || cfg.rules.en)
     .map(
       (r, i) =>
         `<li class="htp-li"><b class="htp-${'agm'[i] || 'm'}" aria-hidden="true">•</b><span>${escapeStatsHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`

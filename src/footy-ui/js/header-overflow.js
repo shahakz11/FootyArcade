@@ -1,6 +1,9 @@
 import '../css/header-overflow.css';
-import { $id, $el, isSpanishLocale, _tKey, createHeaderIconBtn } from './core.js';
+import { $id, $el, getLocale, _tKey, createHeaderIconBtn } from './core.js';
 import { trackEvent } from './analytics.js';
+
+const _hoPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+const _LANG_LABELS = { en: 'English (EN)', es: 'Español (ES)', pt: 'Português (PT)' };
 
 function ensureHeaderOverflowMenu(controls, moreLabel) {
   let menu = $id('fa-header-overflow-menu');
@@ -22,8 +25,8 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     return;
   }
 
-  const isEs = isSpanishLocale();
-  const moreLabel = isEs ? 'Más opciones' : 'More options';
+  const lang = getLocale();
+  const moreLabel = _hoPick(lang, 'More options', 'Más opciones', 'Mais opções');
   const menu = ensureHeaderOverflowMenu(controls, moreLabel);
 
   let isOpen = false;
@@ -58,14 +61,14 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
 
   const populate = () => {
     menu.innerHTML = '';
-    addAction(_tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'), $id('stats-btn'));
-    addAction(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'), $id('fa-settings-btn'));
+    addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
+    addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
+    addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
     addAction(
-      _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
-      $id('fa-open-challenge-btn')
-    );
-    addAction(
-      isEs ? 'Reportar problema' : 'Report Issue',
+      _tKey(
+        'feedback_report_issue_link',
+        _hoPick(lang, 'Report Issue', 'Reportar problema', 'Informar problema')
+      ),
       header.querySelector?.('.fa-header-report-btn')
     );
     const switcher = $id('lang-switcher');
@@ -80,16 +83,17 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
         link.className = 'fa-overflow-item';
         link.setAttribute('role', 'menuitem');
         link.setAttribute('href', a.getAttribute?.('href') || '#');
+        const txtLang = (a.textContent || '').trim().toLowerCase();
         const targetLang =
           a.getAttribute?.('data-target-lang') ||
           a.getAttribute?.('hreflang') ||
           a.getAttribute?.('lang') ||
-          (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+          (txtLang === 'es' || txtLang === 'pt' ? txtLang : 'en');
         link.setAttribute('data-target-lang', targetLang);
-        link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
+        link.textContent = _LANG_LABELS[targetLang] || `${targetLang.toUpperCase()}`;
         link.addEventListener('click', (e) => {
           close(false);
-          const sourceLocale = isSpanishLocale() ? 'es' : 'en';
+          const sourceLocale = getLocale();
           if (!e?.__faLangSwitchTracked) {
             if (e && typeof e === 'object') e.__faLangSwitchTracked = true;
             trackEvent('language_switch_click', {
@@ -187,7 +191,7 @@ function syncMobilePuzzleBadge() {
     if (!match) return;
 
     const num = match[1];
-    const isEs = isSpanishLocale();
+    const loc = getLocale();
     const isCompactNow = /^#\d+(?:\s*↺)?$/i.test(raw);
     if (!isCompactNow) {
       fullLabel = raw;
@@ -195,9 +199,12 @@ function syncMobilePuzzleBadge() {
 
     const fullSource = fullLabel || raw;
     const isPast = /\b(?:PAST|ANTERIOR)\b/i.test(fullSource) || /—|↺/.test(fullSource);
-    const ariaLabel = isEs
-      ? `Reto #${num}${isPast ? ' — Anterior' : ''}`
-      : `Puzzle #${num}${isPast ? ' — Past' : ''}`;
+    const ariaLabel = _hoPick(
+      loc,
+      `Puzzle #${num}${isPast ? ' — Past' : ''}`,
+      `Reto #${num}${isPast ? ' — Anterior' : ''}`,
+      `Desafio #${num}${isPast ? ' — Anterior' : ''}`
+    );
     badge.setAttribute?.('aria-label', ariaLabel);
 
     const isNarrow = !!mql?.matches;
@@ -235,7 +242,8 @@ export function mountHeaderOverflowMenu() {
     t.className = 'fa-note-toggle';
     t.setAttribute('aria-expanded', 'false');
     t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
-    t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
+    const noteLang = getLocale();
+    t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${_hoPick(noteLang, 'Data info', 'Info de datos', 'Info de dados')}</span>`;
     t.addEventListener('click', () => {
       const expanded = noteBar.classList.toggle('is-expanded');
       t.setAttribute('aria-expanded', String(expanded));
@@ -251,7 +259,7 @@ export function mountHeaderOverflowMenu() {
   const controls = header?.querySelector?.('.fa-game-header-controls');
   if (!header || !controls || typeof document.createElement !== 'function') return;
 
-  const moreLabel = isSpanishLocale() ? 'Más opciones' : 'More options';
+  const moreLabel = _hoPick(getLocale(), 'More options', 'Más opciones', 'Mais opções');
   const btn = createHeaderIconBtn(
     'fa-header-more-btn',
     'fa-header-more-btn',

@@ -6,7 +6,8 @@ import {
   $id,
   $el,
   FEEDBACK_WEBHOOK_URL,
-  isSpanishLocale,
+  getLocale,
+  getLocalePrefix,
   _tKey,
   faIconSvg,
   ICON_RATE_REVIEW,
@@ -22,18 +23,25 @@ import { fetchGasJson } from './gas-client.js';
 export { trackOutreachReferralLanding } from './outreach-referral.js';
 
 let openFeedbackModalHandler = null;
-const getFeedbackPreviewNotice = (isEs) =>
+const _fbPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+const getFeedbackPreviewNotice = (lang = getLocale()) =>
   _tKey(
     'feedback_preview_notice',
-    isEs
-      ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-      : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+    _fbPick(
+      lang,
+      'Preview mode: reports are only sent to the live sheet from playmaker.best.',
+      'Modo vista previa: los reportes solo se envían desde playmaker.best.',
+      'Modo de pré-visualização: os relatos só são enviados a partir de playmaker.best.'
+    )
   );
 
-const getEmptySupportMessage = (isEs) =>
-  isEs
-    ? 'Por favor escribe tu mensaje antes de enviar.'
-    : 'Please enter your message before submitting.';
+const getEmptySupportMessage = (lang) =>
+  _fbPick(
+    lang,
+    'Please enter your message before submitting.',
+    'Por favor escribe tu mensaje antes de enviar.',
+    'Por favor, escreva sua mensagem antes de enviar.'
+  );
 
 function bindSupportMessageValidation({
   form,
@@ -77,14 +85,17 @@ function bindSupportMessageValidation({
 }
 
 export async function submitFeedbackPayload(rawPayload) {
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const host = window.location.hostname;
   const path = window.location.pathname;
   if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
     toast(
-      isEs
-        ? 'Los comentarios solo se envían en el sitio oficial.'
-        : 'Feedback is only submitted on the live site.',
+      _fbPick(
+        lang,
+        'Feedback is only submitted on the live site.',
+        'Los comentarios solo se envían en el sitio oficial.',
+        'Os comentários só são enviados no site oficial.'
+      ),
       'info'
     );
     return { skipped: true, reason: 'non_production_host' };
@@ -159,7 +170,7 @@ export function initFeedbackSystem() {
   if ($id('fa-feedback-modal')) {
     return;
   }
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const t = _tKey;
 
   // Reuse pre-mounted feedback trigger if present, otherwise create it
@@ -171,7 +182,7 @@ export function initFeedbackSystem() {
     trigger.id = 'fa-feedback-btn';
     trigger.innerHTML = `
           ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
-          <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
+          <span>${t('feedback', 'Feedback')}</span>
       `;
     const dock = $el('div');
     dock.className = 'fa-feedback-dock';
@@ -186,16 +197,19 @@ export function initFeedbackSystem() {
     }
   }
 
-  const localePrefix = isEs ? '/es' : '';
+  const localePrefix = getLocalePrefix(lang);
   const reportBugPath = `${localePrefix}/report-bug`;
   const contactPath = `${localePrefix}/contact`;
   const reportBugLinkText = t(
     'feedback_report_bug_link',
-    isEs ? 'Reportar un error' : 'Report a Bug'
+    _fbPick(lang, 'Report a Bug', 'Reportar un error', 'Relatar um erro')
   );
-  const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
-  const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
-  const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
+  const contactLinkText = t(
+    'feedback_contact_link',
+    _fbPick(lang, 'Contact Us', 'Contacto', 'Contato')
+  );
+  const submitLabel = t('feedback_submit_btn', 'SUBMIT REPORT');
+  const submittingLabel = t('feedback_submitting_btn', 'SUBMITTING...');
 
   // Create modal
   const modal = $el('div');
@@ -226,7 +240,7 @@ export function initFeedbackSystem() {
     `<textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', '')}" required></textarea></div>` +
     `<div><label for="fa-feedback-email" class="${lblCls}">${t('feedback_email_label', 'Email')}</label>` +
     `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
-    `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
+    `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${_fbPick(lang, 'RETRY', 'REINTENTAR', 'TENTAR NOVAMENTE')}</button></div>` +
     `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
     `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
   document.body.appendChild(modal);
@@ -284,7 +298,7 @@ export function initFeedbackSystem() {
     form,
     messageEl,
     statusId: 'fa-feedback-error',
-    emptyMsg: getEmptySupportMessage(isEs),
+    emptyMsg: getEmptySupportMessage(lang),
     showError: (msg) => showFeedbackError(msg, false, true),
     hideError: () => showFeedbackError('', false),
   });
@@ -303,20 +317,17 @@ export function initFeedbackSystem() {
     const isGamePage = Boolean(gameId && gameId !== 'lobby');
     if (titleEl) {
       titleEl.textContent = isGamePage
-        ? t(
-            'feedback_modal_title_puzzle',
-            isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE'
-          )
-        : t('feedback_modal_title_general', isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK');
+        ? t('feedback_modal_title_puzzle', 'REPORT PUZZLE ISSUE')
+        : t('feedback_modal_title_general', 'SEND FEEDBACK');
     }
 
     if (contextPillEl) {
       contextPillEl.textContent = isGamePage
         ? [
             getGameDisplayName(gameId),
-            puzzleNum && `Puzzle #${puzzleNum}`,
-            isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
-            guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+            puzzleNum && t('puzzle_pill', `Puzzle #${puzzleNum}`, { num: puzzleNum }),
+            isBackInTime && t('feedback_archive_badge', 'Archive'),
+            guess && `${t('feedback_guess_label', 'Guess')}: ${guess}`,
           ]
             .filter(Boolean)
             .join(' · ')
@@ -434,12 +445,20 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result?.skipped) {
-        showFeedbackError(getFeedbackPreviewNotice(isEs), true);
+        showFeedbackError(getFeedbackPreviewNotice(), true);
         return;
       }
 
       showFeedbackError('', false);
-      toast(isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.', 'success');
+      toast(
+        _fbPick(
+          lang,
+          'Report submitted! Thank you.',
+          '¡Reporte enviado! Muchas gracias.',
+          'Relato enviado! Muito obrigado.'
+        ),
+        'success'
+      );
       trackEvent('feedback_submit', { extraDetails: category });
       if (messageEl) messageEl.value = '';
       if (emailEl) emailEl.value = '';
@@ -447,15 +466,21 @@ export function initFeedbackSystem() {
     } catch (err) {
       console.error('Feedback:', err);
       showFeedbackError(
-        isEs
-          ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
-          : 'Could not send feedback. Your message was preserved — please try again.',
+        _fbPick(
+          lang,
+          'Could not send feedback. Your message was preserved — please try again.',
+          'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.',
+          'Não foi possível enviar seu relato. Sua mensagem foi mantida — tente novamente.'
+        ),
         false
       );
       toast(
-        isEs
-          ? 'Error al enviar comentarios. Por favor intenta de nuevo.'
-          : 'Error submitting feedback. Please try again.',
+        _fbPick(
+          lang,
+          'Error submitting feedback. Please try again.',
+          'Error al enviar comentarios. Por favor intenta de nuevo.',
+          'Erro ao enviar relato. Por favor, tente novamente.'
+        ),
         'error'
       );
     } finally {
@@ -515,7 +540,7 @@ export function initContactForm() {
   const form = bindSupportFormOnce('contact-form');
   if (!form) return;
 
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const [categoryEl, emailEl, messageEl, statusEl, submitBtn] = [
     'category',
     'email',
@@ -551,23 +576,29 @@ export function initContactForm() {
     form,
     messageEl,
     statusId: 'contact-status',
-    emptyMsg: getEmptySupportMessage(isEs),
+    emptyMsg: getEmptySupportMessage(lang),
     showError: (msg) => showStatus(msg, true),
     hideError: hideStatus,
   });
 
   const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
   const defaultSubmitLabel =
-    submitLabelEl?.textContent || (isEs ? 'Enviar Mensaje' : 'Send Message');
-  const submittingLabel = _tKey('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
-  const previewNotice = getFeedbackPreviewNotice(isEs);
+    submitLabelEl?.textContent || _fbPick(lang, 'Send Message', 'Enviar Mensaje', 'Enviar Mensagem');
+  const submittingLabel = _tKey('feedback_submitting_btn', 'SUBMITTING...');
+  const previewNotice = getFeedbackPreviewNotice();
 
-  const successMsg = isEs
-    ? '¡Mensaje recibido! Gracias por contactar con Playmaker.'
-    : 'Message received! Thank you for contacting Playmaker.';
-  const errorMsg = isEs
-    ? 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.'
-    : 'Could not send your message right now. Please try again shortly.';
+  const successMsg = _fbPick(
+    lang,
+    'Message received! Thank you for contacting Playmaker.',
+    '¡Mensaje recibido! Gracias por contactar con Playmaker.',
+    'Mensagem recebida! Obrigado por entrar em contato com o Playmaker.'
+  );
+  const errorMsg = _fbPick(
+    lang,
+    'Could not send your message right now. Please try again shortly.',
+    'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.',
+    'Não foi possível enviar sua mensagem agora. Tente novamente em instantes.'
+  );
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -608,7 +639,7 @@ export function initReportBugForm() {
   const form = bindSupportFormOnce('report-bug-form');
   if (!form) return;
 
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const t = _tKey;
   const params = getLocationSearchParams();
   const [gameEl, puzzleEl, categoryEl, guessEl, messageEl, emailEl, pillEl, statusEl, submitBtn] = [
@@ -635,17 +666,23 @@ export function initReportBugForm() {
   if (qGuess && guessEl) guessEl.value = qGuess;
   selectIfValid(categoryEl, gp('category'));
 
-  const archiveBadge = t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive');
-  const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
-  const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
-  const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
-  const previewNotice = getFeedbackPreviewNotice(isEs);
-  const successMsg = isEs
-    ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
-    : 'Report submitted! Thank you for helping keep Playmaker accurate.';
-  const errorMsg = isEs
-    ? 'No se pudo enviar el reporte. Conservamos tu mensaje — intenta de nuevo.'
-    : 'Could not send your report right now. Your message was preserved — please try again.';
+  const archiveBadge = t('feedback_archive_badge', 'Archive');
+  const guessLabel = t('feedback_guess_label', 'Guess');
+  const submitLabel = t('feedback_submit_btn', 'SUBMIT REPORT');
+  const submittingLabel = t('feedback_submitting_btn', 'SUBMITTING...');
+  const previewNotice = getFeedbackPreviewNotice();
+  const successMsg = _fbPick(
+    lang,
+    'Report submitted! Thank you for helping keep Playmaker accurate.',
+    '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.',
+    'Relato enviado! Muito obrigado por ajudar a manter o Playmaker preciso.'
+  );
+  const errorMsg = _fbPick(
+    lang,
+    'Could not send your report right now. Your message was preserved — please try again.',
+    'No se pudo enviar el reporte. Conservamos tu mensaje — intenta de nuevo.',
+    'Não foi possível enviar seu relato agora. Sua mensagem foi mantida — tente novamente.'
+  );
 
   const refreshContextPill = () => {
     if (!pillEl || !gameEl) return;
@@ -687,7 +724,7 @@ export function initReportBugForm() {
     form,
     messageEl,
     statusId: 'rb-status',
-    emptyMsg: getEmptySupportMessage(isEs),
+    emptyMsg: getEmptySupportMessage(lang),
     showError: (msg) => showStatus(msg, false),
     hideError: hideStatus,
   });

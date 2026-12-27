@@ -6,7 +6,7 @@ import '../css/settings.css';
 import {
   $id,
   $el,
-  isSpanishLocale,
+  getLocale,
   _tKey,
   escapeStatsHtml,
   faIconSvg,
@@ -96,15 +96,14 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const modal = _ensureSettingsModal();
   const prefs = getDisplayPrefs();
   const reminderPrefs = getReminderPrefs();
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
+  const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
   const esc = escapeStatsHtml;
-  const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
-  const resetInfo = formatLocalUtcResetTime({ isEs });
+  const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, lang });
+  const resetInfo = formatLocalUtcResetTime({ lang });
   const reminderDesc = _sKey(
     'rem_desc_local',
-    isEs
-      ? `Elige cuándo recibir aviso antes del reinicio ${resetInfo.label}`
-      : `Choose when to get reminded before the ${resetInfo.label} reset`,
+    `Choose when to get reminded before the ${resetInfo.label} reset`,
     { resetTime: resetInfo.label }
   );
 
@@ -114,48 +113,45 @@ export function openSettingsModal(triggerEl, opts = {}) {
     `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
     `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
 
-  const backupTitle = _sKey(
-    'backup_section_title',
-    isEs ? 'COPIA DE SEGURIDAD Y RESTAURACIÓN' : 'BACKUP & RESTORE'
-  );
+  const backupTitle = _sKey('backup_section_title', 'BACKUP & RESTORE');
   const backupDesc = _sKey(
     'backup_desc',
-    isEs
-      ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
-      : 'Save or move your game history and streaks across devices with no account.'
+    'Save or move your game history and streaks across devices with no account.'
   );
-  const copyCodeLbl = _sKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
-  const exportJsonLbl = _sKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
-  const importFileLbl = _sKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
-  const importFileAriaLbl = _sKey(
-    'backup_import_file_aria',
-    isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
-  );
+  const copyCodeLbl = _sKey('backup_copy_code', 'Copy Backup Code');
+  const exportJsonLbl = _sKey('backup_export_json', 'Export JSON');
+  const importFileLbl = _sKey('backup_import_file', 'Import JSON');
+  const importFileAriaLbl = _sKey('backup_import_file_aria', 'Import JSON backup file');
   const pastePlaceholder = _sKey(
     'backup_paste_placeholder',
-    isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
+    'Paste PM1... backup code or JSON here'
   );
-  const mergeModeLbl = _sKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
-  const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
-  const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
+  const mergeModeLbl = _sKey('backup_mode_merge', 'Merge by date');
+  const replaceModeLbl = _sKey('backup_mode_replace', 'Replace all');
+  const restoreBtnLbl = _sKey('backup_restore_btn', 'Restore Data');
 
   const isInstalled = getDisplayMode() === 'standalone' || Boolean(runtimeState._pi);
-  const installAppLabel = isEs ? 'Instalar App' : 'Install App';
+  const installAppLabel = pick('Install App', 'Instalar App', 'Instalar App');
   const installAppDesc = isInstalled
-    ? isEs
-      ? 'Instalada en tu pantalla de inicio.'
-      : 'Installed on your home screen.'
-    : isEs
-      ? 'Añade Playmaker a tu pantalla de inicio.'
-      : 'Add Playmaker to your home screen for offline play.';
-  const installAppBtnLabel = _sKey('pwa_install_btn', isEs ? 'Instalar' : 'Install');
-  const installedBadgeLabel = isEs ? 'Instalada' : 'Installed';
+    ? pick(
+        'Installed on your home screen.',
+        'Instalada en tu pantalla de inicio.',
+        'Instalado na sua tela inicial.'
+      )
+    : pick(
+        'Add Playmaker to your home screen for offline play.',
+        'Añade Playmaker a tu pantalla de inicio.',
+        'Adicione o Playmaker à sua tela inicial para jogar offline.'
+      );
+  const installAppBtnLabel = _sKey('pwa_install_btn', 'Install');
+  const installedBadgeLabel = pick('Installed', 'Instalada', 'Instalado');
   const renderInstallControl = (installed) =>
     installed
       ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
       : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
 
-  const formatActiveReminderBadge = (time) => (isEs ? `Activo · ${time}` : `Active · ${time}`);
+  const formatActiveReminderBadge = (time) =>
+    pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
   const hasActiveReminder = Boolean(reminderPrefs.addedAt);
   const activeReminderBadgeText = hasActiveReminder
     ? formatActiveReminderBadge(reminderPrefs.time)
@@ -163,41 +159,34 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
-    `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
-    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
+    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', 'Settings'))}</h2>` +
+    `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
+    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
     faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
     `</button></div><div class="fa-settings-list">` +
     renderRow(
       'dark',
       'fa-toggle-dark-theme',
       prefs.theme === 'dark',
-      _sKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
-      _sKey(
-        'settings_dark_theme_desc',
-        isEs
-          ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
-          : 'Use a dark stadium surface. Turn off for Light Mode.'
-      )
+      _sKey('settings_dark_theme_label', 'Dark Theme'),
+      _sKey('settings_dark_theme_desc', 'Use a dark stadium surface. Turn off for Light Mode.')
     ) +
     renderRow(
       'hc',
       'fa-toggle-high-contrast',
       prefs.contrast === 'high',
-      _sKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+      _sKey('settings_high_contrast_label', 'High Contrast Mode'),
       _sKey(
         'settings_high_contrast_desc',
-        isEs
-          ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
-          : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
+        'For improved color vision. Uses orange and sky blue for states and shared grids.'
       )
     ) +
     renderRow(
       'sfx',
       'fa-toggle-sound-effects',
       prefs.sound !== 'off',
-      _sKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
-      _sKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
+      _sKey('sfx_label', 'Sound Effects'),
+      _sKey('sfx_desc', 'Audio cues & haptics.')
     ) +
     `<div id="fa-settings-install-row" class="fa-settings-row fa-settings-install-row" data-install-state="${isInstalled ? 'installed' : 'installable'}"><div class="fa-settings-copy">` +
     `<span id="fa-setting-install-label" class="fa-settings-row-label">${esc(installAppLabel)}</span>` +
@@ -205,17 +194,17 @@ export function openSettingsModal(triggerEl, opts = {}) {
     `</div><div id="fa-settings-install-control" class="fa-settings-install-control">${renderInstallControl(isInstalled)}</div></div>` +
     `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
     `<div class="fa-settings-section-head">` +
-    `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+    `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', 'DAILY REMINDERS'))}</h3>` +
     `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
     `</div>` +
     `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
-    `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
+    `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', 'Daily Reminder Time'))}</label>` +
     `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
     `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
     `<div class="fa-reminder-actions">` +
-    `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_sKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
+    `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_sKey('rem_ics', 'Download .ics'))}</span></button>` +
     `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
-    `</div><p class="fa-reminder-caption">${esc(_sKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
+    `</div><p class="fa-reminder-caption">${esc(_sKey('rem_cap', 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
     `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
     `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
     `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +
@@ -248,15 +237,20 @@ export function openSettingsModal(triggerEl, opts = {}) {
     runtimeState._pi = true;
     installRowEl?.setAttribute?.('data-install-state', 'installed');
     if (installDescEl) {
-      installDescEl.textContent = isEs
-        ? 'Instalada en tu pantalla de inicio.'
-        : 'Installed on your home screen.';
+      installDescEl.textContent = pick(
+        'Installed on your home screen.',
+        'Instalada en tu pantalla de inicio.',
+        'Instalado na sua tela inicial.'
+      );
     }
     if (installCtrlEl) {
       installCtrlEl.innerHTML = renderInstallControl(true);
     }
     if (announce) {
-      FootyAnnouncer.announce(isEs ? 'Playmaker instalada.' : 'Playmaker installed.', 'polite');
+      FootyAnnouncer.announce(
+        pick('Playmaker installed.', 'Playmaker instalada.', 'Playmaker instalado.'),
+        'polite'
+      );
     }
   };
 
@@ -334,11 +328,15 @@ export function openSettingsModal(triggerEl, opts = {}) {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
     setReminderPrefs({ time: nextTime });
-    if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, isEs }));
+    if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, lang }));
     refreshReminderStatus();
     if (announce) {
       FootyAnnouncer.announce(
-        isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
+        pick(
+          `Reminder time set to ${nextTime}.`,
+          `Hora fijada a las ${nextTime}.`,
+          `Horário do lembrete definido para ${nextTime}.`
+        ),
         'polite'
       );
       if (nextTime !== lastCommittedTime) {
@@ -354,13 +352,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   icsBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
-    downloadDailyReminderIcs({ time: selectedTime, isEs, entry_source });
+    downloadDailyReminderIcs({ time: selectedTime, lang, entry_source });
     refreshReminderStatus();
   });
 
   gcalBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
-    openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+    openGoogleCalendarReminder({ time: selectedTime, lang, skipOpen: true, entry_source });
     refreshReminderStatus();
   });
 
@@ -393,13 +391,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     try {
       const code = encodeBackupCode(exportBackupPayload());
       const onCopied = () => {
-        showBackupStatus(
-          _tKey(
-            'backup_copied',
-            isEs ? '¡Código de copia de seguridad copiado!' : 'Backup code copied to clipboard!'
-          ),
-          'success'
-        );
+        showBackupStatus(_tKey('backup_copied', 'Backup code copied to clipboard!'), 'success');
         trackEvent('backup_export', { method: 'code', entry_source });
       };
       if (navigator?.clipboard?.writeText) {
@@ -419,7 +411,12 @@ export function openSettingsModal(triggerEl, opts = {}) {
       }
     } catch (err) {
       showBackupStatus(
-        err?.message || (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
+        err?.message ||
+          pick(
+            'Could not generate backup code.',
+            'Error al generar el código.',
+            'Não foi possível gerar o código de backup.'
+          ),
         'error'
       );
       trackEvent('backup_export_error', {
@@ -434,17 +431,18 @@ export function openSettingsModal(triggerEl, opts = {}) {
     try {
       const { filename } = downloadBackupJson(exportBackupPayload());
       showBackupStatus(
-        _tKey(
-          'backup_exported_json',
-          isEs ? `Copia descargada (${filename}).` : `Backup downloaded (${filename}).`,
-          { filename }
-        ),
+        _tKey('backup_exported_json', `Backup downloaded (${filename}).`, { filename }),
         'success'
       );
       trackEvent('backup_export', { method: 'json', entry_source });
     } catch (err) {
       showBackupStatus(
-        err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
+        err?.message ||
+          pick(
+            'Could not export JSON backup.',
+            'Error al exportar JSON.',
+            'Não foi possível exportar o backup JSON.'
+          ),
         'error'
       );
       trackEvent('backup_export_error', {
@@ -459,12 +457,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
     if (!String(rawText || '').trim()) {
       showBackupStatus(
-        _tKey(
-          'backup_error_empty',
-          isEs
-            ? 'Pega un código de copia o selecciona un archivo JSON.'
-            : 'Paste a backup code or import a JSON file first.'
-        ),
+        _tKey('backup_error_empty', 'Paste a backup code or import a JSON file first.'),
         'error'
       );
       trackEvent('backup_restore_error', {
@@ -480,9 +473,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       showBackupStatus(
         _tKey(
           'backup_confirm_replace',
-          isEs
-            ? 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.'
-            : 'Click "Restore Data" again to confirm replacing all local data.'
+          'Click "Restore Data" again to confirm replacing all local data.'
         ),
         'warn'
       );
@@ -492,7 +483,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
     const res = restoreBackup(rawText, { mode });
     if (!res.ok) {
       showBackupStatus(
-        res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
+        res.error ||
+          pick('Invalid backup payload.', 'Copia de seguridad no válida.', 'Backup inválido.'),
         'error'
       );
       trackEvent('backup_restore_error', {
@@ -507,16 +499,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
     applyDisplayPrefs(getDisplayPrefs());
     if (typeof window !== 'undefined' && window.FootyLobby) {
       window.FootyLobby.calculateGlobalStats?.();
-      window.FootyLobby.renderDailyProgressStrip?.({ lang: isEs ? 'es' : 'en' });
+      window.FootyLobby.renderDailyProgressStrip?.({ lang });
     }
     showBackupStatus(
-      _tKey(
-        'backup_success',
-        isEs
-          ? `¡Datos restaurados (${res.keyCount} registros)!`
-          : `Data restored (${res.keyCount} records)!`,
-        { count: res.keyCount }
-      ),
+      _tKey('backup_success', `Data restored (${res.keyCount} records)!`, { count: res.keyCount }),
       'success'
     );
     trackEvent('backup_restore', {
@@ -548,7 +534,11 @@ export function openSettingsModal(triggerEl, opts = {}) {
       reader.onerror = () => {
         const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
         showBackupStatus(
-          isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
+          pick(
+            'Could not read the selected JSON file.',
+            'No se pudo leer el archivo JSON.',
+            'Não foi possível ler o arquivo JSON selecionado.'
+          ),
           'error'
         );
         trackEvent('backup_restore_error', {
@@ -575,40 +565,24 @@ export function openSettingsModal(triggerEl, opts = {}) {
     'theme',
     'dark',
     'light',
-    () =>
-      _tKey(
-        'settings_dark_theme_on_announce',
-        isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
-      ),
-    () =>
-      _tKey(
-        'settings_dark_theme_off_announce',
-        isEs ? 'Modo claro activado.' : 'Light mode enabled.'
-      )
+    () => _tKey('settings_dark_theme_on_announce', 'Dark theme enabled.'),
+    () => _tKey('settings_dark_theme_off_announce', 'Light mode enabled.')
   );
   bindToggle(
     '#fa-toggle-high-contrast',
     'contrast',
     'high',
     'default',
-    () =>
-      _tKey(
-        'settings_high_contrast_on_announce',
-        isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
-      ),
-    () =>
-      _tKey(
-        'settings_high_contrast_off_announce',
-        isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
-      )
+    () => _tKey('settings_high_contrast_on_announce', 'High contrast mode enabled.'),
+    () => _tKey('settings_high_contrast_off_announce', 'High contrast mode disabled.')
   );
   bindToggle(
     '#fa-toggle-sound-effects',
     'sound',
     'on',
     'off',
-    () => _tKey('sfx_on', isEs ? 'Sonido activado.' : 'Sound on.'),
-    () => _tKey('sfx_off', isEs ? 'Sonido desactivado.' : 'Sound off.')
+    () => _tKey('sfx_on', 'Sound on.'),
+    () => _tKey('sfx_off', 'Sound off.')
   );
 
   modal.classList.remove('hidden');
@@ -630,17 +604,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
 }
 
 function _createSettingsButton() {
-  const isEs = isSpanishLocale();
   const btn = $el('button');
   btn.id = 'fa-settings-btn';
   btn.type = 'button';
   btn.className =
     'fa-header-settings-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-  btn.setAttribute(
-    'aria-label',
-    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
-  );
-  btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
+  btn.setAttribute('aria-label', _tKey('settings_btn_aria', 'Display settings'));
+  btn.setAttribute('title', _tKey('settings_title', 'Settings'));
   btn.innerHTML = faIconSvg(
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     20

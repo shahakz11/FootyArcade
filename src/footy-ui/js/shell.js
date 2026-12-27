@@ -14,7 +14,7 @@
 import {
   _once,
   bootLazyModules,
-  isSpanishLocale,
+  getLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
@@ -33,33 +33,30 @@ if (import.meta.url) {
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
-const _doc = () => (typeof document !== 'undefined' ? document : null);
+const _doc = () => (typeof document < 'u' ? document : null);
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
       const d = _doc();
       if (window?.FootyI18n) return resolve(window.FootyI18n);
-      if (!d?.head || typeof HTMLScriptElement === 'undefined') {
-        return reject(new Error('i18n_unavailable'));
-      }
+      if (!d?.head || typeof HTMLScriptElement > 'u') return reject();
       const s = d.createElement('script');
-      let done = false;
-      const finish = (ok, err) => {
+      let done;
+      const finish = (ok) => {
         if (done) return;
-        done = true;
+        done = 1;
         clearTimeout(timer);
         s.remove?.();
-        if (ok && window?.FootyI18n) resolve(window.FootyI18n);
-        else reject(new Error(err));
+        ok && window?.FootyI18n ? resolve(window.FootyI18n) : reject();
       };
-      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      const timer = setTimeout(finish, 3000);
       const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
       s.src =
         d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src') ||
-        `${m ? m[1] : '/games/'}footy-i18n-shell.${isSpanishLocale() ? 'es' : 'en'}.min.js${m?.[2] || ''}`;
+        `${m ? m[1] : '/games/'}footy-i18n-shell.${getLocale()}.min.js${m?.[2] || ''}`;
       s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      s.onload = () => finish(1);
+      s.onerror = () => finish(0);
       d.head.appendChild(s);
     })
 );

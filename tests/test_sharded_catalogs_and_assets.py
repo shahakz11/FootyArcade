@@ -959,7 +959,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Game-only selector {game_only_deferred_token} must not appear in games/footy-ui-deferred.min.css",
             )
         # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
-        for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
+        for shell_i18n_name in (
+            "footy-i18n-shell.en.min.js",
+            "footy-i18n-shell.es.min.js",
+            "footy-i18n-shell.pt.min.js",
+        ):
             shell_i18n_path = os.path.join(ROOT_DIR, "games", shell_i18n_name)
             self.assertTrue(os.path.isfile(shell_i18n_path), f"Missing games/{shell_i18n_name}")
             with open(shell_i18n_path, "rb") as sf:

@@ -2,7 +2,6 @@
 import {
   $id,
   $el,
-  isSpanishLocale,
   prefersReducedMotion,
   _tKey,
   faIconSvg,
@@ -457,11 +456,7 @@ export function FootyDropdown(cfg) {
     activeIndex = -1;
     currentItems = [];
     removeAttr(input, 'aria-activedescendant');
-    const row = mkEl(
-      'div',
-      'fa-dropdown-loading',
-      _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...')
-    );
+    const row = mkEl('div', 'fa-dropdown-loading', _tKey('searching', 'Searching...'));
     setAttr(row, 'role', 'status');
     setAttr(row, 'aria-live', 'polite');
     showFeedbackOnly(row);
@@ -1123,10 +1118,7 @@ export function FootyDropdown(cfg) {
     const target = frag || listboxEl;
     const activeQuery = typeof query === 'string' ? query : trimInput();
 
-    const alreadyUsedLabel = _tKey(
-      'badge_already_used',
-      isSpanishLocale() ? 'Ya usado' : 'Already Used'
-    );
+    const alreadyUsedLabel = _tKey('badge_already_used', 'Already Used');
 
     items.forEach((item, idx) => {
       const used = isItemUsed(item);

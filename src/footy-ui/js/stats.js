@@ -5,7 +5,8 @@ import '../css/stats-modal.css';
 import {
   $id,
   $el,
-  isSpanishLocale,
+  getLocale,
+  getLocalePrefix,
   uiT,
   escapeStatsHtml,
   faIconSvg,
@@ -91,8 +92,7 @@ function buildGameStatsData(gameId, stats, todayStatus) {
   const bestStreak = Number(stats.bestStreak) || 0;
 
   const isClueGame = CLUE_STATS_GAMES.has(gameId);
-  const isEs = isSpanishLocale();
-  const missedLabel = statsT('stats_missed', isEs ? 'Fallado' : 'Missed');
+  const missedLabel = statsT('stats_missed', 'Missed');
 
   const bucketDefs = (
     isClueGame ? ['1', '2', '3', '4', '5'] : ['100%', '75-99%', '50-74%', '1-49%']
@@ -193,8 +193,7 @@ export function computeGameStatsData(gameId, storageOpts) {
 }
 
 export function computeLobbyStatsData(referenceDate) {
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
+  const lang = getLocale();
   let totalPlayed = 0;
   let totalWon = 0;
   let bestGameStreak = 0;
@@ -339,9 +338,17 @@ function renderDistributionBarsHtml(data, emptyStateText, idPrefix = 'stats') {
     .join('')}</div>`;
 }
 
-function renderSpeedRowHtml(data, isEs, idPrefix = 'stats') {
-  const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
-  const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+const _stPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+
+function renderSpeedRowHtml(data, lang, idPrefix = 'stats') {
+  const bestTimeLabel = statsT(
+    'stats_best_time',
+    _stPick(lang, 'Best Time', 'Mejor Tiempo', 'Melhor Tempo')
+  );
+  const avgTimeLabel = statsT(
+    'stats_avg_time',
+    _stPick(lang, 'Avg Time', 'Tiempo Medio', 'Tempo Médio')
+  );
   const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
   const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
   const stopwatchIcon = statsSvg(
@@ -358,47 +365,60 @@ function renderSpeedRowHtml(data, isEs, idPrefix = 'stats') {
   );
 }
 
-function getLobbyStatusMeta(status, isEs) {
+function getLobbyStatusMeta(status, lang) {
   if (status === 'won') {
     return {
-      label: isEs ? 'Ganado' : 'Won',
+      label: _stPick(lang, 'Won', 'Ganado', 'Vencido'),
       cls: 'fa-status-badge-won',
     };
   }
   if (status === 'partial') {
     return {
-      label: isEs ? 'Parcial' : 'Partial',
+      label: _stPick(lang, 'Partial', 'Parcial', 'Parcial'),
       cls: 'fa-status-badge-partial',
     };
   }
   if (status === 'loss') {
     return {
-      label: statsT('stats_missed', isEs ? 'Fallado' : 'Missed'),
+      label: statsT('stats_missed', 'Missed'),
       cls: 'fa-status-badge-loss',
     };
   }
   if (status === 'in_progress') {
     return {
-      label: statsT('pf_in_progress', isEs ? 'En curso' : 'In Progress'),
+      label: statsT('pf_in_progress', 'In Progress'),
       cls: 'fa-status-badge-in-progress',
     };
   }
   return {
-    label: isEs ? 'Sin jugar' : 'Unplayed',
+    label: _stPick(lang, 'Unplayed', 'Sin jugar', 'Não jogado'),
     cls: 'fa-lobby-status-unplayed',
   };
 }
 
-function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
-  const backLabel = statsT('all_games', isEs ? 'Todos los Juegos' : 'All Games');
-  const playNowLabel = isEs ? 'Jugar' : 'Play';
+function renderLobbyDetailHtml(lobbyData, selectedGameId, lang) {
+  const backLabel = statsT('all_games', 'All Games');
+  const playNowLabel = _stPick(lang, 'Play', 'Jugar', 'Jogar');
 
   if (!selectedGameId && lobbyData.totalPlayed === 0) {
-    const emptyTitle = isEs ? 'Aún no has completado puzzles' : 'No puzzles completed yet';
-    const emptyDesc = isEs
-      ? 'Juega cualquier reto diario para seguir tus victorias, rachas y puntuaciones.'
-      : 'Play any daily challenge to track your win rates, streaks, and score distributions.';
-    const startFirstLabel = isEs ? 'Jugar Primer Reto' : 'Start First Challenge';
+    const emptyTitle = _stPick(
+      lang,
+      'No puzzles completed yet',
+      'Aún no has completado puzzles',
+      'Nenhum desafio concluído ainda'
+    );
+    const emptyDesc = _stPick(
+      lang,
+      'Play any daily challenge to track your win rates, streaks, and score distributions.',
+      'Juega cualquier reto diario para seguir tus victorias, rachas y puntuaciones.',
+      'Jogue qualquer desafio diário para acompanhar vitórias, sequências e pontuações.'
+    );
+    const startFirstLabel = _stPick(
+      lang,
+      'Start First Challenge',
+      'Jugar Primer Reto',
+      'Jogar Primeiro Desafio'
+    );
     const firstGame = lobbyData.games[0];
     return (
       `<div class="fa-lobby-stats-empty-panel" id="stats-lobby-empty-state">` +
@@ -419,27 +439,19 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
   if (!game) return '';
 
   const d = game.data;
-  const statusMeta = getLobbyStatusMeta(game.status, isEs);
-  const todayPrefix = isEs ? 'Hoy' : 'Today';
-  const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
-  const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-  const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-  const bestShortLabel = isEs ? 'Mejor' : 'Best';
+  const statusMeta = getLobbyStatusMeta(game.status, lang);
+  const todayPrefix = _stPick(lang, 'Today', 'Hoy', 'Hoje');
+  const playedLabel = statsT('played', 'Played');
+  const winPctLabel = statsT('win_pct', 'Win %');
+  const streakLabel = statsT('streak', 'Streak');
+  const bestShortLabel = _stPick(lang, 'Best', 'Mejor', 'Melhor');
   const distTitle = statsT(
     d.isClueGame ? 'stats_clue_distribution' : 'stats_score_distribution',
-    d.isClueGame
-      ? isEs
-        ? 'Distribución de Pistas'
-        : 'Clue Distribution'
-      : isEs
-        ? 'Distribución de Puntuación'
-        : 'Score Distribution'
+    d.isClueGame ? 'Clue Distribution' : 'Score Distribution'
   );
   const emptyStateText = statsT(
     'stats_empty_state',
-    isEs
-      ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
-      : "Complete today's puzzle to see your score distribution."
+    "Complete today's puzzle to see your score distribution."
   );
 
   let todayDetailText = `${todayPrefix}: ${statusMeta.label}`;
@@ -474,7 +486,7 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
     `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-streak">${d.streak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(streakLabel)}</span></div>` +
     `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-accent">${d.bestStreak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(bestShortLabel)}</span></div>` +
     `</div>` +
-    renderSpeedRowHtml(d, isEs, 'stats-lobby') +
+    renderSpeedRowHtml(d, lang, 'stats-lobby') +
     `<div class="fa-lobby-detail-dist">` +
     `<h4 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h4>` +
     renderDistributionBarsHtml(d, emptyStateText, 'stats-lobby') +
@@ -482,10 +494,10 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
   );
 }
 
-function renderTrophyShelfHtml(shelf, isEs) {
-  const unlockedLabel = statsT('m_un', isEs ? 'DESBLOQUEADO' : 'UNLOCKED');
-  const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
-  const shareAriaPrefix = statsT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+function renderTrophyShelfHtml(shelf) {
+  const unlockedLabel = statsT('m_un', 'UNLOCKED');
+  const shareLabel = statsT('share', 'Share');
+  const shareAriaPrefix = statsT('m_sb', 'Share Badge');
 
   const cardsHtml = shelf.shelfCards
     .map((badge) => {
@@ -530,16 +542,14 @@ function renderTrophyShelfHtml(shelf, isEs) {
 }
 
 function openLobbyStatsModal(triggerEl, opts = {}) {
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const lobbyData = computeLobbyStatsData();
-  const trophyData = getTrophyShelfData({ lang: isEs ? 'es' : 'en' });
+  const trophyData = getTrophyShelfData({ lang });
   const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
   if (chipVal) {
-    chipVal.textContent = statsT(
-      'm_ch',
-      isEs ? `${trophyData.unlockedCount} Logros` : `${trophyData.unlockedCount} Badges`,
-      { count: trophyData.unlockedCount }
-    );
+    chipVal.textContent = statsT('m_ch', `${trophyData.unlockedCount} Badges`, {
+      count: trophyData.unlockedCount,
+    });
   }
   const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
   const defaultSelectedId =
@@ -553,37 +563,25 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     activeView: initialView,
     selectedGameId: defaultSelectedId,
     isDrillDown: false,
-    isEs,
+    lang,
   };
 
-  const title = isEs ? 'Estadísticas Arcade' : 'Arcade Statistics';
-  const subtitle = isEs ? 'Los 12 Modos Diarios' : 'All 12 Daily Modes';
-  const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
-  const closeText = statsT('pwa_close_label', isEs ? 'Cerrar' : 'Close');
-  const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
-  const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-  const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-  const arcadeStreakLabel = statsT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
-  const bestArcadeStreakLabel = statsT(
-    'best_played_streak',
-    isEs ? 'Mejor Racha Jugada' : 'Best Played Streak'
-  );
-  const bestGameStreakLabel = statsT(
-    'best_win_streak',
-    isEs ? 'Mejor Racha Ganada' : 'Best Win Streak'
-  );
-  const backupBtnLabel = statsT(
-    'stats_backup_btn',
-    isEs ? 'Copia / Restaurar' : 'Backup / Restore'
-  );
-  const detailFallbackLabel = statsT(
-    'stats_title',
-    isEs ? 'Estadísticas del juego' : 'Game statistics'
-  );
-  const playedShort = isEs ? 'jug.' : 'played';
-  const bestShort = isEs ? 'Mejor' : 'Best';
-  const playNowLabel = isEs ? 'Jugar' : 'Play';
-  const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
+  const title = _stPick(lang, 'Arcade Statistics', 'Estadísticas Arcade', 'Estatísticas Arcade');
+  const subtitle = _stPick(lang, 'All 12 Daily Modes', 'Los 12 Modos Diarios', 'Todos os 12 Modos Diários');
+  const closeAria = statsT('stats_close_aria', 'Close statistics');
+  const closeText = statsT('pwa_close_label', 'Close');
+  const playedLabel = statsT('played', 'Played');
+  const winPctLabel = statsT('win_pct', 'Win %');
+  const streakLabel = statsT('streak', 'Streak');
+  const arcadeStreakLabel = statsT('played_streak', 'Played Streak');
+  const bestArcadeStreakLabel = statsT('best_played_streak', 'Best Played Streak');
+  const bestGameStreakLabel = statsT('best_win_streak', 'Best Win Streak');
+  const backupBtnLabel = statsT('stats_backup_btn', 'Backup / Restore');
+  const detailFallbackLabel = statsT('stats_title', 'Game statistics');
+  const playedShort = _stPick(lang, 'played', 'jug.', 'jog.');
+  const bestShort = _stPick(lang, 'Best', 'Mejor', 'Melhor');
+  const playNowLabel = _stPick(lang, 'Play', 'Jugar', 'Jogar');
+  const nextPuzzleLabel = statsT('next_puzzle_in', 'Next puzzle in');
 
   const comebackStatus = lobbyData.comebackStatus || 'none';
   const isRepairComeback = comebackStatus === 'repair_available';
@@ -598,11 +596,11 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     displayedArcadeStreak > 0;
 
   const comebackTagText = isRepairComeback
-    ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
+    ? statsT('streak_tag_repairable', 'Repairable')
     : comebackStatus === 'freeze_ready'
-      ? statsT('streak_tag_freeze_ready', isEs ? 'Escudo Listo' : 'Freeze Ready')
+      ? statsT('streak_tag_freeze_ready', 'Freeze Ready')
       : comebackStatus === 'frozen_grace'
-        ? statsT('streak_tag_frozen_grace', isEs ? 'Protegida' : 'Protected')
+        ? statsT('streak_tag_frozen_grace', 'Protected')
         : '';
   const comebackTagHtml =
     isComebackActive && comebackTagText
@@ -612,7 +610,12 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const freezeBadgeHtml =
     lobbyData.streakFreezes > 0
       ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
-          isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
+          _stPick(
+            lang,
+            'Streak Freezes available',
+            'Escudos de Racha disponibles',
+            'Escudos de Sequência disponíveis'
+          )
         )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
       : '';
   const streakMetricExtras = comebackTagHtml + freezeBadgeHtml;
@@ -639,7 +642,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
   const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
   const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
-  const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
+  const resetInfo = showBanner ? formatLocalUtcResetTime({ lang }) : null;
   let riskBannerHtml = '';
   if (showBanner) {
     const todayKey = todayStr();
@@ -659,10 +662,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         date_key: todayKey,
       });
     }
-    const dismissAria = statsT(
-      'streak_risk_dismiss_aria',
-      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
-    );
+    const dismissAria = statsT('streak_risk_dismiss_aria', 'Dismiss streak alert');
     if (isComebackActive) {
       const count = displayedArcadeStreak;
       const variantCls = isRepairComeback
@@ -673,49 +673,35 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         ? statsT(
             'streak_comeback_repair_title',
             { count },
-            isEs
-              ? `¡Tu Racha Jugada de ${count} días se puede reparar!`
-              : `Your ${count}-day Played Streak can be repaired!`
+            `Your ${count}-day Played Streak can be repaired!`
           )
         : statsT(
             'streak_comeback_freeze_title',
             { count },
-            isEs
-              ? `¡Tu Racha Jugada de ${count} días está protegida!`
-              : `Your ${count}-day Played Streak is protected!`
+            `Your ${count}-day Played Streak is protected!`
           );
       const bannerDesc = isRepairComeback
         ? statsT(
             'streak_comeback_repair_desc',
             { resetTime: resetInfo.label },
-            isEs
-              ? `Completa 1 puzzle del archivo de ayer antes de ${resetInfo.label} para restaurar tu racha.`
-              : `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
+            `Complete 1 yesterday archive puzzle before ${resetInfo.label} to restore your streak.`
           )
         : comebackStatus === 'frozen_grace'
           ? statsT(
               'streak_comeback_frozen_desc',
               { resetTime: resetInfo.label },
-              isEs
-                ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetInfo.label} para extender tu racha.`
-                : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
+              `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetInfo.label} to extend your streak.`
             )
           : statsT(
               'streak_comeback_freeze_desc',
               { resetTime: resetInfo.label },
-              isEs
-                ? `Juega 1 partida hoy antes de ${resetInfo.label} para aplicar tu Escudo de Racha y mantenerla viva.`
-                : `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
+              `Play 1 game today before ${resetInfo.label} to apply your Streak Freeze and keep it alive.`
             );
       const ctaLabel = isRepairComeback
-        ? statsT(
-            'streak_comeback_repair_cta',
-            isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle"
-          )
-        : statsT('streak_comeback_play_cta', isEs ? 'Jugar hoy para salvar' : 'Play Today to Save');
+        ? statsT('streak_comeback_repair_cta', "Repair Yesterday's Puzzle")
+        : statsT('streak_comeback_play_cta', 'Play Today to Save');
       const ctaHref =
-        lobbyData.comebackCta?.href ||
-        (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+        lobbyData.comebackCta?.href || `${getLocalePrefix(lang)}/games/top_transfers.html`;
       const ctaCls = isRepairComeback
         ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
         : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
@@ -733,25 +719,19 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
       const riskTitle = statsT(
         'streak_risk_title',
         { count: lobbyData.arcadeStreak },
-        isEs
-          ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
-          : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
+        `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
       );
       const riskDesc = statsT(
         'streak_risk_desc',
         { resetTime: resetInfo.label },
-        isEs
-          ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
-          : `Complete 1 game today before ${resetInfo.label}.`
+        `Complete 1 game today before ${resetInfo.label}.`
       );
       const riskFreezeNote =
         lobbyData.streakFreezes > 0
           ? ` · ❄️ ${statsT(
               'streak_risk_freeze_note',
               { count: lobbyData.streakFreezes },
-              isEs
-                ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
-                : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+              `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
             )}`
           : '';
       const nextRiskGame =
@@ -759,17 +739,13 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         lobbyData.games.find((g) => g.status === 'in_progress') ||
         null;
       const playCtaLabel = nextRiskGame?.name
-        ? statsT(
-            'streak_risk_play_cta',
-            { game: nextRiskGame.name },
-            isEs ? `Jugar ${nextRiskGame.name}` : `Play ${nextRiskGame.name}`
-          )
-        : statsT('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game');
+        ? statsT('streak_risk_play_cta', { game: nextRiskGame.name }, `Play ${nextRiskGame.name}`)
+        : statsT('streak_risk_play_fallback', 'Play Next Game');
       const playCtaHtml =
         nextRiskGame && nextRiskGame.href
           ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
           : '';
-      const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
+      const remindCtaLabel = statsT('streak_risk_cta', 'Remind Me');
       const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
       const statsRemindBtnHtml = hasActiveReminder
         ? ''
@@ -792,7 +768,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     .map((game) => {
       const d = game.data;
       const isSelected = lobbyModalState.selectedGameId === game.id;
-      const statusMeta = getLobbyStatusMeta(game.status, isEs);
+      const statusMeta = getLobbyStatusMeta(game.status, lang);
       const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
       const rightActionHtml =
         game.status === 'unplayed'
@@ -819,22 +795,20 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const countdownInitial = formatTimeUntilNextUtcDay();
 
   const emptyCardCls = lobbyData.totalPlayed === 0 ? ' is-empty' : '';
-  const initialDetailHtml = renderLobbyDetailHtml(lobbyData, lobbyModalState.selectedGameId, isEs);
+  const initialDetailHtml = renderLobbyDetailHtml(lobbyData, lobbyModalState.selectedGameId, lang);
   const initialDetailNameAttr = initialDetailHtml.includes('id="stats-lobby-detail-title"')
     ? 'aria-labelledby="stats-lobby-detail-title"'
     : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
-  const overviewTabLabel = statsT('m_ov', isEs ? 'Resumen' : 'Overview');
-  const trophyTabLabel = statsT('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf');
-  const tabsAria = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+  const overviewTabLabel = statsT('m_ov', 'Overview');
+  const trophyTabLabel = statsT('m_tr', 'Trophy Shelf');
+  const tabsAria = statsT('stats_title', 'Statistics');
   const badgesCountLabel = statsT(
     'm_ct',
     { unlocked: trophyData.unlockedCount, total: trophyData.totalCount },
-    isEs
-      ? `${trophyData.unlockedCount} / ${trophyData.totalCount} Logros Desbloqueados`
-      : `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
+    `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
   );
   const isTrophyInitial = initialView === 'trophies';
-  const trophyShelfHtml = renderTrophyShelfHtml(trophyData, isEs);
+  const trophyShelfHtml = renderTrophyShelfHtml(trophyData);
 
   modal.innerHTML =
     `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
@@ -885,7 +859,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
 
     const detailEl = $id('stats-lobby-detail') || modal.querySelector?.('#stats-lobby-detail');
     if (detailEl) {
-      const detailHtml = renderLobbyDetailHtml(lobbyData, gameId, isEs);
+      const detailHtml = renderLobbyDetailHtml(lobbyData, gameId, lang);
       detailEl.innerHTML = detailHtml;
       if (detailHtml.includes('id="stats-lobby-detail-title"')) {
         detailEl.setAttribute?.('aria-labelledby', 'stats-lobby-detail-title');
@@ -905,10 +879,13 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
       const selectedGame = lobbyData.games.find((g) => g.id === gameId);
       if (selectedGame) {
         const d = selectedGame.data;
-        const statusMeta = getLobbyStatusMeta(selectedGame.status, isEs);
-        const announcement = isEs
-          ? `Estadísticas de ${selectedGame.name}: ${d.played} jugadas, ${d.winPct}% victoria, ${statusMeta.label}`
-          : `${selectedGame.name} statistics: ${d.played} played, ${d.winPct}% win rate, ${statusMeta.label}`;
+        const statusMeta = getLobbyStatusMeta(selectedGame.status, lang);
+        const announcement = _stPick(
+          lang,
+          `${selectedGame.name} statistics: ${d.played} played, ${d.winPct}% win rate, ${statusMeta.label}`,
+          `Estadísticas de ${selectedGame.name}: ${d.played} jugadas, ${d.winPct}% victoria, ${statusMeta.label}`,
+          `Estatísticas de ${selectedGame.name}: ${d.played} jogadas, ${d.winPct}% vitórias, ${statusMeta.label}`
+        );
         FootyAnnouncer.announce(announcement, 'polite');
       }
     }
@@ -1022,13 +999,11 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     if (!badgeId) return;
     const prevText = shareBtn.textContent;
     shareBtn.disabled = true;
-    shareBtn.textContent = statsT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-    Promise.resolve(
-      shareMilestoneCard(badgeId, { lang: isEs ? 'es' : 'en', shareSurface: 'trophy_shelf' })
-    )
+    shareBtn.textContent = statsT('img_wait', 'CREATING...');
+    Promise.resolve(shareMilestoneCard(badgeId, { lang, shareSurface: 'trophy_shelf' }))
       .then((res) => {
         if (res && res.method !== 'error' && res.method !== 'cancelled') {
-          shareBtn.textContent = statsT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+          shareBtn.textContent = statsT('img_saved', 'SAVED!');
           setTimeout(() => {
             shareBtn.textContent = prevText;
             shareBtn.disabled = false;
@@ -1097,15 +1072,15 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
   const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
   const data = buildGameStatsData(gameId, stats, todayStatus);
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const gameTitle = regEntry
     ? statsT(regEntry.nameKey, regEntry.defaultName)
     : gameId.replace(/_/g, ' ');
 
-  const statsTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+  const statsTitle = statsT('stats_title', 'Statistics');
   const closeAria = statsT('stats_close_aria', 'Close');
   const playedLabel = statsT('played', 'Played');
-  const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+  const winPctLabel = statsT('win_pct', 'Win %');
   const streakLabel = statsT('streak', 'Streak');
   const bestStreakLabel = statsT('best_streak', '');
   const distTitle = statsT(
@@ -1146,9 +1121,9 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
     )
     .join('');
 
-  const speedRowHtml = renderSpeedRowHtml(data, isEs, 'stats');
-  const benchTitle = statsT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community");
-  const communityAvgLabel = statsT('b_ca', isEs ? 'Media Global' : 'Community Avg');
+  const speedRowHtml = renderSpeedRowHtml(data, lang, 'stats');
+  const benchTitle = statsT('b_t', "Today's Community");
+  const communityAvgLabel = statsT('b_ca', 'Community Avg');
 
   modal.innerHTML =
     `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
@@ -1250,7 +1225,7 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
           surface: 'stats_modal',
           reason: bench.ready ? 'ready' : 'low_sample',
           method: bench._fromCache ? 'cache_hit' : 'network',
-          locale: isEs ? 'es' : 'en',
+          locale: lang,
         });
 
         if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
@@ -1281,9 +1256,8 @@ export function initStatsModal() {
   const gameId = resolveStatsGameId();
   if (!gameId || $id('stats-btn')) return;
 
-  const isEs = isSpanishLocale();
-  const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
-  const btnTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+  const btnAria = statsT('stats_btn_aria', 'View statistics');
+  const btnTitle = statsT('stats_title', 'Statistics');
 
   const statsBtn = $el('button');
   statsBtn.id = 'stats-btn';
