@@ -388,6 +388,23 @@ const CLUB_AFFIX_RULES = {
   prefixes: [
     '1 fc',
     '1 fsv',
+    'fussball club',
+    'fussballclub',
+    'associazione calcio',
+    'societa sportiva calcio',
+    'societa sportiva',
+    'unione sportiva',
+    'sport club',
+    'sportclub',
+    'sportklub',
+    'sportverein',
+    'turn und sportgemeinschaft',
+    'verein fur leibesubungen',
+    'verein fur bewegungsspiele',
+    'esporte clube',
+    'sociedade esportiva',
+    'clube de regatas do',
+    's a f',
     'fc',
     'cf',
     'ac',
@@ -427,6 +444,17 @@ const CLUB_AFFIX_RULES = {
     'aps',
   ],
   suffixes: [
+    's a de c v',
+    's a d',
+    's p a',
+    's a f',
+    'esporte clube',
+    'futebol clube',
+    'fussball spielbetriebs',
+    'union deportiva',
+    'jimnastik kulubu',
+    'athlitikos omilos',
+    'calcio',
     'fc',
     'cf',
     'cfc',
@@ -444,7 +472,7 @@ const CLUB_AFFIX_RULES = {
     'fk',
     'kv',
   ],
-  ambiguousStems: ['atletico', 'inter', 'sporting', 'athletic', 'vitoria'],
+  ambiguousStems: ['atletico', 'inter', 'sporting', 'athletic', 'vitoria', 'spezia'],
 };
 
 function buildClubAffixRegexSources(affixRules = CLUB_AFFIX_RULES) {
@@ -463,7 +491,7 @@ const CLUB_AMBIGUOUS_AFFIX_STEMS = new Set(CLUB_AFFIX_RULES.ambiguousStems);
 
 function normalizeClubAliasTerm(str) {
   let s = String(str || '')
-    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+    .replace(/\s*\(\s*-\s*\d{4}\s*\)/g, ' ')
     .replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => NON_DECOMPOSING_LATIN_MAP[ch] || ch);
   s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return s
@@ -472,6 +500,22 @@ function normalizeClubAliasTerm(str) {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function stripClubAffixRepeated(norm) {
+  let cur = norm
+    .replace(/\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s+von\s+(?:18|19)\d{2}$/, '')
+    .trim();
+  for (let i = 0; i < 3; i++) {
+    const next =
+      cur.replace(CLUB_AFFIX_PREFIX_RE, '').replace(CLUB_AFFIX_SUFFIX_RE, '').trim() || cur;
+    if (next === cur || CLUB_AMBIGUOUS_AFFIX_STEMS.has(next)) break;
+    cur = next;
+  }
+  return cur;
 }
 
 function buildClubAliasSpecFromConfig(rootDir = ROOT) {
@@ -567,15 +611,14 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     if (Array.isArray(allClubs)) {
       const canonicalOf = (rawTerm) => {
         const strippedRaw = String(rawTerm || '')
-          .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+          .replace(/\s*\(\s*-\s*\d{4}\s*\)/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
         const norm = normalizeClubAliasTerm(strippedRaw);
         if (!norm) return '';
         if (termToGroupIdx.has(norm)) return groups[termToGroupIdx.get(norm)][0] || norm;
         if (/-[A-Z]{2}$/.test(strippedRaw)) return norm;
-        const stripped =
-          norm.replace(CLUB_AFFIX_PREFIX_RE, '').replace(CLUB_AFFIX_SUFFIX_RE, '').trim() || norm;
+        const stripped = stripClubAffixRepeated(norm);
         if (
           stripped !== norm &&
           ambiguousAffixStems.has(stripped) &&
@@ -665,12 +708,42 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     }
   }
 
-  return groups
+  // Prune non-canonical terms that already resolve to the same group via affix stripping,
+  // keeping canonical keys and explicit homonym-protecting singletons intact.
+  const explicitSingletons = new Set([
+    'aston villa',
+    'inter miami',
+    'liverpool montevideo',
+    'los angeles',
+    'new york city',
+    'new york red bulls',
+    'queens park rangers',
+    'racing club',
+  ]);
+  const prunedGroups = groups
     .filter((g) => g.length > 0)
     .map((g) => {
       const [canon, ...rest] = g;
-      return [canon, ...rest.sort()].join('|');
+      const groupSet = new Set(g);
+      const kept = [];
+      for (const t of rest) {
+        const st = stripClubAffixRepeated(t);
+        if (
+          st !== t &&
+          !ambiguousAffixStems.has(st) &&
+          (st === canon ||
+            (groupSet.has(st) && termToGroupIdx.get(st) === termToGroupIdx.get(canon)))
+        ) {
+          continue;
+        }
+        kept.push(t);
+      }
+      return [canon, ...kept.sort()];
     })
+    .filter((g) => g.length > 1 || explicitSingletons.has(g[0]));
+
+  return prunedGroups
+    .map((g) => g.join('|'))
     .sort()
     .join(';');
 }
@@ -730,6 +803,29 @@ function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody,
   );
 }
 
+function compactDelimitedSpec(spec, allowSwap = false) {
+  return spec
+    .split(';')
+    .map((row) => {
+      const parts = row.split('|');
+      const canon = parts[0];
+      if (!canon || parts.length <= 1) return row;
+      const words = allowSwap ? canon.split(' ') : [];
+      const swapped = words.length === 2 ? `${words[1]} ${words[0]}` : '';
+      const encoded = parts.slice(1).map((t) => {
+        if (swapped && t === swapped) return '!';
+        if (t.startsWith(canon)) return `~${t.slice(canon.length)}`;
+        if (t.endsWith(canon)) return `${t.slice(0, t.length - canon.length)}~`;
+        if (canon.length > 3 && t.startsWith(canon.slice(0, -1))) {
+          return `^${t.slice(canon.length - 1)}`;
+        }
+        return t;
+      });
+      return [canon, ...encoded].join('|');
+    })
+    .join(';');
+}
+
 async function syncClubAliasesInNormalizationSource(
   rawSource,
   clubSpec,
@@ -739,7 +835,8 @@ async function syncClubAliasesInNormalizationSource(
   const beginMarker =
     '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
   const endMarker = '// END GENERATED: CLUB_ALIASES';
-  const chunks = formatSpecChunks(clubSpec, 88)
+  const compactClubSpec = compactDelimitedSpec(clubSpec, true);
+  const chunks = formatSpecChunks(compactClubSpec, 88)
     .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
     .join(' +\n');
   const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
@@ -773,7 +870,8 @@ async function syncClubAliasesInNormalizationSource(
     const natBegin =
       '// BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)';
     const natEnd = '// END GENERATED: NATIONALITY_MAP';
-    const natChunks = formatSpecChunks(natSpec, 88)
+    const compactNatSpec = compactDelimitedSpec(natSpec, false);
+    const natChunks = formatSpecChunks(compactNatSpec, 88)
       .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
       .join(' +\n');
     const natBody = `export const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(\n${natChunks}\n);`;
