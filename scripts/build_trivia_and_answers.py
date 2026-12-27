@@ -1127,7 +1127,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     return {"easy": easy, "medium": medium, "hard": hard}
 
 
-def _summarize_yesterday_mode(gid, gd, is_es):
+def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
     """Returns (prompt_summary, answer_bullets_list) for a single mode's day_offset=1 puzzle."""
     if gid == "top_transfers":
         target = gd.get("name", "")
@@ -1137,6 +1137,7 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             if is_es
             else f"Top 10 record signings for {target}"
         )
+        target_norm = _norm(target)
         bullets = []
         for idx, t in enumerate(gd.get("transfers", []), start=1):
             fee = (
@@ -1145,9 +1146,13 @@ def _summarize_yesterday_mode(gid, gd, is_es):
                 else _format_fee(t.get("transfer_fee"))
             )
             yr = _year_from_date(t.get("transfer_date"))
-            bullets.append(
-                f"#{idx} {t.get('player_name', '')} — {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({fee}, {yr})"
-            )
+            from_club = t.get("from_club_name", "")
+            to_club = t.get("to_club_name", "")
+            if compact and target_norm and _norm(to_club) == target_norm:
+                route = from_club
+            else:
+                route = f"{from_club} → {to_club}"
+            bullets.append(f"#{idx} {t.get('player_name', '')} — {route} ({fee}, {yr})")
         return prompt, bullets
 
     if gid == "transfer_destination":
@@ -1181,12 +1186,19 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             if is_es
             else f"Top 10 single-season scorers in {target}"
         )
+        target_norm = _norm(target)
         bullets = []
         for idx, s in enumerate(gd.get("scorers", []), start=1):
             g_lbl = "goles" if is_es else "goals"
             a_lbl = "partidos" if is_es else "apps"
+            club_name = s.get("club_name", "")
+            club_part = (
+                ""
+                if (compact and club_name and _norm(club_name) in target_norm)
+                else f" ({club_name})"
+            )
             bullets.append(
-                f"#{idx} {s.get('player_name', '')} ({s.get('club_name', '')}) — {s.get('goals', 0)} {g_lbl} / {s.get('appearances', 0)} {a_lbl}"
+                f"#{idx} {s.get('player_name', '')}{club_part} — {s.get('goals', 0)} {g_lbl} / {s.get('appearances', 0)} {a_lbl}"
             )
         return prompt, bullets
 
@@ -1388,7 +1400,19 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             else f"{total_rounds}-round sliding chain of verified career football stats"
         )
         bullets = []
-        for idx in range(min(total_rounds, max(0, len(chain) - 1))):
+        round_count = min(total_rounds, max(0, len(chain) - 1))
+        if compact and round_count > 0:
+            start_item = chain[0]
+            start_meta = STAT_META_BY_KEY.get(
+                start_item.get("stat_key", ""),
+                ("", "", start_item.get("stat_key", ""), start_item.get("stat_key", "")),
+            )
+            start_lbl = start_meta[3] if is_es else start_meta[2]
+            base_lbl = "Base" if is_es else "Start"
+            bullets.append(
+                f"{base_lbl}: {start_item.get('name', '')} ({start_lbl}: {start_item.get('stat_value', 0)})"
+            )
+        for idx in range(round_count):
             a = chain[idx]
             b = chain[idx + 1]
             a_meta = STAT_META_BY_KEY.get(
@@ -1404,9 +1428,14 @@ def _summarize_yesterday_mode(gid, gd, is_es):
                 if b.get("stat_value", 0) > a.get("stat_value", 0)
                 else ("MENOS" if is_es else "LESS")
             )
-            bullets.append(
-                f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) vs {a.get('name', '')} ({a_lbl}: {a.get('stat_value', 0)}) → {ans}"
-            )
+            if compact:
+                bullets.append(
+                    f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) → {ans}"
+                )
+            else:
+                bullets.append(
+                    f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) vs {a.get('name', '')} ({a_lbl}: {a.get('stat_value', 0)}) → {ans}"
+                )
         return prompt, bullets
 
     return "", []
@@ -1505,6 +1534,12 @@ def build_yesterday_answers_data(
                 prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd_d, is_es=True)
                 date_str = all_dates[d - 1]
                 if d == 1:
+                    _, card_bullets_en = _summarize_yesterday_mode(
+                        gid, gd_d, is_es=False, compact=True
+                    )
+                    _, card_bullets_es = _summarize_yesterday_mode(
+                        gid, gd_d, is_es=True, compact=True
+                    )
                     cards.append(
                         {
                             "id": gid,
@@ -1519,8 +1554,8 @@ def build_yesterday_answers_data(
                             "href_es": href_es,
                             "prompt_en": prompt_en,
                             "prompt_es": prompt_es,
-                            "bullets_en": bullets_en,
-                            "bullets_es": bullets_es,
+                            "bullets_en": card_bullets_en,
+                            "bullets_es": card_bullets_es,
                         }
                     )
                 recap_days[d - 1]["entries"].append(
@@ -2288,8 +2323,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
-    head_html = re.sub(r">\n+<", "><", head_html)
+    head_html = re.sub(r">\n+<", "><", re.sub(r"\n[ \t]+", "\n", head_html)).strip()
     head_html = re.sub(
         r"<style>(.*?)</style>",
         lambda m: (
@@ -2304,7 +2338,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         r">\n+<",
         "><",
         re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
-    )
+    ).strip()
     footer_html = re.sub(
         r' <span aria-hidden="true">·</span> ',
         '<span aria-hidden="true">·</span>',
@@ -2313,7 +2347,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             "><",
             re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
         ),
-    )
+    ).strip()
 
     main_html = re.sub(
         r">\n+<",
@@ -2324,14 +2358,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
 </nav>
-<section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+<section class="hub-hero-glow glass-card fa-ahero">
+<div class="fa-abadge">
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
 <span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
 </div>
-<h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+<h1 class="fa-ah1 neon-text-glow">{esc(h1)}</h1>
 <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-<div class="rounded-xl bg-[#10b981]/10 border border-[#10b981]/40 px-4 py-3 flex items-start gap-3">
+<div class="fa-alock">
 <span class="material-symbols-outlined text-[#10b981] text-[20px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
 <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
 </div>
@@ -2341,7 +2375,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <a href="{trivia_href}" class="fa-cta-mut"><span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>{esc(trivia_lbl)}</a>
 </div>
 </section>
-<section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+<section id="geo-direct-answer" class="glass-card fa-abox">
 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
 </section>
@@ -2364,7 +2398,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </div>
 {monthly_archive_html}
 </section>
-<section id="today-answers-policy" class="glass-card rounded-2xl p-6 border border-[#10b981]/30 space-y-3">
+<section id="today-answers-policy" class="glass-card fa-abox-ok">
 <h2 class="fa-h2">{esc(today_policy_h2)}</h2>
 <p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(today_policy_body)}</p>
 <div class="flex flex-wrap gap-3">
@@ -2374,13 +2408,15 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>""",
     )
 
+    faq_section_html = (
+        f'<section id="faq" class="space-y-4">'
+        f'<h2 class="fa-afaq-hd">'
+        f"{'PREGUNTAS FRECUENTES' if is_es else 'FREQUENTLY ASKED QUESTIONS'}</h2>"
+        f'<div class="space-y-3">{faq_html}</div></section>'
+    )
     return (
         f'{head_html}<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">'
-        f"{header_html}{main_html}"
-        f'<section id="faq" class="space-y-4">'
-        f'<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">'
-        f"{'PREGUNTAS FRECUENTES' if is_es else 'FREQUENTLY ASKED QUESTIONS'}</h2>"
-        f'<div class="space-y-3">{faq_html}</div></section></main>{footer_html}\n'
+        f"{header_html}{main_html}{faq_section_html}</main>{footer_html}\n"
     )
 
 
