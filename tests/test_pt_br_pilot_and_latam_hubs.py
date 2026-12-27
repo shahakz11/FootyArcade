@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestPtBrPilotAndLatamHubs(unittest.TestCase):
-    """Verify PT-BR glossary helpers, LatAm data quality gates, 16 pilot URL groups, and hosting rules."""
+    """Verify PT-BR glossary helpers, LatAm data quality gates, 22 trilingual URL groups, and hosting rules."""
 
     def test_i18n_pt_glossary_helpers_and_pilot_game_ids(self):
         self.assertEqual(
@@ -32,8 +32,14 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 "top_transfers",
                 "transfer_destination",
                 "top_scorers",
-                "linem_up",
+                "club_connect",
+                "player_chain",
+                "played_with",
                 "passport_fc",
+                "this_and_that",
+                "anyone_but",
+                "linem_up",
+                "teammates",
                 "more_or_less",
             ),
         )
@@ -70,7 +76,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertFalse(failed)
         self.assertEqual(len(reasons), 3)
 
-    def test_16_trilingual_pilot_groups_have_strict_hreflang_reciprocity_and_non_pilot_isolation(
+    def test_22_trilingual_groups_have_strict_hreflang_reciprocity_and_non_pilot_isolation(
         self,
     ):
         trilingual_groups: list[tuple[str, str, str]] = [("/", "/es/", "/pt/")]
@@ -83,7 +89,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
             trilingual_groups.append((en_path, es_path, pt_path))
 
-        self.assertEqual(len(trilingual_groups), 16)
+        self.assertEqual(len(trilingual_groups), 22)
 
         def _file_for(route: str) -> Path:
             if route == "/":

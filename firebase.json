@@ -524,6 +524,10 @@
         "destination": "/es/games/club_connect.html"
       },
       {
+        "source": "/pt/games/club_connect_p*.html",
+        "destination": "/pt/games/club_connect.html"
+      },
+      {
         "source": "/games/player_chain_p*.html",
         "destination": "/games/player_chain.html"
       },
@@ -532,12 +536,20 @@
         "destination": "/es/games/player_chain.html"
       },
       {
+        "source": "/pt/games/player_chain_p*.html",
+        "destination": "/pt/games/player_chain.html"
+      },
+      {
         "source": "/games/played_with_p*.html",
         "destination": "/games/played_with.html"
       },
       {
         "source": "/es/games/played_with_p*.html",
         "destination": "/es/games/played_with.html"
+      },
+      {
+        "source": "/pt/games/played_with_p*.html",
+        "destination": "/pt/games/played_with.html"
       },
       {
         "source": "/games/passport_fc_p*.html",
@@ -560,12 +572,20 @@
         "destination": "/es/games/this_and_that.html"
       },
       {
+        "source": "/pt/games/this_and_that_p*.html",
+        "destination": "/pt/games/this_and_that.html"
+      },
+      {
         "source": "/games/anyone_but_p*.html",
         "destination": "/games/anyone_but.html"
       },
       {
         "source": "/es/games/anyone_but_p*.html",
         "destination": "/es/games/anyone_but.html"
+      },
+      {
+        "source": "/pt/games/anyone_but_p*.html",
+        "destination": "/pt/games/anyone_but.html"
       },
       {
         "source": "/games/linem_up_p*.html",
@@ -586,6 +606,10 @@
       {
         "source": "/es/games/teammates_p*.html",
         "destination": "/es/games/teammates.html"
+      },
+      {
+        "source": "/pt/games/teammates_p*.html",
+        "destination": "/pt/games/teammates.html"
       },
       {
         "source": "/games/more_or_less_p*.html",
@@ -837,13 +861,43 @@
         "type": 301
       },
       {
+        "source": "/pt/games/club_connect",
+        "destination": "/pt/games/club_connect.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/player_chain",
+        "destination": "/pt/games/player_chain.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/played_with",
+        "destination": "/pt/games/played_with.html",
+        "type": 301
+      },
+      {
         "source": "/pt/games/passport_fc",
         "destination": "/pt/games/passport_fc.html",
         "type": 301
       },
       {
+        "source": "/pt/games/this_and_that",
+        "destination": "/pt/games/this_and_that.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/anyone_but",
+        "destination": "/pt/games/anyone_but.html",
+        "type": 301
+      },
+      {
         "source": "/pt/games/linem_up",
         "destination": "/pt/games/linem_up.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/teammates",
+        "destination": "/pt/games/teammates.html",
         "type": 301
       },
       {

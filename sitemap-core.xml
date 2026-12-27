@@ -49,6 +49,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/club_connect.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/club_connect.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/club_connect.html"/>
   </url>
   <url>
@@ -58,6 +59,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/player_chain.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/player_chain.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/player_chain.html"/>
   </url>
   <url>
@@ -67,6 +69,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/played_with.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/played_with.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/played_with.html"/>
   </url>
   <url>
@@ -86,6 +89,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/this_and_that.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/this_and_that.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/this_and_that.html"/>
   </url>
   <url>
@@ -95,6 +99,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/anyone_but.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/anyone_but.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/anyone_but.html"/>
   </url>
   <url>
@@ -114,6 +119,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html"/>
   </url>
   <url>
@@ -1914,6 +1920,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/club_connect.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/club_connect.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/club_connect.html"/>
   </url>
   <url>
@@ -1923,6 +1930,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/player_chain.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/player_chain.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/player_chain.html"/>
   </url>
   <url>
@@ -1932,6 +1940,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/played_with.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/played_with.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/played_with.html"/>
   </url>
   <url>
@@ -1951,6 +1960,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/this_and_that.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/this_and_that.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/this_and_that.html"/>
   </url>
   <url>
@@ -1960,6 +1970,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/anyone_but.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/anyone_but.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/anyone_but.html"/>
   </url>
   <url>
@@ -1979,6 +1990,7 @@
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html"/>
   </url>
   <url>
@@ -3773,6 +3785,36 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/top_scorers.html"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/games/club_connect.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/club_connect.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/club_connect.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/club_connect.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/games/player_chain.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/player_chain.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/player_chain.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/player_chain.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/games/played_with.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/played_with.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/played_with.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/played_with.html"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/games/passport_fc.html</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>daily</changefreq>
@@ -3783,6 +3825,26 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/passport_fc.html"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/games/this_and_that.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/this_and_that.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/this_and_that.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/this_and_that.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/games/anyone_but.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/anyone_but.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/anyone_but.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/anyone_but.html"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/games/linem_up.html</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>daily</changefreq>
@@ -3791,6 +3853,16 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/linem_up.html"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/linem_up.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/linem_up.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/games/teammates.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/teammates.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/more_or_less.html</loc>
