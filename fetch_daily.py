@@ -39,7 +39,6 @@ from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
     get_config_path,
-    filter_and_canonicalize_clubs,
     clean_career_transfers,
     canonicalize_club_key,
     canonicalize_country,
@@ -64,8 +63,9 @@ from scripts.name_normalization import (
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
     get_player_catalog_cache_key,
+    load_cached_club_catalog_index,
+    load_cached_club_catalog_snapshot,
     load_canonical_player_indexes,
-    load_json_cached,
     load_sorted_canonical_all_players,
 )
 from scripts import build_geo_surfaces, build_offline_pages
@@ -129,7 +129,7 @@ PT_PILOT_GAME_IDS = (
 )
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "126"
+ASSET_VERSION = "128"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -2584,16 +2584,16 @@ def get_processed_all_clubs_list():
         _CACHED_PROCESSED_CLUBS_LIST_SIG = file_sig
         return _CACHED_PROCESSED_CLUBS_LIST
     try:
-        raw_clubs = load_json_cached("all_clubs.json")
-        alias_cfg = _get_cached_aliases_config()
-        _CACHED_PROCESSED_CLUBS_LIST = filter_and_canonicalize_clubs(
-            raw_clubs, alias_cfg, as_objects=True
-        )
+        snapshot = load_cached_club_catalog_snapshot("all_clubs.json")
+        _CACHED_PROCESSED_CLUBS_LIST = list(snapshot["processed_clubs"])
     except Exception as e:
         print(f"  WARNING: Error processing all_clubs.json: {e}")
         _CACHED_PROCESSED_CLUBS_LIST = []
     _CACHED_PROCESSED_CLUBS_LIST_SIG = file_sig
     return _CACHED_PROCESSED_CLUBS_LIST
+
+
+_DEFAULT_GET_PROCESSED_ALL_CLUBS_LIST = get_processed_all_clubs_list
 
 
 def get_processed_all_clubs():
@@ -2812,6 +2812,10 @@ _CACHED_CLUB_INDEX_SIG = None
 def _get_club_catalog_index():
     """Returns lookup maps from normalized name / canonical club key -> processed club dict."""
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
+    if get_processed_all_clubs_list is _DEFAULT_GET_PROCESSED_ALL_CLUBS_LIST and os.path.exists(
+        "all_clubs.json"
+    ):
+        return load_cached_club_catalog_index("all_clubs.json")
     file_sig = _get_club_catalog_cache_sig()
     if _CACHED_CLUB_INDEX is not None and _CACHED_CLUB_INDEX_SIG == file_sig:
         return _CACHED_CLUB_INDEX
@@ -4246,7 +4250,7 @@ def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
     )
 
 
-COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 500
+COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 100
 PLAYER_CHAIN_NAME_POOLS_DIR = os.path.join("games", "pools")
 
 

@@ -308,8 +308,15 @@ function renderModalGuessTimeline(container, opts) {
   };
 
   toggleBtn.addEventListener('click', () => {
-    const cur = toggleBtn.getAttribute('aria-expanded') === 'true';
-    setExpanded(!cur);
+    const nextExpanded = toggleBtn.getAttribute('aria-expanded') !== 'true';
+    setExpanded(nextExpanded);
+    trackEvent('guess_timeline_toggle', {
+      gameId: opts.gameId,
+      value: nextExpanded ? 'expand' : 'collapse',
+      total_count: summary.steps.length,
+      won: opts.won,
+      outcome: opts.outcome,
+    });
   });
 }
 
@@ -572,9 +579,23 @@ export function FootyModal(cfg, facade) {
   let stopDailyCountdown = null;
   let benchmarkSeq = 0;
   let challengeRenderSeq = 0;
+  let pngPreviewSeq = 0;
+  let pngPreviewOpenedAt = 0;
+  let pngPreviewEntrySource = '';
   let currentRefreshCallback = null;
   let confettiHandle = null;
   let countUpRaf = null;
+
+  function trackPngPreviewClose(reason, fallbackEntrySource) {
+    if (pngPreviewOpenedAt <= 0) return;
+    const durationMs = Math.max(0, Date.now() - pngPreviewOpenedAt);
+    trackEvent('png_preview_close', {
+      entry_source: pngPreviewEntrySource || fallbackEntrySource || '',
+      reason,
+      duration_ms: durationMs,
+    });
+    pngPreviewOpenedAt = 0;
+  }
 
   function clearCelebrationEffects() {
     if (confettiHandle) {
@@ -1101,6 +1122,12 @@ export function FootyModal(cfg, facade) {
   this.hide = () => {
     benchmarkSeq += 1;
     challengeRenderSeq += 1;
+    const openPngSheet = $id('fa-png-preview-sheet');
+    if (openPngSheet && !openPngSheet.classList?.contains?.('hidden') && pngPreviewOpenedAt > 0) {
+      openPngSheet.classList?.add?.('hidden');
+      pngPreviewSeq += 1;
+      trackPngPreviewClose('modal_close');
+    }
     if (
       currentRefreshCallback &&
       runtimeState.refreshModalChallengeCards === currentRefreshCallback
@@ -2222,6 +2249,9 @@ export function FootyModal(cfg, facade) {
     // Hide any stale inline PNG preview sheet on modal show
     const stalePngSheet = $id('fa-png-preview-sheet');
     if (stalePngSheet) stalePngSheet.classList?.add?.('hidden');
+    pngPreviewSeq += 1;
+    pngPreviewOpenedAt = 0;
+    pngPreviewEntrySource = '';
 
     // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
     const shareBtn = $id('modal-share-btn');
@@ -3253,9 +3283,6 @@ export function FootyModal(cfg, facade) {
         };
     };
 
-    let pngPreviewSeq = 0;
-    let pngPreviewOpenedAt = 0;
-    let pngPreviewEntrySource = '';
     const openPngPreviewSheet = (triggerEl, openOpts) => {
       const refresh = Boolean(openOpts && typeof openOpts === 'object' && openOpts.refresh);
       const explicitEntrySource =
@@ -3292,21 +3319,11 @@ export function FootyModal(cfg, facade) {
       );
       const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
-      const trackPngPreviewClose = (reason) => {
-        const durationMs =
-          pngPreviewOpenedAt > 0 ? Math.max(0, Date.now() - pngPreviewOpenedAt) : 0;
-        trackEvent('png_preview_close', {
-          entry_source: pngPreviewEntrySource || resolvedEntrySource,
-          reason,
-          duration_ms: durationMs,
-        });
-        pngPreviewOpenedAt = 0;
-      };
-
       let sheet = $id('fa-png-preview-sheet');
       if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
         sheet.classList?.add?.('hidden');
-        trackPngPreviewClose('toggle_btn');
+        pngPreviewSeq += 1;
+        trackPngPreviewClose('toggle_btn', resolvedEntrySource);
         triggerEl?.focus?.();
         return;
       }
@@ -3358,7 +3375,8 @@ export function FootyModal(cfg, facade) {
         closeBtn.onclick = (e) => {
           e?.preventDefault?.();
           sheet.classList?.add?.('hidden');
-          trackPngPreviewClose('close_btn');
+          pngPreviewSeq += 1;
+          trackPngPreviewClose('close_btn', resolvedEntrySource);
           triggerEl?.focus?.();
         };
       }

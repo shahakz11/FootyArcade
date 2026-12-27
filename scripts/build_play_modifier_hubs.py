@@ -620,7 +620,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         )
 
     cards_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+        f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-{accent_hue_from_hex(col)}">{_esc(tag)}</span>
