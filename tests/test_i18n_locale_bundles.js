@@ -478,12 +478,12 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 32000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 37500, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 37500, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 14000, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 16200, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 16200, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 32500, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 38500, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 38500, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 14500, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 17000, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 17000, `PT bundle gz9 size too large: ${ptGz9} B`);
 
   // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
@@ -548,6 +548,48 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   for (const form of ['4-2-3-1 double 6', '4-4-2 diamond', '4-3-3 attacking', '3-5-2 flat', '']) {
     assert.strictEqual(minPt.translateFormation(form), srcPt.translateFormation(form));
   }
+
+  // 8b. Full 126-country nationality parity (nationalities + additional_nationalities) in ES and PT bundles
+  const esGlossary = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n_es_glossary.json'), 'utf8')
+  );
+  const ptGlossary = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n_pt_glossary.json'), 'utf8')
+  );
+  const mergedEsNats = {
+    ...(esGlossary.nationalities || {}),
+    ...(esGlossary.additional_nationalities || {}),
+  };
+  const mergedPtNats = {
+    ...(ptGlossary.nationalities || {}),
+    ...(ptGlossary.additional_nationalities || {}),
+  };
+  assert.strictEqual(Object.keys(mergedEsNats).length, 126);
+  assert.strictEqual(Object.keys(mergedPtNats).length, 126);
+
+  const { i18n: minEsNat } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
+  assert.strictEqual(Object.keys(minEsNat.NATIONALITIES_ES).length, 126);
+  assert.strictEqual(Object.keys(minPt.NATIONALITIES_ES).length, 126);
+  for (const [country, expectedEs] of Object.entries(mergedEsNats)) {
+    assert.strictEqual(
+      minEsNat.translateNationality(country),
+      expectedEs,
+      `ES bundle translateNationality("${country}") mismatch`
+    );
+  }
+  for (const [country, expectedPt] of Object.entries(mergedPtNats)) {
+    assert.strictEqual(
+      minPt.translateNationality(country),
+      expectedPt,
+      `PT bundle translateNationality("${country}") mismatch`
+    );
+  }
+  assert.deepStrictEqual({ ...minEsNat.DEMONYMS_ES }, esGlossary.demonyms_by_country);
+  assert.deepStrictEqual({ ...minPt.DEMONYMS_ES }, ptGlossary.demonyms_by_country);
+  assert.strictEqual(minEsNat.translateDemonym('Bosnia & Herzegovina'), 'bosnio');
+  assert.strictEqual(minEsNat.translateDemonym('Guinea-Bissau'), 'bisauguineano');
+  assert.strictEqual(minPt.translateDemonym('Bosnia & Herzegovina'), 'bósnio');
+  assert.strictEqual(minPt.translateDemonym('Guinea-Bissau'), 'guineense');
   assert.strictEqual(minPt.getCounterpartUrl('en'), '/games/top_transfers.html');
   assert.strictEqual(minPt.getCounterpartUrl('es'), '/es/games/top_transfers.html');
   assert.strictEqual(minPt.getCounterpartUrl('pt'), '/pt/games/top_transfers.html');
