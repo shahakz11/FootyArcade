@@ -425,6 +425,8 @@ function loadAnalyticsGas(
     initialCache = null,
     sheetsApi = null,
     spreadsheetId = 'mock-spreadsheet-id',
+    nowFn = null,
+    onSleep = null,
   } = {}
 ) {
   const sheets = {};
@@ -476,9 +478,25 @@ function loadAnalyticsGas(
     },
   };
 
+  const MockDate =
+    typeof nowFn === 'function'
+      ? class extends Date {
+          constructor(...args) {
+            if (args.length === 0) {
+              super(nowFn());
+            } else {
+              super(...args);
+            }
+          }
+          static now() {
+            return nowFn();
+          }
+        }
+      : Date;
+
   const sandbox = {
     console,
-    Date,
+    Date: MockDate,
     Math,
     JSON,
     SpreadsheetApp: {
@@ -548,6 +566,9 @@ function loadAnalyticsGas(
     Utilities: {
       sleep: (ms) => {
         sleepCalls.push(ms);
+        if (typeof onSleep === 'function') {
+          onSleep(ms);
+        }
       },
     },
     Logger: { log: () => {} },
@@ -2534,8 +2555,99 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     assert.strictEqual(postRes.rollup.sync.retryable, true);
   }
 
+  // 20e: OUTREACH_SYNC_MAX_ELAPSED_MS stops further retries early when slow fetches exhaust the 90s wall-clock cap
+  {
+    let clockMs = 1_700_000_000_000;
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      nowFn: () => clockMs,
+      onSleep: (ms) => {
+        clockMs += ms;
+      },
+      fetchResponder: () => {
+        clockMs += 50000;
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({ status: 'error', code: 'locked', retryable: true, message: 'Busy' }),
+        };
+      },
+    });
+    assert.strictEqual(vm.runInContext('OUTREACH_SYNC_MAX_ELAPSED_MS', ctx), 90000);
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.code, 'locked');
+    assert.strictEqual(res.sync.retryable, true);
+    assert.strictEqual(res.sync.attempts, 2, 'Must exit early once elapsed time reaches 90s');
+    assert.strictEqual(urlFetchCalls.length, 2);
+    assert.strictEqual(sleepCalls.length, 1, 'Must not sleep after 90s wall-clock cap is exceeded');
+  }
+
+  // 20f: OUTREACH_SYNC_MAX_ELAPSED_MS skips sleeping when next backoff delay would exceed remaining cap
+  {
+    let clockMs = 1_700_000_000_000;
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      nowFn: () => clockMs,
+      onSleep: (ms) => {
+        clockMs += ms;
+      },
+      fetchResponder: () => {
+        clockMs += 89500;
+        return {
+          getResponseCode: () => 503,
+          getContentText: () => 'Service unavailable',
+        };
+      },
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.code, 'http_503');
+    assert.strictEqual(res.sync.retryable, true);
+    assert.strictEqual(res.sync.attempts, 1);
+    assert.strictEqual(urlFetchCalls.length, 1);
+    assert.strictEqual(
+      sleepCalls.length,
+      0,
+      'Must skip backoff sleep when delay exceeds remaining elapsed budget'
+    );
+  }
+
+  // 20g: gas_outreach/Code.js syncOutreachAttribution uses ATTRIBUTION_SYNC_LOCK_WAIT_MS (5000ms) while keeping INGEST_LOCK_WAIT_MS (15000ms)
+  {
+    const { ctx, lockEvents } = loadOutreachGas(
+      {},
+      { OUTREACH_API_TOKEN: 'outreach-secret' },
+      { lockAvailable: false }
+    );
+    assert.strictEqual(vm.runInContext('ATTRIBUTION_SYNC_LOCK_WAIT_MS', ctx), 5000);
+    assert.strictEqual(vm.runInContext('INGEST_LOCK_WAIT_MS', ctx), 15000);
+
+    const lockedRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'sync_outreach_attribution',
+              token: 'outreach-secret',
+              partners: { the_athletic: { cookieless_landings: 1 } },
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lockedRes.status, 'error');
+    assert.strictEqual(lockedRes.code, 'locked');
+    assert.strictEqual(lockedRes.retryable, true);
+    assert.ok(
+      lockedRes.message.includes('5000ms'),
+      `Expected 5000ms wait in lock error message, got: ${lockedRes.message}`
+    );
+    const tryLockEvents = lockEvents.filter((e) => e.action === 'tryLock');
+    assert.strictEqual(tryLockEvents.length, 1);
+    assert.strictEqual(tryLockEvents[0].waitMs, 5000);
+  }
+
   console.log(
-    '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, fails fast on non-retryables, and exposes lock_timeout metadata'
+    '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, enforces 90s elapsed cap, uses 5s outreach sync lock wait, fails fast on non-retryables, and exposes lock_timeout metadata'
   );
 }
 
