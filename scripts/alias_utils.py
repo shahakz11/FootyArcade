@@ -12,6 +12,7 @@ Used by:
 import contextlib
 from functools import lru_cache
 import hashlib
+import html
 import os
 import json
 import re
@@ -1001,7 +1002,74 @@ _LEGAL_CLUB_ALIASES = {
     "футбольныи клуб локомотив москва": "lokomotiv moscow",
     'futbolnyy klub "lokomotiv" moskva': "lokomotiv moscow",
     "futbolnyy klub lokomotiv moskva": "lokomotiv moscow",
+    # 23 verified split-identity club groups & legal-name mappings
+    "panthessalonikios athlitikos omilos konstantinoupoliton": "paok",
+    "paok salonika": "paok",
+    "paok saloniki": "paok",
+    "athlitiki enosi konstantinoupoleos": "aek athens",
+    "pae aek": "aek athens",
+    "aek": "aek athens",
+    "esporte clube bahia": "ec bahia",
+    "bahia": "ec bahia",
+    "deportivo guadalajara": "chivas",
+    "deportivo guadalajara s a de c v": "chivas",
+    "pumas unam": "unam pumas",
+    "pumas": "unam pumas",
+    "unam": "unam pumas",
+    "fotbal fcsb sa": "fcsb",
+    "steaua bucharest": "fcsb",
+    "steaua bucuresti": "fcsb",
+    "steaua": "fcsb",
+    "fudbalski klub crvena zvezda beograd": "red star",
+    "crvena zvezda": "red star",
+    "brugge koninklijke voetbalvereniging": "club brugge",
+    "cercle brugge koninklijke sportvereniging": "cercle brugge",
+    "kv mechelen": "kv mechelen",
+    "krc mechelen": "krc mechelen",
+    "yellow red koninklijke voetbalclub mechelen": "kv mechelen",
+    "atletico boca juniors": "boca juniors",
+    "atletico junior": "junior",
+    "associacao chapecoense de futebol": "chapecoense",
+    "genclerbirligi spor kulubu": "genclerbirligi",
+    "athlitiki enosi larisas": "ae larisa",
+    "athlitiki enosi kifisias": "ae kifisias",
+    "kifisia": "ae kifisias",
+    "asociatia fotbal uta arad": "uta arad",
+    "banik ostrava a s": "banik ostrava",
+    "bohemians praha 1905 a s": "bohemians 1905",
+    "bohemians praha": "bohemians 1905",
+    "football club lausanne sport": "lausanne sport",
+    "sport lausanne": "lausanne sport",
+    "lausanne": "lausanne sport",
+    "t and t hanoi": "hanoi t and t",
+    "1928 bucaspor": "bucaspor 1928",
+    "bb ankara": "ankara bb",
+    # Remaining verified word-order-swap pairs
+    "1926 polatli": "polatli 1926",
+    "1928 buca": "buca 1928",
+    "salzburg a": "a salzburg",
+    "belediye batman": "batman belediye",
+    "bb erzurum": "erzurum bb",
+    "belediye bingol": "bingol belediye",
+    "bld derince": "derince bld",
+    "brasov sr": "sr brasov",
+    "nueva ciudad": "ciudad nueva",
+    "grande rio": "rio grande",
+    "m st martin": "st martin m",
+    "mtsop metallurg": "metallurg mtsop",
+    "slavonac nk": "nk slavonac",
+    "s novi grad": "novi grad s",
+    "uag tecos": "tecos uag",
+    # Leaking non-canonical / uncatalogued league-pack & daily CSV tokens
+    "1899 hoffenheim": "tsg hoffenheim",
+    "cr flamengo": "flamengo",
+    "legia warsaw": "legia warszawa",
+    "legia warszawa spolka akcyjna": "legia warszawa",
+    "js saint pierroise": "saint pierroise",
+    "fv saarbrucken": "saarbrucken",
 }
+
+HTML_ENTITY_RE = re.compile(r"&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-fA-F]+);")
 
 
 _CLUB_DEFUNCT_YEAR_RE = re.compile(r"\s*\(\s*-\s*(?:18|19|20)\d{2}\s*\)")
@@ -1036,6 +1104,8 @@ _KNOWN_CROSS_CLUB_ALIAS_LEAKS = frozenset(
         ("ec vitoria", "vitoria setubal"),
         ("ec vitoria", "vitoria guimaraes"),
         ("ec vitoria", "vitoria de guimaraes"),
+        ("kv mechelen", "krc mechelen"),
+        ("krc mechelen", "kv mechelen"),
     }
 )
 
@@ -1898,7 +1968,7 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         g.get("display_name", "").strip()
         for g in config.get("clubs", {}).get("groups", [])
         if g.get("display_name", "").strip()
-    }
+    } | _ETL_CLUB_DISPLAY_NAMES
     hidden_clubs = get_hidden_clubs(config)
     hidden_lower = {h.lower() for h in hidden_clubs}
     hidden_norm = {normalize_search_text(h) for h in hidden_clubs if h}
@@ -1913,6 +1983,10 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         n = normalize_search_text(raw_name)
         if n in alias_map_norm:
             return alias_map_norm[n]
+        if raw_name in _ETL_CLUB_DISPLAY_ALIASES:
+            return _ETL_CLUB_DISPLAY_ALIASES[raw_name]
+        if n in _ETL_CLUB_DISPLAY_ALIASES_NORM:
+            return _ETL_CLUB_DISPLAY_ALIASES_NORM[n]
         return raw_name
 
     def _merge_club_into(
@@ -2012,15 +2086,19 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         item_aliases = []
         is_authoritative = False
         if isinstance(item, dict):
-            c = (item.get("name") or item.get("Name") or "").strip()
+            c = html.unescape((item.get("name") or item.get("Name") or "").strip()).strip()
             val = int(item.get("market_value") or item.get("MarketValue") or 0)
             cid = normalize_entity_id(
                 item.get("club_id") if item.get("club_id") is not None else item.get("id")
             )
-            item_aliases = list(item.get("aliases") or item.get("Aliases") or [])
+            item_aliases = [
+                html.unescape(str(a)).strip()
+                for a in (item.get("aliases") or item.get("Aliases") or [])
+                if a and str(a).strip()
+            ]
             is_authoritative = bool(item.get("authoritative_senior_id"))
         elif isinstance(item, str):
-            c = item.strip()
+            c = html.unescape(item.strip()).strip()
         else:
             continue
 
@@ -2140,7 +2218,7 @@ def _merge_aliases(existing_aliases, incoming_aliases, display_name=""):
         if not src:
             continue
         for alias in src:
-            a_clean = str(alias).strip()
+            a_clean = html.unescape(str(alias).strip()).strip()
             if not a_clean:
                 continue
             a_key = a_clean.lower()
@@ -2737,10 +2815,169 @@ except ImportError:
     )
 
 
+# Python-only ETL display-name canonicalization for split-identity clubs, legal names,
+# and word-order swaps (kept out of data/aliases_config.json to avoid bloating client JS/SW bundles).
+_ETL_CLUB_DISPLAY_ALIASES = {
+    "1899 Hoffenheim": "Hoffenheim",
+    "1926 Polatli": "Polatli 1926",
+    "1928 Buca": "Buca 1928",
+    "1928 Bucaspor": "Bucaspor 1928",
+    "A. Salzburg": "A. Salzburg",
+    "AE Kifisias": "AE Kifisias",
+    "AE Larisa": "AE Larisa",
+    "AEK": "AEK Athens",
+    "Amèrica": "Amèrica",
+    "América": "Amèrica",
+    "Ankara BB": "Ankara BB",
+    "Anzhi": "Anzhi",
+    "Anzhi Makhachkala": "Anzhi",
+    "Asociația Fotbal UTA Arad": "UTA Arad",
+    "Associação Chapecoense de Futebol": "Chapecoense",
+    "Athlitiki Enosi Kifisias": "AE Kifisias",
+    "Athlitiki Enosi Konstantinoupoleos": "AEK Athens",
+    "Athlitiki Enosi Larisas": "AE Larisa",
+    "Atlético Boca Juniors": "Boca Juniors",
+    "Atlético Junior": "Junior",
+    "BB Ankara": "Ankara BB",
+    "BB Erzurum": "Erzurum BB",
+    "Bahia": "EC Bahia",
+    "Bangu": "Bangu-RJ",
+    "Bangu-RJ": "Bangu-RJ",
+    "Baník Ostrava a.s": "Banik Ostrava",
+    "Batman Belediye": "Batman Belediye",
+    "Belediye Batman": "Batman Belediye",
+    "Belediye Bingöl": "Bingöl Belediye",
+    "Besiktas": "Besiktas",
+    "Beşiktaş": "Besiktas",
+    "Beşiktaş Jimnastik Kulübü": "Besiktas",
+    "Bingöl Belediye": "Bingöl Belediye",
+    "Bld Derince": "Derince Bld",
+    "Boca Juniors": "Boca Juniors",
+    "Bohemians 1905": "Bohemians 1905",
+    "Bohemians Praha": "Bohemians 1905",
+    "Bohemians Praha 1905 a.s": "Bohemians 1905",
+    "Borussia Mönchengladbach": "Borussia Mönchengladbach",
+    "Borussia Verein für Leibesübungen 1900 Mönchengladbach": "Borussia Mönchengladbach",
+    "Botafogo": "Botafogo",
+    "Brasov-SR": "SR Brasov",
+    "Brugge Koninklijke Voetbalvereniging": "Club Brugge",
+    "Bröndby": "Bröndby",
+    "Brøndby": "Bröndby",
+    "Buca 1928": "Buca 1928",
+    "Bucaspor 1928": "Bucaspor 1928",
+    "CR Flamengo": "Flamengo",
+    "CSKA Sofia": "CSKA-Sofia",
+    "CSKA-Sofia": "CSKA-Sofia",
+    "Cercle Brugge": "Cercle Brugge",
+    "Cercle Brugge Koninklijke Sportvereniging": "Cercle Brugge",
+    "Chapecoense": "Chapecoense",
+    "Chivas": "Chivas",
+    "Ciudad Nueva": "Ciudad Nueva",
+    "Clube de Regatas do Flamengo": "Flamengo",
+    "Crvena zvezda": "Red Star",
+    "Deportivo Guadalajara": "Chivas",
+    "Deportivo Guadalajara S. A. de C. V": "Chivas",
+    "Derince Bld": "Derince Bld",
+    "Dijon": "Dijon",
+    "Dijon FCO": "Dijon",
+    "EC Bahia": "EC Bahia",
+    "El Jaish": "El-Jaish",
+    "El-Jaish": "El-Jaish",
+    "Erzurum BB": "Erzurum BB",
+    "Esporte Clube Bahia": "EC Bahia",
+    "Estoril": "Estoril",
+    "Estoril Praia": "Estoril",
+    "FCSB": "FCSB",
+    "FV Saarbrücken": "Saarbrücken",
+    "Flamengo": "Flamengo",
+    "Football Club Lausanne-Sport": "Lausanne-Sport",
+    "Fotbal FCSB SA": "FCSB",
+    "Fudbalski klub Crvena zvezda Beograd": "Red Star",
+    "GD Estoril Praia": "Estoril",
+    "Gençlerbirliği Spor Kulübü": "Genclerbirligi",
+    "Grande Rio": "Rio Grande",
+    "Grupo Desportivo Estoril Praia": "Estoril",
+    "Hanoi T&T": "Hanoi T&T",
+    "JS Saint-Pierroise": "Saint-Pierroise",
+    "KRC Mechelen": "KRC Mechelen",
+    "KV Mechelen": "KV Mechelen",
+    "Kifisia": "AE Kifisias",
+    "Köge": "Köge",
+    "Køge": "Köge",
+    "Lausanne": "Lausanne-Sport",
+    "Lausanne-Sport": "Lausanne-Sport",
+    "Legia Warsaw": "Legia Warszawa",
+    "Legia Warszawa": "Legia Warszawa",
+    "Legia Warszawa Spółka Akcyjna": "Legia Warszawa",
+    "M. St. Martin": "St. Martin/M",
+    "MTsOP-Metallurg": "Metallurg-MTsOP",
+    "MYPA": "MYPA",
+    "Mechelen": "KV Mechelen",
+    "Metalist Kharkiv": "Metalist Kharkiv",
+    "Metalist Kharkiv (- 2016)": "Metalist Kharkiv",
+    "Metallurg-MTsOP": "Metallurg-MTsOP",
+    "Montpellier": "Montpellier HSC",
+    "Montpellier HSC": "Montpellier HSC",
+    "MyPa": "MYPA",
+    "Mönchengladbach": "Borussia Mönchengladbach",
+    "NK Slavonac": "NK Slavonac",
+    "Nordsjaelland": "Nordsjaelland",
+    "Nordsjælland": "Nordsjaelland",
+    "Novi Grad S": "Novi Grad S",
+    "Nueva Ciudad": "Ciudad Nueva",
+    "PAOK": "PAOK",
+    "PAOK Salonika": "PAOK",
+    "PAOK Saloniki": "PAOK",
+    "Palmeiras": "Palmeiras",
+    "Panathinaikos": "Panathinaikos",
+    "Panathinaikos Athlitikos Omilos": "Panathinaikos",
+    "Panthessalonikios Athlitikos Omilos Konstantinoupoliton": "PAOK",
+    "Polatli 1926": "Polatli 1926",
+    "Pumas": "UNAM Pumas",
+    "Pumas UNAM": "UNAM Pumas",
+    "Red Star": "Red Star",
+    "Red Star Belgrade": "Red Star",
+    "Rio Grande": "Rio Grande",
+    "Ruch Chorzow": "Ruch Chorzow",
+    "Ruch Chorzów": "Ruch Chorzow",
+    "S. A. F. Botafogo": "Botafogo",
+    "S. Novi Grad": "Novi Grad S",
+    "SR Brasov": "SR Brasov",
+    "Saint-Pierroise": "Saint-Pierroise",
+    "Salzburg A": "A. Salzburg",
+    "Slavonac NK": "NK Slavonac",
+    "Sociedade Esportiva Palmeiras": "Palmeiras",
+    "Sport Lausanne": "Lausanne-Sport",
+    "St. Martin/M": "St. Martin/M",
+    "Steaua": "FCSB",
+    "Steaua Bucharest": "FCSB",
+    "Steaua București": "FCSB",
+    "Sunderland": "Sunderland AFC",
+    "Sunderland AFC": "Sunderland AFC",
+    "T&T Hanoi": "Hanoi T&T",
+    "Tecos UAG": "Tecos UAG",
+    "UAG Tecos": "Tecos UAG",
+    "UNAM": "UNAM Pumas",
+    "UNAM Pumas": "UNAM Pumas",
+    "UTA Arad": "UTA Arad",
+    "Vasco Da Gama": "Vasco Da Gama",
+    "Vasco da Gama": "Vasco Da Gama",
+    "Widzew Lodz": "Widzew Lodz",
+    "Widzew Łódź": "Widzew Lodz",
+    "Wigan": "Wigan",
+    "Wigan Athletic": "Wigan",
+    "Yellow-Red Koninklijke Voetbalclub Mechelen": "KV Mechelen",
+    "Zaglebie Lubin": "Zaglebie Lubin",
+    "Zagłębie Lubin": "Zaglebie Lubin",
+}
+_ETL_CLUB_DISPLAY_ALIASES_NORM = build_normalized_club_alias_map(_ETL_CLUB_DISPLAY_ALIASES)
+_ETL_CLUB_DISPLAY_NAMES = set(_ETL_CLUB_DISPLAY_ALIASES.values())
+
 _UNIFIED_DEFAULT_CLUB_ALIASES = {
     **TRANSFERMARKT_COMMON_CLUB_ALIASES,
     **PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
     **TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+    **_ETL_CLUB_DISPLAY_ALIASES,
 }
 _UNIFIED_DEFAULT_CLUB_ALIASES_NORM = build_normalized_club_alias_map(_UNIFIED_DEFAULT_CLUB_ALIASES)
 for _k_known, _v_known in KNOWN_CANONICAL_CLUBS.items():
@@ -2861,7 +3098,7 @@ def canonicalize_club_name(
     """
     if not c or not isinstance(c, str):
         return ""
-    c_clean = c.strip().strip(".").strip('"').strip("'")
+    c_clean = html.unescape(c).strip().strip(".").strip('"').strip("'")
     if not c_clean:
         return ""
     c_lower = c_clean.lower()

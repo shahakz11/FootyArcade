@@ -184,7 +184,7 @@
     "clubs": [
       "Reipas Lahti",
       "HJK Helsinki",
-      "MyPa",
+      "MYPA",
       "Ajax",
       "Barcelona",
       "Liverpool",
@@ -463,7 +463,7 @@
       "Borussia Dortmund",
       "Everton",
       "Tottenham",
-      "Sunderland",
+      "Sunderland AFC",
       "Bidvest Wits"
     ],
     "player_id": 4321,
@@ -481,7 +481,7 @@
       "Roma",
       "Tottenham",
       "Middlesbrough",
-      "Wigan Athletic",
+      "Wigan",
       "West Ham United",
       "Barnsley"
     ],
@@ -538,7 +538,7 @@
     "nationality": "Denmark",
     "position": "Attack",
     "clubs": [
-      "Brøndby",
+      "Bröndby",
       "Bayer Uerdingen",
       "Bayern Munich",
       "Fiorentina",
@@ -556,7 +556,7 @@
     "position": "Attack",
     "clubs": [
       "KB",
-      "Brøndby",
+      "Bröndby",
       "Juventus",
       "Lazio",
       "Barcelona",
@@ -858,7 +858,7 @@
     "nationality": "Mexico",
     "position": "Midfield",
     "clubs": [
-      "América",
+      "Amèrica",
       "Ajax",
       "West Ham United"
     ],
@@ -869,7 +869,7 @@
     "nationality": "Ghana",
     "position": "Attack",
     "clubs": [
-      "Nordsjælland",
+      "Nordsjaelland",
       "Ajax",
       "West Ham United"
     ],
@@ -921,7 +921,7 @@
       "Middlesbrough",
       "Liverpool",
       "Marseille",
-      "Sunderland"
+      "Sunderland AFC"
     ],
     "player_id": "custom:player:boudewijn-zenden-netherlands-midfield",
     "wikidata_qid": "Q271615"
@@ -1160,7 +1160,7 @@
       "Real Madrid",
       "Fenerbahçe",
       "Corinthians",
-      "Anzhi Makhachkala",
+      "Anzhi",
       "Delhi Dynamos"
     ],
     "player_id": 7518,
@@ -1568,13 +1568,13 @@
     "nationality": "Brazil",
     "position": "Defender",
     "clubs": [
-      "Bahia",
+      "EC Bahia",
       "Sevilla",
       "Barcelona",
       "Juventus",
       "Paris Saint-Germain",
       "São Paulo",
-      "Pumas UNAM"
+      "UNAM Pumas"
     ],
     "player_id": 15951,
     "wikidata_qid": "Q172720"
@@ -1644,7 +1644,7 @@
       "Mallorca",
       "Barcelona",
       "Inter",
-      "Anzhi Makhachkala",
+      "Anzhi",
       "Chelsea",
       "Everton",
       "Sampdoria",
@@ -1764,7 +1764,7 @@
       "Dalian Aerbin",
       "Valencia",
       "Roma",
-      "El Jaish"
+      "El-Jaish"
     ],
     "player_id": 5486,
     "wikidata_qid": "Q191080"
@@ -1898,7 +1898,7 @@
     "nationality": "Brazil",
     "position": "Attack",
     "clubs": [
-      "Vasco da Gama",
+      "Vasco Da Gama",
       "PSV Eindhoven",
       "Barcelona",
       "Flamengo",
@@ -1917,7 +1917,7 @@
     "position": "Attack",
     "clubs": [
       "Hebros Harmanli",
-      "CSKA Sofia",
+      "CSKA-Sofia",
       "Barcelona",
       "Parma",
       "Al-Nassr",
@@ -1934,7 +1934,7 @@
     "clubs": [
       "Farul Constanta",
       "Sportul Studențesc",
-      "Steaua București",
+      "FCSB",
       "Real Madrid",
       "Brescia",
       "Barcelona",
@@ -2143,7 +2143,7 @@
     "position": "Defender",
     "clubs": [
       "Itaperuna",
-      "Bahia",
+      "EC Bahia",
       "Flamengo",
       "Cruzeiro",
       "São Paulo",
@@ -2248,7 +2248,7 @@
     "position": "Midfield",
     "clubs": [
       "Budućnost Titograd",
-      "Red Star Belgrade",
+      "Red Star",
       "AC Milan",
       "Rapid Wien"
     ],
@@ -2318,7 +2318,7 @@
     "nationality": "Denmark",
     "position": "Attack",
     "clubs": [
-      "Køge",
+      "Köge",
       "Heerenveen",
       "Newcastle United",
       "Feyenoord",
@@ -2487,7 +2487,7 @@
     "nationality": "Serbia",
     "position": "Midfield",
     "clubs": [
-      "Red Star Belgrade",
+      "Red Star",
       "Lazio",
       "Inter"
     ],
@@ -3210,7 +3210,7 @@
     "clubs": [
       "Borovo",
       "Vojvodina",
-      "Red Star Belgrade",
+      "Red Star",
       "Roma",
       "Sampdoria",
       "Lazio",
@@ -3656,7 +3656,7 @@
       "Internacional",
       "Corinthians",
       "Santos",
-      "Vasco da Gama",
+      "Vasco Da Gama",
       "Pisa",
       "Fiorentina",
       "Pescara",
@@ -3730,7 +3730,7 @@
       "Martigues",
       "Marseille",
       "Bordeaux",
-      "Montpellier",
+      "Montpellier HSC",
       "Nîmes",
       "Leeds United",
       "Manchester United"
@@ -3817,7 +3817,7 @@
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
-      "Red Star Belgrade",
+      "Red Star",
       "Spartak Subotica",
       "Spartak Moscow",
       "Manchester United",
@@ -3848,7 +3848,7 @@
     "clubs": [
       "Gladsaxe-Hero",
       "Hvidovre",
-      "Brøndby",
+      "Bröndby",
       "Manchester United",
       "Sporting CP",
       "Aston Villa",
@@ -3894,7 +3894,7 @@
       "Blackburn Rovers",
       "Birmingham",
       "Sydney",
-      "Sunderland"
+      "Sunderland AFC"
     ],
     "player_id": 3223,
     "wikidata_qid": "Q192175"
@@ -3912,7 +3912,7 @@
       "Manchester City",
       "Portsmouth",
       "Birmingham",
-      "Sunderland",
+      "Sunderland AFC",
       "Burnley",
       "Nottingham Forest"
     ],
@@ -3985,7 +3985,7 @@
     "position": "Defender",
     "clubs": [
       "Kumu",
-      "MyPa",
+      "MYPA",
       "Willem II",
       "Liverpool",
       "Bayer Leverkusen"
@@ -4368,7 +4368,7 @@
       "Tottenham",
       "Portsmouth",
       "Toronto FC",
-      "Sunderland",
+      "Sunderland AFC",
       "Rangers"
     ],
     "player_id": 3875,
@@ -5155,7 +5155,7 @@
     "nationality": "Poland",
     "position": "Defender",
     "clubs": [
-      "Zagłębie Lubin",
+      "Zaglebie Lubin",
       "Hertha Berlin",
       "Borussia Dortmund",
       "Goczałkowice-Zdrój"
@@ -5300,7 +5300,7 @@
     "nationality": "Bulgaria",
     "position": "Attack",
     "clubs": [
-      "CSKA Sofia",
+      "CSKA-Sofia",
       "Bayer Leverkusen",
       "Tottenham",
       "Manchester United",
@@ -5369,7 +5369,7 @@
       "Schalke",
       "Besiktas",
       "Hamburger",
-      "Red Star Belgrade",
+      "Red Star",
       "Grasshopper",
       "Duisburg",
       "Metalurh Donetsk",
@@ -5571,7 +5571,7 @@
       "Sheffield Wednesday",
       "Falkirk",
       "Bradford City",
-      "Sunderland",
+      "Sunderland AFC",
       "Burnley",
       "Torquay United"
     ],
@@ -5686,7 +5686,7 @@
     "position": "Midfield",
     "clubs": [
       "Sport Recife",
-      "Vasco da Gama",
+      "Vasco Da Gama",
       "Lyon",
       "Al-Gharafa",
       "New York Red Bulls"
@@ -5716,7 +5716,7 @@
       "Lyon",
       "Galatasaray",
       "Grêmio",
-      "Vasco da Gama"
+      "Vasco Da Gama"
     ],
     "player_id": 3165,
     "wikidata_qid": "Q299367"
@@ -6166,7 +6166,7 @@
     "clubs": [
       "Nacional",
       "Liverpool",
-      "Sunderland",
+      "Sunderland AFC",
       "Sporting CP"
     ],
     "player_id": 102427,
@@ -6383,7 +6383,7 @@
       "Union Magdalena",
       "Millonarios",
       "Deportivo Cali",
-      "Montpellier",
+      "Montpellier HSC",
       "Real Valladolid",
       "Independiente Medellín",
       "Junior",
@@ -6452,7 +6452,7 @@
       "Sevilla",
       "Real Madrid",
       "Inter",
-      "América",
+      "Amèrica",
       "Colo-Colo"
     ],
     "player_id": "custom:player:ivan-zamorano-chile-attack",
@@ -6554,7 +6554,7 @@
     "nationality": "Mexico",
     "position": "Attack",
     "clubs": [
-      "América",
+      "Amèrica",
       "Necaxa",
       "Real Valladolid",
       "Veracruz",
@@ -6573,11 +6573,11 @@
     "nationality": "Mexico",
     "position": "Attack",
     "clubs": [
-      "UNAM",
+      "UNAM Pumas",
       "San Diego Sockers",
       "Atletico Madrid",
       "Real Madrid",
-      "América",
+      "Amèrica",
       "Rayo Vallecano",
       "Atlante",
       "Linz",
@@ -6718,7 +6718,7 @@
     "position": "Midfield",
     "clubs": [
       "Crystal Palace",
-      "Wigan Athletic",
+      "Wigan",
       "Chelsea",
       "Liverpool",
       "Stoke City",
@@ -6751,7 +6751,7 @@
       "Udinese",
       "Portsmouth",
       "Inter",
-      "Sunderland",
+      "Sunderland AFC",
       "AC Milan",
       "Al-Ittihad",
       "Pescara",
@@ -6786,7 +6786,7 @@
       "Udinese",
       "Modena",
       "Rennes",
-      "Sunderland",
+      "Sunderland AFC",
       "Al-Ain",
       "Shanghai SIPG",
       "Shabab Al-Ahli",
@@ -6849,7 +6849,7 @@
       "AS Monaco",
       "Bastia",
       "Saint-Étienne",
-      "Montpellier",
+      "Montpellier HSC",
       "Saint-Pierroise",
       "Pelita Jaya",
       "Putra Samarinda"
@@ -7202,7 +7202,7 @@
       "Manchester United",
       "Bournemouth",
       "Royal Antwerp",
-      "Sunderland",
+      "Sunderland AFC",
       "Reading"
     ],
     "player_id": "custom:player:john-o-shea-ireland-defender",

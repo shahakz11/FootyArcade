@@ -934,9 +934,9 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,3,5,5th Most Frequent,Kyle Walker,95424,England,Defender,"[""Manchester City""]",215
 187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,4,5,2nd Most Frequent,Ederson,238223,Brazil,Goalkeeper,"[""Manchester City""]",265
 187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,5,5,Most Frequent,Bernardo Silva,241641,Portugal,Midfield,"[""Manchester City""]",273
-188,Georginio Rutter,538977,France,Attack,32000000,1,5,20th Most Frequent,Jacob Bruun Larsen,293281,Denmark,Attack,"[""1899 Hoffenheim""]",40
-188,Georginio Rutter,538977,France,Attack,32000000,2,5,10th Most Frequent,Kevin Vogt,84435,Germany,Defender,"[""1899 Hoffenheim""]",55
-188,Georginio Rutter,538977,France,Attack,32000000,3,5,5th Most Frequent,Andrej Kramaric,46580,Croatia,Attack,"[""1899 Hoffenheim""]",58
+188,Georginio Rutter,538977,France,Attack,32000000,1,5,20th Most Frequent,Jacob Bruun Larsen,293281,Denmark,Attack,"[""Hoffenheim""]",40
+188,Georginio Rutter,538977,France,Attack,32000000,2,5,10th Most Frequent,Kevin Vogt,84435,Germany,Defender,"[""Hoffenheim""]",55
+188,Georginio Rutter,538977,France,Attack,32000000,3,5,5th Most Frequent,Andrej Kramaric,46580,Croatia,Attack,"[""Hoffenheim""]",58
 188,Georginio Rutter,538977,France,Attack,32000000,4,5,2nd Most Frequent,Bart Verbruggen,565093,Netherlands,Goalkeeper,"[""Brighton""]",62
 188,Georginio Rutter,538977,France,Attack,32000000,5,5,Most Frequent,Jan Paul van Hecke,576314,Netherlands,Defender,"[""Brighton""]",63
 189,Yannick Carrasco,140776,Belgium,Attack,40000000,1,5,20th Most Frequent,Renan Lodi,476352,Brazil,Defender,"[""Atletico Madrid""]",73
@@ -1753,7 +1753,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 351,Luka Jović,257462,Serbia,Attack,60000000,2,5,10th Most Frequent,David Abraham,58178,Argentina,Defender,"[""Eintracht Frankfurt""]",44
 351,Luka Jović,257462,Serbia,Attack,60000000,3,5,5th Most Frequent,Ante Rebić,187587,Croatia,Attack,"[""Eintracht Frankfurt""]",57
 351,Luka Jović,257462,Serbia,Attack,60000000,4,5,2nd Most Frequent,Makoto Hasebe,39259,Japan,Defender,"[""Eintracht Frankfurt""]",65
-351,Luka Jović,257462,Serbia,Attack,60000000,5,5,Most Frequent,Mijat Gacinovic,215864,Serbia,Midfield,"[""Eintracht Frankfurt"", ""Athlitiki Enosi Konstantinoupoleos""]",78
+351,Luka Jović,257462,Serbia,Attack,60000000,5,5,Most Frequent,Mijat Gacinovic,215864,Serbia,Midfield,"[""Eintracht Frankfurt"", ""AEK Athens""]",78
 352,Gabriel Jesus,363205,Brazil,Attack,80000000,1,5,20th Most Frequent,Sergio Agüero,26399,Argentina,Attack,"[""Manchester City""]",95
 352,Gabriel Jesus,363205,Brazil,Attack,80000000,2,5,10th Most Frequent,Aymeric Laporte,176553,Spain,Defender,"[""Manchester City""]",116
 352,Gabriel Jesus,363205,Brazil,Attack,80000000,3,5,5th Most Frequent,Kevin De Bruyne,88755,Belgium,Midfield,"[""Manchester City""]",159

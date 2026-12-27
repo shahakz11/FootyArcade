@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import html
 import json
 import os
 import pickle
@@ -33,6 +34,7 @@ from scripts.alias_utils import (  # noqa: E402
     build_normalized_club_alias_map,
     canonicalize_club_name,
     get_club_alias_map,
+    is_cross_club_alias_leak,
     is_numeric_entity_id,
     load_aliases_config,
     make_custom_club_id,
@@ -63,7 +65,7 @@ INTERNATIONAL_COMPETITIONS = frozenset(
 def _canonicalize_token(
     val: str, canonical_nats: set[str], alias_map: dict, norm_alias_map: dict
 ) -> str:
-    raw = str(val or "").strip()
+    raw = html.unescape(str(val or "")).strip()
     if not raw:
         return raw
     if raw in canonical_nats and raw != "Monaco":
@@ -187,21 +189,40 @@ def migrate_all_clubs(
         if len(items) == 1:
             idx, entry, canon_name = items[0]
             raw_name = str(entry.get("name") or "").strip()
+            unescaped_raw = html.unescape(raw_name).strip()
             updated = dict(entry)
+            orig_aliases = list(updated.get("aliases") or [])
+            cleaned_aliases = [
+                html.unescape(str(a)).strip()
+                for a in orig_aliases
+                if a
+                and str(a).strip()
+                and not is_cross_club_alias_leak(
+                    canon_name, html.unescape(str(a)).strip(), updated.get("club_id")
+                )
+            ]
             if canon_name != raw_name:
                 updated["name"] = canon_name
                 if isinstance(updated.get("club_id"), str) and updated["club_id"].startswith(
                     "custom:club:"
                 ):
                     updated["club_id"] = make_custom_club_id(canon_name)
-                aliases = list(updated.get("aliases") or [])
-                if raw_name and raw_name != canon_name and raw_name not in aliases:
-                    aliases.append(raw_name)
-                aliases = [a for a in _dedupe_preserve_order(aliases) if a != canon_name]
-                if aliases:
-                    updated["aliases"] = aliases
-                elif "aliases" in updated:
-                    del updated["aliases"]
+                if (
+                    unescaped_raw
+                    and unescaped_raw != canon_name
+                    and unescaped_raw not in cleaned_aliases
+                ):
+                    cleaned_aliases.append(unescaped_raw)
+            cleaned_aliases = [
+                a for a in _dedupe_preserve_order(cleaned_aliases) if a != canon_name
+            ]
+            if cleaned_aliases != orig_aliases:
+                if canon_name == raw_name:
+                    renamed_count += 1
+            if cleaned_aliases:
+                updated["aliases"] = cleaned_aliases
+            elif "aliases" in updated:
+                del updated["aliases"]
             ordered_winners.append((idx, updated))
         else:
             merged_count += len(items) - 1
@@ -213,19 +234,24 @@ def migrate_all_clubs(
                 "custom:club:"
             ):
                 updated["club_id"] = make_custom_club_id(canon_name)
-            aliases = list(updated.get("aliases") or [])
-            win_raw = str(win_entry.get("name") or "").strip()
+            aliases = [
+                html.unescape(str(a)).strip()
+                for a in (updated.get("aliases") or [])
+                if a and str(a).strip()
+            ]
+            win_raw = html.unescape(str(win_entry.get("name") or "")).strip()
             if win_raw and win_raw != canon_name:
                 aliases.append(win_raw)
             best_mv = int(float(updated.get("market_value") or 0))
             for _other_idx, other_entry, _other_canon in items_sorted[1:]:
-                other_raw = str(other_entry.get("name") or "").strip()
+                other_raw = html.unescape(str(other_entry.get("name") or "")).strip()
                 if other_raw and other_raw != canon_name:
                     aliases.append(other_raw)
                     replaced.setdefault(canon_name, set()).add(other_raw)
                 for a in other_entry.get("aliases") or []:
-                    if a and a != canon_name:
-                        aliases.append(a)
+                    a_clean = html.unescape(str(a)).strip()
+                    if a_clean and a_clean != canon_name:
+                        aliases.append(a_clean)
                 try:
                     other_mv = int(float(other_entry.get("market_value") or 0))
                 except Exception:
@@ -234,7 +260,12 @@ def migrate_all_clubs(
                     best_mv = other_mv
             if best_mv:
                 updated["market_value"] = best_mv
-            aliases = [a for a in _dedupe_preserve_order(aliases) if a != canon_name]
+            aliases = [
+                a
+                for a in _dedupe_preserve_order(aliases)
+                if a != canon_name
+                and not is_cross_club_alias_leak(canon_name, a, updated.get("club_id"))
+            ]
             if aliases:
                 updated["aliases"] = aliases
             elif "aliases" in updated:

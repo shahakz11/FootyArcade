@@ -701,7 +701,7 @@
       {
         "player_id": "custom:player:roger-milla-cameroon-attack",
         "player_name": "Roger Milla",
-        "club_name": "JS Saint-Pierroise",
+        "club_name": "Saint-Pierroise",
         "goals": 4,
         "appearances": 5,
         "nationality": "Cameroon"
@@ -879,7 +879,7 @@
       {
         "player_id": "custom:player:zbigniew-boniek-poland-midfield",
         "player_name": "Zbigniew Boniek",
-        "club_name": "Widzew Łódź",
+        "club_name": "Widzew Lodz",
         "goals": 4,
         "appearances": 6,
         "nationality": "Poland"
@@ -988,7 +988,7 @@
       {
         "player_id": "custom:player:roberto-dinamite-brazil-attack",
         "player_name": "Roberto Dinamite",
-        "club_name": "Vasco da Gama",
+        "club_name": "Vasco Da Gama",
         "goals": 3,
         "appearances": 5,
         "nationality": "Brazil"
@@ -1089,7 +1089,7 @@
       {
         "player_id": "custom:player:kazimierz-deyna-poland-midfield",
         "player_name": "Kazimierz Deyna",
-        "club_name": "Legia Warsaw",
+        "club_name": "Legia Warszawa",
         "goals": 3,
         "appearances": 7,
         "nationality": "Poland"
@@ -1389,7 +1389,7 @@
       {
         "player_id": "custom:player:vava-brazil-attack",
         "player_name": "Vavá",
-        "club_name": "Vasco da Gama",
+        "club_name": "Vasco Da Gama",
         "goals": 5,
         "appearances": 4,
         "nationality": "Brazil"
@@ -1535,7 +1535,7 @@
       {
         "player_id": "custom:player:ademir-de-menezes-brazil-attack",
         "player_name": "Ademir de Menezes",
-        "club_name": "Vasco da Gama",
+        "club_name": "Vasco Da Gama",
         "goals": 8,
         "appearances": 6,
         "nationality": "Brazil"
@@ -1559,7 +1559,7 @@
       {
         "player_id": "custom:player:chico-aramburu-brazil-attack",
         "player_name": "Chico Aramburu",
-        "club_name": "Vasco da Gama",
+        "club_name": "Vasco Da Gama",
         "goals": 4,
         "appearances": 4,
         "nationality": "Brazil"
@@ -1607,7 +1607,7 @@
       {
         "player_id": "custom:player:zizinho-brazil-midfield",
         "player_name": "Zizinho",
-        "club_name": "Bangu",
+        "club_name": "Bangu-RJ",
         "goals": 2,
         "appearances": 4,
         "nationality": "Brazil"
@@ -1660,7 +1660,7 @@
       {
         "player_id": "custom:player:ernest-wilimowski-poland-attack",
         "player_name": "Ernest Wilimowski",
-        "club_name": "Ruch Chorzów",
+        "club_name": "Ruch Chorzow",
         "goals": 4,
         "appearances": 1,
         "nationality": "Poland"
@@ -1713,7 +1713,7 @@
       {
         "player_id": "custom:player:edmund-conen-germany-attack",
         "player_name": "Edmund Conen",
-        "club_name": "FV Saarbrücken",
+        "club_name": "Saarbrücken",
         "goals": 4,
         "appearances": 4,
         "nationality": "Germany"

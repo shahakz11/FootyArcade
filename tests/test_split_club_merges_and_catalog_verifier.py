@@ -425,6 +425,274 @@ class TestSplitClubMergesAndCatalogVerifier(unittest.TestCase):
             errs,
         )
 
+    def test_kv_mechelen_krc_mechelen_cross_club_alias_leak_guard(self):
+        from scripts.alias_utils import canonicalize_club_key, is_cross_club_alias_leak
+
+        self.assertTrue(is_cross_club_alias_leak("KV Mechelen", "KRC Mechelen"))
+        self.assertTrue(is_cross_club_alias_leak("KRC Mechelen", "KV Mechelen"))
+        self.assertNotEqual(
+            canonicalize_club_key("KV Mechelen"),
+            canonicalize_club_key("KRC Mechelen"),
+        )
+
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        kv_records = [c for c in all_clubs if c.get("name") == "KV Mechelen"]
+        self.assertEqual(len(kv_records), 1)
+        self.assertNotIn("KRC Mechelen", kv_records[0].get("aliases") or [])
+
+    def test_html_entity_decoding_and_tier1_rejection(self):
+        from scripts.alias_utils import (
+            HTML_ENTITY_RE,
+            canonicalize_club_name,
+            filter_and_canonicalize_clubs,
+            load_aliases_config,
+        )
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        self.assertEqual(canonicalize_club_name("Acqua&amp;Sapone"), "Acqua&Sapone")
+        self.assertEqual(canonicalize_club_name("Hanoi T&amp;T"), "Hanoi T&T")
+        self.assertEqual(canonicalize_club_name("T&amp;T Hanoi"), "Hanoi T&T")
+
+        cfg = load_aliases_config(PROJECT_ROOT)
+        merged = filter_and_canonicalize_clubs(
+            [
+                {
+                    "club_id": "custom:club:hanoi-t-and-amp-t",
+                    "name": "Hanoi T&amp;T",
+                    "market_value": 0,
+                },
+                {
+                    "club_id": "custom:club:t-and-amp-t-hanoi",
+                    "name": "T&amp;T Hanoi",
+                    "market_value": 0,
+                },
+                {
+                    "club_id": "custom:club:acqua-and-amp-sapone",
+                    "name": "Acqua&amp;Sapone",
+                    "market_value": 0,
+                },
+            ],
+            cfg,
+            as_objects=True,
+        )
+        by_name = {c["name"]: c for c in merged}
+        self.assertIn("Hanoi T&T", by_name)
+        self.assertNotIn("T&T Hanoi", by_name)
+        self.assertIn("T&T Hanoi", by_name["Hanoi T&T"].get("aliases") or [])
+        self.assertIn("Acqua&Sapone", by_name)
+        for rec in merged:
+            self.assertIsNone(HTML_ENTITY_RE.search(rec["name"]))
+            for alias in rec.get("aliases") or []:
+                self.assertIsNone(HTML_ENTITY_RE.search(alias))
+
+        # Tier 1 audit_master_entities rejects raw HTML entities in club names and aliases
+        v = PuzzleVerifier(dry_run=True, fix_mode=False)
+        v.all_players = []
+        v.all_clubs = [
+            {
+                "club_id": "custom:club:acqua-and-amp-sapone",
+                "name": "Acqua&amp;Sapone",
+                "market_value": 0,
+            },
+            {
+                "club_id": "custom:club:sample-fc",
+                "name": "Sample FC",
+                "market_value": 0,
+                "aliases": ["Sample &amp; Co"],
+            },
+        ]
+        v._get_career_db_entities = lambda: ({}, {}, {})
+        v._club_catalog_dir = os.path.join(tempfile.gettempdir(), "__nonexistent_club_dir__")
+        v.issues = []
+        v.audit_master_entities()
+        errs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("raw HTML entity in club name 'Acqua&amp;Sapone'" in m for m in errs), errs
+        )
+        self.assertTrue(any("raw HTML entity in alias 'Sample &amp; Co'" in m for m in errs), errs)
+
+        # Live all_clubs.json and games/catalog/clubs/*.json contain zero raw HTML entities
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            live_clubs = json.load(f)
+        for c in live_clubs:
+            self.assertIsNone(HTML_ENTITY_RE.search(c["name"]), f"HTML entity in {c['name']!r}")
+            for a in c.get("aliases") or []:
+                self.assertIsNone(
+                    HTML_ENTITY_RE.search(a), f"HTML entity in alias {a!r} of {c['name']!r}"
+                )
+
+        shard_dir = os.path.join(PROJECT_ROOT, "games", "catalog", "clubs")
+        for fname in os.listdir(shard_dir):
+            if not fname.endswith(".json") or fname == "_manifest.json":
+                continue
+            with open(os.path.join(shard_dir, fname), encoding="utf-8") as f:
+                rows = json.load(f)
+            for row in rows:
+                if isinstance(row, list) and row:
+                    self.assertIsNone(
+                        HTML_ENTITY_RE.search(str(row[0])), f"HTML entity in {fname}: {row[0]!r}"
+                    )
+
+    def test_23_verified_split_clubs_and_20_token_swap_pairs_merged(self):
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        by_id = {str(c["club_id"]): c for c in all_clubs}
+        by_name = {c["name"]: c for c in all_clubs}
+
+        # Numeric Transfermarkt IDs preserved for merged split-identity clubs
+        numeric_expected = {
+            "1091": ("PAOK", 104725000),
+            "2441": ("AEK Athens", 101600000),
+            "7633": ("UNAM Pumas", 55433400),
+            "301": ("FCSB", 40446000),
+            "159": ("Red Star", 105750000),
+            "2282": ("Club Brugge", 75602400),
+            "189": ("Boca Juniors", 250000000),
+            "11854": ("Junior", 20295500),
+            "715": ("Bohemians 1905", 239000),
+            "527": ("Lausanne-Sport", 4398000),
+        }
+        for cid, (expected_name, min_mv) in numeric_expected.items():
+            self.assertIn(cid, by_id, f"Numeric club_id {cid} ({expected_name}) missing")
+            self.assertEqual(by_id[cid]["name"], expected_name)
+            self.assertGreaterEqual(int(by_id[cid].get("market_value") or 0), min_mv)
+
+        # Duplicate custom IDs removed across all 23 split clubs and 20 token-swap pairs
+        removed_ids = [
+            "custom:club:panthessalonikios-athlitikos-omilos-konstantinoupoliton",
+            "custom:club:paok-salonika",
+            "custom:club:paok-saloniki",
+            "custom:club:athlitiki-enosi-konstantinoupoleos",
+            "custom:club:aek",
+            "custom:club:esporte-clube-bahia",
+            "custom:club:deportivo-guadalajara",
+            "custom:club:pumas-unam",
+            "custom:club:pumas",
+            "custom:club:unam",
+            "custom:club:fotbal-fcsb-sa",
+            "custom:club:steaua-bucharest",
+            "custom:club:steaua-bucuresti",
+            "custom:club:fudbalski-klub-crvena-zvezda-beograd",
+            "custom:club:brugge-koninklijke-voetbalvereniging",
+            "custom:club:cercle-brugge-koninklijke-sportvereniging",
+            "custom:club:yellow-red-koninklijke-voetbalclub-mechelen",
+            "custom:club:atletico-boca-juniors",
+            "custom:club:atletico-junior",
+            "custom:club:associacao-chapecoense-de-futebol",
+            "custom:club:genclerbirligi-spor-kulubu",
+            "custom:club:athlitiki-enosi-larisas",
+            "custom:club:athlitiki-enosi-kifisias",
+            "custom:club:kifisia",
+            "custom:club:asociatia-fotbal-uta-arad",
+            "custom:club:banik-ostrava-a-s",
+            "custom:club:bohemians-praha-1905-a-s",
+            "custom:club:football-club-lausanne-sport",
+            "custom:club:sport-lausanne",
+            "custom:club:t-and-amp-t-hanoi",
+            "custom:club:1928-bucaspor",
+            "custom:club:bb-ankara",
+            "custom:club:1926-polatli",
+            "custom:club:1928-buca",
+            "custom:club:salzburg-a",
+            "custom:club:belediye-batman",
+            "custom:club:bb-erzurum",
+            "custom:club:belediye-bingol",
+            "custom:club:bld-derince",
+            "custom:club:brasov-sr",
+            "custom:club:nueva-ciudad",
+            "custom:club:grande-rio",
+            "custom:club:m-st-martin",
+            "custom:club:mtsop-metallurg",
+            "custom:club:slavonac-nk",
+            "custom:club:s-novi-grad",
+            "custom:club:uag-tecos",
+        ]
+        for cid in removed_ids:
+            self.assertNotIn(
+                cid, by_id, f"Split/swap duplicate {cid} still present in all_clubs.json"
+            )
+
+        # City rivals remain distinct
+        self.assertIn("Club Brugge", by_name)
+        self.assertIn("Cercle Brugge", by_name)
+        self.assertIn("KV Mechelen", by_name)
+
+    def test_canonicalize_club_token_and_lp_club_catalog_validation(self):
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        v = PuzzleVerifier(dry_run=True, fix_mode=False)
+        v.all_clubs = [
+            {
+                "club_id": 999999,
+                "name": "Example Athletic",
+                "market_value": 50000000,
+                "aliases": ["Example Ath. Club"],
+            },
+            {
+                "club_id": "custom:club:lodz-sample",
+                "name": "Lodz Sample",
+                "market_value": 1000000,
+            },
+        ]
+
+        # Exact canonical name in all_clubs.json -> is_non_canonical=False
+        self.assertEqual(
+            v._canonicalize_club_token("Example Athletic"), ("Example Athletic", False)
+        )
+        # Catalog alias not in aliases_config.json -> resolves to canonical with is_non_canonical=True
+        self.assertEqual(
+            v._canonicalize_club_token("Example Ath. Club"), ("Example Athletic", True)
+        )
+        # Normalized diacritic variant of catalog name -> resolves to canonical with is_non_canonical=True
+        self.assertEqual(v._canonicalize_club_token("Łódź Sample"), ("Lodz Sample", True))
+        # Unknown club not in catalog -> returns unchanged, and _check_lp_club catches it
+        self.assertEqual(
+            v._canonicalize_club_token("Totally Unknown Rovers"), ("Totally Unknown Rovers", False)
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pack_dir = os.path.join(tmpdir, "games", "league-packs", "test-league", "top_scorers")
+            os.makedirs(pack_dir, exist_ok=True)
+            with open(os.path.join(pack_dir, "c0.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "puzzles": [
+                            {
+                                "id": "p1",
+                                "data": {
+                                    "scorers": [
+                                        {"player_name": "P1", "club_name": "Example Ath. Club"},
+                                        {
+                                            "player_name": "P2",
+                                            "club_name": "Totally Unknown Rovers",
+                                        },
+                                    ]
+                                },
+                            }
+                        ]
+                    },
+                    f,
+                )
+            v.issues = []
+            v.audit_league_packs(root_dir=tmpdir)
+            errs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "non-canonical club_name 'Example Ath. Club' (expected 'Example Athletic')" in m
+                    for m in errs
+                ),
+                errs,
+            )
+            self.assertTrue(
+                any(
+                    "uncatalogued club_name 'Totally Unknown Rovers' missing from all_clubs.json"
+                    in m
+                    for m in errs
+                ),
+                errs,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

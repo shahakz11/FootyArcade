@@ -1,10 +1,10 @@
 {
   "clubs": {
     "file_count": 625,
-    "fingerprint": "9d12778ead6aacb7d2ca5c2ab0fc038bd1b3007c2283b9fff041fdbeea50565c",
-    "seed_bytes": 21737,
+    "fingerprint": "60055a90a2749699cffb97dcdb85cc3ca841d22e9d4e020a3eb652296e1629b5",
+    "seed_bytes": 22417,
     "shard_count": 624,
-    "total_bytes": 1230330
+    "total_bytes": 1233079
   },
   "players": {
     "file_count": 2940,
