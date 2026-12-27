@@ -847,7 +847,15 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     payload.is_replay = true;
   }
 
-  const useBeacon = !!(NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive);
+  if (eventName === 'game_end') {
+    runtimeState.gameEndTrackedCount = (runtimeState.gameEndTrackedCount || 0) + 1;
+  }
+  const useBeacon = !!(
+    NAVIGATION_EVENTS.has(eventName) ||
+    params.useBeacon ||
+    params.keepalive ||
+    (eventName === 'game_end' && runtimeState.forceGameEndBeacon)
+  );
 
   // Bridge to Google Analytics 4 (gtag)
   // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")

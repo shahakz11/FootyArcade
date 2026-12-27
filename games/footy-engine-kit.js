@@ -277,7 +277,7 @@
       }
     };
 
-    function save() {
+    function save(extraFields) {
       if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
       const store = getStorage();
       if (!store || !isFn(cfg.buildState)) return false;
@@ -285,9 +285,37 @@
       return runGuarded(() => {
         const state = cfg.buildState();
         if (state == null) return false;
-        store.saveInProgress(resolve(cfg.puzzleNum), state, getBit());
+        const payload =
+          extraFields && typeof extraFields === 'object' ? { ...state, ...extraFields } : state;
+        store.saveInProgress(resolve(cfg.puzzleNum), payload, getBit());
         return true;
       });
+    }
+
+    function savePendingLoss() {
+      if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
+      const store = getStorage();
+      if (!store) return false;
+
+      return runGuarded(() => {
+        const state = isFn(cfg.buildState) ? cfg.buildState() : {};
+        if (state == null) return false;
+        if (isFn(store.markPendingLoss)) {
+          return store.markPendingLoss(resolve(cfg.puzzleNum), state, getBit());
+        }
+        store.saveInProgress(
+          resolve(cfg.puzzleNum),
+          { ...state, lives: 0, pendingLoss: true },
+          getBit()
+        );
+        return true;
+      });
+    }
+
+    function clearPendingLoss() {
+      const store = getStorage();
+      if (!store || !isFn(store.clearPendingLoss)) return false;
+      return runGuarded(() => store.clearPendingLoss(resolve(cfg.puzzleNum), getBit()));
     }
 
     function restore() {
@@ -298,7 +326,20 @@
         const saved = store.getInProgress(resolve(cfg.puzzleNum), getBit());
         if (!saved || (cfg.validateInProgress && !cfg.validateInProgress(saved))) return false;
         if (saved.elapsedSec > 0) store._solveTimer?.restore?.(saved.elapsedSec);
-        cfg.onRestoreInProgress(saved, { isRestore: true });
+        const isPendingLoss = Boolean(saved.pendingLoss);
+        const runRestore = () =>
+          cfg.onRestoreInProgress(saved, { isRestore: true, pendingLoss: isPendingLoss });
+        if (isPendingLoss && isFn(cfg.onPendingLoss)) {
+          const vl = resolve(cfg.varLifecycle);
+          if (vl && isFn(vl.runWithAutoDeadSuppressed)) {
+            vl.runWithAutoDeadSuppressed(runRestore);
+          } else {
+            runRestore();
+          }
+          if (!isOver()) cfg.onPendingLoss(saved);
+          return true;
+        }
+        runRestore();
         return true;
       });
     }
@@ -337,6 +378,8 @@
 
     return {
       save,
+      savePendingLoss,
+      clearPendingLoss,
       restore,
       checkPlayed,
       hydrate,

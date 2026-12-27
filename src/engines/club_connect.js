@@ -96,6 +96,8 @@ FootyUI.bootGamePermalink(
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
             onEndGame: () => endGame(false, 'out_of_lives'),
+            onPendingLossStart: () => persistence.savePendingLoss(),
+            onPendingLossClear: () => persistence.clearPendingLoss(),
           })
         : null;
 
@@ -106,6 +108,8 @@ FootyUI.bootGamePermalink(
       isBackInTime: () => isBackInTime,
       maxBackDays: () => maxBackDays,
       isGameOver: () => gameOver,
+      varLifecycle: () => varLifecycle,
+      onPendingLoss: () => endGame(false, 'out_of_lives'),
       buildState: () => {
         const hints = [];
         for (let i = 0; i < totalPlayers; i++) {

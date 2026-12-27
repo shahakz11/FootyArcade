@@ -353,6 +353,11 @@ export function startVarReview(opts) {
     varModalClosed = true;
     clearRetryCountdown();
     FootyDialog.close(modalBackdrop);
+    if (!retryingVar && lc?.hasPendingDead?.()) {
+      modalBackdrop.remove();
+      resolvePendingDeadIfIdle(lc);
+      return;
+    }
     modalBackdrop.style.opacity = '0';
     modalBackdrop.style.transition = 'opacity 0.2s ease-out';
     setTimeout(() => {

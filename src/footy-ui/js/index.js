@@ -111,7 +111,8 @@ const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 function FootyModal(cfg) {
   const c = cfg || {};
   let impl,
-    seq = 0;
+    seq = 0,
+    preTracked = false;
   const hideEl = () => {
     const el = $id(c.modalId || 'result-modal');
     if (el) {
@@ -119,16 +120,33 @@ function FootyModal(cfg) {
       FootyDialog.close(el);
     }
   };
-  this.resetTracking = () => impl?.resetTracking();
+  this.resetTracking = () => ((preTracked = false), impl?.resetTracking());
   this.hide = () => (seq++, impl ? impl.hide() : hideEl());
   this.show = (o) => {
     const q = ++seq;
-    return impl
-      ? impl.show(o)
-      : loadModal().then(
-          (m) => (q === seq ? (impl ??= new m.FootyModal(c, this)).show(o) : void 0),
-          (e) => (console.error?.(e), hideEl())
-        );
+    if (impl) return impl.show(o);
+    let showOpts = o;
+    if (runtimeState.forceGameEndBeacon && o && !o.isRestore && !preTracked) {
+      preTracked = true;
+      const outcome = o.outcome || (o.won ? 'win' : o.isPartial ? 'partial' : 'loss');
+      trackEvent('game_end', {
+        won: o.won,
+        outcome,
+        outcome_reason: o.outcomeReason || undefined,
+        score: o.score,
+        maxScore: o.maxScore,
+        lives: o.lives,
+        streak: o.streak,
+        solve_time_sec: o.solveTimeSec ?? this._solveTimer?.getFinalSec?.() ?? undefined,
+        extraDetails: o.title,
+        useBeacon: true,
+      });
+      showOpts = { ...o, _alreadyTrackedGameEnd: true };
+    }
+    return loadModal().then(
+      (m) => (q === seq ? (impl ??= new m.FootyModal(c, this)).show(showOpts) : void 0),
+      (e) => (console.error?.(e), hideEl())
+    );
   };
 }
 

@@ -4,7 +4,7 @@ import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
-import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { getActiveGameMetadata, trackEvent, flushAnalyticsBatch } from './analytics.js';
 import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 const isFn = (v) => typeof v === 'function';
@@ -148,34 +148,115 @@ export function createVarLifecycleController(cfg = {}) {
   const defMs = toMs(cfg.defaultDelayMs, 5800);
   let timer = null;
   let suppress = false;
+  let pendingLossActive = false;
+  let unloadBound = false;
   let lastLc = null;
   let lastEnd = null;
+  let pendingOv = null;
   const isOver = (f = cfg.isGameOver) => isBool(f);
   const getLc = (o) => o || cfg.getLivesCtrl?.() || lastLc;
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => (clearTimeout(timer), (timer = null));
+  const hasOpenVarUi = () =>
+    ['.fa-var-modal-backdrop', '.fa-feedback-backdrop[data-var-defer="true"]'].some((s) =>
+      getDoc()?.querySelector?.(s)
+    );
+  const onUnload = () => {
+    flushPendingLoss({ useBeacon: true });
+  };
+  const bindUnloadListeners = () => {
+    if (unloadBound) return;
+    const win = getWin();
+    if (!win?.addEventListener) return;
+    unloadBound = true;
+    win.addEventListener('pagehide', onUnload);
+    win.addEventListener('beforeunload', onUnload);
+  };
+  const unbindUnloadListeners = () => {
+    if (!unloadBound) return;
+    unloadBound = false;
+    const win = getWin();
+    win?.removeEventListener?.('pagehide', onUnload);
+    win?.removeEventListener?.('beforeunload', onUnload);
+  };
+  const setPendingActive = (active) => {
+    pendingLossActive = active;
+    runtimeState.hasPendingVarLoss = active;
+    if (active) bindUnloadListeners();
+    else unbindUnloadListeners();
+  };
   const clearPendingLoss = () => {
     clearTimer();
+    pendingOv = null;
+    setPendingActive(false);
     getLc()?.cancelPendingDead?.();
+    cfg.onPendingLossClear?.();
+  };
+  const flushPendingLoss = (ov = {}) => {
+    const merged = { ...(pendingOv || null), ...(ov || null) };
+    const lc = getLc(merged.livesCtrl);
+    const isPending = pendingLossActive || timer !== null || Boolean(lc?.hasPendingDead?.());
+    if (!isPending || isOver(merged.isGameOver)) {
+      clearTimer();
+      pendingOv = null;
+      setPendingActive(false);
+      return false;
+    }
+    if (lc?.isDead?.() === false) {
+      clearPendingLoss();
+      return false;
+    }
+    clearTimer();
+    pendingOv = null;
+    setPendingActive(false);
+    const useBeacon = merged.useBeacon !== false;
+    const beforeCount = runtimeState.gameEndTrackedCount || 0;
+    const prevBeacon = runtimeState.forceGameEndBeacon;
+    if (useBeacon) runtimeState.forceGameEndBeacon = true;
+    try {
+      if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
+        lc.confirmDead();
+      } else {
+        getEnd(merged.onEndGame)?.();
+      }
+      if ((runtimeState.gameEndTrackedCount || 0) === beforeCount) {
+        const extra = isFn(cfg.getGameEndPayload) ? cfg.getGameEndPayload() : null;
+        trackEvent('game_end', {
+          won: false,
+          outcome: 'loss',
+          lives: lc?.get?.() ?? 0,
+          ...(extra && typeof extra === 'object' ? extra : null),
+          useBeacon,
+        });
+      }
+      if (useBeacon) flushAnalyticsBatch({ useBeacon: true });
+    } finally {
+      runtimeState.forceGameEndBeacon = prevBeacon;
+    }
+    return true;
   };
   const schedulePendingLoss = (ms = defMs, ov = {}) => {
     clearTimer();
+    pendingOv = ov;
+    setPendingActive(true);
     timer = setTimeout(
       () => {
         timer = null;
-        if (isOver(ov.isGameOver)) return;
+        if (isOver(ov.isGameOver)) {
+          pendingOv = null;
+          setPendingActive(false);
+          return;
+        }
         const lc = getLc(ov.livesCtrl);
-        if (lc?.isDead?.() === false) return;
-        if (
-          ['.fa-var-modal-backdrop', '.fa-feedback-backdrop[data-var-defer="true"]'].some((s) =>
-            getDoc()?.querySelector?.(s)
-          )
-        ) {
+        if (lc?.isDead?.() === false) {
+          clearPendingLoss();
+          return;
+        }
+        if (hasOpenVarUi()) {
           return schedulePendingLoss(1000, ov);
         }
-        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) return lc.confirmDead();
-        getEnd(ov.onEndGame)?.();
+        flushPendingLoss({ ...ov, useBeacon: false });
       },
       toMs(ms, defMs)
     );
@@ -195,7 +276,10 @@ export function createVarLifecycleController(cfg = {}) {
       suppress = false;
     }
     const isDead = !!lc.isDead?.();
-    if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+    if (isDead && varAvailable) {
+      cfg.onPendingLossStart?.();
+      schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+    }
     return { isFinalLife, varAvailable, isDead };
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
@@ -210,8 +294,28 @@ export function createVarLifecycleController(cfg = {}) {
     clearPendingLoss();
     return out === undefined || !!out;
   };
-  const handleRejection = (delayMs = 1000) => {
-    if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
+  const handleRejection = (delayMs) => {
+    if (isOver() || !getLc()?.isDead?.()) return false;
+    if (typeof delayMs === 'number' && delayMs > 0) {
+      schedulePendingLoss(delayMs);
+      return false;
+    }
+    if (getDoc()?.querySelector?.('.fa-var-modal-backdrop')) {
+      clearTimer();
+      setPendingActive(true);
+      return false;
+    }
+    setPendingActive(true);
+    return flushPendingLoss({ useBeacon: false });
+  };
+  const runWithAutoDeadSuppressed = (fn) => {
+    const prev = suppress;
+    suppress = true;
+    try {
+      return isFn(fn) ? fn() : undefined;
+    } finally {
+      suppress = prev;
+    }
   };
   return {
     canOfferVar,
@@ -219,8 +323,11 @@ export function createVarLifecycleController(cfg = {}) {
     handleRejection,
     schedulePendingLoss,
     clearPendingLoss,
+    flushPendingLoss,
+    hasPendingLoss: () => pendingLossActive || Boolean(getLc()?.hasPendingDead?.()),
     guardApproval,
     isAutoDeadSuppressed: () => suppress,
+    runWithAutoDeadSuppressed,
   };
 }
 
@@ -695,9 +802,15 @@ export function createSolveTimer(opts = {}) {
       return;
     start();
   }
+  const hasPendingLoss = () =>
+    Boolean(
+      opts.hasPendingLoss?.() ||
+      runtimeState.hasPendingVarLoss ||
+      runtimeState.activeLivesController?.hasPendingDead?.()
+    );
   const onHide = () => {
     flush();
-    if (started && !stopped) onPauseSave?.();
+    if (started && !stopped && !hasPendingLoss()) onPauseSave?.();
   };
   const onState = () => (isPaused() ? onHide() : sync());
   const toggle = (on) => {

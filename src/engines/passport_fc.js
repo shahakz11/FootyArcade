@@ -259,6 +259,8 @@ FootyUI.bootGamePermalink(
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
             onEndGame: () => endGame(false, 'out_of_lives'),
+            onPendingLossStart: () => savePendingLossProgress(),
+            onPendingLossClear: () => storage?.clearPendingLoss?.(puzzleNum, isBackInTime),
           })
         : null;
 
@@ -1669,6 +1671,17 @@ FootyUI.bootGamePermalink(
       }).checkPlayed();
     }
 
+    function buildProgressState() {
+      return {
+        activeStepIndex: activeStepIndex,
+        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        guessedPlayers: guessedPlayers,
+        stepRecords: stepRecords,
+        revealedHints: Array.from(revealedHints),
+        wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+      };
+    }
+
     function saveCurrentProgress() {
       return FootyEngineKit.createPersistenceLifecycle({
         storage: () => storage,
@@ -1676,15 +1689,19 @@ FootyUI.bootGamePermalink(
         puzzleNum: () => puzzleNum,
         isBackInTime: () => isBackInTime,
         isGameOver: () => gameOver,
-        buildState: () => ({
-          activeStepIndex: activeStepIndex,
-          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-          guessedPlayers: guessedPlayers,
-          stepRecords: stepRecords,
-          revealedHints: Array.from(revealedHints),
-          wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
-        }),
+        buildState: buildProgressState,
       }).save();
+    }
+
+    function savePendingLossProgress() {
+      return FootyEngineKit.createPersistenceLifecycle({
+        storage: () => storage,
+        gameId: GAME_ID,
+        puzzleNum: () => puzzleNum,
+        isBackInTime: () => isBackInTime,
+        isGameOver: () => gameOver,
+        buildState: buildProgressState,
+      }).savePendingLoss();
     }
 
     function restoreInProgressState() {
@@ -1693,6 +1710,9 @@ FootyUI.bootGamePermalink(
         gameId: GAME_ID,
         puzzleNum: () => puzzleNum,
         isBackInTime: () => isBackInTime,
+        isGameOver: () => gameOver,
+        varLifecycle: () => varLifecycle,
+        onPendingLoss: () => endGame(false, 'out_of_lives'),
         onRestoreInProgress: (saved) => {
           if (typeof saved.activeStepIndex === 'number') {
             activeStepIndex = saved.activeStepIndex;
