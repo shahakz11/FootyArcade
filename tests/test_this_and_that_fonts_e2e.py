@@ -25,7 +25,6 @@ from scripts.brand_tokens import (
     SAFE_BOTTOM,
     SAFE_LEFT,
     SAFE_RIGHT,
-    SAFE_RIGHT_FULL,
     SAFE_TOP,
     is_rect_in_safe_zone,
 )
@@ -45,19 +44,19 @@ LOCALIZED_FIXTURES = {
     "en": {
         "header_prompt": "CAN YOU NAME THE PLAYERS WHO MATCH BOTH?",
         "crit_sub_a": "PLAYED FOR",
-        "crit_main_a": "Chelsea",
-        "crit_sub_b": "PLAYED FOR",
-        "crit_main_b": "Bayern Munich",
-        "footer_cta_text": "💬 DROP THE NAMES IN THE COMMENTS 👇",
+        "crit_main_a": "Paris Saint-Germain",
+        "crit_sub_b": "WON THE",
+        "crit_main_b": "FIFA World Cup",
+        "footer_cta_text": "💬 CAN YOU NAME THE OTHER 4? COMMENT 👇",
         "footer_btn_text": "PLAY FULL PUZZLE AT PLAYMAKER.BEST ⚽",
     },
     "es": {
         "header_prompt": "¿PUEDES NOMBRAR A LOS JUGADORES QUE CUMPLEN AMBAS?",
         "crit_sub_a": "JUGÓ EN",
-        "crit_main_a": "Chelsea",
-        "crit_sub_b": "JUGÓ EN",
-        "crit_main_b": "Bayern Munich",
-        "footer_cta_text": "💬 DEJA LOS NOMBRES EN COMENTARIOS 👇",
+        "crit_main_a": "Paris Saint-Germain",
+        "crit_sub_b": "SELECCIÓN",
+        "crit_main_b": "Costa de Marfil",
+        "footer_cta_text": "💬 ¿NOMBRAS A LOS 4 QUE FALTAN? COMENTA 👇",
         "footer_btn_text": "JUEGA EL RETO EN PLAYMAKER.BEST ⚽",
     },
 }
@@ -137,9 +136,20 @@ class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
                             hx1 = hx0 + header_box["width"]
                             hy1 = hy0 + header_box["height"]
                             self.assertGreaterEqual(hx0, SAFE_LEFT)
-                            self.assertLessEqual(hx1, SAFE_RIGHT_FULL)
+                            self.assertLessEqual(hx1, SAFE_RIGHT)
                             self.assertGreaterEqual(hy0, SAFE_TOP)
                             self.assertLessEqual(hy1, SAFE_BOTTOM)
+                            self.assertTrue(
+                                is_rect_in_safe_zone(hx0, hy0, hx1, hy1),
+                                f"Header box out of safe zone for {lang}: {header_box}",
+                            )
+
+                            countdown_box = page.locator(".countdown-hud").bounding_box()
+                            self.assertIsNotNone(countdown_box)
+                            self.assertGreaterEqual(countdown_box["x"], SAFE_LEFT)
+                            self.assertLessEqual(
+                                countdown_box["x"] + countdown_box["width"], SAFE_RIGHT
+                            )
 
                             fx0 = footer_box["x"]
                             fy0 = footer_box["y"]

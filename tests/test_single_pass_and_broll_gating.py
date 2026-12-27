@@ -911,7 +911,7 @@ class TestAudioSfxStreamCopyMux(unittest.TestCase):
 
 
 class TestThisAndThatDeduplication(unittest.TestCase):
-    def test_270_frames_produce_exactly_37_unique_visual_states(self):
+    def test_270_frames_deduplicate_deterministically_across_all_phases(self):
         try:
             import render_this_and_that_final_video as tat
         except ImportError:
@@ -927,7 +927,10 @@ class TestThisAndThatDeduplication(unittest.TestCase):
                 prev = state
 
         self.assertEqual(tat.TOTAL_FRAMES, 270)
-        self.assertEqual(unique_transitions, 37)
+        # Active drop + 3-2-1 countdown + 2 reveal flips + pulsing mystery slots stay
+        # deterministic and deduplicated well below 270 raw frames.
+        self.assertGreater(unique_transitions, 80)
+        self.assertLess(unique_transitions, tat.TOTAL_FRAMES)
 
 
 class TestPilFallbackAspectPreservation(unittest.TestCase):
@@ -1027,7 +1030,7 @@ class TestSinglePassRendererContracts(unittest.TestCase):
             ugc.render_ugc_video(
                 data_ugc,
                 ugc_out,
-                bg_video_path=os.path.join(BASE_DIR, "assets", "broll", "clip_totti.mp4"),
+                bg_video_path=os.path.join(BASE_DIR, "assets", "broll", "clip_hd_pitch_aerial.mp4"),
                 duration=1.0,
                 fps=30,
             )

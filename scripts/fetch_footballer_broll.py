@@ -57,8 +57,10 @@ from scripts.broll_manager import (  # noqa: E402
     BROLL_DIR,
     MAX_ASPECT_RATIO,
     MIN_ASPECT_RATIO,
+    MIN_HEALTHY_HD_BROLL_POOL,
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
+    get_broll_pool_health,
     is_off_brand_broll_clip,
     is_off_brand_broll_text,
     validate_broll_dimensions,
@@ -114,7 +116,26 @@ DEFAULT_STOCK_FOOTBALL_QUERIES: tuple[str, ...] = (
     "soccer player training",
     "football match goalkeeper",
     "soccer ball grass field",
+    "football stadium night floodlights",
+    "soccer stadium crowd",
+    "football player dribbling",
+    "soccer match action",
+    "football pitch aerial",
+    "soccer penalty kick",
 )
+DEFAULT_WIKIMEDIA_FOOTBALL_QUERIES: tuple[str, ...] = (
+    "association football match",
+    "footballer stadium",
+    "UEFA Champions League football",
+    "Premier League football",
+    "FIFA World Cup football",
+    "Bundesliga football",
+    "football goalkeeper",
+    "football stadium floodlights",
+    "La Liga football",
+    "Serie A football",
+)
+DEFAULT_MAX_REPLENISH_LIMIT = 20
 WIKIMEDIA_VIDEO_MIMES: tuple[str, ...] = ("video/mp4", "video/webm", "application/ogg")
 WIKIMEDIA_IMAGE_MIMES: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
 
@@ -1627,6 +1648,26 @@ def _ingest_multi_source_candidate(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def resolve_replenishment_limit(
+    requested_limit: int,
+    *,
+    broll_dir: str = BROLL_DIR,
+    min_real_hd_clips: int = MIN_HEALTHY_HD_BROLL_POOL,
+    max_replenish_limit: int = DEFAULT_MAX_REPLENISH_LIMIT,
+) -> int:
+    """
+    Computes the effective per-run fetch limit in replenishment mode.
+    When active real preferred HD clips are below `min_real_hd_clips`, raises the limit
+    to cover the deficit (capped at `max_replenish_limit`).
+    """
+    health = get_broll_pool_health(broll_dir=broll_dir, min_hd_clips=min_real_hd_clips)
+    real_hd = int(health.get("real_preferred_hd_count", 0))
+    if real_hd >= min_real_hd_clips:
+        return requested_limit
+    deficit = min_real_hd_clips - real_hd
+    return min(max_replenish_limit, max(requested_limit, deficit))
+
+
 def run_pipeline(
     players: Sequence[str],
     *,
@@ -1646,10 +1687,15 @@ def run_pipeline(
     pexels_api_key: str | None = None,
     pixabay_api_key: str | None = None,
     require_cookies_for_ytdlp: bool = False,
+    replenish: bool = False,
 ) -> PipelineReport:
     """Executes the multi-source footballer & pitch b-roll fetching, filtering, and trimming pipeline."""
     report = PipelineReport(dry_run=dry_run, requested_players=list(players))
     os.makedirs(broll_dir, exist_ok=True)
+    effective_limit = (
+        resolve_replenishment_limit(limit, broll_dir=broll_dir) if replenish else limit
+    )
+    limit = effective_limit
     existing_slugs = discover_existing_broll_slugs(broll_dir=broll_dir, manifest_path=manifest_path)
     manifest = load_manifest(manifest_path)
     effective_cookies = resolve_cookies_file(cookies_file)
@@ -1739,15 +1785,17 @@ def run_pipeline(
             if dry_run:
                 _bump_source_count(report, "wikimedia", "skipped")
                 continue
-            wiki_queries = list(DEFAULT_STOCK_FOOTBALL_QUERIES[:2])
-            for p in list(players)[:3]:
+            wiki_queries = list(DEFAULT_WIKIMEDIA_FOOTBALL_QUERIES)
+            for p in list(players)[:6]:
                 if p and not has_existing_clip(p, existing_slugs):
                     wiki_queries.insert(0, f"{p} football")
             for query in wiki_queries:
                 if total_saved >= limit:
                     break
                 s_errs = []
-                cands = search_wikimedia_candidates(query, limit=limit - total_saved, errors=s_errs)
+                cands = search_wikimedia_candidates(
+                    query, limit=max(limit - total_saved, 6), errors=s_errs
+                )
                 if s_errs:
                     report.errors.extend(s_errs)
                     _bump_source_count(report, "wikimedia", "errors")
@@ -2273,6 +2321,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--replenish",
+        action="store_true",
+        help=(
+            "Replenishment mode: automatically raise --limit when real preferred HD clips "
+            f"are below MIN_HEALTHY_HD_BROLL_POOL ({MIN_HEALTHY_HD_BROLL_POOL})"
+        ),
+    )
+    parser.add_argument(
         "--json-summary",
         type=str,
         default=None,
@@ -2342,6 +2398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cookies_file=args.cookies,
         sources=active_sources,
         require_cookies_for_ytdlp=multi_source_mode,
+        replenish=args.replenish,
     )
 
     eligible_players = max(

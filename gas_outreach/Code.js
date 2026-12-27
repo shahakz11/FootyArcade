@@ -57,6 +57,7 @@ const GMAIL_SEARCH_MAX_THREADS = 500;
 const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
 const DAILY_PIPELINE_HANDLER = 'runDailyOutreachPipeline';
 const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_HANDLER];
+const MAX_PROJECT_TRIGGERS = 20;
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
 const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
 const FOLLOWUP_DELAY_DAYS = 7;
@@ -542,7 +543,15 @@ function isAllowedSameSiteRedirectTarget(targetUrl, expectedApexDomain) {
  * Every UrlFetchApp.fetch call enforces followRedirects: false and muteHttpExceptions: true.
  * Every redirect target is re-validated via validateAndNormalizeDomain() before fetching.
  */
-function fetchWithBoundedSameSiteRedirects(initialUrl, expectedApexDomain, fetchOptions, maxHops) {
+function fetchWithBoundedSameSiteRedirects(
+  initialUrl,
+  expectedApexDomain,
+  fetchOptions,
+  maxHops,
+  startTimeMs
+) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const hopLimit = typeof maxHops === 'number' && maxHops >= 0 ? maxHops : MAX_REDIRECT_HOPS;
   let currentUrl = initialUrl;
   let parsedCurrent = parseHttpUrl(currentUrl);
@@ -560,6 +569,17 @@ function fetchWithBoundedSameSiteRedirects(initialUrl, expectedApexDomain, fetch
   const baseOpts = fetchOptions && typeof fetchOptions === 'object' ? fetchOptions : {};
 
   for (let hop = 0; hop <= hopLimit; hop++) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      return {
+        response: null,
+        finalUrl: currentUrl,
+        baseUrl: parsedCurrent.baseUrl,
+        statusCode: 0,
+        hops: hop,
+        abortedReason: 'time_limit',
+      };
+    }
+
     const reqOpts = Object.assign({}, baseOpts, {
       muteHttpExceptions: true,
       followRedirects: false,
@@ -829,12 +849,13 @@ function writeMatrixToSheetSafe_(sheet, startRow, startCol, matrix) {
 }
 
 /**
- * Migrates legacy 10-column or pre-PR-#475 15-column sheets so follow-up headers
- * (Thread ID, Follow-Up Stage, Next Action Date) exist without overwriting attribution columns.
+ * Migrates legacy 10-column, pre-PR-#475 15-column, or partially migrated sheets so follow-up
+ * headers (Thread ID, Follow-Up Stage, Next Action Date) exist without duplicating existing
+ * follow-up headers or overwriting attribution columns.
  * - Idempotent: if all 3 follow-up headers already exist anywhere in row 1, makes no shifts.
- * - If any OUTREACH_ATTRIBUTION_HEADERS occupy columns K to O (specifically colliding with
- *   columns 11 to 13) and follow-up headers are missing, shifts columns 11..lastCol right by 3
- *   (moving K..O to N..R) before writing follow-up headers to K1:M1.
+ * - If only 1 or 2 follow-up headers are missing, inserts or appends ONLY the missing headers.
+ * - If any OUTREACH_ATTRIBUTION_HEADERS exist in row 1, inserts only the missing header count
+ *   immediately before the earliest attribution column so attribution data is shifted intact.
  */
 function migrateAndEnsureFollowUpHeaders_(sheet) {
   if (!sheet) {
@@ -855,7 +876,11 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const existingStageCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null;
   const existingNextDateCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null;
 
-  if (existingThreadCol && existingStageCol && existingNextDateCol) {
+  const missingHeaders = FOLLOWUP_HEADERS.filter(
+    (headerName) => !headerToCol[normalizeSheetHeader_(headerName)]
+  );
+
+  if (missingHeaders.length === 0) {
     return {
       threadIdCol: existingThreadCol,
       followupStageCol: existingStageCol,
@@ -868,36 +893,49 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
   const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
 
-  // Detect whether any attribution header occupies columns K..M (11..13, indices 10..12)
-  // which would be overwritten by writing the 3 follow-up headers at K..M.
-  let hasAttributionInFollowUpSlot = false;
-  for (let c = COL_THREAD_ID - 1; c < Math.min(headerRow.length, COL_NEXT_ACTION_DATE); c++) {
-    if (attributionSet.has(normalizeSheetHeader_(headerRow[c]))) {
-      hasAttributionInFollowUpSlot = true;
-      break;
-    }
-  }
-
-  if (hasAttributionInFollowUpSlot) {
-    const shiftCount = FOLLOWUP_HEADERS.length;
-    if (typeof sheet.insertColumnsBefore === 'function') {
-      sheet.insertColumnsBefore(COL_THREAD_ID, shiftCount);
-    } else {
-      const shiftWidth = Math.max(1, lastCol - (COL_THREAD_ID - 1));
-      const existingTailValues = sheet.getRange(1, COL_THREAD_ID, lastRow, shiftWidth).getValues();
-      writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID + shiftCount, existingTailValues);
-      if (lastRow > 1) {
-        const blankRows = [];
-        for (let r = 1; r < lastRow; r++) {
-          blankRows.push(['', '', '']);
-        }
-        writeMatrixToSheetSafe_(sheet, 2, COL_THREAD_ID, blankRows);
+  let firstAttributionCol = null;
+  let lastNonEmptyHeaderCol = 0;
+  for (let c = 0; c < headerRow.length; c++) {
+    const norm = normalizeSheetHeader_(headerRow[c]);
+    if (norm) {
+      lastNonEmptyHeaderCol = c + 1;
+      if (firstAttributionCol === null && attributionSet.has(norm)) {
+        firstAttributionCol = c + 1;
       }
     }
   }
 
-  writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID, [FOLLOWUP_HEADERS]);
-  const followUpHeaderRange = sheet.getRange(1, COL_THREAD_ID, 1, FOLLOWUP_HEADERS.length);
+  const missingCount = missingHeaders.length;
+  let writeStartCol;
+
+  if (firstAttributionCol !== null) {
+    writeStartCol = firstAttributionCol;
+    if (typeof sheet.insertColumnsBefore === 'function') {
+      sheet.insertColumnsBefore(firstAttributionCol, missingCount);
+    } else {
+      const shiftWidth = Math.max(1, lastCol - (firstAttributionCol - 1));
+      const existingTailValues = sheet
+        .getRange(1, firstAttributionCol, lastRow, shiftWidth)
+        .getValues();
+      writeMatrixToSheetSafe_(sheet, 1, firstAttributionCol + missingCount, existingTailValues);
+      if (lastRow > 1) {
+        const blankRow = [];
+        for (let b = 0; b < missingCount; b++) {
+          blankRow.push('');
+        }
+        const blankRows = [];
+        for (let r = 1; r < lastRow; r++) {
+          blankRows.push(blankRow.slice());
+        }
+        writeMatrixToSheetSafe_(sheet, 2, firstAttributionCol, blankRows);
+      }
+    }
+  } else {
+    writeStartCol = Math.max(lastNonEmptyHeaderCol + 1, COL_THREAD_ID);
+  }
+
+  writeMatrixToSheetSafe_(sheet, 1, writeStartCol, [missingHeaders]);
+  const followUpHeaderRange = sheet.getRange(1, writeStartCol, 1, missingCount);
   if (typeof followUpHeaderRange.setBackground === 'function') {
     followUpHeaderRange
       .setBackground('#0E0E0E')
@@ -907,6 +945,54 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   }
 
   return resolveFollowUpColumns_(sheet);
+}
+
+/**
+ * Builds a sanitized outreach row aligned to the live sheet header index map (1-based columns)
+ * instead of assuming fixed positional indices.
+ */
+function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
+  const fieldByHeader = [
+    ['Status', fields.status],
+    ['Company / Entity', fields.company],
+    ['Category', fields.category],
+    ['Recipient Email', fields.email],
+    ['Fallback Channel', fields.fallbackChannel],
+    ['Fallback URL / Handle', fields.fallbackUrl],
+    ['Subject', fields.subject],
+    ['Email Body', fields.body],
+    ['Sent Timestamp', fields.sentTimestamp !== undefined ? fields.sentTimestamp : ''],
+    ['Notes / Log', fields.notes],
+    ['Thread ID', fields.threadId !== undefined ? fields.threadId : ''],
+    ['Follow-Up Stage', fields.followupStage !== undefined ? fields.followupStage : ''],
+    ['Next Action Date', fields.nextActionDate !== undefined ? fields.nextActionDate : ''],
+  ];
+
+  let rowWidth = Math.max(HEADERS.length, Number(minWidth) || 0);
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    if (col && col > rowWidth) {
+      rowWidth = col;
+    }
+  }
+
+  const row = [];
+  for (let c = 0; c < rowWidth; c++) {
+    row.push('');
+  }
+
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    const targetIdx = col ? col - 1 : i;
+    if (targetIdx >= 0) {
+      while (row.length <= targetIdx) {
+        row.push('');
+      }
+      row[targetIdx] = fieldByHeader[i][1] !== undefined ? fieldByHeader[i][1] : '';
+    }
+  }
+
+  return sanitizeRow(row);
 }
 
 /**
@@ -2847,7 +2933,6 @@ function getLeadIdentityKey(email, fallbackUrl, company) {
  *   FALLBACK_SENT, SKIP, NEEDS_FALLBACK, ERROR).
  */
 function setupSheetTab(tabName, leads, options) {
-  const opts = options && typeof options === 'object' ? options : {};
   const ss = getTargetSpreadsheet();
   let sheet = ss.getSheetByName(tabName);
 
@@ -3018,50 +3103,55 @@ function setupSheetTab(tabName, leads, options) {
     ').';
   Logger.log(summaryLine);
 
-  const summary = {
+  const suppressAlert = Boolean(options && options.suppressAlert === true);
+  if (!suppressAlert) {
+    showUiAlertIfAvailable(
+      'Sync Complete — ' + tabName,
+      formatSetupTabAlertBody_({
+        totalLeads: leads.length,
+        added: added,
+        updated: updated,
+        preserved: preserved,
+      })
+    );
+  }
+
+  return {
     tabName: tabName,
     totalLeads: leads.length,
     added: added,
     updated: updated,
     preserved: preserved,
   };
-
-  if (opts.suppressAlert !== true) {
-    showSetupSheetTabAlert_(summary);
-  }
-
-  return summary;
 }
 
-function showSetupSheetTabAlert_(summary) {
-  if (!summary) return;
-  showUiAlertIfAvailable(
-    'Sync Complete — ' + summary.tabName,
+function formatSetupTabAlertBody_(result) {
+  return (
     'Added: ' +
-      summary.added +
-      '\nUpdated (READY/PENDING_REVIEW): ' +
-      summary.updated +
-      '\nPreserved: ' +
-      summary.preserved +
-      '\nTotal leads in catalog: ' +
-      summary.totalLeads
+    result.added +
+    '\nUpdated (READY/PENDING_REVIEW): ' +
+    result.updated +
+    '\nPreserved: ' +
+    result.preserved +
+    '\nTotal leads in catalog: ' +
+    result.totalLeads
   );
 }
 
 function setupSpanishOutreachTab() {
-  const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
+  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
     setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true })
   );
-  showSetupSheetTabAlert_(res);
-  return res;
+  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  return result;
 }
 
 function setupEnglishOutreachTab() {
-  const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
+  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
     setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
   );
-  showSetupSheetTabAlert_(res);
-  return res;
+  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  return result;
 }
 
 /**
@@ -3088,25 +3178,38 @@ function promptProspectDomains() {
   const isSpanish = !langResponse.getResponseText().trim().toUpperCase().includes('EN');
 
   const rawDomains = text.split(/[\n,;]+/);
+  const domains = rawDomains.map((raw) => raw.trim()).filter(Boolean);
+  const startTimeMs = Date.now();
   let addedCount = 0;
   const duplicateDomains = [];
   const errors = [];
+  const skippedTimeoutDomains = [];
 
-  rawDomains.forEach((raw) => {
-    const d = raw.trim();
-    if (d) {
-      try {
-        const res = prospectAndAddDomain(d, isSpanish);
-        if (res && res.success) {
-          addedCount++;
-        } else if (res && res.duplicate) {
-          duplicateDomains.push(res.domain || d);
-        }
-      } catch (err) {
-        errors.push(d + ' (' + (err.message || String(err)) + ')');
+  for (let i = 0; i < domains.length; i++) {
+    const d = domains[i];
+    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      for (let j = i; j < domains.length; j++) {
+        skippedTimeoutDomains.push(domains[j]);
       }
+      break;
     }
-  });
+    try {
+      const res = prospectAndAddDomain(d, isSpanish, startTimeMs);
+      if (res && res.timedOut) {
+        for (let j = i; j < domains.length; j++) {
+          skippedTimeoutDomains.push(domains[j]);
+        }
+        break;
+      }
+      if (res && res.success) {
+        addedCount++;
+      } else if (res && res.duplicate) {
+        duplicateDomains.push(res.domain || d);
+      }
+    } catch (err) {
+      errors.push(d + ' (' + (err.message || String(err)) + ')');
+    }
+  }
 
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
   let summaryMsg =
@@ -3122,10 +3225,24 @@ function promptProspectDomains() {
       ' duplicados ya existentes:\n- ' +
       duplicateDomains.join('\n- ');
   }
+  if (skippedTimeoutDomains.length > 0) {
+    summaryMsg +=
+      '\n\n⏱️ Límite de tiempo alcanzado; se omitieron ' +
+      skippedTimeoutDomains.length +
+      ' dominios sin procesar:\n- ' +
+      skippedTimeoutDomains.join('\n- ');
+  }
   if (errors.length > 0) {
     summaryMsg += '\n\n⚠️ No se pudieron analizar:\n- ' + errors.join('\n- ');
   }
   ui.alert('Resultado de Auto-Prospección', summaryMsg, ui.ButtonSet.OK);
+  return {
+    addedCount: addedCount,
+    duplicateDomains: duplicateDomains,
+    skippedTimeoutDomains: skippedTimeoutDomains,
+    errors: errors,
+    timedOut: skippedTimeoutDomains.length > 0,
+  };
 }
 
 /**
@@ -3148,7 +3265,9 @@ function isValidProspectEmail(rawEmail) {
 /**
  * Crawls a domain, extracts emails/forms/socials, creates tailored pitch, and appends to Sheet
  */
-function prospectAndAddDomain(rawDomain, isSpanish) {
+function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const domain = validateAndNormalizeDomain(rawDomain);
 
   if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
@@ -3163,14 +3282,25 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
     return { success: false, duplicate: true, domain: domain };
   }
 
+  if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+    return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+  }
+
   // 1. Fetch Homepage (following bounded same-site redirects with followRedirects: false)
   let html = '';
   let canonicalBaseUrl = 'https://' + domain;
   const homeHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
   try {
-    const homeFetch = fetchWithBoundedSameSiteRedirects(canonicalBaseUrl, domain, {
-      headers: homeHeaders,
-    });
+    const homeFetch = fetchWithBoundedSameSiteRedirects(
+      canonicalBaseUrl,
+      domain,
+      { headers: homeHeaders },
+      MAX_REDIRECT_HOPS,
+      effectiveStartTimeMs
+    );
+    if (homeFetch.abortedReason === 'time_limit') {
+      return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+    }
     if (homeFetch.baseUrl) {
       canonicalBaseUrl = homeFetch.baseUrl;
     }
@@ -3178,8 +3308,20 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       html = homeFetch.response.getContentText() || '';
     }
   } catch (e) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+    }
     try {
-      const httpHomeFetch = fetchWithBoundedSameSiteRedirects('http://' + domain, domain, {});
+      const httpHomeFetch = fetchWithBoundedSameSiteRedirects(
+        'http://' + domain,
+        domain,
+        {},
+        MAX_REDIRECT_HOPS,
+        effectiveStartTimeMs
+      );
+      if (httpHomeFetch.abortedReason === 'time_limit') {
+        return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+      }
       if (httpHomeFetch.baseUrl) {
         canonicalBaseUrl = httpHomeFetch.baseUrl;
       }
@@ -3219,11 +3361,21 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
   if (cleanEmails.length === 0) {
     for (let s = 0; s < subpages.length; s++) {
+      if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+        return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+      }
       const subUrl = canonicalBaseUrl + '/' + subpages[s];
       try {
-        const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-        });
+        const subFetch = fetchWithBoundedSameSiteRedirects(
+          subUrl,
+          domain,
+          { headers: { 'User-Agent': 'Mozilla/5.0' } },
+          MAX_REDIRECT_HOPS,
+          effectiveStartTimeMs
+        );
+        if (subFetch.abortedReason === 'time_limit') {
+          return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+        }
         if (subFetch.response && subFetch.statusCode === 200) {
           fallbackFormUrl = subFetch.finalUrl || subUrl;
           const subHtml = subFetch.response.getContentText() || '';
@@ -3330,30 +3482,37 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       }
     }
 
-    sheet.appendRow(
-      sanitizeRow([
-        initialStatus,
-        company,
-        detectedCategory.label,
-        primaryEmail,
-        fallbackChannel,
-        fallbackUrl,
-        subject,
-        body,
-        '',
-        notesLog,
-        '',
-        '',
-        '',
-      ])
+    migrateAndEnsureFollowUpHeaders_(sheet);
+    const headerToCol = readSheetHeaderIndexMap_(sheet);
+    const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    const rowToAppend = buildOutreachRowFromHeaderMap_(
+      headerToCol,
+      {
+        status: initialStatus,
+        company: company,
+        category: detectedCategory.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: subject,
+        body: body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      },
+      rowWidth
     );
+    sheet.appendRow(rowToAppend);
 
     // Apply status dropdown validation to newly appended row
     const lastRow = sheet.getLastRow();
+    const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
     const statusRule = SpreadsheetApp.newDataValidation()
       .requireValueInList(STATUS_OPTIONS, true)
       .build();
-    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    sheet.getRange(lastRow, statusCol).setDataValidation(statusRule);
     safeSpreadsheetFlush();
 
     return { success: true, company: company, email: primaryEmail, domain: domain };
@@ -3834,7 +3993,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
     clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
 
     const props = PropertiesService.getScriptProperties();
-    if (tabName && props && typeof props.setProperty === 'function') {
+    if (props && typeof props.setProperty === 'function') {
       props.setProperty(RESUME_TAB_PROPERTY, tabName);
     }
 
@@ -3843,7 +4002,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
       'Scheduled auto-resume trigger ' +
         RESUME_TRIGGER_HANDLER +
         ' for ' +
-        (tabName || '(default)') +
+        tabName +
         ' in ' +
         Math.round(delayMs / 1000) +
         's (reason=' +
@@ -3878,12 +4037,10 @@ function resumeBatchSendOutreach() {
     fromResumeTrigger: true,
   });
   if (result && result.stoppedReason === 'locked') {
-    const retryInfo = scheduleResumeTrigger(targetTabName, 'locked');
+    const retryTabName = targetTabName || OUTREACH_TAB_ES;
+    const retryInfo = scheduleResumeTrigger(retryTabName, 'locked');
     if (retryInfo && retryInfo.scheduled) {
-      return {
-        ...result,
-        resumeScheduled: true,
-      };
+      return { ...result, resumeScheduled: true };
     }
   }
   return result;
@@ -3962,16 +4119,30 @@ function formatIsoDateOnly(timestampMs) {
 }
 
 /**
- * Computes an ISO date string (YYYY-MM-DD) `daysAhead` days after `baseMs`.
+ * Computes an ISO date string (YYYY-MM-DD) `daysAhead` calendar days after `baseMs`
+ * in the script timezone using UTC calendar arithmetic (DST-safe).
  */
 function computeNextActionDateIso(baseMs, daysAhead) {
-  const offsetDays = typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? daysAhead : 0;
-  return formatIsoDateOnly(baseMs + offsetDays * 24 * 60 * 60 * 1000);
+  const offsetDays =
+    typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? Math.trunc(daysAhead) : 0;
+  const baseDateIso = formatIsoDateOnly(baseMs);
+  const parts = baseDateIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) {
+    return baseDateIso;
+  }
+  const target = new Date(
+    Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]) + offsetDays)
+  );
+  const y = String(target.getUTCFullYear()).padStart(4, '0');
+  const m = String(target.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(target.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
 }
 
 /**
  * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD in the script timezone,
- * or '' if invalid.
+ * or '' if invalid. Bare YYYY-MM-DD strings return unchanged; full ISO timestamps with time or
+ * timezone suffixes are parsed as instants and formatted in the script timezone.
  */
 function normalizeIsoDateOnly(value) {
   const isDateObj =
@@ -3983,12 +4154,15 @@ function normalizeIsoDateOnly(value) {
     .replace(/^'/, '')
     .trim();
   if (!str) return '';
-  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
   const parsed = Date.parse(str);
   if (!Number.isNaN(parsed)) {
     return formatIsoDateOnly(parsed);
   }
+  const isoPrefixMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoPrefixMatch) return isoPrefixMatch[1];
   return '';
 }
 
@@ -3998,7 +4172,22 @@ function normalizeIsoDateOnly(value) {
  */
 function sendInitialEmailAndCaptureThreadId(recipient, subject, body, sendOptions) {
   const draft = GmailApp.createDraft(recipient, subject, body, sendOptions);
-  const sentMessage = draft.send();
+  let sentMessage;
+  try {
+    sentMessage = draft.send();
+  } catch (sendErr) {
+    try {
+      if (draft && typeof draft.deleteDraft === 'function') {
+        draft.deleteDraft();
+      }
+    } catch (deleteErr) {
+      Logger.log(
+        'Warning: failed to delete orphaned outreach draft after send error: ' +
+          (deleteErr && deleteErr.message ? deleteErr.message : String(deleteErr))
+      );
+    }
+    throw sendErr;
+  }
   let threadId = '';
   if (sentMessage && typeof sentMessage.getThread === 'function') {
     const thread = sentMessage.getThread();
@@ -4018,15 +4207,20 @@ function withOutreachSendLock_(options, callback) {
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
     if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
-    const lockedAlert =
+    const lockedAlertTitle =
       opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody
-        ? { title: opts.lockedAlertTitle, body: opts.lockedAlertBody }
+        ? opts.lockedAlertTitle
         : null;
-    if (opts.returnAlertEnvelope) {
-      return { result: opts.lockedResult, alert: lockedAlert };
+    const lockedAlertBody = lockedAlertTitle ? opts.lockedAlertBody : null;
+    if (opts.returnOutcome) {
+      return {
+        result: opts.lockedResult,
+        alertTitle: lockedAlertTitle,
+        alertBody: lockedAlertBody,
+      };
     }
-    if (lockedAlert) {
-      showUiAlertIfAvailable(lockedAlert.title, lockedAlert.body);
+    if (lockedAlertTitle && lockedAlertBody) {
+      showUiAlertIfAvailable(lockedAlertTitle, lockedAlertBody);
     }
     return opts.lockedResult;
   }
@@ -4517,9 +4711,13 @@ function validateOutreachSendPreflight_(options) {
   if (!complianceConfig.isValid) {
     const configErrorMsg = `${opts.compliancePrefix}: missing or invalid required Script Properties (${complianceConfig.missing.join(', ')}). Configure OUTREACH_SENDER_NAME and OUTREACH_REPLY_TO in Project Settings -> Script Properties.`;
     Logger.log(configErrorMsg);
-    const shouldAlert = Boolean(opts.showAlert && opts.complianceAlertTitle);
+    const alertTitle =
+      opts.showAlert && opts.complianceAlertTitle ? opts.complianceAlertTitle : null;
+    const alertBody = alertTitle ? configErrorMsg : null;
     return {
       ok: false,
+      alertTitle,
+      alertBody,
       result: buildResult({
         errors: 1,
         stoppedReason: 'missing_compliance_config',
@@ -4527,8 +4725,6 @@ function validateOutreachSendPreflight_(options) {
         missingProperties: complianceConfig.missing,
         remainingQuota: MailApp.getRemainingDailyQuota(),
       }),
-      alertTitle: shouldAlert ? opts.complianceAlertTitle : null,
-      alertBody: shouldAlert ? configErrorMsg : null,
     };
   }
 
@@ -4548,20 +4744,21 @@ function validateOutreachSendPreflight_(options) {
       ` run bounces: ${circuitBreaker.runHardBounces}.${cooldownDetail}` +
       ' Review bounced addresses and run clearBounceCircuitBreakerCooldown() (or use the Playmaker Outreach menu) to clear an active cooldown after remediation.';
     Logger.log(breakerMsg);
-    const shouldAlert = Boolean(opts.showAlert);
-    const bounceTitle =
-      opts.bounceAlertTitle ||
-      opts.quotaAlertTitle ||
-      'Outreach Send Paused — Bounce Circuit Breaker';
+    const alertTitle = opts.showAlert
+      ? opts.bounceAlertTitle ||
+        opts.quotaAlertTitle ||
+        'Outreach Send Paused — Bounce Circuit Breaker'
+      : null;
+    const alertBody = alertTitle ? breakerMsg : null;
     return {
       ok: false,
+      alertTitle,
+      alertBody,
       result: buildResult({
         stoppedReason: 'bounce_circuit_breaker',
         circuitBreaker: circuitBreaker,
         remainingQuota: remainingQuota,
       }),
-      alertTitle: shouldAlert ? bounceTitle : null,
-      alertBody: shouldAlert ? breakerMsg : null,
     };
   }
 
@@ -4571,9 +4768,9 @@ function validateOutreachSendPreflight_(options) {
   if (typeof opts.maxSends === 'number' && opts.maxSends <= 0) {
     return {
       ok: false,
-      result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }),
       alertTitle: null,
       alertBody: null,
+      result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }),
     };
   }
 
@@ -4581,14 +4778,16 @@ function validateOutreachSendPreflight_(options) {
     if (typeof opts.formatQuotaLog === 'function') {
       Logger.log(opts.formatQuotaLog(remainingQuota, quotaReserve));
     }
-    const shouldAlert = Boolean(
+    const alertTitle =
       opts.showAlert && opts.quotaAlertTitle && typeof opts.formatQuotaAlertBody === 'function'
-    );
+        ? opts.quotaAlertTitle
+        : null;
+    const alertBody = alertTitle ? opts.formatQuotaAlertBody(remainingQuota, quotaReserve) : null;
     return {
       ok: false,
+      alertTitle,
+      alertBody,
       result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }),
-      alertTitle: shouldAlert ? opts.quotaAlertTitle : null,
-      alertBody: shouldAlert ? opts.formatQuotaAlertBody(remainingQuota, quotaReserve) : null,
     };
   }
 
@@ -4927,15 +5126,14 @@ function paceOutreachSend_(startTimeMs) {
  * operator UI alerts, and deduplicated ScriptApp auto-resume triggers.
  */
 function batchSendActiveTabOutreach(targetTabName, options) {
-  const runOpts = options && typeof options === 'object' ? options : {};
-  const fromResumeTrigger = runOpts.fromResumeTrigger === true;
+  const fromResumeTrigger = Boolean(options && options.fromResumeTrigger === true);
   const baseResult = { sent: 0, skipped: 0, errors: 0 };
   const outcome = withOutreachSendLock_(
     {
+      returnOutcome: true,
       lockedLogMessage:
         'Batch send skipped: another send run is already active (script lock unavailable).',
       showAlert: true,
-      returnAlertEnvelope: true,
       lockedAlertTitle: 'Outreach Batch Skipped',
       lockedAlertBody:
         'Another outreach send run is already active. Wait for it to finish before starting a new batch.',
@@ -4954,7 +5152,6 @@ function batchSendActiveTabOutreach(targetTabName, options) {
           Logger.log('Warning: could not clear fired resume trigger: ' + err);
         }
       }
-
       const startTimeMs = Date.now();
       const ss = getTargetSpreadsheet();
       let sheet = null;
@@ -4993,10 +5190,8 @@ function batchSendActiveTabOutreach(targetTabName, options) {
         if (!preflight.ok) {
           return {
             result: preflight.result,
-            alert:
-              preflight.alertTitle && preflight.alertBody
-                ? { title: preflight.alertTitle, body: preflight.alertBody }
-                : null,
+            alertTitle: preflight.alertTitle,
+            alertBody: preflight.alertBody,
           };
         }
 
@@ -5019,10 +5214,8 @@ function batchSendActiveTabOutreach(targetTabName, options) {
               remainingQuota,
               resumeScheduled: false,
             },
-            alert: {
-              title: `Outreach Batch Complete — ${tabName}`,
-              body: `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`,
-            },
+            alertTitle: `Outreach Batch Complete — ${tabName}`,
+            alertBody: `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`,
           };
         }
 
@@ -5128,10 +5321,8 @@ function batchSendActiveTabOutreach(targetTabName, options) {
             remainingQuota,
             resumeScheduled,
           },
-          alert: {
-            title: `Outreach Batch Summary — ${tabName}`,
-            body: alertSummary,
-          },
+          alertTitle: `Outreach Batch Summary — ${tabName}`,
+          alertBody: alertSummary,
         };
       } finally {
         clearOutreachPipelineSnapshot_(batchSnapshot);
@@ -5139,10 +5330,10 @@ function batchSendActiveTabOutreach(targetTabName, options) {
     }
   );
 
-  if (outcome && outcome.alert && outcome.alert.title && outcome.alert.body) {
-    showUiAlertIfAvailable(outcome.alert.title, outcome.alert.body);
+  if (outcome && outcome.alertTitle && outcome.alertBody) {
+    showUiAlertIfAvailable(outcome.alertTitle, outcome.alertBody);
   }
-  return outcome.result;
+  return outcome ? outcome.result : null;
 }
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
@@ -6369,23 +6560,21 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       if (!pendingRowsByTab[tabName]) {
         pendingRowsByTab[tabName] = [];
       }
-      pendingRowsByTab[tabName].push(
-        sanitizeRow([
-          initialStatus,
-          company,
-          category.label,
-          primaryEmail,
-          fallbackChannel,
-          fallbackUrl,
-          pitch.subject,
-          pitch.body,
-          '',
-          notesLog,
-          '',
-          '',
-          '',
-        ])
-      );
+      pendingRowsByTab[tabName].push({
+        status: initialStatus,
+        company: company,
+        category: category.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: pitch.subject,
+        body: pitch.body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      });
 
       batchDomains.add(domain);
       existingDomains.add(domain);
@@ -6408,8 +6597,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
 
     for (let t = 0; t < tabsToWrite.length; t++) {
       const tabName = tabsToWrite[t];
-      const rowsToAppend = pendingRowsByTab[tabName];
-      if (!rowsToAppend || rowsToAppend.length === 0) continue;
+      const pendingRecords = pendingRowsByTab[tabName];
+      if (!pendingRecords || pendingRecords.length === 0) continue;
 
       const isSpanishTab = tabName === OUTREACH_TAB_ES;
       let sheet = ss.getSheetByName(tabName);
@@ -6418,6 +6607,13 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
         sheet = ss.getSheetByName(tabName);
       }
+
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      const headerToCol = readSheetHeaderIndexMap_(sheet);
+      const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+      const rowsToAppend = pendingRecords.map((record) =>
+        buildOutreachRowFromHeaderMap_(headerToCol, record, rowWidth)
+      );
 
       const startRow = sheet.getLastRow() + 1;
       sheet
@@ -6428,7 +6624,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
           .requireValueInList(STATUS_OPTIONS, true)
           .build();
       }
-      sheet.getRange(startRow, 1, rowsToAppend.length, 1).setDataValidation(statusRule);
+      const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
+      sheet.getRange(startRow, statusCol, rowsToAppend.length, 1).setDataValidation(statusRule);
       wroteAny = true;
     }
 
@@ -7272,9 +7469,9 @@ function sendDueFollowUps(options) {
   const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
   const outcome = withOutreachSendLock_(
     {
+      returnOutcome: true,
       lockedLogMessage: 'Follow-up pass skipped: script lock unavailable.',
       showAlert,
-      returnAlertEnvelope: true,
       lockedAlertTitle: 'Follow-Up Pass Skipped',
       lockedAlertBody:
         'Another outreach run is already active. Wait for it to finish before running follow-ups.',
@@ -7321,10 +7518,8 @@ function sendDueFollowUps(options) {
         if (!preflight.ok) {
           return {
             result: preflight.result,
-            alert:
-              preflight.alertTitle && preflight.alertBody
-                ? { title: preflight.alertTitle, body: preflight.alertBody }
-                : null,
+            alertTitle: preflight.alertTitle,
+            alertBody: preflight.alertBody,
           };
         }
 
@@ -7738,25 +7933,22 @@ function sendDueFollowUps(options) {
           safeSpreadsheetFlush();
         }
 
-        const alert = showAlert
-          ? {
-              title: 'Follow-Up Pass Complete',
-              body:
-                'Sent: ' +
-                totalSent +
-                ' (EN: ' +
-                sentEn +
-                ', ES: ' +
-                sentEs +
-                ')\nSkipped: ' +
-                skippedCount +
-                '\nErrors: ' +
-                errorCount +
-                '\nStopped: ' +
-                stoppedReason +
-                '\nRemaining Gmail quota: ' +
-                remainingQuota,
-            }
+        const alertTitle = showAlert ? 'Follow-Up Pass Complete' : null;
+        const alertBody = showAlert
+          ? 'Sent: ' +
+            totalSent +
+            ' (EN: ' +
+            sentEn +
+            ', ES: ' +
+            sentEs +
+            ')\nSkipped: ' +
+            skippedCount +
+            '\nErrors: ' +
+            errorCount +
+            '\nStopped: ' +
+            stoppedReason +
+            '\nRemaining Gmail quota: ' +
+            remainingQuota
           : null;
 
         return {
@@ -7769,7 +7961,8 @@ function sendDueFollowUps(options) {
             stoppedReason: stoppedReason,
             remainingQuota: remainingQuota,
           },
-          alert: alert,
+          alertTitle,
+          alertBody,
         };
       } finally {
         clearOutreachPipelineSnapshot_(effectiveSnapshot);
@@ -7777,10 +7970,10 @@ function sendDueFollowUps(options) {
     }
   );
 
-  if (outcome && outcome.alert && outcome.alert.title && outcome.alert.body) {
-    showUiAlertIfAvailable(outcome.alert.title, outcome.alert.body);
+  if (outcome && outcome.alertTitle && outcome.alertBody) {
+    showUiAlertIfAvailable(outcome.alertTitle, outcome.alertBody);
   }
-  return outcome.result;
+  return outcome ? outcome.result : null;
 }
 
 /**
@@ -8042,7 +8235,7 @@ function openFallbackCopySummary() {
     'open fallback copy summary',
     () => {
       const ss = getTargetSpreadsheet();
-      const result = collectFallbackLeads(ss);
+      const collectedLeads = collectFallbackLeads(ss);
 
       let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
       if (!queueSheet) {
@@ -8064,8 +8257,8 @@ function openFallbackCopySummary() {
         'Ready-to-Paste Copy',
       ];
       const rows = [queueHeaders];
-      for (let i = 0; i < result.items.length; i++) {
-        const item = result.items[i];
+      for (let i = 0; i < collectedLeads.items.length; i++) {
+        const item = collectedLeads.items[i];
         rows.push(
           sanitizeRow([
             item.tabName,
@@ -8083,7 +8276,7 @@ function openFallbackCopySummary() {
       }
       queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
       safeSpreadsheetFlush();
-      return result;
+      return collectedLeads;
     }
   );
 
@@ -8197,6 +8390,24 @@ function sendWeeklyFallbackDigest() {
     };
   }
 
+  const remainingQuota = MailApp.getRemainingDailyQuota();
+  if (remainingQuota <= 0) {
+    Logger.log(
+      'Weekly fallback digest skipped: daily Gmail quota exhausted (remaining=' +
+        remainingQuota +
+        ').'
+    );
+    return {
+      sent: false,
+      reason: 'quota_exhausted',
+      remainingQuota: remainingQuota,
+      recipient: recipientEmail,
+      total: collected.total,
+      bounced: collected.bouncedCount,
+      needsFallback: collected.needsFallbackCount,
+    };
+  }
+
   const subject =
     'Playmaker Weekly Fallback Digest: ' +
     collected.total +
@@ -8207,7 +8418,21 @@ function sendWeeklyFallbackDigest() {
     ' NEEDS_FALLBACK)';
   const body = formatWeeklyFallbackDigestBody(collected);
 
-  GmailApp.sendEmail(recipientEmail, subject, body);
+  try {
+    GmailApp.sendEmail(recipientEmail, subject, body);
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    Logger.log('Weekly fallback digest failed to send to ' + recipientEmail + ': ' + errMsg);
+    return {
+      sent: false,
+      reason: 'send_error',
+      error: errMsg,
+      recipient: recipientEmail,
+      total: collected.total,
+      bounced: collected.bouncedCount,
+      needsFallback: collected.needsFallbackCount,
+    };
+  }
   Logger.log(
     'Sent weekly fallback digest to ' + recipientEmail + ' (' + collected.total + ' leads).'
   );
@@ -8224,28 +8449,121 @@ function sendWeeklyFallbackDigest() {
 }
 
 /**
+ * Safely installs a replacement recurring trigger using create-before-delete:
+ * 1. Snapshots all project triggers and rejects without deleting anything at >= MAX_PROJECT_TRIGGERS.
+ * 2. Snapshots existing triggers matching matchingHandlers.
+ * 3. Creates the replacement trigger inside try/catch; preserves existing triggers on error.
+ * 4. Deletes only the snapshotted old triggers after .create() succeeds.
+ */
+function replaceRecurringTrigger_(handlerName, matchingHandlers, createTriggerFn) {
+  const existingTriggers = ScriptApp.getProjectTriggers() || [];
+  if (existingTriggers.length >= MAX_PROJECT_TRIGGERS) {
+    const quotaMsg =
+      'Cannot install trigger for ' +
+      handlerName +
+      ': project already has ' +
+      existingTriggers.length +
+      '/' +
+      MAX_PROJECT_TRIGGERS +
+      ' triggers. Delete an unused trigger before retrying.';
+    Logger.log(quotaMsg);
+    showUiAlertIfAvailable('Trigger Quota Limit Reached', quotaMsg);
+    return {
+      installed: false,
+      handler: handlerName,
+      reason: 'trigger_quota_exceeded',
+      existingTriggerCount: existingTriggers.length,
+      maxProjectTriggers: MAX_PROJECT_TRIGGERS,
+      removedExisting: 0,
+    };
+  }
+
+  const triggersToDelete = [];
+  for (let i = 0; i < existingTriggers.length; i++) {
+    const trigger = existingTriggers[i];
+    if (
+      trigger &&
+      typeof trigger.getHandlerFunction === 'function' &&
+      matchingHandlers.indexOf(trigger.getHandlerFunction()) !== -1
+    ) {
+      triggersToDelete.push(trigger);
+    }
+  }
+
+  try {
+    createTriggerFn();
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    Logger.log('Failed to install trigger for ' + handlerName + ': ' + errMsg);
+    showUiAlertIfAvailable(
+      'Trigger Installation Failed',
+      'Could not install trigger for ' +
+        handlerName +
+        ': ' +
+        errMsg +
+        '\nExisting triggers were preserved.'
+    );
+    return {
+      installed: false,
+      handler: handlerName,
+      reason: 'create_error',
+      error: errMsg,
+      removedExisting: 0,
+    };
+  }
+
+  let removedExisting = 0;
+  for (let i = 0; i < triggersToDelete.length; i++) {
+    try {
+      ScriptApp.deleteTrigger(triggersToDelete[i]);
+      removedExisting++;
+    } catch (deleteErr) {
+      Logger.log(
+        'Warning: failed to delete superseded trigger for ' +
+          handlerName +
+          ': ' +
+          (deleteErr && deleteErr.message ? deleteErr.message : String(deleteErr))
+      );
+    }
+  }
+
+  return {
+    installed: true,
+    handler: handlerName,
+    removedExisting: removedExisting,
+  };
+}
+
+/**
  * Installs a deduplicated weekly time-driven trigger for sendWeeklyFallbackDigest(),
  * preserving daily monitor/pipeline triggers and all unrelated triggers.
  */
 function installWeeklyFallbackDigestTrigger() {
-  const removedExisting = clearPendingResumeTriggers(WEEKLY_FALLBACK_DIGEST_HANDLER);
-
-  const timeTrigger = ScriptApp.newTrigger(WEEKLY_FALLBACK_DIGEST_HANDLER).timeBased();
-  if (
-    typeof timeTrigger.onWeekDay === 'function' &&
-    ScriptApp.WeekDay &&
-    ScriptApp.WeekDay.MONDAY !== undefined
-  ) {
-    timeTrigger.onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
-  } else {
-    timeTrigger.everyWeeks(1).atHour(9).create();
+  const result = replaceRecurringTrigger_(
+    WEEKLY_FALLBACK_DIGEST_HANDLER,
+    [WEEKLY_FALLBACK_DIGEST_HANDLER],
+    () => {
+      const timeTrigger = ScriptApp.newTrigger(WEEKLY_FALLBACK_DIGEST_HANDLER).timeBased();
+      if (
+        typeof timeTrigger.onWeekDay === 'function' &&
+        ScriptApp.WeekDay &&
+        ScriptApp.WeekDay.MONDAY !== undefined
+      ) {
+        timeTrigger.onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
+      } else {
+        timeTrigger.everyWeeks(1).atHour(9).create();
+      }
+    }
+  );
+  if (!result.installed) {
+    return result;
   }
 
   Logger.log(
     'Installed weekly fallback digest trigger for ' +
       WEEKLY_FALLBACK_DIGEST_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing triggers).'
   );
   showUiAlertIfAvailable(
@@ -8254,11 +8572,7 @@ function installWeeklyFallbackDigestTrigger() {
       WEEKLY_FALLBACK_DIGEST_HANDLER +
       ' to run weekly on Mondays at 09:00 with all BOUNCED and NEEDS_FALLBACK leads.'
   );
-  return {
-    installed: true,
-    handler: WEEKLY_FALLBACK_DIGEST_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8289,15 +8603,22 @@ function removeDailyOutreachTriggers() {
  * removing any existing daily pipeline or standalone monitor triggers so only one daily job runs.
  */
 function installDailyOutreachPipelineTrigger() {
-  const removedExisting = removeDailyOutreachTriggers();
-
-  ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
+  const result = replaceRecurringTrigger_(
+    DAILY_PIPELINE_HANDLER,
+    DAILY_OUTREACH_TRIGGER_HANDLERS,
+    () => {
+      ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
+    }
+  );
+  if (!result.installed) {
+    return result;
+  }
 
   Logger.log(
     'Installed daily outreach pipeline trigger for ' +
       DAILY_PIPELINE_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing daily outreach triggers).'
   );
   showUiAlertIfAvailable(
@@ -8312,11 +8633,7 @@ function installDailyOutreachPipelineTrigger() {
       AUTO_SEND_ENABLED_PROPERTY +
       ' is set to "true".'
   );
-  return {
-    installed: true,
-    handler: DAILY_PIPELINE_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8345,15 +8662,22 @@ function runDailyOutreachMonitor() {
  * removing any existing daily monitor or full pipeline triggers so only one daily job runs.
  */
 function installDailyOutreachMonitorTrigger() {
-  const removedExisting = removeDailyOutreachTriggers();
-
-  ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
+  const result = replaceRecurringTrigger_(
+    DAILY_MONITOR_HANDLER,
+    DAILY_OUTREACH_TRIGGER_HANDLERS,
+    () => {
+      ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
+    }
+  );
+  if (!result.installed) {
+    return result;
+  }
 
   Logger.log(
     'Installed daily outreach monitor trigger for ' +
       DAILY_MONITOR_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing daily outreach triggers).'
   );
   showUiAlertIfAvailable(
@@ -8365,11 +8689,7 @@ function installDailyOutreachMonitorTrigger() {
       DAILY_PIPELINE_HANDLER +
       ') has been removed.'
   );
-  return {
-    installed: true,
-    handler: DAILY_MONITOR_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8409,67 +8729,57 @@ function resetErrorsToReady() {
   }
 
   const tabName = sheet.getName();
-  const resetCount = withOutreachWriteLock_(
-    INGEST_LOCK_WAIT_MS,
-    'reset errors to ready (' + tabName + ')',
-    () => {
-      const liveSheet = ss.getSheetByName(tabName) || sheet;
-      const lastRow = liveSheet.getLastRow();
-      let count = 0;
-      if (lastRow > 1) {
-        const statusRange = liveSheet.getRange(2, 1, lastRow - 1, 1);
-        const statusValues = statusRange.getValues();
-        const errorRuns = [];
-        let runStart = -1;
-        let runCount = 0;
-        for (let i = 0; i < statusValues.length; i++) {
-          const current = String(statusValues[i][0] || '')
-            .trim()
-            .toUpperCase();
-          if (current === 'ERROR') {
-            if (runStart === -1) {
-              runStart = i + 2;
-              runCount = 1;
-            } else {
-              runCount++;
-            }
-            count++;
-          } else if (runStart !== -1) {
-            errorRuns.push({ startRow: runStart, count: runCount });
-            runStart = -1;
-            runCount = 0;
-          }
-        }
-        if (runStart !== -1) {
-          errorRuns.push({ startRow: runStart, count: runCount });
-        }
-        if (count > 0) {
-          if (typeof liveSheet.getRangeList === 'function') {
-            const a1Ranges = errorRuns.map((run) =>
-              run.count === 1
-                ? 'A' + run.startRow
-                : 'A' + run.startRow + ':A' + (run.startRow + run.count - 1)
-            );
-            liveSheet.getRangeList(a1Ranges).setValue('READY');
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reset ERROR rows to READY', () => {
+    const lockedSheet = ss.getSheetByName(tabName) || sheet;
+    let resetCount = 0;
+    const lastRow = lockedSheet.getLastRow();
+    if (lastRow > 1) {
+      const statusRange = lockedSheet.getRange(2, 1, lastRow - 1, 1);
+      const statusValues = statusRange.getValues();
+      const errorRuns = [];
+      let currentRun = null;
+      for (let i = 0; i < statusValues.length; i++) {
+        const current = String(statusValues[i][0] || '')
+          .trim()
+          .toUpperCase();
+        if (current === 'ERROR') {
+          const rowIndex = i + 2;
+          resetCount++;
+          if (currentRun && currentRun.start + currentRun.length === rowIndex) {
+            currentRun.length++;
           } else {
-            for (let r = 0; r < errorRuns.length; r++) {
-              const run = errorRuns[r];
-              const runValues = [];
-              for (let k = 0; k < run.count; k++) {
-                runValues.push(['READY']);
-              }
-              liveSheet.getRange(run.startRow, 1, run.count, 1).setValues(runValues);
-            }
+            currentRun = { start: rowIndex, length: 1 };
+            errorRuns.push(currentRun);
           }
-          safeSpreadsheetFlush();
+        } else {
+          currentRun = null;
         }
       }
-      return count;
+      if (resetCount > 0) {
+        if (typeof lockedSheet.getRangeList === 'function') {
+          const a1Ranges = errorRuns.map((run) =>
+            run.length === 1
+              ? 'A' + run.start
+              : 'A' + run.start + ':A' + (run.start + run.length - 1)
+          );
+          lockedSheet.getRangeList(a1Ranges).setValue('READY');
+        } else {
+          for (let r = 0; r < errorRuns.length; r++) {
+            const run = errorRuns[r];
+            const readyValues = [];
+            for (let k = 0; k < run.length; k++) {
+              readyValues.push(['READY']);
+            }
+            lockedSheet.getRange(run.start, 1, run.length, 1).setValues(readyValues);
+          }
+        }
+        safeSpreadsheetFlush();
+      }
     }
-  );
 
-  Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
-  return { reset: resetCount, cancelled: false };
+    Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
+    return { reset: resetCount, cancelled: false };
+  });
 }
 
 /**
@@ -8539,13 +8849,25 @@ function doPost(e) {
     const action = payload.action || (e && e.parameter && e.parameter.action) || 'bounces';
 
     if (action === 'prospect_domain') {
+      const startTimeMs = Date.now();
       const domain =
         payload.domain !== undefined ? payload.domain : e && e.parameter && e.parameter.domain;
       const isSpanish =
         payload.isSpanish !== undefined
           ? payload.isSpanish
           : e && e.parameter && e.parameter.isSpanish !== 'false';
-      const res = prospectAndAddDomain(domain, isSpanish);
+      const res = prospectAndAddDomain(domain, isSpanish, startTimeMs);
+      if (res && res.timedOut) {
+        return ContentService.createTextOutput(
+          JSON.stringify({
+            status: 'timeout',
+            action: 'prospect_domain',
+            timedOut: true,
+            reason: res.reason || 'time_limit',
+            result: res,
+          })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
       return ContentService.createTextOutput(
         JSON.stringify({ status: 'ok', result: res })
       ).setMimeType(ContentService.MimeType.JSON);

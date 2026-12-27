@@ -42,10 +42,12 @@ if BASE_DIR not in sys.path:
 
 from scripts.audio_manager import (  # noqa: E402
     AUDIO_DIR,
+    MIN_HEALTHY_AUDIO_POOL,
     MIN_TRACK_DURATION_SEC,
     MIN_TRACK_SIZE_BYTES,
     _get_audio_duration,
     _is_sfx_filename,
+    get_audio_pool_health,
 )
 from scripts.media_ingest_utils import (  # noqa: E402
     WIKIMEDIA_COMMONS_API_URL,
@@ -81,6 +83,20 @@ DEFAULT_AUDIO_QUERIES: tuple[str, ...] = (
     "energetic hip hop beat loop",
     "stadium synthwave pulse",
     "drum percussion workout groove",
+    "electronic music instrumental",
+    "synthwave instrumental",
+    "hip hop instrumental beat",
+    "funk groove instrumental",
+    "techno house beat",
+    "rock guitar instrumental",
+    "ambient electronic loop",
+    "orchestral brass fanfare",
+)
+DEFAULT_MAX_AUDIO_REPLENISH_LIMIT = 16
+NON_MUSIC_AUDIO_RE = re.compile(
+    r"(?:^(?:en|de|fr|es|it|pt|ru|nl|sv|pl|ja|zh|ar|ll)[_-](?:us|uk|au|ca|q\d+|[a-z]{2})?[_-]"
+    r"|\b(?:pronunciation|speech|spoken|interview|lecture|reading|podcast|audiobook|anthem_sung|vocals?|lyrics?)\b)",
+    re.IGNORECASE,
 )
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
@@ -588,6 +604,8 @@ def search_wikimedia_audio_candidates(
             continue
         artist = item["artist"] or "Wikimedia Commons"
         stem = os.path.splitext(item["clean_title"])[0]
+        if NON_MUSIC_AUDIO_RE.search(stem):
+            continue
         slug = slugify_audio_name(f"wikimedia_{stem}")
         if not slug or _is_sfx_filename(f"{slug}.mp3"):
             continue
@@ -613,6 +631,26 @@ def _bump_source_count(report: AudioPipelineReport, source: str, field_name: str
     bucket[field_name] = bucket.get(field_name, 0) + 1
 
 
+def resolve_audio_replenishment_limit(
+    requested_limit: int,
+    *,
+    audio_dir: str = AUDIO_DIR,
+    min_real_tracks: int = MIN_HEALTHY_AUDIO_POOL,
+    max_replenish_limit: int = DEFAULT_MAX_AUDIO_REPLENISH_LIMIT,
+) -> int:
+    """
+    Computes the effective per-run audio fetch limit in replenishment mode.
+    When active real music tracks are below `min_real_tracks`, raises the limit
+    to cover the deficit (capped at `max_replenish_limit`).
+    """
+    health = get_audio_pool_health(min_tracks=min_real_tracks, audio_dir=audio_dir)
+    real_count = int(health.get("real_count", 0))
+    if real_count >= min_real_tracks:
+        return requested_limit
+    deficit = min_real_tracks - real_count
+    return min(max_replenish_limit, max(requested_limit, deficit))
+
+
 def run_audio_pipeline(
     *,
     audio_dir: str = AUDIO_DIR,
@@ -625,12 +663,15 @@ def run_audio_pipeline(
     dry_run: bool = False,
     ffmpeg_exe: str | None = None,
     pixabay_api_key: str | None = None,
+    replenish: bool = False,
 ) -> AudioPipelineReport:
     """
     Executes the multi-source royalty-free music ingestion & normalization pipeline.
     """
     report = AudioPipelineReport(dry_run=dry_run)
     os.makedirs(audio_dir, exist_ok=True)
+    if replenish:
+        limit = resolve_audio_replenishment_limit(limit, audio_dir=audio_dir)
     manifest = load_audio_manifest(manifest_path)
 
     existing_stems = {
@@ -863,6 +904,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--target-lufs", type=float, default=TARGET_LUFS)
     parser.add_argument("--max-duration", type=float, default=16.0)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--replenish",
+        action="store_true",
+        help=(
+            "Replenishment mode: automatically raise --limit when real music tracks "
+            f"are below MIN_HEALTHY_AUDIO_POOL ({MIN_HEALTHY_AUDIO_POOL})"
+        ),
+    )
     parser.add_argument("--json-summary", type=str, default=None)
     return parser
 
@@ -882,6 +931,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         target_lufs=args.target_lufs,
         max_duration_sec=args.max_duration,
         dry_run=args.dry_run,
+        replenish=args.replenish,
     )
 
     if args.json_summary:
