@@ -1393,32 +1393,19 @@ def _flush_layout_after_resize(page: Page) -> None:
     )
 
 
-def _capture_route_screenshots(
+def _capture_viewport_screenshot(
     page: Page,
     route: str,
     artifact_dir: Path,
-) -> dict[str, str]:
-    """Capture viewport-clipped mobile (390x844) and desktop (1280x800) PNG screenshots."""
+    subdir: str,
+) -> str:
+    """Capture a viewport-clipped PNG screenshot for the page's current viewport."""
     slug = route_to_slug(route)
-    mobile_dir = artifact_dir / "mobile_390x844"
-    desktop_dir = artifact_dir / "desktop_1280x800"
-    mobile_dir.mkdir(parents=True, exist_ok=True)
-    desktop_dir.mkdir(parents=True, exist_ok=True)
-
-    mobile_path = mobile_dir / f"{slug}.png"
-    page.set_viewport_size(MOBILE_VIEWPORT)
-    _flush_layout_after_resize(page)
-    page.screenshot(path=str(mobile_path), full_page=False)
-
-    desktop_path = desktop_dir / f"{slug}.png"
-    page.set_viewport_size(DESKTOP_VIEWPORT)
-    _flush_layout_after_resize(page)
-    page.screenshot(path=str(desktop_path), full_page=False)
-
-    return {
-        "mobile": str(mobile_path.relative_to(artifact_dir)),
-        "desktop": str(desktop_path.relative_to(artifact_dir)),
-    }
+    target_dir = artifact_dir / subdir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target_path = target_dir / f"{slug}.png"
+    page.screenshot(path=str(target_path), full_page=False)
+    return str(target_path.relative_to(artifact_dir))
 
 
 def _get_embedded_puzzle_utc_date(game_id: str, game_rel_path: str) -> str:
@@ -1557,9 +1544,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 )
                 try:
                     install_external_route_blocker(ctx)
+                    htp_seen_init_js = "".join(
+                        f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');"
+                        for mode in GAME_MODES
+                    )
                     ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                     )
                     ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                     page, guard = open_guarded_page(ctx)
@@ -1568,9 +1559,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.clear()
                         rkind = route_fold_kind(route)
                         page.set_viewport_size(MOBILE_VIEWPORT)
-                        wait_until = "load" if rkind == "content" else "domcontentloaded"
+                        wait_until = "domcontentloaded" if rkind == "lobby" else "load"
                         page.goto(f"{server.base_url}{route}", wait_until=wait_until)
-                        if rkind != "content":
+                        if rkind == "lobby":
                             page.wait_for_load_state("networkidle")
                         mobile_cls = page.evaluate(_READ_CLS_JS)
                         page.evaluate(_DISMISS_HTP_JS)
@@ -1589,6 +1580,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 _MEASURE_EDITORIAL_JS, "default"
                             )
 
+                        if cls.artifact_dir is not None:
+                            screenshot_manifest[route] = {
+                                "mobile": _capture_viewport_screenshot(
+                                    page, route, cls.artifact_dir, "mobile_390x844"
+                                ),
+                            }
+
                         page.set_viewport_size(NARROW_VIEWPORT)
                         _flush_layout_after_resize(page)
                         narrow_metrics = page.evaluate(
@@ -1599,11 +1597,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "minTouchPx": min_touch_px,
                             },
                         )
-
-                        if cls.artifact_dir is not None:
-                            screenshot_manifest[route] = _capture_route_screenshots(
-                                page, route, cls.artifact_dir
-                            )
 
                         guard.assert_no_errors(route)
 
@@ -1838,20 +1831,27 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     install_external_route_blocker(desktop_ctx)
                     desktop_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                     )
                     desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                     desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
                     for route in ALL_ROUTES:
                         desktop_guard.clear()
                         rkind = route_fold_kind(route)
-                        wait_until = "load" if rkind == "content" else "domcontentloaded"
+                        wait_until = "domcontentloaded" if rkind == "lobby" else "load"
                         desktop_page.goto(f"{server.base_url}{route}", wait_until=wait_until)
-                        if rkind != "content":
+                        if rkind == "lobby":
                             desktop_page.wait_for_load_state("networkidle")
                         desktop_cls = desktop_page.evaluate(_READ_CLS_JS)
                         routes_data[route]["cls_desktop"] = desktop_cls["cls"]
                         routes_data[route]["cls_desktop_sources"] = desktop_cls["sources"]
+                        if cls.artifact_dir is not None:
+                            desktop_page.evaluate(_DISMISS_HTP_JS)
+                            screenshot_manifest.setdefault(route, {})["desktop"] = (
+                                _capture_viewport_screenshot(
+                                    desktop_page, route, cls.artifact_dir, "desktop_1280x800"
+                                )
+                            )
                         desktop_guard.assert_no_errors(f"desktop_cls:{route}")
                 finally:
                     desktop_ctx.close()
