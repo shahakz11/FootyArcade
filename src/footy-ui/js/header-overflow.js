@@ -63,7 +63,10 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     menu.innerHTML = '';
     addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
     addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
-    addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
+    addAction(
+      _tKey('oc_title', _hoPick(lang, 'Open Challenge', 'Reto Abierto', 'Desafio Aberto')),
+      $id('fa-open-challenge-btn')
+    );
     addAction(
       _tKey(
         'feedback_report_issue_link',

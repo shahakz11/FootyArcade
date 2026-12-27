@@ -171,11 +171,7 @@ export const ONBOARDING_REGISTRY = {};
       [rm, 'h'],
       [fcb, 'h'],
     ]),
-    [
-      mkB('Match BOTH', 'Cumple AMBAS', 'Cumpra AMBOS'),
-      tapH('slots', 'casillas', 'nas casas'),
-      v5,
-    ],
+    [mkB('Match BOTH', 'Cumple AMBAS', 'Cumpra AMBOS'), tapH('slots', 'casillas', 'nas casas'), v5],
   ],
   [
     'linem_up',
@@ -189,11 +185,7 @@ export const ONBOARDING_REGISTRY = {};
         ['?', '#9', 'a'],
       ],
     },
-    [
-      mkB('6 starters', '6 titulares', '6 titulares'),
-      tapH('slots', 'casillas', 'nas casas'),
-      l5,
-    ],
+    [mkB('6 starters', '6 titulares', '6 titulares'), tapH('slots', 'casillas', 'nas casas'), l5],
   ],
   [
     'teammates',

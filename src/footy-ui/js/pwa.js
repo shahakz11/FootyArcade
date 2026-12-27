@@ -164,15 +164,15 @@ export function showIOSInstallSheet(opts = {}) {
   const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
   const step1PostHtml =
     iosBrowser === 'chrome'
-      ? ({
+      ? {
           es: `${shareIconHtml} en la barra de Chrome`,
           pt: `${shareIconHtml} na barra do Chrome`,
-        }[lang] || `button ${shareIconHtml} in Chrome's address bar`)
+        }[lang] || `button ${shareIconHtml} in Chrome's address bar`
       : iosBrowser === 'firefox'
-        ? ({
+        ? {
             es: `${shareIconHtml} en la barra de Firefox`,
             pt: `${shareIconHtml} na barra do Firefox`,
-          }[lang] || `button ${shareIconHtml} in Firefox's toolbar`)
+          }[lang] || `button ${shareIconHtml} in Firefox's toolbar`
         : uiT(
             'pwa_ios_step1_post',
             { icon: shareIconHtml },

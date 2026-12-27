@@ -247,7 +247,10 @@ function _finishReminderAction(opts, lang, time, method, evName, msg) {
     (typeof opts?.entry_source === 'string' && opts.entry_source.trim()) ||
     (typeof opts?.entrySource === 'string' && opts.entrySource.trim()) ||
     '';
-  trackEvent(evName, entrySource ? { method, value: time, entry_source: entrySource } : { method, value: time });
+  trackEvent(
+    evName,
+    entrySource ? { method, value: time, entry_source: entrySource } : { method, value: time }
+  );
 }
 
 export function downloadDailyReminderIcs(opts = {}) {
@@ -256,7 +259,9 @@ export function downloadDailyReminderIcs(opts = {}) {
   const ics = buildDailyReminderIcs({ ...opts, time, lang });
 
   if (typeof document !== 'undefined' && typeof Blob === 'function' && typeof URL !== 'undefined') {
-    const objectUrl = URL.createObjectURL?.(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const objectUrl = URL.createObjectURL?.(
+      new Blob([ics], { type: 'text/calendar;charset=utf-8' })
+    );
     if (objectUrl) {
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -265,7 +270,8 @@ export function downloadDailyReminderIcs(opts = {}) {
       document.body?.appendChild?.(link);
       link.click?.();
       link.remove?.();
-      if (typeof setTimeout === 'function') setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
+      if (typeof setTimeout === 'function')
+        setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
       else URL.revokeObjectURL?.(objectUrl);
     }
   }
@@ -276,7 +282,12 @@ export function downloadDailyReminderIcs(opts = {}) {
     time,
     'ics',
     'daily_reminder_ics_download',
-    _pickRem(lang, 'Daily reminder downloaded.', 'Recordatorio diario descargado.', 'Lembrete diário baixado.')
+    _pickRem(
+      lang,
+      'Daily reminder downloaded.',
+      'Recordatorio diario descargado.',
+      'Lembrete diário baixado.'
+    )
   );
   return ics;
 }
@@ -296,7 +307,12 @@ export function openGoogleCalendarReminder(opts = {}) {
     time,
     'gcal',
     'daily_reminder_gcal_click',
-    _pickRem(lang, 'Opening Google Calendar.', 'Abriendo Google Calendar.', 'Abrindo o Google Agenda.')
+    _pickRem(
+      lang,
+      'Opening Google Calendar.',
+      'Abriendo Google Calendar.',
+      'Abrindo o Google Agenda.'
+    )
   );
   return gcalUrl;
 }

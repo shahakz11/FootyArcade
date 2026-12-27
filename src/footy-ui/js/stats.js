@@ -567,7 +567,12 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   };
 
   const title = _stPick(lang, 'Arcade Statistics', 'Estadísticas Arcade', 'Estatísticas Arcade');
-  const subtitle = _stPick(lang, 'All 12 Daily Modes', 'Los 12 Modos Diarios', 'Todos os 12 Modos Diários');
+  const subtitle = _stPick(
+    lang,
+    'All 12 Daily Modes',
+    'Los 12 Modos Diarios',
+    'Todos os 12 Modos Diários'
+  );
   const closeAria = statsT('stats_close_aria', 'Close statistics');
   const closeText = statsT('pwa_close_label', 'Close');
   const playedLabel = statsT('played', 'Played');

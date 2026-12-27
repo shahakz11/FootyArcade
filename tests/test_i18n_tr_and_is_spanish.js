@@ -290,7 +290,8 @@ console.log('  ✓ games/footy-top10-engine.js returns fallback text when key is
     'footy-league-mode.js must call FootyI18n.getLang()'
   );
   assert.ok(
-    LEAGUE_HUB_SRC.includes('FootyI18n.isSpanish()') || LEAGUE_HUB_SRC.includes('FootyI18n.getLang()'),
+    LEAGUE_HUB_SRC.includes('FootyI18n.isSpanish()') ||
+      LEAGUE_HUB_SRC.includes('FootyI18n.getLang()'),
     'footy-league-hub.js must call FootyI18n.isSpanish() or FootyI18n.getLang()'
   );
   assert.ok(

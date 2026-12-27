@@ -577,7 +577,10 @@
       menu.innerHTML = '';
       addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
       addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
-      addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
+      addAction(
+        _tKey('oc_title', _hoPick(lang, 'Open Challenge', 'Reto Abierto', 'Desafio Aberto')),
+        $id('fa-open-challenge-btn')
+      );
       addAction(
         _tKey(
           'feedback_report_issue_link',
@@ -8648,7 +8651,14 @@
   const getActiveLocale = (params = {}) =>
     (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-  const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
+  const GAME_START_TRIGGER_EVENTS = new Set([
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
   const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
@@ -9112,9 +9122,10 @@
       timestamp: queuedTimestamp || nowIso(),
     };
 
-    const EXTRA_EVENT_KEYS = csv(
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
-    );
+    const EXTRA_EVENT_KEYS =
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+        ','
+      );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
     if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
@@ -18288,7 +18299,10 @@
       'backup_desc',
       'Save or move your game history and streaks across devices with no account.'
     );
-    const copyCodeLbl = _sKey('backup_copy_code', 'Copy Backup Code');
+    const copyCodeLbl = _sKey(
+      'backup_copy_code',
+      pick('Copy Backup Code', 'Copiar Código', 'Copiar Código')
+    );
     const exportJsonLbl = _sKey('backup_export_json', 'Export JSON');
     const importFileLbl = _sKey('backup_import_file', 'Import JSON');
     const importFileAriaLbl = _sKey('backup_import_file_aria', 'Import JSON backup file');
@@ -18329,7 +18343,7 @@
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', 'Settings'))}</h2>` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
       `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
       `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
@@ -29950,7 +29964,7 @@
               ? _ocUiT(
                   'oc_pending_badge',
                   'Pending sync',
-                  'Pendiente de sincronizar',
+                  'Sincronización pendiente',
                   'Sincronização pendente'
                 )
               : myRow
@@ -30392,7 +30406,12 @@
                             ? res.message
                             : uiT(
                                 'oc_submit_unsynced',
-                                "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                                _mPick(
+                                  lang,
+                                  "Score saved on this device, but couldn't sync to the live leaderboard right now.",
+                                  'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.',
+                                  'Pontuação salva neste dispositivo, mas não foi possível sincronizar com o ranking ao vivo.'
+                                )
                               ),
                           'error'
                         );
@@ -30403,7 +30422,10 @@
               }
             }
           } else {
-            const createLabel = uiT('oc_modal_create_cta', 'Create Open Challenge');
+            const createLabel = uiT(
+              'oc_modal_create_cta',
+              _mPick(lang, 'Create Open Challenge', 'Crear Reto Abierto', 'Criar Desafio Aberto')
+            );
             ocEl.className = 'fa-modal-open-challenge is-cta';
             ocEl.innerHTML =
               `<button id="fa-open-challenge-create-btn" type="button" class="fa-modal-oc-create-btn">` +
@@ -31803,7 +31825,11 @@
 
   function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-    const label = _tKey('oc_title', 'Open Challenge');
+    const lang = getLocale();
+    const label = _tKey(
+      'oc_title',
+      lang === 'pt' ? 'Desafio Aberto' : lang === 'es' ? 'Reto Abierto' : 'Open Challenge'
+    );
     for (const [anchor, id, cls, aria] of [
       [
         document.querySelector?.('header') && $id('how-to-play-btn'),

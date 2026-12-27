@@ -118,7 +118,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
     'backup_desc',
     'Save or move your game history and streaks across devices with no account.'
   );
-  const copyCodeLbl = _sKey('backup_copy_code', 'Copy Backup Code');
+  const copyCodeLbl = _sKey(
+    'backup_copy_code',
+    pick('Copy Backup Code', 'Copiar Código', 'Copiar Código')
+  );
   const exportJsonLbl = _sKey('backup_export_json', 'Export JSON');
   const importFileLbl = _sKey('backup_import_file', 'Import JSON');
   const importFileAriaLbl = _sKey('backup_import_file_aria', 'Import JSON backup file');
@@ -159,7 +162,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', 'Settings'))}</h2>` +
+    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
     `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
     `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
     faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +

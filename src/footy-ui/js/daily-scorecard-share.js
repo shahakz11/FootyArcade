@@ -19,8 +19,7 @@ const _scTr = (key, fallback, params, lang) =>
     ? globalThis.FootyI18n.tr(key, fallback, params, lang)
     : fallback;
 
-const _scTitle = (lang) =>
-  _scTr('daily_scorecard_title', 'Playmaker Daily Scorecard', null, lang);
+const _scTitle = (lang) => _scTr('daily_scorecard_title', 'Playmaker Daily Scorecard', null, lang);
 
 function _resolveScorecardContext(cfg) {
   const lang = getLocale(cfg.lang);

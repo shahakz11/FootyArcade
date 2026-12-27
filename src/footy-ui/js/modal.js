@@ -720,9 +720,7 @@ export function FootyModal(cfg, facade) {
   const host = facade || self;
 
   const formatLeftLabel = (n) =>
-    n === 1
-      ? uiT('daily_left_one', '1 LEFT')
-      : uiT('daily_left_count', { count: n }, `${n} LEFT`);
+    n === 1 ? uiT('daily_left_one', '1 LEFT') : uiT('daily_left_count', { count: n }, `${n} LEFT`);
 
   function resolveNextGameCta(ctx = {}) {
     const lang = ctx.lang || (ctx.isEs === true ? 'es' : getLocale());
@@ -1047,7 +1045,12 @@ export function FootyModal(cfg, facade) {
     );
     const reopenText = _tKey(
       'view_results_share',
-      _mPick(lang, 'View Results & Share', 'Ver Resultados y Compartir', 'Ver Resultados e Compartilhar')
+      _mPick(
+        lang,
+        'View Results & Share',
+        'Ver Resultados y Compartir',
+        'Ver Resultados e Compartilhar'
+      )
     );
 
     let bar = existingBar;
@@ -2416,10 +2419,18 @@ export function FootyModal(cfg, facade) {
               ? uiT('challenge_h2h_tie', "It's a tie!")
               : v === 'win'
                 ? safeFriendName
-                  ? uiT('challenge_h2h_win_named', { name: safeFriendName }, `You beat ${safeFriendName}!`)
+                  ? uiT(
+                      'challenge_h2h_win_named',
+                      { name: safeFriendName },
+                      `You beat ${safeFriendName}!`
+                    )
                   : uiT('challenge_h2h_win', 'You won the challenge!')
                 : safeFriendName
-                  ? uiT('challenge_h2h_loss_named', { name: safeFriendName }, `${safeFriendName} wins!`)
+                  ? uiT(
+                      'challenge_h2h_loss_named',
+                      { name: safeFriendName },
+                      `${safeFriendName} wins!`
+                    )
                   : uiT('challenge_h2h_loss', 'Challenger wins!');
           const challengeBackLabel = uiT('challenge_back_btn', 'Challenge Back');
           const h2hImageLabel = uiT('challenge_h2h_image_btn', 'Share Image');
@@ -2616,7 +2627,12 @@ export function FootyModal(cfg, facade) {
           const _ocUiT = (k, en, es, pt, v) =>
             v ? uiT(k, v, _mPick(lang, en, es, pt)) : uiT(k, _mPick(lang, en, es, pt));
           const rankLabel = isPending
-            ? _ocUiT('oc_pending_badge', 'Pending sync', 'Pendiente de sincronizar', 'Sincronização pendente')
+            ? _ocUiT(
+                'oc_pending_badge',
+                'Pending sync',
+                'Sincronización pendiente',
+                'Sincronização pendente'
+              )
             : myRow
               ? _ocUiT(
                   'oc_modal_rank_of',
@@ -2626,9 +2642,19 @@ export function FootyModal(cfg, facade) {
                   { rank: myRow.rank, total }
                 )
               : needsName
-                ? _ocUiT('oc_claim_badge', 'Post your score', 'Sube tu puntuación', 'Envie sua pontuação')
+                ? _ocUiT(
+                    'oc_claim_badge',
+                    'Post your score',
+                    'Sube tu puntuación',
+                    'Envie sua pontuação'
+                  )
                 : _ocUiT('oc_title', 'Open Challenge', 'Reto Abierto', 'Desafio Aberto');
-          const boardLabel = _ocUiT('oc_view_board', 'View Leaderboard', 'Ver Clasificación', 'Ver Ranking');
+          const boardLabel = _ocUiT(
+            'oc_view_board',
+            'View Leaderboard',
+            'Ver Clasificación',
+            'Ver Ranking'
+          );
           const ocImageLabel = uiT('oc_share_image', 'Share Image');
           const copyLabel = _ocUiT('oc_copy_link', 'Copy Link', 'Copiar Enlace', 'Copiar Link');
           const retryLabel = _ocUiT('oc_retry_cta', 'Retry Sync', 'Reintentar', 'Tentar novamente');
@@ -2775,7 +2801,12 @@ export function FootyModal(cfg, facade) {
                 const origSubmitText = claimSubmitBtn?.textContent || '';
                 if (claimSubmitBtn) {
                   claimSubmitBtn.disabled = true;
-                  claimSubmitBtn.textContent = _ocUiT('oc_claim_submitting', 'Posting...', 'Enviando...', 'Enviando...');
+                  claimSubmitBtn.textContent = _ocUiT(
+                    'oc_claim_submitting',
+                    'Posting...',
+                    'Enviando...',
+                    'Enviando...'
+                  );
                 }
                 ocSubmittedForId = challenge.id;
                 const payloadWithName = Object.assign({}, cardOpts.pendingEntry, {
@@ -3031,7 +3062,12 @@ export function FootyModal(cfg, facade) {
                           ? res.message
                           : uiT(
                               'oc_submit_unsynced',
-                              "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                              _mPick(
+                                lang,
+                                "Score saved on this device, but couldn't sync to the live leaderboard right now.",
+                                'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.',
+                                'Pontuação salva neste dispositivo, mas não foi possível sincronizar com o ranking ao vivo.'
+                              )
                             ),
                         'error'
                       );
@@ -3042,7 +3078,10 @@ export function FootyModal(cfg, facade) {
             }
           }
         } else {
-          const createLabel = uiT('oc_modal_create_cta', 'Create Open Challenge');
+          const createLabel = uiT(
+            'oc_modal_create_cta',
+            _mPick(lang, 'Create Open Challenge', 'Crear Reto Abierto', 'Criar Desafio Aberto')
+          );
           ocEl.className = 'fa-modal-open-challenge is-cta';
           ocEl.innerHTML =
             `<button id="fa-open-challenge-create-btn" type="button" class="fa-modal-oc-create-btn">` +

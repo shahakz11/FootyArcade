@@ -27,8 +27,18 @@
     { id: 'more_or_less', en: 'More or Less', es: 'Más o Menos', pt: 'Mais ou Menos' },
     { id: 'linem_up', en: "Lin'em Up", es: 'Once Inicial', pt: 'Escalação' },
     { id: 'teammates', en: 'Teammates', es: 'Compañeros', pt: 'Companheiros' },
-    { id: 'player_chain', en: 'Player Chain', es: 'Cadena de Jugadores', pt: 'Corrente de Jogadores' },
-    { id: 'transfer_destination', en: 'Transfer Destination', es: 'Destino de Fichaje', pt: 'Destino da Transferência' },
+    {
+      id: 'player_chain',
+      en: 'Player Chain',
+      es: 'Cadena de Jugadores',
+      pt: 'Corrente de Jogadores',
+    },
+    {
+      id: 'transfer_destination',
+      en: 'Transfer Destination',
+      es: 'Destino de Fichaje',
+      pt: 'Destino da Transferência',
+    },
     { id: 'club_connect', en: 'Club Connect', es: 'Conexión de Clubes', pt: 'Conexão de Clubes' },
     { id: 'played_with', en: 'Played With', es: 'Jugó Con', pt: 'Jogou Com' },
   ];

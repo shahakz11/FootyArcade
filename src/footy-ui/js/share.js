@@ -454,7 +454,11 @@ export function buildShareText(rawOpts, source) {
       const rawTarget = (opts.targetName || '').trim();
       subLine =
         !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawTarget)
-          ? t('🔀 Footballer Intersection', '🔀 Intersección de Futbolistas', '🔀 Interseção de Jogadores')
+          ? t(
+              '🔀 Footballer Intersection',
+              '🔀 Intersección de Futbolistas',
+              '🔀 Interseção de Jogadores'
+            )
           : `🔀 ${rawTarget}`;
       statusLine = sbu(
         allFound('PLAYERS', 'JUGADORES'),
@@ -582,7 +586,10 @@ function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGame
     playSfx('shareCopy');
     toast(_tKey('copied_toast', 'Copied result to clipboard!'), 'success');
   } else {
-    toast(_tKey('copy_failed_toast', 'Could not copy automatically. Copy your result below.'), 'error');
+    toast(
+      _tKey('copy_failed_toast', 'Could not copy automatically. Copy your result below.'),
+      'error'
+    );
     _showManualCopyBox(text);
   }
   _trackShareEvent(

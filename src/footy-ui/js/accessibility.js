@@ -272,7 +272,8 @@ export const FootyDialog = (() => {
         return;
 
       if (child === topRoot) {
-        if (savedSiblingStates.has(child)) restoreSiblingState(child, savedSiblingStates.get(child));
+        if (savedSiblingStates.has(child))
+          restoreSiblingState(child, savedSiblingStates.get(child));
         return;
       }
 
@@ -560,7 +561,8 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     prevIndex = preList.indexOf(needle);
     if (prevIndex === -1 && activeBefore && activeBefore !== needle)
       prevIndex = preList.indexOf(activeBefore);
-    if (prevIndex === -1 && needle) prevIndex = preList.findIndex((item) => item.contains?.(needle));
+    if (prevIndex === -1 && needle)
+      prevIndex = preList.findIndex((item) => item.contains?.(needle));
     if (prevIndex >= 0) {
       nextSiblingEl = preList[prevIndex + 1] || null;
       prevSiblingEl = preList[prevIndex - 1] || null;
@@ -633,7 +635,8 @@ export function initBypassAndLandmarks() {
   const skipLabel = uiT('skip_to_main', 'Skip to main content');
   const navLabel = uiT('nav_primary_aria', 'Primary navigation');
   const ensureTab = (el) => {
-    if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null) _setAttr(el, 'tabindex', '-1');
+    if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
+      _setAttr(el, 'tabindex', '-1');
   };
 
   const main = doc.querySelector?.('main') || null;

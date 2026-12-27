@@ -143,7 +143,9 @@ export function getLaunchDaysDiff(launchStr, targetDate) {
       : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
         ? new Date(`${targetDate}T00:00:00Z`)
         : new Date();
-  return Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5);
+  return Math.floor(
+    (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
+  );
 }
 
 /**

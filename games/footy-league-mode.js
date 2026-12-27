@@ -1529,8 +1529,7 @@
             if (!payload) return null;
             const { manifest, idx, total, entry } = payload;
             const lang = getLang();
-            const leagueName =
-              manifest[`name_${lang}`] || manifest.name_en || parsed.league;
+            const leagueName = manifest[`name_${lang}`] || manifest.name_en || parsed.league;
             const hubUrl =
               manifest[`hub_${lang}`] || manifest.hub_en || `${getLocalePrefix(lang)}/`;
             const dailyUrl = parsed.isStatic

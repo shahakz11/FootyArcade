@@ -583,7 +583,8 @@ export function initContactForm() {
 
   const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
   const defaultSubmitLabel =
-    submitLabelEl?.textContent || _fbPick(lang, 'Send Message', 'Enviar Mensaje', 'Enviar Mensagem');
+    submitLabelEl?.textContent ||
+    _fbPick(lang, 'Send Message', 'Enviar Mensaje', 'Enviar Mensagem');
   const submittingLabel = _tKey('feedback_submitting_btn', 'SUBMITTING...');
   const previewNotice = getFeedbackPreviewNotice();
 

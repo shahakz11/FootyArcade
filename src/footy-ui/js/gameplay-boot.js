@@ -3,7 +3,7 @@
 // Keep this module excluded from shell.js, shell-compat.js, core.js, and
 // runtime-bootstrap.js so games/footy-shell.min.js adds 0 bytes.
 
-import { $id, _tKey, createHeaderIconBtn, ICON_EMOJI_EVENTS } from './core.js';
+import { $id, _tKey, createHeaderIconBtn, getLocale, ICON_EMOJI_EVENTS } from './core.js';
 
 export function hasSignal(searchRe, hashRe, prefixRe, globalObj = window, fallback) {
   try {
@@ -57,7 +57,11 @@ export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
 
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
   if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-  const label = _tKey('oc_title', 'Open Challenge');
+  const lang = getLocale();
+  const label = _tKey(
+    'oc_title',
+    lang === 'pt' ? 'Desafio Aberto' : lang === 'es' ? 'Reto Abierto' : 'Open Challenge'
+  );
   for (const [anchor, id, cls, aria] of [
     [
       document.querySelector?.('header') && $id('how-to-play-btn'),

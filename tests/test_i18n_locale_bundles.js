@@ -497,7 +497,10 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   assert.strictEqual(minPt.getLocalePrefix(), '/pt');
   assert.strictEqual(minPt.getLocalePrefix('en'), '');
   assert.strictEqual(minPt.getLocalePrefix('es'), '/es');
-  assert.strictEqual(minPt.stripLocalePrefix('/pt/games/top_transfers.html'), '/games/top_transfers.html');
+  assert.strictEqual(
+    minPt.stripLocalePrefix('/pt/games/top_transfers.html'),
+    '/games/top_transfers.html'
+  );
   assert.strictEqual(minPt.stripLocalePrefix('/es/'), '/');
   assert.strictEqual(minPt.stripLocalePrefix('/pt'), '/');
   assert.strictEqual(minPt.isPortuguese(), true);
@@ -608,7 +611,11 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     const ui = uiEnv.sandbox.window.FootyUI;
     const meta = ui.getActiveGameMetadata();
     assert.strictEqual(meta.locale, 'pt', `Expected locale 'pt' on ${routePath}`);
-    assert.strictEqual(meta.gameId, expectedGameId, `Expected gameId '${expectedGameId}' on ${routePath}`);
+    assert.strictEqual(
+      meta.gameId,
+      expectedGameId,
+      `Expected gameId '${expectedGameId}' on ${routePath}`
+    );
     assert.strictEqual(ui.getLocale(), 'pt', `Expected getLocale() === 'pt' on ${routePath}`);
     assert.strictEqual(ui.getLocalePrefix(), '/pt');
     assert.strictEqual(ui.stripLocalePrefix(routePath), routePath.replace(/^\/pt/, '') || '/');
@@ -617,7 +624,10 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
 
   // 10. footy-route-prefetch.js and footy-permalink.js resolve ../../games/ on /pt/games/*_p1.html
   {
-    const prefetchCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-route-prefetch.js'), 'utf8');
+    const prefetchCode = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
     const permalinkCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
     const fetchedUrls = [];
     const doc = {

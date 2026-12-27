@@ -486,12 +486,7 @@ export function formatMilestoneDate(dateStr, langOrIsEs) {
   if (typeof dateStr !== 'string' || !_MS_UTC_DATE_RE.test(dateStr)) return '';
   const m = Number(dateStr.slice(5, 7)) - 1;
   const d = Number(dateStr.slice(8, 10));
-  const lang =
-    typeof langOrIsEs === 'boolean'
-      ? langOrIsEs
-        ? 'es'
-        : 'en'
-      : getLocale(langOrIsEs);
+  const lang = typeof langOrIsEs === 'boolean' ? (langOrIsEs ? 'es' : 'en') : getLocale(langOrIsEs);
   const months = lang === 'pt' ? _MONTHS_PT : lang === 'es' ? _MONTHS_ES : _MONTHS_EN;
   return lang === 'en' ? `${months[m] || ''} ${d}` : `${d} ${months[m] || ''}`;
 }

@@ -1090,9 +1090,7 @@ function getBilingualI18nKeys() {
   vm.runInNewContext(raw, sb);
   const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
   if (!T || !T.en || !T.es || !T.pt) return new Set();
-  return new Set(
-    Object.keys(T.en).filter((k) => T.es[k] !== undefined && T.pt[k] !== undefined)
-  );
+  return new Set(Object.keys(T.en).filter((k) => T.es[k] !== undefined && T.pt[k] !== undefined));
 }
 
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
@@ -1903,7 +1901,7 @@ function buildMultiLocaleGlossaryMapsSource(esGlossary, ptGlossary) {
     '    const raw = String(round).trim();',
     '    const active = lang || getLang();',
     "    if (active !== 'es' && active !== 'pt') return raw;",
-    '    const isPt = active === \'pt\';',
+    "    const isPt = active === 'pt';",
     '    const rounds = isPt ? MATCH_ROUNDS_PT : MATCH_ROUNDS_ES;',
     '    const m = raw.match(/^(?:(\\d+)\\.\\s*matchday|matchday\\s*(\\d+))$/i);',
     "    if (m) return isPt ? (m[1] || m[2]) + 'ª Rodada' : 'Jornada ' + (m[1] || m[2]);",
