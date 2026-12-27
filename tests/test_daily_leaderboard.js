@@ -3200,6 +3200,290 @@ async function run() {
     assert.strictEqual(snapLater.me.nickname, 'LaterNick');
   });
 
+  await test('GAS Private Leagues: create & join reuse post-write rows, mark touched cache, eliminate post-lock Sheets v4 reads, and match cold-cache rebuilds across all paths', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { ctx, post, get, sheets, cacheStore, v4Calls } = sb;
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Seed sheets + warm V4 init/header caches via a cold warmup
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    ctx.ensurePrivateLeaguesSheet_(doc);
+    ctx.ensurePrivateLeagueMembersSheet_(doc);
+    ctx.ensureDailyLeaderboardSheet_(doc);
+
+    // Track lock state on every v4 call by wrapping acquire/release
+    let lockHeld = false;
+    const origAcquire = ctx.acquireSheetWriteLock_;
+    const origRelease = ctx.releaseSheetWriteLock_;
+    const taggedV4Calls = [];
+    const origBatchGet = ctx.Sheets.Spreadsheets.Values.batchGet;
+    const origGet = ctx.Sheets.Spreadsheets.Values.get;
+    ctx.acquireSheetWriteLock_ = (...args) => {
+      const res = origAcquire(...args);
+      if (res && res.acquired) lockHeld = true;
+      return res;
+    };
+    ctx.releaseSheetWriteLock_ = (...args) => {
+      lockHeld = false;
+      return origRelease(...args);
+    };
+    ctx.Sheets.Spreadsheets.Values.batchGet = (id, params) => {
+      taggedV4Calls.push({
+        method: 'batchGet',
+        lockHeld,
+        ranges: Array.from((params && params.ranges) || []),
+      });
+      return origBatchGet(id, params);
+    };
+    ctx.Sheets.Spreadsheets.Values.get = (id, range) => {
+      taggedV4Calls.push({ method: 'get', lockHeld, range });
+      return origGet(id, range);
+    };
+
+    const postLockReads = () => taggedV4Calls.filter((c) => !c.lockHeld);
+    const resetCalls = () => {
+      taggedV4Calls.length = 0;
+      v4Calls.length = 0;
+    };
+
+    // 1. Create with entries + includeSnapshotPeriod='daily': 0 post-lock batchGet, 0 post-lock get
+    resetCalls();
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_reuse_creator',
+      nickname: 'ReuseCreator',
+      leagueName: 'Reuse FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [
+        { gameId: 'top_transfers', score: 9, maxScore: 10 },
+        { gameId: 'top_scorers', score: 8, maxScore: 10 },
+      ],
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.upserted, 2);
+    assert.ok(created.snapshot);
+    assert.strictEqual(created.snapshot.me.totalPoints, 170);
+    assert.strictEqual(created.snapshot.me.gamesCompleted, 2);
+    assert.strictEqual(
+      cacheStore.get(ctx.getPrivateLeagueTouchedCacheKey_(created.league.code, today)),
+      'true',
+      'create_private_league must mark touched cache key true'
+    );
+    assert.strictEqual(
+      postLockReads().filter((c) => c.method === 'batchGet').length,
+      0,
+      'create_private_league with entries must execute 0 post-lock batchGet calls'
+    );
+    assert.strictEqual(
+      postLockReads().filter((c) => c.method === 'get').length,
+      0,
+      'create_private_league with entries must execute 0 post-lock Values.get calls for single-league player'
+    );
+
+    // Matches cache hit AND fresh cold-cache rebuild (which runs 3-sheet batchGet)
+    const cachedCreateGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: created.league.code,
+      participantId: 'p_reuse_creator',
+    });
+    assert.strictEqual(cachedCreateGet.cached, true);
+    assert.deepStrictEqual(cachedCreateGet.entries, created.snapshot.entries);
+    assert.deepStrictEqual(cachedCreateGet.me, created.snapshot.me);
+    assert.deepStrictEqual(cachedCreateGet.league, created.snapshot.league);
+
+    cacheStore.delete(ctx.getPrivateLeagueCacheKey_(created.league.code, 'daily', today));
+    resetCalls();
+    const coldCreateGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: created.league.code,
+      participantId: 'p_reuse_creator',
+    });
+    assert.strictEqual(coldCreateGet.cached, false);
+    assert.deepStrictEqual(coldCreateGet.entries, created.snapshot.entries);
+    assert.deepStrictEqual(coldCreateGet.me, created.snapshot.me);
+    assert.deepStrictEqual(coldCreateGet.league, created.snapshot.league);
+    assert.strictEqual(
+      taggedV4Calls.filter((c) => c.method === 'batchGet' && c.ranges.length === 3).length,
+      1,
+      'Cold handleGetPrivateLeagueLeaderboard_ must retain 3-sheet batchGet fallback'
+    );
+
+    // 2. Join (new member append) with entries + includeSnapshotPeriod='weekly': 0 post-lock reads
+    resetCalls();
+    const joinedNew = post({
+      type: 'join_private_league',
+      participantId: 'p_reuse_joiner',
+      nickname: 'ReuseJoiner',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'weekly',
+      entries: [{ gameId: 'top_transfers', score: 10, maxScore: 10 }],
+    });
+    assert.strictEqual(joinedNew.status, 'success');
+    assert.strictEqual(joinedNew.alreadyMember, false);
+    assert.strictEqual(joinedNew.snapshot.league.memberCount, 2);
+    assert.strictEqual(joinedNew.snapshot.me.totalPoints, 100);
+    assert.strictEqual(
+      postLockReads().length,
+      0,
+      'join_private_league (new member) with entries must execute 0 post-lock Sheets v4 reads'
+    );
+
+    cacheStore.delete(ctx.getPrivateLeagueCacheKey_(created.league.code, 'weekly', today));
+    const coldJoinNewGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: created.league.code,
+      participantId: 'p_reuse_joiner',
+    });
+    assert.deepStrictEqual(coldJoinNewGet.entries, joinedNew.snapshot.entries);
+    assert.deepStrictEqual(coldJoinNewGet.me, joinedNew.snapshot.me);
+
+    // 3. Join (active member nickname update) with entries + includeSnapshotPeriod='daily': 0 post-lock reads
+    // Clear touched cache key first to prove alreadyMember path marks it touched!
+    cacheStore.delete(ctx.getPrivateLeagueTouchedCacheKey_(created.league.code, today));
+    resetCalls();
+    const joinedNickUpdate = post({
+      type: 'join_private_league',
+      participantId: 'p_reuse_joiner',
+      nickname: 'RenamedJoiner',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_scorers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(joinedNickUpdate.status, 'success');
+    assert.strictEqual(joinedNickUpdate.alreadyMember, true);
+    assert.strictEqual(joinedNickUpdate.snapshot.me.nickname, 'RenamedJoiner');
+    assert.strictEqual(joinedNickUpdate.snapshot.me.totalPoints, 190);
+    assert.strictEqual(
+      cacheStore.get(ctx.getPrivateLeagueTouchedCacheKey_(created.league.code, today)),
+      'true',
+      'join_private_league (alreadyMember) must mark touched cache key true'
+    );
+    assert.strictEqual(
+      postLockReads().length,
+      0,
+      'join_private_league (active nickname update) with entries must execute 0 post-lock Sheets v4 reads'
+    );
+
+    cacheStore.delete(ctx.getPrivateLeagueCacheKey_(created.league.code, 'daily', today));
+    const coldNickGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: created.league.code,
+      participantId: 'p_reuse_joiner',
+    });
+    assert.deepStrictEqual(coldNickGet.entries, joinedNickUpdate.snapshot.entries);
+    assert.deepStrictEqual(coldNickGet.me, joinedNickUpdate.snapshot.me);
+
+    // 4. Join (inactive rejoin overwrite) with empty entries + includeSnapshotPeriod='daily':
+    //    0 post-lock batchGet, exactly 1 post-lock Values.get on Daily_Leaderboard_Entries only
+    const left = post({
+      type: 'leave_private_league',
+      participantId: 'p_reuse_joiner',
+      leagueCode: created.league.code,
+    });
+    assert.strictEqual(left.status, 'success');
+
+    resetCalls();
+    const rejoinedEmpty = post({
+      type: 'join_private_league',
+      participantId: 'p_reuse_joiner',
+      nickname: 'RejoinedHero',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [],
+    });
+    assert.strictEqual(rejoinedEmpty.status, 'success');
+    assert.strictEqual(rejoinedEmpty.alreadyMember, false);
+    assert.strictEqual(rejoinedEmpty.snapshot.league.memberCount, 2);
+    assert.strictEqual(rejoinedEmpty.snapshot.me.nickname, 'RejoinedHero');
+    assert.strictEqual(rejoinedEmpty.snapshot.me.totalPoints, 190);
+    assert.strictEqual(
+      postLockReads().filter((c) => c.method === 'batchGet').length,
+      0,
+      'join_private_league with empty entries must execute 0 post-lock batchGet calls'
+    );
+    const joinEmptyGets = postLockReads().filter((c) => c.method === 'get');
+    assert.strictEqual(
+      joinEmptyGets.length,
+      1,
+      'join_private_league with empty entries must execute exactly 1 post-lock Values.get call'
+    );
+    assert.ok(
+      joinEmptyGets[0].range.startsWith("'Daily_Leaderboard_Entries'!A2:"),
+      `Expected Daily_Leaderboard_Entries read, got ${joinEmptyGets[0].range}`
+    );
+
+    cacheStore.delete(ctx.getPrivateLeagueCacheKey_(created.league.code, 'daily', today));
+    const coldRejoinGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: created.league.code,
+      participantId: 'p_reuse_joiner',
+    });
+    assert.deepStrictEqual(coldRejoinGet.entries, rejoinedEmpty.snapshot.entries);
+    assert.deepStrictEqual(coldRejoinGet.me, rejoinedEmpty.snapshot.me);
+
+    // 5. Create with empty entries + includeSnapshotPeriod='weekly':
+    //    0 post-lock batchGet, exactly 1 post-lock Values.get on Daily_Leaderboard_Entries only
+    resetCalls();
+    const createdEmpty = post({
+      type: 'create_private_league',
+      participantId: 'p_reuse_creator',
+      nickname: 'ReuseCreator',
+      leagueName: 'Empty Entries FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'weekly',
+      entries: [],
+    });
+    assert.strictEqual(createdEmpty.status, 'success');
+    assert.strictEqual(createdEmpty.snapshot.me.totalPoints, 170);
+    assert.strictEqual(
+      postLockReads().filter((c) => c.method === 'batchGet').length,
+      0,
+      'create_private_league with empty entries must execute 0 post-lock batchGet calls'
+    );
+    const createEmptyGets = postLockReads().filter((c) => c.method === 'get');
+    assert.strictEqual(
+      createEmptyGets.length,
+      1,
+      'create_private_league with empty entries must execute exactly 1 post-lock Values.get call'
+    );
+    assert.ok(
+      createEmptyGets[0].range.startsWith("'Daily_Leaderboard_Entries'!A2:"),
+      `Expected Daily_Leaderboard_Entries read, got ${createEmptyGets[0].range}`
+    );
+
+    // 6. Multi-league participant with an untouched other league still updates the untouched league's Last Active At
+    const leaguesSheet = sheets.get('Private_Leagues');
+    const oldIso = '2026-01-01T00:00:00.000Z';
+    const firstLeagueRow = leaguesSheet._rows.find((r) => r[0] === created.league.code);
+    firstLeagueRow[4] = oldIso;
+    cacheStore.delete(ctx.getPrivateLeagueTouchedCacheKey_(created.league.code, today));
+
+    const createdThird = post({
+      type: 'create_private_league',
+      participantId: 'p_reuse_creator',
+      nickname: 'ReuseCreator',
+      leagueName: 'Third FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'club_connect', score: 1, maxScore: 5, won: true }],
+    });
+    assert.strictEqual(createdThird.status, 'success');
+    assert.notStrictEqual(
+      firstLeagueRow[4],
+      oldIso,
+      'touchPrivateLeaguesLastActiveForParticipant_ must still refresh other untouched leagues'
+    );
+  });
+
   await test('Client Private Leagues: create & join await syncOptedInDailyScores before loading standings and tolerate sync failures', async () => {
     const today = new Date().toISOString().slice(0, 10);
 
