@@ -2352,6 +2352,91 @@ class TestOutreachProspector(unittest.TestCase):
         )
         self.assertEqual(editorial_payload["categoryKey"], "editorial")
 
+    def test_scan_prospect_domain_crawls_contact_when_homepage_has_only_third_party_email(self):
+        fetched_urls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://footyblog.com":
+                return (
+                    "<html><head><title>FootyBlog - Premier League News</title></head>"
+                    '<body><footer>Built by <a href="mailto:contact@webdesign-agency.com">Agency</a></footer></body></html>',
+                    "https://footyblog.com",
+                )
+            if url == "https://footyblog.com/contact":
+                return (
+                    '<html><body><p>Reach us at <a href="mailto:team@footyblog.com">team@footyblog.com</a></p></body></html>',
+                    "https://footyblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("footyblog.com", language="en")
+
+        self.assertIn("https://footyblog.com/contact", fetched_urls)
+        self.assertNotIn("https://footyblog.com/about", fetched_urls)
+        self.assertEqual(result["primary_email"], "team@footyblog.com")
+        self.assertEqual(
+            set(result["verified_emails"]),
+            {"contact@webdesign-agency.com", "team@footyblog.com"},
+        )
+
+    def test_scan_prospect_domain_prefers_webmail_over_third_party_when_no_same_domain_found(self):
+        fetched_urls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://creatorblog.com":
+                return (
+                    "<html><head><title>Creator Footy - Football Trivia</title></head>"
+                    '<body><footer>Design: <a href="mailto:partners@webdesign-agency.com">Agency</a></footer></body></html>',
+                    "https://creatorblog.com",
+                )
+            if url == "https://creatorblog.com/contact":
+                return (
+                    "<html><body><p>Contact: footycreator@gmail.com</p></body></html>",
+                    "https://creatorblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("creatorblog.com", language="en")
+
+        self.assertIn("https://creatorblog.com/contact", fetched_urls)
+        self.assertEqual(result["primary_email"], "footycreator@gmail.com")
+
+    def test_scan_prospect_domain_decodes_cloudflare_href_on_contact_page(self):
+        key = 0x2A
+        cf_hex = f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in "editorial@footyblog.com")
+
+        def fake_fetch(url, **_kwargs):
+            if url == "https://footyblog.com":
+                return (
+                    "<html><head><title>FootyBlog - Soccer Quiz</title></head>"
+                    "<body><p>Welcome to FootyBlog</p></body></html>",
+                    "https://footyblog.com",
+                )
+            if url == "https://footyblog.com/contact":
+                return (
+                    f'<html><body><a href="/cdn-cgi/l/email-protection#{cf_hex}">Email us</a></body></html>',
+                    "https://footyblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("footyblog.com", language="en")
+
+        self.assertEqual(result["primary_email"], "editorial@footyblog.com")
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (

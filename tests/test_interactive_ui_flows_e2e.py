@@ -1960,6 +1960,122 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 )
                 self.assert_no_page_errors(guard, f"live-rarity light-theme PNG preview ({lang})")
 
+    def test_gameplay_deferred_css_tokens_across_themes(self):
+        """footy-gameplay-deferred.min.css transitions from media='print' to 'all' and resolves dropdown & rarity tokens across all 4 theme/contrast modes."""
+        expected_modes = (
+            (
+                "default",
+                "light",
+                "default",
+                {
+                    "--fa-dropdown-bg": "#ffffff",
+                    "--fa-dropdown-text": "#0f172a",
+                    "--fa-dropdown-hover-bg": "#f8fafc",
+                    "--fa-dropdown-active-bg": "#ecfdf5",
+                    "--fa-dropdown-border": "#e2e8f0",
+                    "--fa-dropdown-badge-bg": "#f1f5f9",
+                    "--fa-dropdown-badge-text": "#334155",
+                    "--fa-dropdown-badge-active-bg": "#e2e8f0",
+                    "--fa-dropdown-retry-color": "#0369a1",
+                    "--fa-rarity-pick-bg": "#ecfdf5",
+                    "--fa-rarity-pick-text": "#065f46",
+                    "--fa-rarity-rarest-bg": "#dcfce7",
+                    "--fa-rarity-rarest-text": "#064e3b",
+                    "--fa-rarity-popular-bg": "#f1f5f9",
+                    "--fa-rarity-popular-text": "#334155",
+                },
+            ),
+            (
+                "dark",
+                "dark",
+                "default",
+                {
+                    "--fa-dropdown-bg": "#1e293b",
+                    "--fa-dropdown-text": "#f8fafc",
+                    "--fa-dropdown-badge-text": "#cbd5e1",
+                    "--fa-dropdown-retry-color": "#38bdf8",
+                    "--fa-rarity-pick-bg": "#0f172a",
+                    "--fa-rarity-rarest-bg": "#0f172a",
+                    "--fa-rarity-popular-bg": "#1e293b",
+                    "--fa-rarity-popular-text": "#cbd5e1",
+                },
+            ),
+            (
+                "high_contrast",
+                "light",
+                "high",
+                {
+                    "--fa-dropdown-bg": "#ffffff",
+                    "--fa-dropdown-active-bg": "#fff7ed",
+                    "--fa-rarity-pick-bg": "#fff7ed",
+                    "--fa-rarity-pick-text": "#7c2d12",
+                    "--fa-rarity-rarest-bg": "#ffedd5",
+                    "--fa-rarity-rarest-border": "#8c2d0b",
+                    "--fa-rarity-rarest-text": "#7c2d12",
+                    "--fa-rarity-popular-bg": "#f1f5f9",
+                    "--fa-rarity-popular-text": "#1e293b",
+                },
+            ),
+            (
+                "dark_high_contrast",
+                "dark",
+                "high",
+                {
+                    "--fa-dropdown-bg": "#1e293b",
+                    "--fa-dropdown-text": "#f8fafc",
+                    "--fa-rarity-pick-bg": "#18110c",
+                    "--fa-rarity-pick-text": "#ffcfb3",
+                    "--fa-rarity-rarest-bg": "#1d130b",
+                    "--fa-rarity-rarest-border": "#f5793a",
+                    "--fa-rarity-rarest-text": "#ffcfb3",
+                    "--fa-rarity-popular-bg": "#1b1e22",
+                    "--fa-rarity-popular-text": "#e5e7eb",
+                },
+            ),
+        )
+
+        for route in ("/games/passport_fc.html", "/es/games/passport_fc.html"):
+            with self.subTest(route=route):
+                page, guard = self._open_game_page(route)
+
+                # Confirm the deferred stylesheet link transitioned from media="print" to media="all"
+                page.wait_for_function(
+                    """() => {
+                        const link = document.querySelector('link[rel="stylesheet"][href*="footy-gameplay-deferred.min.css"]');
+                        return Boolean(link && link.media === 'all' && link.sheet);
+                    }""",
+                    timeout=10000,
+                )
+
+                for mode_name, theme, contrast, expected_tokens in expected_modes:
+                    with self.subTest(route=route, mode=mode_name):
+                        actual = page.evaluate(
+                            """({ theme, contrast, tokenNames }) => {
+                                const root = document.documentElement;
+                                root.setAttribute('data-theme', theme);
+                                root.setAttribute('data-contrast', contrast);
+                                const cs = getComputedStyle(root);
+                                const out = {};
+                                for (const name of tokenNames) {
+                                    out[name] = cs.getPropertyValue(name).trim().toLowerCase();
+                                }
+                                return out;
+                            }""",
+                            {
+                                "theme": theme,
+                                "contrast": contrast,
+                                "tokenNames": list(expected_tokens.keys()),
+                            },
+                        )
+                        for token_name, expected_val in expected_tokens.items():
+                            self.assertEqual(
+                                actual[token_name],
+                                expected_val.lower(),
+                                f"{route} [{mode_name}] {token_name}: expected {expected_val!r}, got {actual[token_name]!r}",
+                            )
+
+                self.assert_no_page_errors(guard, f"gameplay deferred CSS tokens ({route})")
+
 
 if __name__ == "__main__":
     unittest.main()
