@@ -725,8 +725,14 @@ async function verifyFootyUiApiParity() {
     );
 
     const sampleSw =
-      "const PRECACHE_ASSETS = [\n  './games.json',\n  './games/footy-ui.min.css?v=21',\n  './games/footy-ui.min.js?v=21',\n  './games/chunks/chunk-OLD.js',\n  './games/footy-lobby.min.js?v=21',\n];\n";
+      "const PRECACHE_ASSETS = [\n  './games.json',\n  './games/footy-ui.min.css?v=21',\n  './games/footy-i18n-shell.en.min.js?v=21',\n  './games/footy-i18n-shell.es.min.js?v=21',\n  './games/footy-ui.min.js?v=21',\n  './games/chunks/chunk-OLD.js',\n  './games/footy-lobby.min.js?v=21',\n];\n";
     const syncedSw = await syncStaticChunksInSwSource(sampleSw, extractedPrecache);
+    for (const shellI18n of [
+      './games/footy-i18n-shell.en.min.js?v=21',
+      './games/footy-i18n-shell.es.min.js?v=21',
+    ]) {
+      assert.ok(syncedSw.includes(`'${shellI18n}'`), `synced sw.js must preserve ${shellI18n}`);
+    }
     for (const chunk of extractedPrecache) {
       assert.ok(
         syncedSw.includes(`'./games/chunks/${chunk}'`),
@@ -754,6 +760,12 @@ async function verifyFootyUiApiParity() {
     const repoPrecacheMatch = repoSw.match(/const\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
     assert.ok(repoPrecacheMatch, 'sw.js must define PRECACHE_ASSETS');
     const repoPrecacheEntries = [...repoPrecacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    for (const shellI18n of ['footy-i18n-shell.en.min.js', 'footy-i18n-shell.es.min.js']) {
+      assert.ok(
+        repoPrecacheEntries.some((entry) => entry.includes(`/games/${shellI18n}`)),
+        `sw.js PRECACHE_ASSETS must include ${shellI18n}`
+      );
+    }
     assert.ok(
       !repoPrecacheEntries.some((entry) => entry.includes('footy-ui-deferred.min.css')),
       'sw.js PRECACHE_ASSETS must exclude footy-ui-deferred.min.css'

@@ -749,9 +749,19 @@ def scan_prospect_domain(
         mx_cache[em_dom] = status
         return status
 
+    def _is_same_domain_email(em: str) -> bool:
+        if "@" not in em:
+            return False
+        em_dom = em.rsplit("@", 1)[1].strip().lower().rstrip(".")
+        return em_dom == clean_domain or em_dom.endswith(f".{clean_domain}")
+
     def _has_verified_viable_email(emails: set[str]) -> bool:
         for em in sorted(emails):
-            if _is_viable_email_candidate(em) and _get_email_mx_status(em) is True:
+            if (
+                _is_viable_email_candidate(em)
+                and _is_same_domain_email(em)
+                and _get_email_mx_status(em) is True
+            ):
                 return True
         return False
 
@@ -828,7 +838,9 @@ def scan_prospect_domain(
         else:
             rejected_emails.append(em)
 
-    primary_email, extra_rejected = select_primary_email(verified_emails)
+    primary_email, extra_rejected = select_primary_email(
+        verified_emails, prospect_domain=clean_domain
+    )
     if extra_rejected:
         rejected_emails.extend(e for e in extra_rejected if e not in rejected_emails)
 

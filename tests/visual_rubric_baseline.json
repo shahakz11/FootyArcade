@@ -1,19 +1,26 @@
 {
-  "schema_version": 1,
-  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate. Zero dead slack above measured counts; any regression fails CI immediately.",
+  "schema_version": 2,
+  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate across 26 core routes, 17 EN/ES representative template routes, 6 interactive overlays, below-fold controls, dark-mode parity, high-contrast mode, and default-motion celebrations. Zero dead slack above measured counts; any regression fails CI immediately.",
   "horizontal_overflow": {
     "max_overflow_routes": 0,
-    "max_clipped_controls_320": 0
+    "max_clipped_controls_320": 0,
+    "per_route_max_clipped_320": {
+      "/privacy.html": 1,
+      "/es/privacy.html": 1
+    }
   },
   "above_the_fold": {
     "fold_height_px": 844,
     "lobby_max_grid_top_px": 500,
-    "max_below_fold_routes": 0,
-    "allowed_below_fold_routes": {}
+    "max_below_fold_routes": 2,
+    "allowed_below_fold_routes": {
+      "/leagues/europa-league/": 958.1,
+      "/es/ligas/europa-league/": 918.1
+    }
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 0,
+    "max_total_undersized": 57,
     "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -41,34 +48,172 @@
       "/es/games/teammates.html": 0,
       "/es/games/this_and_that.html": 0,
       "/es/games/anyone_but.html": 0,
-      "/es/games/more_or_less.html": 0
+      "/es/games/more_or_less.html": 0,
+      "/leagues/europa-league/": 3,
+      "/es/ligas/europa-league/": 3,
+      "/leagues/europa-league/top-transfers/": 0,
+      "/es/ligas/europa-league/top-fichajes/": 0,
+      "/answers/": 3,
+      "/es/respuestas/": 3,
+      "/answers/<latest>/": 7,
+      "/es/respuestas/<latest>/": 5,
+      "/trivia/": 4,
+      "/es/trivia/": 4,
+      "/guides/how-to-play/": 2,
+      "/es/guias/como-jugar/": 2,
+      "/clubs/barcelona/": 4,
+      "/es/clubes/barcelona/": 4,
+      "/privacy.html": 5,
+      "/es/privacy.html": 5,
+      "/404.html": 3
     }
+  },
+  "below_fold_controls": {
+    "min_size_px": 44,
+    "max_total_undersized": 1008,
+    "max_clipped_controls_320": 0,
+    "per_route_max_undersized": {
+      "/": 45,
+      "/es/": 47,
+      "/games/top_transfers.html": 7,
+      "/games/transfer_destination.html": 7,
+      "/games/top_scorers.html": 7,
+      "/games/club_connect.html": 7,
+      "/games/player_chain.html": 11,
+      "/games/passport_fc.html": 9,
+      "/games/played_with.html": 7,
+      "/games/linem_up.html": 8,
+      "/games/teammates.html": 7,
+      "/games/this_and_that.html": 7,
+      "/games/anyone_but.html": 9,
+      "/games/more_or_less.html": 9,
+      "/es/games/top_transfers.html": 8,
+      "/es/games/transfer_destination.html": 8,
+      "/es/games/top_scorers.html": 7,
+      "/es/games/club_connect.html": 7,
+      "/es/games/player_chain.html": 12,
+      "/es/games/passport_fc.html": 10,
+      "/es/games/played_with.html": 8,
+      "/es/games/linem_up.html": 9,
+      "/es/games/teammates.html": 8,
+      "/es/games/this_and_that.html": 8,
+      "/es/games/anyone_but.html": 10,
+      "/es/games/more_or_less.html": 10,
+      "/leagues/europa-league/": 6,
+      "/es/ligas/europa-league/": 6,
+      "/leagues/europa-league/top-transfers/": 17,
+      "/es/ligas/europa-league/top-fichajes/": 19,
+      "/answers/": 125,
+      "/es/respuestas/": 125,
+      "/answers/<latest>/": 40,
+      "/es/respuestas/<latest>/": 42,
+      "/trivia/": 138,
+      "/es/trivia/": 138,
+      "/guides/how-to-play/": 17,
+      "/es/guias/como-jugar/": 17,
+      "/clubs/barcelona/": 4,
+      "/es/clubes/barcelona/": 4,
+      "/privacy.html": 9,
+      "/es/privacy.html": 9,
+      "/404.html": 0
+    },
+    "per_route_max_clipped_320": {}
   },
   "interactive_overlays": {
     "min_size_px": 44,
     "max_undersized": 0,
     "max_overlaps": 0,
-    "max_clipped": 0
+    "max_clipped": 0,
+    "per_overlay_caps": {
+      "stats_modal:/": {
+        "390x844": {
+          "max_undersized": 1,
+          "max_overlaps": 3,
+          "max_clipped": 0
+        },
+        "320x568": {
+          "max_undersized": 0,
+          "max_overlaps": 10,
+          "max_clipped": 0
+        }
+      },
+      "result_modal:/games/played_with.html": {
+        "390x844": {
+          "max_undersized": 9,
+          "max_overlaps": 0,
+          "max_clipped": 0
+        },
+        "320x568": {
+          "max_undersized": 9,
+          "max_overlaps": 0,
+          "max_clipped": 0
+        }
+      },
+      "pnp_result_modal:/games/top_transfers.html": {
+        "390x844": {
+          "max_undersized": 1,
+          "max_overlaps": 0,
+          "max_clipped": 0
+        },
+        "320x568": {
+          "max_undersized": 1,
+          "max_overlaps": 0,
+          "max_clipped": 0
+        }
+      }
+    }
   },
   "editorial_design": {
     "min_compliance_score": {
       "default": 10,
-      "dark": 6
+      "dark": 10
     },
     "max_neon_root_vars": {
-      "default": 0
+      "default": 0,
+      "dark": 1
     },
     "max_neon_elements_per_route": {
       "default": {
         "/": 0,
         "/es/": 0,
         "/games/top_transfers.html": 0,
-        "/games/more_or_less.html": 0,
-        "/games/passport_fc.html": 0
+        "/games/passport_fc.html": 0,
+        "/games/more_or_less.html": 0
+      },
+      "dark": {
+        "/": 15,
+        "/es/": 15,
+        "/games/top_transfers.html": 54,
+        "/games/more_or_less.html": 2,
+        "/games/passport_fc.html": 2
       }
     }
   },
+  "high_contrast": {
+    "min_body_contrast_ratio": 7.0,
+    "min_cta_contrast_ratio": 4.5,
+    "expected_accent_rgb": "140, 45, 11"
+  },
   "cls": {
-    "max_cls": 0.1
+    "max_cls": 0.1,
+    "per_route_max_cls": {
+      "/leagues/europa-league/": {
+        "390x844": 0.1228
+      },
+      "/es/ligas/europa-league/": {
+        "390x844": 0.1342
+      },
+      "/leagues/europa-league/top-transfers/": {
+        "390x844": 0.689,
+        "1280x800": 0.3482
+      },
+      "/es/ligas/europa-league/top-fichajes/": {
+        "390x844": 0.689,
+        "1280x800": 0.3482
+      },
+      "/404.html": {
+        "390x844": 0.1212
+      }
+    }
   }
 }
