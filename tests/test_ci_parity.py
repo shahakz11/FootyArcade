@@ -2767,6 +2767,7 @@ jobs:
             FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
             AUTO_REPLY_WORKFLOW_PATH,
             WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+            ACTIONS_DIR / "setup-node-cached" / "action.yml",
         ):
             wf_text = wf_path.read_text(encoding="utf-8")
             cache_steps = list(
@@ -2775,10 +2776,15 @@ jobs:
                     wf_text,
                 )
             )
-            self.assertGreater(
-                len(cache_steps),
-                0,
-                f"{wf_path.name} must define at least one cache step",
+            has_delegated_node_cache = bool(
+                re.search(
+                    r"(?m)^[ \t]+uses:\s*\./\.github/actions/setup-node-cached\b",
+                    wf_text,
+                )
+            )
+            self.assertTrue(
+                len(cache_steps) > 0 or has_delegated_node_cache,
+                f"{wf_path.name} must define at least one cache step or invoke setup-node-cached",
             )
             for match in cache_steps:
                 # Inspect the step body until the next step ("- name:") or job boundary
@@ -5918,7 +5924,60 @@ class TestB(unittest.TestCase):
             "pr-safe-cache must run pinned actions/cache on non-PR events",
         )
 
-        # Verify all 5 PR-reachable npm jobs use ~/.npm via pr-safe-cache with lockfile keys.
+        setup_node_cached_path = ACTIONS_DIR / "setup-node-cached" / "action.yml"
+        self.assertTrue(
+            setup_node_cached_path.is_file(),
+            ".github/actions/setup-node-cached/action.yml must exist",
+        )
+        setup_node_action_text = setup_node_cached_path.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "cache: 'npm'",
+            setup_node_action_text,
+            "setup-node-cached must not set cache: 'npm' on actions/setup-node",
+        )
+        self.assertRegex(
+            setup_node_action_text,
+            r"uses:\s*actions/setup-node@[0-9a-f]{40}\s+#\s*v7\.2\.0",
+            "setup-node-cached must pin actions/setup-node to a 40-char SHA (v7.2.0)",
+        )
+        self.assertIn(
+            "uses: ./.github/actions/pr-safe-cache",
+            setup_node_action_text,
+            "setup-node-cached must delegate ~/.npm caching to ./.github/actions/pr-safe-cache",
+        )
+        self.assertIn("path: ~/.npm", setup_node_action_text)
+        self.assertIn(
+            "key: ${{ runner.os }}-npm-${{ inputs.cache-prefix }}-${{ hashFiles(inputs.lockfile-path) }}",
+            setup_node_action_text,
+            "setup-node-cached must key ~/.npm cache on cache-prefix and hashFiles(inputs.lockfile-path)",
+        )
+        self.assertIn(
+            "${{ runner.os }}-npm-${{ inputs.cache-prefix }}-",
+            setup_node_action_text,
+            "setup-node-cached must preserve restore-keys prefix",
+        )
+        for expected_default in (
+            "node-version:",
+            "default: '22'",
+            "working-directory:",
+            "default: '.'",
+            "cache-prefix:",
+            "default: 'root'",
+            "lockfile-path:",
+            "default: 'package-lock.json'",
+            "install:",
+            "default: 'true'",
+            "shell: bash",
+            "working-directory: ${{ inputs.working-directory }}",
+            "npm ci --no-audit --no-fund",
+        ):
+            self.assertIn(
+                expected_default,
+                setup_node_action_text,
+                f"setup-node-cached must declare {expected_default!r}",
+            )
+
+        # Verify all 5 PR-reachable npm jobs invoke ./.github/actions/setup-node-cached.
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
         lint_blocks = _parse_workflow_job_blocks(LINT_WORKFLOW_PATH.read_text(encoding="utf-8"))
         deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -5930,20 +5989,30 @@ class TestB(unittest.TestCase):
         ):
             self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
             self.assertIn(
-                "uses: ./.github/actions/pr-safe-cache",
+                "uses: ./.github/actions/setup-node-cached",
                 block,
-                f"{label} must cache ~/.npm via ./.github/actions/pr-safe-cache",
-            )
-            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
-            self.assertIn(
-                "key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}",
-                block,
-                f"{label} must key root npm cache on package-lock.json",
+                f"{label} must invoke ./.github/actions/setup-node-cached",
             )
 
-        for label, block in (
-            ("ci.yml::video-engine-build", ci_blocks["video-engine-build"]),
-            ("lint.yml::typescript", lint_blocks["typescript"]),
+        for label, block, extra_tokens in (
+            (
+                "ci.yml::video-engine-build",
+                ci_blocks["video-engine-build"],
+                (
+                    "cache-prefix: 'video-engine'",
+                    "lockfile-path: 'video_engine/package-lock.json'",
+                    "install: 'false'",
+                ),
+            ),
+            (
+                "lint.yml::typescript",
+                lint_blocks["typescript"],
+                (
+                    "working-directory: 'video_engine'",
+                    "cache-prefix: 'video-engine'",
+                    "lockfile-path: 'video_engine/package-lock.json'",
+                ),
+            ),
         ):
             self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
             self.assertNotIn(
@@ -5951,12 +6020,17 @@ class TestB(unittest.TestCase):
                 block,
                 f"{label} must remove cache-dependency-path from setup-node",
             )
-            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
             self.assertIn(
-                "key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}",
+                "uses: ./.github/actions/setup-node-cached",
                 block,
-                f"{label} must key video_engine npm cache on video_engine/package-lock.json",
+                f"{label} must invoke ./.github/actions/setup-node-cached",
             )
+            for token in extra_tokens:
+                self.assertIn(
+                    token,
+                    block,
+                    f"{label} must pass {token!r} to ./.github/actions/setup-node-cached",
+                )
 
         # Scan all real workflows and local composite actions for unguarded PR cache writes.
         workflow_texts = {
