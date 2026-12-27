@@ -309,6 +309,12 @@
       challenge_back_btn: 'Challenge Back',
       challenge_h2h_image_btn: 'Share Image',
       oc_share_image: 'Share Image',
+      oc_rematch_coalesced_same_puzzle:
+        'A friend already started Round 2 — joined their leaderboard!',
+      oc_rematch_coalesced_other_puzzle: 'A friend started Round 2 on another puzzle — opening it!',
+      oc_next_round_not_found: 'Next round challenge is no longer available.',
+      oc_next_round_network_error:
+        "Couldn't load the next round. Check your connection and try again.",
       challenge_name_label: 'Your name',
       challenge_name_placeholder: 'Optional (max 16)',
 
@@ -985,6 +991,12 @@
       challenge_back_btn: 'Retar de Vuelta',
       challenge_h2h_image_btn: 'Compartir Imagen',
       oc_share_image: 'Compartir Imagen',
+      oc_rematch_coalesced_same_puzzle:
+        'Un amigo inició la Ronda 2 — ¡te uniste a su clasificación!',
+      oc_rematch_coalesced_other_puzzle: 'Un amigo inició la Ronda 2 en otro reto — ¡abriéndolo!',
+      oc_next_round_not_found: 'El reto de la siguiente ronda ya no está disponible.',
+      oc_next_round_network_error:
+        'No se pudo cargar la siguiente ronda. Comprueba tu conexión e inténtalo de nuevo.',
       challenge_name_label: 'Tu nombre',
       challenge_name_placeholder: 'Opcional (máx. 16)',
 
