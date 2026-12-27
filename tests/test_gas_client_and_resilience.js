@@ -875,6 +875,31 @@ async function runTests() {
     );
   }
 
+  // ── 12. fetchDailyBenchmark fails fast (maxRetries: 0) on HTTP 500
+  {
+    const { fetchDailyBenchmark } = await import(
+      pathToFileURL(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'lazy-utils.js')).href
+    );
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 500, text: async () => 'Internal Server Error' };
+    };
+    try {
+      const res = await fetchDailyBenchmark('top_transfers', 123);
+      assert.strictEqual(res, null, 'fetchDailyBenchmark should return null on HTTP 500');
+      assert.strictEqual(
+        calls,
+        1,
+        'fetchDailyBenchmark must not retry on HTTP 500 (single-shot passive fetch)'
+      );
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    console.log('✓ 12. fetchDailyBenchmark fails fast with a single request on HTTP 500');
+  }
+
   console.log('\n🎉 ALL GAS CLIENT & RESILIENCE TESTS PASSED!\n');
 }
 

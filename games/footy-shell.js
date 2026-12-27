@@ -981,7 +981,7 @@
       } catch (_) {}
     };
 
-    return fetchGasJson(url, { method: 'GET', timeoutMs }).then((res) => {
+    return fetchGasJson(url, { method: 'GET', timeoutMs, maxRetries: 0 }).then((res) => {
       if (!res.ok) {
         trackBenchErr(res.code || 'network_error');
         return null;
