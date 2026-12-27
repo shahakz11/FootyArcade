@@ -121,7 +121,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "141"
+ASSET_VERSION = "142"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -805,10 +805,24 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             "purple",
         ),
         (
-            "linem_up",
-            "Escalação",
-            "Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.",
-            "groups",
+            "club_connect",
+            "Conexão de Clubes",
+            "5 jogadores, 1 clube misterioso contratou todos. Adivinhe qual clube é.",
+            "hub",
+            "purple",
+        ),
+        (
+            "player_chain",
+            "Cadeia de Jogadores",
+            "Adivinhe o Jogador Misterioso conectando uma cadeia crescente de clubes.",
+            "link",
+            "cyan",
+        ),
+        (
+            "played_with",
+            "Jogou Com",
+            "5 companheiros revelados por jogos juntos. Descubra o craque misterioso.",
+            "group",
             "amber",
         ),
         (
@@ -816,6 +830,34 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             "Passaporte FC",
             "Complete 4 níveis de nacionalidades verificadas até O Unicórnio.",
             "badge",
+            "cyan",
+        ),
+        (
+            "this_and_that",
+            "Isso e Aquilo",
+            "Nomeie todos os jogadores que cumprem ambas as condições na grade diária.",
+            "join_inner",
+            "purple",
+        ),
+        (
+            "anyone_but",
+            "Qualquer Um Menos",
+            "Trivia inversa: preencha 3 tabelas evitando o craque excluído do dia.",
+            "person_off",
+            "amber",
+        ),
+        (
+            "linem_up",
+            "Escalação",
+            "Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.",
+            "groups",
+            "amber",
+        ),
+        (
+            "teammates",
+            "Companheiros",
+            "Identifique 10 companheiros do craque do dia por fotos e clubes em comum.",
+            "diversity_3",
             "cyan",
         ),
         (
@@ -829,7 +871,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     faqs = [
         (
             "Os jogos diários do Playmaker em português são gratuitos?",
-            "Sim. Todos os 6 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro, com novo desafio todos os dias às 00:00 UTC.",
+            "Sim. Todos os 12 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro, com novo desafio todos os dias às 00:00 UTC.",
         ),
         (
             "De onde vêm os dados de transferências, artilheiros e clubes?",
@@ -844,8 +886,8 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     canonical_url = f"{SITE_URL}/pt/"
     title = "Jogos Diários de Futebol Grátis em Português | Playmaker"
     description = (
-        "Jogue 6 desafios diários grátis de trivia de futebol em português: Top Transferências, "
-        "Artilheiros, Escalação, Passaporte FC e Mais ou Menos."
+        "Jogue 12 desafios diários grátis de trivia de futebol em português: Top Transferências, "
+        "Artilheiros, Escalação, Passaporte FC, Jogou Com e Mais ou Menos."
     )
     jsonld_obj = {
         "@context": "https://schema.org",
@@ -982,14 +1024,14 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
             </h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">
-                6 desafios diários de futebol em português com dados verificados do Transfermarkt até junho de 2026. Escolha um modo e jogue na hora.
+                12 desafios diários de futebol em português com dados verificados do Transfermarkt até junho de 2026. Escolha um modo e jogue na hora.
             </p>
         </section>
 
         <section aria-labelledby="pt-games-heading" class="space-y-4">
             <div class="flex items-center justify-between border-b border-white/10 pb-2">
-                <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">6 MODOS DIÁRIOS EM PORTUGUÊS</h2>
-                <span class="font-mono text-xs text-accent">PILOTO PT-BR</span>
+                <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
+                <span class="font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 {game_cards_html}

@@ -605,14 +605,30 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     loadI18n(EN_CODE, '/nations/brazil/').i18n.getCounterpartUrl('pt'),
     '/pt/selecoes/brasil/'
   );
+  for (const mode of [
+    'club_connect',
+    'player_chain',
+    'played_with',
+    'this_and_that',
+    'anyone_but',
+    'teammates',
+  ]) {
+    assert.strictEqual(
+      loadI18n(EN_CODE, `/games/${mode}.html`).i18n.hasPortugueseCounterpart(),
+      true,
+      `Expected PT counterpart for /games/${mode}.html`
+    );
+    assert.strictEqual(
+      loadI18n(EN_CODE, `/games/${mode}.html`).i18n.getCounterpartUrl('pt'),
+      `/pt/games/${mode}.html`,
+      `Expected /pt/games/${mode}.html counterpart`
+    );
+  }
   assert.strictEqual(
-    loadI18n(EN_CODE, '/games/club_connect.html').i18n.hasPortugueseCounterpart(),
+    loadI18n(EN_CODE, '/clubs/real-madrid/').i18n.hasPortugueseCounterpart(),
     false
   );
-  assert.strictEqual(
-    loadI18n(EN_CODE, '/games/club_connect.html').i18n.getCounterpartUrl('pt'),
-    '/pt/'
-  );
+  assert.strictEqual(loadI18n(EN_CODE, '/clubs/real-madrid/').i18n.getCounterpartUrl('pt'), '/pt/');
   assert.strictEqual(
     loadI18n(PT_CODE, '/pt/selecoes/brasil/').i18n.getCounterpartUrl('en'),
     '/nations/brazil/'

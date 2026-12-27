@@ -183,8 +183,14 @@
         "top_transfers",
         "transfer_destination",
         "top_scorers",
-        "linem_up",
+        "club_connect",
+        "player_chain",
+        "played_with",
         "passport_fc",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates",
         "more_or_less"
       ],
       "routes": {
@@ -216,7 +222,7 @@
         "pt/terms.html"
       ],
       "llms": {
-        "sectionHeading": "## Modos Diários Piloto (Português PT-BR)",
+        "sectionHeading": "## Modos de Jogo Diários (Português PT-BR)",
         "modeColumn": "Modo de Jogo",
         "livesColumn": "Vidas",
         "urlColumn": "URL Direta",
@@ -227,10 +233,10 @@
           "transfer_destination": "Destino da Transferência",
           "top_scorers": "Artilheiros",
           "club_connect": "Conexão de Clubes",
-          "player_chain": "Cadena de Jogadores",
+          "player_chain": "Cadeia de Jogadores",
           "played_with": "Jogou Com",
           "passport_fc": "Passaporte FC",
-          "this_and_that": "Isto e Aquilo",
+          "this_and_that": "Isso e Aquilo",
           "anyone_but": "Qualquer Um Menos",
           "linem_up": "Escalação",
           "teammates": "Companheiros",

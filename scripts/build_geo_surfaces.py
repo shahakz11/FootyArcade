@@ -453,7 +453,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    pt_pilot_urls = 16  # PT-BR home (1) + 6 pilot games + 2 LatAm hubs + 7 Lusophone entity hubs
+    pt_pilot_urls = 22  # PT-BR home (1) + 12 daily games + 2 LatAm hubs + 7 Lusophone entity hubs
     core_urls = (
         home_urls
         + live_game_urls
@@ -516,7 +516,6 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     review_es = get_editorial_review_date(lang="es")
     dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
     pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
-    pnp_modes_en_str = format_localized_list(pnp_modes_en, lang="en")
 
     curated_entity_dir_urls = " | ".join(
         f"{SITE_URL}{path}"
@@ -628,8 +627,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 "`?league=CODE` invite links, and daily or weekly standings."
             ),
             (
-                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers "
-                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) comparing each guess against live community picks."
+                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and tiers "
+                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) vs. live community picks."
             ),
             (
                 "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories "
@@ -637,9 +636,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             ),
             (
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
-                f"(Pasar y Jugar) across {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with configurable lives (3/5/7), "
-                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, "
-                "Turn-by-Turn timeline recap, and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries."
+                f"(Pasar y Jugar) across all {len(pnp_modes_en)} modes with configurable lives (3/5/7), "
+                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, session series counter, "
+                "Turn-by-Turn timeline recap, and cross-game switcher. Open Challenge supports live group leaderboards up to 200 entries."
             ),
             (
                 "- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, "
@@ -1865,7 +1864,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Arcade Diário PT-BR:** {SITE_URL}/pt/",
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-            f"- **6 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
             f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
@@ -2114,6 +2113,38 @@ PT_PILOT_GAME_META = {
         ),
         "coverage": "Registros oficiais de artilharia do Transfermarkt desde 2012/13 (atualizado até junho de 2026).",
     },
+    "club_connect": {
+        "name": "Conexão de Clubes",
+        "tagline": "5 jogadores, 1 clube contratou todos. Adivinhe o clube misterioso.",
+        "format": "5 cartas de jogadores reveladas da contratação mais barata à mais cara",
+        "article": (
+            "Conexão de Clubes revela até 5 contratações em ordem crescente de valor em euros (€) "
+            "para você descobrir qual único clube misterioso contratou todos eles antes de perder "
+            "suas 3 vidas."
+        ),
+        "coverage": "Transferências definitivas verificadas no Transfermarkt (atualizado até junho de 2026).",
+    },
+    "player_chain": {
+        "name": "Cadeia de Jogadores",
+        "tagline": "Adivinhe o Jogador Misterioso conectando uma cadeia crescente de clubes.",
+        "format": "Escada progressiva de clubes de carreira com dicas e vitória instantânea",
+        "article": (
+            "Cadeia de Jogadores desafia você a nomear jogadores que atuaram em todos os clubes "
+            "visíveis da cadeia progressiva para desbloquear pistas e descobrir o Jogador "
+            "Misterioso do Dia."
+        ),
+        "coverage": "Históricos de clubes profissionais e transferências verificados no Transfermarkt (junho de 2026).",
+    },
+    "played_with": {
+        "name": "Jogou Com",
+        "tagline": "5 companheiros revelados por jogos juntos. Adivinhe o craque misterioso.",
+        "format": "5 cartas de companheiros do 20º ao #1 com mais partidas juntos",
+        "article": (
+            "Jogou Com apresenta 5 companheiros de equipe ordenados do 20º ao #1 com mais jogos "
+            "oficiais juntos pelo mesmo clube para você deduzir quem é o jogador misterioso do dia."
+        ),
+        "coverage": "Partidas oficiais juntos por clubes desde 2012 verificadas no Transfermarkt (junho de 2026).",
+    },
     "linem_up": {
         "name": "Escalação",
         "tagline": "Monte os 11 titulares de uma partida histórica.",
@@ -2135,6 +2166,39 @@ PT_PILOT_GAME_META = {
             "1990, culminando no nível O Unicórnio."
         ),
         "coverage": "Nacionalidade FIFA principal e jogos oficiais desde 1990 no Transfermarkt (junho de 2026).",
+    },
+    "this_and_that": {
+        "name": "Isso e Aquilo",
+        "tagline": "Nomeie todos os jogadores que cumprem ambas as regras na grade.",
+        "format": "Grade de interseção com dois critérios simultâneos e dicas",
+        "article": (
+            "Isso e Aquilo é a grade diária de interseção do Playmaker onde você precisa listar "
+            "todos os jogadores que satisfazem duas condições simultâneas de clubes, seleções, "
+            "ligas ou títulos."
+        ),
+        "coverage": "Elencos, nacionalidades e títulos verificados no Transfermarkt e Wikidata (junho de 2026).",
+    },
+    "anyone_but": {
+        "name": "Qualquer Um Menos",
+        "tagline": "Trivia inversa: preencha 3 tabelas evitando o craque excluído.",
+        "format": "Matriz de 3 tabelas simultâneas com combos multi-acerto",
+        "article": (
+            "Qualquer Um Menos é o desafio diário de trivia inversa do Playmaker: complete três "
+            "tabelas de critérios ao mesmo tempo usando palpites combinados, evitando sempre o "
+            "craque excluído do dia."
+        ),
+        "coverage": "Carreiras, clubes e marcas verificadas no Transfermarkt desde 1990 (junho de 2026).",
+    },
+    "teammates": {
+        "name": "Companheiros",
+        "tagline": "Identifique 10 companheiros do craque do dia por fotos e clubes.",
+        "format": "10 rodadas de fotos do maior ao menor valor de mercado máximo",
+        "article": (
+            "Companheiros desafia você a reconhecer 10 ex-companheiros do craque do dia em 10 "
+            "rodadas progressivas por retratos oficiais, com dicas de clubes compartilhados, "
+            "jogos juntos e posição."
+        ),
+        "coverage": "Retratos oficiais, valores de mercado e jogos juntos verificados no Transfermarkt.",
     },
     "more_or_less": {
         "name": "Mais ou Menos",
