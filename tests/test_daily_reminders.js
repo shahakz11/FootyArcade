@@ -377,6 +377,8 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
     `(function() {
       const _tKey = (k, fb, params, lang) => (typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.tr === 'function' ? FootyI18n.tr(k, fb, params, lang) : fb);
       const isSpanishLocale = () => Boolean(typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish());
+      const getLocale = (l) => window.FootyUI.getLocale(l);
+      const getLocalePrefix = (l) => window.FootyUI.getLocalePrefix(l);
       const FootyAnnouncer = { announce: (m, p) => window.FootyUI.announce(m, p) };
       const trackEvent = (n, p) => window.FootyUI.trackEvent(n, p);
       ${remindersCode}

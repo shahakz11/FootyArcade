@@ -1,6 +1,13 @@
 // Lazy-only helpers and icon paths shared by dynamically loaded game chunks
 // (kept out of core.js so footy-shell.min.js and footy-ui.min.js stay under initial-graph budgets).
-import { FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, escapeStatsHtml, todayStr } from './core.js';
+import {
+  FEEDBACK_WEBHOOK_URL,
+  getLocale,
+  getLocalePrefix,
+  uiT,
+  escapeStatsHtml,
+  todayStr,
+} from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
 import { fetchGasJson } from './gas-client.js';
@@ -102,7 +109,7 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
         puzzleNum: pNum,
         reason,
         ...(surface ? { surface } : {}),
-        locale: isSpanishLocale() ? 'es' : 'en',
+        locale: getLocale(),
       });
     } catch (_) {}
   };
@@ -128,10 +135,9 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
 
 export function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
   if (!benchmark || typeof benchmark !== 'object') return '';
-  const isEs = isSpanishLocale();
   const puzzleNum = Number(benchmark.puzzleNum) || Number(opts.puzzleNum) || 0;
 
-  const communityTitle = uiT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community");
+  const communityTitle = uiT('b_t', "Today's Community");
 
   if (!benchmark.ready) {
     const minSample = Number(benchmark.minSample) || DAILY_BENCHMARK_MIN_SAMPLE;
@@ -139,9 +145,7 @@ export function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
     const lowMsg = uiT(
       'b_ls',
       { min: minSample },
-      isEs
-        ? `Las estadísticas globales se activan tras ${minSample} partidas hoy.`
-        : `Community stats unlock after ${minSample} daily plays.`
+      `Community stats unlock after ${minSample} daily plays.`
     );
     return (
       `<p class="fa-community-bench-header">${escapeStatsHtml(shortHeader)}</p>` +
@@ -165,15 +169,11 @@ export function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
     : null;
 
   const puzzleLabel = uiT('puzzle_pill', { num: puzzleNum }, `Puzzle #${puzzleNum}`);
-  const playersLabel = uiT(
-    'b_p',
-    { count: sampleCount },
-    isEs ? `${sampleCount} jugadores` : `${sampleCount} players`
-  );
+  const playersLabel = uiT('b_p', { count: sampleCount }, `${sampleCount} players`);
   const headerText = `${communityTitle} · ${puzzleLabel} (${playersLabel})`;
-  const winRateLabel = uiT('b_wr', isEs ? '% Victoria Global' : 'Community Win Rate');
-  const avgScoreLabel = uiT('b_as', isEs ? 'Media' : 'Avg Score');
-  const rankLabel = uiT('b_rk', isEs ? 'Tu Posición' : 'Your Rank');
+  const winRateLabel = uiT('b_wr', 'Community Win Rate');
+  const avgScoreLabel = uiT('b_as', 'Avg Score');
+  const rankLabel = uiT('b_rk', 'Your Rank');
   const rankText = topPct !== null ? `Top ${topPct}%` : '';
 
   const cols = [
@@ -312,9 +312,8 @@ export function getDailyLeaderboardNickname() {
 }
 
 export function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
-  const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
-  const isEs = resolvedLang === 'es';
-  const fallback = isEs ? fallbackEs : fallbackEn;
+  const resolvedLang = getLocale(lang);
+  const fallback = resolvedLang === 'es' ? fallbackEs : fallbackEn;
   let text =
     typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
       ? FootyI18n.tr(key, fallback, vars, resolvedLang)
@@ -328,9 +327,8 @@ export function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
 }
 
 export function renderPostGameLeaderboardSyncedView(container, savedNick, lang) {
-  const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
-  const isEs = resolvedLang === 'es';
-  const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
+  const resolvedLang = getLocale(lang);
+  const homeHref = `${getLocalePrefix(resolvedLang)}/#fa-daily-leaderboard-section`;
   const syncedText = trLeaderboard(
     'lb_post_game_synced',
     'Synced to Daily Leaderboard as {name}',
@@ -357,7 +355,7 @@ export function renderPostGameLeaderboardSyncedView(container, savedNick, lang) 
 }
 
 export function renderPostGameLeaderboardFormView(container, lang) {
-  const resolvedLang = lang === 'es' || lang === 'en' ? lang : isSpanishLocale() ? 'es' : 'en';
+  const resolvedLang = getLocale(lang);
   const title = trLeaderboard(
     'lb_post_game_title',
     'JOIN DAILY LEADERBOARD',

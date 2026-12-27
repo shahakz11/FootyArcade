@@ -6,7 +6,8 @@ import {
   $id,
   $el,
   FEEDBACK_WEBHOOK_URL,
-  isSpanishLocale,
+  getLocale,
+  getLocalePrefix,
   _tKey,
   escapeStatsHtml,
   faIconSvg,
@@ -73,8 +74,7 @@ export function getChallengeModeMeta(gameId) {
 }
 
 export function formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang } = {}) {
-  const isEs = lang ? lang === 'es' : isSpanishLocale();
-  const resolvedLang = isEs ? 'es' : 'en';
+  const resolvedLang = lang || getLocale();
   const mode = getChallengeModeMeta(gameId);
   const normOutcome = String(outcome || '')
     .trim()
@@ -86,14 +86,9 @@ export function formatChallengeStats({ gameId, score, maxScore, lives, outcome, 
 
   let scoreText;
   if (isLowerLoss) {
-    scoreText = _tKey('outcome_missed', isEs ? 'Fallado' : 'Missed', {}, resolvedLang);
+    scoreText = _tKey('outcome_missed', 'Missed', {}, resolvedLang);
   } else if (mode.lowerIsBetter) {
-    scoreText = _tKey(
-      'ch_clues',
-      isEs ? `${scoreRatio} pistas` : `${scoreRatio} clues`,
-      { score, maxScore },
-      resolvedLang
-    );
+    scoreText = _tKey('ch_clues', `${scoreRatio} clues`, { score, maxScore }, resolvedLang);
   } else {
     scoreText = scoreRatio;
   }
@@ -414,25 +409,12 @@ export function renderInvalidChallengeBanner() {
   const mount = resolveChallengeBannerMount();
   if (!mount) return null;
 
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
-  const bannerLabel = _tKey(
-    'ch_inv_aria',
-    isEs ? 'Enlace de reto no válido' : 'Invalid challenge link',
-    {},
-    lang
-  );
-  const dismissLabel = _tKey(
-    'challenge_dismiss_aria',
-    isEs ? 'Ocultar reto' : 'Dismiss challenge',
-    {},
-    lang
-  );
+  const lang = getLocale();
+  const bannerLabel = _tKey('ch_inv_aria', 'Invalid challenge link', {}, lang);
+  const dismissLabel = _tKey('challenge_dismiss_aria', 'Dismiss challenge', {}, lang);
   const msgText = _tKey(
     'ch_inv_msg',
-    isEs
-      ? 'Este enlace de reto no es válido o caducó — ¡juega el reto de hoy en solitario!'
-      : 'This challenge link is invalid or expired — play today’s puzzle solo!',
+    'This challenge link is invalid or expired — play today’s puzzle solo!',
     {},
     lang
   );
@@ -470,49 +452,26 @@ export function renderChallengeBanner(challenge) {
   const mount = resolveChallengeBannerMount();
   if (!mount) return null;
 
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
+  const lang = getLocale();
   const { score, maxScore, lives, name, outcome } = challenge;
   const gameId = challenge.gameId || getActiveGameMetadata().gameId || '';
   const safeName = name ? escapeStatsHtml(name) : '';
   const formatted = formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang });
-  const bannerLabel = _tKey(
-    'challenge_banner_aria',
-    isEs ? 'Reto de un amigo' : 'Friend challenge',
-    {},
-    lang
-  );
-  const dismissLabel = _tKey(
-    'challenge_dismiss_aria',
-    isEs ? 'Ocultar reto' : 'Dismiss challenge',
-    {},
-    lang
-  );
+  const bannerLabel = _tKey('challenge_banner_aria', 'Friend challenge', {}, lang);
+  const dismissLabel = _tKey('challenge_dismiss_aria', 'Dismiss challenge', {}, lang);
   const targetClause = formatted.isLowerLoss
-    ? _tKey(
-        'ch_miss_cta',
-        isEs ? 'Fallado — resuelve para ganar' : 'Missed — solve to win',
-        {},
-        lang
-      )
-    : _tKey(
-        'ch_beat',
-        isEs ? `Supera ${formatted.bannerTarget}` : `Beat ${formatted.bannerTarget}`,
-        { stats: formatted.bannerTarget },
-        lang
-      );
+    ? _tKey('ch_miss_cta', 'Missed — solve to win', {}, lang)
+    : _tKey('ch_beat', `Beat ${formatted.bannerTarget}`, { stats: formatted.bannerTarget }, lang);
   const msgText = safeName
     ? _tKey(
         'challenge_banner_named',
-        isEs
-          ? `${safeName} te retó · ${targetClause}`
-          : `${safeName} challenged you · ${targetClause}`,
+        `${safeName} challenged you · ${targetClause}`,
         { name: safeName, stats: targetClause, score, maxScore, lives },
         lang
       )
     : _tKey(
         'challenge_banner_anon',
-        isEs ? `Reto de amigo · ${targetClause}` : `Friend Challenge · ${targetClause}`,
+        `Friend Challenge · ${targetClause}`,
         { stats: targetClause, score, maxScore, lives },
         lang
       );
@@ -882,11 +841,14 @@ export function buildOpenChallengeUrl(challengeId, opts = {}) {
       : meta.leagueSlug || (localParams ? localParams.get('league') || '' : '')
   );
   const origin = isLocalHost && loc.origin ? loc.origin : 'https://playmaker.best';
-  const langPrefix =
-    opts.lang === 'es' ||
-    (opts.lang !== 'en' && (isSpanishLocale() || (loc?.pathname || '').startsWith('/es/')))
-      ? '/es/'
-      : '/';
+  const pathLangMatch = (loc?.pathname || '').match(/^\/([a-z]{2})(?:\/|$)/i);
+  const langPrefix = `${
+    opts.lang
+      ? getLocalePrefix(opts.lang)
+      : pathLangMatch
+        ? `/${pathLangMatch[1].toLowerCase()}`
+        : getLocalePrefix()
+  }/`;
   const leagueMatch =
     gameId === 'linem_up'
       ? opts.matchId !== undefined
@@ -988,8 +950,8 @@ function _normalizeEntryPayload(raw, playerName, participantId) {
 const _ocQ = (root, id) => root.querySelector?.(`#${id}`) || $id(id);
 
 const _ocT = (k, en, es, v) => {
-  const isEs = isSpanishLocale();
-  return _tKey(k, isEs ? es : en, v || {}, isEs ? 'es' : 'en');
+  const lang = getLocale();
+  return _tKey(k, lang === 'es' ? es : en, v || {}, lang);
 };
 
 const _ocCopyFailMsg = () =>
@@ -1119,7 +1081,7 @@ export async function createOpenChallenge(opts = {}) {
   const puzzleNum = opts.puzzleNum != null ? Number(opts.puzzleNum) : meta.puzzleNum || 0;
   const leagueSlug = normSlug(opts.leagueSlug !== undefined ? opts.leagueSlug : meta.leagueSlug);
   const matchId = gameId === 'linem_up' ? _resolveLeagueMatchId(gameId, opts.matchId) : '';
-  const lang = opts.lang || (isSpanishLocale() ? 'es' : 'en');
+  const lang = opts.lang || getLocale();
   const entrySource = opts.entrySource || opts.entry_source || '';
   const parentChallengeId = _resolveScopedRematchParentId(
     gameId,
@@ -2015,9 +1977,11 @@ export function renderOpenChallengeBanner(challenge) {
   const mount = resolveChallengeBannerMount();
   if (!mount) return null;
 
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const count = Array.isArray(challenge.entries) ? challenge.entries.length : 0;
-  const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Amigo' : 'Friend'));
+  const safeCreator = escapeStatsHtml(
+    challenge.creatorName || (lang === 'en' ? 'Friend' : 'Amigo')
+  );
   const text =
     count > 0
       ? _ocT(
@@ -2202,7 +2166,7 @@ function _renderCreateView(
     entry_source: resolvedEntrySource,
     extraDetails: `entry_source: ${resolvedEntrySource} | has_initial_entry: ${Boolean(initialEntry || runtimeState.lastEndGameOpts)}`,
   });
-  const lang = isSpanishLocale() ? 'es' : 'en';
+  const lang = getLocale();
   const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
   const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '');
   const desc = _ocT(
@@ -2340,10 +2304,12 @@ function _renderCreateView(
 }
 
 function _renderJoinView(card, challenge, opts = {}) {
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const title = _ocT('oc_join_heading', 'Join Open Challenge', 'Unirse al Reto Abierto');
   const sub = _resolvePuzzleSubtitle(challenge.gameId, challenge.puzzleNum, challenge.creatorName);
-  const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Un amigo' : 'A friend'));
+  const safeCreator = escapeStatsHtml(
+    challenge.creatorName || (lang === 'pt' ? 'Um amigo' : lang === 'es' ? 'Un amigo' : 'A friend')
+  );
   const invitedCopy = _ocT(
     'oc_join_invited_by',
     `${safeCreator} invited you to this Open Challenge`,
@@ -2535,12 +2501,11 @@ function _renderDashboardView(card, challenge, opts = {}) {
     .filter((t) => Number.isFinite(t) && t > 0);
   const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
+  const lang = getLocale();
   const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
   const shareUrlAria = _tKey(
     'oc_share_url_aria',
-    isEs ? 'Enlace del reto' : 'Challenge share link',
+    lang === 'pt' ? 'Link do desafio' : lang === 'es' ? 'Enlace del reto' : 'Challenge share link',
     {},
     lang
   );
@@ -2594,7 +2559,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
           maxScore: num(row.maxScore),
           lives: num(row.lives),
           outcome: row.outcome,
-          lang: isSpanishLocale() ? 'es' : 'en',
+          lang,
         });
         const medal = ['🥇', '🥈', '🥉'][row.rank - 1] || `#${row.rank}`;
         const outcomeCls =
@@ -3096,8 +3061,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
 }
 
 export function resolveOpenChallengeRematchTarget(challenge, opts = {}) {
-  const lang =
-    opts.lang === 'es' || opts.lang === 'en' ? opts.lang : isSpanishLocale() ? 'es' : 'en';
+  const lang = opts.lang || getLocale();
   const excludeGameId =
     opts.excludeGameId !== undefined ? opts.excludeGameId : challenge?.gameId || '';
   const snap = FootyDailyProgress.getSnapshot({
@@ -3122,7 +3086,7 @@ export function resolveOpenChallengeRematchTarget(challenge, opts = {}) {
       league: snap.league || '',
     };
   }
-  const lobbyBase = lang === 'es' ? '/es/' : '/';
+  const lobbyBase = `${getLocalePrefix(lang)}/`;
   return {
     type: 'lobby',
     game: null,
@@ -3230,13 +3194,13 @@ function renderOpenChallengeMismatchBanner(challenge) {
   const mount = resolveChallengeBannerMount();
   if (!mount) return null;
 
-  const isEs = isSpanishLocale();
+  const lang = getLocale();
   const targetUrl = buildOpenChallengeUrl(challenge.id, {
     gameId: challenge.gameId,
     puzzleNum: challenge.puzzleNum,
     leagueSlug: challenge.leagueSlug,
     matchId: challenge.matchId,
-    lang: isEs ? 'es' : 'en',
+    lang,
   });
   const gameName = getGameDisplayName ? getGameDisplayName(challenge.gameId) : challenge.gameId;
   const targetLabel =

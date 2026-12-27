@@ -341,6 +341,8 @@ function createHarness(opts = {}) {
     `(function() {
       const _tKey = (k, fb, params, lang) => (typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.tr === 'function' ? FootyI18n.tr(k, fb, params, lang) : fb);
       const isSpanishLocale = () => Boolean(typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish());
+      const getLocale = (l) => window.FootyUI.getLocale(l);
+      const getLocalePrefix = (l) => window.FootyUI.getLocalePrefix(l);
       const todayStr = () => new Date().toISOString().slice(0, 10);
       const GAMES_REGISTRY = window.FootyUI.GAMES_REGISTRY || [];
       const getGamePuzzleNum = (...a) => window.FootyUI.getGamePuzzleNum(...a);

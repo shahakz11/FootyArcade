@@ -1,5 +1,9 @@
 // Accessible live-region announcer, modal dialog controller, and focus preservation
-import { $id, $el, isSpanishLocale, uiT, scrollToElement } from './core.js';
+import { $id, $el, getLocale, _tKey, uiT, scrollToElement } from './core.js';
+
+const _doc = () => (typeof document < 'u' ? document : null);
+const _attr = (el, k) => el?.getAttribute?.(k);
+const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
 
 // ────────────────────────────────────────────────────────
 // 1.5. FootyAnnouncer — Centralized ARIA Live-Region Utility (WCAG 2.2 4.1.3)
@@ -11,13 +15,10 @@ export const FootyAnnouncer = (function () {
   const pendingTimers = { polite: null, assertive: null };
   const pendingQueue = { polite: [], assertive: [] };
 
-  const canAccessDom = () =>
-    Boolean(
-      typeof document !== 'undefined' &&
-      document.getElementById &&
-      document.createElement &&
-      document.body?.appendChild
-    );
+  const canAccessDom = () => {
+    const d = _doc();
+    return Boolean(d?.getElementById && d.createElement && d.body?.appendChild);
+  };
 
   function ensureRegion(id, role, politeness) {
     if (!canAccessDom()) return null;
@@ -27,15 +28,11 @@ export const FootyAnnouncer = (function () {
       el = $el('div');
       el.id = id;
       el.className = 'fa-sr-only';
-    } else {
-      el.classList?.add?.('fa-sr-only');
-    }
-    if (el.setAttribute) {
-      el.setAttribute('role', role);
-      el.setAttribute('aria-live', politeness);
-      el.setAttribute('aria-atomic', 'true');
-    }
-    if (created) document.body.appendChild(el);
+    } else el.classList?.add?.('fa-sr-only');
+    _setAttr(el, 'role', role);
+    _setAttr(el, 'aria-live', politeness);
+    _setAttr(el, 'aria-atomic', 'true');
+    if (created) _doc().body.appendChild(el);
     return el;
   }
 
@@ -111,38 +108,23 @@ export const FootyAnnouncer = (function () {
     return stripEmojis(details);
   }
 
-  function announceHint(details, opts = {}) {
-    const cleanDetails = formatDetails(details);
-    if (!cleanDetails) return '';
+  const _a11yReveal = (key, en, es, details, opts) => {
+    const d = formatDetails(details);
+    if (!d) return '';
+    const l = getLocale();
     return announce(
-      uiT(
-        'a11y_hint_revealed',
-        { details: cleanDetails },
-        isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
-      ),
+      _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
       opts?.politeness || 'polite'
     );
-  }
+  };
 
-  function announceReveal(details, opts = {}) {
-    const cleanDetails = formatDetails(details);
-    if (!cleanDetails) return '';
-    const msg =
-      opts?.type === 'step'
-        ? uiT(
-            'a11y_step_revealed',
-            { name: cleanDetails, details: cleanDetails },
-            isSpanishLocale() ? `Paso revelado: ${cleanDetails}` : `Step revealed: ${cleanDetails}`
-          )
-        : uiT(
-            'a11y_player_revealed',
-            { name: cleanDetails, details: cleanDetails },
-            isSpanishLocale()
-              ? `Jugador revelado: ${cleanDetails}`
-              : `Player revealed: ${cleanDetails}`
-          );
-    return announce(msg, opts?.politeness || 'polite');
-  }
+  const announceHint = (details, opts) =>
+    _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+
+  const announceReveal = (details, opts) =>
+    opts?.type === 'step'
+      ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
+      : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
 
   function clear() {
     ['polite', 'assertive'].forEach((level) => {
@@ -182,7 +164,7 @@ export const FootyDialog = (() => {
   let boundKeydownDoc = null;
 
   function supportsInert() {
-    return typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
+    return typeof HTMLElement < 'u' && 'inert' in HTMLElement.prototype;
   }
 
   function isElementVisible(el, boundary) {
@@ -193,16 +175,16 @@ export const FootyDialog = (() => {
       if (
         cur.classList?.contains?.('hidden') ||
         cur.hasAttribute?.('hidden') ||
-        cur.getAttribute?.('aria-hidden') === 'true' ||
+        _attr(cur, 'aria-hidden') === 'true' ||
         cur.style?.display === 'none' ||
         cur.style?.visibility === 'hidden'
       ) {
         return false;
       }
       if (
-        typeof window !== 'undefined' &&
+        typeof window < 'u' &&
         window.getComputedStyle &&
-        typeof HTMLElement !== 'undefined' &&
+        typeof HTMLElement < 'u' &&
         cur instanceof HTMLElement
       ) {
         const cs = window.getComputedStyle(cur);
@@ -213,13 +195,14 @@ export const FootyDialog = (() => {
     return true;
   }
 
-  function getFocusableElements(container) {
+  function getFocusableElements(container, sel = FOCUSABLE_SELECTOR) {
     if (!container?.querySelectorAll) return [];
-    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    return Array.from(container.querySelectorAll(sel)).filter(
       (el) =>
         el &&
         !el.disabled &&
-        el.getAttribute?.('tabindex') !== '-1' &&
+        el.isConnected !== false &&
+        _attr(el, 'tabindex') !== '-1' &&
         isElementVisible(el, container)
     );
   }
@@ -228,10 +211,10 @@ export const FootyDialog = (() => {
     if (!el?.focus) return false;
     try {
       el.focus({ preventScroll: true });
-    } catch (_) {
+    } catch {
       try {
         el.focus();
-      } catch (_err) {
+      } catch {
         return false;
       }
     }
@@ -239,18 +222,17 @@ export const FootyDialog = (() => {
   }
 
   function getBodyRoot(el) {
-    if (!el || typeof document === 'undefined' || !document.body) return null;
+    const b = _doc()?.body;
+    if (!el || !b) return null;
     let cur = el;
-    while (cur?.parentNode && cur.parentNode !== document.body) {
-      cur = cur.parentNode;
-    }
-    return cur?.parentNode === document.body ? cur : null;
+    while (cur?.parentNode && cur.parentNode !== b) cur = cur.parentNode;
+    return cur?.parentNode === b ? cur : null;
   }
 
   function applyInertToSibling(sibling) {
     if (!sibling) return;
     if (supportsInert()) sibling.inert = true;
-    else sibling.setAttribute?.('aria-hidden', 'true');
+    else _setAttr(sibling, 'aria-hidden', 'true');
   }
 
   function restoreSiblingState(sibling, state) {
@@ -265,37 +247,33 @@ export const FootyDialog = (() => {
   }
 
   function syncBackgroundInert() {
-    if (typeof document === 'undefined' || !document.body) return;
-    const bodyChildren = Array.from(document.body.children || []);
+    const b = _doc()?.body;
+    if (!b) return;
+    const bodyChildren = Array.from(b.children || []);
 
     if (stack.length === 0) {
-      savedSiblingStates.forEach((state, sibling) => {
-        restoreSiblingState(sibling, state);
-      });
+      savedSiblingStates.forEach((state, sibling) => restoreSiblingState(sibling, state));
       savedSiblingStates.clear();
       return;
     }
 
-    const topEntry = stack[stack.length - 1];
-    const topRoot = getBodyRoot(topEntry.el);
+    const topRoot = getBodyRoot(stack[stack.length - 1].el);
 
     bodyChildren.forEach((child) => {
       if (!child) return;
-      const tag = (child.tagName || '').toUpperCase();
-      if (SKIP_INERT_TAGS.has(tag)) return;
       if (
+        SKIP_INERT_TAGS.has((child.tagName || '').toUpperCase()) ||
         child.id === 'fa-toast-container' ||
         child.id === 'fa-cookie-consent-banner' ||
         child.id === FootyAnnouncer.POLITE_ID ||
         child.id === FootyAnnouncer.ASSERTIVE_ID ||
-        (child.classList && child.classList.contains('fa-toast'))
+        child.classList?.contains('fa-toast')
       )
         return;
 
       if (child === topRoot) {
-        if (savedSiblingStates.has(child)) {
+        if (savedSiblingStates.has(child))
           restoreSiblingState(child, savedSiblingStates.get(child));
-        }
         return;
       }
 
@@ -303,7 +281,7 @@ export const FootyDialog = (() => {
         savedSiblingStates.set(child, {
           hadInertAttr: !!child.hasAttribute?.('inert'),
           prevInert: Boolean(child.inert),
-          prevAriaHidden: child.getAttribute?.('aria-hidden') ?? null,
+          prevAriaHidden: _attr(child, 'aria-hidden') ?? null,
         });
       }
       applyInertToSibling(child);
@@ -314,7 +292,7 @@ export const FootyDialog = (() => {
     if (!el?.setAttribute) return;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    let labelledBy = opts?.labelledBy || el.getAttribute?.('aria-labelledby')?.trim() || null;
+    let labelledBy = opts?.labelledBy || _attr(el, 'aria-labelledby')?.trim() || null;
     if (!labelledBy) {
       const heading = el.querySelector?.('h1, h2, h3, h4, h5, h6');
       if (heading) {
@@ -326,7 +304,7 @@ export const FootyDialog = (() => {
   }
 
   const focusDialogEl = (entry) => {
-    if (entry.el.getAttribute?.('tabindex') === null) {
+    if (_attr(entry.el, 'tabindex') === null) {
       entry.el.setAttribute('tabindex', '-1');
       entry.addedTabIndex = true;
     }
@@ -334,7 +312,6 @@ export const FootyDialog = (() => {
   };
 
   function handleKeydown(e) {
-    if (stack.length === 0) return;
     const top = stack[stack.length - 1];
     if (!top?.el) return;
 
@@ -348,7 +325,7 @@ export const FootyDialog = (() => {
 
     if (e.key === 'Tab') {
       const focusables = getFocusableElements(top.el);
-      if (focusables.length === 0) {
+      if (!focusables.length) {
         e.preventDefault?.();
         focusDialogEl(top);
         return;
@@ -356,10 +333,8 @@ export const FootyDialog = (() => {
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      const active = typeof document !== 'undefined' ? document.activeElement : null;
-      const inside = Boolean(active && top.el.contains?.(active));
-
-      if (active === (e.shiftKey ? first : last) || !inside) {
+      const active = _doc()?.activeElement || null;
+      if (active === (e.shiftKey ? first : last) || !(active && top.el.contains?.(active))) {
         e.preventDefault?.();
         focusSafely(e.shiftKey ? last : first);
       }
@@ -367,18 +342,14 @@ export const FootyDialog = (() => {
   }
 
   function ensureKeydownBound() {
-    if (
-      typeof document === 'undefined' ||
-      !document.addEventListener ||
-      boundKeydownDoc === document
-    )
-      return;
+    const d = _doc();
+    if (!d?.addEventListener || boundKeydownDoc === d) return;
     if (boundKeydownDoc) {
       stack.length = 0;
       savedSiblingStates.clear();
     }
-    document.addEventListener('keydown', handleKeydown);
-    boundKeydownDoc = document;
+    d.addEventListener('keydown', handleKeydown);
+    boundKeydownDoc = d;
   }
 
   function resolveInitialFocus(el, initialFocus) {
@@ -409,10 +380,9 @@ export const FootyDialog = (() => {
         if (opts[k] !== undefined) entry[k] = opts[k];
       }
     } else {
-      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
       entry = {
         el,
-        triggerEl: opts.triggerEl || activeEl || null,
+        triggerEl: opts.triggerEl || _doc()?.activeElement || null,
         dismissible: opts.dismissible !== false,
         onRequestClose: typeof opts.onRequestClose === 'function' ? opts.onRequestClose : null,
         onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
@@ -459,7 +429,7 @@ export const FootyDialog = (() => {
     if (
       opts?.restoreFocus !== false &&
       trigger &&
-      trigger !== (typeof document !== 'undefined' && document.body) &&
+      trigger !== _doc()?.body &&
       trigger.isConnected !== false &&
       !trigger.disabled &&
       trigger.focus
@@ -508,33 +478,23 @@ function isElementFocusableTarget(el) {
     el?.focus &&
     el.isConnected !== false &&
     !el.disabled &&
-    FootyDialog.isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
+    FootyDialog.isElementVisible(el, _doc()?.body || null)
   );
 }
 
 function resolveFocusElement(candidate) {
   if (!candidate || typeof candidate !== 'string') return candidate || null;
   try {
-    return typeof document !== 'undefined' ? document.querySelector?.(candidate) || null : null;
-  } catch (_) {
+    return _doc()?.querySelector?.(candidate) || null;
+  } catch {
     return null;
   }
 }
 
 function queryContainerFocusables(container, itemSelector) {
-  if (!container) return [];
-  if (!itemSelector || !container.querySelectorAll)
-    return FootyDialog.getFocusableElements(container);
   try {
-    return Array.from(container.querySelectorAll(itemSelector)).filter(
-      (el) =>
-        el &&
-        !el.disabled &&
-        el.isConnected !== false &&
-        el.getAttribute?.('tabindex') !== '-1' &&
-        FootyDialog.isElementVisible(el, container)
-    );
-  } catch (_) {
+    return container ? FootyDialog.getFocusableElements(container, itemSelector || undefined) : [];
+  } catch {
     return [];
   }
 }
@@ -574,11 +534,12 @@ export function moveFocusSafely(target, fallbackSelectors) {
 export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   if (typeof mutationFn !== 'function') return undefined;
   const opts = options || {};
-  const doc = typeof document !== 'undefined' ? document : null;
+  const doc = _doc();
   const resolvedTrigger = resolveFocusElement(triggerEl);
   const resolvedContainer = resolveFocusElement(opts.container);
   const activeBefore = doc?.activeElement || null;
   const tryFocus = (el) => Boolean(el && moveFocusSafely(el, []));
+  const isNotBody = (el) => el && el !== doc.body && el !== doc.documentElement;
 
   const triggerHeldFocus = Boolean(
     resolvedTrigger &&
@@ -586,28 +547,22 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
   );
   const containerHeldFocus = Boolean(
-    resolvedContainer &&
-    activeBefore &&
-    activeBefore !== doc.body &&
-    activeBefore !== doc.documentElement &&
-    resolvedContainer.contains?.(activeBefore)
+    resolvedContainer && isNotBody(activeBefore) && resolvedContainer.contains?.(activeBefore)
   );
   if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
 
-  let prevIndex = -1;
-  let nextSiblingEl = null;
-  let prevSiblingEl = null;
+  let prevIndex = -1,
+    nextSiblingEl = null,
+    prevSiblingEl = null;
 
   if (resolvedContainer) {
     const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
     const needle = resolvedTrigger || activeBefore;
     prevIndex = preList.indexOf(needle);
-    if (prevIndex === -1 && activeBefore && activeBefore !== needle) {
+    if (prevIndex === -1 && activeBefore && activeBefore !== needle)
       prevIndex = preList.indexOf(activeBefore);
-    }
-    if (prevIndex === -1 && needle) {
+    if (prevIndex === -1 && needle)
       prevIndex = preList.findIndex((item) => item.contains?.(needle));
-    }
     if (prevIndex >= 0) {
       nextSiblingEl = preList[prevIndex + 1] || null;
       prevSiblingEl = preList[prevIndex - 1] || null;
@@ -615,31 +570,23 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   }
 
   const result = mutationFn();
-
-  // Do not steal focus if mutation opened a modal dialog
   if (FootyDialog.isOpen()) return result;
 
-  // If focus already moved intentionally to another connected, visible focusable control, keep it
   const activeAfter = doc?.activeElement || null;
   if (
-    activeAfter &&
-    activeAfter !== doc.body &&
-    activeAfter !== doc.documentElement &&
+    isNotBody(activeAfter) &&
     activeAfter !== resolvedTrigger &&
     activeAfter !== activeBefore &&
     isElementFocusableTarget(activeAfter)
-  ) {
+  )
     return result;
-  }
 
-  // Priority 1: Explicit preferredTarget
   if (opts.preferredTarget) {
     const preferred =
       typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
     if (tryFocus(preferred)) return result;
   }
 
-  // Priority 2: Next (or previous if last) focusable control in DOM order within container
   const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
   if (postContainer) {
     const trySib = (el) =>
@@ -647,15 +594,13 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     if (trySib(nextSiblingEl)) return result;
     const postList = queryContainerFocusables(postContainer, opts.itemSelector);
     if (
-      postList.length > 0 &&
+      postList.length &&
       tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0])
-    ) {
+    )
       return result;
-    }
     if (trySib(prevSiblingEl)) return result;
   }
 
-  // Priority 3: Fallback selectors (defaults to '#guess-input')
   moveFocusSafely(
     null,
     opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input']
@@ -684,33 +629,25 @@ export function showGuessError(msg, elOrId = 'error-message') {
 // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
 // ────────────────────────────────────────────────────────
 export function initBypassAndLandmarks() {
-  const doc = typeof document !== 'undefined' && document.body ? document : null;
-  if (!doc) return { skipLink: null, main: null, nav: null };
+  const doc = _doc();
+  if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-  const skipLabel = uiT(
-    'skip_to_main',
-    isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
-  );
-  const navLabel = uiT(
-    'nav_primary_aria',
-    isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
-  );
+  const skipLabel = uiT('skip_to_main', 'Skip to main content');
+  const navLabel = uiT('nav_primary_aria', 'Primary navigation');
   const ensureTab = (el) => {
-    if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
-      el.setAttribute?.('tabindex', '-1');
+    if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
+      _setAttr(el, 'tabindex', '-1');
   };
 
-  // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
   const main = doc.querySelector?.('main') || null;
   const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
   if (main) ensureTab(main);
 
-  // 2. Prepend a single focus-only skip link as the first child of <body>
   let skipLink = doc.querySelector?.('.fa-skip-link') || null;
   if (main && !skipLink && typeof doc.createElement === 'function') {
     skipLink = $el('a');
     skipLink.className = 'fa-skip-link';
-    skipLink.setAttribute?.('href', `#${targetId}`);
+    _setAttr(skipLink, 'href', `#${targetId}`);
     skipLink.textContent = skipLabel;
     skipLink.addEventListener?.('click', (e) => {
       const target = $id(targetId) || doc.querySelector?.('main');
@@ -724,12 +661,11 @@ export function initBypassAndLandmarks() {
     else doc.body.prepend?.(skipLink);
   }
 
-  // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
   let nav = null;
   const header = doc.querySelector?.('header') || null;
   if (header) {
     nav =
-      header.getAttribute?.('role') === 'navigation'
+      _attr(header, 'role') === 'navigation'
         ? header
         : header.querySelector?.('nav, [role="navigation"]') || null;
     if (!nav) {
@@ -748,8 +684,8 @@ export function initBypassAndLandmarks() {
         if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
       }
       if (navTarget?.setAttribute) {
-        navTarget.setAttribute('role', 'navigation');
-        navTarget.setAttribute('aria-label', navLabel);
+        _setAttr(navTarget, 'role', 'navigation');
+        _setAttr(navTarget, 'aria-label', navLabel);
         nav = navTarget;
       }
     }

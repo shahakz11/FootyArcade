@@ -121,8 +121,10 @@ GAMES_REGISTRY.forEach((g) => {
   g.file = `${g.id}.html`;
 });
 
+const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+
 export function isVarSupportedGame(gameId) {
-  return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
+  return Boolean(findGame(gameId)?.supportsVar);
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -141,8 +143,9 @@ export function getLaunchDaysDiff(launchStr, targetDate) {
       : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
         ? new Date(`${targetDate}T00:00:00Z`)
         : new Date();
-  const targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return Math.floor((targetUtc - launchUtc) / 864e5);
+  return Math.floor(
+    (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
+  );
 }
 
 /**
@@ -152,7 +155,7 @@ export function getLaunchDaysDiff(launchStr, targetDate) {
 export function getGamePuzzleNum(game, targetDate) {
   if (!game) return 0;
   if (typeof game === 'string') {
-    const found = GAMES_REGISTRY.find((g) => g.id === game);
+    const found = findGame(game);
     return found ? getGamePuzzleNum(found, targetDate) : 0;
   }
   if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) return game.puzzleNum;
@@ -172,9 +175,9 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   const n = Number(puzzleNum);
   const hasValidNum = Number.isFinite(n) && n >= 1;
 
-  const win = typeof window !== 'undefined' ? window : null;
+  const win = typeof window < 'u' ? window : null;
   const winDate =
-    (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+    (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
     (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
   if (winDate && ISO_DATE_RE.test(winDate)) {
     const winGameId = win?.GAME_ID || '';
@@ -190,7 +193,7 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   }
 
   if (!game || !hasValidNum) return null;
-  const entry = typeof game === 'string' ? GAMES_REGISTRY.find((g) => g.id === game) : game;
+  const entry = typeof game === 'string' ? findGame(game) : game;
   const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
   return parts
     ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
@@ -204,31 +207,22 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
  */
 export function isNewGame(game, targetDate, windowDays = 30) {
   if (!game) return false;
-  if (typeof game === 'string') {
-    return isNewGame(
-      GAMES_REGISTRY.find((g) => g.id === game),
-      targetDate,
-      windowDays
-    );
-  }
+  if (typeof game === 'string') return isNewGame(findGame(game), targetDate, windowDays);
   if (game.status === 'coming_soon') return false;
   if (typeof game.isNew === 'boolean') return game.isNew;
-  if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+  if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
     return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
-  }
   const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
   return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
 }
 
 export function getGameDisplayName(gameId) {
   if (!gameId || gameId === 'lobby') return '';
-  const entry = Array.isArray(GAMES_REGISTRY) ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
-  if (entry) {
-    if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
-      return FootyI18n.t(entry.nameKey, entry.defaultName);
-    }
-    return entry.defaultName;
-  }
+  const entry = findGame(gameId);
+  if (entry)
+    return typeof FootyI18n < 'u' && FootyI18n.t
+      ? FootyI18n.t(entry.nameKey, entry.defaultName)
+      : entry.defaultName;
   return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -240,7 +234,7 @@ export function getGameDisplayName(gameId) {
  * - Live non-archive routes return `false`.
  */
 export function resolveIsBackInTime(path, gameId, puzzleNum) {
-  path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+  path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
   if (/_d\d+\.html$/.test(path)) return true;
   const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
   if (!pm) return false;
