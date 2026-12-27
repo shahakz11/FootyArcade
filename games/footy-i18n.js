@@ -2334,33 +2334,49 @@
       'Armenia;;armenio\n' +
       'Australia;;australiano\n' +
       'Austria;;austriaco\n' +
+      'Azerbaijan;Azerbaiyán;\n' +
+      'Belarus;Bielorrusia;\n' +
       'Belgium;Bélgica;belga\n' +
+      'Benin;Benín;\n' +
       'Bolivia;;boliviano\n' +
-      'Bosnia & Herzegovina;-;bosnio\n' +
-      'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
+      'Bosnia-Herzegovina|Bosnia and Herzegovina|Bosnia & Herzegovina;Bosnia y Herzegovina;bosnio\n' +
       'Brazil;Brasil;brasileño\n' +
       'Bulgaria;;búlgaro\n' +
       'Cameroon;Camerún;camerunés\n' +
       'Canada;Canadá;canadiense\n' +
+      'Cape Verde;Cabo Verde;\n' +
+      'Central African Republic;República Centroafricana;\n' +
       'Chile;;chileno\n' +
+      'China|Togo;;\n' +
       'Colombia;;colombiano\n' +
+      'Comoros;Comoras;\n' +
       'Costa Rica;;costarricense\n' +
       'Croatia;Croacia;croata\n' +
+      'Curacao;Curazao;\n' +
+      'Cyprus;Chipre;\n' +
       'Czech Republic|Czechia;República Checa;checo\n' +
       'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
       'Denmark;Dinamarca;danés\n' +
+      'Dominican Republic;República Dominicana;\n' +
       'Ecuador;;ecuatoriano\n' +
       'Egypt;Egipto;egipcio\n' +
       'England;Inglaterra;inglés\n' +
+      'Equatorial Guinea;Guinea Ecuatorial;\n' +
+      'Europe;Europa;\n' +
+      'Faroe Islands;Islas Feroe;\n' +
       'Finland;Finlandia;finlandés\n' +
       'France;Francia;francés\n' +
+      'French Guiana;Guayana Francesa;\n' +
       'Gabon;Gabón;gabonés\n' +
       'Georgia;;georgiano\n' +
       'Germany;Alemania;alemán\n' +
       'Ghana;;ghanés\n' +
       'Greece;Grecia;griego\n' +
-      'Guinea-Bissau;-;bisauguineano\n' +
+      'Grenada;Granada;\n' +
+      'Guadeloupe;Guadalupe;\n' +
+      'Guinea-Bissau;Guinea-Bisáu;bisauguineano\n' +
       'Guinea;;guineano\n' +
+      'Haiti;Haití;\n' +
       'Honduras;;hondureño\n' +
       'Hungary;Hungría;húngaro\n' +
       'Iceland;Islandia;islandés\n' +
@@ -2370,12 +2386,22 @@
       "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
       'Jamaica;;jamaicano\n' +
       'Japan;Japón;japonés\n' +
+      'Jordan;Jordania;\n' +
+      'Kenya;Kenia;\n' +
       'Kosovo;;kosovar\n' +
+      'Latvia;Letonia;\n' +
+      'Libya;Libia;\n' +
+      'Lithuania;Lituania;\n' +
+      'Luxembourg;Luxemburgo;\n' +
+      'Malaysia;Malasia;\n' +
       'Mali;Malí;maliense\n' +
+      'Mauritius;Mauricio;\n' +
       'Mexico;México;mexicano\n' +
+      'Monaco;Mónaco;\n' +
       'Montenegro;;montenegrino\n' +
       'Morocco;Marruecos;marroquí\n' +
       'Netherlands;Países Bajos;holandés\n' +
+      'New Caledonia;Nueva Caledonia;\n' +
       'New Zealand;Nueva Zelanda;neozelandés\n' +
       'Nigeria;;nigeriano\n' +
       'North Macedonia;Macedonia del Norte;macedonio\n' +
@@ -2384,35 +2410,46 @@
       'Panama;Panamá;panameño\n' +
       'Paraguay;;paraguayo\n' +
       'Peru;Perú;peruano\n' +
+      'Philippines;Filipinas;\n' +
       'Poland;Polonia;polaco\n' +
       'Portugal;;portugués\n' +
       'Qatar;Catar;catarí\n' +
       'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
       'Romania;Rumanía;rumano\n' +
+      'Russia;Rusia;\n' +
+      'Sao Tome and Principe;Santo Tomé y Príncipe;\n' +
       'Saudi Arabia;Arabia Saudí;saudí\n' +
       'Scotland;Escocia;escocés\n' +
       'Senegal;;senegalés\n' +
       'Serbia;;serbio\n' +
+      'Sierra Leone;Sierra Leona;\n' +
       'Slovakia;Eslovaquia;eslovaco\n' +
       'Slovenia;Eslovenia;esloveno\n' +
       'South Africa;Sudáfrica;sudafricano\n' +
       'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
       'Spain;España;español\n' +
+      'Suriname;Surinam;\n' +
       'Sweden;Suecia;sueco\n' +
       'Switzerland;Suiza;suizo\n' +
+      'Syria;Siria;\n' +
+      'The Gambia;Gambia;\n' +
       'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
       'Tunisia;Túnez;tunecino\n' +
       'Turkey;Turquía;turco\n' +
       'Türkiye;-;turco\n' +
       'USA|United States;Estados Unidos;estadounidense\n' +
       'Ukraine;Ucrania;ucraniano\n' +
+      'United Arab Emirates;Emiratos Árabes Unidos;\n' +
+      'United Kingdom;Reino Unido;\n' +
       'Uruguay;;uruguayo\n' +
+      'Uzbekistan;Uzbekistán;\n' +
       'Venezuela;;venezolano\n' +
-      'Wales;Gales;galés',
+      'Wales;Gales;galés\n' +
+      'Zimbabwe;Zimbabue;',
     (keys, nat, dem) => {
       keys.split('|').forEach((k) => {
         if (nat !== '-') NATIONALITIES_ES[k] = nat || k;
-        DEMONYMS_ES[k] = dem;
+        if (dem) DEMONYMS_ES[k] = dem;
       });
     }
   );
