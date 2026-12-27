@@ -335,15 +335,6 @@ export function applyDisplayPrefs(prefs) {
   return n;
 }
 
-function _syncSettingsSwitchStates(prefs) {
-  const c = _normalizePrefs(prefs);
-  [
-    ['dark-theme', c.theme === 'dark'],
-    ['high-contrast', c.contrast === 'high'],
-    ['sound-effects', c.sound !== 'off'],
-  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
-}
-
 let _sfxS;
 export function playSfx(cue) {
   if (getDisplayPrefs().sound === 'off') return;
@@ -365,7 +356,11 @@ export function setDisplayPrefs(partial) {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch {}
   applyDisplayPrefs(next);
-  _syncSettingsSwitchStates(next);
+  [
+    ['dark-theme', next.theme === 'dark'],
+    ['high-contrast', next.contrast === 'high'],
+    ['sound-effects', next.sound !== 'off'],
+  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
   try {
     const type = 'footy:display-prefs-changed';
     const detail = { ...next };
@@ -377,21 +372,18 @@ export function setDisplayPrefs(partial) {
 }
 
 export const isPendingLeagueLoad = (gameId) => {
-  if (typeof window > 'u' || window.FootyLeagueMode?.active) return false;
-  const { search, pathname } = window.location || {};
+  if (typeof window > 'u') return false;
   const lm = window.FootyLeagueMode;
-  return Boolean(
-    lm?.parseLeagueParams
-      ? lm.parseLeagueParams(search, pathname, gameId)
-      : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
-  );
+  if (lm?.active) return false;
+  const { search: s, pathname: p } = window.location || {};
+  return !!(lm?.parseLeagueParams
+    ? lm.parseLeagueParams(s, p, gameId)
+    : window.FootyUI?.hasPendingLeagueParam?.(s, p, gameId));
 };
 
 export const isLeagueLoadInFlight = (gameId) =>
   typeof window < 'u' &&
-  (window.FootyLeagueMode
-    ? Boolean(window.FootyLeagueMode.pendingLoad)
-    : isPendingLeagueLoad(gameId));
+  (window.FootyLeagueMode ? !!window.FootyLeagueMode.pendingLoad : isPendingLeagueLoad(gameId));
 
 export function remapEmojiGrid(gridStr) {
   if (!gridStr) return '';
