@@ -856,9 +856,11 @@
       const curNum = pNum > 0 ? pNum : today > off ? today - off : 0;
       if (off + 1 <= maxBackDays && (pNum === 0 || pNum > 1)) {
         backHref = `${gameId}_d${off + 1}.html`;
-        if (curNum > 1) {
-          backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
-        }
+      } else if (off >= maxBackDays && curNum > 1) {
+        backHref = `${gameId}_p${curNum - 1}.html`;
+      }
+      if (backHref && curNum > 1) {
+        backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
       }
       if (off > 1) {
         frontHref = `${gameId}_d${off - 1}.html`;
