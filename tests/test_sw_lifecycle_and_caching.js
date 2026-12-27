@@ -1116,8 +1116,8 @@ async function runTests() {
       );
       assert.strictEqual(
         enPack.length,
-        54,
-        `${relPath}: EN daily pack must contain 54 URLs, got ${enPack.length}`
+        55,
+        `${relPath}: EN daily pack must contain 55 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1131,8 +1131,8 @@ async function runTests() {
       );
       assert.strictEqual(
         esPack.length,
-        54,
-        `${relPath}: ES daily pack must contain 54 URLs, got ${esPack.length}`
+        55,
+        `${relPath}: ES daily pack must contain 55 URLs, got ${esPack.length}`
       );
     }
 

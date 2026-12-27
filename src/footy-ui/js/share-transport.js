@@ -1,0 +1,130 @@
+// Lightweight, zero-UI-dependency share transport, clipboard fallback, and UTM helper module.
+// Imported by both footy-shell (lobby/static) and footy-ui (gameplay) lazy share chunks.
+
+const _stClean = (v) =>
+  String(v ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '');
+
+const _stStripUrl = (text, url) => {
+  const raw = String(text ?? '');
+  const t = String(url ?? '').trim();
+  if (!raw || !t) return raw.trim();
+  const lines = raw.split('\n');
+  return lines.length > 1 && lines[lines.length - 1].trim().replace(/^🔗\s*/, '') === t
+    ? lines.slice(0, -1).join('\n').trim() || raw.trim()
+    : raw.trim();
+};
+
+const _stNav = (n) => n || (typeof navigator !== 'undefined' ? navigator : null);
+const _stWin = (w) => w || (typeof window !== 'undefined' ? window : null);
+
+export function isMobileOrTouchDevice(navObj, winObj) {
+  const nav = _stNav(navObj);
+  if (!nav) return false;
+  if (
+    nav.maxTouchPoints > 0 ||
+    /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+      nav.userAgent || ''
+    )
+  ) {
+    return true;
+  }
+  try {
+    return Boolean(_stWin(winObj)?.matchMedia?.('(pointer: coarse)')?.matches);
+  } catch (_) {
+    return false;
+  }
+}
+
+export function copyTextViaExecCommand(text) {
+  const str = String(text ?? '');
+  if (!str) return false;
+  try {
+    if (typeof document !== 'undefined' && document.body && document.createElement) {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute?.('readonly', '');
+      if (ta.style) ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.appendChild(ta);
+      let ok = false;
+      try {
+        ta.select?.();
+        try {
+          ta.setSelectionRange?.(0, str.length);
+        } catch (_) {}
+        ok = Boolean(document.execCommand?.('copy'));
+      } finally {
+        ta.remove ? ta.remove() : (ta.parentNode || document.body)?.removeChild?.(ta);
+      }
+      return ok;
+    }
+  } catch (_) {}
+  return false;
+}
+
+export async function copyTextWithFallback(text, navObj) {
+  const str = String(text ?? '');
+  if (!str) return false;
+  const nav = _stNav(navObj);
+  try {
+    if (nav?.clipboard?.writeText) {
+      await nav.clipboard.writeText(str);
+      return true;
+    }
+  } catch (_) {}
+  return copyTextViaExecCommand(str);
+}
+
+export function appendSocialUtm(urlStr, opts) {
+  if (!urlStr || typeof urlStr !== 'string') return urlStr || '';
+  const cfg = opts || {};
+  const src = _stClean(cfg.utmSource ?? cfg.source);
+  if (!src) return urlStr;
+  const med = _stClean(cfg.utmMedium ?? cfg.medium) || 'social_share';
+  const camp = _stClean(cfg.utmCampaign ?? cfg.campaign);
+  const setUtm = (sp) => {
+    sp.set('utm_source', src);
+    sp.set('utm_medium', med);
+    if (camp) sp.set('utm_campaign', camp);
+  };
+  try {
+    const u = new URL(urlStr);
+    setUtm(u.searchParams);
+    return u.toString();
+  } catch (_) {
+    const [before, hash = ''] = urlStr.split('#');
+    const [base, q = ''] = before.split('?');
+    const pairs = q
+      ? q.split('&').filter((p) => p && !/^(?:utm_source|utm_medium|utm_campaign)=/i.test(p))
+      : [];
+    pairs.push(`utm_source=${encodeURIComponent(src)}`, `utm_medium=${encodeURIComponent(med)}`);
+    if (camp) pairs.push(`utm_campaign=${encodeURIComponent(camp)}`);
+    return `${base}?${pairs.join('&')}${hash ? `#${hash}` : ''}`;
+  }
+}
+
+export async function executeWebShareOrCopy(opts) {
+  const cfg = opts || {};
+  const nav = _stNav(cfg.navigatorObj);
+  const win = _stWin(cfg.windowObj);
+  const shareUrl = cfg.shareUrl ?? cfg.url ?? '';
+  const clipUrl = cfg.clipboardUrl ?? cfg.url ?? '';
+  const clipText = cfg.clipboardText ?? cfg.text ?? '';
+
+  if (!cfg.forceClipboard && typeof nav?.share === 'function' && isMobileOrTouchDevice(nav, win)) {
+    const text = _stStripUrl(cfg.shareText ?? cfg.text ?? '', shareUrl);
+    try {
+      const payload = { title: cfg.title || 'Playmaker', text };
+      if (shareUrl) payload.url = shareUrl;
+      await nav.share(payload);
+      return { method: 'web_share', text, url: shareUrl };
+    } catch (err) {
+      if (err?.name === 'AbortError') return { method: 'cancelled', text, url: shareUrl };
+    }
+  }
+
+  const copied = await copyTextWithFallback(clipText, nav);
+  return { method: copied ? 'clipboard' : 'failed', copied, text: clipText, url: clipUrl };
+}
