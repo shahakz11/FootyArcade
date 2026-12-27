@@ -8,6 +8,7 @@ Shared constants and helper functions used by both `scripts/deploy_gas.py`
 
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
@@ -23,6 +24,14 @@ WORKFLOW_RUNS_PER_PAGE = 30
 MAX_WORKFLOW_RUN_PAGES = 5
 ALLOWED_DEPLOY_EVENTS = frozenset({"push", "schedule", "workflow_dispatch"})
 DETECT_CHANGES_JOB_NAME = "Detect Apps Script Changes & Validate GAS Config"
+APPS_SCRIPT_MAX_VERSIONS = 200
+VERSION_WARN_THRESHOLD = 175
+VERSION_BLOCK_THRESHOLD = 195
+
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
+_VERSION_HEADER_RE = re.compile(r"~\s*(\d+)\s+Versions?\s*~", re.IGNORECASE)
+_VERSION_LINE_RE = re.compile(r"^\s*(\d+)\s*-\s*(.*)$")
+_DEPLOYMENT_LINE_RE = re.compile(r"^\s*-\s+(\S+)\s+@(HEAD|\d+)(?:\s*-\s*(.*))?$")
 
 
 def is_commit_reachable(sha: str, repo_dir: str = ROOT_DIR) -> bool:
@@ -459,6 +468,220 @@ def validate_clasp_config(
     return config
 
 
+def validate_appsscript_manifest(
+    appsscript_json_path: str,
+    required_oauth_scopes: tuple[str, ...] = (),
+    missing_label: str = "appsscript.json",
+) -> dict:
+    """Ensure an appsscript.json manifest exists, parses cleanly, and declares required scopes."""
+    if not os.path.exists(appsscript_json_path):
+        raise RuntimeError(f"{missing_label} missing at {appsscript_json_path}!")
+    with open(appsscript_json_path, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    if not isinstance(manifest, dict):
+        raise RuntimeError(f"Invalid manifest structure in {appsscript_json_path}")
+    if required_oauth_scopes:
+        scopes = manifest.get("oauthScopes")
+        if not isinstance(scopes, list):
+            raise RuntimeError(f"Missing oauthScopes list in {appsscript_json_path}")
+        missing_scopes = [scope for scope in required_oauth_scopes if scope not in scopes]
+        if missing_scopes:
+            raise RuntimeError(
+                f"Missing required oauthScopes in {appsscript_json_path}: {missing_scopes}"
+            )
+    return manifest
+
+
+def parse_clasp_versions(output: str) -> dict:
+    """Parse stdout from `clasp versions` into version numbers and total count."""
+    cleaned = _ANSI_ESCAPE_RE.sub("", output or "")
+    header_count: int | None = None
+    versions: list[int] = []
+    for line in cleaned.splitlines():
+        header_match = _VERSION_HEADER_RE.search(line)
+        if header_match:
+            header_count = int(header_match.group(1))
+            continue
+        version_match = _VERSION_LINE_RE.match(line)
+        if version_match:
+            versions.append(int(version_match.group(1)))
+
+    count = max(len(versions), header_count) if header_count is not None else len(versions)
+    latest_version = max(versions) if versions else (header_count if header_count else None)
+    return {
+        "count": count,
+        "versions": versions,
+        "latest_version": latest_version,
+    }
+
+
+def parse_clasp_deployments(output: str) -> list[dict]:
+    """Parse stdout from `clasp deployments` into deployment metadata records."""
+    cleaned = _ANSI_ESCAPE_RE.sub("", output or "")
+    deployments: list[dict] = []
+    for line in cleaned.splitlines():
+        match = _DEPLOYMENT_LINE_RE.match(line)
+        if not match:
+            continue
+        dep_id, ver_token, desc = match.groups()
+        is_head = ver_token == "HEAD"
+        deployments.append(
+            {
+                "deployment_id": dep_id.strip(),
+                "version": None if is_head else int(ver_token),
+                "is_head": is_head,
+                "description": (desc or "").strip(),
+            }
+        )
+    return deployments
+
+
+def list_clasp_versions(cwd: str, root_dir: str = ROOT_DIR) -> dict:
+    """Run `clasp versions` and return parsed version metadata."""
+    cmd = build_clasp_cmd(["versions"], root_dir=root_dir)
+    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()
+        raise RuntimeError(f"clasp versions failed (exit {res.returncode}): {detail}")
+    return parse_clasp_versions(res.stdout)
+
+
+def list_clasp_deployments(cwd: str, root_dir: str = ROOT_DIR) -> list[dict]:
+    """Run `clasp deployments` and return parsed deployment metadata."""
+    cmd = build_clasp_cmd(["deployments"], root_dir=root_dir)
+    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()
+        raise RuntimeError(f"clasp deployments failed (exit {res.returncode}): {detail}")
+    return parse_clasp_deployments(res.stdout)
+
+
+def inspect_clasp_project(
+    cwd: str,
+    deployment_id: str,
+    warn_threshold: int = VERSION_WARN_THRESHOLD,
+    block_threshold: int = VERSION_BLOCK_THRESHOLD,
+    allow_version_limit_override: bool = False,
+    root_dir: str = ROOT_DIR,
+) -> dict:
+    """Inspect project version count and pinned deployment state prior to deploying."""
+    versions_info = list_clasp_versions(cwd=cwd, root_dir=root_dir)
+    version_count = versions_info["count"]
+
+    if version_count >= block_threshold:
+        if not allow_version_limit_override:
+            msg = (
+                f"Apps Script project has {version_count}/{APPS_SCRIPT_MAX_VERSIONS} immutable "
+                f"versions (block threshold: {block_threshold}). Rotate to a fresh Apps Script "
+                "project before hitting Google's 200-version cap, or pass "
+                "--allow-version-limit-override for an emergency deployment."
+            )
+            print(f"::error::{msg}")
+            raise RuntimeError(msg)
+        print(
+            f"::warning::Apps Script version cap override active: project has "
+            f"{version_count}/{APPS_SCRIPT_MAX_VERSIONS} immutable versions "
+            f"(block threshold: {block_threshold})."
+        )
+    elif version_count >= warn_threshold:
+        print(
+            f"::warning::Apps Script project has {version_count}/{APPS_SCRIPT_MAX_VERSIONS} "
+            f"immutable versions (warning threshold: {warn_threshold}). Plan project rotation "
+            "before reaching the 200-version cap."
+        )
+
+    deployments = list_clasp_deployments(cwd=cwd, root_dir=root_dir)
+    prior_version: int | None = None
+    stale_deployment_ids: list[str] = []
+    for dep in deployments:
+        dep_id = dep.get("deployment_id") or ""
+        if dep_id == deployment_id and not dep.get("is_head"):
+            prior_version = dep.get("version")
+        elif not dep.get("is_head") and dep_id and dep_id != deployment_id:
+            stale_deployment_ids.append(dep_id)
+
+    return {
+        "version_count": version_count,
+        "versions": versions_info["versions"],
+        "latest_version": versions_info["latest_version"],
+        "deployments": deployments,
+        "prior_version": prior_version,
+        "stale_deployment_ids": stale_deployment_ids,
+    }
+
+
+def prune_stale_deployments(
+    cwd: str,
+    pinned_deployment_id: str,
+    deployments: list[dict] | None = None,
+    root_dir: str = ROOT_DIR,
+) -> list[str]:
+    """Undeploy stale non-HEAD, non-pinned deployments without touching @HEAD or pinned ID."""
+    target_deployments = (
+        deployments
+        if deployments is not None
+        else list_clasp_deployments(cwd=cwd, root_dir=root_dir)
+    )
+    pruned: list[str] = []
+    for dep in target_deployments:
+        dep_id = (dep.get("deployment_id") or "").strip()
+        if (
+            dep.get("is_head")
+            or dep.get("version") is None
+            or not dep_id
+            or dep_id in ("HEAD", "@HEAD")
+            or dep_id == pinned_deployment_id
+        ):
+            continue
+        cmd = build_clasp_cmd(["undeploy", dep_id], root_dir=root_dir)
+        res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        if res.returncode == 0:
+            pruned.append(dep_id)
+            print(f"🧹 Pruned stale deployment {dep_id}.")
+        else:
+            detail = (res.stderr or res.stdout or "").strip()
+            print(f"⚠️ Failed to prune stale deployment {dep_id}: {detail}")
+    return pruned
+
+
+def rollback_clasp_deployment(
+    cwd: str,
+    deployment_id: str,
+    prior_version: int,
+    reason: str = "post-deploy health check failed",
+    deploy_label: str = "deployment",
+    root_dir: str = ROOT_DIR,
+) -> tuple[bool, str]:
+    """Roll back a pinned Web App deployment to its captured prior version via `-V`."""
+    if not isinstance(prior_version, int) or isinstance(prior_version, bool) or prior_version <= 0:
+        msg = f"Cannot roll back {deploy_label} {deployment_id}: invalid prior version {prior_version!r}."
+        print(f"⚠️ {msg}")
+        return False, msg
+
+    clean_reason = " ".join((reason or "post-deploy health check failed").split())[:120]
+    rollback_desc = f"Rollback: {clean_reason}"
+    print(
+        f"⏪ Rolling back {deploy_label} {deployment_id} to version @{prior_version} "
+        f"({rollback_desc})..."
+    )
+    cmd = build_clasp_cmd(
+        ["deploy", "-i", deployment_id, "-V", str(prior_version), "-d", rollback_desc],
+        root_dir=root_dir,
+    )
+    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()
+        msg = f"Rollback of {deploy_label} {deployment_id} to @{prior_version} failed: {detail}"
+        print(f"❌ {msg}")
+        return False, msg
+
+    if res.stdout.strip():
+        print(res.stdout.strip())
+    msg = f"Rolled back {deploy_label} {deployment_id} to version @{prior_version}."
+    print(f"✅ {msg}")
+    return True, msg
+
+
 def run_clasp_push_and_deploy(
     cwd: str,
     deployment_id: str,
@@ -467,8 +690,36 @@ def run_clasp_push_and_deploy(
     push_label: str = "Running clasp push...",
     deploy_label: str = "deployment",
     root_dir: str = ROOT_DIR,
-) -> str:
-    """Push Apps Script sources via clasp and update the pinned Web App deployment."""
+    warn_threshold: int = VERSION_WARN_THRESHOLD,
+    block_threshold: int = VERSION_BLOCK_THRESHOLD,
+    allow_version_limit_override: bool = False,
+    prune_stale: bool = False,
+) -> dict:
+    """Inspect project quota/state, push Apps Script sources, and update the pinned deployment."""
+    try:
+        inspection = inspect_clasp_project(
+            cwd=cwd,
+            deployment_id=deployment_id,
+            warn_threshold=warn_threshold,
+            block_threshold=block_threshold,
+            allow_version_limit_override=allow_version_limit_override,
+            root_dir=root_dir,
+        )
+    except RuntimeError as exc:
+        print(f"❌ Pre-deploy clasp inspection failed: {exc}")
+        sys.exit(1)
+
+    pruned_deployments: list[str] = []
+    if prune_stale or (
+        inspection["version_count"] >= warn_threshold and inspection["stale_deployment_ids"]
+    ):
+        pruned_deployments = prune_stale_deployments(
+            cwd=cwd,
+            pinned_deployment_id=deployment_id,
+            deployments=inspection["deployments"],
+            root_dir=root_dir,
+        )
+
     print(f"📤 {push_label}")
     push_cmd = build_clasp_cmd(["push", "-f"], root_dir=root_dir)
     push_res = subprocess.run(push_cmd, cwd=cwd, capture_output=True, text=True)
@@ -490,4 +741,10 @@ def run_clasp_push_and_deploy(
         sys.exit(deploy_res.returncode)
     if deploy_res.stdout.strip():
         print(deploy_res.stdout.strip())
-    return desc
+    return {
+        "description": desc,
+        "deployment_id": deployment_id,
+        "prior_version": inspection["prior_version"],
+        "version_count": inspection["version_count"],
+        "pruned_deployments": pruned_deployments,
+    }

@@ -31,8 +31,10 @@ try:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
     )
 except ImportError:
@@ -44,8 +46,10 @@ except ImportError:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
     )
 
@@ -65,7 +69,14 @@ REQUIRED_OAUTH_SCOPES = (
     "https://www.googleapis.com/auth/userinfo.email",
 )
 
-OUTREACH_WATCHED_PATHS = ("gas_outreach/", ".clasp.json", "scripts/deploy_gas_outreach.py")
+OUTREACH_WATCHED_PATHS = (
+    "gas_outreach/",
+    ".clasp.json",
+    ".claspignore",
+    "scripts/deploy_gas_outreach.py",
+    "scripts/clasp_deploy_utils.py",
+    ".github/actions/deploy-clasp/action.yml",
+)
 DEPLOY_JOB_NAME = "Deploy Google Apps Script Outreach"
 MISSING_SECRETS_MARKER_STEP = "Skip Outreach Apps Script deploy (missing secrets)"
 USER_AGENT = "PlaymakerOutreachDeployDetector/1.0"
@@ -133,21 +144,11 @@ def validate_clasp_config(clasp_json_path: str = ROOT_CLASP_JSON) -> dict:
 
 def validate_appsscript_manifest(appsscript_json_path: str = APPSSCRIPT_JSON) -> dict:
     """Ensure gas_outreach/appsscript.json exists, parses cleanly, and declares required scopes."""
-    if not os.path.exists(appsscript_json_path):
-        raise RuntimeError(f"gas_outreach/appsscript.json missing at {appsscript_json_path}!")
-    with open(appsscript_json_path, encoding="utf-8") as fh:
-        manifest = json.load(fh)
-    if not isinstance(manifest, dict):
-        raise RuntimeError(f"Invalid manifest structure in {appsscript_json_path}")
-    scopes = manifest.get("oauthScopes")
-    if not isinstance(scopes, list):
-        raise RuntimeError(f"Missing oauthScopes list in {appsscript_json_path}")
-    missing_scopes = [scope for scope in REQUIRED_OAUTH_SCOPES if scope not in scopes]
-    if missing_scopes:
-        raise RuntimeError(
-            f"Missing required oauthScopes in {appsscript_json_path}: {missing_scopes}"
-        )
-    return manifest
+    return _validate_appsscript_manifest(
+        appsscript_json_path,
+        required_oauth_scopes=REQUIRED_OAUTH_SCOPES,
+        missing_label="gas_outreach/appsscript.json",
+    )
 
 
 def resolve_deployment_id(deployment_id: str = "", webapp_url: str = "") -> str:
@@ -244,6 +245,16 @@ def main(argv=None):
         "--dry-run", action="store_true", help="Validate configs without pushing or deploying"
     )
     parser.add_argument(
+        "--allow-version-limit-override",
+        action="store_true",
+        help="Allow deploying even when the Apps Script project reaches the version block threshold",
+    )
+    parser.add_argument(
+        "--prune-stale-deployments",
+        action="store_true",
+        help="Undeploy stale non-HEAD, non-pinned deployments before pushing",
+    )
+    parser.add_argument(
         "--detect-changes",
         action="store_true",
         help=(
@@ -296,21 +307,36 @@ def main(argv=None):
         print(f"❌ Error: Missing Outreach API token ({API_TOKEN_ENV}) for live /exec smoke test.")
         sys.exit(1)
 
-    # 1. Clasp Push & 2. Clasp Deploy to pinned deployment ID
-    run_clasp_push_and_deploy(
+    # 1. Inspect, 2. Clasp Push, & 3. Clasp Deploy to pinned deployment ID
+    deploy_meta = run_clasp_push_and_deploy(
         cwd=ROOT_DIR,
         deployment_id=deployment_id,
         description=args.description,
         default_description_prefix="Automated outreach deployment",
         push_label="Running clasp push -f from repository root...",
         deploy_label="outreach deployment",
+        allow_version_limit_override=args.allow_version_limit_override,
+        prune_stale=args.prune_stale_deployments,
     )
 
-    # 3. Live /exec smoke test
+    # 4. Live /exec smoke test
     print(f"🔍 Verifying live Outreach Web App endpoint at {webapp_url}...")
     healthy, msg = verify_outreach_webapp(webapp_url, api_token)
     if not healthy:
         print(f"❌ Live Outreach Web App smoke test failed: {msg}")
+        prior_version = deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
+        if prior_version is not None:
+            rollback_clasp_deployment(
+                cwd=ROOT_DIR,
+                deployment_id=deployment_id,
+                prior_version=prior_version,
+                reason="outreach smoke test failed",
+                deploy_label="outreach deployment",
+            )
+        else:
+            print(
+                "⚠️ Skipping automatic rollback: no prior version was recorded for this deployment."
+            )
         sys.exit(1)
     print(f"✅ {msg}")
 
