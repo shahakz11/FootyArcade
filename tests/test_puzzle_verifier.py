@@ -10548,6 +10548,56 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             wc_errs, [], f"Committed World Cup datasets failed Tier 1 guards: {wc_errs}"
         )
 
+    def test_cross_examine_pool_with_ai_preserves_error_and_skipped_statuses(self):
+        """cross_examine_pool_with_ai preserves status='error' on HTTP 429 and malformed payloads while keeping status='skipped' for missing keys."""
+        with patch(
+            "scripts.verify_daily_puzzles.call_ai_api",
+            return_value={
+                "status": "error",
+                "reason": "All search-grounded Gemini model attempts failed (HTTP 429)",
+            },
+        ):
+            res_429 = cross_examine_pool_with_ai(
+                "player_chain",
+                1,
+                2,
+                "Played for Arsenal & Chelsea",
+                ["Ashley Cole"],
+            )
+        self.assertEqual(res_429.get("status"), "error")
+        self.assertIn("429", res_429.get("reason", ""))
+
+        with patch(
+            "scripts.verify_daily_puzzles.call_ai_api",
+            return_value={
+                "qualifying_players": "not-a-list",
+                "model_used": "gemini-3.8-flash (Search Grounded)",
+            },
+        ):
+            res_bad = cross_examine_pool_with_ai(
+                "player_chain",
+                1,
+                2,
+                "Played for Arsenal & Chelsea",
+                ["Ashley Cole"],
+            )
+        self.assertEqual(res_bad.get("status"), "error")
+        self.assertEqual(res_bad.get("reason"), "Invalid response structure from Model 1")
+
+        with patch(
+            "scripts.verify_daily_puzzles.get_gemini_api_key",
+            return_value="",
+        ):
+            res_skip = cross_examine_pool_with_ai(
+                "player_chain",
+                1,
+                2,
+                "Played for Arsenal & Chelsea",
+                ["Ashley Cole"],
+            )
+        self.assertEqual(res_skip.get("status"), "skipped")
+        self.assertIn("GEMINI_API_KEY", res_skip.get("reason", ""))
+
 
 if __name__ == "__main__":
     unittest.main()
