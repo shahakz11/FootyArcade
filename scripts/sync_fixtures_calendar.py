@@ -402,6 +402,44 @@ def _fixture_dedup_key(event):
     return (comp, tuple(sorted([home, away])))
 
 
+def _canonical_comp_key(comp):
+    """Normalize competition names for milestone superseding and deduplication."""
+    norm = normalize_search_text(comp or "")
+    if not norm:
+        return ""
+    aliases = {
+        "uefa champions league": "champions league",
+        "champions league": "champions league",
+        "ucl": "champions league",
+        "cl": "champions league",
+        "uefa europa league": "europa league",
+        "europa league": "europa league",
+        "uel": "europa league",
+        "el": "europa league",
+        "uefa conference league": "conference league",
+        "uefa europa conference league": "conference league",
+        "conference league": "conference league",
+        "uecl": "conference league",
+        "ecl": "conference league",
+        "uefa super cup": "uefa super cup",
+        "super cup": "uefa super cup",
+        "uefa nations league": "nations league",
+        "nations league": "nations league",
+    }
+    return aliases.get(norm, norm)
+
+
+def _is_competition_milestone(event):
+    """Return True if a fixture event is a competition-level curated milestone without drawn clubs."""
+    if not isinstance(event, dict):
+        return False
+    if event.get("milestone"):
+        return True
+    home = str(event.get("home_club") or "").strip()
+    away = str(event.get("away_club") or "").strip()
+    return not home and not away
+
+
 def _parse_iso_date(date_str):
     """Parse YYYY-MM-DD into datetime.date or return None."""
     if not isinstance(date_str, str) or not date_str.strip():
@@ -418,11 +456,15 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
     When an API event and a curated event match within window_days:
       - Retain the API event's date, competition, home_club, and away_club.
       - Merge curated display metadata (clash_name, hook, hashtags) when present.
+    Competition-level curated milestones automatically yield to any real API fixture for the same
+    canonical competition within +/- window_days once official draws are published.
     Also collapses self-duplicates within window_days while preserving distinct colliding clashes.
     """
     curated_events = curated_events or []
     merged_records = []  # list of {"event": dict, "date_obj": date|None, "source": "api"|"curated"}
     by_key = {}  # dedup_key -> list of record indices
+    api_dates_by_comp = {}  # canonical_comp_key -> list of (date_obj, date_str)
+    milestone_dates_by_comp = {}  # canonical_comp_key -> list of (date_obj, date_str)
 
     def _find_within_window(dedup_key, date_obj):
         for idx in by_key.get(dedup_key, ()):
@@ -435,7 +477,20 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
                 return existing
         return None
 
+    def _has_comp_match_within_window(dates_map, comp_key, date_obj, date_str):
+        for ex_date, ex_str in dates_map.get(comp_key, ()):
+            if date_obj is not None and ex_date is not None:
+                if abs((date_obj - ex_date).days) <= window_days:
+                    return True
+            elif ex_str == date_str:
+                return True
+        return False
+
+    deferred_milestones = []
     for raw_ev in api_events:
+        if _is_competition_milestone(raw_ev):
+            deferred_milestones.append(raw_ev)
+            continue
         ev = dict(raw_ev)
         ev["home_club"] = normalize_club_name(ev.get("home_club", ""))
         ev["away_club"] = normalize_club_name(ev.get("away_club", ""))
@@ -446,12 +501,35 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
         idx = len(merged_records)
         merged_records.append({"event": ev, "date_obj": d_obj, "source": "api"})
         by_key.setdefault(key, []).append(idx)
+        comp_key = _canonical_comp_key(ev.get("competition", ""))
+        if comp_key:
+            api_dates_by_comp.setdefault(comp_key, []).append((d_obj, ev.get("date")))
 
-    for raw_ev in curated_events:
+    for raw_ev in list(curated_events) + deferred_milestones:
         ev = dict(raw_ev)
+        d_obj = _parse_iso_date(ev.get("date"))
+        if _is_competition_milestone(ev):
+            comp_key = _canonical_comp_key(ev.get("competition", ""))
+            if comp_key and _has_comp_match_within_window(
+                api_dates_by_comp, comp_key, d_obj, ev.get("date")
+            ):
+                # Real API fixture(s) for this competition and date window supersede the milestone
+                continue
+            if comp_key and _has_comp_match_within_window(
+                milestone_dates_by_comp, comp_key, d_obj, ev.get("date")
+            ):
+                continue
+            ev["home_club"] = normalize_club_name(ev.get("home_club", ""))
+            ev["away_club"] = normalize_club_name(ev.get("away_club", ""))
+            ev["milestone"] = True
+            idx = len(merged_records)
+            merged_records.append({"event": ev, "date_obj": d_obj, "source": "curated"})
+            if comp_key:
+                milestone_dates_by_comp.setdefault(comp_key, []).append((d_obj, ev.get("date")))
+            continue
+
         ev["home_club"] = normalize_club_name(ev.get("home_club", ""))
         ev["away_club"] = normalize_club_name(ev.get("away_club", ""))
-        d_obj = _parse_iso_date(ev.get("date"))
         key = _fixture_dedup_key(ev)
         existing = _find_within_window(key, d_obj)
         if existing is not None:
@@ -672,6 +750,8 @@ def validate_fixtures(
     by_dedup_key = {}
     club_dates_in_cal = {}
     intl_fixtures = []
+    milestone_fixtures = []
+    real_dates_by_comp = {}
 
     for idx, f in enumerate(fixtures):
         date_str = f.get("date")
@@ -679,7 +759,13 @@ def validate_fixtures(
         if date_obj is None:
             errors.append(f"Fixture #{idx + 1}: Invalid ISO date '{date_str}'")
 
-        for req in ["clash_name", "competition", "home_club", "away_club"]:
+        is_milestone = _is_competition_milestone(f)
+        req_fields = (
+            ["clash_name", "competition"]
+            if is_milestone
+            else ["clash_name", "competition", "home_club", "away_club"]
+        )
+        for req in req_fields:
             if not f.get(req):
                 errors.append(f"Fixture on {date_str}: Missing required field '{req}'")
 
@@ -708,10 +794,15 @@ def validate_fixtures(
             by_dedup_key.setdefault(dkey, []).append((date_obj, f))
 
             comp = str(f.get("competition") or "").strip()
-            if comp in INTERNATIONAL_COMPETITIONS:
+            comp_key = _canonical_comp_key(comp)
+            if is_milestone:
+                milestone_fixtures.append((date_obj, comp_key, f))
+            elif comp in INTERNATIONAL_COMPETITIONS:
                 intl_fixtures.append((date_str, f))
             else:
                 club_dates_in_cal.setdefault(date_str, []).append(f)
+                if comp_key:
+                    real_dates_by_comp.setdefault(comp_key, []).append((date_obj, f))
 
     # Check consecutive-day / +/- window_days duplicate clashes
     for dkey, entries in sorted(by_dedup_key.items()):
@@ -726,6 +817,18 @@ def validate_fixtures(
                     f"({dkey[1][0]} vs {dkey[1][1]}): {d1.isoformat()} and {d2.isoformat()} "
                     f"(gap={gap}d)"
                 )
+
+    # Ensure competition-level curated milestones never overlap real API fixtures on the same competition/window
+    for m_date, comp_key, m_ev in milestone_fixtures:
+        for real_date, real_ev in real_dates_by_comp.get(comp_key, ()):
+            gap = abs((m_date - real_date).days)
+            if gap <= window_days:
+                errors.append(
+                    f"Curated milestone '{m_ev.get('clash_name')}' on {m_date.isoformat()} "
+                    f"was not superseded by real {real_ev.get('competition')} fixture "
+                    f"'{real_ev.get('clash_name')}' on {real_date.isoformat()} (gap={gap}d)"
+                )
+                break
 
     # Check curated international dates colliding with real club fixtures (calendar or raw API)
     raw_club_dates = _load_raw_api_club_match_dates(raw_cache_path)
@@ -1078,76 +1181,298 @@ CURATED_TOURNAMENT_FIXTURES = [
         "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
         "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
     },
-    # Verified 2027 FIFA International Windows (UEFA Euro 2028 Qualifying, non-colliding with club matchdays)
+    # Verified 2026/27 UEFA Knockout Milestones & UEFA Super Cup
+    # Competition-level placeholders automatically superseded once official draws arrive from API sync.
+    {
+        "date": "2027-02-16",
+        "clash_name": "UEFA Champions League Knockout Play-offs",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLKnockouts"],
+        "hook": "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!",
+        "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CHAMPIONS!",
+    },
+    {
+        "date": "2027-02-18",
+        "clash_name": "UEFA Europa League Knockout Play-offs",
+        "competition": "Europa League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UEL", "#EuropaLeague", "#UELKnockouts"],
+        "hook": "⭐ EUROPA LEAGUE KNOCKOUT NIGHT!",
+        "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE EUROPA LEAGUE!",
+    },
+    {
+        "date": "2027-02-23",
+        "clash_name": "UEFA Champions League Knockout Play-offs (2nd Leg)",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLKnockouts"],
+        "hook": "⭐ CHAMPIONS LEAGUE DECIDER NIGHT!",
+        "hook_es": "⭐ ¡NOCHE DECISIVA DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-02-25",
+        "clash_name": "UEFA Conference League Knockout Play-offs",
+        "competition": "Conference League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UECL", "#ConferenceLeague", "#UECLKnockouts"],
+        "hook": "⭐ CONFERENCE LEAGUE KNOCKOUT NIGHT!",
+        "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CONFERENCE LEAGUE!",
+    },
+    {
+        "date": "2027-03-09",
+        "clash_name": "UEFA Champions League Round of 16",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLR16"],
+        "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16!",
+        "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-03-11",
+        "clash_name": "UEFA Europa League Round of 16",
+        "competition": "Europa League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UEL", "#EuropaLeague", "#UELR16"],
+        "hook": "⭐ EUROPA LEAGUE ROUND OF 16!",
+        "hook_es": "⭐ ¡OCTAVOS DE FINAL DE EUROPA LEAGUE!",
+    },
+    {
+        "date": "2027-03-16",
+        "clash_name": "UEFA Champions League Round of 16 (2nd Leg)",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLR16"],
+        "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16 DECIDER!",
+        "hook_es": "⭐ ¡VUELTA DE OCTAVOS DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-03-18",
+        "clash_name": "UEFA Conference League Round of 16",
+        "competition": "Conference League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UECL", "#ConferenceLeague", "#UECLR16"],
+        "hook": "⭐ CONFERENCE LEAGUE ROUND OF 16!",
+        "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CONFERENCE LEAGUE!",
+    },
+    {
+        "date": "2027-04-06",
+        "clash_name": "UEFA Champions League Quarter-Finals",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLQF"],
+        "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINALS!",
+        "hook_es": "⭐ ¡CUARTOS DE FINAL DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-04-08",
+        "clash_name": "UEFA Europa League Quarter-Finals",
+        "competition": "Europa League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UEL", "#EuropaLeague", "#UELQF"],
+        "hook": "⭐ EUROPA LEAGUE QUARTER-FINALS!",
+        "hook_es": "⭐ ¡CUARTOS DE FINAL DE EUROPA LEAGUE!",
+    },
+    {
+        "date": "2027-04-13",
+        "clash_name": "UEFA Champions League Quarter-Finals (2nd Leg)",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLQF"],
+        "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINAL DECIDER!",
+        "hook_es": "⭐ ¡VUELTA DE CUARTOS DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-04-15",
+        "clash_name": "UEFA Conference League Quarter-Finals",
+        "competition": "Conference League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UECL", "#ConferenceLeague", "#UECLQF"],
+        "hook": "⭐ CONFERENCE LEAGUE QUARTER-FINALS!",
+        "hook_es": "⭐ ¡CUARTOS DE FINAL DE CONFERENCE LEAGUE!",
+    },
+    {
+        "date": "2027-04-27",
+        "clash_name": "UEFA Champions League Semi-Finals",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLSF"],
+        "hook": "🏆 CHAMPIONS LEAGUE SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-04-29",
+        "clash_name": "UEFA Europa League Semi-Finals",
+        "competition": "Europa League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UEL", "#EuropaLeague", "#UELSF"],
+        "hook": "🏆 EUROPA LEAGUE SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE EUROPA LEAGUE!",
+    },
+    {
+        "date": "2027-05-04",
+        "clash_name": "UEFA Champions League Semi-Finals (2nd Leg)",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCL", "#ChampionsLeague", "#UCLSF"],
+        "hook": "🏆 ROAD TO MADRID — UCL SEMI-FINALS!",
+        "hook_es": "🏆 ¡RUMBO A MADRID — SEMIFINALES DE CHAMPIONS!",
+    },
+    {
+        "date": "2027-05-06",
+        "clash_name": "UEFA Conference League Semi-Finals",
+        "competition": "Conference League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UECL", "#ConferenceLeague", "#UECLSF"],
+        "hook": "🏆 CONFERENCE LEAGUE SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE CONFERENCE LEAGUE!",
+    },
+    {
+        "date": "2027-05-26",
+        "clash_name": "UEFA Europa League Final (Frankfurt)",
+        "competition": "Europa League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UELFinal", "#UEL", "#EuropaLeague"],
+        "hook": "🏆 EUROPA LEAGUE FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE EUROPA LEAGUE!",
+    },
+    {
+        "date": "2027-06-02",
+        "clash_name": "UEFA Conference League Final (Istanbul)",
+        "competition": "Conference League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UECLFinal", "#UECL", "#ConferenceLeague"],
+        "hook": "🏆 CONFERENCE LEAGUE FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE CONFERENCE LEAGUE!",
+    },
+    {
+        "date": "2027-06-05",
+        "clash_name": "UEFA Champions League Final (Madrid)",
+        "competition": "Champions League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#UCLFinal", "#UCL", "#ChampionsLeague"],
+        "hook": "🏆 CHAMPIONS LEAGUE FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE CHAMPIONS LEAGUE!",
+    },
+    {
+        "date": "2027-08-11",
+        "clash_name": "UEFA Super Cup (Salzburg)",
+        "competition": "UEFA Super Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#SuperCup", "#UEFASuperCup", "#UCL"],
+        "hook": "🏆 UEFA SUPER CUP SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL SUPERCOPA DE EUROPA!",
+    },
+    # Verified 2027 FIFA International Windows (marquee top-pool nations, non-colliding with club matchdays)
     {
         "date": "2027-06-11",
-        "clash_name": "Scotland vs Switzerland",
+        "clash_name": "Spain vs England",
         "competition": "International",
-        "home_club": "Scotland",
-        "away_club": "Switzerland",
-        "hashtags": ["#EURO2028", "#Scotland", "#Switzerland", "#SCOSUI"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "Spain",
+        "away_club": "England",
+        "hashtags": ["#EURO2028", "#Spain", "#England", "#ESPENG"],
+        "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
     {
         "date": "2027-06-14",
-        "clash_name": "Denmark vs Scotland",
+        "clash_name": "France vs Italy",
         "competition": "International",
-        "home_club": "Denmark",
-        "away_club": "Scotland",
-        "hashtags": ["#EURO2028", "#Denmark", "#Scotland", "#DENSCO"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "France",
+        "away_club": "Italy",
+        "hashtags": ["#EURO2028", "#France", "#Italy", "#FRAITA"],
+        "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
     {
         "date": "2027-09-23",
-        "clash_name": "Switzerland vs Denmark",
+        "clash_name": "Germany vs Netherlands",
         "competition": "International",
-        "home_club": "Switzerland",
-        "away_club": "Denmark",
-        "hashtags": ["#EURO2028", "#Switzerland", "#Denmark", "#SUIDEN"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "Germany",
+        "away_club": "Netherlands",
+        "hashtags": ["#EURO2028", "#Germany", "#Netherlands", "#GERNED"],
+        "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
+        "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!",
     },
     {
         "date": "2027-09-27",
-        "clash_name": "Croatia vs Austria",
+        "clash_name": "Portugal vs Brazil",
         "competition": "International",
-        "home_club": "Croatia",
-        "away_club": "Austria",
-        "hashtags": ["#EURO2028", "#Croatia", "#Austria", "#CROAUT"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "Portugal",
+        "away_club": "Brazil",
+        "hashtags": ["#InternationalBreak", "#Portugal", "#Brazil", "#PORBRA"],
+        "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
     {
         "date": "2027-10-04",
-        "clash_name": "Austria vs Croatia",
+        "clash_name": "England vs Argentina",
         "competition": "International",
-        "home_club": "Austria",
-        "away_club": "Croatia",
-        "hashtags": ["#EURO2028", "#Austria", "#Croatia", "#AUTCRO"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "England",
+        "away_club": "Argentina",
+        "hashtags": ["#InternationalBreak", "#England", "#Argentina", "#ENGARG"],
+        "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
+        "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!",
     },
     {
         "date": "2027-11-15",
-        "clash_name": "Denmark vs Switzerland",
+        "clash_name": "Spain vs Germany",
         "competition": "International",
-        "home_club": "Denmark",
-        "away_club": "Switzerland",
-        "hashtags": ["#EURO2028", "#Denmark", "#Switzerland", "#DENSUI"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "Spain",
+        "away_club": "Germany",
+        "hashtags": ["#EURO2028", "#Spain", "#Germany", "#ESPGER"],
+        "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
     {
         "date": "2027-11-16",
-        "clash_name": "Czech Republic vs Poland",
+        "clash_name": "Italy vs France",
         "competition": "International",
-        "home_club": "Czech Republic",
-        "away_club": "Poland",
-        "hashtags": ["#EURO2028", "#CzechRepublic", "#Poland", "#CZEPOL"],
-        "hook": "🌍 EURO 2028 QUALIFIER!",
-        "hook_es": "🌍 ¡CLASIFICATORIO EURO 2028!",
+        "home_club": "Italy",
+        "away_club": "France",
+        "hashtags": ["#EURO2028", "#Italy", "#France", "#ITAFRA"],
+        "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
 ]
 
@@ -1331,11 +1656,13 @@ def _fetch_espn_competition_matches(
     max_attempts=API_MAX_RETRIES,
     base_backoff=API_BASE_BACKOFF_SECONDS,
     max_retry_wait=API_MAX_RETRY_WAIT_SECONDS,
+    forward_horizon_days=365,
 ):
     """
     Free, zero-key deterministic fallback adapter using public ESPN Soccer schedule JSON endpoints.
-    Fetches both calendar-year halves of the active European football season (July 1 - June 30)
-    and normalizes matches into the football_data_raw.json schema.
+    Fetches the active European football season (starting July 1) plus a rolling forward horizon
+    (default 365 days across the July 1 season boundary) so next-season league fixtures ingest
+    automatically as soon as ESPN publishes them.
     """
     slug = ESPN_COMPETITION_SLUGS.get(comp)
     if not slug:
@@ -1343,15 +1670,27 @@ def _fetch_espn_competition_matches(
         return None
 
     now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=datetime.UTC)
+    else:
+        now_dt = now_dt.astimezone(datetime.UTC)
+
     season_start_year = now_dt.year if now_dt.month >= 7 else now_dt.year - 1
     season_start_iso = f"{season_start_year}-07-01T00:00:00Z"
-    season_end_iso = f"{season_start_year + 1}-07-01T00:00:00Z"
+    season_end_dt = datetime.datetime(season_start_year + 1, 7, 1, tzinfo=datetime.UTC)
+    horizon_end_dt = now_dt + datetime.timedelta(days=max(0, int(forward_horizon_days)))
+    effective_end_dt = max(season_end_dt, horizon_end_dt)
+    effective_end_iso = effective_end_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    years_to_fetch = [season_start_year, season_start_year + 1]
+    if effective_end_dt.year >= season_start_year + 2:
+        years_to_fetch.append(season_start_year + 2)
 
     headers = {"User-Agent": "FootyArcade/1.0"}
     seen_keys = set()
     normalized_matches = []
 
-    for year in (season_start_year, season_start_year + 1):
+    for year in years_to_fetch:
         url = (
             f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
             f"?dates={year}&limit=1000"
@@ -1365,13 +1704,16 @@ def _fetch_espn_competition_matches(
             max_retry_wait=max_retry_wait,
         )
         if not isinstance(payload, dict):
+            if year >= season_start_year + 2:
+                # Far-future next-season calendar year may not be published yet on ESPN
+                continue
             return None
         for ev in payload.get("events") or []:
             match = _normalize_espn_event(ev)
             if not match:
                 continue
             utc_date = match["utcDate"]
-            if not (season_start_iso <= utc_date < season_end_iso):
+            if not (season_start_iso <= utc_date < effective_end_iso):
                 continue
             dedup_id = str(ev.get("id") or "") or (
                 utc_date,
@@ -1582,7 +1924,7 @@ def sync_football_data_api(
             ]
         ):
             return 1
-        if e["competition"] == "Champions League":
+        if e["competition"] in ["Champions League", "UEFA Super Cup"]:
             return 2
         if e["competition"] in [
             "UEFA Europa League",

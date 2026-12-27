@@ -19,6 +19,9 @@
     refreshModalChallengeCards: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
+    hasPendingVarLoss: false,
+    forceGameEndBeacon: false,
+    gameEndTrackedCount: 0,
   };
 
   let bootBitVal = null;
@@ -3218,7 +3221,21 @@
           state.elapsedSec ??
             (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
         );
-        if (es !== null) payloadState = { ...state, elapsedSec: es };
+        const p = state.pendingLoss;
+        const lv = state.lives;
+        const delP = p === false || (p !== undefined && p !== true && lv > 0);
+        const keepP =
+          p !== true &&
+          p !== false &&
+          typeof lv === 'number' &&
+          lv <= 0 &&
+          this.getInProgress(puzzleNum, am)?.pendingLoss;
+        if (es !== null || delP || keepP) {
+          payloadState = { ...state };
+          if (es !== null) payloadState.elapsedSec = es;
+          if (delP) delete payloadState.pendingLoss;
+          else if (keepP) payloadState.pendingLoss = true;
+        }
       }
       if (am || isPersistentPack) {
         withIp(puzzleNum, am, (map, key) => {
@@ -3241,6 +3258,32 @@
         state: payloadState,
       });
     };
+
+    /** Mark a provisional pendingLoss on the in-progress state when the final life drops */
+    this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
+      const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
+      this.saveInProgress(
+        puzzleNum,
+        { ...base, lives: base.lives < 0 ? base.lives : 0, pendingLoss: true },
+        am
+      );
+      return true;
+    };
+
+    /** Clear any provisional pendingLoss flag from the in-progress state (e.g. after VAR overturn) */
+    this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+      const am = resolveArchiveMode(puzzleNum, isBackInTime);
+      const cur = this.getInProgress(puzzleNum, am);
+      if (!isPlainObj(cur) || !cur.pendingLoss) return false;
+      this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am);
+      return true;
+    };
+
+    /** Returns true if a provisional pendingLoss marker is persisted for the puzzle */
+    this.hasPendingLoss = (puzzleNum, isBackInTime = false) =>
+      Boolean(this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss);
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
@@ -5385,7 +5428,13 @@
       payload.is_replay = true;
     }
 
-    const useBeacon = !!(NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive);
+    if (eventName === 'game_end') runtimeState.gameEndTrackedCount++;
+    const useBeacon = !!(
+      NAVIGATION_EVENTS.has(eventName) ||
+      params.useBeacon ||
+      params.keepalive ||
+      (eventName === 'game_end' && runtimeState.forceGameEndBeacon)
+    );
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")

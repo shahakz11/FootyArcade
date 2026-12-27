@@ -293,6 +293,8 @@
         isGameOver: () => gameOver,
         getLivesCtrl: () => livesCtrl,
         onEndGame: () => endGame(false),
+        onPendingLossStart: () => savePendingLossProgress(),
+        onPendingLossClear: () => storage.clearPendingLoss?.(puzzleNum, isBackInTime),
       }) || null;
 
     function getVarSessionKey(phase) {
@@ -417,21 +419,31 @@
       renderTable();
     }
 
+    function buildProgressState() {
+      return {
+        score: score,
+        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        guessedPlayers: Array.from(guessedPlayers),
+        manuallyRevealed: Array.from(manuallyRevealed),
+        revealedHints: Array.from(revealedHints),
+        wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+        guessHistory,
+      };
+    }
+
     function saveCurrentProgress() {
       if (gameOver || global.FootyEngineKit?.isPassAndPlayActive?.()) return;
-      storage.saveInProgress(
-        puzzleNum,
-        {
-          score: score,
-          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-          guessedPlayers: Array.from(guessedPlayers),
-          manuallyRevealed: Array.from(manuallyRevealed),
-          revealedHints: Array.from(revealedHints),
-          wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
-          guessHistory,
-        },
-        isBackInTime
-      );
+      storage.saveInProgress(puzzleNum, buildProgressState(), isBackInTime);
+    }
+
+    function savePendingLossProgress() {
+      if (gameOver || global.FootyEngineKit?.isPassAndPlayActive?.()) return;
+      const state = buildProgressState();
+      if (typeof storage.markPendingLoss === 'function') {
+        storage.markPendingLoss(puzzleNum, state, isBackInTime);
+      } else {
+        storage.saveInProgress(puzzleNum, { ...state, lives: 0, pendingLoss: true }, isBackInTime);
+      }
     }
 
     function restoreInProgressState() {
@@ -445,7 +457,10 @@
         if (scoreEl) scoreEl.textContent = score;
       }
       if (typeof saved.lives === 'number' && livesCtrl) {
-        livesCtrl.set(saved.lives);
+        livesCtrl.set(
+          saved.lives,
+          saved.pendingLoss ? { silent: true, deferDead: true } : undefined
+        );
       }
 
       const items = getItems();
@@ -477,6 +492,10 @@
           revealRow(i, item.player_name, isManual);
         }
       });
+
+      if (saved.pendingLoss && !gameOver) {
+        endGame(false);
+      }
     }
 
     function initUI() {
