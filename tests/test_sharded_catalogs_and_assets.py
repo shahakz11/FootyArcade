@@ -1486,8 +1486,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            188,
-            f"Expected 188 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            190,
+            f"Expected 190 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages

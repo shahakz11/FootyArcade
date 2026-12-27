@@ -102,7 +102,7 @@ class TestExpansionRollout(unittest.TestCase):
 
     def test_all_83_league_mode_pairs_and_spanish_world_cup_alignment(self):
         """All 83 EN/ES league packs exist, 0 /es/ligas/world-cup/ URLs remain, and 10 301 redirects are configured."""
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
         self.assertFalse(
             (REPO_ROOT / "es" / "ligas" / "world-cup").exists(),
             "Legacy es/ligas/world-cup directory must be removed",
@@ -400,10 +400,10 @@ class TestExpansionRollout(unittest.TestCase):
                 self.assertTrue(callable(build_league_quizzes.build_competition_quiz_questions))
 
     def test_league_hub_2p_toggle_and_europa_league_discovery_parity(self):
-        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 8 competitions / 94 packs."""
+        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 8 competitions / 95 packs."""
         league_count, total_packs, _ = build_content_hubs.get_league_pack_summary()
         self.assertEqual(league_count, 8)
-        self.assertEqual(total_packs, 94)
+        self.assertEqual(total_packs, 95)
 
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             for lang, rel_path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
@@ -435,7 +435,7 @@ class TestExpansionRollout(unittest.TestCase):
         self.assertIn('href="/leagues/europa-league/"', en_home)
         self.assertIn("8 hubs de competición", es_home)
         self.assertIn('href="/es/ligas/europa-league/"', es_home)
-        self.assertIn("Práctica (94 Packs)", es_home)
+        self.assertIn("Práctica (95 Packs)", es_home)
 
         en_pnp = (REPO_ROOT / "play" / "pass-and-play" / "index.html").read_text(encoding="utf-8")
         es_pnp = (REPO_ROOT / "es" / "jugar" / "pasa-y-juega" / "index.html").read_text(
@@ -451,8 +451,8 @@ class TestExpansionRollout(unittest.TestCase):
         self.assertIn(f"{league_count} Competiciones y {total_packs} Packs", es_pnp)
         self.assertIn(f"{total_packs} packs across {league_count} leagues", en_pnp)
         self.assertIn(f"{total_packs} packs en {league_count} ligas", es_pnp)
-        self.assertIn("UEFA Europa League (11 Packs)", en_practice)
-        self.assertIn("UEFA Europa League (11 Packs)", es_practice)
+        self.assertIn("UEFA Europa League (12 Packs)", en_practice)
+        self.assertIn("UEFA Europa League (12 Packs)", es_practice)
 
 
 if __name__ == "__main__":

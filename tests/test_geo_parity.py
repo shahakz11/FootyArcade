@@ -1576,7 +1576,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        expected_total_urls = 430 + 2 * len(dated_dirs)
+        expected_total_urls = 432 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1737,8 +1737,8 @@ class TestGeoParity(unittest.TestCase):
         )
         self.assertEqual(
             footer_bar_count,
-            230,
-            f"Expected 230 footer-bar pages across sitemap, found {footer_bar_count}",
+            232,
+            f"Expected 232 footer-bar pages across sitemap, found {footer_bar_count}",
         )
 
     def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):
@@ -2017,7 +2017,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 430 + 2 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 432 + 2 * len(dated_dirs_now))
 
         llms_path = os.path.join(ROOT_DIR, "llms.txt")
         with open(llms_path, encoding="utf-8") as f:
@@ -2095,7 +2095,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 430
+        expected_core_urls = 432
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -2127,7 +2127,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (430 + 24, 430, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (432 + 24, 432, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):

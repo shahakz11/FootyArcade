@@ -170,7 +170,7 @@ class TestOfflinePagesParity(unittest.TestCase):
         es_regex = _extract_league_scanner_regex(es_html)
 
         self.assertEqual(len(PROMOTED_MODES), 12)
-        self.assertEqual(len(PROMOTED_LEAGUE_MODE_PAIRS), 94)
+        self.assertEqual(len(PROMOTED_LEAGUE_MODE_PAIRS), 95)
 
         matched_en = 0
         matched_es = 0
@@ -197,7 +197,7 @@ class TestOfflinePagesParity(unittest.TestCase):
             self.assertIsNone(en_regex.match(es_path), f"EN scanner should not match {es_path}")
             matched_es += 1
 
-        self.assertEqual(matched_en + matched_es, 188)
+        self.assertEqual(matched_en + matched_es, 190)
 
         # Hub pages must never match the League Mode route scanners.
         hub_paths_en = ["/leagues/", "/leagues/index.html"] + [
