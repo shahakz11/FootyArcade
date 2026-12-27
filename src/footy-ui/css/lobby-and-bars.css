@@ -324,3 +324,71 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
 :is(#fa-lives-bar, #status-hud) div:has(> #fa-oc-lobby-btn) {
   flex-wrap: wrap;
 }
+
+/* ── Lobby Card Primary + Archive Sibling Layout (Critical) ─ */
+.fa-card-primary-link[hidden] {
+  display: none;
+}
+.fa-card-primary-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  padding: 24px 24px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.fa-card-primary-link:focus-visible,
+.fa-card-archive-link:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: -2px;
+}
+.fa-card-archive-row {
+  border-top: 1px solid var(--fa-border-subtle);
+  padding: 4px 16px;
+}
+.fa-card-archive-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fa-text-muted);
+  text-decoration: none;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.fa-card-archive-link:hover {
+  color: var(--fa-text-strong);
+  background: var(--fa-surface-subtle-bg);
+}
+.fa-card-archive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fa-card-archive-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+.fa-card-archive-progress {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  font-size: 0.65rem;
+  color: var(--fa-text-secondary);
+}
+.fa-card-archive-progress.is-complete {
+  border-color: rgba(var(--fa-correct-rgb), 0.4);
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  color: var(--fa-correct-hex);
+}
