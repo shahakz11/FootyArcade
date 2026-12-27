@@ -672,6 +672,31 @@
         "type": 301
       },
       {
+        "source": "/pt/about",
+        "destination": "/pt/about.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/contact",
+        "destination": "/pt/contact.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/privacy",
+        "destination": "/pt/privacy.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/terms",
+        "destination": "/pt/terms.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/report-bug",
+        "destination": "/pt/report-bug.html",
+        "type": 301
+      },
+      {
         "source": "/marketing",
         "destination": "/marketing.html",
         "type": 301
