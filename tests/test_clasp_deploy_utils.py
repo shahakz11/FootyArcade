@@ -1269,7 +1269,301 @@ class TestClaspDeployUtils(unittest.TestCase):
             )
             self.assertEqual(cfg_valid, {"scriptId": "script-123", "rootDir": "gas_outreach"})
 
+    def test_validate_appsscript_manifest_checks_missing_invalid_and_scopes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_path = os.path.join(tmpdir, "appsscript.json")
+            with self.assertRaises(RuntimeError) as cm_missing:
+                clasp_deploy_utils.validate_appsscript_manifest(
+                    missing_path,
+                    required_oauth_scopes=("https://www.googleapis.com/auth/spreadsheets",),
+                    missing_label="gas/appsscript.json",
+                )
+            self.assertIn("gas/appsscript.json missing", str(cm_missing.exception))
+
+            bad_type_path = os.path.join(tmpdir, "bad_type.json")
+            with open(bad_type_path, "w", encoding="utf-8") as fh:
+                json.dump(["not", "a", "dict"], fh)
+            with self.assertRaises(RuntimeError) as cm_bad_type:
+                clasp_deploy_utils.validate_appsscript_manifest(bad_type_path)
+            self.assertIn("Invalid manifest structure", str(cm_bad_type.exception))
+
+            no_scopes_path = os.path.join(tmpdir, "no_scopes.json")
+            with open(no_scopes_path, "w", encoding="utf-8") as fh:
+                json.dump({"timeZone": "UTC"}, fh)
+            with self.assertRaises(RuntimeError) as cm_no_scopes:
+                clasp_deploy_utils.validate_appsscript_manifest(
+                    no_scopes_path,
+                    required_oauth_scopes=("https://www.googleapis.com/auth/spreadsheets",),
+                )
+            self.assertIn("Missing oauthScopes list", str(cm_no_scopes.exception))
+
+            missing_scope_path = os.path.join(tmpdir, "missing_scope.json")
+            with open(missing_scope_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {"oauthScopes": ["https://www.googleapis.com/auth/spreadsheets"]},
+                    fh,
+                )
+            with self.assertRaises(RuntimeError) as cm_missing_scope:
+                clasp_deploy_utils.validate_appsscript_manifest(
+                    missing_scope_path,
+                    required_oauth_scopes=(
+                        "https://www.googleapis.com/auth/spreadsheets",
+                        "https://www.googleapis.com/auth/script.scriptapp",
+                    ),
+                )
+            self.assertIn("script.scriptapp", str(cm_missing_scope.exception))
+
+            valid_path = os.path.join(tmpdir, "valid.json")
+            with open(valid_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "timeZone": "UTC",
+                        "oauthScopes": [
+                            "https://www.googleapis.com/auth/spreadsheets",
+                            "https://www.googleapis.com/auth/script.scriptapp",
+                        ],
+                    },
+                    fh,
+                )
+            manifest = clasp_deploy_utils.validate_appsscript_manifest(
+                valid_path,
+                required_oauth_scopes=(
+                    "https://www.googleapis.com/auth/spreadsheets",
+                    "https://www.googleapis.com/auth/script.scriptapp",
+                ),
+            )
+            self.assertEqual(manifest["timeZone"], "UTC")
+
+    def test_parse_clasp_versions_and_deployments(self):
+        self.assertEqual(
+            clasp_deploy_utils.parse_clasp_versions("No Versions.\n"),
+            {"count": 0, "versions": [], "latest_version": None},
+        )
+        versions_out = "\x1b[32m~ 3 Versions ~\x1b[0m\n1 - Initial\n2 - Fix\n3 - Release\n"
+        self.assertEqual(
+            clasp_deploy_utils.parse_clasp_versions(versions_out),
+            {"count": 3, "versions": [1, 2, 3], "latest_version": 3},
+        )
+
+        deployments_out = (
+            "3 Deployments.\n"
+            "- AKfycbHEAD @HEAD\n"
+            "- AKfycbPINNED @42 - CI deploy abc1234\n"
+            "- AKfycbSTALE @19\n"
+        )
+        self.assertEqual(
+            clasp_deploy_utils.parse_clasp_deployments(deployments_out),
+            [
+                {
+                    "deployment_id": "AKfycbHEAD",
+                    "version": None,
+                    "is_head": True,
+                    "description": "",
+                },
+                {
+                    "deployment_id": "AKfycbPINNED",
+                    "version": 42,
+                    "is_head": False,
+                    "description": "CI deploy abc1234",
+                },
+                {
+                    "deployment_id": "AKfycbSTALE",
+                    "version": 19,
+                    "is_head": False,
+                    "description": "",
+                },
+            ],
+        )
+
+    def test_inspect_clasp_project_warns_at_175_blocks_at_195_and_supports_override(self):
+        dep_out = subprocess.CompletedProcess(
+            args=["clasp", "deployments"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- AKfycbPINNED @175 - Latest\n",
+            stderr="",
+        )
+        versions_175 = subprocess.CompletedProcess(
+            args=["clasp", "versions"],
+            returncode=0,
+            stdout="~ 175 Versions ~\n175 - Latest\n",
+            stderr="",
+        )
+        buf_warn = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_175, dep_out],
+            ),
+            redirect_stdout(buf_warn),
+        ):
+            info = clasp_deploy_utils.inspect_clasp_project(
+                cwd="/tmp/gas", deployment_id="AKfycbPINNED"
+            )
+        self.assertEqual(info["version_count"], 175)
+        self.assertEqual(info["prior_version"], 175)
+        self.assertIn("::warning::", buf_warn.getvalue())
+        self.assertIn("175/200", buf_warn.getvalue())
+
+        versions_195 = subprocess.CompletedProcess(
+            args=["clasp", "versions"],
+            returncode=0,
+            stdout="~ 195 Versions ~\n195 - Near cap\n",
+            stderr="",
+        )
+        buf_block = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_195],
+            ),
+            redirect_stdout(buf_block),
+        ):
+            with self.assertRaises(RuntimeError) as cm:
+                clasp_deploy_utils.inspect_clasp_project(
+                    cwd="/tmp/gas", deployment_id="AKfycbPINNED"
+                )
+        self.assertIn("195/200", str(cm.exception))
+        self.assertIn("::error::", buf_block.getvalue())
+
+        buf_override = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_195, dep_out],
+            ),
+            redirect_stdout(buf_override),
+        ):
+            override_info = clasp_deploy_utils.inspect_clasp_project(
+                cwd="/tmp/gas",
+                deployment_id="AKfycbPINNED",
+                allow_version_limit_override=True,
+            )
+        self.assertEqual(override_info["version_count"], 195)
+        self.assertIn("override active", buf_override.getvalue())
+
+    def test_prune_stale_deployments_protects_head_and_pinned_deployment(self):
+        deployments = [
+            {"deployment_id": "AKfycbHEAD", "version": None, "is_head": True, "description": ""},
+            {
+                "deployment_id": "AKfycbPINNED",
+                "version": 42,
+                "is_head": False,
+                "description": "Prod",
+            },
+            {
+                "deployment_id": "AKfycbOLD1",
+                "version": 12,
+                "is_head": False,
+                "description": "Old 1",
+            },
+            {
+                "deployment_id": "AKfycbOLD2",
+                "version": 15,
+                "is_head": False,
+                "description": "Old 2",
+            },
+        ]
+        ok_res = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="Undeployed.", stderr=""
+        )
+        fail_res = subprocess.CompletedProcess(
+            args=["clasp"], returncode=1, stdout="", stderr="not found"
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[ok_res, fail_res],
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            pruned = clasp_deploy_utils.prune_stale_deployments(
+                cwd="/tmp/gas",
+                pinned_deployment_id="AKfycbPINNED",
+                deployments=deployments,
+            )
+        self.assertEqual(pruned, ["AKfycbOLD1"])
+        self.assertEqual(mock_run.call_count, 2)
+        called_args = [call.args[0][-2:] for call in mock_run.call_args_list]
+        self.assertEqual(called_args, [["undeploy", "AKfycbOLD1"], ["undeploy", "AKfycbOLD2"]])
+        self.assertNotIn("AKfycbHEAD", str(called_args))
+        self.assertNotIn("AKfycbPINNED", str(called_args))
+        self.assertIn("Failed to prune stale deployment AKfycbOLD2", buf.getvalue())
+
+    def test_rollback_clasp_deployment_runs_deploy_with_prior_version_and_handles_errors(self):
+        ok_res = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="Deployed @41.", stderr=""
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=ok_res
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            ok, msg = clasp_deploy_utils.rollback_clasp_deployment(
+                cwd="/tmp/gas",
+                deployment_id="AKfycbPINNED",
+                prior_version=41,
+                reason="strict health check failed",
+            )
+        self.assertTrue(ok)
+        self.assertIn("@41", msg)
+        self.assertEqual(
+            mock_run.call_args.args[0][-7:],
+            [
+                "deploy",
+                "-i",
+                "AKfycbPINNED",
+                "-V",
+                "41",
+                "-d",
+                "Rollback: strict health check failed",
+            ],
+        )
+
+        fail_res = subprocess.CompletedProcess(
+            args=["clasp"], returncode=1, stdout="", stderr="quota"
+        )
+        buf_fail = io.StringIO()
+        with (
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fail_res),
+            redirect_stdout(buf_fail),
+        ):
+            ok_fail, msg_fail = clasp_deploy_utils.rollback_clasp_deployment(
+                cwd="/tmp/gas",
+                deployment_id="AKfycbPINNED",
+                prior_version=41,
+            )
+        self.assertFalse(ok_fail)
+        self.assertIn("quota", msg_fail)
+
+        buf_invalid = io.StringIO()
+        with (
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_invalid,
+            redirect_stdout(buf_invalid),
+        ):
+            ok_inv, _ = clasp_deploy_utils.rollback_clasp_deployment(
+                cwd="/tmp/gas",
+                deployment_id="AKfycbPINNED",
+                prior_version=0,
+            )
+        self.assertFalse(ok_inv)
+        mock_invalid.assert_not_called()
+
     def test_run_clasp_push_and_deploy_push_failure_exits_without_deploy(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp", "versions"],
+            returncode=0,
+            stdout="~ 10 Versions ~\n10 - prev\n",
+            stderr="",
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp", "deployments"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_123 @10 - prev\n",
+            stderr="",
+        )
         push_fail = subprocess.CompletedProcess(
             args=["clasp", "push", "-f"],
             returncode=2,
@@ -1279,7 +1573,8 @@ class TestClaspDeployUtils(unittest.TestCase):
         buf = io.StringIO()
         with (
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", return_value=push_fail
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, push_fail],
             ) as mock_run,
             redirect_stdout(buf),
         ):
@@ -1289,12 +1584,24 @@ class TestClaspDeployUtils(unittest.TestCase):
                     deployment_id="DEP_123",
                 )
         self.assertEqual(cm.exception.code, 2)
-        self.assertEqual(mock_run.call_count, 1)
-        self.assertEqual(mock_run.call_args.kwargs["cwd"], "/tmp/gas")
+        self.assertEqual(mock_run.call_count, 3)
+        self.assertEqual(mock_run.call_args_list[2].kwargs["cwd"], "/tmp/gas")
         self.assertIn("clasp push failed:", buf.getvalue())
         self.assertIn("stderr push detail", buf.getvalue())
 
     def test_run_clasp_push_and_deploy_deploy_failure_falls_back_to_stdout(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp", "versions"],
+            returncode=0,
+            stdout="~ 10 Versions ~\n10 - prev\n",
+            stderr="",
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp", "deployments"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_123 @10 - prev\n",
+            stderr="",
+        )
         push_ok = subprocess.CompletedProcess(
             args=["clasp", "push", "-f"], returncode=0, stdout="Pushed 2 files.\n", stderr=""
         )
@@ -1304,7 +1611,8 @@ class TestClaspDeployUtils(unittest.TestCase):
         buf = io.StringIO()
         with (
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[push_ok, deploy_fail]
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, push_ok, deploy_fail],
             ) as mock_run,
             redirect_stdout(buf),
         ):
@@ -1315,7 +1623,7 @@ class TestClaspDeployUtils(unittest.TestCase):
                     description="Custom release",
                 )
         self.assertEqual(cm.exception.code, 3)
-        self.assertEqual(mock_run.call_count, 2)
+        self.assertEqual(mock_run.call_count, 4)
         self.assertIn("Pushed 2 files.", buf.getvalue())
         self.assertIn("clasp deploy failed:", buf.getvalue())
         self.assertIn("stdout deploy error", buf.getvalue())
@@ -1327,11 +1635,12 @@ class TestClaspDeployUtils(unittest.TestCase):
         buf = io.StringIO()
         with (
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[empty_ok, empty_ok]
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[empty_ok, empty_ok, empty_ok, empty_ok],
             ) as mock_run,
             redirect_stdout(buf),
         ):
-            desc = clasp_deploy_utils.run_clasp_push_and_deploy(
+            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
                 cwd="/tmp/root",
                 deployment_id="DEP_UTC",
                 description="   ",
@@ -1339,11 +1648,14 @@ class TestClaspDeployUtils(unittest.TestCase):
                 push_label="Running clasp push -f from repository root...",
                 deploy_label="outreach deployment",
             )
+        desc = meta["description"]
         self.assertRegex(
             desc, r"^Automated outreach deployment: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$"
         )
-        self.assertEqual(mock_run.call_count, 2)
-        push_call, deploy_call = mock_run.call_args_list
+        self.assertIsNone(meta["prior_version"])
+        self.assertEqual(meta["version_count"], 0)
+        self.assertEqual(mock_run.call_count, 4)
+        _, _, push_call, deploy_call = mock_run.call_args_list
         self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
         self.assertEqual(deploy_call.args[0][-5:], ["deploy", "-i", "DEP_UTC", "-d", desc])
         self.assertEqual(deploy_call.kwargs["cwd"], "/tmp/root")
@@ -1357,6 +1669,15 @@ class TestClaspDeployUtils(unittest.TestCase):
         )
 
     def test_run_clasp_push_and_deploy_custom_description_and_stdout_printing(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 41 Versions ~\n41 - Previous\n", stderr=""
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_CUSTOM @41 - Previous\n",
+            stderr="",
+        )
         push_ok = subprocess.CompletedProcess(
             args=["clasp"], returncode=0, stdout="  Pushed files.  \n", stderr=""
         )
@@ -1366,18 +1687,21 @@ class TestClaspDeployUtils(unittest.TestCase):
         buf = io.StringIO()
         with (
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[push_ok, deploy_ok]
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, push_ok, deploy_ok],
             ) as mock_run,
             redirect_stdout(buf),
         ):
-            desc = clasp_deploy_utils.run_clasp_push_and_deploy(
+            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
                 cwd="/tmp/gas",
                 deployment_id="DEP_CUSTOM",
                 description="  CI deploy abc1234  ",
             )
-        self.assertEqual(desc, "CI deploy abc1234")
-        self.assertEqual(mock_run.call_count, 2)
-        deploy_call = mock_run.call_args_list[1]
+        self.assertEqual(meta["description"], "CI deploy abc1234")
+        self.assertEqual(meta["prior_version"], 41)
+        self.assertEqual(meta["version_count"], 41)
+        self.assertEqual(mock_run.call_count, 4)
+        deploy_call = mock_run.call_args_list[3]
         self.assertEqual(
             deploy_call.args[0][-5:], ["deploy", "-i", "DEP_CUSTOM", "-d", "CI deploy abc1234"]
         )
@@ -1390,6 +1714,99 @@ class TestClaspDeployUtils(unittest.TestCase):
                 "Deployed @42.",
             ],
         )
+
+    def test_run_clasp_push_and_deploy_auto_prunes_stale_deployments_at_warn_threshold(self):
+        versions_180 = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 180 Versions ~\n180 - Latest\n", stderr=""
+        )
+        deployments_with_stale = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout=(
+                "3 Deployments.\n"
+                "- AKfycbHEAD @HEAD\n"
+                "- DEP_PINNED @180 - Prod\n"
+                "- DEP_STALE @90 - Old\n"
+            ),
+            stderr="",
+        )
+        ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="OK", stderr="")
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_180, deployments_with_stale, ok, ok, ok],
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
+                cwd="/tmp/gas",
+                deployment_id="DEP_PINNED",
+                description="Release 181",
+            )
+        self.assertEqual(meta["prior_version"], 180)
+        self.assertEqual(meta["pruned_deployments"], ["DEP_STALE"])
+        self.assertEqual(mock_run.call_count, 5)
+        self.assertEqual(mock_run.call_args_list[2].args[0][-2:], ["undeploy", "DEP_STALE"])
+        self.assertIn("::warning::", buf.getvalue())
+
+    def test_expanded_watched_paths_trigger_change_detection_for_both_targets(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
+
+            git("init")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+
+            for rel_dir in ("gas", "gas_outreach", "scripts", ".github/actions/deploy-clasp"):
+                os.makedirs(os.path.join(tmpdir, rel_dir), exist_ok=True)
+            for rel, body in (
+                ("scripts/clasp_deploy_utils.py", "v1"),
+                (".github/actions/deploy-clasp/action.yml", "v1"),
+                ("gas/.claspignore", "v1"),
+                (".claspignore", "v1"),
+            ):
+                with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            git("add", ".")
+            git("commit", "-m", "base")
+            sha_base = git("rev-parse", "HEAD")
+
+            for rel, expect_backend, expect_outreach in (
+                ("scripts/clasp_deploy_utils.py", True, True),
+                (".github/actions/deploy-clasp/action.yml", True, True),
+                ("gas/.claspignore", True, False),
+                (".claspignore", False, True),
+            ):
+                with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                    fh.write("v2")
+                git("add", rel)
+                git("commit", "-m", f"update {rel}")
+                sha_cur = git("rev-parse", "HEAD")
+
+                should_gas, changed_gas, _ = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_cur,
+                    before_sha=sha_base,
+                    repo_dir=tmpdir,
+                )
+                should_outreach, changed_outreach, _ = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_cur,
+                    before_sha=sha_base,
+                    repo_dir=tmpdir,
+                )
+                self.assertEqual(should_gas, expect_backend, msg=f"backend check failed for {rel}")
+                self.assertEqual(
+                    should_outreach, expect_outreach, msg=f"outreach check failed for {rel}"
+                )
+                if expect_backend:
+                    self.assertIn(rel, changed_gas)
+                if expect_outreach:
+                    self.assertIn(rel, changed_outreach)
+                sha_base = sha_cur
 
     def test_find_last_successful_deploy_sha_reports_lookup_statuses(self):
         marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
