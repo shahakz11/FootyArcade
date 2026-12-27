@@ -1990,7 +1990,7 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
       : normalized.find((r) => r.isMe) || null;
 
   let pinnedRow = null;
-  if (meRow && meRow.rank > 5 && !topRows.some((r) => r.isMe)) {
+  if (meRow && !topRows.some((r) => r.isMe)) {
     pinnedRow = meRow;
   }
 

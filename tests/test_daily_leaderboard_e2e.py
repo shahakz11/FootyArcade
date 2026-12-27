@@ -2530,6 +2530,89 @@ Object.defineProperty(navigator, 'clipboard', {
             )
             self.assert_no_page_errors(guard2, context="deeplink deferredLobbyLoad dismiss")
 
+    def test_en_and_es_rank_png_export_zero_404_and_private_league_edit_nickname(self) -> None:
+        """EN and ES Rank PNG exports load /games/footy-scorecard-image.min.js with zero 404s,
+        and lobby Edit Nickname inside a Private League preserves league scope and focuses input."""
+        for route in ("/", "/es/"):
+            with self.subTest(route=route):
+                backend = _MockLeaderboardBackend()
+                tied_entries = [
+                    {
+                        "rank": 1,
+                        "nickname": name,
+                        "gamesCompleted": 0,
+                        "totalPoints": 0,
+                        "isMe": False,
+                    }
+                    for name in ("Alice", "Bruno", "Carla", "Diego", "Elena")
+                ] + [
+                    {
+                        "rank": 1,
+                        "nickname": "ZizouZero",
+                        "gamesCompleted": 0,
+                        "totalPoints": 0,
+                        "isMe": True,
+                    }
+                ]
+                backend.add_league(
+                    "K7P9M2",
+                    "Sunday 5-a-Side",
+                    member_count=6,
+                    daily_entries=tied_entries,
+                    me_daily=tied_entries[-1],
+                )
+                init_extra = (
+                    "localStorage.setItem('fa_oc_participant_id', 'p_e2e_png_01');"
+                    "localStorage.setItem('fa_daily_lb_nickname', 'ZizouZero');"
+                    "localStorage.setItem('fa_private_leagues_v1', "
+                    "JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side' }]));"
+                    "localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');"
+                )
+                page, guard = self._open_page_with_backend(backend, extra_init_script=init_extra)
+                failed_404s: list[str] = []
+                scorecard_200s: list[str] = []
+
+                def _on_response(res: Any) -> None:
+                    if res.status == 404:
+                        failed_404s.append(res.url)
+                    if "footy-scorecard-image.min.js" in res.url and res.status == 200:
+                        scorecard_200s.append(res.url)
+
+                page.on("response", _on_response)
+                page.goto(self.url_for(route), wait_until="domcontentloaded")
+                page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # 1. Click Rank PNG export on lobby card -> zero 404s, loads /games/footy-scorecard-image.min.js
+                page.locator('#fa-lb-personal-bar [data-lb-action="share-png"]').click()
+                page.wait_for_function(
+                    "() => !document.querySelector('#fa-lb-personal-bar [data-lb-action=\"share-png\"]')?.disabled",
+                    timeout=10000,
+                )
+                self.assertEqual(
+                    failed_404s,
+                    [],
+                    f"Unexpected 404 network errors during Rank PNG export on {route}: {failed_404s}",
+                )
+                self.assertTrue(
+                    len(scorecard_200s) >= 1,
+                    f"Expected /games/footy-scorecard-image.min.js HTTP 200 on {route}",
+                )
+
+                # 2. Click Edit Nickname on Private League lobby card -> stays in Private League & focuses input
+                page.locator('#fa-lb-personal-bar [data-lb-action="edit-nickname"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
+                heading_text = (page.locator("#fa-lb-modal-heading").text_content() or "").upper()
+                self.assertIn("SUNDAY 5-A-SIDE", heading_text)
+                self.assertTrue(page.locator("#fa-lb-nickname-form").is_visible())
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"),
+                    "fa-lb-nickname-input",
+                )
+
+                self.assert_no_page_errors(guard, context=f"rank png & edit nickname {route}")
+
 
 if __name__ == "__main__":
     unittest.main()
