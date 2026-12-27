@@ -490,7 +490,7 @@
     'settings-FQKVLGIS.js',
     'share-RZMHRGGT.js',
     'stats-B3EF4YYK.js',
-    'var-3XUBP4NH.js',
+    'var-PWKL2OIZ.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

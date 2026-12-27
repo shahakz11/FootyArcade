@@ -151,37 +151,39 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertEqual(tl["total_frames"], int(tl["total_duration"] * 30))
 
     def test_metadata_generation(self):
-        """Verifies rich SEO-optimized metadata generation for YouTube and Instagram."""
+        """Verifies rich SEO-optimized mystery-quiz metadata generation for YouTube and Instagram."""
         from render_career_flight_short import generate_career_flight_metadata
 
         data = load_destination_puzzle(puzzle_num_override=10)
         meta = generate_career_flight_metadata(data)
 
-        # YouTube Title
+        # YouTube Title: mystery quiz framing without spoiling player name
         yt_title = meta["youtube_title"]
-        self.assertIn("Danilo", yt_title)
+        self.assertNotIn("Danilo", yt_title)
+        self.assertIn("Guess the Player", yt_title)
         self.assertIn("#Shorts", yt_title)
         self.assertLessEqual(len(yt_title), 100)
 
-        # YouTube Description
+        # YouTube Description: mystery opening line, search hashtag preserved
         yt_desc = meta["youtube_description"]
-        self.assertIn("Danilo", yt_desc)
+        self.assertNotIn("Danilo", yt_desc.splitlines()[0])
         self.assertIn("Total Distance Flown", yt_desc)
         self.assertIn("https://playmaker.best/games/transfer_destination.html", yt_desc)
         self.assertIn("#football", yt_desc)
         self.assertIn("#Danilo", yt_desc)
 
-        # YouTube Tags
+        # YouTube Tags: player and clubs preserved for search discovery
         yt_tags = meta["youtube_tags"]
         self.assertIsInstance(yt_tags, list)
         self.assertIn("Danilo", yt_tags)
         self.assertIn("career flight map", yt_tags)
         self.assertIn("Shorts", yt_tags)
 
-        # Instagram Caption
+        # Instagram Caption: mystery opening line, comment CTA, search hashtag preserved
         ig_caption = meta["instagram_caption"]
-        self.assertIn("DANILO", ig_caption)
-        self.assertIn("RATE HIS CAREER", ig_caption)
+        self.assertNotIn("DANILO", ig_caption.splitlines()[0])
+        self.assertIn("GUESS THE PLAYER", ig_caption)
+        self.assertIn("DROP YOUR GUESS", ig_caption)
         self.assertIn("playmaker.best", ig_caption)
         self.assertIn("#reels", ig_caption)
         self.assertIn("#Danilo", ig_caption)
@@ -313,9 +315,11 @@ class TestCareerFlightShort(unittest.TestCase):
         ake_data = load_destination_puzzle(puzzle_num_override=14)
         ake_meta = generate_career_flight_metadata(ake_data)
         self.assertIn("Career Road Trip", ake_meta["youtube_title"])
+        self.assertNotIn("Nathan Aké", ake_meta["youtube_title"])
         self.assertIn("🚗", ake_meta["youtube_title"])
         self.assertIn("Total Distance Driven", ake_meta["youtube_description"])
-        self.assertIn("COMPLETE CAREER ROAD TRIP", ake_meta["instagram_caption"])
+        self.assertIn("CAREER ROAD TRIP", ake_meta["instagram_caption"])
+        self.assertNotIn("NATHAN AKÉ", ake_meta["instagram_caption"].splitlines()[0])
         self.assertIn("🚗", ake_meta["instagram_caption"])
         self.assertIn("career road trip", ake_meta["youtube_tags"])
         self.assertIn("car travel", ake_meta["youtube_tags"])
@@ -324,10 +328,12 @@ class TestCareerFlightShort(unittest.TestCase):
         lookman_data = load_destination_puzzle(puzzle_num_override=7)
         lookman_meta = generate_career_flight_metadata(lookman_data)
         self.assertIn("Career Journey", lookman_meta["youtube_title"])
+        self.assertNotIn("Ademola Lookman", lookman_meta["youtube_title"])
         self.assertIn("✈️🚗", lookman_meta["youtube_title"])
         self.assertIn("flown", lookman_meta["youtube_description"])
         self.assertIn("driven", lookman_meta["youtube_description"])
-        self.assertIn("COMPLETE CAREER JOURNEY", lookman_meta["instagram_caption"])
+        self.assertIn("CAREER JOURNEY", lookman_meta["instagram_caption"])
+        self.assertNotIn("ADEMOLA LOOKMAN", lookman_meta["instagram_caption"].splitlines()[0])
         self.assertIn("🚗", lookman_meta["instagram_caption"])
         self.assertIn("✈️", lookman_meta["instagram_caption"])
 
@@ -662,14 +668,42 @@ class TestCareerFlightShort(unittest.TestCase):
                         f"Arial-Bold header truncated with ellipsis for {player_name} ({lang})",
                     )
 
-        # 3. Destination club titles across all clubs
+        # 3. Destination club titles across all clubs (normalized display names)
+        from scripts.video_copy_i18n import (
+            format_club_display_name,
+            format_mystery_player_fifa_badge,
+            get_career_flight_mystery_header,
+        )
+
+        for lang in ("en", "es"):
+            mystery_header = get_career_flight_mystery_header(lang)
+            mh_fit = fit_career_flight_hud_text(
+                "header", mystery_header, lang=lang, render_cache=render_cache
+            )
+            mhx0, mhy0, mhx1, mhy1 = mh_fit["bbox"]
+            self.assertTrue(mh_fit["in_safe_zone"] and is_rect_in_safe_zone(mhx0, mhy0, mhx1, mhy1))
+            self.assertLess(mhx1, HUD_ODO_X0)
+            self.assertEqual(len(mh_fit["lines"]), 1)
+
+        mystery_badge_fit = fit_career_flight_hud_text(
+            "portrait_badge",
+            format_mystery_player_fifa_badge("Brazil"),
+            lang="en",
+            render_cache=render_cache,
+        )
+        self.assertTrue(mystery_badge_fit["in_safe_zone"])
+        self.assertLessEqual(mystery_badge_fit["width"], 216)
+
         for club in all_clubs:
+            display_club = format_club_display_name(club)
             club_fit = fit_career_flight_hud_text(
-                "club_title", club.upper(), lang="en", render_cache=render_cache
+                "club_title", display_club.upper(), lang="en", render_cache=render_cache
             )
             self.assertEqual(len(club_fit["lines"]), 1)
             self.assertLessEqual(
-                club_fit["width"], 750, f"Club title overflows destination card: {club}"
+                club_fit["width"],
+                750,
+                f"Club title overflows destination card: {club} -> {display_club}",
             )
 
         # 4. Transfer fee pills (intro + every transfer row in EN and ES)
@@ -735,6 +769,243 @@ class TestCareerFlightShort(unittest.TestCase):
             "portrait_badge", "DANILO [BRA]", render_cache=render_cache
         )
         self.assertIs(cached_first, cached_second)
+
+    def test_mystery_quiz_hud_and_outro_reveal_en_and_es(self):
+        """Verifies mystery header + masked portrait on intro/legs, full reveal + COMPLETE/COMPLETA on outro, and normalized club names."""
+        import tempfile
+        from unittest.mock import patch
+        from PIL import Image, ImageDraw
+        import render_career_flight_short as rcf
+        import scripts.badge_manager as bm
+
+        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+        self.assertEqual(hulk_data["player_name"], "Hulk")
+        tl = build_video_timeline(hulk_data)
+
+        globe = GlobeRenderer()
+        airplane = Image.open(AIRPLANE_PATH).convert("RGBA")
+        car = Image.open(CAR_PATH).convert("RGBA") if os.path.exists(CAR_PATH) else None
+        portrait = Image.new("RGBA", (240, 240), (220, 140, 60, 255))
+
+        f_intro = 0
+        f_zenit = tl["intro_frames"] + tl["leg_frames"] + 10
+        f_sipg = tl["intro_frames"] + 2 * tl["leg_frames"] + 10
+        f_outro = tl["total_frames"] - tl["outro_frames"]
+
+        bm.clear_badge_cache()
+        with (
+            tempfile.TemporaryDirectory() as tmp_badges,
+            patch.object(bm, "BADGES_DIR", tmp_badges),
+        ):
+            for lang, expected_mystery, expected_reveal, expected_outro_pill in (
+                ("en", "GUESS THE PLAYER", "HULK'S CAREER", "COMPLETE"),
+                ("es", "¿ADIVINA EL JUGADOR?", "CARRERA DE HULK", "COMPLETA"),
+            ):
+                render_cache = {}
+                fitted_calls = []
+                drawn_texts = []
+
+                orig_fit = rcf.fit_career_flight_hud_text
+                orig_text = ImageDraw.ImageDraw.text
+
+                def _spy_fit(surface, text, *args, **kwargs):
+                    fitted_calls.append((surface, text))
+                    return orig_fit(surface, text, *args, **kwargs)
+
+                def _spy_text(self_draw, xy, text, *args, **kwargs):
+                    drawn_texts.append(str(text))
+                    return orig_text(self_draw, xy, text, *args, **kwargs)
+
+                with (
+                    patch.object(rcf, "fit_career_flight_hud_text", side_effect=_spy_fit),
+                    patch.object(ImageDraw.ImageDraw, "text", new=_spy_text),
+                ):
+                    # Intro frame
+                    fitted_calls.clear()
+                    drawn_texts.clear()
+                    render_flight_frame(
+                        f_intro,
+                        tl,
+                        hulk_data,
+                        globe,
+                        airplane,
+                        portrait,
+                        car_sprite=car,
+                        lang=lang,
+                        render_cache=render_cache,
+                    )
+                    self.assertIn(("header", expected_mystery), fitted_calls)
+                    self.assertIn(("portrait_badge", "??? [BRA]"), fitted_calls)
+                    self.assertNotIn(("header", expected_reveal), fitted_calls)
+                    self.assertNotIn(("portrait_badge", "HULK [BRA]"), fitted_calls)
+                    self.assertIn("portrait_mystery_masked", render_cache)
+                    self.assertNotIn("portrait_masked", render_cache)
+
+                    # Zenit leg
+                    fitted_calls.clear()
+                    render_flight_frame(
+                        f_zenit,
+                        tl,
+                        hulk_data,
+                        globe,
+                        airplane,
+                        portrait,
+                        car_sprite=car,
+                        lang=lang,
+                        render_cache=render_cache,
+                    )
+                    self.assertIn(("header", expected_mystery), fitted_calls)
+                    self.assertIn(("portrait_badge", "??? [BRA]"), fitted_calls)
+                    self.assertIn(("club_title", "ZENIT"), fitted_calls)
+                    self.assertNotIn(("club_title", "ZENIT S-PB"), fitted_calls)
+
+                    # Shanghai Port leg
+                    fitted_calls.clear()
+                    render_flight_frame(
+                        f_sipg,
+                        tl,
+                        hulk_data,
+                        globe,
+                        airplane,
+                        portrait,
+                        car_sprite=car,
+                        lang=lang,
+                        render_cache=render_cache,
+                    )
+                    self.assertIn(("club_title", "SHANGHAI PORT"), fitted_calls)
+                    self.assertNotIn(("club_title", "SH SIPG"), fitted_calls)
+
+                    # Outro frame: full reveal + COMPLETE/COMPLETA pill
+                    fitted_calls.clear()
+                    drawn_texts.clear()
+                    render_flight_frame(
+                        f_outro,
+                        tl,
+                        hulk_data,
+                        globe,
+                        airplane,
+                        portrait,
+                        car_sprite=car,
+                        lang=lang,
+                        render_cache=render_cache,
+                    )
+                    self.assertIn(("header", expected_reveal), fitted_calls)
+                    self.assertIn(("portrait_badge", "HULK [BRA]"), fitted_calls)
+                    self.assertIn("portrait_masked", render_cache)
+                    self.assertIn(expected_outro_pill, drawn_texts)
+                    self.assertNotIn("LEG 3 OF 3", drawn_texts)
+                    self.assertNotIn("ETAPA 3 DE 3", drawn_texts)
+        bm.clear_badge_cache()
+
+    def test_hulk_metadata_normalizes_club_names_and_avoids_spoiler_lead(self):
+        """Verifies Hulk #161 EN/ES metadata uses normalized club names and mystery quiz openings."""
+        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+
+        for lang in ("en", "es"):
+            meta = generate_career_flight_metadata(hulk_data, lang=lang)
+            self.assertNotIn("Hulk", meta["youtube_title"])
+            self.assertNotIn("Hulk", meta["youtube_description"].splitlines()[0])
+            self.assertNotIn("HULK", meta["instagram_caption"].splitlines()[0])
+
+            # Search discovery tags preserved
+            self.assertIn("Hulk", meta["youtube_tags"])
+            self.assertIn("#Hulk", meta["youtube_description"])
+            self.assertIn("#Hulk", meta["instagram_caption"])
+
+            # Normalized club names present, raw abbreviations absent
+            for surface in (
+                meta["youtube_description"],
+                meta["instagram_caption"],
+                meta["route_str"],
+            ):
+                self.assertIn("Zenit", surface)
+                self.assertIn("Shanghai Port", surface)
+                self.assertNotIn("Zenit S-Pb", surface)
+                self.assertNotIn("SH SIPG", surface)
+
+            self.assertNotIn("Zenit S-Pb", meta["youtube_tags"])
+            self.assertNotIn("SH SIPG", meta["youtube_tags"])
+
+    def test_synthesize_career_audio_silences_rhythm_bed_after_legs_end(self):
+        """Verifies background music and 128 BPM rhythm bed fade out at legs_end_sec, leaving clean outro silence after sub_drop."""
+        import tempfile
+        from scipy.io import wavfile
+        import render_career_flight_short as rcf
+
+        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+        tl = build_video_timeline(hulk_data)
+        legs_end_sec = (tl["intro_frames"] / float(rcf.FPS)) + (
+            len(tl["legs"]) * float(tl["leg_duration"])
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1. Procedural 128 BPM rhythm bed
+            proc_wav = os.path.join(tmpdir, "proc.wav")
+            rcf.synthesize_career_audio(
+                tl, proc_wav, music_bed_path=None, rng=np.random.default_rng(7)
+            )
+            sr, proc_data = wavfile.read(proc_wav)
+            # Active legs section has audible rhythm
+            active_slice = proc_data[int(3.0 * sr) : int(5.0 * sr)].astype(np.float32) / 32768.0
+            self.assertGreater(float(np.sqrt(np.mean(active_slice**2))), 0.005)
+            # Sub-drop plays at legs_end_sec + 0.2s (duration ~0.65s -> ends ~legs_end_sec + 0.85s)
+            drop_slice = (
+                proc_data[int((legs_end_sec + 0.2) * sr) : int((legs_end_sec + 0.6) * sr)].astype(
+                    np.float32
+                )
+                / 32768.0
+            )
+            self.assertGreater(float(np.sqrt(np.mean(drop_slice**2))), 0.05)
+            # Tail after sub_drop decay is completely silent (zero ticking)
+            outro_tail = proc_data[int((legs_end_sec + 1.0) * sr) :]
+            self.assertEqual(int(np.max(np.abs(outro_tail))), 0)
+
+            # 2. Curated music bed (constant tone) also fades out at legs_end_sec
+            tone_wav = os.path.join(tmpdir, "tone.wav")
+            tone = np.full(
+                int(rcf.SAMPLE_RATE * (tl["total_duration"] + 1.0)), 12000, dtype=np.int16
+            )
+            wavfile.write(tone_wav, rcf.SAMPLE_RATE, tone)
+            curated_wav = os.path.join(tmpdir, "curated.wav")
+            rcf.synthesize_career_audio(
+                tl, curated_wav, music_bed_path=tone_wav, rng=np.random.default_rng(7)
+            )
+            _, curated_data = wavfile.read(curated_wav)
+            curated_tail = curated_data[int((legs_end_sec + 1.0) * sr) :]
+            self.assertEqual(int(np.max(np.abs(curated_tail))), 0)
+
+    def test_normalize_badge_image_trims_transparent_and_solid_margins(self):
+        """Verifies normalize_badge_image trims excess transparent and solid outer padding while preserving uniform solid squares."""
+        from PIL import Image, ImageDraw
+        from scripts.badge_manager import normalize_badge_image
+
+        # 1. Tiny crest inside oversized transparent canvas scales up to fill target plate
+        trans_img = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        ImageDraw.Draw(trans_img).ellipse([75, 75, 125, 125], fill=(20, 60, 180, 255))
+        norm_trans = normalize_badge_image(trans_img, (112, 112), padding_ratio=0.08)
+        self.assertEqual(norm_trans.size, (112, 112))
+        bbox_trans = norm_trans.getbbox()
+        self.assertIsNotNone(bbox_trans)
+        # Artwork width should expand from 50/200 (25%) to ~94/112 (~84%)
+        self.assertGreaterEqual(bbox_trans[2] - bbox_trans[0], 90)
+
+        # 2. Tiny crest inside oversized solid white box (like SH SIPG) trims white border and scales up
+        white_box = Image.new("RGBA", (200, 200), (255, 255, 255, 255))
+        ImageDraw.Draw(white_box).rectangle([80, 80, 120, 120], fill=(200, 20, 30, 255))
+        norm_white = normalize_badge_image(white_box, (112, 112), padding_ratio=0.08)
+        self.assertEqual(norm_white.size, (112, 112))
+        # Center pixel is red crest, and outer margin is transparent
+        self.assertEqual(norm_white.getpixel((56, 56))[:3], (200, 20, 30))
+        self.assertEqual(norm_white.getpixel((0, 0))[3], 0)
+        bbox_white = norm_white.getbbox()
+        self.assertIsNotNone(bbox_white)
+        self.assertGreaterEqual(bbox_white[2] - bbox_white[0], 90)
+
+        # 3. Uniform solid square (no distinct crest) is preserved directly without transparent borders
+        solid_sq = Image.new("RGBA", (200, 200), (10, 40, 200, 255))
+        norm_solid = normalize_badge_image(solid_sq, (120, 120))
+        self.assertEqual(norm_solid.size, (120, 120))
+        self.assertEqual(norm_solid.getpixel((0, 0)), (10, 40, 200, 255))
 
 
 if __name__ == "__main__":

@@ -62,6 +62,21 @@ DURATION_SEC = 7.5
 MAX_DURATION_SEC = 14.0
 MAX_SAFE_WIDTH = 840
 
+# Clue card horizontal geometry and inner text bounds
+CARD_X1 = 60
+CARD_WIDTH = MAX_SAFE_WIDTH
+CARD_X2 = CARD_X1 + CARD_WIDTH  # 900 <= SAFE_RIGHT (920)
+CARD_ACCENT_BAR_OFFSET = 10
+CARD_ACCENT_BAR_WIDTH = 10
+CARD_ACCENT_BAR_X1 = CARD_X1 + CARD_ACCENT_BAR_OFFSET  # 70
+CARD_ACCENT_BAR_X2 = CARD_ACCENT_BAR_X1 + CARD_ACCENT_BAR_WIDTH  # 80
+CARD_INNER_PADDING_X = 24
+CLUE_SHADOW_OFFSET = 6
+CARD_TEXT_LEFT = CARD_ACCENT_BAR_X2 + CARD_INNER_PADDING_X  # 104
+CARD_TEXT_RIGHT = CARD_X2 - CARD_INNER_PADDING_X  # 876
+CARD_TEXT_CENTER_X = (CARD_TEXT_LEFT + CARD_TEXT_RIGHT) // 2  # 490
+CARD_TEXT_MAX_WIDTH = (CARD_TEXT_RIGHT - CARD_TEXT_LEFT) - CLUE_SHADOW_OFFSET  # 766
+
 CSV_PATH = os.path.join(BASE_DIR, "daily_played_with_games.csv")
 
 # 5-Tier Difficulty Color Palette:
@@ -186,26 +201,28 @@ extract_puzzle_data = load_played_with_puzzle
 
 def calculate_adaptive_font_size(
     clues: list,
-    max_width: int = MAX_SAFE_WIDTH,
+    max_width: int = CARD_TEXT_MAX_WIDTH,
     base_size: int = 44,
-    min_size: int = 32,
+    min_size: int = 24,
     stroke_width: int = 5,
     lang: str = "en",
+    shadow_offset: int = CLUE_SHADOW_OFFSET,
 ) -> int:
     """
     Finds the optimal uniform font size across all clues so all text lines
-    fit comfortably within max_width (default 840px) without clipping,
-    accounting for stroke outline width padding (stroke_width * 2 = 10px).
+    fit comfortably within max_width (default CARD_TEXT_MAX_WIDTH = 766px)
+    without clipping or overlapping the left accent bar, accounting for
+    stroke outline width and drop shadow clearance.
     Steps down from base_size to min_size.
     """
     if not clues:
         return base_size
 
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    effective_min = 28 if (norm_lang == "es" and min_size == 32) else min_size
-    stroke_padding = stroke_width * 2
+    effective_min = min_size
+    shadow_clearance = max(0, int(shadow_offset))
     for size in range(base_size, effective_min - 1, -1):
-        font = get_font(size, bold=True)
+        font = get_font(size, bold=True, role="ui")
         fits_all = True
         for clue in clues:
             if isinstance(clue, dict):
@@ -219,9 +236,13 @@ def calculate_adaptive_font_size(
                 text = clue
             else:
                 text = str(clue)
-            bbox = font.getbbox(text)
-            w = bbox[2] - bbox[0]
-            if (w + stroke_padding) > max_width:
+            try:
+                bbox = font.getbbox(text, stroke_width=stroke_width)
+                w = bbox[2] - bbox[0]
+            except TypeError:
+                bbox = font.getbbox(text)
+                w = (bbox[2] - bbox[0]) + stroke_width * 2
+            if (w + shadow_clearance) > max_width:
                 fits_all = False
                 break
         if fits_all:
@@ -419,11 +440,11 @@ def _build_played_with_ui_overlay(
 
     # Clue ladder vertical centers (strictly inside SAFE_TOP..SAFE_BOTTOM & left of right rail)
     centers = [465, 585, 705, 825, 945]
-    card_w = 840
     card_h = 96
-    x1 = 60
-    x2 = x1 + card_w  # 900 <= SAFE_RIGHT (920)
+    x1 = CARD_X1
+    x2 = CARD_X2  # 900 <= SAFE_RIGHT (920)
     content_cx = (x1 + x2) // 2  # 480
+    clue_text_cx = CARD_TEXT_CENTER_X  # 490 (centered strictly right of bar_x2)
 
     for i in range(5):
         step_num = i + 1
@@ -457,8 +478,8 @@ def _build_played_with_ui_overlay(
         )
 
         # Left difficulty-coded accent bar
-        bar_x1 = x1 + 10
-        bar_x2 = x1 + 20
+        bar_x1 = CARD_ACCENT_BAR_X1
+        bar_x2 = CARD_ACCENT_BAR_X2
         bar_y1 = y1 + 14
         bar_y2 = y2 - 14
         draw_ol.rounded_rectangle((bar_x1, bar_y1, bar_x2, bar_y2), radius=4, fill=accent_fill)
@@ -526,33 +547,38 @@ def _build_played_with_ui_overlay(
     for i in range(5):
         if i < len(steps):
             s = steps[i]
-            if norm_lang == "es":
-                clue_text = f"Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
-            else:
-                clue_text = f"I played {s['appearances_together']} games with {s['teammate_name']}"
             cy = centers[i]
             step_num = i + 1
 
-            if step_num == active_step:
+            if step_num == active_step or step_num in revealed_steps:
+                if norm_lang == "es":
+                    clue_text = (
+                        f"Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
+                    )
+                else:
+                    clue_text = (
+                        f"I played {s['appearances_together']} games with {s['teammate_name']}"
+                    )
                 text_col = TEXT_CRISP_RGB
-                stroke_w = 5
-            elif step_num in revealed_steps:
-                text_col = TEXT_CRISP_RGB
-                stroke_w = 4
+                stroke_w = 5 if step_num == active_step else 4
             else:
+                if norm_lang == "es":
+                    clue_text = f"PISTA #{step_num} • BLOQUEADA"
+                else:
+                    clue_text = f"CLUE #{step_num} • LOCKED"
                 text_col = MUTED_SLATE_RGB
                 stroke_w = 4
 
             draw_text_with_outline_and_shadow(
                 draw_ol,
-                (content_cx, cy),
+                (clue_text_cx, cy),
                 clue_text,
                 font=font_clue,
                 fill_color=text_col,
                 stroke_color=(0, 0, 0, 240),
                 stroke_width=stroke_w,
                 anchor="mm",
-                shadow_offset=6,
+                shadow_offset=CLUE_SHADOW_OFFSET,
             )
 
     # Hook Card Text ("WHO AM I?" / "¿QUIÉN SOY?")
@@ -675,7 +701,9 @@ def render_played_with_frame(
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     steps = puzzle_data.get("steps", [])
     if font_size is None:
-        font_size = calculate_adaptive_font_size(steps, max_width=MAX_SAFE_WIDTH, lang=norm_lang)
+        font_size = calculate_adaptive_font_size(
+            steps, max_width=CARD_TEXT_MAX_WIDTH, lang=norm_lang
+        )
 
     # 3. Reuse cached UI overlay for the 5 discrete pre-hook states
     if not is_hook_active and state_cache is not None:
@@ -747,7 +775,7 @@ def render_played_with_video(
 
     bed_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
     adaptive_size = calculate_adaptive_font_size(
-        puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH, lang=norm_lang
+        puzzle_data.get("steps", []), max_width=CARD_TEXT_MAX_WIDTH, lang=norm_lang
     )
 
     state_cache: dict[Any, Image.Image] = {}
