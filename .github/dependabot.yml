@@ -19,7 +19,6 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "npm"
     groups:
       npm-minor-and-patch:
         patterns:
@@ -37,7 +36,6 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "npm"
     groups:
       video-engine-npm-minor-and-patch:
         patterns:
@@ -55,7 +53,6 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "pip"
     groups:
       pip-minor-and-patch:
         patterns:
@@ -73,7 +70,6 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "pre-commit"
     groups:
       pre-commit-minor-and-patch:
         patterns:

@@ -17,6 +17,7 @@ import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
 import { fetchGasJson } from './gas-client.js';
 import { loadScorecardImageModule } from './daily-scorecard-share.js';
+import { appendSocialUtm, copyTextWithFallback, executeWebShareOrCopy } from './share-transport.js';
 import {
   DAILY_LEADERBOARD_NICKNAME_KEY,
   sanitizeLeaderboardNickname,
@@ -194,33 +195,6 @@ function _fmtNum(n, lang) {
   } catch (_) {
     return String(num);
   }
-}
-
-async function _copyTextFallback(text, navObj) {
-  const nav = navObj || (typeof navigator !== 'undefined' ? navigator : null);
-  try {
-    if (nav?.clipboard?.writeText) {
-      await nav.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) {}
-  try {
-    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute?.('readonly', '');
-      if (ta.style) {
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-      }
-      document.body?.appendChild?.(ta);
-      ta.select?.();
-      const ok = Boolean(document.execCommand?.('copy'));
-      ta.remove?.();
-      return ok;
-    }
-  } catch (_) {}
-  return false;
 }
 
 export function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
@@ -439,46 +413,74 @@ export async function shareGlobalLeaderboardRankText(opts = {}) {
   const ctx = _resolveShareContext(opts);
   const { period, isPrivate, snapshot, league } = ctx;
   const shareSurface = opts.shareSurface || 'lb_card';
-  const url =
+  const webShareUrl =
+    opts.url ||
+    (isPrivate
+      ? buildPrivateLeagueInviteUrl(league.code, lang, 'web_share', period)
+      : buildGlobalLeaderboardUrl(lang, 'web_share', period));
+  const clipboardUrl =
     opts.url ||
     (isPrivate
       ? buildPrivateLeagueInviteUrl(league.code, lang, 'copy', period)
       : buildGlobalLeaderboardUrl(lang, 'copy', period));
-  const text = isPrivate
-    ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'copy' })
-    : buildGlobalLeaderboardShareText(snapshot, { lang, period, url, utmSource: 'copy' });
+  const webShareText = isPrivate
+    ? buildPrivateLeagueShareText(snapshot, league, {
+        lang,
+        period,
+        url: webShareUrl,
+        utmSource: 'web_share',
+      })
+    : buildGlobalLeaderboardShareText(snapshot, {
+        lang,
+        period,
+        url: webShareUrl,
+        utmSource: 'web_share',
+      });
+  const clipboardText = isPrivate
+    ? buildPrivateLeagueShareText(snapshot, league, {
+        lang,
+        period,
+        url: clipboardUrl,
+        utmSource: 'copy',
+      })
+    : buildGlobalLeaderboardShareText(snapshot, {
+        lang,
+        period,
+        url: clipboardUrl,
+        utmSource: 'copy',
+      });
   const title = isPrivate
     ? `Playmaker · ${league.name}`
     : isEs
       ? 'Playmaker · Clasificación Global'
       : 'Playmaker · Global Leaderboard';
-  const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
   const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'text', shareSurface);
 
-  let method;
-  if (typeof nav?.share === 'function') {
-    try {
-      await nav.share({ title, text, url });
-      method = 'web_share';
-    } catch (err) {
-      if (err?.name === 'AbortError') {
-        trackEvent('daily_leaderboard_shared', {
-          locale: lang,
-          value: period,
-          share_channel: 'text',
-          share_surface: shareSurface,
-          method: 'native_share_cancelled',
-          ...analyticsMeta,
-        });
-        return { method: 'cancelled', text, url };
-      }
-      const copied = await _copyTextFallback(text, nav);
-      method = copied ? 'clipboard' : 'failed';
-    }
-  } else {
-    const copied = await _copyTextFallback(text, nav);
-    method = copied ? 'clipboard' : 'failed';
+  const res = await executeWebShareOrCopy({
+    title,
+    shareText: webShareText,
+    shareUrl: webShareUrl,
+    clipboardText,
+    clipboardUrl,
+    forceClipboard: Boolean(opts.forceClipboard),
+    navigatorObj: opts.navigatorObj,
+    windowObj: opts.windowObj,
+  });
+
+  if (res.method === 'cancelled') {
+    trackEvent('daily_leaderboard_shared', {
+      locale: lang,
+      value: period,
+      share_channel: 'text',
+      share_surface: shareSurface,
+      method: 'native_share_cancelled',
+      shareUrl: res.url,
+      ...analyticsMeta,
+    });
+    return { method: 'cancelled', text: res.text, url: res.url };
   }
+
+  const { method, text, url } = res;
 
   if (method === 'clipboard') {
     toast(
@@ -683,46 +685,57 @@ export async function inviteFriendsToLeaderboard(opts = {}) {
   const ctx = _resolveShareContext(opts);
   const { period, isPrivate, league } = ctx;
   const shareSurface = opts.shareSurface || 'lb_card';
-  const url =
+  const clipboardUrl =
     opts.url ||
     (isPrivate
       ? buildPrivateLeagueInviteUrl(league.code, lang, 'invite', 'invite')
       : buildGlobalLeaderboardUrl(lang, 'invite', period));
-  const text = isPrivate
-    ? buildPrivateLeagueInviteText(league, { lang, url, utmSource: 'invite' })
-    : buildGlobalLeaderboardInviteText({ lang, period, url });
+  const webShareUrl =
+    opts.url ||
+    (isPrivate
+      ? buildPrivateLeagueInviteUrl(league.code, lang, 'web_share', 'invite')
+      : appendSocialUtm(buildGlobalLeaderboardUrl(lang, 'invite', period), {
+          utmSource: 'web_share',
+          utmCampaign: 'global_leaderboard_invite',
+        }));
+  const webShareText = isPrivate
+    ? buildPrivateLeagueInviteText(league, { lang, url: webShareUrl, utmSource: 'web_share' })
+    : buildGlobalLeaderboardInviteText({ lang, period, url: webShareUrl });
+  const clipboardText = isPrivate
+    ? buildPrivateLeagueInviteText(league, { lang, url: clipboardUrl, utmSource: 'invite' })
+    : buildGlobalLeaderboardInviteText({ lang, period, url: clipboardUrl });
   const title = isPrivate
     ? `Playmaker · ${league.name}`
     : isEs
       ? 'Playmaker · Juegos Diarios de Fútbol'
       : 'Playmaker · Daily Football Games';
-  const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
   const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'invite', shareSurface);
 
-  let method;
-  if (typeof nav?.share === 'function') {
-    try {
-      await nav.share({ title, text, url });
-      method = 'web_share';
-    } catch (err) {
-      if (err?.name === 'AbortError') {
-        trackEvent('daily_leaderboard_invite_clicked', {
-          locale: lang,
-          value: period,
-          share_channel: 'invite',
-          share_surface: shareSurface,
-          method: 'native_share_cancelled',
-          ...analyticsMeta,
-        });
-        return { method: 'cancelled', text, url };
-      }
-      const copied = await _copyTextFallback(text, nav);
-      method = copied ? 'clipboard' : 'failed';
-    }
-  } else {
-    const copied = await _copyTextFallback(text, nav);
-    method = copied ? 'clipboard' : 'failed';
+  const res = await executeWebShareOrCopy({
+    title,
+    shareText: webShareText,
+    shareUrl: webShareUrl,
+    clipboardText,
+    clipboardUrl,
+    forceClipboard: Boolean(opts.forceClipboard),
+    navigatorObj: opts.navigatorObj,
+    windowObj: opts.windowObj,
+  });
+
+  if (res.method === 'cancelled') {
+    trackEvent('daily_leaderboard_invite_clicked', {
+      locale: lang,
+      value: period,
+      share_channel: 'invite',
+      share_surface: shareSurface,
+      method: 'native_share_cancelled',
+      shareUrl: res.url,
+      ...analyticsMeta,
+    });
+    return { method: 'cancelled', text: res.text, url: res.url };
   }
+
+  const { method, text, url } = res;
 
   if (method === 'clipboard') {
     toast(
@@ -1011,31 +1024,6 @@ export function buildPrivateLeagueInviteUrl(code, lang, utmSource = 'invite', pe
       ? `private_league_${period}`
       : 'private_league_invite';
   return `${origin}${basePath}?league=${encodeURIComponent(norm)}&utm_source=${encodeURIComponent(safeSource)}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}`;
-}
-
-async function _copyTextToClipboard(text) {
-  if (!text) return false;
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) {}
-  try {
-    if (typeof document !== 'undefined' && document.createElement) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body?.appendChild?.(ta);
-      ta.select?.();
-      const ok = document.execCommand?.('copy');
-      ta.remove?.();
-      return Boolean(ok);
-    }
-  } catch (_) {}
-  return false;
 }
 
 export function normalizeDailyGameScore(gameId, rawScore, maxScoreOrOpts, explicitWon) {
@@ -2152,7 +2140,7 @@ function _ensureFullModalEl(lang) {
     }
     if (action === 'copy-code') {
       const code = target.getAttribute?.('data-lb-code') || _state.scope;
-      const copied = await _copyTextToClipboard(code);
+      const copied = await copyTextWithFallback(code);
       trackEvent('private_league_invite_shared', {
         method: 'copy_code',
         surface: 'full_modal',
@@ -2174,7 +2162,7 @@ function _ensureFullModalEl(lang) {
     if (action === 'copy-invite-link') {
       const code = target.getAttribute?.('data-lb-code') || _state.scope;
       const url = buildPrivateLeagueInviteUrl(code, curLang, 'copy_link', 'invite');
-      const copied = await _copyTextToClipboard(url);
+      const copied = await copyTextWithFallback(url);
       trackEvent('private_league_invite_shared', {
         method: 'copy_invite_link',
         surface: 'full_modal',

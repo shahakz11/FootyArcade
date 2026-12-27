@@ -893,6 +893,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       trackedCalls.push({ name, params });
       return origTrack(name, params);
     };
+    env.sandbox.navigator.maxTouchPoints = 5;
     env.sandbox.navigator.share = async (payload) => {
       sharedPayloads.push(payload);
     };
@@ -964,6 +965,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     env.FootyUI.toast = () => {
       toastCalled = true;
     };
+    env.sandbox.navigator.maxTouchPoints = 5;
     env.sandbox.navigator.share = async () => {
       const err = new Error('User cancelled');
       err.name = 'AbortError';
@@ -1009,6 +1011,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     env.FootyUI.toast = (msg, type) => {
       toasts.push({ msg, type });
     };
+    env.sandbox.navigator.maxTouchPoints = 5;
     env.sandbox.navigator.share = async () => {
       throw new Error('Share sheet failed');
     };
@@ -1443,6 +1446,112 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
   console.log(
     '✓ 11. Shared daily-scorecard-share module & 12/12 modal inline share CTAs (EN/ES, analytics, BIT guard) verified'
+  );
+
+  // 12. copyScorecardText & shareDailyScorecard clipboard rejection fallback, desktop gating, and EN/ES failure toast
+  {
+    for (const cfg of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/',
+        expectedErrSubstr: 'Could not copy right now',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/',
+        expectedErrSubstr: 'No se pudo copiar ahora mismo',
+      },
+    ]) {
+      const env = createEnv({ url: cfg.url, includeLobby: true });
+      new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
+      const toasts = [];
+      const tracked = [];
+      env.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+      env.FootyUI.trackEvent = (name, params) => tracked.push({ name, params });
+
+      // Desktop browser with navigator.share present must NOT call navigator.share; must fall back to clipboard
+      let shareCalledOnDesktop = false;
+      env.sandbox.navigator.maxTouchPoints = 0;
+      env.sandbox.navigator.share = async () => {
+        shareCalledOnDesktop = true;
+      };
+
+      // Simulate Safari / in-app webview where navigator.clipboard.writeText rejects,
+      // and verify execCommand('copy') fallback succeeds with zero unhandled rejections.
+      let execCopyCount = 0;
+      let lastCopiedTextareaValue = '';
+      env.sandbox.navigator.clipboard = {
+        writeText: () => Promise.reject(new Error('NotAllowedError')),
+      };
+      const origCreateEl = env.doc.createElement.bind(env.doc);
+      env.doc.createElement = (tag) => {
+        const el = origCreateEl(tag);
+        if (String(tag).toLowerCase() === 'textarea') {
+          el.select = () => {
+            lastCopiedTextareaValue = el.value;
+          };
+        }
+        return el;
+      };
+      env.doc.execCommand = (cmd) => {
+        if (cmd === 'copy') {
+          execCopyCount += 1;
+          return true;
+        }
+        return false;
+      };
+
+      const directCopied = await env.FootyUI.copyScorecardText('Scorecard fallback payload');
+      assert.strictEqual(
+        directCopied,
+        true,
+        `${cfg.lang}: copyScorecardText must resolve true via execCommand fallback when clipboard rejects`
+      );
+      assert.strictEqual(execCopyCount, 1);
+      assert.strictEqual(lastCopiedTextareaValue, 'Scorecard fallback payload');
+
+      const shareRes = await env.FootyUI.shareDailyScorecard({
+        lang: cfg.lang,
+        arcadeStreak: 4,
+        dateStr: '2026-12-26',
+      });
+      assert.strictEqual(
+        shareCalledOnDesktop,
+        false,
+        `${cfg.lang}: desktop shareDailyScorecard must gate navigator.share behind isMobileOrTouchDevice`
+      );
+      assert.strictEqual(shareRes.method, 'clipboard');
+      assert.strictEqual(shareRes.copied, true);
+      assert.strictEqual(execCopyCount, 2);
+      assert.ok(
+        toasts.some((t) => t.type === 'success'),
+        `${cfg.lang}: shareDailyScorecard fallback must show localized success toast`
+      );
+      assert.ok(
+        tracked.some((e) => e.name === 'daily_scorecard_share' && e.params.method === 'clipboard'),
+        `${cfg.lang}: shareDailyScorecard fallback must emit daily_scorecard_share analytics`
+      );
+
+      // Both clipboard API and execCommand fail -> localized EN/ES error toast, no unhandled rejection
+      toasts.length = 0;
+      env.doc.execCommand = () => false;
+      const failRes = await env.FootyUI.shareDailyScorecard({
+        lang: cfg.lang,
+        arcadeStreak: 4,
+        dateStr: '2026-12-26',
+      });
+      assert.strictEqual(failRes.copied, false);
+      const errToast = toasts.find((t) => t.type === 'error');
+      assert.ok(errToast, `${cfg.lang}: must show error toast when both copy paths fail`);
+      assert.ok(
+        errToast.msg.includes(cfg.expectedErrSubstr),
+        `${cfg.lang}: expected localized error toast containing "${cfg.expectedErrSubstr}", got "${errToast.msg}"`
+      );
+    }
+  }
+
+  console.log(
+    '✓ 12. copyScorecardText & shareDailyScorecard fallback, desktop gating, and EN/ES failure toast verified'
   );
   console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
 })().catch((err) => {
