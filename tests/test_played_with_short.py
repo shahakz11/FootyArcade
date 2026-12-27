@@ -750,5 +750,187 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         self.assertNotIn("-stream_loop", captured_cmds[0])
 
 
+class TestPlayedWithCardBoundsAndMasking(unittest.TestCase):
+    """Verifies inner card text bounds across all 1,825 rows and progressive clue masking."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = []
+        if os.path.exists(CSV_PATH):
+            with open(CSV_PATH, encoding="utf-8") as f:
+                cls.rows = list(csv.DictReader(f))
+
+    def test_all_1825_clues_fit_inside_card_inner_bounds_en_and_es(self):
+        """
+        Every clue across all 365 days (1,825 rows) in both EN and ES must render
+        strictly right of bar_x2 and strictly left of x2 with inner padding,
+        accounting for stroke_width=5 and shadow_offset=6.
+        """
+        if rps is None or not hasattr(rps, "calculate_adaptive_font_size"):
+            self.skipTest("render_played_with_short not available")
+
+        self.assertEqual(len(self.rows), 1825)
+        by_day: dict[int, list[dict[str, str]]] = {}
+        for r in self.rows:
+            by_day.setdefault(int(r["game_day"]), []).append(r)
+
+        d = ImageDraw.Draw(Image.new("RGBA", (1080, 1920)))
+        violations = []
+
+        for lang in ("en", "es"):
+            for day, clues in by_day.items():
+                font_size = rps.calculate_adaptive_font_size(clues, lang=lang)
+                font = rps.get_font(font_size, bold=True, role="ui")
+                for c in clues:
+                    if lang == "es":
+                        clue_text = (
+                            f"Jugué {c['appearances_together']} partidos con {c['teammate_name']}"
+                        )
+                    else:
+                        clue_text = (
+                            f"I played {c['appearances_together']} games with {c['teammate_name']}"
+                        )
+                    stroke_bbox = d.textbbox(
+                        (rps.CARD_TEXT_CENTER_X, 500),
+                        clue_text,
+                        font=font,
+                        stroke_width=5,
+                        anchor="mm",
+                    )
+                    shadow_bbox = d.textbbox(
+                        (
+                            rps.CARD_TEXT_CENTER_X + rps.CLUE_SHADOW_OFFSET,
+                            500 + rps.CLUE_SHADOW_OFFSET,
+                        ),
+                        clue_text,
+                        font=font,
+                        anchor="mm",
+                    )
+                    left_edge = min(stroke_bbox[0], shadow_bbox[0])
+                    right_edge = max(stroke_bbox[2], shadow_bbox[2])
+                    if left_edge < rps.CARD_TEXT_LEFT or right_edge > rps.CARD_TEXT_RIGHT:
+                        violations.append((lang, day, font_size, clue_text, left_edge, right_edge))
+
+        self.assertEqual(
+            len(violations),
+            0,
+            f"Found {len(violations)} clues outside inner card bounds "
+            f"[{rps.CARD_TEXT_LEFT}, {rps.CARD_TEXT_RIGHT}] "
+            f"(bar_x2={rps.CARD_ACCENT_BAR_X2}, x2={rps.CARD_X2}): {violations[:3]}",
+        )
+
+    def _capture_drawn_texts(
+        self, puzzle: dict, frame_idx: int, total_frames: int = 225, lang: str = "en"
+    ) -> list[tuple[tuple[float, float], str, tuple[int, ...]]]:
+        captured: list[tuple[tuple[float, float], str, tuple[int, ...]]] = []
+        orig = rps.draw_text_with_outline_and_shadow
+
+        def _spy(draw, position, text, *args, **kwargs):
+            captured.append((position, text, kwargs.get("fill_color")))
+            return orig(draw, position, text, *args, **kwargs)
+
+        with patch.object(rps, "draw_text_with_outline_and_shadow", side_effect=_spy):
+            frame = rps.render_played_with_frame(
+                None, puzzle, frame_idx=frame_idx, total_frames=total_frames, lang=lang
+            )
+            self.assertEqual(frame.size, (1080, 1920))
+        return captured
+
+    def test_frame_0_reveals_only_step_1_and_masks_steps_2_to_5(self):
+        """Frame 0 must reveal only step 1 and mask steps 2-5 with localized placeholders."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+
+        puzzle = rps.load_played_with_puzzle(day=86)
+        steps = puzzle["steps"]
+
+        for lang, expected_fmt in (
+            ("en", "CLUE #{n} • LOCKED"),
+            ("es", "PISTA #{n} • BLOQUEADA"),
+        ):
+            with self.subTest(lang=lang):
+                drawn = self._capture_drawn_texts(puzzle, frame_idx=0, total_frames=225, lang=lang)
+                clue_rows = [item for item in drawn if item[0][0] == rps.CARD_TEXT_CENTER_X]
+                self.assertEqual(len(clue_rows), 5)
+
+                # Step 1 is revealed
+                self.assertIn(steps[0]["teammate_name"], clue_rows[0][1])
+                self.assertEqual(clue_rows[0][2], rps.TEXT_CRISP_RGB)
+
+                # Steps 2-5 are masked and do not leak teammate names
+                all_texts = "\n".join(text for _, text, _ in drawn)
+                for idx in range(1, 5):
+                    step_num = idx + 1
+                    self.assertNotIn(steps[idx]["teammate_name"], all_texts)
+                    self.assertEqual(clue_rows[idx][1], expected_fmt.format(n=step_num))
+                    self.assertEqual(clue_rows[idx][2], rps.MUTED_SLATE_RGB)
+
+    def test_intermediate_frames_progressively_unlock_and_hook_reveals_all(self):
+        """Intermediate frames unlock steps 2..5 progressively; hook frame reveals all 5 clues."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+
+        puzzle = rps.load_played_with_puzzle(day=86)
+        steps = puzzle["steps"]
+        total_frames = 225
+
+        # Sample frames across active steps 1..5 (hook_start_frame=173, step_duration=34.6)
+        step_frames = [(1, 0), (2, 40), (3, 80), (4, 115), (5, 150)]
+        for expected_step, f_idx in step_frames:
+            with self.subTest(active_step=expected_step, frame_idx=f_idx):
+                drawn = self._capture_drawn_texts(
+                    puzzle, frame_idx=f_idx, total_frames=total_frames, lang="en"
+                )
+                clue_rows = [item for item in drawn if item[0][0] == rps.CARD_TEXT_CENTER_X]
+                self.assertEqual(len(clue_rows), 5)
+                for idx in range(5):
+                    step_num = idx + 1
+                    if step_num <= expected_step:
+                        self.assertIn(steps[idx]["teammate_name"], clue_rows[idx][1])
+                        self.assertEqual(clue_rows[idx][2], rps.TEXT_CRISP_RGB)
+                    else:
+                        self.assertEqual(clue_rows[idx][1], f"CLUE #{step_num} • LOCKED")
+                        self.assertEqual(clue_rows[idx][2], rps.MUTED_SLATE_RGB)
+
+        # Terminal hook frame reveals all 5 clues with no locked placeholders
+        for lang in ("en", "es"):
+            with self.subTest(hook_lang=lang):
+                drawn = self._capture_drawn_texts(
+                    puzzle, frame_idx=190, total_frames=total_frames, lang=lang
+                )
+                clue_rows = [item for item in drawn if item[0][0] == rps.CARD_TEXT_CENTER_X]
+                self.assertEqual(len(clue_rows), 5)
+                for idx in range(5):
+                    self.assertIn(steps[idx]["teammate_name"], clue_rows[idx][1])
+                    self.assertNotIn("LOCKED", clue_rows[idx][1])
+                    self.assertNotIn("BLOQUEADA", clue_rows[idx][1])
+
+    def test_fewer_than_5_steps_renders_and_masks_cleanly(self):
+        """Puzzles with fewer than 5 steps render without error and mask unrevealed rows."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+
+        short_puzzle = {
+            "game_day": 999,
+            "mystery_player": "Test Player",
+            "steps": [
+                {"step_number": 1, "teammate_name": "İlkay Gündoğan", "appearances_together": 50},
+                {"step_number": 2, "teammate_name": "N'Golo Kanté", "appearances_together": 80},
+                {"step_number": 3, "teammate_name": "João Félix", "appearances_together": 110},
+            ],
+        }
+        drawn_start = self._capture_drawn_texts(short_puzzle, frame_idx=0, total_frames=225)
+        clue_rows = [item for item in drawn_start if item[0][0] == rps.CARD_TEXT_CENTER_X]
+        self.assertEqual(len(clue_rows), 3)
+        self.assertIn("İlkay Gündoğan", clue_rows[0][1])
+        self.assertEqual(clue_rows[1][1], "CLUE #2 • LOCKED")
+        self.assertEqual(clue_rows[2][1], "CLUE #3 • LOCKED")
+
+        drawn_hook = self._capture_drawn_texts(short_puzzle, frame_idx=190, total_frames=225)
+        hook_rows = [item for item in drawn_hook if item[0][0] == rps.CARD_TEXT_CENTER_X]
+        self.assertEqual(len(hook_rows), 3)
+        self.assertIn("João Félix", hook_rows[2][1])
+
+
 if __name__ == "__main__":
     unittest.main()
