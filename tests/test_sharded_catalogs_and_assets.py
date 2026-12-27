@@ -848,21 +848,20 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         # Deferred CSS budget & gameplay-split regression guardrail
         # (dropdown.css, gameplay.css, leaderboard reflow, and mobile hint/skip touch targets
-        # live in games/footy-gameplay-deferred.min.css; streak-risk banner base rules live in
-        # games/footy-lobby-deferred.min.css + lazy stats modal chunk; global deferred tightened
-        # from 12,500 B / 3,100 B gz9 to 11,000 B / 2,800 B gz9 so total game-page deferred cap
-        # is strictly net-negative)
+        # live in games/footy-gameplay-deferred.min.css; shared .fa-streak-risk-* rules are
+        # consolidated in src/footy-ui/css/streak-risk-banner.css inside
+        # games/footy-ui-deferred.min.css with a 12,500 B raw / 3,100 B gz9 cap)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
             deferred_raw_bytes,
-            11000,
-            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 11,000 B budget: {deferred_raw_bytes} B",
+            12500,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 12,500 B budget: {deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             deferred_gz_bytes,
-            2800,
-            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 2,800 B budget: {deferred_gz_bytes} B",
+            3100,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 3,100 B budget: {deferred_gz_bytes} B",
         )
         gameplay_deferred_raw_bytes = len(gameplay_deferred_min_css.encode("utf-8"))
         gameplay_deferred_gz_bytes = len(
@@ -897,6 +896,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for deferred_selector in (
             ".fa-suggestions-wrapper{",
             "#fa-toast-container{",
+            ".fa-streak-risk-banner{",
+            ".fa-streak-risk-cta{",
             ".fa-consent-banner{",
             ".fa-footer-links{",
             ".fa-faq-item[open]{",
@@ -962,7 +963,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Game-only selector {game_only_deferred_token} must not appear in games/footy-ui-deferred.min.css",
             )
         # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
-        for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
+        for shell_i18n_name in (
+            "footy-i18n-shell.en.min.js",
+            "footy-i18n-shell.es.min.js",
+            "footy-i18n-shell.pt.min.js",
+        ):
             shell_i18n_path = os.path.join(ROOT_DIR, "games", shell_i18n_name)
             self.assertTrue(os.path.isfile(shell_i18n_path), f"Missing games/{shell_i18n_name}")
             with open(shell_i18n_path, "rb") as sf:
@@ -1009,8 +1014,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for lobby_selector in (
             ".fa-filter-chip-oc{",
             ".fa-oc-ico{",
-            ".fa-streak-risk-banner{",
-            ".fa-streak-risk-cta{",
         ):
             self.assertNotIn(
                 lobby_selector,
@@ -1075,11 +1078,16 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 all_chunks_text,
                 f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
             )
-        # Stats modal lazy chunk must also retain its own .fa-streak-risk-banner styling
+        # Stats modal lazy chunk must retain only its --stats layout modifiers, not duplicate base rules
         self.assertIn(
+            ".fa-streak-risk-banner--stats{",
+            all_chunks_text,
+            "Stats modal lazy chunk under games/chunks/ missing .fa-streak-risk-banner--stats{",
+        )
+        self.assertNotIn(
             ".fa-streak-risk-banner{",
             all_chunks_text,
-            "Stats modal lazy chunk under games/chunks/ missing .fa-streak-risk-banner{",
+            "Stats modal lazy chunk under games/chunks/ must not duplicate base .fa-streak-risk-banner{",
         )
 
         # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk

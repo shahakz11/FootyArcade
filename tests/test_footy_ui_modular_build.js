@@ -78,6 +78,7 @@ const EXPECTED_CRITICAL_CSS_PARTIALS = [
 const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'deferred-tokens.css',
   'notifications.css',
+  'streak-risk-banner.css',
   'consent.css',
   'below-the-fold-reflow.css',
   'suggestions.css',
