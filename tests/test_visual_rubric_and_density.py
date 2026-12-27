@@ -1412,19 +1412,19 @@ def _capture_route_screenshots(
     }
 
 
-def _get_embedded_puzzle_utc_date(game_id: str, html_rel_path: str) -> str:
-    """Resolve the UTC YYYY-MM-DD date corresponding to the embedded PUZZLE_NUMBER in a game page."""
-    html_text = (REPO_ROOT / html_rel_path).read_text(encoding="utf-8")
-    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+def _get_embedded_puzzle_utc_date(game_id: str, game_rel_path: str) -> str:
+    """Resolve the UTC date (YYYY-MM-DD) for the embedded PUZZLE_NUMBER in ``game_rel_path``."""
+    html = (REPO_ROOT / game_rel_path).read_text(encoding="utf-8")
+    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
     if not match:
-        return datetime.now(UTC).strftime("%Y-%m-%d")
+        raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
     puzzle_num = int(match.group(1))
-    games_data = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
-    games_list = games_data.get("games", games_data) if isinstance(games_data, dict) else games_data
-    entry = next((g for g in games_list if g.get("id") == game_id), None)
-    if not entry or not entry.get("launchDate"):
-        return datetime.now(UTC).strftime("%Y-%m-%d")
-    return (date.fromisoformat(entry["launchDate"]) + timedelta(days=puzzle_num - 1)).isoformat()
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    for entry in games:
+        if entry.get("id") == game_id and entry.get("launchDate"):
+            launch = date.fromisoformat(entry["launchDate"])
+            return (launch + timedelta(days=puzzle_num - 1)).isoformat()
+    raise AssertionError(f"Could not resolve launchDate for {game_id!r} in games.json")
 
 
 def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
@@ -1722,22 +1722,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
 
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                    played_with_date = _get_embedded_puzzle_utc_date(
+                    played_with_puzzle_date = _get_embedded_puzzle_utc_date(
                         "played_with", "games/played_with.html"
                     )
-                    result_ctx = browser.new_context(
-                        viewport=MOBILE_VIEWPORT,
-                        reduced_motion="reduce",
-                    )
+                    _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
+                    result_page, result_guard = open_guarded_page(ctx)
                     try:
-                        install_external_route_blocker(result_ctx)
-                        result_page, result_guard = open_guarded_page(result_ctx)
-                        result_page.clock.install(time=f"{played_with_date}T12:00:00Z")
-                        result_page.goto(
-                            f"{server.base_url}/games/played_with.html",
-                            wait_until="domcontentloaded",
-                        )
-                        _seed_all_done_and_milestone_storage(result_page, today=played_with_date)
+                        result_page.set_viewport_size(MOBILE_VIEWPORT)
+                        result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                         result_page.goto(
                             f"{server.base_url}/games/played_with.html",
                             wait_until="domcontentloaded",
@@ -1748,12 +1740,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         result_page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
                         result_page.wait_for_function(
                             """() => {
-                                const el = document.querySelector('#modal-content, #result-modal .fa-modal-card');
-                                if (!el) return true;
-                                const t = getComputedStyle(el).transform;
-                                return t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+                                const modal = document.getElementById('result-modal');
+                                if (!modal) return false;
+                                const card = modal.querySelector('.fa-modal-card, .modal-content, :scope > div');
+                                if (!card) return true;
+                                const tf = getComputedStyle(card).transform;
+                                return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
                             }""",
-                            timeout=5000,
+                            timeout=3000,
                         )
                         for vp_label, vp in (
                             ("390x844", MOBILE_VIEWPORT),
@@ -1779,7 +1773,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
                         result_guard.assert_no_errors("overlay:result_modal")
                     finally:
-                        result_ctx.close()
+                        result_page.close()
 
                     # 6. Pass & Play result modal (#fa-pnp-result-modal)
                     guard.clear()

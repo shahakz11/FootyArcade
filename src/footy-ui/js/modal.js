@@ -409,7 +409,7 @@ const ICON_SPORTS_SOCCER =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
 
 const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
-const CONFETTI_DURATION_MS = 1800;
+export const CONFETTI_DURATION_MS = 1800;
 const COUNTUP_DURATION_MS = 550;
 const _trackedCelebrationKeys = new Set();
 
@@ -521,6 +521,47 @@ import { shareDailyScorecard, shareDailyScorecardImage } from './daily-scorecard
  * @param {Function} [cfg.onSecondaryClose] — optional callback invoked after hide() when #modal-close-btn2 is clicked
  * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
  */
+export function spawnWinConfetti(card, opts = {}) {
+  if (!card || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return null;
+  }
+  if (prefersReducedMotion()) return null;
+  const layerId =
+    typeof opts?.id === 'string' && opts.id.trim() ? opts.id.trim() : 'fa-win-confetti';
+  const durationMs =
+    typeof opts?.durationMs === 'number' && opts.durationMs > 0
+      ? opts.durationMs
+      : CONFETTI_DURATION_MS;
+  const existing = $id(layerId);
+  existing?.remove?.();
+  const layer = $el('div');
+  layer.id = layerId;
+  layer.className = 'fa-win-confetti';
+  layer.setAttribute?.('aria-hidden', 'true');
+  layer.innerHTML = CONFETTI_PIECES.map(
+    (p) =>
+      `<span class="fa-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
+  ).join('');
+  if (card.insertBefore && card.firstChild) {
+    card.insertBefore(layer, card.firstChild);
+  } else {
+    card.appendChild?.(layer);
+  }
+  let timer = null;
+  timer = setTimeout(() => {
+    layer.remove?.();
+    timer = null;
+  }, durationMs);
+  const cleanup = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    layer.remove?.();
+  };
+  return { layer, cleanup };
+}
+
 export function FootyModal(cfg, facade) {
   const modal = $id(cfg.modalId || 'result-modal');
   let hasTrackedGameEnd = false;
@@ -529,13 +570,13 @@ export function FootyModal(cfg, facade) {
   let benchmarkSeq = 0;
   let challengeRenderSeq = 0;
   let currentRefreshCallback = null;
-  let confettiTimer = null;
+  let confettiHandle = null;
   let countUpRaf = null;
 
   function clearCelebrationEffects() {
-    if (confettiTimer !== null) {
-      clearTimeout(confettiTimer);
-      confettiTimer = null;
+    if (confettiHandle) {
+      confettiHandle.cleanup();
+      confettiHandle = null;
     }
     if (countUpRaf !== null && typeof cancelAnimationFrame === 'function') {
       try {
@@ -545,29 +586,6 @@ export function FootyModal(cfg, facade) {
     }
     const existingConfetti = $id('fa-win-confetti');
     existingConfetti?.remove?.();
-  }
-
-  function spawnWinConfetti(card) {
-    if (!card || typeof document.createElement !== 'function') return;
-    const existing = $id('fa-win-confetti');
-    existing?.remove?.();
-    const layer = $el('div');
-    layer.id = 'fa-win-confetti';
-    layer.className = 'fa-win-confetti';
-    layer.setAttribute?.('aria-hidden', 'true');
-    layer.innerHTML = CONFETTI_PIECES.map(
-      (p) =>
-        `<span class="fa-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
-    ).join('');
-    if (card.insertBefore && card.firstChild) {
-      card.insertBefore(layer, card.firstChild);
-    } else {
-      card.appendChild?.(layer);
-    }
-    confettiTimer = setTimeout(() => {
-      layer.remove?.();
-      confettiTimer = null;
-    }, CONFETTI_DURATION_MS);
   }
 
   function runCountUp(targets, durationMs = COUNTUP_DURATION_MS) {
@@ -1198,7 +1216,7 @@ export function FootyModal(cfg, facade) {
       iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
     }
     if (isWin && !suppressMotion && modalCard) {
-      spawnWinConfetti(modalCard);
+      confettiHandle = spawnWinConfetti(modalCard);
     }
     const defaultTitle = isWin
       ? _tKey('outcome_win_title', 'COMPLETED!')

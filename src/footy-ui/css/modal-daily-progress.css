@@ -459,7 +459,10 @@
 
 .fa-modal-all-done-cta--secondary {
   margin-top: 0.35rem;
-  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 0.4rem 0.75rem;
   border-radius: 0.625rem;
   border-color: transparent;
@@ -1132,7 +1135,10 @@ html[data-contrast='high'] .fa-png-preview-btn {
 }
 
 .fa-milestone-banner-share-btn {
-  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 0.35rem 0.75rem;
   border-radius: 9999px;
   border: 1px solid rgba(var(--fa-correct-rgb), 0.6);
