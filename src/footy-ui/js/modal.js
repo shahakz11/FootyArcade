@@ -2413,12 +2413,14 @@ export function FootyModal(cfg, facade) {
                       drawActiveCard(res.challenge || challenge, res);
                       if (res?.status === 'pending_sync') {
                         window.FootyUI?.toast?.(
-                          uiT(
-                            'oc_submit_unsynced',
-                            isEs
-                              ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                              : "Score saved on this device, but couldn't sync to the live leaderboard right now."
-                          ),
+                          res.errorCode === 'rate_limited' && res.message
+                            ? res.message
+                            : uiT(
+                                'oc_submit_unsynced',
+                                isEs
+                                  ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                                  : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                              ),
                           'error'
                         );
                         qId(ocEl, 'fa-open-challenge-retry-btn')?.focus?.();
@@ -2485,14 +2487,15 @@ export function FootyModal(cfg, facade) {
                   } else {
                     drawActiveCard(res?.challenge || challenge, res);
                     window.FootyUI?.toast?.(
-                      res?.terminal
+                      res?.terminal || (res?.errorCode === 'rate_limited' && res?.message)
                         ? res.message
                         : uiT(
                             'oc_sync_still_pending',
                             isEs
                               ? 'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
                               : 'Still couldn’t sync. We’ll keep your score queued.'
-                          )
+                          ),
+                      res?.errorCode === 'rate_limited' ? 'error' : undefined
                     );
                   }
                 })
@@ -2611,6 +2614,7 @@ export function FootyModal(cfg, facade) {
               entryPayload &&
               ocSubmittedForId !== activeOc.id &&
               !alreadySubmitted &&
+              !hasPendingOrTerminal &&
               !refreshOpts?.skipAutoSubmit &&
               resolvedPlayerName
             ) {
@@ -2637,12 +2641,14 @@ export function FootyModal(cfg, facade) {
                     drawActiveCard(res.challenge || activeOc, res);
                     if (res?.status === 'pending_sync') {
                       window.FootyUI?.toast?.(
-                        uiT(
-                          'oc_submit_unsynced',
-                          isEs
-                            ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                            : "Score saved on this device, but couldn't sync to the live leaderboard right now."
-                        ),
+                        res.errorCode === 'rate_limited' && res.message
+                          ? res.message
+                          : uiT(
+                              'oc_submit_unsynced',
+                              isEs
+                                ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                                : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                            ),
                         'error'
                       );
                     }

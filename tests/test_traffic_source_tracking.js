@@ -981,6 +981,10 @@ async function runShareAttributionTests() {
     'Streak Freezes Remaining',
     'Backup Source',
     'Is Live Rarity',
+    'Parent Challenge ID',
+    'Retry After Sec',
+    'Retry Count',
+    'iOS Browser',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
