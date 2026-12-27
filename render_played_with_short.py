@@ -17,8 +17,6 @@ import sys
 import math
 import argparse
 import datetime
-import subprocess
-import tempfile
 from typing import Any
 
 import numpy as np
@@ -42,17 +40,20 @@ from scripts.brand_tokens import (
     TEXT_CRISP_RGB,
     rgba,
 )
-from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.video_copy_i18n import extract_player_surname
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
+    dispatch_short_uploads,
     draw_text_with_outline_and_shadow,
+    get_dim_overlay,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
+    resolve_short_puzzle_ids,
+    run_rawvideo_audio_render_pipeline,
 )
 
 WIDTH = 1080
@@ -100,14 +101,7 @@ def get_puzzle_ids_for_date(date_obj: datetime.date) -> tuple[int, int]:
     using games.json launchDate/cycleDays and data/puzzle_schedule_ledger.json.
     Falls back to `(1, 1)` for dates preceding launchDate.
     """
-    chrono_pnum, content_id = resolve_game_puzzle_ids(
-        "played_with",
-        target_date=date_obj,
-        default_cycle_days=365,
-    )
-    if content_id is None:
-        return 1, 1
-    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
+    return resolve_short_puzzle_ids("played_with", target_date=date_obj, default_cycle_days=365)
 
 
 def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
@@ -412,16 +406,6 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     return SocialCopy({"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags})
 
 
-_DIM_OVERLAY: Image.Image | None = None
-
-
-def _get_dim_overlay() -> Image.Image:
-    global _DIM_OVERLAY
-    if _DIM_OVERLAY is None:
-        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 65))
-    return _DIM_OVERLAY
-
-
 def _build_played_with_ui_overlay(
     puzzle_data: dict,
     active_step: int | None,
@@ -659,27 +643,28 @@ def render_played_with_frame(
     - Secondary CTA (Y=1655, 1720)
     """
     # 1. Prepare base image in RGBA
+    dim_overlay = get_dim_overlay(WIDTH, HEIGHT, (0, 0, 0, 65))
     if bg_image is None:
         if state_cache is not None and "dimmed_default_bg" in state_cache:
             base = state_cache["dimmed_default_bg"]
         else:
             raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 255))
-            base = Image.alpha_composite(raw_bg, _get_dim_overlay())
+            base = Image.alpha_composite(raw_bg, dim_overlay)
             if state_cache is not None:
                 state_cache["dimmed_default_bg"] = base
     elif isinstance(bg_image, np.ndarray):
         if bg_image.shape[:2] != (HEIGHT, WIDTH):
             bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
         rgb_arr = cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)
-        base = Image.alpha_composite(Image.fromarray(rgb_arr).convert("RGBA"), _get_dim_overlay())
+        base = Image.alpha_composite(Image.fromarray(rgb_arr).convert("RGBA"), dim_overlay)
     elif isinstance(bg_image, Image.Image):
         base = bg_image.convert("RGBA")
         if base.size != (WIDTH, HEIGHT):
             base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
-        base = Image.alpha_composite(base, _get_dim_overlay())
+        base = Image.alpha_composite(base, dim_overlay)
     else:
         base = Image.alpha_composite(
-            Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 255)), _get_dim_overlay()
+            Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 255)), dim_overlay
         )
 
     # 2. Compute progressive timeline state
@@ -768,11 +753,6 @@ def render_played_with_video(
     if not cap.isOpened():
         raise OSError(f"Could not open background video: {bg_clip}")
 
-    # Ensure parent output directory exists
-    out_dir = os.path.dirname(os.path.abspath(output_path))
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
-
     bed_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
     adaptive_size = calculate_adaptive_font_size(
         puzzle_data.get("steps", []), max_width=CARD_TEXT_MAX_WIDTH, lang=norm_lang
@@ -797,51 +777,31 @@ def render_played_with_video(
     ]
     sfx_events.append(("sub_drop", hook_start_frame / float(fps)))
 
-    try:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            master_wav = os.path.join(temp_dir, "master_audio.wav")
-            build_audio_track(
-                sfx_events,
-                effective_duration,
-                master_wav,
-                music_bed_path=bed_audio,
-            )
-            cmd = build_rawvideo_pipe_cmd(
-                output_path,
-                width=WIDTH,
-                height=HEIGHT,
-                fps=fps,
-                audio_input=master_wav,
-                loop_audio=False,
-                faststart=True,
-                ffmpeg_exe=FFMPEG_EXE,
-            )
-            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-                for f_idx in range(total_frames):
-                    ret, frame = cap.read()
-                    if not ret:
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        ret, frame = cap.read()
-                    if not ret:
-                        raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
-
-                    pil_frame = render_played_with_frame(
-                        frame,
-                        puzzle_data,
-                        frame_idx=f_idx,
-                        total_frames=total_frames,
-                        font_size=adaptive_size,
-                        lang=norm_lang,
-                        state_cache=state_cache,
-                    )
-
-                    pipe_stdin.write(pil_frame.convert("RGB").tobytes())
-
-                    if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                        pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                        print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
-    finally:
-        cap.release()
+    run_rawvideo_audio_render_pipeline(
+        output_path,
+        fps=fps,
+        total_frames=total_frames,
+        duration=effective_duration,
+        sfx_events=sfx_events,
+        render_frame=lambda frame, f_idx: render_played_with_frame(
+            frame,
+            puzzle_data,
+            frame_idx=f_idx,
+            total_frames=total_frames,
+            font_size=adaptive_size,
+            lang=norm_lang,
+            state_cache=state_cache,
+        ),
+        cap=cap,
+        require_capture=True,
+        capture_error_message=lambda f_idx: f"Failed to read frame {f_idx} from {bg_clip}",
+        music_bed_path=bed_audio,
+        progress_interval=45,
+        ffmpeg_exe=FFMPEG_EXE,
+        audio_builder=build_audio_track,
+        pipe_cmd_builder=build_rawvideo_pipe_cmd,
+        pipe_opener=open_rawvideo_ffmpeg_pipe,
+    )
 
     print(
         f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"
@@ -937,36 +897,13 @@ def main():
     )
 
     if args.upload:
-        print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
-        cmd_yt = [
-            sys.executable,
-            os.path.join(BASE_DIR, "scripts", "youtube_uploader.py"),
-            "--file",
+        dispatch_short_uploads(
             output_path,
-            "--title",
-            social_copy["youtube_title"],
-            "--privacy",
-            "public",
-            "--lang",
-            args.lang,
-        ]
-        try:
-            subprocess.run(cmd_yt, check=True)
-        except Exception as e:
-            print(f"⚠️ YouTube upload error: {e}")
-
-        cmd_ig = [
-            sys.executable,
-            os.path.join(BASE_DIR, "scripts", "instagram_uploader.py"),
-            "--file",
-            output_path,
-            "--caption",
-            social_copy["caption"],
-        ]
-        try:
-            subprocess.run(cmd_ig, check=True)
-        except Exception as e:
-            print(f"⚠️ Instagram upload error: {e}")
+            youtube_title=social_copy["youtube_title"],
+            caption=social_copy["caption"],
+            lang=args.lang,
+            base_dir=BASE_DIR,
+        )
 
 
 if __name__ == "__main__":

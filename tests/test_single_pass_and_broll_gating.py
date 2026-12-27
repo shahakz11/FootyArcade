@@ -1011,11 +1011,59 @@ class TestSinglePassRendererContracts(unittest.TestCase):
                 and isinstance(n.func, ast.Name)
                 and n.func.id == "build_rawvideo_pipe_cmd"
             ]
-            self.assertGreaterEqual(len(pipe_calls), 1, f"{rel} must call build_rawvideo_pipe_cmd")
+            pipeline_calls = [
+                n
+                for n in ast.walk(tree)
+                if isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Name)
+                and n.func.id == "run_rawvideo_audio_render_pipeline"
+            ]
+            self.assertGreaterEqual(
+                len(pipe_calls) + len(pipeline_calls),
+                1,
+                f"{rel} must call build_rawvideo_pipe_cmd or run_rawvideo_audio_render_pipeline",
+            )
             for call in pipe_calls:
                 fs_kw = next((kw for kw in call.keywords if kw.arg == "faststart"), None)
                 self.assertIsNotNone(fs_kw, f"{rel} must pass faststart=True")
                 self.assertIs(fs_kw.value.value, True)
+
+        helpers_path = os.path.join(BASE_DIR, "scripts", "render_helpers.py")
+        with open(helpers_path, encoding="utf-8") as f:
+            helpers_src = f.read()
+        helpers_tree = ast.parse(helpers_src, filename="scripts/render_helpers.py")
+        pipeline_fn = next(
+            (
+                n
+                for n in ast.walk(helpers_tree)
+                if isinstance(n, ast.FunctionDef) and n.name == "run_rawvideo_audio_render_pipeline"
+            ),
+            None,
+        )
+        self.assertIsNotNone(
+            pipeline_fn, "scripts/render_helpers.py must define run_rawvideo_audio_render_pipeline"
+        )
+        helper_pipe_calls = [
+            n
+            for n in ast.walk(pipeline_fn)
+            if isinstance(n, ast.Call) and any(kw.arg == "audio_input" for kw in n.keywords)
+        ]
+        self.assertGreaterEqual(
+            len(helper_pipe_calls),
+            1,
+            "run_rawvideo_audio_render_pipeline must invoke the rawvideo pipe command builder",
+        )
+        for call in helper_pipe_calls:
+            fs_kw = next((kw for kw in call.keywords if kw.arg == "faststart"), None)
+            self.assertIsNotNone(
+                fs_kw, "run_rawvideo_audio_render_pipeline must pass faststart=True"
+            )
+            self.assertIs(fs_kw.value.value, True)
+            loop_kw = next((kw for kw in call.keywords if kw.arg == "loop_audio"), None)
+            self.assertIsNotNone(
+                loop_kw, "run_rawvideo_audio_render_pipeline must pass loop_audio=False"
+            )
+            self.assertIs(loop_kw.value.value, False)
 
     def test_smoke_single_pass_ugc_and_teammates_faststart_moov_before_mdat(self):
         try:

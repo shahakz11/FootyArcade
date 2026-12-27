@@ -17,10 +17,12 @@ import datetime
 from functools import lru_cache
 import os
 import subprocess
+import sys
+import tempfile
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from typing import IO
 
     from PIL import Image, ImageDraw, ImageFont
@@ -614,3 +616,203 @@ def open_rawvideo_ffmpeg_pipe(cmd: list[str]) -> Iterator[IO[bytes] | None]:
     if proc.returncode != 0:
         err_msg = stderr_output.decode("utf-8", errors="ignore")
         raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
+
+
+@lru_cache(maxsize=16)
+def get_dim_overlay(
+    width: int,
+    height: int,
+    rgba_color: tuple[int, int, int, int],
+) -> Image.Image:
+    """Returns a cached solid RGBA dim overlay image for the given dimensions and color."""
+    from PIL import Image
+
+    return Image.new("RGBA", (width, height), rgba_color)
+
+
+def resolve_short_puzzle_ids(
+    game_id: str,
+    target_date: Any = None,
+    *,
+    default_cycle_days: int | None = None,
+) -> tuple[int, int]:
+    """Resolves `(chrono_pnum, content_id)` via `resolve_game_puzzle_ids`, falling back to `(1, 1)`."""
+    from scripts.schedule_resolver import resolve_game_puzzle_ids
+
+    effective_date = target_date if target_date is not None else get_operational_date()
+    kwargs: dict[str, Any] = {"target_date": effective_date}
+    if default_cycle_days is not None:
+        kwargs["default_cycle_days"] = max(1, int(default_cycle_days))
+    chrono_pnum, content_id = resolve_game_puzzle_ids(game_id, **kwargs)
+    if content_id is None:
+        return 1, 1
+    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
+
+
+def run_rawvideo_audio_render_pipeline(
+    output_path: str,
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    total_frames: int,
+    duration: float,
+    sfx_events: list[tuple[str, float]],
+    render_frame: Callable[[Any, int], Image.Image],
+    cap: Any = None,
+    fallback_frame: Any = None,
+    require_capture: bool = False,
+    capture_error_message: str | Callable[[int], str] | None = None,
+    music_bed_path: str | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    progress_interval: int | None = None,
+    ffmpeg_exe: str | None = None,
+    audio_builder: Callable[..., Any] | None = None,
+    pipe_cmd_builder: Callable[..., list[str]] | None = None,
+    pipe_opener: Callable[[list[str]], Any] | None = None,
+) -> None:
+    """
+    Runs the shared single-pass rawvideo + synthesized audio FFmpeg render pipeline:
+    - Ensures parent output directory exists
+    - Creates a temporary directory and builds `master_audio.wav` via `audio_builder`
+    - Builds the FFmpeg rawvideo command with `loop_audio=False` and `faststart=True`
+    - Streams `total_frames` frames from an optional looping `cv2.VideoCapture` (or `fallback_frame`)
+      through `render_frame(bg_frame, frame_idx)` into `pipe_opener`
+    - Invokes optional `progress_callback(frame_idx, total_frames)` or interval progress logging
+    - Always releases `cap` in a `finally` block
+    """
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+
+    if audio_builder is None:
+        from audio_sfx import build_audio_track
+
+        resolved_audio_builder = build_audio_track
+    else:
+        resolved_audio_builder = audio_builder
+
+    resolved_pipe_cmd_builder = (
+        pipe_cmd_builder if pipe_cmd_builder is not None else build_rawvideo_pipe_cmd
+    )
+    resolved_pipe_opener = pipe_opener if pipe_opener is not None else open_rawvideo_ffmpeg_pipe
+
+    pos_frames_prop = 1  # cv2.CAP_PROP_POS_FRAMES == 1
+    if cap is not None:
+        try:
+            import cv2
+
+            pos_frames_prop = cv2.CAP_PROP_POS_FRAMES
+        except ImportError:
+            pos_frames_prop = 1
+
+    def _capture_err(frame_idx: int) -> str:
+        if callable(capture_error_message):
+            return capture_error_message(frame_idx)
+        if capture_error_message:
+            return capture_error_message
+        return f"Failed to read frame {frame_idx} from background video"
+
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            master_wav = os.path.join(temp_dir, "master_audio.wav")
+            resolved_audio_builder(
+                sfx_events,
+                duration,
+                master_wav,
+                music_bed_path=music_bed_path,
+            )
+            cmd = resolved_pipe_cmd_builder(
+                output_path,
+                width=width,
+                height=height,
+                fps=fps,
+                audio_input=master_wav,
+                loop_audio=False,
+                faststart=True,
+                ffmpeg_exe=ffmpeg_exe if ffmpeg_exe is not None else FFMPEG_EXE,
+            )
+            with resolved_pipe_opener(cmd) as pipe_stdin:
+                for frame_idx in range(total_frames):
+                    if cap is not None:
+                        ret, frame = cap.read()
+                        if not ret:
+                            cap.set(pos_frames_prop, 0)
+                            ret, frame = cap.read()
+                        if require_capture:
+                            if not ret:
+                                raise OSError(_capture_err(frame_idx))
+                            bg_frame = frame
+                        else:
+                            bg_frame = frame if (ret and frame is not None) else fallback_frame
+                    else:
+                        if require_capture:
+                            raise OSError(_capture_err(frame_idx))
+                        bg_frame = fallback_frame
+
+                    pil_frame = render_frame(bg_frame, frame_idx)
+                    rgb_frame = pil_frame if pil_frame.mode == "RGB" else pil_frame.convert("RGB")
+                    pipe_stdin.write(rgb_frame.tobytes())
+
+                    if progress_callback is not None:
+                        progress_callback(frame_idx, total_frames)
+                    elif progress_interval and (
+                        (frame_idx + 1) % progress_interval == 0 or frame_idx == total_frames - 1
+                    ):
+                        pct = ((frame_idx + 1) / float(total_frames)) * 100.0
+                        print(f"   Progress: {frame_idx + 1}/{total_frames} ({pct:.1f}%)")
+    finally:
+        if cap is not None:
+            cap.release()
+
+
+def dispatch_short_uploads(
+    output_path: str,
+    *,
+    youtube_title: str,
+    caption: str,
+    lang: str = "en",
+    privacy: str = "public",
+    base_dir: str | None = None,
+    python_exe: str | None = None,
+) -> tuple[bool, bool]:
+    """Dispatches YouTube Shorts and Instagram Reels CLI uploaders with independent error handling."""
+    root = base_dir if base_dir is not None else REPO_ROOT
+    exe = python_exe if python_exe is not None else sys.executable
+    print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
+
+    yt_ok = False
+    cmd_yt = [
+        exe,
+        os.path.join(root, "scripts", "youtube_uploader.py"),
+        "--file",
+        output_path,
+        "--title",
+        youtube_title,
+        "--privacy",
+        privacy,
+        "--lang",
+        lang,
+    ]
+    try:
+        subprocess.run(cmd_yt, check=True)
+        yt_ok = True
+    except Exception as e:
+        print(f"⚠️ YouTube upload error: {e}")
+
+    ig_ok = False
+    cmd_ig = [
+        exe,
+        os.path.join(root, "scripts", "instagram_uploader.py"),
+        "--file",
+        output_path,
+        "--caption",
+        caption,
+    ]
+    try:
+        subprocess.run(cmd_ig, check=True)
+        ig_ok = True
+    except Exception as e:
+        print(f"⚠️ Instagram upload error: {e}")
+
+    return yt_ok, ig_ok
