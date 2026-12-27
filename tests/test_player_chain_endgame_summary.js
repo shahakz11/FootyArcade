@@ -479,9 +479,9 @@ async function runTests() {
     0
   );
   assert.strictEqual(upfrontBadges, 0, 'Closed <details> panels must render 0 upfront badge spans');
-  // Single-shot wall-clock budget: 50 ms catches eager O(N) rendering regressions across 10k+
-  // players without flaking on cold JIT or parallel 4-worker CI contention.
-  const UPFRONT_SUMMARY_BUDGET_MS = 50.0;
+  // Single-shot wall-clock budget: 50 ms catches O(N) upfront DOM rendering of
+  // 10,000+ badges without flaking under parallel 4-worker CI contention.
+  const UPFRONT_SUMMARY_BUDGET_MS = 50;
   assert(
     elapsedMs < UPFRONT_SUMMARY_BUDGET_MS,
     `Expected fast upfront showEndGameSummary on puzzle 42 (< ${UPFRONT_SUMMARY_BUDGET_MS} ms), got ${elapsedMs.toFixed(2)} ms`
