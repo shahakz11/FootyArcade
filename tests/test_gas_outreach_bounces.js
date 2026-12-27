@@ -2866,7 +2866,7 @@ function runTests() {
       assert.strictEqual(esHardSheet._rpcCounts.setValues, esHardWritesBefore);
     }
 
-    // C. resetErrorsToReady: 1 getValues(), 0 getValue(), 1 setValues() when ERROR exists, 0 writes when none exist
+    // C. resetErrorsToReady: 1 getValues(), 0 getValue(), sparse ERROR-only setValues() writes, 0 writes when none exist
     {
       const enSheet = createMockSheet('Outreach - English', [
         HEADERS,
@@ -2898,8 +2898,13 @@ function runTests() {
       );
       assert.strictEqual(
         enSheet._rpcCounts.setValues,
-        1,
-        'resetErrorsToReady must issue 1 setValues() write'
+        2,
+        'resetErrorsToReady must issue sparse setValues() writes only for ERROR runs (skipping SENT row 3)'
+      );
+      assert.deepStrictEqual(
+        enSheet._setValuesCalls.map((c) => c.startRow),
+        [2, 4],
+        'resetErrorsToReady must write only ERROR row indices 2 and 4'
       );
       assert.strictEqual(enSheet._rows[1][0], 'READY');
       assert.strictEqual(enSheet._rows[2][0], 'SENT');
@@ -2909,7 +2914,7 @@ function runTests() {
       const res2 = sandbox.resetErrorsToReady();
       assert.strictEqual(res2.reset, 0);
       assert.strictEqual(enSheet._rpcCounts.getValues, 2);
-      assert.strictEqual(enSheet._rpcCounts.setValues, 1, 'No writes when 0 ERROR rows exist');
+      assert.strictEqual(enSheet._rpcCounts.setValues, 2, 'No writes when 0 ERROR rows exist');
     }
 
     // D. dispatchInitialOutreachRow_ & callers: 0 per-row quota RPCs, 2 setValues() per sent row, non-contiguous fallback, deferred SKIP/ERROR flush
@@ -3172,8 +3177,12 @@ function runTests() {
       assert.strictEqual(resetSheet500._rpcCounts.setValue, 0);
       assert.strictEqual(
         resetSheet500._rpcCounts.setValues,
-        1,
-        '500-row resetErrorsToReady must stay O(1) at 1 getValues() + 1 setValues()'
+        250,
+        '500-row alternating resetErrorsToReady must sparsely write only the 250 ERROR rows without touching SENT rows'
+      );
+      assert.ok(
+        resetSheet500._setValuesCalls.every((c) => c.numRows === 1 && c.startRow % 2 === 1),
+        'Sparse fallback writes must target only odd 1-based sheet rows (even loop indices = ERROR)'
       );
 
       const rowsSendScale = [FULL_HEADERS];

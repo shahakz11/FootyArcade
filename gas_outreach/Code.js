@@ -2826,7 +2826,8 @@ function getLeadIdentityKey(email, fallbackUrl, company) {
  * - Preserves all columns on terminal/non-refreshable rows (SENT, BOUNCED, UNSUBSCRIBED,
  *   FALLBACK_SENT, SKIP, NEEDS_FALLBACK, ERROR).
  */
-function setupSheetTab(tabName, leads) {
+function setupSheetTab(tabName, leads, options) {
+  const opts = options && typeof options === 'object' ? options : {};
   const ss = getTargetSpreadsheet();
   let sheet = ss.getSheetByName(tabName);
 
@@ -2997,33 +2998,50 @@ function setupSheetTab(tabName, leads) {
     ').';
   Logger.log(summaryLine);
 
-  showUiAlertIfAvailable(
-    'Sync Complete — ' + tabName,
-    'Added: ' +
-      added +
-      '\nUpdated (READY/PENDING_REVIEW): ' +
-      updated +
-      '\nPreserved: ' +
-      preserved +
-      '\nTotal leads in catalog: ' +
-      leads.length
-  );
-
-  return {
+  const summary = {
     tabName: tabName,
     totalLeads: leads.length,
     added: added,
     updated: updated,
     preserved: preserved,
   };
+
+  if (opts.suppressAlert !== true) {
+    showSetupSheetTabAlert_(summary);
+  }
+
+  return summary;
+}
+
+function showSetupSheetTabAlert_(summary) {
+  if (!summary) return;
+  showUiAlertIfAvailable(
+    'Sync Complete — ' + summary.tabName,
+    'Added: ' +
+      summary.added +
+      '\nUpdated (READY/PENDING_REVIEW): ' +
+      summary.updated +
+      '\nPreserved: ' +
+      summary.preserved +
+      '\nTotal leads in catalog: ' +
+      summary.totalLeads
+  );
 }
 
 function setupSpanishOutreachTab() {
-  return setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS);
+  const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
+    setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true })
+  );
+  showSetupSheetTabAlert_(res);
+  return res;
 }
 
 function setupEnglishOutreachTab() {
-  return setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS);
+  const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
+    setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
+  );
+  showSetupSheetTabAlert_(res);
+  return res;
 }
 
 /**
@@ -3283,8 +3301,8 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
     let sheet = ss.getSheetByName(tabName);
     if (!sheet) {
-      if (isSpanish) setupSpanishOutreachTab();
-      else setupEnglishOutreachTab();
+      if (isSpanish) setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
+      else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
       sheet = ss.getSheetByName(tabName);
       const conflictAfterSetup = checkWriteConflicts();
       if (conflictAfterSetup) {
@@ -3760,7 +3778,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
   }
 
   let delayMs;
-  if (stoppedReason === 'time_limit') {
+  if (stoppedReason === 'time_limit' || stoppedReason === 'locked') {
     if (!getConfiguredBoolProperty(AUTO_RESUME_ENABLED_PROPERTY, true)) {
       return { scheduled: false, reason: 'disabled' };
     }
@@ -3782,7 +3800,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
     clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
 
     const props = PropertiesService.getScriptProperties();
-    if (props && typeof props.setProperty === 'function') {
+    if (tabName && props && typeof props.setProperty === 'function') {
       props.setProperty(RESUME_TAB_PROPERTY, tabName);
     }
 
@@ -3791,7 +3809,7 @@ function scheduleResumeTrigger(tabName, stoppedReason) {
       'Scheduled auto-resume trigger ' +
         RESUME_TRIGGER_HANDLER +
         ' for ' +
-        tabName +
+        (tabName || '(default)') +
         ' in ' +
         Math.round(delayMs / 1000) +
         's (reason=' +
@@ -3822,12 +3840,19 @@ function resumeBatchSendOutreach() {
   } catch (err) {
     targetTabName = '';
   }
-  try {
-    clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
-  } catch (err) {
-    Logger.log('Warning: could not clear fired resume trigger: ' + err);
+  const result = batchSendActiveTabOutreach(targetTabName || undefined, {
+    fromResumeTrigger: true,
+  });
+  if (result && result.stoppedReason === 'locked') {
+    const retryInfo = scheduleResumeTrigger(targetTabName, 'locked');
+    if (retryInfo && retryInfo.scheduled) {
+      return {
+        ...result,
+        resumeScheduled: true,
+      };
+    }
   }
-  return batchSendActiveTabOutreach(targetTabName || undefined);
+  return result;
 }
 
 const DEFAULT_SCRIPT_TIMEZONE = 'Asia/Jerusalem';
@@ -3959,17 +3984,26 @@ function withOutreachSendLock_(options, callback) {
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
     if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
-    if (opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody) {
-      showUiAlertIfAvailable(opts.lockedAlertTitle, opts.lockedAlertBody);
+    const lockedAlert =
+      opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody
+        ? { title: opts.lockedAlertTitle, body: opts.lockedAlertBody }
+        : null;
+    if (opts.returnAlertEnvelope) {
+      return { result: opts.lockedResult, alert: lockedAlert };
+    }
+    if (lockedAlert) {
+      showUiAlertIfAvailable(lockedAlert.title, lockedAlert.body);
     }
     return opts.lockedResult;
   }
 
+  let outcome;
   try {
-    return callback();
+    outcome = callback();
   } finally {
     lock.releaseLock();
   }
+  return outcome;
 }
 
 /**
@@ -4023,9 +4057,7 @@ function validateOutreachSendPreflight_(options) {
   if (!complianceConfig.isValid) {
     const configErrorMsg = `${opts.compliancePrefix}: missing or invalid required Script Properties (${complianceConfig.missing.join(', ')}). Configure OUTREACH_SENDER_NAME and OUTREACH_REPLY_TO in Project Settings -> Script Properties.`;
     Logger.log(configErrorMsg);
-    if (opts.showAlert && opts.complianceAlertTitle) {
-      showUiAlertIfAvailable(opts.complianceAlertTitle, configErrorMsg);
-    }
+    const shouldAlert = Boolean(opts.showAlert && opts.complianceAlertTitle);
     return {
       ok: false,
       result: buildResult({
@@ -4035,6 +4067,8 @@ function validateOutreachSendPreflight_(options) {
         missingProperties: complianceConfig.missing,
         remainingQuota: MailApp.getRemainingDailyQuota(),
       }),
+      alertTitle: shouldAlert ? opts.complianceAlertTitle : null,
+      alertBody: shouldAlert ? configErrorMsg : null,
     };
   }
 
@@ -4042,20 +4076,27 @@ function validateOutreachSendPreflight_(options) {
   const remainingQuota = MailApp.getRemainingDailyQuota();
 
   if (typeof opts.maxSends === 'number' && opts.maxSends <= 0) {
-    return { ok: false, result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }) };
+    return {
+      ok: false,
+      result: buildResult({ stoppedReason: 'daily_cap', remainingQuota }),
+      alertTitle: null,
+      alertBody: null,
+    };
   }
 
   if (remainingQuota <= quotaReserve) {
     if (typeof opts.formatQuotaLog === 'function') {
       Logger.log(opts.formatQuotaLog(remainingQuota, quotaReserve));
     }
-    if (opts.showAlert && opts.quotaAlertTitle && typeof opts.formatQuotaAlertBody === 'function') {
-      showUiAlertIfAvailable(
-        opts.quotaAlertTitle,
-        opts.formatQuotaAlertBody(remainingQuota, quotaReserve)
-      );
-    }
-    return { ok: false, result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }) };
+    const shouldAlert = Boolean(
+      opts.showAlert && opts.quotaAlertTitle && typeof opts.formatQuotaAlertBody === 'function'
+    );
+    return {
+      ok: false,
+      result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }),
+      alertTitle: shouldAlert ? opts.quotaAlertTitle : null,
+      alertBody: shouldAlert ? opts.formatQuotaAlertBody(remainingQuota, quotaReserve) : null,
+    };
   }
 
   return { ok: true, complianceConfig, quotaReserve, remainingQuota };
@@ -4358,13 +4399,16 @@ function paceOutreachSend_(startTimeMs) {
  * cross-tab/same-run deduplication, jittered pacing, execution-time budgeting,
  * operator UI alerts, and deduplicated ScriptApp auto-resume triggers.
  */
-function batchSendActiveTabOutreach(targetTabName) {
+function batchSendActiveTabOutreach(targetTabName, options) {
+  const runOpts = options && typeof options === 'object' ? options : {};
+  const fromResumeTrigger = runOpts.fromResumeTrigger === true;
   const baseResult = { sent: 0, skipped: 0, errors: 0 };
-  return withOutreachSendLock_(
+  const outcome = withOutreachSendLock_(
     {
       lockedLogMessage:
         'Batch send skipped: another send run is already active (script lock unavailable).',
       showAlert: true,
+      returnAlertEnvelope: true,
       lockedAlertTitle: 'Outreach Batch Skipped',
       lockedAlertBody:
         'Another outreach send run is already active. Wait for it to finish before starting a new batch.',
@@ -4376,6 +4420,14 @@ function batchSendActiveTabOutreach(targetTabName) {
       },
     },
     () => {
+      if (fromResumeTrigger) {
+        try {
+          clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
+        } catch (err) {
+          Logger.log('Warning: could not clear fired resume trigger: ' + err);
+        }
+      }
+
       const startTimeMs = Date.now();
       const ss = getTargetSpreadsheet();
       let sheet = null;
@@ -4405,7 +4457,15 @@ function batchSendActiveTabOutreach(targetTabName) {
         baseResult,
         extraResultFields: { resumeScheduled: false },
       });
-      if (!preflight.ok) return preflight.result;
+      if (!preflight.ok) {
+        return {
+          result: preflight.result,
+          alert:
+            preflight.alertTitle && preflight.alertBody
+              ? { title: preflight.alertTitle, body: preflight.alertBody }
+              : null,
+        };
+      }
 
       const { complianceConfig, quotaReserve } = preflight;
       let { remainingQuota } = preflight;
@@ -4419,15 +4479,17 @@ function batchSendActiveTabOutreach(targetTabName) {
       const data = sheet.getDataRange().getValues();
       if (data.length <= 1) {
         scheduleResumeTrigger(tabName, 'completed');
-        showUiAlertIfAvailable(
-          `Outreach Batch Complete — ${tabName}`,
-          `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`
-        );
         return {
-          ...baseResult,
-          stoppedReason: 'completed',
-          remainingQuota,
-          resumeScheduled: false,
+          result: {
+            ...baseResult,
+            stoppedReason: 'completed',
+            remainingQuota,
+            resumeScheduled: false,
+          },
+          alert: {
+            title: `Outreach Batch Complete — ${tabName}`,
+            body: `Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ${remainingQuota}`,
+          },
         };
       }
 
@@ -4521,18 +4583,28 @@ function batchSendActiveTabOutreach(targetTabName) {
       if (resumeScheduled) {
         alertSummary += `\nAuto-resume scheduled in ${Math.round(resumeInfo.delayMs / 60000)} min via ${resumeInfo.handler}.`;
       }
-      showUiAlertIfAvailable(`Outreach Batch Summary — ${tabName}`, alertSummary);
 
       return {
-        sent: sentCount,
-        skipped: skippedCount,
-        errors: errorCount,
-        stoppedReason,
-        remainingQuota,
-        resumeScheduled,
+        result: {
+          sent: sentCount,
+          skipped: skippedCount,
+          errors: errorCount,
+          stoppedReason,
+          remainingQuota,
+          resumeScheduled,
+        },
+        alert: {
+          title: `Outreach Batch Summary — ${tabName}`,
+          body: alertSummary,
+        },
       };
     }
   );
+
+  if (outcome && outcome.alert && outcome.alert.title && outcome.alert.body) {
+    showUiAlertIfAvailable(outcome.alert.title, outcome.alert.body);
+  }
+  return outcome.result;
 }
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
@@ -5804,8 +5876,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       const isSpanishTab = tabName === OUTREACH_TAB_ES;
       let sheet = ss.getSheetByName(tabName);
       if (!sheet) {
-        if (isSpanishTab) setupSpanishOutreachTab();
-        else setupEnglishOutreachTab();
+        if (isSpanishTab) setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
+        else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
         sheet = ss.getSheetByName(tabName);
       }
 
@@ -6552,10 +6624,11 @@ function sendDueFollowUps(options) {
   }
 
   const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
-  return withOutreachSendLock_(
+  const outcome = withOutreachSendLock_(
     {
       lockedLogMessage: 'Follow-up pass skipped: script lock unavailable.',
       showAlert,
+      returnAlertEnvelope: true,
       lockedAlertTitle: 'Follow-Up Pass Skipped',
       lockedAlertBody:
         'Another outreach run is already active. Wait for it to finish before running follow-ups.',
@@ -6592,7 +6665,15 @@ function sendDueFollowUps(options) {
             `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
           baseResult,
         });
-        if (!preflight.ok) return preflight.result;
+        if (!preflight.ok) {
+          return {
+            result: preflight.result,
+            alert:
+              preflight.alertTitle && preflight.alertBody
+                ? { title: preflight.alertTitle, body: preflight.alertBody }
+                : null,
+          };
+        }
 
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
@@ -6976,40 +7057,49 @@ function sendDueFollowUps(options) {
           safeSpreadsheetFlush();
         }
 
-        if (showAlert) {
-          showUiAlertIfAvailable(
-            'Follow-Up Pass Complete',
-            'Sent: ' +
-              totalSent +
-              ' (EN: ' +
-              sentEn +
-              ', ES: ' +
-              sentEs +
-              ')\nSkipped: ' +
-              skippedCount +
-              '\nErrors: ' +
-              errorCount +
-              '\nStopped: ' +
-              stoppedReason +
-              '\nRemaining Gmail quota: ' +
-              remainingQuota
-          );
-        }
+        const alert = showAlert
+          ? {
+              title: 'Follow-Up Pass Complete',
+              body:
+                'Sent: ' +
+                totalSent +
+                ' (EN: ' +
+                sentEn +
+                ', ES: ' +
+                sentEs +
+                ')\nSkipped: ' +
+                skippedCount +
+                '\nErrors: ' +
+                errorCount +
+                '\nStopped: ' +
+                stoppedReason +
+                '\nRemaining Gmail quota: ' +
+                remainingQuota,
+            }
+          : null;
 
         return {
-          sent: totalSent,
-          sentEn: sentEn,
-          sentEs: sentEs,
-          skipped: skippedCount,
-          errors: errorCount,
-          stoppedReason: stoppedReason,
-          remainingQuota: remainingQuota,
+          result: {
+            sent: totalSent,
+            sentEn: sentEn,
+            sentEs: sentEs,
+            skipped: skippedCount,
+            errors: errorCount,
+            stoppedReason: stoppedReason,
+            remainingQuota: remainingQuota,
+          },
+          alert: alert,
         };
       } finally {
         clearOutreachPipelineSnapshot_(effectiveSnapshot);
       }
     }
   );
+
+  if (outcome && outcome.alert && outcome.alert.title && outcome.alert.body) {
+    showUiAlertIfAvailable(outcome.alert.title, outcome.alert.body);
+  }
+  return outcome.result;
 }
 
 /**
@@ -7266,48 +7356,55 @@ function collectFallbackLeads(ss) {
  * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy, then displays a summary.
  */
 function openFallbackCopySummary() {
-  const ss = getTargetSpreadsheet();
-  const collected = collectFallbackLeads(ss);
+  const collected = withOutreachWriteLock_(
+    INGEST_LOCK_WAIT_MS,
+    'open fallback copy summary',
+    () => {
+      const ss = getTargetSpreadsheet();
+      const result = collectFallbackLeads(ss);
 
-  let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
-  if (!queueSheet) {
-    queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
-  } else if (typeof queueSheet.clearContents === 'function') {
-    queueSheet.clearContents();
-  }
+      let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
+      if (!queueSheet) {
+        queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
+      } else if (typeof queueSheet.clearContents === 'function') {
+        queueSheet.clearContents();
+      }
 
-  const queueHeaders = [
-    'Tab',
-    'Row',
-    'Status',
-    'Company / Entity',
-    'Category',
-    'Fallback Channel',
-    'Fallback URL / Handle',
-    'Channel Type',
-    'Playmaker UTM URL',
-    'Ready-to-Paste Copy',
-  ];
-  const rows = [queueHeaders];
-  for (let i = 0; i < collected.items.length; i++) {
-    const item = collected.items[i];
-    rows.push(
-      sanitizeRow([
-        item.tabName,
-        item.rowIndex,
-        item.status,
-        item.company,
-        item.category,
-        item.fallbackChannel,
-        item.fallbackUrl,
-        item.channelType,
-        item.playmakerUrl,
-        item.copyText,
-      ])
-    );
-  }
-  queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
-  safeSpreadsheetFlush();
+      const queueHeaders = [
+        'Tab',
+        'Row',
+        'Status',
+        'Company / Entity',
+        'Category',
+        'Fallback Channel',
+        'Fallback URL / Handle',
+        'Channel Type',
+        'Playmaker UTM URL',
+        'Ready-to-Paste Copy',
+      ];
+      const rows = [queueHeaders];
+      for (let i = 0; i < result.items.length; i++) {
+        const item = result.items[i];
+        rows.push(
+          sanitizeRow([
+            item.tabName,
+            item.rowIndex,
+            item.status,
+            item.company,
+            item.category,
+            item.fallbackChannel,
+            item.fallbackUrl,
+            item.channelType,
+            item.playmakerUrl,
+            item.copyText,
+          ])
+        );
+      }
+      queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
+      safeSpreadsheetFlush();
+      return result;
+    }
+  );
 
   showUiAlertIfAvailable(
     'Fallback Copy Summary Ready',
@@ -7630,26 +7727,67 @@ function resetErrorsToReady() {
     }
   }
 
-  let resetCount = 0;
-  const lastRow = sheet.getLastRow();
-  if (lastRow > 1) {
-    const statusRange = sheet.getRange(2, 1, lastRow - 1, 1);
-    const statusValues = statusRange.getValues();
-    for (let i = 0; i < statusValues.length; i++) {
-      const current = String(statusValues[i][0] || '')
-        .trim()
-        .toUpperCase();
-      if (current === 'ERROR') {
-        statusValues[i][0] = 'READY';
-        resetCount++;
+  const tabName = sheet.getName();
+  const resetCount = withOutreachWriteLock_(
+    INGEST_LOCK_WAIT_MS,
+    'reset errors to ready (' + tabName + ')',
+    () => {
+      const liveSheet = ss.getSheetByName(tabName) || sheet;
+      const lastRow = liveSheet.getLastRow();
+      let count = 0;
+      if (lastRow > 1) {
+        const statusRange = liveSheet.getRange(2, 1, lastRow - 1, 1);
+        const statusValues = statusRange.getValues();
+        const errorRuns = [];
+        let runStart = -1;
+        let runCount = 0;
+        for (let i = 0; i < statusValues.length; i++) {
+          const current = String(statusValues[i][0] || '')
+            .trim()
+            .toUpperCase();
+          if (current === 'ERROR') {
+            if (runStart === -1) {
+              runStart = i + 2;
+              runCount = 1;
+            } else {
+              runCount++;
+            }
+            count++;
+          } else if (runStart !== -1) {
+            errorRuns.push({ startRow: runStart, count: runCount });
+            runStart = -1;
+            runCount = 0;
+          }
+        }
+        if (runStart !== -1) {
+          errorRuns.push({ startRow: runStart, count: runCount });
+        }
+        if (count > 0) {
+          if (typeof liveSheet.getRangeList === 'function') {
+            const a1Ranges = errorRuns.map((run) =>
+              run.count === 1
+                ? 'A' + run.startRow
+                : 'A' + run.startRow + ':A' + (run.startRow + run.count - 1)
+            );
+            liveSheet.getRangeList(a1Ranges).setValue('READY');
+          } else {
+            for (let r = 0; r < errorRuns.length; r++) {
+              const run = errorRuns[r];
+              const runValues = [];
+              for (let k = 0; k < run.count; k++) {
+                runValues.push(['READY']);
+              }
+              liveSheet.getRange(run.startRow, 1, run.count, 1).setValues(runValues);
+            }
+          }
+          safeSpreadsheetFlush();
+        }
       }
+      return count;
     }
-    if (resetCount > 0) {
-      statusRange.setValues(statusValues);
-    }
-  }
+  );
 
-  Logger.log('resetErrorsToReady complete on ' + sheet.getName() + '. Reset: ' + resetCount);
+  Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
   return { reset: resetCount, cancelled: false };
 }
 
@@ -7673,7 +7811,7 @@ function dispatchGetAction(action) {
 
   if (action === 'setup_es') {
     const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
-      setupSpanishOutreachTab()
+      setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_es', result: res })
@@ -7682,7 +7820,7 @@ function dispatchGetAction(action) {
 
   if (action === 'setup_en') {
     const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
-      setupEnglishOutreachTab()
+      setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_en', result: res })
