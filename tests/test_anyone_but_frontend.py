@@ -326,8 +326,14 @@ r = runSetup({ dayOffset: 2, pathname: '/games/anyone_but_d2.html' });
 assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_d3.html');
 assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but_d1.html');
 
-// Offset 7 (anyone_but_d7.html): Prev disabled, Next -> _d6
-r = runSetup({ dayOffset: 7, pathname: '/games/anyone_but_d7.html' });
+// Offset 7 (anyone_but_d7.html): Prev bridges to _p{puzzleNum - 1} when puzzleNum > 1, Next -> _d6
+r = runSetup({ dayOffset: 7, pathname: '/games/anyone_but_d7.html', puzzleNum: 10 });
+assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_p9.html');
+assert.strictEqual(r.backBtn.classList.contains('opacity-30'), false);
+assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but_d6.html');
+
+// Offset 7 at puzzleNum === 1: Prev disabled, Next -> _d6
+r = runSetup({ dayOffset: 7, pathname: '/games/anyone_but_d7.html', puzzleNum: 1 });
 assert.strictEqual(r.backBtn.getAttribute('href'), null);
 assert.strictEqual(r.backBtn.classList.contains('opacity-30'), true);
 assert.strictEqual(r.backBtn.classList.contains('pointer-events-none'), true);

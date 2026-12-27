@@ -52,18 +52,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=118"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=118"/>
-<link rel="modulepreload" href="../games/chunks/chunk-ACYNIT4O.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-GOUEXS4Y.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-YZ5CU67Z.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=119"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=119"/>
+<link rel="modulepreload" href="../games/chunks/chunk-DXIKICYW.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-FZFNV655.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-J5FJTMVP.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -799,9 +799,9 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=118"></script>
-<script type="module" src="../games/footy-ui.min.js?v=118"></script>
-<script defer src="../games/footy-permalink.min.js?v=118"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=119"></script>
+<script type="module" src="../games/footy-ui.min.js?v=119"></script>
+<script defer src="../games/footy-permalink.min.js?v=119"></script>
 
 <script id="daily-game-data">
         const DAILY_ANYONEBUT_GAME = {"excluded_player": "Ademola Lookman", "excluded_player_id": 406040, "total_tables": 3, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "tables": [{"table_number": 1, "label": "Nigerian who played for Leicester City", "answer_count": 8, "answers": ["Ade Akinbiyi", "Ahmed Musa", "Carl Ikeme", "Joe Aribo", "Kelechi Iheanacho", "Kelvin Etuhu", "Wilfred Ndidi", "Yakubu Aiyegbeni"], "rarity_weights": "57577587", "answer_player_ids": [4037, 168337, 26412, 468198, 295330, 45792, 274839, 8559]}, {"table_number": 2, "label": "Played for Leicester City (peak market value ≥ €50M)", "answer_count": 18, "answers": ["Ben Chilwell", "Dennis Wise", "Esteban Cambiasso", "Gary Lineker", "Harry Kane", "Harry Maguire", "James Maddison", "Jamie Vardy", "Kasper Schmeichel", "Mark Schwarzer", "Martin Keown", "N'Golo Kanté", "Riyad Mahrez", "Roberto Mancini", "Wes Morgan", "Wesley Fofana", "Wilfred Ndidi", "Youri Tielemans"], "rarity_weights": "888898888888888888", "answer_player_ids": [316125, 4006, 7520, "custom:player:gary-lineker-england-attack", 132098, 177907, 294057, 197838, 16911, 3357, "custom:player:martin-keown-england-defender", 225083, 171424, "custom:player:roberto-mancini-italy-attack", 10003, 475411, 274839, 249565]}, {"table_number": 3, "label": "Nigerian with 75+ career goals", "answer_count": 16, "answers": ["Ahmed Musa", "Brown Ideye", "Emmanuel Emenike", "Henry Onyekuru", "John Utaka", "Kelechi Iheanacho", "Moses Simon", "Obafemi Martins", "Odion Ighalo", "Paul Onuachu", "Taiwo Awoniyi", "Terem Moffi", "Tolu Arokodare", "Umar Sadiq", "Victor Osimhen", "Yakubu Aiyegbeni"], "rarity_weights": "7666676667777797", "answer_player_ids": [168337, 64308, 120630, 380415, 5495, 295330, 274862, 5794, 62121, 272855, 295313, 538874, 683571, 337715, 401923, 8559]}]};
@@ -813,7 +813,7 @@ CLOSE
         const DAY_OFFSET       = 2;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=118"></script>
-<script defer src="../games/engines/anyone_but.min.js?v=118"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=119"></script>
+<script defer src="../games/engines/anyone_but.min.js?v=119"></script>
 </body>
 </html>
