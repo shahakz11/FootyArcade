@@ -2613,6 +2613,150 @@ Object.defineProperty(navigator, 'clipboard', {
 
                 self.assert_no_page_errors(guard, context=f"rank png & edit nickname {route}")
 
+    def test_offline_leaderboard_sync_queue_retry_and_online_replay_en_and_es(self) -> None:
+        """Opted-in offline completions persist fa_daily_lb_sync_queue_v1, render the amber
+        pending card with 44px Retry button in EN/ES, recover on online replay, and fall back
+        to pending + Retry on HTTP 500."""
+        for route, expected_offline, expected_retry, expected_synced in (
+            (
+                "/games/passport_fc.html",
+                "Saved offline as PitchGeneral",
+                "Retry",
+                "Synced to Daily Leaderboard as PitchGeneral",
+            ),
+            (
+                "/es/games/passport_fc.html",
+                "Guardado sin conexión como PitchGeneral",
+                "Reintentar",
+                "Sincronizado en la clasificación como PitchGeneral",
+            ),
+        ):
+            with self.subTest(route=route):
+                backend = _MockLeaderboardBackend()
+                init_extra = (
+                    "localStorage.setItem('fa_oc_participant_id', 'p_e2e_offline_01');"
+                    "localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');"
+                    "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                    "localStorage.setItem('footy_rules_seen_passport_fc', '1');"
+                )
+                page, guard = self._open_page_with_backend(
+                    backend,
+                    extra_init_script=init_extra,
+                    allowed_console_patterns=(_HTTP_500_CONSOLE_PATTERN,),
+                )
+                page.goto(self.url_for(route), wait_until="domcontentloaded")
+                page.wait_for_function("() => Boolean(window.FootyUI?.FootyModal)", timeout=10000)
+
+                # 1. Offline fresh completion -> visible amber pending card, queued in localStorage
+                page.evaluate(
+                    """async () => {
+                        Object.defineProperty(navigator, 'onLine', {
+                            configurable: true,
+                            get: () => false,
+                        });
+                        const modal = new window.FootyUI.FootyModal({
+                            modalId: 'result-modal',
+                            iconId: 'modal-icon',
+                            titleId: 'modal-title',
+                            messageId: 'modal-message',
+                            scoreId: 'modal-score',
+                            streakId: 'modal-streak',
+                        });
+                        await modal.show({
+                            gameId: 'passport_fc',
+                            puzzleNum: 100,
+                            won: true,
+                            score: 5,
+                            maxScore: 6,
+                            streak: 4,
+                            isRestore: false,
+                        });
+                    }"""
+                )
+                lb_card = page.locator("#fa-modal-daily-lb")
+                lb_card.wait_for(state="visible", timeout=5000)
+                self.assertIn("is-pending", lb_card.get_attribute("class") or "")
+                self.assertIn(expected_offline, lb_card.inner_text())
+                retry_btn = lb_card.locator(".fa-modal-lb-retry-btn")
+                self.assertTrue(retry_btn.is_visible())
+                self.assertEqual(retry_btn.inner_text().strip(), expected_retry)
+                box = retry_btn.bounding_box()
+                self.assertIsNotNone(box)
+                assert box is not None
+                self.assertGreaterEqual(box["height"], 44)
+                queued_raw = page.evaluate(
+                    "() => localStorage.getItem('fa_daily_lb_sync_queue_v1')"
+                )
+                self.assertIsNotNone(queued_raw)
+
+                # 2. Online event triggers automatic replay -> transitions card to .is-synced
+                page.evaluate(
+                    """() => {
+                        Object.defineProperty(navigator, 'onLine', {
+                            configurable: true,
+                            get: () => true,
+                        });
+                        window.dispatchEvent(new Event('online'));
+                    }"""
+                )
+                page.wait_for_function(
+                    """() => {
+                        const el = document.getElementById('fa-modal-daily-lb');
+                        return Boolean(el && el.classList.contains('is-synced'));
+                    }""",
+                    timeout=10000,
+                )
+                self.assertIn(expected_synced, lb_card.inner_text())
+                self.assertIsNone(
+                    page.evaluate("() => localStorage.getItem('fa_daily_lb_sync_queue_v1')")
+                )
+
+                # 3. Online HTTP 500 failure -> falls back to pending card with Retry, then succeeds
+                backend.post_status = 500
+                page.evaluate(
+                    """async () => {
+                        const modal = new window.FootyUI.FootyModal({
+                            modalId: 'result-modal',
+                            iconId: 'modal-icon',
+                            titleId: 'modal-title',
+                            messageId: 'modal-message',
+                            scoreId: 'modal-score',
+                            streakId: 'modal-streak',
+                        });
+                        await modal.show({
+                            gameId: 'passport_fc',
+                            puzzleNum: 100,
+                            won: true,
+                            score: 5,
+                            maxScore: 6,
+                            streak: 4,
+                            isRestore: false,
+                        });
+                    }"""
+                )
+                page.wait_for_function(
+                    """() => {
+                        const el = document.getElementById('fa-modal-daily-lb');
+                        return Boolean(
+                            el &&
+                            el.classList.contains('is-pending') &&
+                            el.getAttribute('data-lb-sync-state') === 'failed'
+                        );
+                    }""",
+                    timeout=10000,
+                )
+                backend.post_status = 200
+                lb_card.locator(".fa-modal-lb-retry-btn").click()
+                page.wait_for_function(
+                    """() => {
+                        const el = document.getElementById('fa-modal-daily-lb');
+                        return Boolean(el && el.classList.contains('is-synced'));
+                    }""",
+                    timeout=10000,
+                )
+                self.assertIn(expected_synced, lb_card.inner_text())
+                self.assert_no_page_errors(guard, context=f"offline sync queue {route}")
+
 
 if __name__ == "__main__":
     unittest.main()

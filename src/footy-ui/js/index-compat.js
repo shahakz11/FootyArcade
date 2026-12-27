@@ -91,6 +91,7 @@ import {
 import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
 import {
   syncOptedInDailyScores,
+  replayPendingDailyLeaderboardSync,
   openDailyLeaderboardModal,
   closeDailyLeaderboardModal,
   renderPostGameLeaderboardCard,
@@ -351,6 +352,7 @@ function initFootyUIRuntime(global) {
       renderOutcomeBadge,
       playSfx,
       syncOptedInDailyScores,
+      replayPendingDailyLeaderboardSync,
       openDailyLeaderboardModal,
       closeDailyLeaderboardModal,
       renderPostGameLeaderboardCard,
