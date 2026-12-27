@@ -320,22 +320,22 @@ jobs:
             upload_visual_artifacts: false
             unittest_targets: >-
               tests.test_contrast_accessibility.TestContrastAccessibilityCore
+              tests/test_open_challenge_e2e.py
+              tests/test_daily_leaderboard_e2e.py
           - shard: 2
             name: contrast-a11y-2
             needs_axe: true
             upload_visual_artifacts: false
             unittest_targets: >-
               tests.test_contrast_accessibility.TestContrastAccessibilityThemesAndOverlays
+              tests/test_interactive_ui_flows_e2e.py
+              tests/test_challenge_links_e2e.py
           - shard: 3
             name: gameplay-e2e
             needs_axe: false
             upload_visual_artifacts: true
             unittest_targets: >-
               tests/test_all_arcade_modes_e2e.py
-              tests/test_challenge_links_e2e.py
-              tests/test_daily_leaderboard_e2e.py
-              tests/test_open_challenge_e2e.py
-              tests/test_interactive_ui_flows_e2e.py
               tests/test_played_with_e2e.py
               tests/test_milestone_badges_e2e.py
               tests/test_teammates_e2e.py
@@ -450,7 +450,7 @@ jobs:
           if [ "$UPLOAD_VISUAL_ARTIFACTS" = "true" ]; then
             export VISUAL_RUBRIC_ARTIFACT_DIR="$VISUAL_RUBRIC_TEMP_DIR"
           fi
-          python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
+          python3 scripts/run_unittest.py --fail-on-skip --shard-tests "${target_list[@]}"
 
       - name: Upload visual rubric screenshots and report
         if: ${{ !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure()) }}

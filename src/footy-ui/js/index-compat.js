@@ -92,10 +92,6 @@ import {
   closeSettingsModal,
   openSettingsModal,
   initDisplaySettings,
-  getPushSupportState,
-  enablePushReminders,
-  updatePushReminderSchedule,
-  disablePushReminders,
   trackPushLanding,
 } from './settings.js';
 import {
@@ -315,10 +311,6 @@ function initFootyUIRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
-      getPushSupportState,
-      enablePushReminders,
-      updatePushReminderSchedule,
-      disablePushReminders,
       trackPushLanding,
       CHALLENGE_SCHEMA_VERSION,
       CHALLENGE_NAME_STORAGE_KEY,

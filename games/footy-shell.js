@@ -15238,7 +15238,7 @@
         onOutreach?.();
       }
       if (daily) trackEvent('page_view');
-      if (q.includes('web_push')) ui.trackPushLanding?.(global);
+      if (/web_push/.test(q)) ui.trackPushLanding?.(global);
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
       const sw = typeof navigator < 'u' && navigator.serviceWorker;
