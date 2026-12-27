@@ -3399,7 +3399,8 @@
       } else if (
         isYesterdayRepairCandidate &&
         arcadeStreakUpdate?.repaired &&
-        !arcadeStreakUpdate.alreadyCounted
+        !arcadeStreakUpdate.alreadyCounted &&
+        (arcadeStreakUpdate.current || 0) >= 3
       ) {
         const u = runMilestoneHook((m) => m.e?.(today, preSaveMilestoneOpts));
         if (u?.length) result.newlyUnlockedMilestones = u;
@@ -3944,8 +3945,20 @@
         ? referenceDate
         : todayStr();
     const hadStored = Boolean(_readRawStoredState()?.backfilledAt);
-    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
     const metrics = computeMilestoneMetrics(today);
+    if (isYesterdayRepairArchive && !hadStored) {
+      const preBest = opts?.preSaveRecord
+        ? computeMilestoneMetrics(today, { preSaveRecord: opts.preSaveRecord }).bestArcadeStreak
+        : 0;
+      const hasNewStreakMilestone = MILESTONE_CATALOG.some(
+        (badge) =>
+          badge.category === 'streak' &&
+          metrics.bestArcadeStreak >= badge.target &&
+          preBest < badge.target
+      );
+      if (!hasNewStreakMilestone) return [];
+    }
+    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
 
     const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
     const sweepDates = Array.from(sweepSet).sort();

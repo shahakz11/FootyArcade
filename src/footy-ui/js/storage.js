@@ -542,7 +542,8 @@ export function FootyStorage(gameId, opts) {
     } else if (
       isYesterdayRepairCandidate &&
       arcadeStreakUpdate?.repaired &&
-      !arcadeStreakUpdate.alreadyCounted
+      !arcadeStreakUpdate.alreadyCounted &&
+      (arcadeStreakUpdate.current || 0) >= 3
     ) {
       const u = runMilestoneHook((m) => m.e?.(today, preSaveMilestoneOpts));
       if (u?.length) result.newlyUnlockedMilestones = u;

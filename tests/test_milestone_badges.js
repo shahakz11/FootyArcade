@@ -836,6 +836,37 @@ async function runTests() {
     globalThis.location.pathname = '/games/top_scorers_d2.html';
     const olderRes = milestonesMod.evaluateMilestonesAfterPlay(todayIso, { archiveMode: true });
     assert.deepStrictEqual(olderRes, []);
+
+    // Yesterday archive (_d1) with only stale historical streak must leave footy_v2_milestones untouched
+    memStorage.clear();
+    memStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 4,
+        won: 4,
+        streak: 4,
+        bestStreak: 4,
+        lastPlayedDate: '2026-04-09',
+        lastPuzzleNum: 4,
+        history: {
+          1: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-04-06' },
+          2: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-04-07' },
+          3: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-04-08' },
+          4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-04-09' },
+        },
+      })
+    );
+    globalThis.location.pathname = '/games/played_with_d1.html';
+    const staleArchiveStorage = new storageMod.FootyStorage('played_with');
+    const staleRes = staleArchiveStorage.recordResult(109, true, 1, 5, true, 'win', {
+      puzzleDate: d1Iso,
+    });
+    assert.strictEqual(staleRes.newlyUnlockedMilestones, undefined);
+    assert.strictEqual(
+      memStorage.getItem('footy_v2_milestones'),
+      null,
+      'Yesterday archive play with no active streak to repair must leave footy_v2_milestones untouched'
+    );
     globalThis.location.pathname = '/';
     console.log(
       '✓ 7. Yesterday-archive repair unlocks newly crossed Trophy Shelf streak milestones'
