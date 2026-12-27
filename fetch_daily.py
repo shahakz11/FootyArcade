@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "125"
+ASSET_VERSION = "126"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -187,8 +187,16 @@ def inject_inline_route_prefetch(html_text, root_dir=ROOT_DIR):
     )
 
 
+def _compact_inline_css(css_text):
+    """Losslessly compacts inline CSS inside <style> blocks without altering selectors or property spacing."""
+    css = re.sub(r"/\*.*?\*/", "", css_text, flags=re.DOTALL)
+    css = re.sub(r"\s+", " ", css)
+    css = re.sub(r"\s*([{};>~])\s*", r"\1", css)
+    return css.replace(";}", "}").strip()
+
+
 def compact_compiled_game_html(html_text):
-    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, collapses blank lines)."""
+    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, inline <style>, daily-game-data JSON, and inter-line tag whitespace)."""
     parts = re.split(
         r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>)",
         html_text,
@@ -197,7 +205,7 @@ def compact_compiled_game_html(html_text):
     out = []
     for idx, part in enumerate(parts):
         if idx % 2 == 1:
-            # Compact JSON-LD blocks safely; leave executable scripts and styles untouched
+            # Compact JSON-LD, inline <style>, and daily-game-data blocks safely; leave executable scripts untouched
             ld_match = re.fullmatch(
                 r'(<script\b[^>]*\btype=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
                 part,
@@ -214,16 +222,77 @@ def compact_compiled_game_html(html_text):
                     continue
                 except Exception:
                     pass
+            style_match = re.fullmatch(
+                r"(<style\b[^>]*>)(.*?)(</style>)",
+                part,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if style_match:
+                out.append(
+                    f"{style_match.group(1)}{_compact_inline_css(style_match.group(2))}{style_match.group(3)}"
+                )
+                continue
+            data_match = re.fullmatch(
+                r'(<script\b[^>]*\bid=["\']daily-game-data["\'][^>]*>)(.*?)(</script>)',
+                part,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if data_match:
+                lines = []
+                for raw_line in data_match.group(2).splitlines():
+                    s = raw_line.strip()
+                    if not s:
+                        continue
+                    cm = re.fullmatch(r"(const\s+[A-Z0-9_]+\s*=\s*)([{\[].+);", s)
+                    if cm:
+                        try:
+                            val = json.dumps(
+                                json.loads(cm.group(2)),
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                            )
+                            s = f"{cm.group(1)}{val};"
+                        except Exception:
+                            pass
+                    lines.append(s)
+                sep = "" if lines and all(line.endswith(";") for line in lines) else "\n"
+                out.append(f"{data_match.group(1)}{sep.join(lines)}{data_match.group(3)}")
+                continue
             out.append(part)
         else:
             cleaned = re.sub(
-                r"<!--(?!\s*(?:GEO:|Micro-interaction Script)).*?-->",
+                r"<!--(?!\s*GEO:).*?-->",
                 "",
                 part,
                 flags=re.DOTALL,
             )
-            cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
-            cleaned = re.sub(r"\n[ \t]+", "\n", cleaned)
+            cleaned = re.sub(r">[ \t]*\n\s*<", "><", cleaned)
+            cleaned = re.sub(r"\s*\n\s*", " ", cleaned)
+            cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+            cleaned = re.sub(r" +(/?>)", r"\1", cleaned)
+            cleaned = re.sub(
+                r"(<(?:html|head|body|title|p|h[1-6]|ul|ol|li|dl|dt|dd|summary|details|div|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|form|fieldset|figure|figcaption|blockquote)\b[^>]*>)\s+",
+                r"\1",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+            cleaned = re.sub(
+                r"\s+(</(?:html|head|body|title|p|h[1-6]|ul|ol|li|dl|dt|dd|summary|details|div|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|form|fieldset|figure|figcaption|blockquote)>)",
+                r"\1",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+            cleaned = cleaned.strip()
+            cleaned = re.sub(
+                r"(?<=>)(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)",
+                r"\n\1",
+                cleaned,
+            )
+            cleaned = re.sub(
+                r"(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)(?=<)",
+                r"\1\n",
+                cleaned,
+            )
             out.append(cleaned)
     return "".join(out)
 
