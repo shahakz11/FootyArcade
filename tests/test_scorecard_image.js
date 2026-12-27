@@ -1584,7 +1584,13 @@ async function runTests() {
         scoreText: `${score}/${maxScore}`,
         showLives: lives != null,
       }),
-      buildOpenChallengeUrl: (id) => `https://playmaker.best/games/top_transfers.html?oc=${id}`,
+      buildOpenChallengeUrl: (id, opts = {}) => {
+        const prefix = opts.lang === 'es' ? '/es' : '';
+        const base = `https://playmaker.best${prefix}/games/top_transfers.html?oc=${id}`;
+        return opts.utmSource
+          ? `${base}&utm_source=${opts.utmSource}&utm_medium=social_share&utm_campaign=${opts.utmCampaign || 'open_challenge'}`
+          : base;
+      },
       getOpenChallengeParticipantId: () => 'p_you',
       rankOpenChallengeEntries: (entries) => entries.map((e, i) => ({ ...e, rank: i + 1 })),
     };
@@ -1656,8 +1662,48 @@ async function runTests() {
     assert.strictEqual(ocRes.method, 'web_share_image');
     assert.strictEqual(ocFilename, 'playmaker-oc-top_transfers-142.png');
     assert.ok(
-      ocSharedPayload.text.includes('oc=oc7x9k'),
-      'Open Challenge share text must include challenge link'
+      ocSharedPayload.text.includes(
+        'oc=oc7x9k&utm_source=image&utm_medium=social_share&utm_campaign=open_challenge'
+      ),
+      'EN Open Challenge PNG share text must include utm_source=image, utm_medium=social_share, and utm_campaign=open_challenge'
+    );
+
+    let ocEsPayload = null;
+    const ocEsRes = await ui.shareOpenChallengeImage({
+      lang: 'es',
+      challenge: {
+        id: 'oc7x9k',
+        gameId: 'top_transfers',
+        puzzleNum: 142,
+        creatorName: 'Diego',
+        creatorParticipantId: 'p_diego',
+        entries: [
+          {
+            participantId: 'p_diego',
+            playerName: 'Diego',
+            score: 10,
+            maxScore: 10,
+            outcome: 'win',
+            solveTimeSec: 42,
+          },
+        ],
+      },
+      shareSurface: 'oc_dashboard',
+      canvasFactory: factory,
+      FileCtor: MockFile,
+      navigatorObj: {
+        canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
+        share: async (payload) => {
+          ocEsPayload = payload;
+        },
+      },
+    });
+    assert.strictEqual(ocEsRes.method, 'web_share_image');
+    assert.ok(
+      ocEsPayload.text.includes(
+        '/es/games/top_transfers.html?oc=oc7x9k&utm_source=image&utm_medium=social_share&utm_campaign=open_challenge'
+      ),
+      'ES Open Challenge PNG share text must include /es/ URL with utm_source=image, utm_medium=social_share, and utm_campaign=open_challenge'
     );
 
     // Lazy chunk isolation check for new renderers
