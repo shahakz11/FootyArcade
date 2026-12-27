@@ -480,9 +480,9 @@ def render_league_quiz_section(league_name: str, questions: list[dict], lang: st
                 <button type="button" data-quiz-replay class="px-6 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">{_esc(replay_lbl)}</button>
             </div>
 
-            <details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container p-4">
-                <summary class="font-mono text-xs uppercase tracking-wider text-on-surface-variant cursor-pointer hover:text-accent transition-colors">{_esc(summary_toggle)}</summary>
-                <ol class="mt-4 space-y-1">
+            <details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container px-4 py-1.5">
+                <summary class="min-h-[44px] flex items-center font-mono text-xs uppercase tracking-wider text-on-surface-variant cursor-pointer hover:text-accent transition-colors">{_esc(summary_toggle)}</summary>
+                <ol class="mt-3 pb-2.5 space-y-1">
 {static_list_items}
                 </ol>
             </details>
