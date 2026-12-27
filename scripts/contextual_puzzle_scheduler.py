@@ -201,7 +201,11 @@ COMPETITION_CANONICAL_ALIASES = {
     "ligue 1": ["ligue-1"],
     "europa league": ["uefa europa league", "uefa-europa-league", "uel"],
     "conference league": ["uefa conference league", "uefa europa conference league", "uecl"],
-    "fa cup": ["fa-cup"],
+    "fa cup": ["fa-cup", "english fa cup"],
+    "copa del rey": ["copa-del-rey", "spanish copa del rey"],
+    "dfb pokal": ["dfb-pokal", "german dfb pokal", "german cup"],
+    "coppa italia": ["coppa-italia", "italian cup"],
+    "coupe de france": ["coupe-de-france", "french cup"],
     "nations league": ["uefa nations league", "international"],
 }
 
@@ -259,12 +263,14 @@ except ImportError:
 try:
     from scripts.sync_fixtures_calendar import (
         HOOK_ES_MAP as HOOK_ES_MAP,
+        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         normalize_club_name as _canonical_club_display,
     )
 except ImportError:
     from sync_fixtures_calendar import (
         HOOK_ES_MAP as HOOK_ES_MAP,
+        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         normalize_club_name as _canonical_club_display,
     )
@@ -3081,7 +3087,12 @@ def build_schedule_ledger(
         if "top_scorers" in game_meta_map:
             selected_ts = None
             if fixture:
-                for c in matchday_canon_clubs:
+                upcoming_ts_clubs = upcoming_fixture_entities[day_idx].get("top_scorers", ())
+                non_contended_ts_clubs = [
+                    c for c in matchday_canon_clubs if c not in upcoming_ts_clubs
+                ]
+                contended_ts_clubs = [c for c in matchday_canon_clubs if c in upcoming_ts_clubs]
+                for c in non_contended_ts_clubs:
                     selected_ts = select_first_valid(
                         "top_scorers",
                         scorers_club_puzzles.get(c, []),
@@ -3089,6 +3100,26 @@ def build_schedule_ledger(
                     )
                     if selected_ts is not None:
                         break
+                if (
+                    selected_ts is None
+                    and contended_ts_clubs
+                    and canon_comp
+                    and len(non_contended_ts_clubs) > 0
+                ):
+                    selected_ts = select_first_valid(
+                        "top_scorers",
+                        scorers_comp_puzzles.get(canon_comp, []),
+                        is_matchday=True,
+                    )
+                if selected_ts is None:
+                    for c in contended_ts_clubs:
+                        selected_ts = select_first_valid(
+                            "top_scorers",
+                            scorers_club_puzzles.get(c, []),
+                            is_matchday=True,
+                        )
+                        if selected_ts is not None:
+                            break
                 if selected_ts is None and matchday_canon_nats:
                     for nat in matchday_canon_nats:
                         selected_ts = select_first_valid(
@@ -3525,10 +3556,16 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
                         pass
         _check_csv_clubs("daily_teammates_games.csv", raw)
 
+    top_team_keys = {
+        canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
+        for c in _SYNC_TOP_TEAMS
+    }
     tat_clubs = meta.get("this_and_that_club_puzzles", {})
     if tat_clubs:
         for shared_key, raw_fx_club in sorted(fixture_clubs_by_shared.items()):
             canon_fx = canonicalize_club_name(raw_fx_club)
+            if canon_fx not in top_team_keys:
+                continue
             if not tat_clubs.get(canon_fx):
                 issues.append(
                     f"🚨 Missing Fixture-Club Coverage in daily_this_and_that_games.csv: "

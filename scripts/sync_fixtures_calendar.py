@@ -39,7 +39,10 @@ DEFAULT_RAW_CACHE_FILE = os.path.join(BASE_DIR, "data", "raw_api", "football_dat
 DEFAULT_LEDGER_FILE = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL")
-ESPN_ONLY_COMPETITIONS = frozenset({"EL", "ECL"})
+DOMESTIC_CUP_COMPETITIONS = ("FAC", "CDR", "DFB", "CIT", "CDF")
+UEFA_SINGLE_GIANT_COMPETITIONS = frozenset({"EL", "ECL"})
+DOMESTIC_LEAGUE_COMPETITIONS = frozenset({"PL", "PD", "SA", "BL1", "FL1"})
+ESPN_ONLY_COMPETITIONS = frozenset({"EL", "ECL", "FAC", "CDR", "DFB", "CIT", "CDF"})
 ESPN_COMPETITION_SLUGS = {
     "PL": "eng.1",
     "PD": "esp.1",
@@ -49,7 +52,35 @@ ESPN_COMPETITION_SLUGS = {
     "CL": "uefa.champions",
     "EL": "uefa.europa",
     "ECL": "uefa.europa.conf",
+    "FAC": "eng.fa",
+    "CDR": "esp.copa_del_rey",
+    "DFB": "ger.dfb_pokal",
+    "CIT": "ita.coppa_italia",
+    "CDF": "fra.coupe_de_france",
 }
+COMP_NAMES = {
+    "PL": "Premier League",
+    "PD": "La Liga",
+    "SA": "Serie A",
+    "BL1": "Bundesliga",
+    "FL1": "Ligue 1",
+    "CL": "Champions League",
+    "EL": "Europa League",
+    "ECL": "Conference League",
+    "FAC": "FA Cup",
+    "CDR": "Copa del Rey",
+    "DFB": "DFB-Pokal",
+    "CIT": "Coppa Italia",
+    "CDF": "Coupe de France",
+}
+NAMED_DERBY_ALLOWLIST = frozenset(
+    {
+        frozenset({"Liverpool", "Everton"}),  # Merseyside Derby
+        frozenset({"Barcelona", "Espanyol"}),  # Derbi Barceloní
+        frozenset({"Juventus", "Torino"}),  # Derby della Mole
+        frozenset({"Chelsea", "Fulham"}),  # West London Derby
+    }
+)
 ESPN_STATUS_MAP = {
     "STATUS_FULL_TIME": "FINISHED",
     "STATUS_FINAL": "FINISHED",
@@ -119,6 +150,55 @@ API_BASE_BACKOFF_SECONDS = 5.0
 API_MAX_RETRY_WAIT_SECONDS = 30.0
 
 _CLUB_CANONICAL_LOOKUP_CACHE = None
+_CANONICAL_CLUB_NAMES_CACHE = None
+
+
+def _get_canonical_club_names():
+    """Return cached set of exact canonical club display names from all_clubs.json."""
+    global _CANONICAL_CLUB_NAMES_CACHE
+    if _CANONICAL_CLUB_NAMES_CACHE is not None:
+        return _CANONICAL_CLUB_NAMES_CACHE
+
+    names = set()
+    if os.path.exists(ALL_CLUBS_FILE):
+        try:
+            with open(ALL_CLUBS_FILE, encoding="utf-8") as f:
+                clubs_data = json.load(f)
+            for club in clubs_data:
+                if isinstance(club, dict) and club.get("name"):
+                    clean = str(club["name"]).strip()
+                    if clean:
+                        names.add(clean)
+        except Exception as e:
+            print(f"⚠️ Warning: Could not load canonical club names from {ALL_CLUBS_FILE}: {e}")
+    _CANONICAL_CLUB_NAMES_CACHE = frozenset(names)
+    return _CANONICAL_CLUB_NAMES_CACHE
+
+
+def should_include_fixture(comp_code, home_club, away_club, canonical_clubs=None):
+    """
+    Tiered competition inclusion gate for raw fixture ingestion:
+    - Both clubs must be non-empty and resolve to canonical entries in all_clubs.json.
+    - EL / ECL: admit any match where at least one club is in TOP_TEAMS.
+    - Domestic leagues (PL, PD, SA, BL1, FL1) and domestic cups (FAC, CDR, DFB, CIT, CDF):
+      admit if both clubs are in TOP_TEAMS or the club pair is in NAMED_DERBY_ALLOWLIST.
+    - CL and any other competition: require both clubs in TOP_TEAMS.
+    """
+    if not home_club or not away_club:
+        return False
+    valid_clubs = _get_canonical_club_names() if canonical_clubs is None else canonical_clubs
+    if valid_clubs and (home_club not in valid_clubs or away_club not in valid_clubs):
+        return False
+
+    if comp_code in UEFA_SINGLE_GIANT_COMPETITIONS:
+        return home_club in TOP_TEAMS or away_club in TOP_TEAMS
+
+    if comp_code in DOMESTIC_LEAGUE_COMPETITIONS or comp_code in DOMESTIC_CUP_COMPETITIONS:
+        if home_club in TOP_TEAMS and away_club in TOP_TEAMS:
+            return True
+        return frozenset({home_club, away_club}) in NAMED_DERBY_ALLOWLIST
+
+    return home_club in TOP_TEAMS and away_club in TOP_TEAMS
 
 
 def _get_club_canonical_lookup():
@@ -322,28 +402,43 @@ def generate_default_hook_and_tags(clash_name, home_club, away_club, competition
 
 HOOK_ES_MAP = {
     "⚔️ BUNDESLIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+    "⚔️ BUNDESLIGA TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN LA BUNDESLIGA!",
+    "⚔️ COPA DEL REY MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA COPA DEL REY!",
+    "⚔️ COPPA ITALIA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!",
+    "⚔️ COUPE DE FRANCE MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA COUPE DE FRANCE!",
     "⚔️ DER KLASSIKER SPECIAL!": "⚔️ ¡ESPECIAL DE DER KLASSIKER!",
+    "⚔️ DERBI BARCELONÍ SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI BARCELONÍ!",
     "⚔️ DERBY D'ITALIA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
+    "⚔️ DERBY DEL SOLE SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DEL SOL!",
     "⚔️ DERBY DELLA CAPITALE SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!",
     "⚔️ DERBY DELLA MADONNINA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!",
+    "⚔️ DERBY DELLA MOLE SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE TURÍN!",
+    "⚔️ DFB-POKAL MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!",
     "⚔️ EL CLÁSICO SPECIAL!": "⚔️ ¡ESPECIAL DE EL CLÁSICO!",
+    "⚔️ FA CUP MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA FA CUP!",
     "⚔️ LA LIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
     "⚔️ LA LIGA TITANS SHOWDOWN!": "⚔️ ¡DUELO DE TITANES EN LA LIGA!",
     "⚔️ LE CLASSIQUE SPECIAL!": "⚔️ ¡ESPECIAL DE LE CLASSIQUE!",
+    "⚔️ LIGUE 1 GIANTS SHOWDOWN!": "⚔️ ¡DUELO DE GIGANTES EN LA LIGUE 1!",
     "⚔️ LIGUE 1 MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
     "⚔️ LONDON DERBY CLASH!": "⚔️ ¡CHOQUE DEL DERBI DE LONDRES!",
     "⚔️ LONDON DERBY SHOWDOWN!": "⚔️ ¡DUELO DEL DERBI DE LONDRES!",
     "⚔️ MADRID DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI MADRILEÑO!",
     "⚔️ MANCHESTER DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!",
+    "⚔️ MERSEYSIDE DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE MERSEYSIDE!",
     "⚔️ NORTH LONDON DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DEL NORTE DE LONDRES!",
     "⚔️ NORTH WEST DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO DEL NOROESTE!",
+    "⚔️ OLYMPICO SPECIAL!": "⚔️ ¡ESPECIAL DEL OLYMPICO!",
     "⚔️ PREMIER LEAGUE BLOCKBUSTER!": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
     "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
     "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!": "⚔️ ¡ESPECIAL DE RIVALIDAD EN LA PREMIER!",
     "⚔️ PREMIER LEAGUE TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
     "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!",
     "⚔️ SERIE A CLASSIC SHOWDOWN!": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!",
+    "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!": "⚔️ ¡DUELO DE GIGANTES EN LA SERIE A!",
     "⚔️ SERIE A MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+    "⚔️ SERIE A TITLE CLASH!": "⚔️ ¡CHOQUE POR EL TÍTULO DE LA SERIE A!",
+    "⚔️ WEST LONDON DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DEL OESTE DE LONDRES!",
     "⚔️ SEVILLE DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL GRAN DERBI SEVILLANO!",
     "⚔️ BASQUE DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI VASCO!",
     "⚔️ VALENCIAN DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI VALENCIANO!",
@@ -425,6 +520,16 @@ def _canonical_comp_key(comp):
         "super cup": "uefa super cup",
         "uefa nations league": "nations league",
         "nations league": "nations league",
+        "fa cup": "fa cup",
+        "fa-cup": "fa cup",
+        "copa del rey": "copa del rey",
+        "copa-del-rey": "copa del rey",
+        "dfb pokal": "dfb pokal",
+        "dfb-pokal": "dfb pokal",
+        "coppa italia": "coppa italia",
+        "coppa-italia": "coppa italia",
+        "coupe de france": "coupe de france",
+        "coupe-de-france": "coupe de france",
     }
     return aliases.get(norm, norm)
 
@@ -627,7 +732,7 @@ def _load_raw_api_club_match_dates(raw_cache_path):
     if not isinstance(raw_data, dict):
         return club_dates
     for comp_code, comp_data in raw_data.items():
-        if not isinstance(comp_data, dict):
+        if comp_code in DOMESTIC_CUP_COMPETITIONS or not isinstance(comp_data, dict):
             continue
         matches = comp_data.get("matches")
         if not isinstance(matches, list):
@@ -984,66 +1089,67 @@ def get_derby_metadata(home, away, comp):
             "⚔️ LONDON DERBY CLASH!",
             ["#LondonDerby", "#Chelsea", "#COYS", "#PremierLeague"],
         )
-    if pair == {"Manchester City", "Arsenal"}:
-        return (
-            "Manchester City vs Arsenal",
-            "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!",
-            ["#TitleRace", "#ManCity", "#Arsenal", "#PremierLeague"],
-        )
-    if pair == {"Liverpool", "Manchester City"}:
-        return (
-            "Liverpool vs Manchester City",
-            "⚔️ PREMIER LEAGUE TITANS CLASH!",
-            ["#LIVMCI", "#Liverpool", "#ManCity", "#PremierLeague"],
-        )
-    if pair == {"Chelsea", "Manchester City"}:
-        return (
-            "Chelsea vs Manchester City",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#CHEMCI", "#Chelsea", "#ManCity", "#PremierLeague"],
-        )
-    if pair == {"Chelsea", "Liverpool"}:
-        return (
-            "Chelsea vs Liverpool",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#CHELIV", "#Chelsea", "#Liverpool", "#PremierLeague"],
-        )
-    if pair == {"Liverpool", "Arsenal"}:
-        return (
-            "Liverpool vs Arsenal",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#LIVARS", "#Liverpool", "#Arsenal", "#PremierLeague"],
-        )
-    if pair == {"Manchester United", "Arsenal"}:
-        return (
-            "Manchester United vs Arsenal",
-            "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!",
-            ["#MUNARS", "#MUFC", "#Arsenal", "#PremierLeague"],
-        )
-    if pair == {"Manchester United", "Chelsea"}:
-        return (
-            "Manchester United vs Chelsea",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#MUNCHE", "#MUFC", "#Chelsea", "#PremierLeague"],
-        )
-    if pair == {"Tottenham", "Manchester City"}:
-        return (
-            "Tottenham vs Manchester City",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#TOTMCI", "#COYS", "#ManCity", "#PremierLeague"],
-        )
-    if pair == {"Tottenham", "Liverpool"}:
-        return (
-            "Tottenham vs Liverpool",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#TOTLIV", "#COYS", "#Liverpool", "#PremierLeague"],
-        )
-    if pair == {"Tottenham", "Manchester United"}:
-        return (
-            "Tottenham vs Manchester United",
-            "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-            ["#TOTMUN", "#COYS", "#MUFC", "#PremierLeague"],
-        )
+    if comp == "Premier League":
+        if pair == {"Manchester City", "Arsenal"}:
+            return (
+                "Manchester City vs Arsenal",
+                "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!",
+                ["#TitleRace", "#ManCity", "#Arsenal", "#PremierLeague"],
+            )
+        if pair == {"Liverpool", "Manchester City"}:
+            return (
+                "Liverpool vs Manchester City",
+                "⚔️ PREMIER LEAGUE TITANS CLASH!",
+                ["#LIVMCI", "#Liverpool", "#ManCity", "#PremierLeague"],
+            )
+        if pair == {"Chelsea", "Manchester City"}:
+            return (
+                "Chelsea vs Manchester City",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#CHEMCI", "#Chelsea", "#ManCity", "#PremierLeague"],
+            )
+        if pair == {"Chelsea", "Liverpool"}:
+            return (
+                "Chelsea vs Liverpool",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#CHELIV", "#Chelsea", "#Liverpool", "#PremierLeague"],
+            )
+        if pair == {"Liverpool", "Arsenal"}:
+            return (
+                "Liverpool vs Arsenal",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#LIVARS", "#Liverpool", "#Arsenal", "#PremierLeague"],
+            )
+        if pair == {"Manchester United", "Arsenal"}:
+            return (
+                "Manchester United vs Arsenal",
+                "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!",
+                ["#MUNARS", "#MUFC", "#Arsenal", "#PremierLeague"],
+            )
+        if pair == {"Manchester United", "Chelsea"}:
+            return (
+                "Manchester United vs Chelsea",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#MUNCHE", "#MUFC", "#Chelsea", "#PremierLeague"],
+            )
+        if pair == {"Tottenham", "Manchester City"}:
+            return (
+                "Tottenham vs Manchester City",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#TOTMCI", "#COYS", "#ManCity", "#PremierLeague"],
+            )
+        if pair == {"Tottenham", "Liverpool"}:
+            return (
+                "Tottenham vs Liverpool",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#TOTLIV", "#COYS", "#Liverpool", "#PremierLeague"],
+            )
+        if pair == {"Tottenham", "Manchester United"}:
+            return (
+                "Tottenham vs Manchester United",
+                "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                ["#TOTMUN", "#COYS", "#MUFC", "#PremierLeague"],
+            )
     if pair == {"Inter", "AC Milan"}:
         return (
             "Derby della Madonnina",
@@ -1111,6 +1217,67 @@ def get_derby_metadata(home, away, comp):
             "Feyenoord vs PSV Eindhoven",
             "⚔️ DUTCH TITANS CLASH!",
             ["#FEYPSV", "#Feyenoord", "#PSV", "#" + comp.replace(" ", "")],
+        )
+    comp_tag = "#" + comp.replace(" ", "")
+    if pair == {"Liverpool", "Everton"}:
+        return (
+            "Merseyside Derby",
+            "⚔️ MERSEYSIDE DERBY SPECIAL!",
+            ["#MerseysideDerby", "#LFC", "#EFC", comp_tag],
+        )
+    if pair == {"Barcelona", "Espanyol"}:
+        return (
+            "Derbi Barceloní",
+            "⚔️ DERBI BARCELONÍ SPECIAL!",
+            ["#DerbiBarceloni", "#FCBarcelona", "#Espanyol", comp_tag],
+        )
+    if pair == {"Juventus", "Torino"}:
+        return (
+            "Derby della Mole",
+            "⚔️ DERBY DELLA MOLE SPECIAL!",
+            ["#DerbyDellaMole", "#Juventus", "#Torino", comp_tag],
+        )
+    if pair == {"Chelsea", "Fulham"}:
+        return (
+            "West London Derby",
+            "⚔️ WEST LONDON DERBY SPECIAL!",
+            ["#WestLondonDerby", "#Chelsea", "#Fulham", comp_tag],
+        )
+    if pair == {"Napoli", "Roma"}:
+        return (
+            "Derby del Sole",
+            "⚔️ DERBY DEL SOLE SPECIAL!",
+            ["#DerbyDelSole", "#Napoli", "#Roma", comp_tag],
+        )
+    if pair == {"Marseille", "Lyon"}:
+        return (
+            "Olympico",
+            "⚔️ OLYMPICO SPECIAL!",
+            ["#Olympico", "#OM", "#OL", comp_tag],
+        )
+    if pair == {"Bayern Munich", "Bayer Leverkusen"}:
+        return (
+            f"{home} vs {away}",
+            "⚔️ BUNDESLIGA TITANS CLASH!",
+            ["#FCBB04", "#BayernMunich", "#BayerLeverkusen", comp_tag],
+        )
+    if pair == {"Paris Saint-Germain", "Lyon"}:
+        return (
+            f"{home} vs {away}",
+            "⚔️ LIGUE 1 GIANTS SHOWDOWN!",
+            ["#PSGOL", "#PSG", "#OL", comp_tag],
+        )
+    if pair == {"Inter", "Napoli"}:
+        return (
+            f"{home} vs {away}",
+            "⚔️ SERIE A TITLE CLASH!",
+            ["#InterNapoli", "#Inter", "#Napoli", comp_tag],
+        )
+    if pair == {"Juventus", "Napoli"}:
+        return (
+            f"{home} vs {away}",
+            "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!",
+            ["#JuveNapoli", "#Juventus", "#Napoli", comp_tag],
         )
 
     th = "#" + home.replace(" ", "")
@@ -1765,7 +1932,8 @@ def sync_football_data_api(
         except Exception as e:
             print(f"⚠️ Could not read cache: {e}")
 
-    comps = ["CL", "EL", "ECL", "PD", "SA", "BL1", "PL", "FL1"]
+    comps = ["CL", "EL", "ECL", "PD", "SA", "BL1", "PL", "FL1", *DOMESTIC_CUP_COMPETITIONS]
+    canonical_clubs = _get_canonical_club_names()
     now_utc = datetime.datetime.now(datetime.UTC)
     if refresh:
         stale_comps = list(comps)
@@ -1824,6 +1992,20 @@ def sync_football_data_api(
                     )
 
             if _has_non_empty_matches(data):
+                if comp in DOMESTIC_CUP_COMPETITIONS and canonical_clubs:
+                    # Retain only matches whose clubs resolve to canonical all_clubs.json entries
+                    # so amateur/lower-tier cup ties never pollute the raw cache.
+                    filtered_matches = [
+                        m
+                        for m in data.get("matches", [])
+                        if isinstance(m, dict)
+                        and normalize_club_name((m.get("homeTeam") or {}).get("name", ""))
+                        in canonical_clubs
+                        and normalize_club_name((m.get("awayTeam") or {}).get("name", ""))
+                        in canonical_clubs
+                    ]
+                    data = dict(data)
+                    data["matches"] = filtered_matches
                 data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
                     "%Y-%m-%dT%H:%M:%SZ"
                 )
@@ -1835,10 +2017,17 @@ def sync_football_data_api(
             else:
                 failed_comps.append(comp)
 
-        if strict_sync and failed_comps:
+        required_failed_comps = [c for c in failed_comps if c in REQUIRED_COMPETITIONS]
+        optional_failed_comps = [c for c in failed_comps if c not in REQUIRED_COMPETITIONS]
+        if optional_failed_comps:
+            print(
+                "⚠️ Optional domestic cup feed(s) returned no matches or failed "
+                f"(degrading gracefully): {', '.join(optional_failed_comps)}"
+            )
+        if strict_sync and required_failed_comps:
             print(
                 "❌ Strict sync failed: unable to refresh required competition(s) across primary "
-                f"and fallback sources: {', '.join(failed_comps)}"
+                f"and fallback sources: {', '.join(required_failed_comps)}"
             )
             sys.exit(1)
 
@@ -1854,17 +2043,6 @@ def sync_football_data_api(
             os.replace(tmp_cache, raw_cache_path)
 
     # Process all matches
-    COMP_NAMES = {
-        "PL": "Premier League",
-        "PD": "La Liga",
-        "SA": "Serie A",
-        "BL1": "Bundesliga",
-        "FL1": "Ligue 1",
-        "CL": "Champions League",
-        "EL": "Europa League",
-        "ECL": "Conference League",
-    }
-
     api_events = []
     for comp_code in comps:
         comp_data = raw_data.get(comp_code, {})
@@ -1877,7 +2055,7 @@ def sync_football_data_api(
             h = normalize_club_name(m.get("homeTeam", {}).get("name", ""))
             a = normalize_club_name(m.get("awayTeam", {}).get("name", ""))
             d = m.get("utcDate", "")[:10]
-            if h in TOP_TEAMS and a in TOP_TEAMS:
+            if should_include_fixture(comp_code, h, a, canonical_clubs=canonical_clubs):
                 clash_name, hook, tags = get_derby_metadata(h, a, comp_name)
                 api_events.append(
                     {
@@ -1921,6 +2099,12 @@ def sync_football_data_api(
                 "basque derby",
                 "valencian",
                 "lisboa",
+                "merseyside derby",
+                "derbi barcelon",
+                "derby della mole",
+                "west london derby",
+                "derby del sole",
+                "olympico",
             ]
         ):
             return 1
@@ -1934,6 +2118,11 @@ def sync_football_data_api(
             "UEFA Nations League",
             "Nations League",
             "International",
+            "FA Cup",
+            "Copa del Rey",
+            "DFB-Pokal",
+            "Coppa Italia",
+            "Coupe de France",
         ]:
             return 3
         return 4
@@ -1950,6 +2139,7 @@ def sync_football_data_api(
             events_by_date[d],
             key=lambda e: (
                 match_priority(e),
+                0 if (e.get("home_club") in TOP_TEAMS and e.get("away_club") in TOP_TEAMS) else 1,
                 e.get("competition", ""),
                 e.get("clash_name", ""),
                 e.get("home_club", ""),
