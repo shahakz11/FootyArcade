@@ -1258,6 +1258,12 @@ function buildEventsRow(headers, payload, timestamp) {
         return '';
       }
     }
+    if (h === 'cta slot' || h === 'cta_slot') {
+      return payload.cta_slot !== undefined && payload.cta_slot !== null ? payload.cta_slot : '';
+    }
+    if (h === 'pick rank' || h === 'pick_rank') {
+      return payload.pick_rank !== undefined && payload.pick_rank !== null ? payload.pick_rank : '';
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1893,6 +1899,8 @@ function ensureEventsHeaders(sheet) {
       'Parent Challenge ID',
       'Retry After Sec',
       'Retry Count',
+      'CTA Slot',
+      'Pick Rank',
       'iOS Browser',
     ],
     expectedCols: [
@@ -1915,7 +1923,11 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
+      {
+        name: 'Step',
+        includes: ['step', 'slot'],
+        excludeExact: ['slot picks', 'slot_picks', 'cta slot', 'cta_slot'],
+      },
       {
         name: 'Target',
         includes: ['target'],
@@ -2018,6 +2030,8 @@ function ensureEventsHeaders(sheet) {
       { name: 'Parent Challenge ID', exact: ['parent challenge id', 'parent_challenge_id'] },
       { name: 'Retry After Sec', exact: ['retry after sec', 'retry_after_sec'] },
       { name: 'Retry Count', exact: ['retry count', 'retry_count'] },
+      { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
+      { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
       { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
     ],
   };

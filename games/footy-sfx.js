@@ -8,90 +8,91 @@
 (function (global) {
   'use strict';
 
+  // [notes: [freq, dur, delay, gain, isSine?], vibrate]
   const CUE_DEFS = {
-    correct: {
-      notes: [
-        { freq: 523.25, dur: 0.08, delay: 0, type: 'triangle', gain: 0.11 },
-        { freq: 659.25, dur: 0.12, delay: 0.065, type: 'triangle', gain: 0.12 },
+    correct: [
+      [
+        [523.25, 0.08, 0, 0.11],
+        [659.25, 0.12, 0.065, 0.12],
       ],
-      vibrate: [12],
-    },
-    wrong: {
-      notes: [
-        { freq: 220, dur: 0.09, delay: 0, type: 'triangle', gain: 0.1 },
-        { freq: 155.56, dur: 0.14, delay: 0.075, type: 'triangle', gain: 0.1 },
+      [12],
+    ],
+    wrong: [
+      [
+        [220, 0.09, 0, 0.1],
+        [155.56, 0.14, 0.075, 0.1],
       ],
-      vibrate: [30, 40, 30],
-    },
-    bonus: {
-      notes: [
-        { freq: 659.25, dur: 0.075, delay: 0, type: 'sine', gain: 0.1 },
-        { freq: 830.61, dur: 0.075, delay: 0.06, type: 'sine', gain: 0.11 },
-        { freq: 987.77, dur: 0.13, delay: 0.12, type: 'sine', gain: 0.12 },
+      [30, 40, 30],
+    ],
+    bonus: [
+      [
+        [659.25, 0.075, 0, 0.1, 1],
+        [830.61, 0.075, 0.06, 0.11, 1],
+        [987.77, 0.13, 0.12, 0.12, 1],
       ],
-      vibrate: [15, 30, 20],
-    },
-    win: {
-      notes: [
-        { freq: 523.25, dur: 0.09, delay: 0, type: 'triangle', gain: 0.11 },
-        { freq: 659.25, dur: 0.09, delay: 0.08, type: 'triangle', gain: 0.11 },
-        { freq: 783.99, dur: 0.1, delay: 0.16, type: 'triangle', gain: 0.12 },
-        { freq: 1046.5, dur: 0.22, delay: 0.24, type: 'triangle', gain: 0.13 },
+      [15, 30, 20],
+    ],
+    win: [
+      [
+        [523.25, 0.09, 0, 0.11],
+        [659.25, 0.09, 0.08, 0.11],
+        [783.99, 0.1, 0.16, 0.12],
+        [1046.5, 0.22, 0.24, 0.13],
       ],
-      vibrate: [20, 40, 20, 40, 40],
-    },
-    partial: {
-      notes: [
-        { freq: 523.25, dur: 0.09, delay: 0, type: 'sine', gain: 0.1 },
-        { freq: 659.25, dur: 0.1, delay: 0.085, type: 'sine', gain: 0.11 },
-        { freq: 783.99, dur: 0.16, delay: 0.17, type: 'sine', gain: 0.11 },
+      [20, 40, 20, 40, 40],
+    ],
+    partial: [
+      [
+        [523.25, 0.09, 0, 0.1, 1],
+        [659.25, 0.1, 0.085, 0.11, 1],
+        [783.99, 0.16, 0.17, 0.11, 1],
       ],
-      vibrate: [18, 35, 18],
-    },
-    loss: {
-      notes: [
-        { freq: 329.63, dur: 0.11, delay: 0, type: 'triangle', gain: 0.1 },
-        { freq: 293.66, dur: 0.11, delay: 0.1, type: 'triangle', gain: 0.095 },
-        { freq: 246.94, dur: 0.2, delay: 0.2, type: 'triangle', gain: 0.09 },
+      [18, 35, 18],
+    ],
+    loss: [
+      [
+        [329.63, 0.11, 0, 0.1],
+        [293.66, 0.11, 0.1, 0.095],
+        [246.94, 0.2, 0.2, 0.09],
       ],
-      vibrate: [45, 50, 45],
-    },
-    shareCopy: {
-      notes: [
-        { freq: 659.25, dur: 0.055, delay: 0, type: 'sine', gain: 0.09 },
-        { freq: 880, dur: 0.09, delay: 0.045, type: 'sine', gain: 0.1 },
+      [45, 50, 45],
+    ],
+    shareCopy: [
+      [
+        [659.25, 0.055, 0, 0.09, 1],
+        [880, 0.09, 0.045, 0.1, 1],
       ],
-      vibrate: [10],
-    },
-    streak: {
-      notes: [
-        { freq: 587.33, dur: 0.08, delay: 0, type: 'triangle', gain: 0.11 },
-        { freq: 739.99, dur: 0.085, delay: 0.065, type: 'triangle', gain: 0.115 },
-        { freq: 880.0, dur: 0.16, delay: 0.13, type: 'sine', gain: 0.125 },
+      [10],
+    ],
+    streak: [
+      [
+        [587.33, 0.08, 0, 0.11],
+        [739.99, 0.085, 0.065, 0.115],
+        [880, 0.16, 0.13, 0.125, 1],
       ],
-      vibrate: [15, 30, 25],
-    },
-    milestone: {
-      notes: [
-        { freq: 523.25, dur: 0.085, delay: 0, type: 'triangle', gain: 0.11 },
-        { freq: 659.25, dur: 0.085, delay: 0.07, type: 'triangle', gain: 0.115 },
-        { freq: 783.99, dur: 0.09, delay: 0.14, type: 'triangle', gain: 0.12 },
-        { freq: 987.77, dur: 0.1, delay: 0.21, type: 'sine', gain: 0.125 },
-        { freq: 1046.5, dur: 0.24, delay: 0.29, type: 'sine', gain: 0.135 },
+      [15, 30, 25],
+    ],
+    milestone: [
+      [
+        [523.25, 0.085, 0, 0.11],
+        [659.25, 0.085, 0.07, 0.115],
+        [783.99, 0.09, 0.14, 0.12],
+        [987.77, 0.1, 0.21, 0.125, 1],
+        [1046.5, 0.24, 0.29, 0.135, 1],
       ],
-      vibrate: [20, 35, 20, 35, 50],
-    },
-    dailySweep: {
-      notes: [
-        { freq: 523.25, dur: 0.085, delay: 0, type: 'triangle', gain: 0.11 },
-        { freq: 659.25, dur: 0.085, delay: 0.07, type: 'triangle', gain: 0.115 },
-        { freq: 783.99, dur: 0.09, delay: 0.14, type: 'triangle', gain: 0.12 },
-        { freq: 1046.5, dur: 0.11, delay: 0.22, type: 'triangle', gain: 0.13 },
-        { freq: 1318.51, dur: 0.12, delay: 0.31, type: 'sine', gain: 0.125 },
-        { freq: 1567.98, dur: 0.28, delay: 0.4, type: 'sine', gain: 0.135 },
+      [20, 35, 20, 35, 50],
+    ],
+    dailySweep: [
+      [
+        [523.25, 0.085, 0, 0.11],
+        [659.25, 0.085, 0.07, 0.115],
+        [783.99, 0.09, 0.14, 0.12],
+        [1046.5, 0.11, 0.22, 0.13],
+        [1318.51, 0.12, 0.31, 0.125, 1],
+        [1567.98, 0.28, 0.4, 0.135, 1],
       ],
-      vibrate: [25, 35, 25, 35, 25, 45, 70],
-    },
+      [25, 35, 25, 35, 25, 45, 70],
+    ],
   };
 
   let audioCtx = null;
@@ -188,19 +189,19 @@
     try {
       const baseTime = typeof ctx.currentTime === 'number' ? ctx.currentTime : 0;
       for (let i = 0; i < notes.length; i++) {
-        const n = notes[i];
+        const [freq, dur, delay, gain, isSine] = notes[i];
         const osc = ctx.createOscillator();
         const gainNode = ctx.createGain();
-        const start = baseTime + (n.delay || 0);
-        const end = start + n.dur;
-        const attackEnd = Math.min(start + 0.012, start + n.dur * 0.4);
-        const peak = n.gain || 0.1;
+        const start = baseTime + (delay || 0);
+        const end = start + dur;
+        const attackEnd = Math.min(start + 0.012, start + dur * 0.4);
+        const peak = gain || 0.1;
 
-        osc.type = n.type || 'triangle';
+        osc.type = isSine ? 'sine' : 'triangle';
         if (osc.frequency && typeof osc.frequency.setValueAtTime === 'function') {
-          osc.frequency.setValueAtTime(n.freq, start);
+          osc.frequency.setValueAtTime(freq, start);
         } else if (osc.frequency) {
-          osc.frequency.value = n.freq;
+          osc.frequency.value = freq;
         }
 
         if (gainNode.gain && typeof gainNode.gain.setValueAtTime === 'function') {
@@ -244,13 +245,13 @@
     if (!cue || !Object.prototype.hasOwnProperty.call(CUE_DEFS, cue) || !isEnabled()) {
       return false;
     }
-    const def = CUE_DEFS[cue];
+    const [notes, vibrate] = CUE_DEFS[cue];
     let playedAudio = false;
     const ctx = unlock();
     if (ctx && ctx.state === 'running') {
-      playedAudio = playToneSequence(ctx, def.notes);
+      playedAudio = playToneSequence(ctx, notes);
     }
-    const vibrated = triggerHaptic(def.vibrate);
+    const vibrated = triggerHaptic(vibrate);
     return playedAudio || vibrated;
   }
 

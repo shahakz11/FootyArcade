@@ -984,6 +984,8 @@ async function runShareAttributionTests() {
     'Parent Challenge ID',
     'Retry After Sec',
     'Retry Count',
+    'CTA Slot',
+    'Pick Rank',
     'iOS Browser',
   ]);
 

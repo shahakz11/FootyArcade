@@ -1181,6 +1181,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Parent Challenge ID',
     'Retry After Sec',
     'Retry Count',
+    'CTA Slot',
+    'Pick Rank',
     'iOS Browser',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
@@ -8625,6 +8627,8 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Parent Challenge ID'));
     assert.ok(fullHeaders.includes('Retry After Sec'));
     assert.ok(fullHeaders.includes('Retry Count'));
+    assert.ok(fullHeaders.includes('CTA Slot'));
+    assert.ok(fullHeaders.includes('Pick Rank'));
     assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'iOS Browser');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
@@ -8675,6 +8679,8 @@ async function runSupportFormTests() {
         'Parent Challenge ID',
         'Retry After Sec',
         'Retry Count',
+        'CTA Slot',
+        'Pick Rank',
         'iOS Browser',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
@@ -10596,6 +10602,275 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 38 Passed: Single-segment league hub CTAs and 404 recovery CTAs verified across EN/ES routes'
+    );
+  }
+
+  // ── Test 39: Offline batch persistence, failed-fetch re-queueing, full metadata replay, & guard isolation ──
+  {
+    const sharedLs = {};
+    let beaconCalls = 0;
+
+    // 39a. Offline gameplay persists page_view, game_start, guess, game_end, share, streak_* without fetch/sendBeacon
+    const offEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/es/games/top_transfers_d2.html',
+      consent: 'granted',
+      onLine: false,
+      puzzleNum: 88,
+      puzzleId: 8802,
+      sharedLocalStorage: sharedLs,
+      sendBeacon: () => {
+        beaconCalls++;
+        return true;
+      },
+    });
+    offEnv.FootyUI.trackGuess({ guess: 'Pedri', isCorrect: true, score: 1, maxScore: 5 });
+    offEnv.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 5, maxScore: 5 });
+    offEnv.FootyUI.trackEvent('share', { method: 'clipboard', share_surface: 'result_modal' });
+    offEnv.FootyUI.trackEvent('streak_milestone_reached', { streak: 7 });
+
+    assert.strictEqual(
+      offEnv.fetchCalls.length,
+      0,
+      'Offline gameplay must not dispatch fetch() calls'
+    );
+    assert.strictEqual(beaconCalls, 0, 'Offline gameplay must not dispatch sendBeacon() calls');
+    const persisted = JSON.parse(sharedLs.playmaker_offline_telemetry_queue || '[]');
+    assert.deepStrictEqual(
+      persisted.map((e) => e.eventName),
+      ['page_view', 'game_start', 'guess', 'game_end', 'share', 'streak_milestone_reached'],
+      'All offline gameplay events must be persisted in playmaker_offline_telemetry_queue'
+    );
+    const persistedGuess = persisted.find((e) => e.eventName === 'guess');
+    assert.strictEqual(persistedGuess.gameId, 'top_transfers');
+    assert.strictEqual(persistedGuess.puzzleNum, 88);
+    assert.strictEqual(persistedGuess.puzzleId, 8802);
+    assert.strictEqual(persistedGuess.isBackInTime, true);
+    assert.strictEqual(persistedGuess.locale, 'es');
+    assert.strictEqual(persistedGuess.url, 'https://playmaker.best/es/games/top_transfers_d2.html');
+
+    // 39b. Reconnect on a DIFFERENT online page replays all offline events with original metadata
+    //      WITHOUT blocking the active page's own page_view or game_start
+    const onEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      onLine: true,
+      puzzleNum: 99,
+      puzzleId: 9901,
+      sharedLocalStorage: sharedLs,
+    });
+    const replayedEvents = onEnv.fetchCalls.filter((c) => c.body?.gameId === 'top_transfers');
+    assert.deepStrictEqual(
+      replayedEvents.map((c) => c.body.eventName),
+      ['page_view', 'game_start', 'guess', 'game_end', 'share', 'streak_milestone_reached'],
+      'Online load must replay all queued offline gameplay events'
+    );
+    const replayedGameEnd = replayedEvents.find((c) => c.body.eventName === 'game_end').body;
+    assert.strictEqual(replayedGameEnd.puzzleNum, 88);
+    assert.strictEqual(replayedGameEnd.puzzleId, 8802);
+    assert.strictEqual(replayedGameEnd.isBackInTime, true);
+    assert.strictEqual(replayedGameEnd.locale, 'es');
+    assert.strictEqual(replayedGameEnd.score, 5);
+    assert.strictEqual(replayedGameEnd.won, true);
+    assert.strictEqual(
+      replayedGameEnd.timestamp,
+      persisted.find((e) => e.eventName === 'game_end').timestamp
+    );
+
+    // Active page's own page_view must NOT have been blocked by replayed offline page_view
+    const activePageViews = onEnv.fetchCalls.filter(
+      (c) => c.body?.eventName === 'page_view' && c.body?.gameId === 'linem_up'
+    );
+    assert.strictEqual(
+      activePageViews.length,
+      1,
+      'Active page page_view must still fire after replaying offline page_view'
+    );
+
+    // Active page's own game_start must NOT have been blocked by replayed offline game_start
+    onEnv.FootyUI.trackEvent('game_start');
+    const activeStarts = onEnv.fetchCalls.filter(
+      (c) => c.body?.eventName === 'game_start' && c.body?.gameId === 'linem_up'
+    );
+    assert.strictEqual(
+      activeStarts.length,
+      1,
+      'Active page game_start must still fire after replaying offline game_start'
+    );
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      sharedLs.playmaker_offline_telemetry_queue,
+      undefined,
+      'Offline queue must clear after successful replay'
+    );
+
+    // 39c. Online event fires AFTER active page already tracked page_view and game_start ->
+    //      queued offline page_view and game_start still replay cleanly
+    const lateTs = new Date(Date.now() - 5000).toISOString();
+    sharedLs.playmaker_offline_telemetry_queue = JSON.stringify([
+      {
+        eventName: 'page_view',
+        params: {},
+        timestamp: lateTs,
+        gameId: 'club_connect',
+        puzzleNum: 12,
+        puzzleId: 1200,
+        isBackInTime: false,
+        url: 'https://playmaker.best/games/club_connect.html',
+        locale: 'en',
+        display_mode: 'browser',
+      },
+      {
+        eventName: 'game_start',
+        params: {},
+        timestamp: lateTs,
+        gameId: 'club_connect',
+        puzzleNum: 12,
+        puzzleId: 1200,
+        isBackInTime: false,
+        url: 'https://playmaker.best/games/club_connect.html',
+        locale: 'en',
+        display_mode: 'browser',
+      },
+    ]);
+    onEnv.fetchCalls.length = 0;
+    onEnv.win.dispatchWindowEvent('online');
+    assert.deepStrictEqual(
+      onEnv.fetchCalls.map((c) => `${c.body.gameId}:${c.body.eventName}`),
+      ['club_connect:page_view', 'club_connect:game_start'],
+      'Replayed offline page_view/game_start must not be dropped when active page already tracked them'
+    );
+    await new Promise((r) => setImmediate(r));
+
+    // 39d. Rejected fetch() re-queues failed batch into playmaker_offline_telemetry_queue
+    const rejectLs = {};
+    const rejectSandbox = {
+      window: {
+        location: {
+          href: 'https://playmaker.best/games/passport_fc.html',
+          hostname: 'playmaker.best',
+          pathname: '/games/passport_fc.html',
+          search: '',
+          hash: '',
+          origin: 'https://playmaker.best',
+        },
+        PUZZLE_NUMBER: 55,
+        PUZZLE_ID: 5500,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        matchMedia: () => ({ matches: false }),
+      },
+      document: {
+        readyState: 'complete',
+        visibilityState: 'visible',
+        referrer: '',
+        documentElement: { lang: 'en', style: { setProperty: () => {} } },
+        head: createMockElement('head', 'HEAD'),
+        body: createMockElement('body', 'BODY'),
+        createElement: (tag) => createMockElement('', tag),
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(rejectLs, k) ? rejectLs[k] : null),
+        setItem: (k, v) => {
+          rejectLs[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete rejectLs[k];
+        },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      navigator: { onLine: true, language: 'en-US', userAgent: 'node-vm-test' },
+      fetch: () => Promise.reject(new Error('simulated network error')),
+      URL,
+      URLSearchParams,
+      TextEncoder,
+      console: { ...console, error: () => {} },
+      Date,
+      Math,
+      JSON,
+      setTimeout: (fn, ms) => {
+        if (ms === 5000 && typeof fn === 'function') {
+          fn();
+          return null;
+        }
+        return 0;
+      },
+      clearTimeout: () => {},
+      crypto: { randomUUID: () => '22222222-2222-3333-4444-555555555555' },
+    };
+    rejectLs.playmaker_cookie_consent = 'granted';
+    rejectSandbox.window.window = rejectSandbox.window;
+    rejectSandbox.window.document = rejectSandbox.document;
+    rejectSandbox.window.navigator = rejectSandbox.navigator;
+    rejectSandbox.self = rejectSandbox.window;
+    rejectSandbox.location = rejectSandbox.window.location;
+    rejectSandbox.globalThis = rejectSandbox;
+    vm.runInNewContext(FOOTY_UI_CODE, rejectSandbox);
+    rejectSandbox.window.FootyUI.trackEvent('share', { method: 'copy' });
+    await new Promise((r) => setImmediate(r));
+    const requeued = JSON.parse(rejectLs.playmaker_offline_telemetry_queue || '[]');
+    assert.ok(
+      requeued.some((e) => e.eventName === 'share' && e.gameId === 'passport_fc'),
+      'Rejected fetch() must re-queue unsent chunk into playmaker_offline_telemetry_queue'
+    );
+
+    // 39e. Queue cap (100) and 7-day TTL pruning on write
+    const oldTs = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const freshTs = new Date(Date.now() - 1000).toISOString();
+    const capStore = {
+      playmaker_cookie_consent: 'granted',
+      playmaker_offline_telemetry_queue: JSON.stringify([
+        { eventName: 'expired_ev', params: {}, timestamp: oldTs, gameId: 'offline' },
+        ...Array.from({ length: 100 }, (_, i) => ({
+          eventName: `seeded_${i}`,
+          params: {},
+          timestamp: freshTs,
+          gameId: 'linem_up',
+          puzzleNum: 1,
+          puzzleId: 1,
+        })),
+      ]),
+    };
+    const capEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      onLine: false,
+      sharedLocalStorage: capStore,
+    });
+    capEnv.FootyUI.trackEvent('share', { method: 'copy' });
+    const capped = JSON.parse(capStore.playmaker_offline_telemetry_queue || '[]');
+    assert.strictEqual(capped.length, 100, 'Offline queue must enforce 100-item cap on write');
+    assert.strictEqual(
+      capped.some((e) => e.eventName === 'expired_ev'),
+      false,
+      'Expired (>7d) entries must be pruned on write'
+    );
+    assert.strictEqual(capped[capped.length - 1].eventName, 'share');
+
+    // 39f. Consent denied clears queue immediately and prevents writes
+    capEnv.FootyUI.FootyConsent.setConsent('denied');
+    assert.strictEqual(
+      capStore.playmaker_offline_telemetry_queue,
+      undefined,
+      'Denying consent must clear playmaker_offline_telemetry_queue immediately'
+    );
+    capEnv.FootyUI.trackEvent('share', { method: 'copy' });
+    assert.strictEqual(
+      capStore.playmaker_offline_telemetry_queue,
+      undefined,
+      'Events fired after consent denial must never write to playmaker_offline_telemetry_queue'
+    );
+
+    console.log(
+      '  ✓ Test 39 Passed: Offline batch persistence, failed-fetch re-queueing, full metadata replay, guard isolation, cap/TTL, and consent denial cleanup verified'
     );
   }
 

@@ -5,38 +5,28 @@ import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
 
 function getActiveLeagueContext() {
-  const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
+  const lm = typeof window < 'u' && window.FootyLeagueMode;
   const slug = lm?.active?.slug;
   if (!slug) return null;
   const modes = lm.LEAGUE_MODES?.[slug];
   return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
 }
 
-function cmpNewOrder(a, b) {
-  if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
-  if (a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
-    return a.puzzleNum - b.puzzleNum;
-  }
-  return a.originalIndex - b.originalIndex;
+function cmpNewOrder(a, b, key = 'isNew') {
+  const aNew = !!a[key];
+  if (aNew !== !!b[key]) return aNew ? -1 : 1;
+  return aNew && a.puzzleNum !== b.puzzleNum
+    ? a.puzzleNum - b.puzzleNum
+    : a.originalIndex - b.originalIndex;
 }
 
 // ────────────────────────────────────────────────────────
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
 export const FootyDailyProgress = (() => {
-  const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-  const NEXT_PRIORITY = {
-    in_progress: 1,
-    unplayed: 2,
-  };
-
   function getMsUntilUtcMidnight(nowInput) {
     const now =
-      nowInput instanceof Date
-        ? nowInput
-        : typeof nowInput === 'number'
-          ? new Date(nowInput)
-          : new Date();
+      nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
     return Math.max(
       0,
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
@@ -44,36 +34,33 @@ export const FootyDailyProgress = (() => {
   }
 
   function formatUtcCountdown(nowInput) {
-    const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
-    const p = (n) => String(n).padStart(2, '0');
-    return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+    const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
+    return [s / 3600, (s % 3600) / 60, s % 60].map((n) => String(n | 0).padStart(2, '0')).join(':');
   }
 
-  function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-    const isObj = intervalMs && typeof intervalMs === 'object';
-    const iv = isObj ? intervalMs.intervalMs : intervalMs;
-    const cb =
-      typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover;
-    const resolvedInterval = typeof iv === 'number' ? iv : 1000;
-    const rolloverCb = typeof cb === 'function' ? cb : null;
+  function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
+    const rawMs = opts?.intervalMs ?? opts;
+    const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
+    const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
     let lastDateStr = todayStr();
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
-    const timerId = setInterval(() => {
-      const now = new Date();
-      const currentDateStr = now.toISOString().slice(0, 10);
-      onTick?.(formatUtcCountdown(now));
-      if (currentDateStr !== lastDateStr) {
-        const prevDateStr = lastDateStr;
-        lastDateStr = currentDateStr;
-        rolloverCb?.(currentDateStr, prevDateStr);
-      }
-    }, resolvedInterval);
+    const timerId = setInterval(
+      () => {
+        const now = new Date();
+        const currentDateStr = now.toISOString().slice(0, 10);
+        onTick?.(formatUtcCountdown(now));
+        if (currentDateStr !== lastDateStr) {
+          const prevDateStr = lastDateStr;
+          lastDateStr = currentDateStr;
+          rolloverCb?.(currentDateStr, prevDateStr);
+        }
+      },
+      typeof rawMs === 'number' ? rawMs : 1000
+    );
     timerId?.unref?.();
-    return () => {
-      if (typeof clearInterval === 'function') clearInterval(timerId);
-    };
+    return () => clearInterval?.(timerId);
   }
 
   const resolveLocale = (opts = {}) => {
@@ -105,11 +92,7 @@ export const FootyDailyProgress = (() => {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
     const leagueSlug =
-      opts.league !== undefined
-        ? opts.league
-        : context === 'game'
-          ? getActiveLeagueContext()?.slug || ''
-          : '';
+      opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
@@ -127,13 +110,6 @@ export const FootyDailyProgress = (() => {
     return lang === 'es' ? '/es/' : '/';
   }
 
-  function getLocalizedGameTitle(game, lang) {
-    if (!game) return '';
-    if (lang === 'es' && game.name_es) return game.name_es;
-    const fallback = game.defaultName || game.name || game.id || '';
-    return game.nameKey ? _tKey(game.nameKey, fallback, {}, lang) : fallback;
-  }
-
   function getSnapshot(opts = {}) {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
@@ -142,19 +118,16 @@ export const FootyDailyProgress = (() => {
     const sourceList = Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
     const liveGames = sourceList.filter(
       (g) =>
-        g &&
-        g.status !== 'coming_soon' &&
-        (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+        g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
     );
-    const statusByGameId = opts.statusByGameId || null;
+    const statusByGameId = opts.statusByGameId;
+    const targetDate = opts.targetDate;
 
     const enriched = liveGames.map((game, originalIndex) => {
-      let todayStatus = { status: 'unplayed' };
-      if (statusByGameId?.get && statusByGameId.has(game.id)) {
-        todayStatus = statusByGameId.get(game.id);
-      } else if (statusByGameId && Object.hasOwn(statusByGameId, game.id)) {
-        todayStatus = statusByGameId[game.id];
-      } else {
+      let todayStatus =
+        statusByGameId?.get?.(game.id) ??
+        (statusByGameId && Object.hasOwn(statusByGameId, game.id) ? statusByGameId[game.id] : null);
+      if (!todayStatus) {
         try {
           todayStatus = new FootyStorage(
             game.id,
@@ -163,37 +136,49 @@ export const FootyDailyProgress = (() => {
         } catch (_) {}
       }
       const status = todayStatus?.status || 'unplayed';
+      const fallbackTitle = game.defaultName || game.name || game.id || '';
+      const title =
+        lang === 'es' && game.name_es
+          ? game.name_es
+          : game.nameKey
+            ? _tKey(game.nameKey, fallbackTitle, {}, lang)
+            : fallbackTitle;
       return {
         id: game.id,
-        title: getLocalizedGameTitle(game, lang),
+        title,
         icon: game.icon || 'sports_soccer',
         color: game.color || game.accentHex || '#059669',
         file: extractGameFile(game),
         url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
         status,
-        todayStatus,
-        isCompleted: COMPLETED_STATUSES.has(status),
-        isNew: isNewGame(game),
-        puzzleNum: getGamePuzzleNum(game),
+        todayStatus: todayStatus || { status },
+        isCompleted: status === 'won' || status === 'partial' || status === 'loss',
+        isNew: isNewGame(game, targetDate),
+        isNewBoost: isNewGame(game, targetDate, 7),
+        puzzleNum: getGamePuzzleNum(game, targetDate),
         originalIndex,
       };
     });
 
     const total = enriched.length;
     const completed = enriched.filter((g) => g.isCompleted).length;
-    const remaining = Math.max(0, total - completed);
-    const candidates = enriched
+    const remaining = total - completed;
+    const nextCandidates = enriched
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-      .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 2 }))
-      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
+      .sort(
+        (a, b) =>
+          (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
+      )
+      .slice(0, 3);
 
     return {
       completed,
       total,
       remaining,
-      percent: total > 0 ? Math.round((completed / total) * 100) : 0,
-      allCompleted: total > 0 && remaining === 0,
-      nextGame: candidates[0] || null,
+      percent: total ? Math.round((completed / total) * 100) : 0,
+      allCompleted: total > 0 && !remaining,
+      nextGame: nextCandidates[0] || null,
+      nextCandidates,
       games: enriched,
       locale: lang,
       league: leagueCtx?.slug || '',
@@ -217,7 +202,7 @@ export function initGameSuggestions(opts = {}) {
   const currentGame =
     opts.currentGame ||
     container.getAttribute?.('data-current-game') ||
-    (typeof window !== 'undefined' ? window.GAME_ID : '') ||
+    (typeof window < 'u' ? window.GAME_ID : '') ||
     '';
   const lang = isSpanishLocale() ? 'es' : 'en';
   const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
@@ -235,12 +220,11 @@ export function initGameSuggestions(opts = {}) {
 
   const otherGames = snap.games
     .filter((g) => g.id !== currentGame)
-    .map((g) => ({
-      ...GAMES_REGISTRY.find((r) => r.id === g.id),
-      ...g,
-      rank: STATUS_PRIORITY[g.status] || 1,
-    }))
-    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
+    .map((g) => ({ ...GAMES_REGISTRY.find((r) => r.id === g.id), ...g }))
+    .sort(
+      (a, b) =>
+        (STATUS_PRIORITY[a.status] || 1) - (STATUS_PRIORITY[b.status] || 1) || cmpNewOrder(a, b)
+    );
 
   const cardsHtml = otherGames
     .map((game) => {
