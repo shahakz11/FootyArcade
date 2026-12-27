@@ -475,7 +475,7 @@
     'onboarding-DIGSZDH2.js',
     'settings-EQ7V7YWN.js',
     'share-A6LB2KFY.js',
-    'stats-E5VWL77I.js',
+    'stats-OJRFSAGH.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1162,9 +1162,13 @@
 
     const hasActiveReminder = hasActiveReminderLocal();
     const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const bannerVariant = isComeback ? comebackStatus : 'at_risk';
+    const bannerFreezes = Number.isFinite(freezes) ? freezes : 0;
     let titleHtml;
     let descHtml;
     let actionsHtml;
+    let comebackTarget = null;
+    let riskNextGame = null;
     if (isComeback) {
       const isRepair = comebackStatus === 'repair_available';
       const variant = isRepair ? 'repair' : 'frost';
@@ -1227,19 +1231,20 @@
             null,
             lang
           );
-      const target = resolveLobbyComebackCtaTarget(comebackStatus, {
+      comebackTarget = resolveLobbyComebackCtaTarget(comebackStatus, {
         lang,
         snapshot,
         statsByGameId,
       });
       const ctaHref =
-        target?.href || (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+        comebackTarget?.href ||
+        (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
 
       const comebackRemindBtnHtml = hasActiveReminder
         ? ''
         : `<button type="button" id="fa-streak-comeback-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
       titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> ${titleText}`;
-      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${target?.kind || ''}">${ctaText}</a>${comebackRemindBtnHtml}`;
+      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}">${ctaText}</a>${comebackRemindBtnHtml}`;
     } else {
       banner.className = 'fa-streak-risk-banner mb-3';
       banner.removeAttribute?.('data-comeback-status');
@@ -1272,7 +1277,7 @@
             )}`
           : '';
       descHtml = `${descText}${freezeText}`;
-      const nextGame = explicitNextGame || snapshot?.nextGame || null;
+      riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
         String(val ?? '')
           .replace(/&/g, '&amp;')
@@ -1280,17 +1285,17 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
-      const playLabel = nextGame?.title
+      const playLabel = riskNextGame?.title
         ? tr(
             'streak_risk_play_cta',
-            isEs ? `Jugar ${nextGame.title}` : `Play ${nextGame.title}`,
-            { game: nextGame.title },
+            isEs ? `Jugar ${riskNextGame.title}` : `Play ${riskNextGame.title}`,
+            { game: riskNextGame.title },
             lang
           )
         : tr('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game', null, lang);
       const playBtnHtml =
-        nextGame && nextGame.url
-          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(nextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
+        riskNextGame && riskNextGame.url
+          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
           : '';
       const riskRemindBtnHtml = hasActiveReminder
         ? ''
@@ -1309,8 +1314,9 @@
     const todayKey = getUtcTodayStr();
     const bannerEvt = {
       surface: 'lobby',
+      reason: bannerVariant,
       arcade_streak: displayStreak,
-      streak_freezes_remaining: Number.isFinite(freezes) ? freezes : 0,
+      streak_freezes_remaining: bannerFreezes,
       date_key: todayKey,
     };
     const bannerViewKey = 'fa_streak_risk_banner_viewed_lobby';
@@ -1324,6 +1330,32 @@
     if (!alreadyViewedToday) {
       ui()?.trackEvent?.('streak_risk_banner_view', bannerEvt);
     }
+    banner.querySelector('#fa-streak-comeback-cta')?.addEventListener('click', () => {
+      const comebackAction = comebackTarget?.kind || '';
+      ui()?.trackEvent?.('streak_risk_banner_click', {
+        useBeacon: true,
+        surface: 'lobby',
+        from_game: 'lobby',
+        to_game: comebackTarget?.gameId || 'top_transfers',
+        reason: bannerVariant,
+        arcade_streak: displayStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayKey,
+        ...(comebackAction ? { extraDetails: `comeback_action: ${comebackAction}` } : {}),
+      });
+    });
+    banner.querySelector('#fa-streak-risk-play-btn')?.addEventListener('click', () => {
+      ui()?.trackEvent?.('streak_risk_banner_click', {
+        useBeacon: true,
+        surface: 'lobby',
+        from_game: 'lobby',
+        to_game: riskNextGame?.id || '',
+        reason: bannerVariant,
+        arcade_streak: displayStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayKey,
+      });
+    });
     banner.querySelector('#fa-streak-risk-dismiss-btn')?.addEventListener('click', () => {
       dismissStreakRiskTodayLocal();
       ui()?.trackEvent?.('streak_risk_banner_dismiss', bannerEvt);
