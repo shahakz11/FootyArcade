@@ -273,6 +273,9 @@ function loadGasSandbox({
   urlFetchHandler = null,
   urlFetchAllHandler = null,
   utilities = null,
+  sheetsApi = null,
+  spreadsheetId = '',
+  warnLog = null,
 } = {}) {
   const gasCode = fs.readFileSync(path.join(REPO_ROOT, sourceFile), 'utf8');
   const mockCache = cache || createMockCache();
@@ -285,9 +288,16 @@ function loadGasSandbox({
       return sheets[name];
     },
   };
+  if (spreadsheetId) {
+    mockSpreadsheet.getId = () => spreadsheetId;
+  }
 
   const sandbox = {
-    console: { log: () => {}, warn: () => {}, error: () => {} },
+    console: {
+      log: () => {},
+      warn: warnLog ? (...args) => warnLog.push(args.map(String).join(' ')) : () => {},
+      error: () => {},
+    },
     Logger: { log: () => {} },
     CacheService: cacheService || {
       getScriptCache: () => mockCache,
@@ -307,12 +317,14 @@ function loadGasSandbox({
         getProperty: (key) => {
           if (key === 'GEMINI_API_KEY') return geminiKey;
           if (key === 'ADMIN_API_TOKEN') return adminToken;
+          if (key === 'SHEET_SPREADSHEET_ID') return spreadsheetId;
           return '';
         },
         getProperties: () => {
           const out = {};
           if (geminiKey) out.GEMINI_API_KEY = geminiKey;
           if (adminToken) out.ADMIN_API_TOKEN = adminToken;
+          if (spreadsheetId) out.SHEET_SPREADSHEET_ID = spreadsheetId;
           return out;
         },
       }),
@@ -385,6 +397,9 @@ function loadGasSandbox({
   };
   if (utilities) {
     sandbox.Utilities = utilities;
+  }
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
   }
 
   vm.createContext(sandbox);
@@ -1902,6 +1917,778 @@ async function runTests() {
     );
     console.log(
       '  ✓ GAS handlePuzzleAudit batches 25 flagged reviews into 1 getLastRow + 1 setValues + 1 contiguous validation/style call'
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 8d-8i. GAS: doGet get_overrides Sheets API v4 projected reads & SpreadsheetApp fallback
+  // ------------------------------------------------------------------
+  const FULL_OVERRIDE_HEADERS = [
+    'Timestamp',
+    'Game ID',
+    'Puzzle Number',
+    'Player Name',
+    'Stat',
+    'Fee Amount',
+    'Year',
+    'From Club',
+    'To Club',
+    'Goals',
+    'Reason',
+    'Status',
+    'Puzzle ID',
+    'Table Number',
+    'Table Numbers',
+    'Nationality',
+    'Club',
+    'Appearances',
+    'Step Number',
+    'Player ID',
+    'Applied Date',
+  ];
+
+  function a1ColToIndex(letters) {
+    let idx = 0;
+    for (let i = 0; i < letters.length; i++) {
+      idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+  }
+
+  function createMockOverridesSheetsV4(rows, { throwOnBatchGet = false } = {}) {
+    const batchGetCalls = [];
+    const sheetsApi = {
+      Spreadsheets: {
+        Values: {
+          batchGet: (spreadsheetId, opts) => {
+            const ranges = Array.isArray(opts && opts.ranges) ? Array.from(opts.ranges) : [];
+            batchGetCalls.push({ spreadsheetId, ranges });
+            if (throwOnBatchGet) {
+              throw new Error('Simulated Sheets v4 batchGet failure');
+            }
+            const valueRanges = ranges.map((range) => {
+              const bangIdx = range.indexOf('!');
+              const a1 = bangIdx >= 0 ? range.slice(bangIdx + 1) : range;
+              if (a1 === '1:1') {
+                return { range, values: rows.length > 0 ? [rows[0].slice()] : [] };
+              }
+              const colOpenMatch = a1.match(/^([A-Z]+)(\d+):([A-Z]+)$/);
+              if (colOpenMatch) {
+                const startCol = a1ColToIndex(colOpenMatch[1]);
+                const startRow = parseInt(colOpenMatch[2], 10);
+                const endCol = a1ColToIndex(colOpenMatch[3]);
+                const values = [];
+                for (let r = startRow - 1; r < rows.length; r++) {
+                  const row = rows[r] || [];
+                  const slice = [];
+                  for (let c = startCol; c <= endCol; c++) {
+                    slice.push(c < row.length ? row[c] : '');
+                  }
+                  values.push(slice);
+                }
+                while (
+                  values.length > 0 &&
+                  values[values.length - 1].every((cell) => cell === '' || cell === undefined)
+                ) {
+                  values.pop();
+                }
+                return { range, values };
+              }
+              const rectMatch = a1.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+              if (rectMatch) {
+                const startCol = a1ColToIndex(rectMatch[1]);
+                const startRow = parseInt(rectMatch[2], 10);
+                const endCol = a1ColToIndex(rectMatch[3]);
+                const endRow = parseInt(rectMatch[4], 10);
+                const values = [];
+                for (let r = startRow - 1; r < Math.min(endRow, rows.length); r++) {
+                  const row = rows[r] || [];
+                  const slice = [];
+                  for (let c = startCol; c <= endCol; c++) {
+                    slice.push(c < row.length ? row[c] : '');
+                  }
+                  while (
+                    slice.length > 0 &&
+                    (slice[slice.length - 1] === '' || slice[slice.length - 1] === undefined)
+                  ) {
+                    slice.pop();
+                  }
+                  values.push(slice);
+                }
+                return { range, values };
+              }
+              assert.fail(`Unexpected A1 range in mock Sheets v4 batchGet: ${range}`);
+            });
+            return { spreadsheetId, valueRanges };
+          },
+        },
+      },
+    };
+    return { sheetsApi, batchGetCalls };
+  }
+
+  // 8d. Cold cache miss with persisted spreadsheet ID uses Sheets v4 projected reads (0 SpreadsheetApp calls)
+  {
+    const recentIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const expiredIso = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+    const sheetRows = [
+      FULL_OVERRIDE_HEADERS,
+      // Row 2: Approved, unapplied -> MATCH
+      [
+        '2026-12-20T00:00:00Z',
+        'top_transfers',
+        42,
+        '<b>Zinedine Zidane</b>',
+        '€77.5M',
+        77500000,
+        '2001',
+        'Juventus',
+        'Real Madrid',
+        0,
+        'Verified <script>alert(1)</script>',
+        'Approved',
+        '42',
+        '',
+        '',
+        'France',
+        'Real Madrid',
+        '',
+        '',
+        'zidane_1',
+        '',
+      ],
+      // Row 3: Pending -> SKIP
+      [
+        '2026-12-20T00:00:00Z',
+        'top_transfers',
+        42,
+        'Pending Player',
+        '€50M',
+        50000000,
+        '2020',
+        'A',
+        'B',
+        0,
+        'Pending',
+        'Pending',
+        '42',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 4: Approved, expired (>48h) -> SKIP
+      [
+        '2026-12-10T00:00:00Z',
+        'top_transfers',
+        42,
+        'Expired Baked Player',
+        '€40M',
+        40000000,
+        '2018',
+        'A',
+        'B',
+        0,
+        'Old baked',
+        'Approved',
+        '42',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        expiredIso,
+      ],
+      // Row 5: Approved, within 48h grace window -> MATCH
+      [
+        '2026-12-20T00:00:00Z',
+        'top_transfers',
+        42,
+        'Kaka',
+        '€67M',
+        67000000,
+        '2009',
+        'AC Milan',
+        'Real Madrid',
+        0,
+        'Recent bake grace',
+        'Approved',
+        '42',
+        '',
+        '',
+        'Brazil',
+        'Real Madrid',
+        '',
+        '',
+        'kaka_1',
+        recentIso,
+      ],
+      // Row 6: Approved, unparseable Applied Date (fail-safe) -> MATCH
+      [
+        '2026-12-20T00:00:00Z',
+        'top_scorers',
+        7,
+        'Thierry Henry',
+        '30 Goals',
+        0,
+        '2004',
+        '',
+        'Arsenal',
+        30,
+        'Verified',
+        'Approved',
+        '7',
+        '',
+        '',
+        'France',
+        'Arsenal',
+        '',
+        '',
+        'henry_1',
+        'not-a-date',
+      ],
+    ];
+    const trackedSheet = createTrackedSheet(sheetRows);
+    const { sheetsApi, batchGetCalls } = createMockOverridesSheetsV4(sheetRows);
+    const { sandbox, mockCache, getSpreadsheetOpenCount } = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': trackedSheet },
+      sheetsApi,
+      spreadsheetId: 'sheet-overrides-v4-1',
+    });
+
+    const res1 = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res1.status, 'success');
+    assert.strictEqual(res1.overrides.length, 2, 'Must return the 2 active approved overrides');
+    assert.strictEqual(res1.overrides[0].player_name, 'Zinedine Zidane');
+    assert(!res1.overrides[0].reason.includes('<script>'), 'Must preserve HTML sanitization');
+    assert.strictEqual(res1.overrides[1].player_name, 'Kaka');
+    assert.strictEqual(
+      getSpreadsheetOpenCount(),
+      0,
+      'Cold get_overrides with persisted spreadsheet ID must make 0 SpreadsheetApp.getActiveSpreadsheet() calls'
+    );
+    assert.strictEqual(
+      trackedSheet.stats.getDataRangeCalls,
+      0,
+      'Cold get_overrides via Sheets v4 must make 0 getDataRange() calls'
+    );
+    assert.strictEqual(
+      batchGetCalls.length,
+      2,
+      'Cold get_overrides with matching rows must perform 2 batchGet calls (headers+filters, then matched rows)'
+    );
+    assert.deepStrictEqual(batchGetCalls[0].ranges, [
+      "'Puzzle Overrides'!1:1",
+      "'Puzzle Overrides'!L2:L",
+      "'Puzzle Overrides'!U2:U",
+    ]);
+    assert.deepStrictEqual(batchGetCalls[1].ranges, [
+      "'Puzzle Overrides'!A2:U2",
+      "'Puzzle Overrides'!A5:U6",
+    ]);
+    assert(
+      mockCache.store.has('sheet_headers_v2_puzzle_overrides'),
+      'Header map must be cached in SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES'
+    );
+    assert(
+      mockCache.store.has('overrides_v1_all'),
+      'Approved overrides must be cached in OVERRIDES_CACHE_KEY_ALL'
+    );
+
+    // Warm request: 0 batchGet calls and 0 SpreadsheetApp calls
+    const resWarm = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_scorers', puzzleNum: '7' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resWarm.overrides.length, 1);
+    assert.strictEqual(resWarm.overrides[0].player_name, 'Thierry Henry');
+    assert.strictEqual(batchGetCalls.length, 2, 'Warm request must perform 0 new batchGet calls');
+    assert.strictEqual(getSpreadsheetOpenCount(), 0);
+
+    // Simulate 10-minute override cache expiry while 6-hour header cache remains warm
+    mockCache.remove('overrides_v1_all');
+    const resColdWithWarmHeaders = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '42' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resColdWithWarmHeaders.overrides.length, 2);
+    assert.strictEqual(batchGetCalls.length, 4);
+    assert.deepStrictEqual(
+      batchGetCalls[2].ranges,
+      ["'Puzzle Overrides'!L2:L", "'Puzzle Overrides'!U2:U"],
+      'When header map is cached, initial batchGet must skip 1:1 and read only Status and Applied Date'
+    );
+    assert.strictEqual(getSpreadsheetOpenCount(), 0);
+    console.log(
+      '  ✓ GAS get_overrides uses Sheets v4 projected reads (0 SpreadsheetApp/getDataRange calls) with header caching'
+    );
+  }
+
+  // 8e. Empty-match fast return completes in 1 batchGet call and skips full row fetch
+  {
+    const expiredIso = new Date(Date.now() - 96 * 60 * 60 * 1000).toISOString();
+    const emptyMatchRows = [
+      FULL_OVERRIDE_HEADERS,
+      [
+        '2026-12-20T00:00:00Z',
+        'top_transfers',
+        1,
+        'Pending Only',
+        '€50M',
+        50000000,
+        '2020',
+        'A',
+        'B',
+        0,
+        'Pending',
+        'Pending',
+        '1',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        '2026-12-10T00:00:00Z',
+        'top_transfers',
+        1,
+        'Expired Approved',
+        '€40M',
+        40000000,
+        '2019',
+        'A',
+        'B',
+        0,
+        'Baked',
+        'Approved',
+        '1',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        expiredIso,
+      ],
+    ];
+    const { sheetsApi, batchGetCalls } = createMockOverridesSheetsV4(emptyMatchRows);
+    const { sandbox, mockCache, getSpreadsheetOpenCount } = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': createTrackedSheet(emptyMatchRows) },
+      sheetsApi,
+      spreadsheetId: 'sheet-overrides-empty',
+    });
+
+    const resEmpty = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '1' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resEmpty.status, 'success');
+    assert.deepStrictEqual(resEmpty.overrides, []);
+    assert.strictEqual(
+      batchGetCalls.length,
+      1,
+      'Zero matching rows must complete in exactly 1 batchGet call without fetching full row data'
+    );
+    assert.strictEqual(getSpreadsheetOpenCount(), 0);
+
+    // Repeat after clearing overrides_v1_all (with cached headers) -> still 1 batchGet call
+    mockCache.remove('overrides_v1_all');
+    const resEmptyWarmHeaders = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '1' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(resEmptyWarmHeaders.overrides, []);
+    assert.strictEqual(batchGetCalls.length, 2);
+    assert.deepStrictEqual(batchGetCalls[1].ranges, [
+      "'Puzzle Overrides'!L2:L",
+      "'Puzzle Overrides'!U2:U",
+    ]);
+    console.log(
+      '  ✓ GAS get_overrides returns immediately in 1 batchGet call when zero active Approved rows match'
+    );
+  }
+
+  // 8f. Column-order resilience (reordered columns + extra columns)
+  {
+    const reorderedHeaders = [
+      'Internal Note',
+      'Applied Date',
+      'Player Name',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Timestamp',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Extra Trailing Col',
+      'Status',
+    ];
+    const reorderedRows = [
+      reorderedHeaders,
+      [
+        'note-1',
+        '',
+        'Luka Modric',
+        'top_transfers',
+        99,
+        '99',
+        '2026-12-20T00:00:00Z',
+        '€35M',
+        35000000,
+        '2012',
+        'Tottenham',
+        'Real Madrid',
+        0,
+        'Verified',
+        '',
+        '',
+        'Croatia',
+        'Real Madrid',
+        '',
+        '',
+        'modric_1',
+        'extra',
+        'Approved',
+      ],
+      [
+        'note-2',
+        '',
+        'Pending Reordered',
+        'top_transfers',
+        99,
+        '99',
+        '2026-12-20T00:00:00Z',
+        '€20M',
+        20000000,
+        '2015',
+        'A',
+        'B',
+        0,
+        'Pending',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'extra',
+        'Pending',
+      ],
+    ];
+    const { sheetsApi, batchGetCalls } = createMockOverridesSheetsV4(reorderedRows);
+    const { sandbox, mockCache, getSpreadsheetOpenCount } = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': createTrackedSheet(reorderedRows) },
+      sheetsApi,
+      spreadsheetId: 'sheet-overrides-reordered',
+    });
+
+    const resReordered = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '99' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resReordered.status, 'success');
+    assert.strictEqual(resReordered.overrides.length, 1);
+    assert.strictEqual(resReordered.overrides[0].player_name, 'Luka Modric');
+    assert.strictEqual(resReordered.overrides[0].from_club, 'Tottenham');
+    assert.strictEqual(resReordered.overrides[0].to_club, 'Real Madrid');
+    assert.strictEqual(resReordered.overrides[0].player_id, 'modric_1');
+    assert.strictEqual(getSpreadsheetOpenCount(), 0);
+    // Row fetch range must cover all 23 columns (A2:W2)
+    assert.deepStrictEqual(batchGetCalls[batchGetCalls.length - 1].ranges, [
+      "'Puzzle Overrides'!A2:W2",
+    ]);
+
+    // Subsequent cold override miss uses cached headerMap to query W2:W (Status) and B2:B (Applied Date) directly
+    mockCache.remove('overrides_v1_all');
+    const callsBefore = batchGetCalls.length;
+    const resReordered2 = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '99' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resReordered2.overrides.length, 1);
+    assert.deepStrictEqual(batchGetCalls[callsBefore].ranges, [
+      "'Puzzle Overrides'!W2:W",
+      "'Puzzle Overrides'!B2:B",
+    ]);
+    console.log(
+      '  ✓ GAS get_overrides Sheets v4 path handles reordered and extra columns via buildHeaderIndexMap_'
+    );
+  }
+
+  // 8g. Bounded batchGet range chunking when >50 non-contiguous rows match
+  {
+    const manyRows = [FULL_OVERRIDE_HEADERS];
+    for (let i = 0; i < 65; i++) {
+      // Interleave Approved and Pending so every Approved row is a distinct range
+      manyRows.push([
+        '2026-12-20T00:00:00Z',
+        'top_scorers',
+        50,
+        `Approved Player ${i}`,
+        '20 Goals',
+        0,
+        '2022',
+        '',
+        'Club',
+        20,
+        'Verified',
+        'Approved',
+        '50',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]);
+      manyRows.push([
+        '2026-12-20T00:00:00Z',
+        'top_scorers',
+        50,
+        `Pending Player ${i}`,
+        '10 Goals',
+        0,
+        '2022',
+        '',
+        'Club',
+        10,
+        'Pending',
+        'Pending',
+        '50',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]);
+    }
+    const { sheetsApi, batchGetCalls } = createMockOverridesSheetsV4(manyRows);
+    const { sandbox, getSpreadsheetOpenCount } = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': createTrackedSheet(manyRows) },
+      sheetsApi,
+      spreadsheetId: 'sheet-overrides-chunked',
+    });
+
+    const resChunked = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_scorers', puzzleNum: '50' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resChunked.status, 'success');
+    assert.strictEqual(resChunked.overrides.length, 65);
+    assert.strictEqual(getSpreadsheetOpenCount(), 0);
+    // 1 initial filter batchGet + 2 chunked row batchGets (50 + 15)
+    assert.strictEqual(batchGetCalls.length, 3);
+    assert.strictEqual(batchGetCalls[1].ranges.length, 50);
+    assert.strictEqual(batchGetCalls[2].ranges.length, 15);
+    console.log(
+      '  ✓ GAS get_overrides bounds Sheets v4 batchGet row ranges into chunks of <= 50 ranges'
+    );
+  }
+
+  // 8h. SpreadsheetApp fallback on batchGet throw, missing spreadsheetId, and incomplete headers (with warning + identical output)
+  {
+    const fallbackRows = [
+      FULL_OVERRIDE_HEADERS,
+      [
+        '2026-12-20T00:00:00Z',
+        'top_transfers',
+        12,
+        'Cristiano Ronaldo',
+        '€94M',
+        94000000,
+        '2009',
+        'Manchester United',
+        'Real Madrid',
+        0,
+        'Verified',
+        'Approved',
+        '12',
+        '',
+        '',
+        'Portugal',
+        'Real Madrid',
+        '',
+        '',
+        'ronaldo_1',
+        '',
+      ],
+    ];
+
+    // Baseline v4 result for parity comparison
+    const baselineV4 = createMockOverridesSheetsV4(fallbackRows);
+    const baselineEnv = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': createTrackedSheet(fallbackRows) },
+      sheetsApi: baselineV4.sheetsApi,
+      spreadsheetId: 'sheet-parity-1',
+    });
+    const expectedRes = JSON.parse(
+      baselineEnv.sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+
+    // Case 1: batchGet throws -> logs warning and falls back to SpreadsheetApp with identical output
+    const throwWarnings = [];
+    const throwingV4 = createMockOverridesSheetsV4(fallbackRows, { throwOnBatchGet: true });
+    const throwSheet = createTrackedSheet(fallbackRows);
+    const throwEnv = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': throwSheet },
+      sheetsApi: throwingV4.sheetsApi,
+      spreadsheetId: 'sheet-throw-1',
+      warnLog: throwWarnings,
+    });
+    const throwRes = JSON.parse(
+      throwEnv.sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(throwRes, expectedRes);
+    assert.strictEqual(throwEnv.getSpreadsheetOpenCount(), 1);
+    assert.strictEqual(throwSheet.stats.getDataRangeCalls, 1);
+    assert(
+      throwWarnings.some((w) => w.includes('Puzzle Overrides') && w.includes('SpreadsheetApp')),
+      'Throwing batchGet must log a warning before falling back to SpreadsheetApp'
+    );
+
+    // Case 2: getPersistedSpreadsheetId_() returns '' -> logs warning and falls back to SpreadsheetApp
+    const missingIdWarnings = [];
+    const unusedV4 = createMockOverridesSheetsV4(fallbackRows);
+    const missingIdSheet = createTrackedSheet(fallbackRows);
+    const missingIdEnv = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': missingIdSheet },
+      sheetsApi: unusedV4.sheetsApi,
+      spreadsheetId: '',
+      warnLog: missingIdWarnings,
+    });
+    const missingIdRes = JSON.parse(
+      missingIdEnv.sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+    assert.deepStrictEqual(missingIdRes, expectedRes);
+    assert.strictEqual(unusedV4.batchGetCalls.length, 0);
+    assert.strictEqual(missingIdEnv.getSpreadsheetOpenCount(), 1);
+    assert.strictEqual(missingIdSheet.stats.getDataRangeCalls, 1);
+    assert(
+      missingIdWarnings.some((w) => w.includes('Puzzle Overrides') && w.includes('SpreadsheetApp')),
+      'Missing persisted spreadsheet ID must log a warning before falling back to SpreadsheetApp'
+    );
+
+    // Case 3: Header row lacks required columns (legacy 12-col sheet) -> logs warning and falls back
+    const legacyHeaders = FULL_OVERRIDE_HEADERS.slice(0, 12);
+    const legacyRows = [legacyHeaders, fallbackRows[1].slice(0, 12)];
+    const legacyWarnings = [];
+    const legacyV4 = createMockOverridesSheetsV4(legacyRows);
+    const legacySheet = createTrackedSheet(legacyRows);
+    const legacyEnv = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': legacySheet },
+      sheetsApi: legacyV4.sheetsApi,
+      spreadsheetId: 'sheet-legacy-12col',
+      warnLog: legacyWarnings,
+    });
+    const legacyRes = JSON.parse(
+      legacyEnv.sandbox
+        .doGet({
+          parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '12' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(legacyRes.status, 'success');
+    assert.strictEqual(legacyRes.overrides.length, 1);
+    assert.strictEqual(legacyRes.overrides[0].player_name, 'Cristiano Ronaldo');
+    assert.strictEqual(legacyEnv.getSpreadsheetOpenCount(), 1);
+    assert.strictEqual(legacySheet.stats.getDataRangeCalls, 1);
+    assert(
+      legacyWarnings.some((w) => w.includes('lacks required columns')),
+      'Incomplete header row must log a warning and fall back to SpreadsheetApp'
+    );
+    console.log(
+      '  ✓ GAS get_overrides logs a warning and falls back cleanly to SpreadsheetApp on v4 error, missing ID, or incomplete headers'
+    );
+  }
+
+  // 8i. Regression guard: get_overrides must attempt Sheets v4 projected read before SpreadsheetApp fallback
+  {
+    const gasSource = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+    const getOverridesStart = gasSource.indexOf("if (params && params.action === 'get_overrides')");
+    assert(getOverridesStart !== -1, 'Expected get_overrides handler in google-apps-script.js');
+    const getOverridesBlock = gasSource.slice(getOverridesStart, getOverridesStart + 4000);
+    const v4HelperIdx = getOverridesBlock.indexOf('readApprovedOverridesViaSheetsV4_(');
+    const persistedIdIdx = getOverridesBlock.indexOf('getPersistedSpreadsheetId_()');
+    const hasBatchGetIdx = getOverridesBlock.indexOf("hasSheetsValuesMethod_('batchGet')");
+    const fallbackOpenIdx = getOverridesBlock.indexOf('getActiveSpreadsheetAndPersistId_()');
+    assert(
+      v4HelperIdx !== -1 && persistedIdIdx !== -1 && hasBatchGetIdx !== -1,
+      'get_overrides must invoke readApprovedOverridesViaSheetsV4_ with getPersistedSpreadsheetId_() and hasSheetsValuesMethod_("batchGet")'
+    );
+    assert(
+      fallbackOpenIdx !== -1 && v4HelperIdx < fallbackOpenIdx,
+      'get_overrides must attempt Sheets v4 projected read before falling back to getActiveSpreadsheetAndPersistId_()'
+    );
+    console.log(
+      '  ✓ Regression guard: get_overrides prioritizes Sheets v4 projected reads ahead of SpreadsheetApp fallback'
     );
   }
 
