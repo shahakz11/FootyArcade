@@ -1928,6 +1928,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     dark_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
                         "localStorage.setItem('footy_v2_display_prefs', "
                         "JSON.stringify({ theme: 'dark', contrast: 'default' }));"
                     )
@@ -1956,6 +1959,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     hc_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                        "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
                         "localStorage.setItem('footy_v2_display_prefs', "
                         "JSON.stringify({ theme: 'light', contrast: 'high' }));"
                     )
