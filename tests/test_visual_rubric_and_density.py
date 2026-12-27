@@ -1580,12 +1580,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 _MEASURE_EDITORIAL_JS, "default"
                             )
 
-                        if cls.artifact_dir is not None:
-                            screenshot_manifest[route] = _capture_route_screenshots(
-                                page, route, cls.artifact_dir
-                            )
-
                         page.set_viewport_size(NARROW_VIEWPORT)
+                        page.evaluate(
+                            "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
+                        )
                         narrow_metrics = page.evaluate(
                             _MEASURE_MOBILE_JS,
                             {
@@ -1594,6 +1592,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "minTouchPx": min_touch_px,
                             },
                         )
+
+                        if cls.artifact_dir is not None:
+                            screenshot_manifest[route] = _capture_route_screenshots(
+                                page, route, cls.artifact_dir
+                            )
                         guard.assert_no_errors(route)
 
                         routes_data[route] = {
