@@ -351,7 +351,13 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
-                    "() => { const c = document.querySelector('.fa-stats-card--lobby'); return Boolean(c && getComputedStyle(c).transform === 'none'); }",
+                    """() => {
+                        const m = document.getElementById('stats-modal');
+                        const c = document.querySelector('.fa-stats-card--lobby');
+                        if (!m || !c) return false;
+                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
+                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
+                    }""",
                     timeout=5000,
                 )
 
@@ -435,7 +441,13 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
-                    "() => { const c = document.querySelector('.fa-stats-card--lobby'); return Boolean(c && getComputedStyle(c).transform === 'none'); }",
+                    """() => {
+                        const m = document.getElementById('stats-modal');
+                        const c = document.querySelector('.fa-stats-card--lobby');
+                        if (!m || !c) return false;
+                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
+                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
+                    }""",
                     timeout=5000,
                 )
 
