@@ -92,7 +92,7 @@ bootstrapFootyRuntime(
       loadStats,
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal,trackPushLanding'],
     [
       loadPwa,
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
@@ -113,22 +113,23 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const id = el.id,
+          isLobbyBtn = id === 'lobby-stats-btn',
           action = el.getAttribute?.('data-action'),
           isTrophy = action === 'open-trophy-shelf';
-        if (id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
+        if (isLobbyBtn || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
           const ds = el.dataset;
-          const view = isTrophy ? 'trophies' : ds?.view || undefined;
+          const view = isTrophy ? 'trophies' : ds?.view;
           const entrySource =
             ds?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
             (isTrophy
               ? 'trophy_shelf_trigger'
-              : id === 'lobby-stats-btn'
+              : isLobbyBtn
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
           return _open(loadStats, (m) =>
-            m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
+            m.openStatsModal('lobby', el, view ? { view, entrySource } : { entrySource })
           );
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
@@ -156,7 +157,7 @@ bootstrapFootyRuntime(
     trackEvent('page_view');
     const start = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(start, { timeout: 2000 });
+    if (typeof requestIdleCallback < 'u') requestIdleCallback(start, { timeout: 2000 });
     else setTimeout(start, 1);
   }
 );

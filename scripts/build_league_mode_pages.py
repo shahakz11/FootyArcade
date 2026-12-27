@@ -6694,6 +6694,11 @@ def render_league_mode_page(
         count=1,
     )
     html_text = re.sub(
+        r'<link\s+rel="alternate"\s+hreflang="pt-BR"\s+href="[^"]*"\s*/?>',
+        "",
+        html_text,
+    )
+    html_text = re.sub(
         r'<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*/?>',
         f'<link rel="alternate" hreflang="x-default" href="{en_url}" />',
         html_text,
@@ -6742,9 +6747,21 @@ def render_league_mode_page(
         count=1,
     )
 
-    # 3. Update language switcher links in header
+    # 3. Update language switcher links in header and strip inherited PT-BR link + divider
     html_text = html_text.replace(f'href="/games/{game_id}.html"', f'href="{en_path}"', 1)
     html_text = html_text.replace(f'href="/es/games/{game_id}.html"', f'href="{es_path}"', 1)
+    html_text = re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        lambda m: re.sub(
+            r'(?:<span[^>]*>\s*\|\s*</span>\s*)?<a\b[^>]*\bhref="/pt/[^"]*"[^>]*>.*?</a>',
+            "",
+            m.group(0),
+            flags=re.DOTALL,
+        ),
+        html_text,
+        count=1,
+        flags=re.DOTALL,
+    )
 
     # 4. Bind static league context on <body>
     html_text = re.sub(

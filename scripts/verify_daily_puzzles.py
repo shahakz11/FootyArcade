@@ -466,8 +466,10 @@ try:
         has_mixed_cyrillic_latin,
         is_cross_club_alias_leak,
         is_mangled_club_name,
+        is_national_team_country_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
+        is_womens_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
@@ -491,8 +493,10 @@ except ImportError:
         has_mixed_cyrillic_latin,
         is_cross_club_alias_leak,
         is_mangled_club_name,
+        is_national_team_country_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
+        is_womens_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
@@ -3649,6 +3653,26 @@ class PuzzleVerifier:
                     cname,
                 )
 
+            if isinstance(cname, str) and is_womens_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): women's club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
+            if isinstance(cname, str) and is_national_team_country_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): bare national-team country name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             if isinstance(cid, str) and cid.startswith("custom:club:") and cname:
                 expected_custom_cid = make_custom_club_id(cname)
                 if cid != expected_custom_cid:
@@ -3804,7 +3828,10 @@ class PuzzleVerifier:
                         for club_name, eids in cdb_club_to_entities.items()
                         if isinstance(club_name, str)
                         and eids
-                        and is_youth_or_reserve_club_name(club_name)
+                        and (
+                            is_youth_or_reserve_club_name(club_name)
+                            or is_womens_club_name(club_name)
+                        )
                     )
                     if youth_cdb_clubs:
                         sample_desc = ", ".join(
@@ -3816,7 +3843,7 @@ class PuzzleVerifier:
                             0,
                             "ERROR",
                             f".player_career_db.pkl contains {len(youth_cdb_clubs)} youth, reserve, "
-                            f"academy, or school club(s) ({total_edges} edges); sample: {sample_desc}",
+                            f"academy, school, or women's club(s) ({total_edges} edges); sample: {sample_desc}",
                             "club",
                             ".player_career_db.pkl",
                         )
@@ -7353,6 +7380,7 @@ class PuzzleVerifier:
                                         c
                                         for c in clubs
                                         if is_youth_or_reserve_club_name(c)
+                                        or is_womens_club_name(c)
                                         or (
                                             c.strip().lower() not in SENIOR_CLUB_ALLOWLIST
                                             and YOUTH_CLUB_NAME_RE.search(c)
@@ -14998,12 +15026,14 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
             youth_pkl_clubs = sorted(
                 club_key
                 for club_key, eids in club_to_entities.items()
-                if isinstance(club_key, str) and eids and is_youth_or_reserve_club_name(club_key)
+                if isinstance(club_key, str)
+                and eids
+                and (is_youth_or_reserve_club_name(club_key) or is_womens_club_name(club_key))
             )
             if youth_pkl_clubs:
                 errors.append(
                     f".player_career_db.pkl (club_to_entities): Found {len(youth_pkl_clubs)} "
-                    f"youth/reserve/school club(s) (sample: {youth_pkl_clubs[:5]})"
+                    f"youth/reserve/school/women's club(s) (sample: {youth_pkl_clubs[:5]})"
                 )
 
     # 3. Simple daily CSVs

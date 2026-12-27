@@ -90,11 +90,12 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
             }.issubset(img_src)
         )
 
-        # Verified connect origins (Google Apps Script + redirects, Giphy API, GA4)
+        # Verified connect origins (Push Reminders API, Google Apps Script + redirects, Giphy API, GA4)
         connect_src = set(csp.get("connect-src", []))
         self.assertTrue(
             {
                 "'self'",
+                "https://push.playmaker.best",
                 "https://script.google.com",
                 "https://script.googleusercontent.com",
                 "https://api.giphy.com",

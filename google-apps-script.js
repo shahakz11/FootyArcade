@@ -6241,6 +6241,228 @@ function isOverrideAppliedExpired_(rawAppliedDate, cutoffMs) {
   return appliedMs < cutoffMs;
 }
 
+const OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES = 50;
+const OVERRIDES_SHEETS_V4_MAX_CONTIGUOUS_SPAN = 200;
+
+/**
+ * Projected Sheets API v4 read for 'Puzzle Overrides':
+ * 1. Resolves headerMap from SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES (or reads 1:1 in the initial batchGet).
+ * 2. Reads only Status and Applied Date columns to find non-expired Approved row numbers.
+ * 3. Returns immediately with [] when zero rows match.
+ * 4. Fetches only matched row ranges in bounded batchGet chunks and parses via parseOverrideSheetRow_.
+ * Returns { ok: true, overrides } on success or { ok: false } to trigger SpreadsheetApp fallback.
+ */
+function readApprovedOverridesViaSheetsV4_(spreadsheetId, graceCutoffMs) {
+  if (!spreadsheetId) {
+    return { ok: false };
+  }
+  const cutoffMs =
+    typeof graceCutoffMs === 'number' && Number.isFinite(graceCutoffMs)
+      ? graceCutoffMs
+      : Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+
+  try {
+    const quotedSheet = "'Puzzle Overrides'";
+    const defaultStatusIdx = PUZZLE_OVERRIDES_HEADERS.indexOf('Status');
+    const defaultAppliedIdx = PUZZLE_OVERRIDES_HEADERS.indexOf('Applied Date');
+
+    const cachedHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
+    let headerMap = isCompletePuzzleOverridesHeaderMap_(cachedHeaderMap) ? cachedHeaderMap : null;
+    let statusValues = [];
+    let appliedValues = [];
+
+    if (headerMap) {
+      const statusLetter = columnIndexToA1Letter_(headerMap['status']);
+      const appliedLetter = columnIndexToA1Letter_(headerMap['applied date']);
+      const filterBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: [
+          quotedSheet + '!' + statusLetter + '2:' + statusLetter,
+          quotedSheet + '!' + appliedLetter + '2:' + appliedLetter,
+        ],
+      });
+      if (
+        !filterBatch ||
+        !Array.isArray(filterBatch.valueRanges) ||
+        filterBatch.valueRanges.length < 2
+      ) {
+        return { ok: false };
+      }
+      statusValues = Array.isArray(filterBatch.valueRanges[0] && filterBatch.valueRanges[0].values)
+        ? filterBatch.valueRanges[0].values
+        : [];
+      appliedValues = Array.isArray(filterBatch.valueRanges[1] && filterBatch.valueRanges[1].values)
+        ? filterBatch.valueRanges[1].values
+        : [];
+    } else {
+      const defaultStatusLetter = columnIndexToA1Letter_(defaultStatusIdx);
+      const defaultAppliedLetter = columnIndexToA1Letter_(defaultAppliedIdx);
+      const initBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: [
+          quotedSheet + '!1:1',
+          quotedSheet + '!' + defaultStatusLetter + '2:' + defaultStatusLetter,
+          quotedSheet + '!' + defaultAppliedLetter + '2:' + defaultAppliedLetter,
+        ],
+      });
+      if (!initBatch || !Array.isArray(initBatch.valueRanges) || initBatch.valueRanges.length < 3) {
+        return { ok: false };
+      }
+      const headerGrid = Array.isArray(initBatch.valueRanges[0] && initBatch.valueRanges[0].values)
+        ? initBatch.valueRanges[0].values
+        : [];
+      const headerRow = headerGrid.length > 0 && Array.isArray(headerGrid[0]) ? headerGrid[0] : [];
+      headerMap = buildHeaderIndexMap_(headerRow);
+      if (!isCompletePuzzleOverridesHeaderMap_(headerMap)) {
+        console.warn(
+          'Puzzle Overrides header row lacks required columns for Sheets v4 read; falling back to SpreadsheetApp.'
+        );
+        return { ok: false };
+      }
+      safeCachePutJson_(
+        SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+        headerMap,
+        SHEET_HEADERS_CACHE_TTL_SECONDS
+      );
+
+      if (
+        headerMap['status'] === defaultStatusIdx &&
+        headerMap['applied date'] === defaultAppliedIdx
+      ) {
+        statusValues = Array.isArray(initBatch.valueRanges[1] && initBatch.valueRanges[1].values)
+          ? initBatch.valueRanges[1].values
+          : [];
+        appliedValues = Array.isArray(initBatch.valueRanges[2] && initBatch.valueRanges[2].values)
+          ? initBatch.valueRanges[2].values
+          : [];
+      } else {
+        const actualStatusLetter = columnIndexToA1Letter_(headerMap['status']);
+        const actualAppliedLetter = columnIndexToA1Letter_(headerMap['applied date']);
+        const reorderedBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+          ranges: [
+            quotedSheet + '!' + actualStatusLetter + '2:' + actualStatusLetter,
+            quotedSheet + '!' + actualAppliedLetter + '2:' + actualAppliedLetter,
+          ],
+        });
+        if (
+          !reorderedBatch ||
+          !Array.isArray(reorderedBatch.valueRanges) ||
+          reorderedBatch.valueRanges.length < 2
+        ) {
+          return { ok: false };
+        }
+        statusValues = Array.isArray(
+          reorderedBatch.valueRanges[0] && reorderedBatch.valueRanges[0].values
+        )
+          ? reorderedBatch.valueRanges[0].values
+          : [];
+        appliedValues = Array.isArray(
+          reorderedBatch.valueRanges[1] && reorderedBatch.valueRanges[1].values
+        )
+          ? reorderedBatch.valueRanges[1].values
+          : [];
+      }
+    }
+
+    const matchedRowNums = [];
+    for (let i = 0; i < statusValues.length; i++) {
+      const rowStatusCell =
+        Array.isArray(statusValues[i]) && statusValues[i].length > 0 ? statusValues[i][0] : '';
+      const rowStatus = String(rowStatusCell || '').trim();
+      if (rowStatus !== 'Approved') {
+        continue;
+      }
+      const rawAppliedDate =
+        i < appliedValues.length && Array.isArray(appliedValues[i]) && appliedValues[i].length > 0
+          ? appliedValues[i][0]
+          : '';
+      if (isOverrideAppliedExpired_(rawAppliedDate, cutoffMs)) {
+        continue;
+      }
+      matchedRowNums.push(i + 2);
+    }
+
+    if (matchedRowNums.length === 0) {
+      return { ok: true, overrides: [] };
+    }
+
+    let maxColIdx = PUZZLE_OVERRIDES_HEADERS.length - 1;
+    for (const hKey in headerMap) {
+      if (
+        Object.prototype.hasOwnProperty.call(headerMap, hKey) &&
+        typeof headerMap[hKey] === 'number' &&
+        headerMap[hKey] > maxColIdx
+      ) {
+        maxColIdx = headerMap[hKey];
+      }
+    }
+    const endColLetter = columnIndexToA1Letter_(maxColIdx);
+
+    const rowRanges = [];
+    let spanStart = matchedRowNums[0];
+    let spanEnd = matchedRowNums[0];
+    for (let i = 1; i < matchedRowNums.length; i++) {
+      const rowNum = matchedRowNums[i];
+      if (
+        rowNum === spanEnd + 1 &&
+        rowNum - spanStart + 1 <= OVERRIDES_SHEETS_V4_MAX_CONTIGUOUS_SPAN
+      ) {
+        spanEnd = rowNum;
+      } else {
+        rowRanges.push(quotedSheet + '!A' + spanStart + ':' + endColLetter + spanEnd);
+        spanStart = rowNum;
+        spanEnd = rowNum;
+      }
+    }
+    rowRanges.push(quotedSheet + '!A' + spanStart + ':' + endColLetter + spanEnd);
+
+    const statusColIdx = headerMap['status'];
+    const appliedColIdx = headerMap['applied date'];
+    const overrides = [];
+
+    for (
+      let offset = 0;
+      offset < rowRanges.length;
+      offset += OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES
+    ) {
+      const chunkRanges = rowRanges.slice(offset, offset + OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES);
+      const rowBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: chunkRanges,
+      });
+      if (!rowBatch || !Array.isArray(rowBatch.valueRanges)) {
+        return { ok: false };
+      }
+      for (let v = 0; v < rowBatch.valueRanges.length; v++) {
+        const vr = rowBatch.valueRanges[v];
+        const rows = Array.isArray(vr && vr.values) ? vr.values : [];
+        for (let r = 0; r < rows.length; r++) {
+          const row = rows[r];
+          if (!Array.isArray(row)) continue;
+          const rowStatus =
+            statusColIdx >= 0 && statusColIdx < row.length
+              ? String(row[statusColIdx] || '').trim()
+              : '';
+          if (rowStatus !== 'Approved') {
+            continue;
+          }
+          const rawAppliedDate =
+            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+          if (isOverrideAppliedExpired_(rawAppliedDate, cutoffMs)) {
+            continue;
+          }
+          overrides.push(parseOverrideSheetRow_(row, headerMap));
+        }
+      }
+    }
+
+    return { ok: true, overrides: overrides };
+  } catch (sheetsReadErr) {
+    console.warn(
+      'Sheets v4 lookup failed for Puzzle Overrides; falling back to SpreadsheetApp:',
+      sheetsReadErr
+    );
+    return { ok: false };
+  }
+}
+
 function doGet(e) {
   try {
     const params = e ? e.parameter : {};
@@ -6316,33 +6538,49 @@ function doGet(e) {
         }
       }
 
-      const doc = getActiveSpreadsheetAndPersistId_();
-      const sheet = doc.getSheetByName('Puzzle Overrides');
-      const allApprovedOverrides = [];
+      const graceCutoffMs = Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+      let allApprovedOverrides = null;
+      const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+      const hasSheetsBatchGet = hasSheetsValuesMethod_('batchGet');
+      if (persistedSpreadsheetId && hasSheetsBatchGet) {
+        const v4Result = readApprovedOverridesViaSheetsV4_(persistedSpreadsheetId, graceCutoffMs);
+        if (v4Result && v4Result.ok && Array.isArray(v4Result.overrides)) {
+          allApprovedOverrides = v4Result.overrides;
+        }
+      } else if (!persistedSpreadsheetId) {
+        console.warn(
+          'Sheets v4 lookup skipped for Puzzle Overrides (no persisted spreadsheet ID); falling back to SpreadsheetApp.'
+        );
+      }
 
-      if (sheet) {
-        const data = sheet.getDataRange().getValues();
-        const headerRow = data.length > 0 ? data[0] : [];
-        const headerMap = buildHeaderIndexMap_(headerRow);
-        const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
-        const appliedColIdx =
-          headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
-        const graceCutoffMs = Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+      if (!Array.isArray(allApprovedOverrides)) {
+        allApprovedOverrides = [];
+        const doc = getActiveSpreadsheetAndPersistId_();
+        const sheet = doc.getSheetByName('Puzzle Overrides');
 
-        for (let i = 1; i < data.length; i++) {
-          const row = data[i];
-          const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
-          if (rowStatus !== 'Approved') {
-            continue;
+        if (sheet) {
+          const data = sheet.getDataRange().getValues();
+          const headerRow = data.length > 0 ? data[0] : [];
+          const headerMap = buildHeaderIndexMap_(headerRow);
+          const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
+          const appliedColIdx =
+            headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
+
+          for (let i = 1; i < data.length; i++) {
+            const row = data[i];
+            const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
+            if (rowStatus !== 'Approved') {
+              continue;
+            }
+
+            const rawAppliedDate =
+              appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+            if (isOverrideAppliedExpired_(rawAppliedDate, graceCutoffMs)) {
+              continue;
+            }
+
+            allApprovedOverrides.push(parseOverrideSheetRow_(row, headerMap));
           }
-
-          const rawAppliedDate =
-            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
-          if (isOverrideAppliedExpired_(rawAppliedDate, graceCutoffMs)) {
-            continue;
-          }
-
-          allApprovedOverrides.push(parseOverrideSheetRow_(row, headerMap));
         }
       }
 

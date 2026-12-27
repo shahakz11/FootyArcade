@@ -143,21 +143,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Cache root npm dependencies
-        uses: ./.github/actions/pr-safe-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-root-
-
-      - name: Install root Node dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Set up Node.js and install root dependencies
+        uses: ./.github/actions/setup-node-cached
 
       - name: Build Tailwind CSS and verify committed bundle is up to date
         run: |
@@ -177,18 +164,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js and cache video_engine npm dependencies
+        uses: ./.github/actions/setup-node-cached
         with:
-          node-version: '22'
-
-      - name: Cache video_engine npm dependencies
-        uses: ./.github/actions/pr-safe-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-video-engine-
+          cache-prefix: 'video-engine'
+          lockfile-path: 'video_engine/package-lock.json'
+          install: 'false'
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -474,30 +455,16 @@ jobs:
       - playwright-e2e-shard
     if: ${{ !cancelled() }}
     steps:
-      - name: Verify all CI jobs succeeded
+      - name: Fail if any upstream CI job did not succeed
+        if: >-
+          needs.python-stdlib-tests.result != 'success' ||
+          needs.js-tests.result != 'success' ||
+          needs.css-build-check.result != 'success' ||
+          needs.video-engine-build.result != 'success' ||
+          needs.python-pipeline-tests.result != 'success' ||
+          needs.playwright-e2e-shard.result != 'success'
         env:
-          PYTHON_STDLIB_RESULT: ${{ needs.python-stdlib-tests.result }}
-          JS_TESTS_RESULT: ${{ needs.js-tests.result }}
-          CSS_BUILD_RESULT: ${{ needs.css-build-check.result }}
-          VIDEO_ENGINE_RESULT: ${{ needs.video-engine-build.result }}
-          PYTHON_PIPELINE_RESULT: ${{ needs.python-pipeline-tests.result }}
-          PLAYWRIGHT_E2E_RESULT: ${{ needs.playwright-e2e-shard.result }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          set -euo pipefail
-          failed=0
-          for entry in \
-            "python-stdlib-tests:${PYTHON_STDLIB_RESULT}" \
-            "js-tests:${JS_TESTS_RESULT}" \
-            "css-build-check:${CSS_BUILD_RESULT}" \
-            "video-engine-build:${VIDEO_ENGINE_RESULT}" \
-            "python-pipeline-tests:${PYTHON_PIPELINE_RESULT}" \
-            "playwright-e2e-shard:${PLAYWRIGHT_E2E_RESULT}"; do
-            job="${entry%%:*}"
-            result="${entry#*:}"
-            echo "${job}: ${result}"
-            if [ "${result}" != "success" ]; then
-              echo "❌ Upstream CI job '${job}' did not succeed (result=${result})." >&2
-              failed=1
-            fi
-          done
-          exit "${failed}"
+          jq -r 'to_entries[] | select(.value.result != "success") | "❌ Upstream CI job \(.key) did not succeed (result=\(.value.result))."' <<< "$NEEDS_JSON" >&2
+          exit 1

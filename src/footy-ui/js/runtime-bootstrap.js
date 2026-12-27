@@ -121,24 +121,27 @@ export function bootstrapFootyRuntime(
 
   global.FootyConsent = FootyConsent;
 
+  const d = document;
   const boot = () => {
     initBypassAndLandmarks();
     FootyAnnouncer.init();
     const daily = onPreBoot?.();
     initAnalyticsAndConsent();
+    const q = global.location?.search || '';
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(global.location?.search || '')
+      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
     ) {
       onOutreach?.();
     }
     if (daily) trackEvent('page_view');
+    if (/web_push/.test(q)) ui.trackPushLanding?.(global);
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
     const sw = typeof navigator < 'u' && navigator.serviceWorker;
     if (sw) {
       const regSW = () => sw.register('/sw.js').catch(() => {});
-      if (document.readyState === 'complete') regSW();
+      if (d.readyState === 'complete') regSW();
       else global.addEventListener('load', regSW, { once: true });
     }
     onPwaInstall?.();
@@ -146,8 +149,8 @@ export function bootstrapFootyRuntime(
     runtimeState._initDelegatedAnalytics?.();
     onAfterBoot?.(daily);
   };
-  const rs = document.readyState;
+  const rs = d.readyState;
   if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
-    document.addEventListener('DOMContentLoaded', boot);
+    d.addEventListener('DOMContentLoaded', boot);
   } else boot();
 }

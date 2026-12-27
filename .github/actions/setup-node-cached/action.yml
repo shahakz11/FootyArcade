@@ -1,0 +1,46 @@
+name: Set up Node.js (PR-Safe Cache)
+description: Set up Node.js, cache ~/.npm via pr-safe-cache using a lockfile hash key, and optionally run npm ci.
+
+inputs:
+  node-version:
+    description: Node.js version to configure via actions/setup-node.
+    required: false
+    default: '22'
+  working-directory:
+    description: Working directory in which to run npm ci when install is true.
+    required: false
+    default: '.'
+  cache-prefix:
+    description: Prefix segment for the ~/.npm cache key (e.g. 'root' or 'video-engine').
+    required: false
+    default: 'root'
+  lockfile-path:
+    description: Relative path to package-lock.json used to hash the ~/.npm cache key.
+    required: false
+    default: 'package-lock.json'
+  install:
+    description: Whether to run `npm ci --no-audit --no-fund` after restoring the cache.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Cache npm dependencies
+      uses: ./.github/actions/pr-safe-cache
+      with:
+        path: ~/.npm
+        key: ${{ runner.os }}-npm-${{ inputs.cache-prefix }}-${{ hashFiles(inputs.lockfile-path) }}
+        restore-keys: |
+          ${{ runner.os }}-npm-${{ inputs.cache-prefix }}-
+
+    - name: Install Node dependencies
+      if: ${{ inputs.install == 'true' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: npm ci --no-audit --no-fund
