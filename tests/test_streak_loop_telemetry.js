@@ -41,6 +41,7 @@ function createHarness(opts = {}) {
 
   const elementsById = new Map();
   const fetchCalls = [];
+  const beaconCalls = [];
   const gtagCalls = [];
 
   function parseHtmlAttributes(attrText) {
@@ -154,13 +155,18 @@ function createHarness(opts = {}) {
       },
       dispatchEvent(ev) {
         const type = typeof ev === 'string' ? ev : ev?.type;
-        const list = listeners.get(type) || [];
         const eventObj = typeof ev === 'object' && ev ? ev : { type, target: el };
         if (!eventObj.target) eventObj.target = el;
         if (!eventObj.preventDefault) eventObj.preventDefault = () => {};
-        for (const fn of list.slice()) fn(eventObj);
+        let cur = el;
+        while (cur) {
+          const curListeners = cur._listeners?.get(type) || [];
+          for (const fn of curListeners.slice()) fn(eventObj);
+          cur = type === 'click' ? cur.parentNode : null;
+        }
         return true;
       },
+      _listeners: listeners,
       click() {
         el.dispatchEvent({ type: 'click', target: el, preventDefault() {} });
       },
@@ -182,16 +188,27 @@ function createHarness(opts = {}) {
         el.children = [];
         const tagRe =
           /<(div|span|button|a|input|textarea|form|p|h2|section|footer|strong)\b([^>]*)>/gi;
+        let container = el;
         let m;
         while ((m = tagRe.exec(_innerHTML))) {
+          const tagName = m[1];
           const parsed = parseHtmlAttributes(m[2] || '');
           const childId = parsed.get('id');
-          if (childId) {
-            const child = createEl(m[1], childId);
+          const cls = parsed.get('class') || '';
+          const isLobbyCard =
+            tagName.toLowerCase() === 'section' &&
+            cls.split(/\s+/).includes('fa-stats-card--lobby');
+          if (childId || isLobbyCard) {
+            const child = createEl(tagName, childId || '');
             for (const [k, v] of parsed.entries()) {
               if (k !== 'id') child.setAttribute(k, v);
             }
-            el.appendChild(child);
+            if (isLobbyCard) {
+              el.appendChild(child);
+              container = child;
+            } else {
+              container.appendChild(child);
+            }
           }
         }
       },
@@ -220,7 +237,25 @@ function createHarness(opts = {}) {
       querySelectorAll() {
         return [];
       },
-      closest() {
+      closest(sel) {
+        let cur = el;
+        while (cur) {
+          if (
+            sel === 'a[data-lobby-cta-game]' &&
+            cur.tagName === 'A' &&
+            cur.getAttribute('data-lobby-cta-game') !== null
+          ) {
+            return cur;
+          }
+          if (
+            sel === 'button[data-lobby-game-id]' &&
+            cur.tagName === 'BUTTON' &&
+            cur.getAttribute('data-lobby-game-id') !== null
+          ) {
+            return cur;
+          }
+          cur = cur.parentNode;
+        }
         return null;
       },
     };
@@ -326,6 +361,11 @@ function createHarness(opts = {}) {
       language: lang === 'es' ? 'es-ES' : 'en-US',
       onLine: true,
       clipboard: { writeText: () => Promise.resolve() },
+      sendBeacon: (url, data) => {
+        const bodyObj = typeof data === 'string' ? JSON.parse(data) : null;
+        beaconCalls.push({ url, body: bodyObj });
+        return true;
+      },
     },
     innerWidth: 1280,
     document,
@@ -382,7 +422,7 @@ function createHarness(opts = {}) {
   function flushEvents() {
     windowObj.FootyUI.flushAnalyticsBatch?.();
     const events = [];
-    for (const call of fetchCalls) {
+    for (const call of [...fetchCalls, ...beaconCalls]) {
       if (!call.body) continue;
       if (call.body.type === 'analytics_batch' && Array.isArray(call.body.events)) {
         events.push(...call.body.events);
@@ -396,6 +436,7 @@ function createHarness(opts = {}) {
   function clearEvents() {
     windowObj.FootyUI.flushAnalyticsBatch?.();
     fetchCalls.length = 0;
+    beaconCalls.length = 0;
     gtagCalls.length = 0;
   }
 
@@ -406,6 +447,7 @@ function createHarness(opts = {}) {
     localStore,
     sessionStore,
     fetchCalls,
+    beaconCalls,
     gtagCalls,
     FootyUI: windowObj.FootyUI,
     FootyLobby: windowObj.FootyLobby,
@@ -664,9 +706,31 @@ async function run() {
     const viewEvents = events.filter((e) => e.eventName === 'streak_risk_banner_view');
     assert.strictEqual(viewEvents.length, 1, 'Expected exactly 1 lobby banner view per session');
     assert.strictEqual(viewEvents[0].surface, 'lobby');
+    assert.strictEqual(viewEvents[0].reason, 'at_risk');
     assert.strictEqual(viewEvents[0].arcade_streak, 3);
     assert.strictEqual(viewEvents[0].streak_freezes_remaining, 1);
     assert.strictEqual(viewEvents[0].date_key, today);
+
+    // Clicking #fa-streak-risk-play-btn emits streak_risk_banner_click via beacon without duplicate listeners after re-render
+    h.clearEvents();
+    const playBtn = h.document.getElementById('fa-streak-risk-play-btn');
+    assert.ok(playBtn, 'Expected #fa-streak-risk-play-btn');
+    playBtn.click();
+    assert.strictEqual(
+      h.beaconCalls.length,
+      1,
+      'Clicking #fa-streak-risk-play-btn must flush immediately via navigator.sendBeacon'
+    );
+    events = h.flushEvents();
+    const playClicks = events.filter((e) => e.eventName === 'streak_risk_banner_click');
+    assert.strictEqual(playClicks.length, 1, 'Expected exactly 1 lobby risk play CTA click');
+    assert.strictEqual(playClicks[0].surface, 'lobby');
+    assert.strictEqual(playClicks[0].from_game, 'lobby');
+    assert.ok(playClicks[0].to_game, 'Expected non-empty to_game on lobby risk play CTA');
+    assert.strictEqual(playClicks[0].reason, 'at_risk');
+    assert.strictEqual(playClicks[0].arcade_streak, 3);
+    assert.strictEqual(playClicks[0].streak_freezes_remaining, 1);
+    assert.strictEqual(playClicks[0].date_key, today);
 
     // Clicking #fa-streak-risk-remind-btn emits reminder_cta_click and settings_modal_open with lobby_streak_risk_banner
     h.clearEvents();
@@ -683,7 +747,7 @@ async function run() {
     assert.ok(settingsOpen, 'Expected settings_modal_open event');
     assert.strictEqual(settingsOpen.entry_source, 'lobby_streak_risk_banner');
 
-    // Clicking dismiss emits streak_risk_banner_dismiss
+    // Clicking dismiss emits streak_risk_banner_dismiss with reason: at_risk
     h.clearEvents();
     const dismissBtn = h.document.getElementById('fa-streak-risk-dismiss-btn');
     assert.ok(dismissBtn, 'Expected #fa-streak-risk-dismiss-btn');
@@ -692,12 +756,13 @@ async function run() {
     const dismissEv = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
     assert.ok(dismissEv, 'Expected streak_risk_banner_dismiss event');
     assert.strictEqual(dismissEv.surface, 'lobby');
+    assert.strictEqual(dismissEv.reason, 'at_risk');
     assert.strictEqual(dismissEv.arcade_streak, 3);
     assert.strictEqual(dismissEv.streak_freezes_remaining, 1);
   });
 
-  // Test 6: Stats modal streak-risk banner view deduplication and dismiss
-  await test('stats modal streak-risk banner deduplicates views and emits dismiss event', () => {
+  // Test 6: Stats modal streak-risk banner view deduplication, play CTA, reminder CTA, and dismiss
+  await test('stats modal streak-risk banner deduplicates views and tracks play CTA, reminder CTA, and dismiss', () => {
     const h = createHarness({
       pathname: '/index.html',
       initialLocal: {
@@ -734,9 +799,51 @@ async function run() {
     const viewEvents = events.filter((e) => e.eventName === 'streak_risk_banner_view');
     assert.strictEqual(viewEvents.length, 1, 'Expected 1 stats_modal banner view per session');
     assert.strictEqual(viewEvents[0].surface, 'stats_modal');
+    assert.strictEqual(viewEvents[0].reason, 'at_risk');
     assert.strictEqual(viewEvents[0].arcade_streak, 3);
     assert.strictEqual(viewEvents[0].streak_freezes_remaining, 2);
 
+    // Clicking #stats-streak-risk-play-btn bubbles to .fa-stats-card--lobby and emits stats_modal_game_click via beacon
+    h.clearEvents();
+    const statsPlayBtn = h.document.getElementById('stats-streak-risk-play-btn');
+    assert.ok(statsPlayBtn, 'Expected #stats-streak-risk-play-btn');
+    assert.strictEqual(statsPlayBtn.getAttribute('data-banner-variant'), 'at_risk');
+    statsPlayBtn.click();
+    assert.strictEqual(
+      h.beaconCalls.length,
+      1,
+      'Clicking #stats-streak-risk-play-btn must flush immediately via navigator.sendBeacon'
+    );
+    events = h.flushEvents();
+    const playClicks = events.filter((e) => e.eventName === 'stats_modal_game_click');
+    assert.strictEqual(playClicks.length, 1, 'Expected 1 stats_modal_game_click for risk play CTA');
+    assert.strictEqual(playClicks[0].from_game, 'lobby');
+    assert.strictEqual(playClicks[0].to_game, statsPlayBtn.getAttribute('data-lobby-cta-game'));
+    assert.strictEqual(playClicks[0].extraDetails, 'surface: streak_risk_banner');
+    assert.strictEqual(playClicks[0].reason, 'at_risk');
+    const playGtag = h.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'stats_modal_game_click'
+    );
+    assert.strictEqual(playGtag?.[2]?.transport_type, 'beacon');
+
+    // Clicking #stats-streak-risk-remind-btn emits reminder_cta_click BEFORE settings_modal_open
+    h.clearEvents();
+    const statsRemindBtn = h.document.getElementById('stats-streak-risk-remind-btn');
+    assert.ok(statsRemindBtn, 'Expected #stats-streak-risk-remind-btn');
+    statsRemindBtn.click();
+    events = h.flushEvents();
+    const remindIdx = events.findIndex((e) => e.eventName === 'reminder_cta_click');
+    const settingsIdx = events.findIndex((e) => e.eventName === 'settings_modal_open');
+    assert.ok(remindIdx >= 0, 'Expected reminder_cta_click from stats modal reminder button');
+    assert.ok(settingsIdx >= 0, 'Expected settings_modal_open after stats modal reminder click');
+    assert.ok(remindIdx < settingsIdx, 'reminder_cta_click must fire before settings_modal_open');
+    assert.strictEqual(events[remindIdx].from_game, 'lobby');
+    assert.strictEqual(events[remindIdx].daily_completed, 0);
+    assert.strictEqual(events[remindIdx].entry_source, 'stats_streak_risk_banner');
+    assert.strictEqual(events[settingsIdx].entry_source, 'stats_streak_risk_banner');
+
+    // Re-open stats modal and click dismiss -> emits streak_risk_banner_dismiss with reason: at_risk
+    h.FootyUI.openStatsModal('lobby');
     h.clearEvents();
     const dismissBtn = h.document.getElementById('stats-streak-risk-dismiss-btn');
     assert.ok(dismissBtn, 'Expected #stats-streak-risk-dismiss-btn');
@@ -745,8 +852,221 @@ async function run() {
     const dismissEv = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
     assert.ok(dismissEv, 'Expected streak_risk_banner_dismiss from stats_modal');
     assert.strictEqual(dismissEv.surface, 'stats_modal');
+    assert.strictEqual(dismissEv.reason, 'at_risk');
     assert.strictEqual(dismissEv.arcade_streak, 3);
     assert.strictEqual(dismissEv.streak_freezes_remaining, 2);
+  });
+
+  // Test 6b: All comeback banner variants (repair_available, freeze_ready, frozen_grace) across lobby and stats modal
+  await test('lobby and stats modal emit variant-level reason on view, dismiss, and comeback CTA clicks for all comeback states', () => {
+    const variantCases = [
+      {
+        variant: 'repair_available',
+        expectedAction: 'repair',
+        expectedStreak: 3,
+        expectedFreezes: 0,
+        arcadeStreak: {
+          version: 1,
+          current: 3,
+          best: 3,
+          freezes: 0,
+          lastPlayedDate: d2,
+          lastEarnedAtStreak: 0,
+          frozenDates: [],
+          repairedDates: [],
+        },
+      },
+      {
+        variant: 'freeze_ready',
+        expectedAction: 'play_today',
+        expectedStreak: 3,
+        expectedFreezes: 1,
+        arcadeStreak: {
+          version: 1,
+          current: 3,
+          best: 3,
+          freezes: 1,
+          lastPlayedDate: d2,
+          lastEarnedAtStreak: 0,
+          frozenDates: [],
+          repairedDates: [],
+        },
+      },
+      {
+        variant: 'frozen_grace',
+        expectedAction: 'play_today',
+        expectedStreak: 3,
+        expectedFreezes: 1,
+        arcadeStreak: {
+          version: 1,
+          current: 3,
+          best: 3,
+          freezes: 1,
+          lastPlayedDate: d2,
+          lastEarnedAtStreak: 0,
+          frozenDates: [d1],
+          repairedDates: [],
+        },
+      },
+    ];
+
+    for (const tc of variantCases) {
+      const initialLocal = {
+        footy_v2_top_transfers: {
+          played: 3,
+          won: 3,
+          streak: 3,
+          bestStreak: 3,
+          lastPlayedDate: d2,
+          lastPuzzleNum: 10,
+          history: {
+            8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: shiftUtc(today, -4) },
+            9: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+            10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          },
+        },
+        footy_v2_arcade_streak: tc.arcadeStreak,
+      };
+
+      // 1. Lobby comeback banner
+      const hLobby = createHarness({ pathname: '/index.html', loadLobby: true, initialLocal });
+      const container = hLobby.createEl('div', 'lobby-wrap');
+      const strip = hLobby.createEl('div', 'fa-daily-progress-strip');
+      container.appendChild(strip);
+      hLobby.document.body.appendChild(container);
+
+      hLobby.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+      hLobby.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+
+      let events = hLobby.flushEvents();
+      const lobbyViews = events.filter((e) => e.eventName === 'streak_risk_banner_view');
+      assert.strictEqual(lobbyViews.length, 1, `${tc.variant}: expected 1 lobby view event`);
+      assert.strictEqual(lobbyViews[0].surface, 'lobby');
+      assert.strictEqual(lobbyViews[0].reason, tc.variant);
+      assert.strictEqual(lobbyViews[0].arcade_streak, tc.expectedStreak);
+      assert.strictEqual(lobbyViews[0].streak_freezes_remaining, tc.expectedFreezes);
+
+      hLobby.clearEvents();
+      const lobbyCta = hLobby.document.getElementById('fa-streak-comeback-cta');
+      assert.ok(lobbyCta, `${tc.variant}: expected #fa-streak-comeback-cta`);
+      assert.strictEqual(lobbyCta.getAttribute('data-comeback-action'), tc.expectedAction);
+      lobbyCta.click();
+      assert.strictEqual(
+        hLobby.beaconCalls.length,
+        1,
+        `${tc.variant}: lobby comeback CTA must send via navigator.sendBeacon`
+      );
+      events = hLobby.flushEvents();
+      const lobbyClicks = events.filter((e) => e.eventName === 'streak_risk_banner_click');
+      assert.strictEqual(lobbyClicks.length, 1, `${tc.variant}: expected 1 lobby comeback click`);
+      assert.strictEqual(lobbyClicks[0].surface, 'lobby');
+      assert.strictEqual(lobbyClicks[0].from_game, 'lobby');
+      assert.ok(lobbyClicks[0].to_game, `${tc.variant}: expected non-empty to_game on lobby CTA`);
+      assert.strictEqual(lobbyClicks[0].reason, tc.variant);
+      assert.strictEqual(lobbyClicks[0].arcade_streak, tc.expectedStreak);
+      assert.strictEqual(lobbyClicks[0].streak_freezes_remaining, tc.expectedFreezes);
+      assert.strictEqual(lobbyClicks[0].date_key, today);
+      assert.strictEqual(lobbyClicks[0].extraDetails, `comeback_action: ${tc.expectedAction}`);
+
+      hLobby.clearEvents();
+      hLobby.document.getElementById('fa-streak-risk-dismiss-btn').click();
+      events = hLobby.flushEvents();
+      const lobbyDismiss = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
+      assert.ok(lobbyDismiss, `${tc.variant}: expected lobby dismiss event`);
+      assert.strictEqual(lobbyDismiss.surface, 'lobby');
+      assert.strictEqual(lobbyDismiss.reason, tc.variant);
+
+      // 2. Stats modal comeback banner
+      const hStats = createHarness({ pathname: '/index.html', initialLocal });
+      hStats.FootyUI.openStatsModal('lobby');
+      events = hStats.flushEvents();
+      const statsViews = events.filter((e) => e.eventName === 'streak_risk_banner_view');
+      assert.strictEqual(statsViews.length, 1, `${tc.variant}: expected 1 stats_modal view event`);
+      assert.strictEqual(statsViews[0].surface, 'stats_modal');
+      assert.strictEqual(statsViews[0].reason, tc.variant);
+      assert.strictEqual(statsViews[0].arcade_streak, tc.expectedStreak);
+      assert.strictEqual(statsViews[0].streak_freezes_remaining, tc.expectedFreezes);
+
+      hStats.clearEvents();
+      const statsCta = hStats.document.getElementById('stats-streak-comeback-cta');
+      assert.ok(statsCta, `${tc.variant}: expected #stats-streak-comeback-cta`);
+      assert.strictEqual(statsCta.getAttribute('data-lobby-cta-surface'), 'streak_comeback_banner');
+      assert.strictEqual(statsCta.getAttribute('data-banner-variant'), tc.variant);
+      assert.strictEqual(statsCta.getAttribute('data-comeback-action'), tc.expectedAction);
+      statsCta.click();
+      assert.strictEqual(
+        hStats.beaconCalls.length,
+        1,
+        `${tc.variant}: stats comeback CTA must send via navigator.sendBeacon`
+      );
+      events = hStats.flushEvents();
+      const statsClicks = events.filter((e) => e.eventName === 'stats_modal_game_click');
+      assert.strictEqual(statsClicks.length, 1, `${tc.variant}: expected 1 stats comeback click`);
+      assert.strictEqual(statsClicks[0].from_game, 'lobby');
+      assert.strictEqual(statsClicks[0].to_game, statsCta.getAttribute('data-lobby-cta-game'));
+      assert.strictEqual(statsClicks[0].extraDetails, 'surface: streak_comeback_banner');
+      assert.strictEqual(statsClicks[0].reason, tc.variant);
+
+      hStats.clearEvents();
+      hStats.document.getElementById('stats-streak-risk-dismiss-btn').click();
+      events = hStats.flushEvents();
+      const statsDismiss = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
+      assert.ok(statsDismiss, `${tc.variant}: expected stats_modal dismiss event`);
+      assert.strictEqual(statsDismiss.surface, 'stats_modal');
+      assert.strictEqual(statsDismiss.reason, tc.variant);
+    }
+  });
+
+  // Test 6c: Denied consent suppresses all banner view, click, reminder, and dismiss events
+  await test('denied consent suppresses all lobby and stats modal streak banner telemetry', () => {
+    const initialLocal = {
+      footy_v2_top_transfers: {
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 10,
+        history: {
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          9: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d1 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 3,
+        best: 3,
+        freezes: 1,
+        lastPlayedDate: d1,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    };
+
+    const h = createHarness({
+      pathname: '/index.html',
+      loadLobby: true,
+      consent: 'denied',
+      initialLocal,
+    });
+    const container = h.createEl('div', 'lobby-wrap');
+    const strip = h.createEl('div', 'fa-daily-progress-strip');
+    container.appendChild(strip);
+    h.document.body.appendChild(container);
+
+    h.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+    h.document.getElementById('fa-streak-risk-play-btn')?.click();
+    h.FootyUI.openStatsModal('lobby');
+    h.document.getElementById('stats-streak-risk-play-btn')?.click();
+    h.document.getElementById('stats-streak-risk-remind-btn')?.click();
+    h.FootyUI.openStatsModal('lobby');
+    h.document.getElementById('stats-streak-risk-dismiss-btn')?.click();
+
+    const events = h.flushEvents();
+    assert.strictEqual(events.length, 0, 'Denied consent must emit zero streak banner events');
+    assert.strictEqual(h.beaconCalls.length, 0, 'Denied consent must send zero beacons');
   });
 
   // Test 7: Backup export errors, empty/invalid restores, FileReader errors, and backup_source attribution

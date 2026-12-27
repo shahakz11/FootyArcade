@@ -244,16 +244,12 @@
 
   const LOCALE_STRINGS = {
     en: {
-      fallbackLog: 'Using fallback game list:',
-      renderErrorLog: 'Error rendering games grid:',
       newBadge: 'New',
       playCta: 'PLAY CHALLENGE',
       play2pCta: 'PLAY 2P PASS & PLAY',
       playOcCta: 'CREATE OPEN CHALLENGE',
       badge2pTitle: '2-Player Pass & Play',
       ocCalloutText: 'Share a link & live leaderboard on any puzzle.',
-      ocCalloutCta: 'Challenge Friends',
-      ocCalloutResetCta: 'Show All',
       comingSoonBadge: 'Coming Soon',
       comingSoonCta: 'IN DEVELOPMENT',
       comingSoonTitle: 'Coming soon — stay tuned!',
@@ -284,16 +280,12 @@
       archiveLabel: '7-Day Archive',
     },
     es: {
-      fallbackLog: 'Using fallback Spanish games:',
-      renderErrorLog: 'Error rendering Spanish games grid:',
       newBadge: 'Nuevo',
       playCta: 'JUGAR RETO',
       play2pCta: 'JUGAR 2J PASAR Y JUGAR',
       playOcCta: 'CREAR RETO ABIERTO',
       badge2pTitle: '2 Jugadores Pasar y Jugar',
       ocCalloutText: 'Comparte enlace y ranking en vivo en cualquier juego.',
-      ocCalloutCta: 'Retar Amigos',
-      ocCalloutResetCta: 'Ver Todos',
       comingSoonBadge: 'Próximamente',
       comingSoonCta: 'EN DESARROLLO',
       comingSoonTitle: 'Próximamente disponible',
@@ -407,8 +399,13 @@
   const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const OFFLINE_PACK_KEY = 'footy_offline_pack_v1';
   const OFFLINE_PACK_TIMEOUT_MS = 30000;
+  const svgIcon = (attrs, body) =>
+    `<svg ${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
   const cloudSvg = (inner) =>
-    `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>${inner}</svg>`;
+    svgIcon(
+      'width="12" height="12" stroke-width="2.2"',
+      `<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>${inner}`
+    );
   const CLOUD_CHECK_SVG = cloudSvg('<path d="m9.5 14 2 2 4-4"/>');
   const CLOUD_SAVE_SVG = cloudSvg('<path d="M12 12v6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/>');
   let offlinePackState = { status: 'save', lang: 'en', version: '', dateKey: '' };
@@ -475,7 +472,7 @@
     'onboarding-DIGSZDH2.js',
     'settings-2GJQW4ZB.js',
     'share-A6LB2KFY.js',
-    'stats-DVD5JXEY.js',
+    'stats-HO4UY4SQ.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1162,9 +1159,17 @@
 
     const hasActiveReminder = hasActiveReminderLocal();
     const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
+    const remindBtnHtml = hasActiveReminder
+      ? ''
+      : `<button type="button" id="${remindBtnId}" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
+    const bannerVariant = isComeback ? comebackStatus : 'at_risk';
+    const bannerFreezes = Number.isFinite(freezes) ? freezes : 0;
     let titleHtml;
     let descHtml;
     let actionsHtml;
+    let comebackTarget = null;
+    let riskNextGame = null;
     if (isComeback) {
       const isRepair = comebackStatus === 'repair_available';
       const variant = isRepair ? 'repair' : 'frost';
@@ -1227,19 +1232,15 @@
             null,
             lang
           );
-      const target = resolveLobbyComebackCtaTarget(comebackStatus, {
+      comebackTarget = resolveLobbyComebackCtaTarget(comebackStatus, {
         lang,
         snapshot,
         statsByGameId,
       });
-      const ctaHref =
-        target?.href || (isEs ? '/es/games/top_transfers.html' : '/games/top_transfers.html');
+      const ctaHref = comebackTarget?.href || `${isEs ? '/es' : ''}/games/top_transfers.html`;
 
-      const comebackRemindBtnHtml = hasActiveReminder
-        ? ''
-        : `<button type="button" id="fa-streak-comeback-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
       titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> ${titleText}`;
-      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${target?.kind || ''}">${ctaText}</a>${comebackRemindBtnHtml}`;
+      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}">${ctaText}</a>${remindBtnHtml}`;
     } else {
       banner.className = 'fa-streak-risk-banner mb-3';
       banner.removeAttribute?.('data-comeback-status');
@@ -1264,38 +1265,31 @@
         freezes > 0
           ? ` · ❄️ ${tr(
               'streak_risk_freeze_note',
-              isEs
-                ? `${freezes} escudo${freezes > 1 ? 's' : ''} listo${freezes > 1 ? 's' : ''}`
-                : `${freezes} freeze${freezes > 1 ? 's' : ''} ready`,
+              isEs ? `${freezes} escudo listo` : `${freezes} freeze ready`,
               { count: freezes },
               lang
             )}`
           : '';
       descHtml = `${descText}${freezeText}`;
-      const nextGame = explicitNextGame || snapshot?.nextGame || null;
+      riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
-        String(val ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      const playLabel = nextGame?.title
+        String(val ?? '').replace(
+          /[&<>"']/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+        );
+      const playLabel = riskNextGame?.title
         ? tr(
             'streak_risk_play_cta',
-            isEs ? `Jugar ${nextGame.title}` : `Play ${nextGame.title}`,
-            { game: nextGame.title },
+            isEs ? `Jugar ${riskNextGame.title}` : `Play ${riskNextGame.title}`,
+            { game: riskNextGame.title },
             lang
           )
         : tr('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game', null, lang);
       const playBtnHtml =
-        nextGame && nextGame.url
-          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(nextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
+        riskNextGame && riskNextGame.url
+          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
           : '';
-      const riskRemindBtnHtml = hasActiveReminder
-        ? ''
-        : `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
-      actionsHtml = `${playBtnHtml}${riskRemindBtnHtml}`;
+      actionsHtml = `${playBtnHtml}${remindBtnHtml}`;
     }
     banner.innerHTML =
       `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">${titleHtml}</strong>` +
@@ -1309,8 +1303,9 @@
     const todayKey = getUtcTodayStr();
     const bannerEvt = {
       surface: 'lobby',
+      reason: bannerVariant,
       arcade_streak: displayStreak,
-      streak_freezes_remaining: Number.isFinite(freezes) ? freezes : 0,
+      streak_freezes_remaining: bannerFreezes,
       date_key: todayKey,
     };
     const bannerViewKey = 'fa_streak_risk_banner_viewed_lobby';
@@ -1324,6 +1319,19 @@
     if (!alreadyViewedToday) {
       ui()?.trackEvent?.('streak_risk_banner_view', bannerEvt);
     }
+    banner
+      .querySelector(isComeback ? '#fa-streak-comeback-cta' : '#fa-streak-risk-play-btn')
+      ?.addEventListener('click', () => {
+        ui()?.trackEvent?.('streak_risk_banner_click', {
+          ...bannerEvt,
+          useBeacon: true,
+          from_game: 'lobby',
+          to_game: isComeback ? comebackTarget?.gameId || 'top_transfers' : riskNextGame?.id || '',
+          ...(isComeback && comebackTarget?.kind
+            ? { extraDetails: `comeback_action: ${comebackTarget.kind}` }
+            : {}),
+        });
+      });
     banner.querySelector('#fa-streak-risk-dismiss-btn')?.addEventListener('click', () => {
       dismissStreakRiskTodayLocal();
       ui()?.trackEvent?.('streak_risk_banner_dismiss', bannerEvt);
@@ -1331,18 +1339,11 @@
       document.getElementById('stats-streak-risk-banner')?.remove?.();
     });
     bindRemindCta(
-      banner.querySelector('#fa-streak-risk-remind-btn'),
+      banner.querySelector(`#${remindBtnId}`),
       completed,
       lang,
       isEs,
-      'lobby_streak_risk_banner'
-    );
-    bindRemindCta(
-      banner.querySelector('#fa-streak-comeback-remind-btn'),
-      completed,
-      lang,
-      isEs,
-      'lobby_comeback_banner'
+      isComeback ? 'lobby_comeback_banner' : 'lobby_streak_risk_banner'
     );
   }
 
@@ -1465,7 +1466,10 @@
     const streakFlameHtml = isComebackPill
       ? ''
       : milestoneTier
-        ? '<svg class="fa-daily-strip-streak-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z"/></svg>'
+        ? svgIcon(
+            'class="fa-daily-strip-streak-icon" width="13" height="13" stroke-width="2.2"',
+            '<path d="M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z"/>'
+          )
         : '';
     const streakBaseText =
       displayStreak === 1
@@ -1491,8 +1495,10 @@
         : '';
 
     const badgeDefaultText = tr('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf', null, lang);
-    const badgeTrophySvg =
-      '<svg class="fa-badges-chip-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/></svg>';
+    const badgeTrophySvg = svgIcon(
+      'class="fa-badges-chip-icon" width="13" height="13" stroke-width="2.1"',
+      '<path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/>'
+    );
     const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" data-entry-source="lobby_badges_chip">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
 
     const hydrateBadgesChip = () => {
@@ -1558,8 +1564,10 @@
       lang
     );
     const imageLabel = tr('img_btn', isEs ? 'IMAGEN' : 'IMAGE', null, lang);
-    const downloadSvg =
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>';
+    const downloadSvg = svgIcon(
+      'width="15" height="15" stroke-width="2.2"',
+      '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
+    );
     const buildShareBtnHtml = (isPrimary) =>
       `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>` +
       `<button id="fa-hub-share-image-btn" type="button" class="fa-daily-strip-share-btn fa-daily-strip-share-image-btn">${downloadSvg}<span>${imageLabel}</span></button>`;
@@ -1838,7 +1846,10 @@
         iconWrap.setAttribute?.('aria-hidden', 'true');
         iconWrap.innerHTML =
           cat === 'two_player'
-            ? '<svg class="fa-filter-chip-2p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>'
+            ? svgIcon(
+                'class="fa-filter-chip-2p-icon" stroke-width="2"',
+                '<path d="M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>'
+              )
             : OC_ICON;
         const labelEl = mk('span');
         btn.appendChild(iconWrap);
@@ -1853,8 +1864,10 @@
 
     const cueEl = mk('span', 'fa-filter-pills-cue');
     cueEl.setAttribute?.('aria-hidden', 'true');
-    cueEl.innerHTML =
-      '<svg class="fa-filter-pills-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>';
+    cueEl.innerHTML = svgIcon(
+      'class="fa-filter-pills-chevron" stroke-width="2.5"',
+      '<path d="m9 18 6-6-6-6"/>'
+    );
 
     pillsWrap.appendChild(pillsEl);
     pillsWrap.appendChild(cueEl);
@@ -2432,7 +2445,7 @@
       grid.innerHTML = '';
       appendCardsBatched(grid, nodesToMount);
     } catch (renderError) {
-      console.error(copy.renderErrorLog, renderError);
+      console.error('render:', renderError);
       catalogState = null;
       const fallbackCards = FALLBACK_GAMES.map((rawGame, idx) => {
         const card = buildGameCard(localizeGame(rawGame, lang), lang, copy);
@@ -2527,7 +2540,7 @@
           return true;
         })
         .catch((e) => {
-          console.log(copy.fallbackLog, e);
+          console.log('fallback:', e);
           return false;
         });
     };
@@ -2741,9 +2754,13 @@
 
   function scheduleLobbyLeaderboardHydration(lang) {
     if (typeof document === 'undefined') return;
-    const section = document.getElementById('fa-daily-leaderboard-section');
+    const lbId = 'fa-daily-leaderboard-section';
+    const section = document.getElementById(lbId);
     if (!section) return;
 
+    const w = typeof window !== 'undefined' ? window : null;
+    const lbSel = '[data-lb-action],[data-lb-period],[data-lb-scope]';
+    const lbAttr = (el, k) => el.getAttribute?.(`data-lb-${k}`) || '';
     let hydrated = false;
     let observer = null;
     let pointerInteracting = false;
@@ -2753,18 +2770,14 @@
     };
 
     const cleanup = () => {
-      if (observer) {
-        observer.disconnect();
-        observer = null;
-      }
+      observer?.disconnect();
+      observer = null;
       section.removeEventListener?.('pointerdown', onPointerDown);
       section.removeEventListener?.('click', onSectionClick);
       section.removeEventListener?.('focusin', onSectionFocusIn);
-      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-        window.removeEventListener('hashchange', onHashChange);
-        window.removeEventListener('pointerup', clearPointer);
-        window.removeEventListener('pointercancel', clearPointer);
-      }
+      w?.removeEventListener?.('hashchange', onHashChange);
+      w?.removeEventListener?.('pointerup', clearPointer);
+      w?.removeEventListener?.('pointercancel', clearPointer);
     };
 
     const trigger = (onReady) => {
@@ -2772,35 +2785,29 @@
       hydrated = true;
       pointerInteracting = false;
       cleanup();
-      const opts = typeof onReady === 'function' ? { lang, onReady } : { lang };
-      return ui()?.initLobbyLeaderboard?.(opts);
+      return ui()?.initLobbyLeaderboard?.(
+        typeof onReady === 'function' ? { lang, onReady } : { lang }
+      );
     };
 
     const onPointerDown = () => {
       pointerInteracting = true;
-      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-        window.addEventListener('pointerup', clearPointer, { once: true });
-        window.addEventListener('pointercancel', clearPointer, { once: true });
-      }
+      w?.addEventListener?.('pointerup', clearPointer, { once: true });
+      w?.addEventListener?.('pointercancel', clearPointer, { once: true });
     };
 
     const onSectionFocusIn = () => {
-      if (pointerInteracting) return;
-      trigger();
+      if (!pointerInteracting) trigger();
     };
 
     const findReplayTarget = (meta) => {
-      const candidates = section.querySelectorAll?.(
-        '[data-lb-action],[data-lb-period],[data-lb-scope]'
-      );
-      if (!candidates) return null;
-      for (let i = 0; i < candidates.length; i++) {
-        const el = candidates[i];
-        if (meta.action && el.getAttribute?.('data-lb-action') === meta.action) {
-          if (!meta.code || el.getAttribute?.('data-lb-code') === meta.code) return el;
-        } else if (meta.period && el.getAttribute?.('data-lb-period') === meta.period) {
-          return el;
-        } else if (meta.scope && el.getAttribute?.('data-lb-scope') === meta.scope) {
+      for (const el of section.querySelectorAll?.(lbSel) || []) {
+        if (meta.action && lbAttr(el, 'action') === meta.action) {
+          if (!meta.code || lbAttr(el, 'code') === meta.code) return el;
+        } else if (
+          (meta.period && lbAttr(el, 'period') === meta.period) ||
+          (meta.scope && lbAttr(el, 'scope') === meta.scope)
+        ) {
           return el;
         }
       }
@@ -2808,15 +2815,13 @@
     };
 
     const onSectionClick = (e) => {
-      const replayTarget = e?.target?.closest
-        ? e.target.closest('[data-lb-action],[data-lb-period],[data-lb-scope]')
-        : null;
+      const replayTarget = e?.target?.closest?.(lbSel) || null;
       const meta = replayTarget
         ? {
-            action: replayTarget.getAttribute?.('data-lb-action') || '',
-            period: replayTarget.getAttribute?.('data-lb-period') || '',
-            scope: replayTarget.getAttribute?.('data-lb-scope') || '',
-            code: replayTarget.getAttribute?.('data-lb-code') || '',
+            action: lbAttr(replayTarget, 'action'),
+            period: lbAttr(replayTarget, 'period'),
+            scope: lbAttr(replayTarget, 'scope'),
+            code: lbAttr(replayTarget, 'code'),
           }
         : null;
       const wasHydrated = hydrated;
@@ -2824,9 +2829,7 @@
       const replayClick = () => {
         if (replayed || !replayTarget) return;
         replayed = true;
-        const nextTarget =
-          replayTarget.isConnected !== false ? replayTarget : findReplayTarget(meta);
-        nextTarget?.click?.();
+        (replayTarget.isConnected !== false ? replayTarget : findReplayTarget(meta))?.click?.();
       };
       const initResult = trigger(replayTarget ? replayClick : null);
       if (!wasHydrated && replayTarget && !replayed && typeof initResult?.then !== 'function') {
@@ -2834,23 +2837,14 @@
       }
     };
 
+    const isLbHash = () => w?.location?.hash === `#${lbId}`;
     const onHashChange = () => {
-      if (
-        typeof window !== 'undefined' &&
-        window.location?.hash === '#fa-daily-leaderboard-section'
-      ) {
-        trigger();
-      }
+      if (isLbHash()) trigger();
     };
 
-    const hasLeagueDeepLink =
-      typeof window !== 'undefined' &&
-      typeof window.location?.search === 'string' &&
-      /[?&]league=[^&]+/i.test(window.location.search);
-
     if (
-      hasLeagueDeepLink ||
-      (typeof window !== 'undefined' && window.location?.hash === '#fa-daily-leaderboard-section')
+      (typeof w?.location?.search === 'string' && /[?&]league=[^&]+/i.test(w.location.search)) ||
+      isLbHash()
     ) {
       trigger();
       return;
@@ -2859,9 +2853,7 @@
     section.addEventListener?.('pointerdown', onPointerDown, { passive: true });
     section.addEventListener?.('click', onSectionClick, { passive: true });
     section.addEventListener?.('focusin', onSectionFocusIn);
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('hashchange', onHashChange);
-    }
+    w?.addEventListener?.('hashchange', onHashChange);
 
     if (typeof IntersectionObserver === 'function') {
       observer = new IntersectionObserver(
