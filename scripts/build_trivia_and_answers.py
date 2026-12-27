@@ -2377,11 +2377,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>""",
     )
 
-    return re.sub(
+    body_html = re.sub(
         r">\n+<",
         "><",
-        f"""{head_html}
-<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+        f"""<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
 {main_html}
 <section id="faq" class="space-y-4">
@@ -2394,6 +2393,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 {footer_html}
 """,
     )
+    return f"{head_html}\n{body_html}"
 
 
 def render_dated_answers_archive_page(

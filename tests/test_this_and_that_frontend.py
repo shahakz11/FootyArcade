@@ -181,10 +181,13 @@ const d3 = runNavCase('/es/games/this_and_that_d3.html', { puzzleNum: 50, dayOff
 assertEnabled(d3.prevBtn, 'this_and_that_d4.html');
 assertEnabled(d3.nextBtn, 'this_and_that_d2.html');
 
-// 5. Oldest archive boundary d7: back disabled, front -> d6
+// 5. Day-7 archive bridge: back -> _p45 when puzzleNum > 1, disabled at puzzleNum === 1
 const d7 = runNavCase('/games/this_and_that_d7.html', { puzzleNum: 46, dayOffset: 7, isBackInTime: true });
-assertDisabled(d7.prevBtn);
+assertEnabled(d7.prevBtn, 'this_and_that_p45.html');
 assertEnabled(d7.nextBtn, 'this_and_that_d6.html');
+const d7P1 = runNavCase('/games/this_and_that_d7.html', { puzzleNum: 1, dayOffset: 7, isBackInTime: true });
+assertDisabled(d7P1.prevBtn);
+assertEnabled(d7P1.nextBtn, 'this_and_that_d6.html');
 
 console.log('DAY1_AND_OFFSETS_NAV_PASS');
 """

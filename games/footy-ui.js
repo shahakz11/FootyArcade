@@ -435,15 +435,9 @@
     if (typeof document === 'undefined') return;
     if (!_sfxS) {
       _sfxS = $el('script');
-      const entryUrl = runtimeState.entryScriptUrl || '/games/';
-      const [withoutHash] = entryUrl.split('#');
-      const qIdx = withoutHash.indexOf('?');
-      const basePath = (qIdx === -1 ? withoutHash : withoutHash.slice(0, qIdx)).replace(
-        /[^/]+$/,
-        ''
-      );
-      const query = qIdx !== -1 && qIdx < withoutHash.length - 1 ? withoutHash.slice(qIdx) : '';
-      _sfxS.src = `${basePath}footy-sfx.min.js${query}`;
+      const [, base = '', query = ''] =
+        (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
+      _sfxS.src = `${base}footy-sfx.min.js${query}`;
       _sfxS.onerror = () => (_sfxS = 0);
       document.head?.appendChild?.(_sfxS);
     }
@@ -6041,28 +6035,25 @@
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
-    const isArchive = m?.[1]
-      ? true
-      : m
-        ? typeof win?.IS_BACK_IN_TIME === 'boolean'
-          ? win.IS_BACK_IN_TIME
-          : resolveIsBackInTime(pathname, gameId, curNum)
-        : !!win?.IS_BACK_IN_TIME;
+    const bit = win?.IS_BACK_IN_TIME;
+    const isArchive = !!(
+      m?.[1] ||
+      (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+    );
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) => {
       try {
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
-          const gp = (a) => storage?.getPuzzleResult?.(n, a);
-          const r = gp(arch) || (arch && gp(false));
-          if (r) {
+          const r =
+            storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+          if (r)
             return r.won || r.outcome === 'win'
               ? 'won'
               : r.outcome === 'partial'
                 ? 'partial'
                 : 'loss';
-          }
           if (storage?.getInProgress?.(n, arch)) return 'in_progress';
         }
       } catch (_) {}
@@ -6073,21 +6064,26 @@
       : curNum > 0 && activeDay > 0
         ? curNum + activeDay
         : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
-    const isDay = !(todayNum > 0);
-    const links = [];
+    const isDay = todayNum <= 0;
+    const links = isArchive
+      ? [
+          {
+            label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+            href: `${gameId}.html`,
+            gameId,
+            daysAgo: 0,
+            isToday: true,
+            status: readStatus(todayNum, false, true),
+          },
+        ]
+      : [];
 
-    if (isArchive) {
-      links.push({
-        label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
-        href: `${gameId}.html`,
-        gameId,
-        daysAgo: 0,
-        isToday: true,
-        status: readStatus(todayNum, false, true),
-      });
-    }
-
-    for (let d = 1; d <= maxDays; d++) {
+    const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+    for (
+      let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
+      deep ? links.length <= maxDays : d <= maxDays;
+      d++
+    ) {
       const pNum = todayNum - d;
       if (!isDay && pNum < 1) break;
       if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
@@ -30926,8 +30922,56 @@
                       .catch(restore);
                   });
                 } else {
-                  const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-                  ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                  const curNum = resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0;
+                  const st = activeGameId && activeGameId !== 'lobby' ? getActiveStorage() : null;
+                  let nextArchiveNum = null;
+                  if (isBackInTimeModal && st && curNum > 1) {
+                    for (let p = curNum - 1; p >= 1; p--) {
+                      if (!st.getPuzzleResult(p, true) && !st.getPuzzleResult(p, false)) {
+                        nextArchiveNum = p;
+                        break;
+                      }
+                    }
+                  }
+                  if (nextArchiveNum) {
+                    const todayNum =
+                      getGamePuzzleNum(activeGameId) ||
+                      (meta.dayOffset > 0 ? curNum + meta.dayOffset : 0);
+                    const daysAgo =
+                      todayNum > nextArchiveNum
+                        ? todayNum - nextArchiveNum
+                        : Math.max(1, curNum - nextArchiveNum);
+                    const nextArchiveText = isEs
+                      ? `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`
+                      : `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`;
+                    const archivePillText = uiT(
+                      'feedback_archive_badge',
+                      isEs ? 'Archivo' : 'Archive'
+                    ).toUpperCase();
+                    const backToHubLabel = uiT(
+                      'modal_back_to_hub_cta',
+                      isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                    );
+                    ctaWrap.innerHTML =
+                      renderCta(
+                        'fa-modal-next-archive-cta',
+                        `${activeGameId}_p${nextArchiveNum}.html`,
+                        `data-game-id="${activeGameId}" data-puzzle-num="${nextArchiveNum}" data-days-ago="${daysAgo}"`,
+                        nextArchiveText,
+                        archivePillText
+                      ) +
+                      `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+                    qId(ctaWrap, 'fa-modal-next-archive-cta')?.addEventListener?.('click', () => {
+                      trackEvent('archive_replay_click', {
+                        game_id: activeGameId,
+                        days_ago: daysAgo,
+                        extraDetails: 'surface: end_modal_cta',
+                      });
+                    });
+                  } else {
+                    const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                    ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                  }
                 }
                 bindDailyCta(
                   'fa-modal-all-done-cta',
