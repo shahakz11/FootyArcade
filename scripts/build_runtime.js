@@ -1635,6 +1635,13 @@ function loadPtGlossary(rootDir = ROOT) {
   return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
 }
 
+function mergeGlossaryNationalities(glossary) {
+  return {
+    ...(glossary.nationalities || {}),
+    ...(glossary.additional_nationalities || {}),
+  };
+}
+
 function buildEsGlossaryMapsSource(glossary, locale = 'es') {
   const isPt = locale === 'pt';
   const matchdayExpr = isPt ? "(m[1] || m[2]) + 'ª Rodada'" : "'Jornada ' + (m[1] || m[2])";
@@ -1652,7 +1659,7 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
       `    ${JSON.stringify(row + (idx < posRows.length - 1 ? '\n' : ''))}${idx < posRows.length - 1 ? ' +' : ''}`
   );
 
-  const natMap = glossary.nationalities || {};
+  const natMap = mergeGlossaryNationalities(glossary);
   const demMap = glossary.demonyms_by_country || {};
   const allCountryKeys = Array.from(new Set([...Object.keys(natMap), ...Object.keys(demMap)]));
   const countryGroups = new Map();
@@ -1715,7 +1722,7 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     '    (keys, nat, dem) => {',
     "      keys.split('|').forEach((k) => {",
     "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
-    '        DEMONYMS_ES[k] = dem;',
+    '        if (dem) DEMONYMS_ES[k] = dem;',
     '      });',
     '    }',
     '  );',
@@ -1789,7 +1796,7 @@ function buildMultiLocaleGlossaryMapsSource(esGlossary, ptGlossary) {
         `    ${JSON.stringify(row + (idx < posRows.length - 1 ? '\n' : ''))}${idx < posRows.length - 1 ? ' +' : ''}`
     );
 
-    const natMap = glossary.nationalities || {};
+    const natMap = mergeGlossaryNationalities(glossary);
     const demMap = glossary.demonyms_by_country || {};
     const allCountryKeys = Array.from(new Set([...Object.keys(natMap), ...Object.keys(demMap)]));
     const countryGroups = new Map();
@@ -1856,7 +1863,7 @@ function buildMultiLocaleGlossaryMapsSource(esGlossary, ptGlossary) {
       '    (keys, nat, dem) => {',
       "      keys.split('|').forEach((k) => {",
       `        if (nat !== '-') NATIONALITIES_${suffix}[k] = nat || k;`,
-      `        DEMONYMS_${suffix}[k] = dem;`,
+      `        if (dem) DEMONYMS_${suffix}[k] = dem;`,
       '      });',
       '    }',
       '  );',
@@ -2142,7 +2149,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
     const resolvedGlossary =
       activeLocale === 'pt' ? loadPtGlossary(ROOT) : glossary || loadEsGlossary(ROOT);
     if (activeLocale === 'en') {
-      const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
+      const natKeys = Object.keys(mergeGlossaryNationalities(resolvedGlossary)).sort();
       const packedNatKeys = natKeys
         .join('|')
         .replace(/\\/g, '\\\\')

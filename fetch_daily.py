@@ -123,7 +123,7 @@ from scripts.i18n_pt import PT_PILOT_GAME_IDS  # noqa: E402
 
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "135"
+ASSET_VERSION = "136"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1

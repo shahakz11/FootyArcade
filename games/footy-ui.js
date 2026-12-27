@@ -32420,7 +32420,7 @@
 
   function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-    const label = _tKey('oc_title', 'Open Challenge');
+    const label = _tKey('oc_title', 'Open Challenge') || 'Open Challenge';
     for (const [anchor, id, cls, aria] of [
       [
         document.querySelector?.('header') && $id('how-to-play-btn'),
