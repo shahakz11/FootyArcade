@@ -2,6 +2,7 @@
 // Concatenated after all synchronous modules in FOOTY_UI_JS_MODULES by scripts/build_runtime.js.
 
 import { formatSolveTime, playSfx, isPendingLeagueLoad, buildEmojiGrid } from './core.js';
+import { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl } from './gas-client.js';
 import { mountHeaderOverflowMenu } from './header-overflow.js';
 import { runtimeState, varState, resetVarState } from './state.js';
 import {
@@ -202,6 +203,8 @@ function initFootyUIRuntime(global) {
     closeOpenChallengeModal,
     initOpenChallenge,
   };
+
+  runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
 
   bootstrapFootyRuntime(
     global,

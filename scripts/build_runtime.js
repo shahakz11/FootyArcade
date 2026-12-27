@@ -17,6 +17,7 @@ const FOOTY_UI_JS_MODULES = [
   'state.js',
   'core.js',
   'header-overflow.js',
+  'gas-client.js',
   'lazy-utils.js',
   'normalization.js',
   'registry.js',
@@ -60,6 +61,7 @@ const FOOTY_UI_JS_MODULES = [
 const FOOTY_SHELL_JS_MODULES = [
   'state.js',
   'core.js',
+  'gas-client.js',
   'lazy-utils.js',
   'registry.js',
   'accessibility.js',

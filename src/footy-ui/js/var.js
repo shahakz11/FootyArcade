@@ -4,6 +4,7 @@ import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/var.css';
 import { $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, faIconSvg } from './core.js';
+import { fetchGasJson } from './gas-client.js';
 import { fetchGiphyGif, ICON_ROTATE_RIGHT } from './lazy-utils.js';
 
 const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
@@ -466,27 +467,16 @@ export function startVarReview(opts) {
     extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
   });
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = setTimeout(() => controller?.abort(), 35000);
-
-  fetch(FEEDBACK_WEBHOOK_URL, {
+  fetchGasJson(FEEDBACK_WEBHOOK_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload),
-    signal: controller?.signal,
-  })
-    .then((res) => {
-      clearTimeout(timeoutId);
-      return res.text();
-    })
-    .then((text) => {
-      clearInterval(msgInterval);
-      let data;
-      try {
-        data = JSON.parse(text);
-        if (!data || typeof data !== 'object') throw 0;
-      } catch (jsonErr) {
-        console.warn('VAR:', text);
+    timeoutMs: 35000,
+  }).then((res) => {
+    clearInterval(msgInterval);
+    if (!res.ok) {
+      if (res.code === 'invalid_payload') {
+        console.warn('VAR:', res.rawText);
         return renderDecision(
           {
             accepted: false,
@@ -496,14 +486,9 @@ export function startVarReview(opts) {
           'error: invalid_json'
         );
       }
-      renderDecision(data);
-    })
-    .catch((err) => {
-      clearTimeout(timeoutId);
-      console.error('VAR:', err);
-      clearInterval(msgInterval);
-      const isTimeout = err?.name === 'AbortError';
-      renderDecision(
+      const isTimeout = res.code === 'timeout';
+      console.error('VAR:', res.message || res.code);
+      return renderDecision(
         {
           accepted: false,
           isError: true,
@@ -511,7 +496,9 @@ export function startVarReview(opts) {
         },
         isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
       );
-    });
+    }
+    renderDecision(res.data);
+  });
 
   function renderDecision(result, overrideExtraDetails) {
     const q = (s) => modalCard.querySelector(s);

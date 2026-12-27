@@ -6248,10 +6248,11 @@ async function runSupportFormTests() {
       false,
       'Expired (>7d) offline queue entries must be dropped'
     );
+    await new Promise((r) => setImmediate(r));
     assert.strictEqual(
       envOnline.localStorageStore.playmaker_offline_telemetry_queue,
       undefined,
-      'Flushed offline queue must be cleared from localStorage'
+      'Flushed offline queue must be cleared from localStorage after delivery succeeds'
     );
 
     // 22b. Granted + offline: does NOT flush or clear queue

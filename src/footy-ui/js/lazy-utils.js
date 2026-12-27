@@ -3,6 +3,7 @@
 import { FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, escapeStatsHtml, todayStr } from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
+import { fetchGasJson } from './gas-client.js';
 
 export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 export const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
@@ -89,18 +90,6 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
   const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}`;
   const timeoutMs =
     Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DAILY_BENCHMARK_TIMEOUT_MS;
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  let timerId = null;
-  let timedOut = false;
-  if (controller) {
-    timerId = setTimeout(() => {
-      timedOut = true;
-      try {
-        controller.abort();
-      } catch (_) {}
-    }, timeoutMs);
-    if (timerId && typeof timerId.unref === 'function') timerId.unref();
-  }
 
   let errorTracked = false;
   const surface = typeof opts.surface === 'string' && opts.surface ? opts.surface : '';
@@ -118,36 +107,23 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
     } catch (_) {}
   };
 
-  return fetch(url, controller ? { signal: controller.signal } : undefined)
-    .then((res) => {
-      if (!res || !res.ok) {
-        trackBenchErr('http_error');
-        return null;
-      }
-      return res.json().catch((err) => {
-        trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'invalid_payload');
-        return null;
-      });
-    })
-    .then((data) => {
-      if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') {
-        trackBenchErr('invalid_payload');
-        return null;
-      }
-      try {
-        if (typeof sessionStorage !== 'undefined' && sessionStorage?.setItem) {
-          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
-        }
-      } catch (_) {}
-      return data;
-    })
-    .catch((err) => {
-      trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'network_error');
+  return fetchGasJson(url, { method: 'GET', timeoutMs }).then((res) => {
+    if (!res.ok) {
+      trackBenchErr(res.code || 'network_error');
       return null;
-    })
-    .finally(() => {
-      if (timerId !== null) clearTimeout(timerId);
-    });
+    }
+    const data = res.data;
+    if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') {
+      trackBenchErr('invalid_payload');
+      return null;
+    }
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage?.setItem) {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+      }
+    } catch (_) {}
+    return data;
+  });
 }
 
 export function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
@@ -223,19 +199,18 @@ export function fetchGiphyGif(query, callback) {
     .replace(/\s+/g, ' ')
     .slice(0, 80);
   if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-  fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-    .then((r) => {
-      if (!r?.ok) throw new Error(r?.status);
-      return r.json();
-    })
-    .then((d) => {
-      const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-      callback(/^https?:\/\//i.test(u) ? u : null);
-    })
-    .catch((err) => {
-      console.warn('Giphy:', err);
+  fetchGasJson(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`, {
+    method: 'GET',
+    timeoutMs: 8000,
+  }).then((res) => {
+    if (!res.ok) {
+      console.warn('Giphy:', res.message || res.code);
       callback(null);
-    });
+      return;
+    }
+    const u = typeof res.data?.gifUrl === 'string' ? res.data.gifUrl.trim() : '';
+    callback(/^https?:\/\//i.test(u) ? u : null);
+  });
 }
 
 const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

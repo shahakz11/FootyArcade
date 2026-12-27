@@ -784,6 +784,347 @@
 
   const _mo = mountHeaderOverflowMenu;
 
+  // ── Module: src/footy-ui/js/gas-client.js ──
+  // Shared lazy-loaded Google Apps Script JSON client with bounded timeouts,
+  // structured error classification, jittered retries, and override cache pruning.
+
+  const DEFAULT_GAS_TIMEOUT_MS = 12000;
+  const DEFAULT_GAS_MAX_RETRIES = 2;
+  const DEFAULT_GAS_BASE_DELAY_MS = 250;
+  const OVERRIDE_CACHE_TTL_MS = 9e5;
+  const OVERRIDE_CACHE_MAX_KEYS = 20;
+
+  function defaultSleep(ms) {
+    return new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  function isRetryableHttpStatus(status) {
+    return status === 429 || (status >= 500 && status <= 599);
+  }
+
+  function isRetryablePayload(data) {
+    return Boolean(
+      data && typeof data === 'object' && (data.code === 'lock_timeout' || data.retryable === true)
+    );
+  }
+
+  function computeBackoffDelayMs(attempt, baseDelayMs, randomFn) {
+    const exp = baseDelayMs * Math.pow(2, attempt);
+    const jitter = Math.floor(randomFn() * Math.max(1, Math.floor(exp * 0.5)));
+    return exp + jitter;
+  }
+
+  /**
+   * Fetches JSON from a Google Apps Script endpoint with:
+   * - Bounded AbortController timeout covering both headers and body reads
+   * - Consistent classification: timeout, http_error, invalid_payload, network_error, fetch_unavailable
+   * - Bounded exponential backoff + jitter retries on lock_timeout, retryable: true, HTTP 429, or 5xx
+   * - Never retries unknown network drops or timeouts on non-idempotent POSTs
+   */
+  async function fetchGasJson(url, opts = {}) {
+    const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchFn) {
+      return {
+        ok: false,
+        status: 0,
+        code: 'fetch_unavailable',
+        retryable: false,
+        message: 'Fetch unavailable',
+        attempts: 0,
+      };
+    }
+
+    const method = String(opts.method || 'GET').toUpperCase();
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DEFAULT_GAS_TIMEOUT_MS;
+    const maxRetries =
+      Number.isInteger(opts.maxRetries) && opts.maxRetries >= 0
+        ? opts.maxRetries
+        : DEFAULT_GAS_MAX_RETRIES;
+    const baseDelayMs =
+      Number(opts.baseDelayMs) >= 0 ? Number(opts.baseDelayMs) : DEFAULT_GAS_BASE_DELAY_MS;
+    const sleepFn = typeof opts.sleepFn === 'function' ? opts.sleepFn : defaultSleep;
+    const randomFn = typeof opts.randomFn === 'function' ? opts.randomFn : Math.random;
+
+    const baseInit = { method };
+    if (opts.headers) {
+      baseInit.headers = opts.headers;
+    } else if (method === 'POST' && opts.body !== undefined) {
+      baseInit.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+    }
+    if (opts.body !== undefined) {
+      baseInit.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+    }
+    if (opts.cache !== undefined) {
+      baseInit.cache = opts.cache;
+    }
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      let timedOut = false;
+      let started = false;
+      let rejectTimeout = null;
+      const timeoutPromise = new Promise((_, reject) => {
+        rejectTimeout = reject;
+      });
+      timeoutPromise.catch(() => {});
+
+      const timerId = setTimeout(() => {
+        if (!started) return;
+        timedOut = true;
+        try {
+          controller?.abort();
+        } catch (_) {}
+        const abortErr = new Error('Request timed out');
+        abortErr.name = 'AbortError';
+        rejectTimeout(abortErr);
+      }, timeoutMs);
+      started = true;
+
+      let result;
+      let shouldRetry = false;
+      try {
+        const fetchInit = controller ? { ...baseInit, signal: controller.signal } : { ...baseInit };
+        const res = await Promise.race([fetchFn(url, fetchInit), timeoutPromise]);
+        const hasHttpError =
+          !res ||
+          res.ok === false ||
+          (typeof res.status === 'number' && (res.status < 200 || res.status >= 300));
+        if (hasHttpError) {
+          const httpStatus = Number(res?.status) || 0;
+          const retryable = isRetryableHttpStatus(httpStatus);
+          result = {
+            ok: false,
+            status: httpStatus,
+            code: 'http_error',
+            retryable,
+            message: `HTTP ${httpStatus}`,
+            attempts: attempt + 1,
+          };
+          shouldRetry = retryable;
+        } else {
+          let parsed;
+          let rawText;
+          let parseFailed = false;
+          if (typeof res.text === 'function') {
+            rawText = await Promise.race([res.text(), timeoutPromise]);
+            try {
+              parsed = JSON.parse(rawText);
+            } catch (_) {
+              parseFailed = true;
+            }
+          } else if (typeof res.json === 'function') {
+            try {
+              parsed = await Promise.race([res.json(), timeoutPromise]);
+            } catch (bodyErr) {
+              if (timedOut || bodyErr?.name === 'AbortError') {
+                throw bodyErr;
+              }
+              parseFailed = true;
+            }
+          } else {
+            parseFailed = true;
+          }
+
+          if (parseFailed || !parsed || typeof parsed !== 'object') {
+            result = {
+              ok: false,
+              status: Number(res.status) || 200,
+              code: 'invalid_payload',
+              retryable: false,
+              message: 'Invalid response',
+              ...(rawText !== undefined ? { rawText } : {}),
+              attempts: attempt + 1,
+            };
+          } else {
+            const retryable = isRetryablePayload(parsed);
+            result = {
+              ok: true,
+              status: Number(res.status) || 200,
+              data: parsed,
+              ...(parsed.code ? { code: parsed.code } : {}),
+              retryable,
+              attempts: attempt + 1,
+            };
+            shouldRetry = retryable;
+          }
+        }
+      } catch (err) {
+        const isTimeout = timedOut || err?.name === 'AbortError';
+        result = {
+          ok: false,
+          status: 0,
+          code: isTimeout ? 'timeout' : 'network_error',
+          retryable: false,
+          message: isTimeout ? 'Request timed out' : err?.message || 'Network error',
+          attempts: attempt + 1,
+        };
+      } finally {
+        if (timerId !== null) clearTimeout(timerId);
+      }
+
+      if (shouldRetry && attempt < maxRetries) {
+        await sleepFn(computeBackoffDelayMs(attempt, baseDelayMs, randomFn));
+        continue;
+      }
+      return result;
+    }
+  }
+
+  function listStorageKeys(ls) {
+    const keys = [];
+    if (!ls) return keys;
+    if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (typeof k === 'string') keys.push(k);
+      }
+      return keys;
+    }
+    return Object.keys(ls);
+  }
+
+  /**
+   * Prunes expired fa_overrides_* / fa_overrides_time_* pairs from localStorage
+   * and evicts the oldest remaining puzzle pairs so at most maxEntries remain.
+   */
+  function pruneOverrideCache(
+    ls,
+    now = Date.now(),
+    maxEntries = OVERRIDE_CACHE_MAX_KEYS,
+    ttlMs = OVERRIDE_CACHE_TTL_MS
+  ) {
+    try {
+      const keys = listStorageKeys(ls);
+      const suffixes = new Set();
+      for (const k of keys) {
+        if (k.startsWith('fa_overrides_time_')) {
+          suffixes.add(k.slice(18));
+        } else if (k.startsWith('fa_overrides_')) {
+          suffixes.add(k.slice(13));
+        }
+      }
+      const valid = [];
+      for (const suf of suffixes) {
+        const ck = `fa_overrides_${suf}`;
+        const tk = `fa_overrides_time_${suf}`;
+        const ts = +ls.getItem(tk) || 0;
+        if (ts <= 0 || now - ts >= ttlMs) {
+          ls.removeItem(ck);
+          ls.removeItem(tk);
+        } else {
+          valid.push({ suf, ts });
+        }
+      }
+      if (valid.length > maxEntries) {
+        valid.sort((a, b) => a.ts - b.ts);
+        const excess = valid.length - maxEntries;
+        for (let i = 0; i < excess; i++) {
+          ls.removeItem(`fa_overrides_${valid[i].suf}`);
+          ls.removeItem(`fa_overrides_time_${valid[i].suf}`);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function sanitizeOverrideText(value, maxLen = 300) {
+    const str = String(value ?? '')
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>|[<>]/g, '')
+      .replace(/[\r\n\t]+/g, ' ')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
+  }
+
+  const toOverrideInt = (v) => parseInt(v, 10) || 0;
+
+  function sanitizeOverrideRecord(ov) {
+    if (!ov || typeof ov !== 'object') return null;
+    const t = sanitizeOverrideText;
+    const nonEmpty = (v) => !!(v != null && String(v).trim());
+    const sanitized = {
+      gameId: t(ov.gameId, 64),
+      puzzleNum: toOverrideInt(ov.puzzleNum),
+      puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
+      fee_amount: Number(ov.fee_amount) || 0,
+      goals: toOverrideInt(ov.goals),
+      step_number: toOverrideInt(ov.step_number),
+      player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
+    };
+    for (const spec of 'player_name:150,stat,year:32,from_club,to_club,club,appearances:32,nationality:80,reason:400'.split(
+      ','
+    )) {
+      const [k, len] = spec.split(':');
+      sanitized[k] = t(ov[k], +len || 120);
+    }
+    if (ov.table_number !== undefined) {
+      sanitized.table_number = toOverrideInt(ov.table_number);
+    }
+    let rawTables = ov.table_numbers;
+    const rt = typeof rawTables === 'string' && rawTables.trim();
+    if (rt) {
+      try {
+        rawTables = rt[0] === '[' ? JSON.parse(rt) : rt.split(',');
+      } catch (_) {
+        rawTables = null;
+      }
+    }
+    if (Array.isArray(rawTables)) {
+      sanitized.table_numbers = rawTables.map(toOverrideInt).filter((n) => n > 0);
+    }
+    return sanitized;
+  }
+
+  function sanitizeOverrideList(list, puzzleKey) {
+    if (!Array.isArray(list)) return [];
+    const out = list.map(sanitizeOverrideRecord).filter(Boolean);
+    return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
+  }
+
+  async function syncPuzzleOverridesImpl(gameId, pk, onApply, webhookUrl) {
+    const suf = `${gameId}_${pk}`,
+      ck = `fa_overrides_${suf}`,
+      tk = `fa_overrides_time_${suf}`,
+      now = Date.now(),
+      ls = localStorage,
+      apply = (list) => list.length && onApply?.(list);
+    try {
+      const c = ls.getItem(ck),
+        ct = +ls.getItem(tk) || 0;
+      if (c && ct > 0 && now - ct < OVERRIDE_CACHE_TTL_MS) {
+        const p = JSON.parse(c);
+        if (Array.isArray(p)) {
+          try {
+            apply(sanitizeOverrideList(p, pk));
+          } catch (_) {}
+          return;
+        }
+      }
+    } catch (_) {}
+    try {
+      const enc = encodeURIComponent,
+        epk = enc(pk),
+        res = await fetchGasJson(
+          `${webhookUrl}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`,
+          { timeoutMs: 8000 }
+        ),
+        data = res.ok && res.data;
+      if (data?.status === 'success' && Array.isArray(data.overrides)) {
+        const list = sanitizeOverrideList(data.overrides, pk);
+        try {
+          ls.setItem(ck, JSON.stringify(list));
+          ls.setItem(tk, String(now));
+          pruneOverrideCache(ls, now);
+        } catch (_) {}
+        apply(list);
+      }
+    } catch (_) {}
+  }
+
   // ── Module: src/footy-ui/js/lazy-utils.js ──
   // Lazy-only helpers and icon paths shared by dynamically loaded game chunks
   // (kept out of core.js so footy-shell.min.js and footy-ui.min.js stay under initial-graph budgets).
@@ -873,18 +1214,6 @@
     const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}`;
     const timeoutMs =
       Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DAILY_BENCHMARK_TIMEOUT_MS;
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    let timerId = null;
-    let timedOut = false;
-    if (controller) {
-      timerId = setTimeout(() => {
-        timedOut = true;
-        try {
-          controller.abort();
-        } catch (_) {}
-      }, timeoutMs);
-      if (timerId && typeof timerId.unref === 'function') timerId.unref();
-    }
 
     let errorTracked = false;
     const surface = typeof opts.surface === 'string' && opts.surface ? opts.surface : '';
@@ -902,36 +1231,23 @@
       } catch (_) {}
     };
 
-    return fetch(url, controller ? { signal: controller.signal } : undefined)
-      .then((res) => {
-        if (!res || !res.ok) {
-          trackBenchErr('http_error');
-          return null;
-        }
-        return res.json().catch((err) => {
-          trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'invalid_payload');
-          return null;
-        });
-      })
-      .then((data) => {
-        if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') {
-          trackBenchErr('invalid_payload');
-          return null;
-        }
-        try {
-          if (typeof sessionStorage !== 'undefined' && sessionStorage?.setItem) {
-            sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
-          }
-        } catch (_) {}
-        return data;
-      })
-      .catch((err) => {
-        trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'network_error');
+    return fetchGasJson(url, { method: 'GET', timeoutMs }).then((res) => {
+      if (!res.ok) {
+        trackBenchErr(res.code || 'network_error');
         return null;
-      })
-      .finally(() => {
-        if (timerId !== null) clearTimeout(timerId);
-      });
+      }
+      const data = res.data;
+      if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') {
+        trackBenchErr('invalid_payload');
+        return null;
+      }
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage?.setItem) {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+        }
+      } catch (_) {}
+      return data;
+    });
   }
 
   function renderCommunityBenchmarkHtml(benchmark, opts = {}) {
@@ -1007,19 +1323,18 @@
       .replace(/\s+/g, ' ')
       .slice(0, 80);
     if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-    fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-      .then((r) => {
-        if (!r?.ok) throw new Error(r?.status);
-        return r.json();
-      })
-      .then((d) => {
-        const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-        callback(/^https?:\/\//i.test(u) ? u : null);
-      })
-      .catch((err) => {
-        console.warn('Giphy:', err);
+    fetchGasJson(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`, {
+      method: 'GET',
+      timeoutMs: 8000,
+    }).then((res) => {
+      if (!res.ok) {
+        console.warn('Giphy:', res.message || res.code);
         callback(null);
-      });
+        return;
+      }
+      const u = typeof res.data?.gifUrl === 'string' ? res.data.gifUrl.trim() : '';
+      callback(/^https?:\/\//i.test(u) ? u : null);
+    });
   }
 
   const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -5581,62 +5896,7 @@
       .trim()
       .toLowerCase();
 
-  function sanitizeOverrideText(value, maxLen = 300) {
-    const str = String(value ?? '')
-      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-      .replace(/<[^>]*>|[<>]/g, '')
-      .replace(/[\r\n\t]+/g, ' ')
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001F\u007F]/g, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-    return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
-  }
-
   const toInt = (v) => parseInt(v, 10) || 0;
-
-  function sanitizeOverrideRecord(ov) {
-    if (!isLivesObj(ov)) return null;
-    const t = sanitizeOverrideText;
-    const nonEmpty = (v) => !!(v != null && String(v).trim());
-    const sanitized = {
-      gameId: t(ov.gameId, 64),
-      puzzleNum: toInt(ov.puzzleNum),
-      puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
-      fee_amount: Number(ov.fee_amount) || 0,
-      goals: toInt(ov.goals),
-      step_number: toInt(ov.step_number),
-      player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
-    };
-    for (const spec of 'player_name:150,stat,year:32,from_club,to_club,club,appearances:32,nationality:80,reason:400'.split(
-      ','
-    )) {
-      const [k, len] = spec.split(':');
-      sanitized[k] = t(ov[k], +len || 120);
-    }
-    if (ov.table_number !== undefined) {
-      sanitized.table_number = toInt(ov.table_number);
-    }
-    let rawTables = ov.table_numbers;
-    const rt = typeof rawTables === 'string' && rawTables.trim();
-    if (rt) {
-      try {
-        rawTables = rt[0] === '[' ? JSON.parse(rt) : rt.split(',');
-      } catch (_) {
-        rawTables = null;
-      }
-    }
-    if (isArr(rawTables)) {
-      sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
-    }
-    return sanitized;
-  }
-
-  function sanitizeOverrideList(list, puzzleKey) {
-    if (!isArr(list)) return [];
-    const out = list.map(sanitizeOverrideRecord).filter(Boolean);
-    return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
-  }
 
   function resolveOverrideSteps(steps, ov, opts) {
     if (!isArr(steps) || !isLivesObj(ov)) return [];
@@ -5661,41 +5921,8 @@
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
     const pk = normOverridePid(puzzleIdOrNum);
     if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-    const suf = `${gameId}_${pk}`,
-      ck = `fa_overrides_${suf}`,
-      tk = `fa_overrides_time_${suf}`,
-      now = Date.now(),
-      ls = localStorage,
-      apply = (list) => list.length && onApply?.(list);
-    try {
-      const c = ls.getItem(ck),
-        ct = +ls.getItem(tk) || 0;
-      if (c && ct > 0 && now - ct < 9e5) {
-        const p = JSON.parse(c);
-        if (isArr(p)) {
-          try {
-            apply(sanitizeOverrideList(p, pk));
-          } catch (_) {}
-          return;
-        }
-      }
-    } catch (_) {}
-    try {
-      const enc = encodeURIComponent,
-        epk = enc(pk);
-      const res = await fetch(
-        `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`
-      );
-      const data = res.ok && (await res.json());
-      if (data?.status === 'success' && isArr(data.overrides)) {
-        const list = sanitizeOverrideList(data.overrides, pk);
-        try {
-          ls.setItem(ck, JSON.stringify(list));
-          ls.setItem(tk, String(now));
-        } catch (_) {}
-        apply(list);
-      }
-    } catch (_) {}
+    const gas = runtimeState._gas || (await import('./gas-client.js'));
+    return gas.syncPuzzleOverridesImpl(gameId, pk, onApply, FEEDBACK_WEBHOOK_URL);
   }
 
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
@@ -8530,20 +8757,43 @@
     }
   }
 
+  let activeReplayPromises = null;
+
   function dispatchBatchPayload(serializedPayload, useBeacon) {
+    let p;
     if (
       useBeacon &&
       safeTry(() => navigator?.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload))
-    )
-      return;
-    if (typeof fetch !== 'function') return;
-    fetch(FEEDBACK_WEBHOOK_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      keepalive: true,
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: serializedPayload,
-    }).catch((err) => console.error('Track:', err));
+    ) {
+      p = Promise.resolve(true);
+    } else if (typeof fetch !== 'function') {
+      p = Promise.resolve(false);
+    } else {
+      const ac = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = ac ? setTimeout(() => safeTry(() => ac.abort()), 10000) : null;
+      t?.unref?.();
+      try {
+        p = fetch(FEEDBACK_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: serializedPayload,
+          ...(ac ? { signal: ac.signal } : null),
+        })
+          .then(
+            () => true,
+            (err) => (console.error('Track:', err), false)
+          )
+          .finally(() => t && clearTimeout(t));
+      } catch (err) {
+        if (t) clearTimeout(t);
+        console.error('Track:', err);
+        p = Promise.resolve(false);
+      }
+    }
+    activeReplayPromises?.push(p);
+    return p;
   }
 
   function clearAnalyticsBatchQueue() {
@@ -8643,15 +8893,19 @@
 
   function replayOfflineTelemetryQueue() {
     const c = FootyConsent.getConsent(),
-      qKey = 'playmaker_offline_telemetry_queue';
-    const items = safeTry(() => {
-      const ls = localStorage;
-      if (c === 'denied') return ls.removeItem(qKey);
-      if (c !== 'granted' || navigator?.onLine === false) return;
-      const raw = ls.getItem(qKey);
-      if (raw) return (ls.removeItem(qKey), JSON.parse(raw));
-    });
-    if (!isAArr(items)) return 0;
+      qKey = 'playmaker_offline_telemetry_queue',
+      rm = () => safeTry(() => localStorage.removeItem(qKey));
+    if (c === 'denied') return (rm(), 0);
+    if (c !== 'granted' || navigator?.onLine === false) return 0;
+    const raw = safeTry(() => localStorage.getItem(qKey));
+    if (!raw) return 0;
+    let items;
+    try {
+      items = JSON.parse(raw);
+    } catch (_) {
+      return (rm(), 0);
+    }
+    if (!isAArr(items)) return (rm(), 0);
     const now = Date.now(),
       n0 = (v) => (typeof v === 'number' ? v : 0),
       valid = items
@@ -8659,29 +8913,39 @@
           (it) => isAStr(it?.eventName) && it.eventName && now - Date.parse(it.timestamp) <= 6048e5
         )
         .slice(-20);
-    withBatchHold(() => {
-      const origin = W()?.location?.origin || '';
-      replayingOffline = true;
-      try {
-        for (const it of valid) {
-          const p = {
-            ...(isAObj(it.params) ? it.params : null),
-            gameId: it.gameId || 'offline',
-            puzzleNum: n0(it.puzzleNum),
-            puzzleId: n0(it.puzzleId),
-            isBackInTime: false,
-          };
-          if (it.url || origin) {
-            p.url = it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`;
+    if (!valid.length) return (rm(), 0);
+    const deliveries = [];
+    activeReplayPromises = deliveries;
+    try {
+      withBatchHold(() => {
+        const origin = W()?.location?.origin || '';
+        replayingOffline = true;
+        try {
+          for (const it of valid) {
+            const p = {
+              ...(isAObj(it.params) ? it.params : null),
+              gameId: it.gameId || 'offline',
+              puzzleNum: n0(it.puzzleNum),
+              puzzleId: n0(it.puzzleId),
+              isBackInTime: false,
+            };
+            if (it.url || origin) {
+              p.url = it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`;
+            }
+            if (it.locale) p.locale = it.locale;
+            if (it.display_mode) p.display_mode = it.display_mode;
+            trackEvent(it.eventName, p, it.timestamp);
           }
-          if (it.locale) p.locale = it.locale;
-          if (it.display_mode) p.display_mode = it.display_mode;
-          trackEvent(it.eventName, p, it.timestamp);
+        } finally {
+          replayingOffline = false;
         }
-      } finally {
-        replayingOffline = false;
-      }
-    });
+      });
+    } finally {
+      activeReplayPromises = null;
+    }
+    if (deliveries.length) {
+      Promise.all(deliveries).then((rs) => rs.every(Boolean) && rm());
+    }
     return valid.length;
   }
 
@@ -9457,6 +9721,16 @@
 
     hasTrackedOutreachReferral = true;
 
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const timerId = ac
+      ? setTimeout(() => {
+          try {
+            ac.abort();
+          } catch (_) {}
+        }, 10000)
+      : null;
+    if (timerId && typeof timerId.unref === 'function') timerId.unref();
+
     fetch(FEEDBACK_WEBHOOK_URL, {
       method: 'POST',
       mode: 'no-cors',
@@ -9466,9 +9740,14 @@
         'Content-Type': 'text/plain;charset=UTF-8',
       },
       body: JSON.stringify(payload),
-    }).catch((err) => {
-      console.error('Outreach referral:', err);
-    });
+      ...(ac ? { signal: ac.signal } : null),
+    })
+      .catch((err) => {
+        console.error('Outreach referral:', err);
+      })
+      .finally(() => {
+        if (timerId !== null) clearTimeout(timerId);
+      });
 
     return true;
   }
@@ -9570,28 +9849,32 @@
       throw new Error('Webhook URL not configured');
     }
 
-    const res = await fetch(FEEDBACK_WEBHOOK_URL, {
+    const result = await fetchGasJson(FEEDBACK_WEBHOOK_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
       },
       body: JSON.stringify(payload),
+      timeoutMs: 15000,
     });
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    if (!result.ok) {
+      const err = new Error(
+        result.code === 'invalid_payload'
+          ? 'Invalid JSON response'
+          : result.message || 'Feedback was not saved'
+      );
+      err.code = result.code;
+      err.retryable = Boolean(result.retryable);
+      throw err;
     }
 
-    const responseText = await res.text();
-    let data;
-    try {
-      data = JSON.parse(responseText);
-    } catch (parseErr) {
-      throw new Error('Invalid JSON response', { cause: parseErr });
-    }
-
+    const data = result.data;
     if (!data || data.status !== 'success') {
-      throw new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+      const err = new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+      if (data?.code) err.code = data.code;
+      if (data?.retryable) err.retryable = true;
+      throw err;
     }
 
     return { ok: true, data, payload };
@@ -11726,6 +12009,8 @@
     'invalid_payload',
     'fetch_unavailable',
     'network_error',
+    'lock_timeout',
+    'timeout',
     'league_not_found',
     'league_full',
     'max_leagues_reached',
@@ -11740,8 +12025,14 @@
   function _classifyLeaderboardError(res) {
     if (!res) return 'network_error';
     if (res.status === 'rate_limited') return 'rate_limited';
+    if (res.code === 'lock_timeout' || res.code === 'timeout') {
+      return res.code;
+    }
     if (CLASSIFIED_LEADERBOARD_ERROR_CODES.has(res.code)) {
       return res.code;
+    }
+    if (res.retryable === true) {
+      return 'lock_timeout';
     }
     const msg = String(res.message || '');
     if (/^HTTP\s+\d+/.test(msg)) return 'http_error';
@@ -12738,19 +13029,21 @@
       return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
     }
 
-    try {
-      const res = await fetchFn(url, { method: 'GET', cache: 'no-store' });
-      if (!res || !res.ok) {
-        return { status: 'error', code: 'http_error', message: `HTTP ${res?.status || 0}` };
-      }
-      const data = await res.json();
-      if (!data || typeof data !== 'object') {
-        return { status: 'error', code: 'invalid_payload', message: 'Invalid response' };
-      }
-      return data;
-    } catch (err) {
-      return { status: 'error', code: 'network_error', message: err?.message || 'Network error' };
+    const res = await fetchGasJson(url, {
+      method: 'GET',
+      cache: 'no-store',
+      fetchImpl: fetchFn,
+      timeoutMs: opts.timeoutMs || 12000,
+    });
+    if (!res.ok) {
+      return {
+        status: 'error',
+        code: res.code,
+        retryable: Boolean(res.retryable),
+        message: res.message,
+      };
     }
+    return res.data;
   }
 
   function _serializeLeaderboardEntries(entries) {
@@ -12804,23 +13097,26 @@
       return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
     }
 
-    try {
-      const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
-      if (!res || !res.ok) {
-        return { status: 'error', code: 'http_error', message: `HTTP ${res?.status || 0}` };
-      }
-      const data = await res.json();
-      if (data?.status === 'success') {
-        setDailyLeaderboardNickname(data.nickname || nickname);
-      }
-      return data || { status: 'error', code: 'invalid_payload', message: 'Invalid response' };
-    } catch (err) {
-      return { status: 'error', code: 'network_error', message: err?.message || 'Network error' };
+    const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      fetchImpl: fetchFn,
+      timeoutMs: opts.timeoutMs || 12000,
+    });
+    if (!res.ok) {
+      return {
+        status: 'error',
+        code: res.code,
+        retryable: Boolean(res.retryable),
+        message: res.message,
+      };
     }
+    const data = res.data;
+    if (data?.status === 'success') {
+      setDailyLeaderboardNickname(data.nickname || nickname);
+    }
+    return data;
   }
 
   async function createPrivateLeague(opts = {}) {
@@ -12862,27 +13158,30 @@
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
     if (!fetchFn) {
-      return { status: 'error', message: 'Fetch unavailable' };
+      return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
     }
 
-    try {
-      const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
-      if (!res || !res.ok) {
-        return { status: 'error', message: `HTTP ${res?.status || 0}` };
-      }
-      const data = await res.json();
-      if (data?.status === 'success' && data.league?.code) {
-        setDailyLeaderboardNickname(data.nickname || nickname);
-        _upsertLocalLeague(data.league);
-      }
-      return data || { status: 'error', message: 'Invalid response' };
-    } catch (err) {
-      return { status: 'error', message: err?.message || 'Network error' };
+    const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      fetchImpl: fetchFn,
+      timeoutMs: opts.timeoutMs || 12000,
+    });
+    if (!res.ok) {
+      return {
+        status: 'error',
+        code: res.code,
+        retryable: Boolean(res.retryable),
+        message: res.message,
+      };
     }
+    const data = res.data;
+    if (data?.status === 'success' && data.league?.code) {
+      setDailyLeaderboardNickname(data.nickname || nickname);
+      _upsertLocalLeague(data.league);
+    }
+    return data;
   }
 
   async function joinPrivateLeague(opts = {}) {
@@ -12924,27 +13223,30 @@
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
     if (!fetchFn) {
-      return { status: 'error', message: 'Fetch unavailable' };
+      return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
     }
 
-    try {
-      const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
-      if (!res || !res.ok) {
-        return { status: 'error', message: `HTTP ${res?.status || 0}` };
-      }
-      const data = await res.json();
-      if (data?.status === 'success' && data.league?.code) {
-        setDailyLeaderboardNickname(data.nickname || nickname);
-        _upsertLocalLeague(data.league);
-      }
-      return data || { status: 'error', message: 'Invalid response' };
-    } catch (err) {
-      return { status: 'error', message: err?.message || 'Network error' };
+    const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      fetchImpl: fetchFn,
+      timeoutMs: opts.timeoutMs || 12000,
+    });
+    if (!res.ok) {
+      return {
+        status: 'error',
+        code: res.code,
+        retryable: Boolean(res.retryable),
+        message: res.message,
+      };
     }
+    const data = res.data;
+    if (data?.status === 'success' && data.league?.code) {
+      setDailyLeaderboardNickname(data.nickname || nickname);
+      _upsertLocalLeague(data.league);
+    }
+    return data;
   }
 
   async function leavePrivateLeague(opts = {}) {
@@ -12963,31 +13265,34 @@
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
     if (!fetchFn) {
-      return { status: 'error', message: 'Fetch unavailable' };
+      return { status: 'error', code: 'fetch_unavailable', message: 'Fetch unavailable' };
     }
 
-    try {
-      const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
-      if (!res || !res.ok) {
-        return { status: 'error', message: `HTTP ${res?.status || 0}` };
-      }
-      const data = await res.json();
-      if (data?.status === 'success') {
-        _removeLocalLeague(leagueCode);
-        if (_state.scope === leagueCode) {
-          setSelectedLeaderboardScope('global');
-        }
-        delete _state.snapshots[_scopeKey(leagueCode, 'daily')];
-        delete _state.snapshots[_scopeKey(leagueCode, 'weekly')];
-      }
-      return data || { status: 'error', message: 'Invalid response' };
-    } catch (err) {
-      return { status: 'error', message: err?.message || 'Network error' };
+    const res = await fetchGasJson(opts.apiUrl || getLeaderboardApiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      fetchImpl: fetchFn,
+      timeoutMs: opts.timeoutMs || 12000,
+    });
+    if (!res.ok) {
+      return {
+        status: 'error',
+        code: res.code,
+        retryable: Boolean(res.retryable),
+        message: res.message,
+      };
     }
+    const data = res.data;
+    if (data?.status === 'success') {
+      _removeLocalLeague(leagueCode);
+      if (_state.scope === leagueCode) {
+        setSelectedLeaderboardScope('global');
+      }
+      delete _state.snapshots[_scopeKey(leagueCode, 'daily')];
+      delete _state.snapshots[_scopeKey(leagueCode, 'weekly')];
+    }
+    return data;
   }
 
   async function syncOptedInDailyScores(opts = {}) {
@@ -18959,10 +19264,45 @@
     }
   }
 
+  function _pruneJoinedOpenChallenges(keepKey, maxEntries = 25) {
+    try {
+      const keys = [];
+      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (typeof k === 'string' && k.startsWith(OPEN_CHALLENGE_JOINED_PREFIX)) keys.push(k);
+        }
+      } else {
+        for (const k of Object.keys(localStorage)) {
+          if (k.startsWith(OPEN_CHALLENGE_JOINED_PREFIX)) keys.push(k);
+        }
+      }
+      if (keys.length <= maxEntries) return;
+      const evictable = [];
+      for (const k of keys) {
+        if (k === keepKey) continue;
+        let parsed = null;
+        try {
+          const raw = localStorage.getItem(k);
+          parsed = raw ? JSON.parse(raw) : null;
+        } catch (_) {}
+        if (parsed && parsed.syncStatus === 'pending_sync') continue;
+        evictable.push({ key: k, ts: String(parsed?.joinedAt || '') });
+      }
+      evictable.sort((a, b) => a.ts.localeCompare(b.ts));
+      const excess = keys.length - maxEntries;
+      for (let i = 0; i < excess && i < evictable.length; i++) {
+        localStorage.removeItem(evictable[i].key);
+      }
+    } catch (_) {}
+  }
+
   function _writeJoinedOpenChallenge(challengeId, data) {
     if (!challengeId || !data) return;
     try {
-      localStorage.setItem(OPEN_CHALLENGE_JOINED_PREFIX + challengeId, JSON.stringify(data));
+      const key = OPEN_CHALLENGE_JOINED_PREFIX + challengeId;
+      localStorage.setItem(key, JSON.stringify(data));
+      _pruneJoinedOpenChallenges(key, 25);
     } catch (_) {}
   }
 
@@ -19196,16 +19536,13 @@
   async function _ocPost(body) {
     const apiUrl = _getOpenChallengeApiUrl();
     if (typeof fetch !== 'function' || !apiUrl || apiUrl.includes('XXXX')) return null;
-    try {
-      const res = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(body),
-      });
-      return res?.ok ? await res.json() : null;
-    } catch (_) {
-      return null;
-    }
+    const res = await fetchGasJson(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      timeoutMs: 12000,
+    });
+    return res.ok ? res.data : null;
   }
 
   async function createOpenChallenge(opts = {}) {
@@ -19382,35 +19719,34 @@
 
     const apiUrl = _getOpenChallengeApiUrl();
     if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-      try {
-        const sep = apiUrl.includes('?') ? '&' : '?';
-        const participantId = getOpenChallengeParticipantId();
-        const pidParam = participantId ? `&participantId=${encodeURIComponent(participantId)}` : '';
-        const res = await fetch(
-          `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`
-        );
-        if (res?.ok) {
-          const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
-            _writeOpenChallengeCache(data.challenge);
-            if (runtimeState.activeOpenChallenge?.id === id) {
-              runtimeState.activeOpenChallenge = data.challenge;
-            }
-            return { status: 'success', challenge: data.challenge };
+      const sep = apiUrl.includes('?') ? '&' : '?';
+      const participantId = getOpenChallengeParticipantId();
+      const pidParam = participantId ? `&participantId=${encodeURIComponent(participantId)}` : '';
+      const res = await fetchGasJson(
+        `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`,
+        { method: 'GET', timeoutMs: 10000 }
+      );
+      if (res.ok && res.data) {
+        const data = res.data;
+        if (data.status === 'success' && data.challenge?.id) {
+          _writeOpenChallengeCache(data.challenge);
+          if (runtimeState.activeOpenChallenge?.id === id) {
+            runtimeState.activeOpenChallenge = data.challenge;
           }
-          if (data?.status === 'rate_limited') {
-            const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
-            return {
-              status: 'rate_limited',
-              retryAfterSec,
-              message: _ocRateLimitMsg(retryAfterSec, 'load'),
-            };
-          }
-          if (data?.status === 'not_found') {
-            return { status: 'not_found', message: data.message || 'Challenge not found' };
-          }
+          return { status: 'success', challenge: data.challenge };
         }
-      } catch (_) {}
+        if (data.status === 'rate_limited') {
+          const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+          return {
+            status: 'rate_limited',
+            retryAfterSec,
+            message: _ocRateLimitMsg(retryAfterSec, 'load'),
+          };
+        }
+        if (data.status === 'not_found') {
+          return { status: 'not_found', message: data.message || 'Challenge not found' };
+        }
+      }
     }
 
     const cached = _readOpenChallengeCache()[id];
@@ -19520,6 +19856,9 @@
     }
     if (data.status === 'not_found') {
       return { terminal: true, errorCode: 'not_found' };
+    }
+    if (data.code === 'lock_timeout' || data.code === 'timeout' || data.retryable === true) {
+      return { terminal: false, errorCode: 'transient' };
     }
     const msg = String(data.message || '');
     if (/participant limit/i.test(msg)) {
@@ -26065,27 +26404,16 @@
       extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
     });
 
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = setTimeout(() => controller?.abort(), 35000);
-
-    fetch(FEEDBACK_WEBHOOK_URL, {
+    fetchGasJson(FEEDBACK_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
-      signal: controller?.signal,
-    })
-      .then((res) => {
-        clearTimeout(timeoutId);
-        return res.text();
-      })
-      .then((text) => {
-        clearInterval(msgInterval);
-        let data;
-        try {
-          data = JSON.parse(text);
-          if (!data || typeof data !== 'object') throw 0;
-        } catch (jsonErr) {
-          console.warn('VAR:', text);
+      timeoutMs: 35000,
+    }).then((res) => {
+      clearInterval(msgInterval);
+      if (!res.ok) {
+        if (res.code === 'invalid_payload') {
+          console.warn('VAR:', res.rawText);
           return renderDecision(
             {
               accepted: false,
@@ -26095,14 +26423,9 @@
             'error: invalid_json'
           );
         }
-        renderDecision(data);
-      })
-      .catch((err) => {
-        clearTimeout(timeoutId);
-        console.error('VAR:', err);
-        clearInterval(msgInterval);
-        const isTimeout = err?.name === 'AbortError';
-        renderDecision(
+        const isTimeout = res.code === 'timeout';
+        console.error('VAR:', res.message || res.code);
+        return renderDecision(
           {
             accepted: false,
             isError: true,
@@ -26110,7 +26433,9 @@
           },
           isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
         );
-      });
+      }
+      renderDecision(res.data);
+    });
 
     function renderDecision(result, overrideExtraDetails) {
       const q = (s) => modalCard.querySelector(s);
@@ -30324,6 +30649,8 @@
       closeOpenChallengeModal,
       initOpenChallenge,
     };
+
+    runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
 
     bootstrapFootyRuntime(
       global,
