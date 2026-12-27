@@ -2,7 +2,9 @@
 > Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026.
 
 ## Hubs, Directories & Sitemaps
-- **Primary Hubs (EN / ES):** https://playmaker.best/ | https://playmaker.best/es/
+- **Primary Hubs (EN / ES / PT-BR):** https://playmaker.best/ | https://playmaker.best/es/ | https://playmaker.best/pt/
+- **LatAm Competition Hubs (EN / ES / PT-BR):** https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/copa-libertadores/ | https://playmaker.best/pt/ligas/copa-libertadores/
+- **Lusophone Hubs (PT-BR):** https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/
 - **About & Methodology (EN / ES):** https://playmaker.best/about.html | https://playmaker.best/es/about.html
 - **Contact & Support (EN / ES):** https://playmaker.best/contact.html | https://playmaker.best/es/contact.html
 - **Press & Partner Hub (EN / ES):** https://playmaker.best/marketing.html | https://playmaker.best/es/marketing.html
@@ -49,6 +51,17 @@
 | **Once Inicial** | 5 Vidas | https://playmaker.best/es/games/linem_up.html |
 | **Compañeros** | Sin límite (10 rondas) | https://playmaker.best/es/games/teammates.html |
 | **Más o Menos** | 5 Vidas | https://playmaker.best/es/games/more_or_less.html |
+
+## Modos Diários Piloto (Português PT-BR)
+
+| Modo de Jogo | Formato | URL Direta |
+|---|:---:|---|
+| **Top Transferências** | 5 Vidas | https://playmaker.best/pt/games/top_transfers.html |
+| **Destino da Transferência** | 5 Vidas | https://playmaker.best/pt/games/transfer_destination.html |
+| **Artilheiros** | 5 Vidas | https://playmaker.best/pt/games/top_scorers.html |
+| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
+| **Passaporte FC** | 5 Vidas | https://playmaker.best/pt/games/passport_fc.html |
+| **Mais ou Menos** | 10 Rodadas | https://playmaker.best/pt/games/more_or_less.html |
 
 ## Key Facts, Social Features & Verification
 - **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026). Built-in VAR appeal workflow validates disputed records.

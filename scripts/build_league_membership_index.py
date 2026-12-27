@@ -48,12 +48,14 @@ TARGET_COMPETITIONS: dict[str, str] = {
     "SA1": "Saudi Pro League",
     "CL": "UEFA Champions League",
     "EL": "UEFA Europa League",
+    "BRA1": "Brasileirão Série A",
+    "CLI": "Copa Libertadores",
 }
 
 EUROPEAN_TOP5_COMPETITIONS: set[str] = {"GB1", "ES1", "L1", "IT1", "FR1"}
 
-# Verified historical / relegated Transfermarkt club IDs not listed in current-season
-# clubs.csv for SA1 and MLS1 (strictly disambiguated by numeric Transfermarkt ID).
+# Verified historical / non-European Transfermarkt club IDs disambiguated strictly by numeric ID
+# against all_clubs.json.
 HISTORICAL_COMPETITION_CLUB_IDS: dict[str, set[int]] = {
     "SA1": {
         40039,  # Abha Club
@@ -66,6 +68,59 @@ HISTORICAL_COMPETITION_CLUB_IDS: dict[str, set[int]] = {
     "MLS1": {
         6642,  # Chivas USA (defunct MLS club)
         1145,  # Miami Fusion (MLS 1998-2002, NOT 50175 NPSL)
+    },
+    "BRA1": {
+        210,  # Grêmio
+        221,  # Santos
+        330,  # Atlético-MG
+        537,  # Botafogo
+        585,  # São Paulo
+        609,  # Cruzeiro
+        614,  # Flamengo
+        679,  # Athletico-PR
+        776,  # Coritiba
+        978,  # Vasco Da Gama
+        1023,  # Palmeiras
+        2125,  # EC Vitória
+        2462,  # Fluminense
+        2863,  # América-MG
+        6600,  # Internacional
+        8718,  # Sport Recife
+        10492,  # Juventude
+    },
+    "CLI": {
+        189,  # Boca Juniors
+        209,  # River Plate
+        210,  # Grêmio
+        221,  # Santos
+        288,  # Estudiantes LP
+        330,  # Atlético-MG
+        537,  # Botafogo
+        585,  # São Paulo
+        609,  # Cruzeiro
+        614,  # Flamengo
+        679,  # Athletico-PR
+        776,  # Coritiba
+        861,  # Peñarol
+        978,  # Vasco Da Gama
+        1023,  # Palmeiras
+        1029,  # Vélez Sarsfield
+        1418,  # Rosario Central
+        1444,  # Racing Club
+        2125,  # EC Vitória
+        2350,  # Millonarios
+        2433,  # Colo-Colo
+        2462,  # Fluminense
+        2720,  # Olimpia
+        2863,  # América-MG
+        3277,  # U. Católica
+        3938,  # Talleres
+        6600,  # Internacional
+        8172,  # Atl. Nacional
+        8718,  # Sport Recife
+        10492,  # Juventude
+        19309,  # Independiente
+        24463,  # Nacional
     },
 }
 
@@ -82,7 +137,7 @@ HISTORICAL_COMPETITION_CLUB_NAMES: dict[int, str] = {
 
 # Competitions whose full-history player membership is derived from verified club transfers
 # (appearances.csv only covers European competitions from 2012/13 onward).
-TRANSFER_DERIVED_COMPETITIONS: set[str] = {"SA1", "MLS1"}
+TRANSFER_DERIVED_COMPETITIONS: set[str] = {"SA1", "MLS1", "BRA1", "CLI"}
 
 # First season covered by davidcariboo appearances.csv for European top-5 leagues.
 APPEARANCES_COVERAGE_START_SEASON: int = 2012
@@ -666,7 +721,125 @@ def build_league_membership_index(
     }
 
 
+def collect_verified_latam_repo_players(
+    root_dir: str = PROJECT_ROOT,
+    comp_club_ids: dict[str, set[int]] | None = None,
+    catalog_pids: set[int] | None = None,
+) -> dict[str, set[int]]:
+    """Collect verified numeric Transfermarkt player_ids for BRA1 and CLI from repo datasets
+    (all_clubs.json, all_players.json, historical_careers.json, player_career_stats_summary.json,
+    and daily_transfer_games.csv) strictly intersecting with all_players.json numeric IDs."""
+    cids_map = comp_club_ids or {
+        comp: set(HISTORICAL_COMPETITION_CLUB_IDS.get(comp, set())) for comp in ("BRA1", "CLI")
+    }
+    pids_allowed = (
+        catalog_pids if catalog_pids is not None else _load_catalog_numeric_player_ids(root_dir)
+    )
+    ac_path = os.path.join(root_dir, "all_clubs.json")
+    ap_path = os.path.join(root_dir, "all_players.json")
+    if not (os.path.exists(ac_path) and os.path.exists(ap_path)):
+        return {"BRA1": set(), "CLI": set()}
+
+    with open(ac_path, encoding="utf-8") as f:
+        all_clubs = json.load(f)
+    by_cid = {
+        c["club_id"]: c
+        for c in all_clubs
+        if isinstance(c, dict) and isinstance(c.get("club_id"), int)
+    }
+
+    comp_club_names: dict[str, set[str]] = {}
+    for comp in ("BRA1", "CLI"):
+        names: set[str] = set()
+        for cid in cids_map.get(comp, ()):
+            c = by_cid.get(cid)
+            if not c:
+                continue
+            if c.get("name"):
+                names.add(str(c["name"]).strip().lower())
+            for alias in c.get("aliases") or []:
+                if isinstance(alias, str) and alias.strip():
+                    names.add(alias.strip().lower())
+        comp_club_names[comp] = names
+
+    with open(ap_path, encoding="utf-8") as f:
+        all_players = json.load(f)
+    name_to_pid: dict[str, int] = {}
+    for p in all_players:
+        pid = p.get("player_id")
+        pname = p.get("Name") or p.get("name")
+        if isinstance(pid, int) and not isinstance(pid, bool) and isinstance(pname, str) and pname:
+            name_to_pid.setdefault(pname.strip().lower(), pid)
+
+    result: dict[str, set[int]] = {"BRA1": set(), "CLI": set()}
+
+    hc_path = os.path.join(root_dir, "historical_careers.json")
+    if os.path.exists(hc_path):
+        with open(hc_path, encoding="utf-8") as f:
+            hc_data = json.load(f)
+        if isinstance(hc_data, dict):
+            for rec in hc_data.values():
+                if not isinstance(rec, dict):
+                    continue
+                pid = rec.get("player_id")
+                if not (isinstance(pid, int) and not isinstance(pid, bool) and pid in pids_allowed):
+                    continue
+                for cl in rec.get("clubs") or []:
+                    cl_lo = str(cl).strip().lower()
+                    for comp, names in comp_club_names.items():
+                        if cl_lo in names:
+                            result[comp].add(pid)
+
+    pcs_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
+    if os.path.exists(pcs_path):
+        with open(pcs_path, encoding="utf-8") as f:
+            pcs = json.load(f)
+        for pid_str, rec in (pcs.get("profiles") or {}).items():
+            if not (isinstance(pid_str, str) and pid_str.isdigit()):
+                continue
+            pid = int(pid_str)
+            if pid not in pids_allowed or not isinstance(rec, dict):
+                continue
+            for cl in (rec.get("club") or {}).get("clubs") or []:
+                cl_lo = str(cl).strip().lower()
+                for comp, names in comp_club_names.items():
+                    if cl_lo in names:
+                        result[comp].add(pid)
+
+    dtg_path = os.path.join(root_dir, "daily_transfer_games.csv")
+    if os.path.exists(dtg_path):
+        with open(dtg_path, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                target = (row.get("Target") or "").strip().lower()
+                pid = name_to_pid.get((row.get("Player") or "").strip().lower())
+                if pid and pid in pids_allowed:
+                    for comp, names in comp_club_names.items():
+                        if target in names:
+                            result[comp].add(pid)
+
+    return result
+
+
 def main() -> None:
+    if "--update-latam" in sys.argv:
+        with open(OUTPUT_PATH, encoding="utf-8") as f:
+            index = json.load(f)
+        latam_players = collect_verified_latam_repo_players(PROJECT_ROOT)
+        for comp in ("BRA1", "CLI"):
+            index.setdefault("competitions", {})[comp] = {
+                "league_name": TARGET_COMPETITIONS[comp],
+                "club_ids": sorted(HISTORICAL_COMPETITION_CLUB_IDS[comp]),
+                "player_ids": sorted(latam_players[comp]),
+            }
+        with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+            json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+            f.write("\n")
+        print(
+            f"✅ Updated BRA1 ({len(latam_players['BRA1'])} players) and "
+            f"CLI ({len(latam_players['CLI'])} players) in {OUTPUT_PATH}"
+        )
+        return
+
     index = build_league_membership_index()
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:

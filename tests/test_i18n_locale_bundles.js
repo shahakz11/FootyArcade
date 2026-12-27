@@ -470,16 +470,68 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
 
 // 7. Payload size reduction checks vs combined baseline (41,693 B raw / 17,375 B gz9)
 {
+  const PT_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.pt.min.js'), 'utf8');
   const enRaw = Buffer.byteLength(EN_CODE, 'utf8');
   const esRaw = Buffer.byteLength(ES_CODE, 'utf8');
+  const ptRaw = Buffer.byteLength(PT_CODE, 'utf8');
   const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
+  const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 29200, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 34400, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(enGz9 < 13000, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 15200, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(enRaw < 30400, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 35700, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 35700, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 13400, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 15600, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 15600, `PT bundle gz9 size too large: ${ptGz9} B`);
+
+  // 8. PT-BR locale bundle parity, 3-way counterpart routing, and negative leakage checks
+  const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
+  const { i18n: minPt } = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
+  assert.strictEqual(minPt.getLang(), 'pt');
+  assert.strictEqual(minPt.isPortuguese(), true);
+  assert.strictEqual(minPt.isSpanish(), false);
+  assert.strictEqual(minPt.hasPortugueseCounterpart(), true);
+  const ptKeys = Object.keys(srcPt.TRANSLATIONS.pt);
+  assert.ok(ptKeys.length >= 600, `Expected >= 600 PT keys, got ${ptKeys.length}`);
+  assert.strictEqual(Object.keys(minPt.TRANSLATIONS.pt).length, ptKeys.length);
+  assert.strictEqual(Object.keys(minPt.TRANSLATIONS.en).length, 0);
+  assert.strictEqual(Object.keys(minPt.TRANSLATIONS.es).length, 0);
+  for (const key of ptKeys) {
+    assert.strictEqual(minPt.t(key), srcPt.t(key), `PT bundle mismatch for key "${key}"`);
+  }
+  assert.strictEqual(minPt.getCounterpartUrl('en'), '/games/top_transfers.html');
+  assert.strictEqual(minPt.getCounterpartUrl('es'), '/es/games/top_transfers.html');
+  assert.strictEqual(minPt.getCounterpartUrl('pt'), '/pt/games/top_transfers.html');
+  assert.strictEqual(
+    loadI18n(EN_CODE, '/clubs/flamengo/').i18n.getCounterpartUrl('pt'),
+    '/pt/clubes/flamengo/'
+  );
+  assert.strictEqual(
+    loadI18n(EN_CODE, '/leagues/brasileirao/').i18n.getCounterpartUrl('pt'),
+    '/pt/ligas/brasileirao/'
+  );
+  assert.strictEqual(
+    loadI18n(EN_CODE, '/nations/brazil/').i18n.getCounterpartUrl('pt'),
+    '/pt/selecoes/brasil/'
+  );
+  assert.strictEqual(
+    loadI18n(EN_CODE, '/games/club_connect.html').i18n.hasPortugueseCounterpart(),
+    false
+  );
+  assert.strictEqual(
+    loadI18n(EN_CODE, '/games/club_connect.html').i18n.getCounterpartUrl('pt'),
+    '/pt/'
+  );
+  assert.strictEqual(
+    loadI18n(PT_CODE, '/pt/selecoes/brasil/').i18n.getCounterpartUrl('en'),
+    '/nations/brazil/'
+  );
+  assert.strictEqual(
+    loadI18n(PT_CODE, '/pt/selecoes/brasil/').i18n.getCounterpartUrl('es'),
+    '/es/selecciones/brasil/'
+  );
   console.log(
-    `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
+    `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
   );
 }

@@ -1057,6 +1057,30 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         f"Dated archive {dated_url} must keep immutable lastmod {d}",
                     )
 
+        latam_en_es_urls = [
+            "https://playmaker.best/leagues/brasileirao/",
+            "https://playmaker.best/es/ligas/brasileirao/",
+            "https://playmaker.best/leagues/copa-libertadores/",
+            "https://playmaker.best/es/ligas/copa-libertadores/",
+        ]
+        pt_pilot_urls = [
+            "https://playmaker.best/pt/",
+            "https://playmaker.best/pt/games/top_transfers.html",
+            "https://playmaker.best/pt/games/transfer_destination.html",
+            "https://playmaker.best/pt/games/top_scorers.html",
+            "https://playmaker.best/pt/games/linem_up.html",
+            "https://playmaker.best/pt/games/passport_fc.html",
+            "https://playmaker.best/pt/games/more_or_less.html",
+            "https://playmaker.best/pt/ligas/brasileirao/",
+            "https://playmaker.best/pt/ligas/copa-libertadores/",
+            "https://playmaker.best/pt/selecoes/brasil/",
+            "https://playmaker.best/pt/selecoes/portugal/",
+            "https://playmaker.best/pt/clubes/flamengo/",
+            "https://playmaker.best/pt/clubes/palmeiras/",
+            "https://playmaker.best/pt/clubes/benfica/",
+            "https://playmaker.best/pt/clubes/porto/",
+            "https://playmaker.best/pt/clubes/sporting-cp/",
+        ]
         expected_pages = (
             ["https://playmaker.best/"]
             + en_game_urls
@@ -1066,6 +1090,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             + es_game_urls
             + es_content_hub_urls
             + es_dated_urls
+            + latam_en_es_urls
+            + pt_pilot_urls
             + utility_urls
         )
 
@@ -1122,24 +1148,32 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"All daily sitemap entries must share one build date, got {daily_dates}",
         )
 
-        # Verify bidirectional xhtml:link alternates on EN & ES hubs
+        # Verify bidirectional xhtml:link alternates on EN, ES & PT-BR hubs
         expected_hub_alts = {
             "en": "https://playmaker.best/",
             "es": "https://playmaker.best/es/",
+            "pt-BR": "https://playmaker.best/pt/",
             "x-default": "https://playmaker.best/",
         }
-        for hub_url in ("https://playmaker.best/", "https://playmaker.best/es/"):
+        for hub_url in (
+            "https://playmaker.best/",
+            "https://playmaker.best/es/",
+            "https://playmaker.best/pt/",
+        ):
             self.assertEqual(
                 urls_by_loc[hub_url]["alternates"],
                 expected_hub_alts,
                 f"Invalid xhtml:link alternates for hub {hub_url}",
             )
 
-        # Verify bidirectional xhtml:link alternates on all EN & ES game URLs
+        # Verify bidirectional xhtml:link alternates on all EN, ES & PT-BR pilot game URLs
+        pt_pilot_slugs = set(fetch_daily.PT_PILOT_GAME_IDS)
         for slug in self.live_slugs:
             en_url = f"https://playmaker.best/games/{slug}.html"
             es_url = f"https://playmaker.best/es/games/{slug}.html"
             expected_game_alts = {"en": en_url, "es": es_url, "x-default": en_url}
+            if slug in pt_pilot_slugs:
+                expected_game_alts["pt-BR"] = f"https://playmaker.best/pt/games/{slug}.html"
             self.assertEqual(
                 urls_by_loc[en_url]["alternates"],
                 expected_game_alts,
@@ -1150,6 +1184,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 expected_game_alts,
                 f"Invalid xhtml:link alternates for ES game {es_url}",
             )
+            if slug in pt_pilot_slugs:
+                pt_url = f"https://playmaker.best/pt/games/{slug}.html"
+                self.assertEqual(
+                    urls_by_loc[pt_url]["alternates"],
+                    expected_game_alts,
+                    f"Invalid xhtml:link alternates for PT game {pt_url}",
+                )
 
     def test_generate_sitemap_xml_uses_utc_today_and_excludes_coming_soon(self):
         """Verify fetch_daily.generate_sitemap_xml emits today's UTC date on daily entries and skips coming_soon."""
@@ -1217,9 +1258,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 412)
+            self.assertEqual(len(core_nodes), 432)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 412 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 432 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1496,7 +1537,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 412 + 2 * len(dated_dirs)
+        expected_canonical_count = 432 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1949,7 +1990,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 412 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 432 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -1960,10 +2001,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 for link in node.findall("xhtml:link", ns)
                 if link.attrib.get("rel") == "alternate"
             }
-            self.assertEqual(
+            self.assertIn(
                 set(alts.keys()),
-                {"en", "es", "x-default"},
-                f"Sitemap URL {loc} must have en, es, and x-default alternates, got {sorted(alts.keys())}",
+                ({"en", "es", "x-default"}, {"en", "es", "pt-BR", "x-default"}),
+                f"Sitemap URL {loc} must have EN/ES or EN/ES/PT-BR alternates, got {sorted(alts.keys())}",
             )
 
         self.assertIn(
@@ -2377,13 +2418,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            384,
-            f"Expected exactly 384 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            397,
+            f"Expected exactly 397 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
             set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
-            "NON_DAILY_MANIFEST_ROUTES must match all 382 routes in data/lastmod_manifest.json",
+            "NON_DAILY_MANIFEST_ROUTES must match all 395 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2442,7 +2483,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 426)
+            self.assertEqual(len(future_locs), 446)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2451,12 +2492,20 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 future_dated_urls[f"https://playmaker.best/answers/{d_str}/"] = d_str
                 future_dated_urls[f"https://playmaker.best/es/respuestas/{d_str}/"] = d_str
             daily_urls = (
-                {"https://playmaker.best/", "https://playmaker.best/es/"}
+                {
+                    "https://playmaker.best/",
+                    "https://playmaker.best/es/",
+                    "https://playmaker.best/pt/",
+                }
                 | {f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs}
                 | {f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs}
+                | {
+                    f"https://playmaker.best/pt/games/{slug}.html"
+                    for slug in fetch_daily.PT_PILOT_GAME_IDS
+                }
                 | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
             )
-            self.assertEqual(len(daily_urls), 28)
+            self.assertEqual(len(daily_urls), 35)
             self.assertEqual(len(future_dated_urls), 14)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
@@ -2693,7 +2742,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 412 + 2 * len(dated_dirs)
+        expected_canonical_count = 432 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,
@@ -2727,7 +2776,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 html_text = f.read()
 
             is_es = rel.startswith("es/")
-            expected_suffix = "-es.png" if is_es else "-en.png"
+            is_pt = rel.startswith("pt/")
+            expected_suffix = "-pt.png" if is_pt else ("-es.png" if is_es else "-en.png")
 
             og_site_name = _get_meta(html_text, "property", "og:site_name")
             og_image = _get_meta(html_text, "property", "og:image")

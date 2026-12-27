@@ -114,6 +114,21 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/ligas/ligue-1/index.html",
     "es/ligas/mundial/index.html",
     "es/ligas/europa-league/index.html",
+    # 6 LatAm Competition Hubs (2 EN + 2 ES + 2 PT-BR)
+    "leagues/brasileirao/index.html",
+    "leagues/copa-libertadores/index.html",
+    "es/ligas/brasileirao/index.html",
+    "es/ligas/copa-libertadores/index.html",
+    "pt/ligas/brasileirao/index.html",
+    "pt/ligas/copa-libertadores/index.html",
+    # 7 Lusophone Entity Hubs (PT-BR)
+    "pt/selecoes/brasil/index.html",
+    "pt/selecoes/portugal/index.html",
+    "pt/clubes/flamengo/index.html",
+    "pt/clubes/palmeiras/index.html",
+    "pt/clubes/benfica/index.html",
+    "pt/clubes/porto/index.html",
+    "pt/clubes/sporting-cp/index.html",
     # 2 Award Hubs (EN + ES)
     "awards/ballon-dor/index.html",
     "es/premios/balon-de-oro/index.html",
@@ -305,7 +320,7 @@ def build_contact_point(lang="en"):
         "@type": "ContactPoint",
         "contactType": "customer support",
         "url": url,
-        "availableLanguage": ["English", "Spanish"],
+        "availableLanguage": ["English", "Spanish", "Portuguese"],
     }
 
 
@@ -587,6 +602,13 @@ def build_org_description(games=None, lang="en", root_dir=None):
     cutoff = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_cutoff = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
     has_mol_override = mol_cutoff != cutoff
+    if lang == "pt":
+        mol_clause = f" ({mol_cutoff} para Mais ou Menos)" if has_mol_override else ""
+        return (
+            f"Arcade diário gratuito e independente de trivia de futebol com {mode_count} modos de jogo "
+            f"no navegador em português, inglês e espanhol; novos desafios diários às {cadence}, baseado em "
+            f"registros verificados do Transfermarkt até {cutoff}{mol_clause}."
+        )
     if lang == "es":
         mol_clause = f" ({mol_cutoff} para Más o Menos)" if has_mol_override else ""
         return (
@@ -606,6 +628,8 @@ def _localized_alternate_names(lang="en"):
     """Returns localized alternateName disambiguation signals for Organization and WebSite nodes."""
     if lang == "es":
         return ["Playmaker Juego de Fútbol", "Playmaker Trivia"]
+    if lang in ("pt", "pt-BR"):
+        return ["Playmaker Jogo de Futebol", "Playmaker Quiz"]
     return ["Playmaker Football Trivia", "Playmaker Soccer Trivia"]
 
 
@@ -639,13 +663,17 @@ def build_website_node(
 ):
     """Returns the canonical WebSite JSON-LD node with @id https://playmaker.best/#website."""
     is_es = lang == "es"
+    is_pt = lang in ("pt", "pt-BR")
     node = {
         "@type": "WebSite",
         "@id": WEBSITE_ID,
         "name": name or "Playmaker",
-        "alternateName": _localized_alternate_names(lang="es" if is_es else "en"),
-        "url": url or (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"),
-        "inLanguage": "es" if is_es else "en",
+        "alternateName": _localized_alternate_names(
+            lang="pt" if is_pt else ("es" if is_es else "en")
+        ),
+        "url": url
+        or (f"{SITE_URL}/pt/" if is_pt else f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"),
+        "inLanguage": "pt-BR" if is_pt else ("es" if is_es else "en"),
         "publisher": {"@id": ORG_ID},
     }
     if description:
@@ -681,6 +709,7 @@ def build_dataset_node(
 ):
     """Returns a localized schema.org/Dataset JSON-LD node grounded in data/freshness_config.json."""
     is_es = lang == "es"
+    is_pt = lang in ("pt", "pt-BR")
     cfg = load_freshness_config(root_dir=root_dir)
     cutoff_cfg = cfg.get("dataset_cutoff", {})
     default_cfg = cutoff_cfg.get("default", {})
@@ -692,7 +721,34 @@ def build_dataset_node(
     mol_label = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
     has_mol_override = (mol_iso != default_iso) or (mol_label != default_label)
 
-    if is_es:
+    if is_pt:
+        name = "Base de Dados de Futebol do Playmaker"
+        coverage_clause = (
+            f"(cobertura 1990/{mol_iso}, {mol_label}, para Mais ou Menos)"
+            if has_mol_override
+            else f"(cobertura 1990/{default_iso})"
+        )
+        description = (
+            f"Registros verificados do Transfermarkt até {default_label} "
+            f"{coverage_clause} e súmulas oficiais da UEFA/FIFA para Escalação."
+        )
+        temporal_coverage = f"1990/{default_iso}"
+        license_url = f"{SITE_URL}/terms.html"
+        variables = [
+            "Valores de transferências em euros (EUR)",
+            "Jogos oficiais por clubes profissionais",
+            "Registros de gols",
+            "Escalações históricas de partidas",
+        ]
+        keywords = [
+            "trivia de futebol",
+            "Transfermarkt",
+            "transferências EUR",
+            "artilheiros",
+            "escalaçōes UEFA/FIFA",
+        ]
+        default_url = f"{SITE_URL}/pt/"
+    elif is_es:
         name = "Conjunto de Datos de Fútbol de Playmaker"
         coverage_clause = (
             f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos)"
@@ -768,7 +824,7 @@ def build_dataset_node(
         "description": description,
         "url": resolved_url,
         "license": license_url,
-        "inLanguage": "es" if is_es else "en",
+        "inLanguage": "pt-BR" if is_pt else ("es" if is_es else "en"),
         "isAccessibleForFree": True,
         "creator": {"@id": ORG_ID},
         "publisher": {"@id": ORG_ID},
@@ -803,7 +859,7 @@ def build_collection_page_node(
         "name": name,
         "description": description,
         "url": canonical_url,
-        "inLanguage": lang,
+        "inLanguage": "pt-BR" if lang in ("pt", "pt-BR") else lang,
         "datePublished": date_published,
         "dateModified": date_modified,
         "isPartOf": {"@id": WEBSITE_ID},
@@ -851,7 +907,7 @@ def build_article_node(
         "headline": headline,
         "description": description,
         "url": canonical_url,
-        "inLanguage": lang,
+        "inLanguage": "pt-BR" if lang in ("pt", "pt-BR") else lang,
         "datePublished": date_published,
         "dateModified": date_modified,
         "image": image,
