@@ -12,6 +12,11 @@
 
   /* Toast controls */
   --fa-toast-info-color: #92400e;
+
+  /* Shared overlay & modal stacking layers */
+  --fa-z-consent: 90;
+  --fa-z-modal: 100;
+  --fa-z-modal-top: 120;
 }
 
 :root[data-theme='dark'] {

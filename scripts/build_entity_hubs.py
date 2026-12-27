@@ -2650,6 +2650,26 @@ def load_entity_datasets(root_dir):
     with open(os.path.join(root_dir, "historical_careers.json"), encoding="utf-8") as f:
         historical_careers = json.load(f)
 
+    career_stats_by_pid = {}
+    career_stats_by_name = {}
+    stats_summary_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
+    if os.path.isfile(stats_summary_path):
+        with open(stats_summary_path, encoding="utf-8") as f:
+            stats_summary_raw = json.load(f)
+        profiles_map = (
+            stats_summary_raw.get("profiles", {}) if isinstance(stats_summary_raw, dict) else {}
+        )
+        if isinstance(profiles_map, dict):
+            for key_pid, profile in profiles_map.items():
+                if not isinstance(profile, dict):
+                    continue
+                pid_str = str(profile.get("player_id") or key_pid or "").strip()
+                if pid_str:
+                    career_stats_by_pid[pid_str] = profile
+                norm_name = _normalize_player_key(profile.get("name"))
+                if norm_name and norm_name not in career_stats_by_name:
+                    career_stats_by_name[norm_name] = profile
+
     with open(os.path.join(root_dir, "data", "honours_registry.json"), encoding="utf-8") as f:
         honours_raw = json.load(f)
     honours_by_pid = defaultdict(set)
@@ -2740,6 +2760,8 @@ def load_entity_datasets(root_dir):
         "clubs_by_name": clubs_by_name,
         "players_by_nat": players_by_nat,
         "historical_careers": historical_careers,
+        "career_stats_by_pid": career_stats_by_pid,
+        "career_stats_by_name": career_stats_by_name,
         "honours_by_pid": honours_by_pid,
         "honours_by_name": honours_by_name,
         "transfers_by_club": transfers_by_club,
@@ -4788,6 +4810,21 @@ def _render_entity_directory_index(
 """
 
 
+def _format_natural_list(items, is_es):
+    """Formats a sequence of names into natural English or Spanish prose."""
+    cleaned = [str(item).strip() for item in items if str(item or "").strip()]
+    if not cleaned:
+        return ""
+    if len(cleaned) == 1:
+        return cleaned[0]
+    conj = "y" if is_es else "and"
+    if len(cleaned) == 2:
+        return f"{cleaned[0]} {conj} {cleaned[1]}"
+    if is_es:
+        return f"{', '.join(cleaned[:-1])} {conj} {cleaned[-1]}"
+    return f"{', '.join(cleaned[:-1])}, {conj} {cleaned[-1]}"
+
+
 def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     """Renders bilingual Ballon d'Or award hubs (/awards/ballon-dor/ & /es/premios/balon-de-oro/)."""
     resolved_date_modified = resolve_date_modified(date_modified)
@@ -4801,6 +4838,8 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     bdo = datasets.get("ballon_dor_honour", {})
     entries = bdo.get("entries", [])
     hc = datasets.get("historical_careers", {})
+    career_stats_by_pid = datasets.get("career_stats_by_pid", {})
+    career_stats_by_name = datasets.get("career_stats_by_name", {})
     honours_by_pid = datasets.get("honours_by_pid", {})
     honours_by_name = datasets.get("honours_by_name", {})
 
@@ -4812,21 +4851,37 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         nat_counts[nat] += 1
         info = hc.get(cname, {})
         pid = str(e.get("player_id") or info.get("player_id") or "")
+        stats_profile = (
+            career_stats_by_pid.get(pid)
+            or career_stats_by_name.get(_normalize_player_key(cname))
+            or {}
+        )
+        fallback_clubs = (
+            (stats_profile.get("club") or {}).get("clubs")
+            if isinstance(stats_profile.get("club"), dict)
+            else []
+        ) or []
+        clubs = list(info.get("clubs") or fallback_clubs)[:4]
+        position = info.get("position") or stats_profile.get("position") or "Forward"
         hset = honours_by_pid.get(pid, set()) | honours_by_name.get(cname.lower(), set())
         enriched.append(
             {
                 "name": cname,
                 "nationality": nat,
                 "birth_year": e.get("birth_year") or "—",
-                "position": info.get("position") or "Forward",
-                "clubs": info.get("clubs", [])[:4],
+                "position": position,
+                "clubs": clubs,
                 "ucl": "ucl_winner" in hset,
                 "wc": "world_cup_winner" in hset,
             }
         )
     enriched.sort(key=lambda x: (-(int(x["wc"]) * 2 + int(x["ucl"])), x["name"]))
     top_nations = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
-    triple_crown_count = sum(1 for x in enriched if x["wc"] and x["ucl"])
+    triple_crown_names = [x["name"] for x in enriched if x["wc"] and x["ucl"]]
+    triple_crown_count = len(triple_crown_names)
+    triple_crown_prose = _format_natural_list(triple_crown_names, is_es)
+    wc_count = len(datasets.get("world_cup_winner_honour", {}).get("entries", []))
+    ucl_count = len(datasets.get("ucl_winner_honour", {}).get("entries", []))
 
     if is_es:
         title = "Balón de Oro (1956–2025): Ganadores y Trivia | Playmaker"
@@ -4850,7 +4905,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         ]
         play_h2 = "JUEGA MODOS DIARIOS CON LEYENDAS DEL BALÓN DE ORO"
         winners_h2 = f"LAS {len(enriched)} LEYENDAS VERIFICADAS DEL BALÓN DE ORO (1956–2025)"
-        winners_pill = "WIKIDATA + TRANSFERMARKT · HONOURS REGISTRY"
+        winners_pill = "WIKIDATA + TRANSFERMARKT · REGISTRO DE HONORES"
         nations_h2 = "PAÍSES CON MÁS LEYENDAS DEL BALÓN DE ORO EN EL REGISTRO"
         nations_pill = "NACIONALIDAD FIFA PRINCIPAL"
         tactics_title = "CLAVES DE TRIVIA SOBRE LAS ERAS DEL BALÓN DE ORO"
@@ -4860,9 +4915,8 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "(motivo por el cual Pelé y Diego Maradona no figuran en los ganadores originales), en 1995 se "
             "abrió a cualquier jugador de clubes europeos (ganado por George Weah), entre 2010 y 2015 se "
             "fusionó temporalmente con el premio FIFA, y en 2020 no se entregó por la pandemia. Conocer "
-            "qué ganadores completaron la Triple Corona (Balón de Oro, Champions League y Mundial) como "
-            "Lionel Messi, Zinédine Zidane, Ronaldo, Rivaldo, Ronaldinho, Kaká, Franz Beckenbauer, "
-            "Bobby Charlton y Gerd Müller resuelve las casillas más difíciles."
+            f"qué ganadores completaron la Triple Corona (Balón de Oro, Champions League y Mundial) como "
+            f"{triple_crown_prose} resuelve las casillas más difíciles."
         )
         featured_links = [
             (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#39ff14"),
@@ -4875,7 +4929,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         faqs = [
             (
                 "¿Cuántos ganadores del Balón de Oro están verificados en el registro de Playmaker?",
-                f"El archivo honours_registry.json de Playmaker verifica {len(enriched)} leyendas del Balón de Oro entre 1956 y 2025 vinculadas con sus identificadores de Wikidata y trayectorias en Transfermarkt.",
+                f"El registro verificado de Playmaker reúne {len(enriched)} leyendas del Balón de Oro entre 1956 y 2025, con sus títulos y trayectorias de clubes contrastados en Wikidata y Transfermarkt.",
             ),
             (
                 "¿Por qué Pelé y Diego Maradona no aparecen como ganadores del Balón de Oro en trivia?",
@@ -4922,9 +4976,8 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "eligible (which is why Pelé and Diego Maradona never won the original award); in 1995 eligibility "
             "expanded to all players at European clubs (won by Liberia's George Weah); from 2010 to 2015 it "
             "merged as the FIFA Ballon d'Or; and the 2020 edition was cancelled. Memorizing Triple Crown "
-            "legends who won the Ballon d'Or, UEFA Champions League, and FIFA World Cup—Lionel Messi, "
-            "Zinédine Zidane, Ronaldo, Rivaldo, Ronaldinho, Kaká, Franz Beckenbauer, Bobby Charlton, and "
-            "Gerd Müller—unlocks elite answers on every board."
+            f"legends who won the Ballon d'Or, UEFA Champions League, and FIFA World Cup—{triple_crown_prose}"
+            "—unlocks elite answers on every board."
         )
         featured_links = [
             (f"{game_prefix}this_and_that.html", "Daily This & That", "#39ff14"),
@@ -4937,7 +4990,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         faqs = [
             (
                 "How many Ballon d'Or winners are verified in Playmaker's honours registry?",
-                f"Playmaker's honours_registry.json resolves {len(enriched)} Ballon d'Or legends from 1956 through 2025, each linked to Wikidata QIDs and verified Transfermarkt career histories.",
+                f"Playmaker's verified honours registry covers {len(enriched)} Ballon d'Or legends from 1956 through 2025, with each player's awards and career clubs cross-checked against Wikidata and Transfermarkt.",
             ),
             (
                 "Why are Pelé and Diego Maradona excluded from Ballon d'Or trivia boards?",
@@ -5033,12 +5086,16 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "/es/premios/ganadores-champions-league/"
             if is_es
             else "/awards/champions-league-winners/",
-            "Ganadores de Champions (521)" if is_es else "Champions League Winners (521)",
+            f"Ganadores de Champions ({ucl_count})"
+            if is_es
+            else f"Champions League Winners ({ucl_count})",
             "cyan",
         ),
         (
             "/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/",
-            "Campeones del Mundial (206)" if is_es else "FIFA World Cup Winners (206)",
+            f"Campeones del Mundial ({wc_count})"
+            if is_es
+            else f"FIFA World Cup Winners ({wc_count})",
             "accent",
         ),
         (
@@ -5416,7 +5473,9 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         ),
         (
             "/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/",
-            "Campeones del Mundial (206)" if is_es else "FIFA World Cup Winners (206)",
+            f"Campeones del Mundial ({len(datasets.get('world_cup_winner_honour', {}).get('entries', []))})"
+            if is_es
+            else f"FIFA World Cup Winners ({len(datasets.get('world_cup_winner_honour', {}).get('entries', []))})",
             "accent",
         ),
         (
@@ -5513,7 +5572,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
     bdo_overlap = sum(1 for x in enriched if x["bdo"])
 
     if is_es:
-        title = "Campeones del Mundial: 206 Leyendas y Trivia | Playmaker"
+        title = f"Campeones del Mundial: {len(enriched)} Leyendas y Trivia | Playmaker"
         description = (
             f"Explora {len(enriched)} campeones de la Copa Mundial de la FIFA verificados en "
             "Wikidata y Transfermarkt: filtro por país, reto instantáneo y modos del Mundial."
@@ -5571,7 +5630,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
             ),
         ]
     else:
-        title = "FIFA World Cup Winners: 206 Legends & Trivia | Playmaker"
+        title = f"FIFA World Cup Winners: {len(enriched)} Legends & Trivia | Playmaker"
         description = (
             f"Browse {len(enriched)} Wikidata & Transfermarkt verified FIFA World Cup winners: "
             "instant naming quiz, nation filters, career clubs, and free World Cup trivia."
@@ -5894,9 +5953,9 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
             "name": "Campeones del Mundial" if is_es else "FIFA World Cup Winners",
             "badge": f"FIFA · {wc_count} {'CAMPEONES' if is_es else 'WINNERS'}",
             "desc": (
-                "Lista verificada y filtrable de 206 campeones de la Copa del Mundo con reto rápido."
+                f"Lista verificada y filtrable de {wc_count} campeones de la Copa del Mundo con reto rápido."
                 if is_es
-                else "Verified filterable list of 206 FIFA World Cup champions with instant player-naming challenge."
+                else f"Verified filterable list of {wc_count} FIFA World Cup champions with instant player-naming challenge."
             ),
             "stat_line": (
                 f"{wc_count} campeones verificados · Filtro por selección"
