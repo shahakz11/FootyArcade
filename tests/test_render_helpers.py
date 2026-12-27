@@ -366,40 +366,84 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
             source = f.read()
         tree = ast.parse(source, filename="render_ugc_short.py")
 
-        audio_calls = [
+        pipeline_calls = [
             node
             for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
-            and node.func.id == "build_audio_track"
+            and node.func.id == "run_rawvideo_audio_render_pipeline"
         ]
         self.assertGreaterEqual(
-            len(audio_calls),
+            len(pipeline_calls),
             1,
-            "render_ugc_short.py must call build_audio_track()",
+            "render_ugc_short.py must call run_rawvideo_audio_render_pipeline()",
         )
+        for call in pipeline_calls:
+            audio_kw = next((kw for kw in call.keywords if kw.arg == "audio_builder"), None)
+            self.assertIsNotNone(
+                audio_kw,
+                "render_ugc_short.py must pass audio_builder=build_audio_track to preserve monkeypatch seams",
+            )
+            self.assertTrue(
+                isinstance(audio_kw.value, ast.Name) and audio_kw.value.id == "build_audio_track",
+                "render_ugc_short.py must bind audio_builder=build_audio_track",
+            )
+            pipe_kw = next((kw for kw in call.keywords if kw.arg == "pipe_cmd_builder"), None)
+            self.assertIsNotNone(
+                pipe_kw,
+                "render_ugc_short.py must pass pipe_cmd_builder=build_rawvideo_pipe_cmd",
+            )
+            self.assertTrue(
+                isinstance(pipe_kw.value, ast.Name)
+                and pipe_kw.value.id == "build_rawvideo_pipe_cmd",
+                "render_ugc_short.py must bind pipe_cmd_builder=build_rawvideo_pipe_cmd",
+            )
 
-        pipe_calls = [
+        helpers_path = os.path.join(BASE_DIR, "scripts", "render_helpers.py")
+        with open(helpers_path, encoding="utf-8") as f:
+            helpers_source = f.read()
+        helpers_tree = ast.parse(helpers_source, filename="scripts/render_helpers.py")
+        pipeline_fn = next(
+            (
+                node
+                for node in ast.walk(helpers_tree)
+                if isinstance(node, ast.FunctionDef)
+                and node.name == "run_rawvideo_audio_render_pipeline"
+            ),
+            None,
+        )
+        self.assertIsNotNone(
+            pipeline_fn,
+            "scripts/render_helpers.py must define run_rawvideo_audio_render_pipeline()",
+        )
+        pipe_cmd_calls = [
             node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "build_rawvideo_pipe_cmd"
+            for node in ast.walk(pipeline_fn)
+            if isinstance(node, ast.Call) and any(kw.arg == "audio_input" for kw in node.keywords)
         ]
         self.assertGreaterEqual(
-            len(pipe_calls),
+            len(pipe_cmd_calls),
             1,
-            "render_ugc_short.py must call build_rawvideo_pipe_cmd()",
+            "run_rawvideo_audio_render_pipeline() must invoke the pipe command builder",
         )
-        for call in pipe_calls:
+        for call in pipe_cmd_calls:
             loop_kw = next((kw for kw in call.keywords if kw.arg == "loop_audio"), None)
             self.assertIsNotNone(
                 loop_kw,
-                "render_ugc_short.py must explicitly pass loop_audio=False to build_rawvideo_pipe_cmd()",
+                "run_rawvideo_audio_render_pipeline() must explicitly pass loop_audio=False",
             )
             self.assertTrue(
                 isinstance(loop_kw.value, ast.Constant) and loop_kw.value.value is False,
-                "render_ugc_short.py must pass loop_audio=False when piping master WAV from build_audio_track()",
+                "run_rawvideo_audio_render_pipeline() must pass loop_audio=False",
+            )
+            fs_kw = next((kw for kw in call.keywords if kw.arg == "faststart"), None)
+            self.assertIsNotNone(
+                fs_kw,
+                "run_rawvideo_audio_render_pipeline() must explicitly pass faststart=True",
+            )
+            self.assertTrue(
+                isinstance(fs_kw.value, ast.Constant) and fs_kw.value.value is True,
+                "run_rawvideo_audio_render_pipeline() must pass faststart=True",
             )
 
     def test_build_rawvideo_pipe_cmd_with_audio(self):
@@ -1321,6 +1365,286 @@ class TestCuratedMusicBedIntegration(unittest.TestCase):
         self.assertAlmostEqual(events[-1][1], hook_start_sec, places=3)
         self.assertEqual(captured_pipe_kwargs[0].get("loop_audio"), False)
         self.assertEqual(captured_pipe_kwargs[0].get("audio_input"), master_wav)
+
+
+class TestSharedShortPipelineHelpers(unittest.TestCase):
+    def test_get_dim_overlay_caches_rgba_image(self):
+        rh.get_dim_overlay.cache_clear()
+        img1 = rh.get_dim_overlay(120, 240, (0, 0, 0, 65))
+        img2 = rh.get_dim_overlay(120, 240, (0, 0, 0, 65))
+        img3 = rh.get_dim_overlay(120, 240, (15, 23, 42, 145))
+
+        self.assertIs(img1, img2)
+        self.assertIsNot(img1, img3)
+        self.assertEqual(img1.mode, "RGBA")
+        self.assertEqual(img1.size, (120, 240))
+        self.assertEqual(img1.getpixel((0, 0)), (0, 0, 0, 65))
+        self.assertEqual(img3.getpixel((0, 0)), (15, 23, 42, 145))
+        self.assertEqual(rh.get_dim_overlay.cache_info().hits, 1)
+
+    def test_resolve_short_puzzle_ids_returns_resolved_and_fallbacks(self):
+        target = datetime.date(2026, 12, 20)
+        with patch("scripts.schedule_resolver.resolve_game_puzzle_ids", return_value=(15, 42)) as m:
+            self.assertEqual(
+                rh.resolve_short_puzzle_ids(
+                    "played_with", target_date=target, default_cycle_days=365
+                ),
+                (15, 42),
+            )
+            m.assert_called_once_with("played_with", target_date=target, default_cycle_days=365)
+
+        with patch("scripts.schedule_resolver.resolve_game_puzzle_ids", return_value=(None, None)):
+            self.assertEqual(
+                rh.resolve_short_puzzle_ids("played_with", target_date=target),
+                (1, 1),
+            )
+
+        with patch("scripts.schedule_resolver.resolve_game_puzzle_ids", return_value=(None, 9)):
+            self.assertEqual(
+                rh.resolve_short_puzzle_ids("teammates", target_date=target),
+                (9, 9),
+            )
+
+    def test_run_rawvideo_audio_render_pipeline_loops_capture_and_streams_frames(self):
+        from contextlib import contextmanager
+        from PIL import Image
+
+        cap = MagicMock()
+        # Frame 0 succeeds, Frame 1 hits EOF -> rewind -> succeeds, Frame 2 succeeds
+        cap.read.side_effect = [
+            (True, "f0"),
+            (False, None),
+            (True, "f0_looped"),
+            (True, "f1_looped"),
+        ]
+
+        seen_frames = []
+        progress_calls = []
+        audio_calls = []
+        pipe_cmd_kwargs = []
+        written_chunks = []
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            pipe = MagicMock()
+            pipe.write.side_effect = written_chunks.append
+            yield pipe
+
+        def _fake_audio(events, dur, out_wav, **kwargs):
+            audio_calls.append((events, dur, out_wav, kwargs))
+
+        def _fake_cmd(*args, **kwargs):
+            pipe_cmd_kwargs.append(kwargs)
+            return ["ffmpeg", args[0]]
+
+        def _render_frame(bg_frame, idx):
+            seen_frames.append((bg_frame, idx))
+            return Image.new("RGBA", (4, 4), (idx, 10, 20, 255))
+
+        rh.run_rawvideo_audio_render_pipeline(
+            "out.mp4",
+            width=4,
+            height=4,
+            fps=30,
+            total_frames=3,
+            duration=0.1,
+            sfx_events=[("whoosh", 0.05)],
+            render_frame=_render_frame,
+            cap=cap,
+            require_capture=True,
+            music_bed_path="bed.wav",
+            progress_callback=lambda i, n: progress_calls.append((i, n)),
+            ffmpeg_exe="/usr/bin/ffmpeg",
+            audio_builder=_fake_audio,
+            pipe_cmd_builder=_fake_cmd,
+            pipe_opener=_fake_pipe,
+        )
+
+        self.assertEqual(seen_frames, [("f0", 0), ("f0_looped", 1), ("f1_looped", 2)])
+        self.assertEqual(progress_calls, [(0, 3), (1, 3), (2, 3)])
+        self.assertEqual(len(written_chunks), 3)
+        self.assertEqual(len(written_chunks[0]), 4 * 4 * 3)
+        cap.set.assert_called_once()
+        cap.release.assert_called_once()
+        self.assertEqual(len(audio_calls), 1)
+        self.assertEqual(audio_calls[0][3].get("music_bed_path"), "bed.wav")
+        self.assertTrue(audio_calls[0][2].endswith("master_audio.wav"))
+        self.assertEqual(pipe_cmd_kwargs[0].get("loop_audio"), False)
+        self.assertEqual(pipe_cmd_kwargs[0].get("faststart"), True)
+        self.assertEqual(pipe_cmd_kwargs[0].get("audio_input"), audio_calls[0][2])
+
+    def test_run_rawvideo_audio_render_pipeline_releases_capture_on_exception(self):
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            yield MagicMock()
+
+        # Case 1: required capture fails both reads -> raises OSError and releases cap
+        cap_eof = MagicMock()
+        cap_eof.read.return_value = (False, None)
+        with self.assertRaisesRegex(OSError, "custom error at 0"):
+            rh.run_rawvideo_audio_render_pipeline(
+                "out.mp4",
+                width=4,
+                height=4,
+                fps=30,
+                total_frames=2,
+                duration=0.1,
+                sfx_events=[],
+                render_frame=lambda bg, idx: MagicMock(),
+                cap=cap_eof,
+                require_capture=True,
+                capture_error_message=lambda idx: f"custom error at {idx}",
+                audio_builder=lambda *a, **kw: None,
+                pipe_cmd_builder=lambda *a, **kw: ["ffmpeg"],
+                pipe_opener=_fake_pipe,
+            )
+        cap_eof.release.assert_called_once()
+
+        # Case 2: render_frame raises -> cap.release() still runs
+        cap_err = MagicMock()
+        cap_err.read.return_value = (True, "frame")
+
+        def _boom(bg, idx):
+            raise RuntimeError("render boom")
+
+        with self.assertRaisesRegex(RuntimeError, "render boom"):
+            rh.run_rawvideo_audio_render_pipeline(
+                "out.mp4",
+                width=4,
+                height=4,
+                fps=30,
+                total_frames=2,
+                duration=0.1,
+                sfx_events=[],
+                render_frame=_boom,
+                cap=cap_err,
+                require_capture=True,
+                audio_builder=lambda *a, **kw: None,
+                pipe_cmd_builder=lambda *a, **kw: ["ffmpeg"],
+                pipe_opener=_fake_pipe,
+            )
+        cap_err.release.assert_called_once()
+
+    def test_run_rawvideo_audio_render_pipeline_optional_capture_uses_fallback_frame(self):
+        from contextlib import contextmanager
+        from PIL import Image
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            yield MagicMock()
+
+        seen_bg = []
+        fallback = Image.new("RGB", (4, 4), (1, 2, 3))
+
+        # 1) cap is None -> always uses fallback_frame
+        rh.run_rawvideo_audio_render_pipeline(
+            "out.mp4",
+            width=4,
+            height=4,
+            fps=30,
+            total_frames=2,
+            duration=0.1,
+            sfx_events=[],
+            render_frame=lambda bg, idx: (seen_bg.append(bg), fallback)[1],
+            cap=None,
+            fallback_frame=fallback,
+            require_capture=False,
+            audio_builder=lambda *a, **kw: None,
+            pipe_cmd_builder=lambda *a, **kw: ["ffmpeg"],
+            pipe_opener=_fake_pipe,
+        )
+        self.assertEqual(seen_bg, [fallback, fallback])
+
+        # 2) cap read returns False -> falls back to fallback_frame without raising
+        seen_bg.clear()
+        cap = MagicMock()
+        cap.read.return_value = (False, None)
+        rh.run_rawvideo_audio_render_pipeline(
+            "out.mp4",
+            width=4,
+            height=4,
+            fps=30,
+            total_frames=1,
+            duration=0.1,
+            sfx_events=[],
+            render_frame=lambda bg, idx: (seen_bg.append(bg), fallback)[1],
+            cap=cap,
+            fallback_frame=fallback,
+            require_capture=False,
+            audio_builder=lambda *a, **kw: None,
+            pipe_cmd_builder=lambda *a, **kw: ["ffmpeg"],
+            pipe_opener=_fake_pipe,
+        )
+        self.assertEqual(seen_bg, [fallback])
+        cap.release.assert_called_once()
+
+    def test_dispatch_short_uploads_invokes_both_and_isolates_errors(self):
+        # 1) Both succeed with exact CLI arguments
+        with patch.object(rh.subprocess, "run") as mock_run:
+            result = rh.dispatch_short_uploads(
+                "/tmp/video.mp4",
+                youtube_title="My Short #Shorts",
+                caption="Play today!",
+                lang="es",
+                base_dir="/repo",
+                python_exe="/usr/bin/python3",
+            )
+        self.assertEqual(result, (True, True))
+        self.assertEqual(mock_run.call_count, 2)
+        self.assertEqual(
+            mock_run.call_args_list[0].args[0],
+            [
+                "/usr/bin/python3",
+                os.path.join("/repo", "scripts", "youtube_uploader.py"),
+                "--file",
+                "/tmp/video.mp4",
+                "--title",
+                "My Short #Shorts",
+                "--privacy",
+                "public",
+                "--lang",
+                "es",
+            ],
+        )
+        self.assertEqual(mock_run.call_args_list[0].kwargs, {"check": True})
+        self.assertEqual(
+            mock_run.call_args_list[1].args[0],
+            [
+                "/usr/bin/python3",
+                os.path.join("/repo", "scripts", "instagram_uploader.py"),
+                "--file",
+                "/tmp/video.mp4",
+                "--caption",
+                "Play today!",
+            ],
+        )
+        self.assertEqual(mock_run.call_args_list[1].kwargs, {"check": True})
+
+        # 2) YouTube fails -> Instagram still runs
+        with patch.object(
+            rh.subprocess, "run", side_effect=[RuntimeError("yt down"), None]
+        ) as mock_run:
+            result = rh.dispatch_short_uploads(
+                "/tmp/video.mp4",
+                youtube_title="Title",
+                caption="Cap",
+            )
+        self.assertEqual(result, (False, True))
+        self.assertEqual(mock_run.call_count, 2)
+
+        # 3) Instagram fails -> YouTube result preserved
+        with patch.object(
+            rh.subprocess, "run", side_effect=[None, RuntimeError("ig down")]
+        ) as mock_run:
+            result = rh.dispatch_short_uploads(
+                "/tmp/video.mp4",
+                youtube_title="Title",
+                caption="Cap",
+            )
+        self.assertEqual(result, (True, False))
+        self.assertEqual(mock_run.call_count, 2)
 
 
 if __name__ == "__main__":

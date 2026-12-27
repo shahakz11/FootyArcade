@@ -26,6 +26,11 @@ const BATCH_CAP_RESUME_DELAY_MS = 24 * 60 * 60 * 1000;
 const LOCK_WAIT_MS = 0;
 const INGEST_LOCK_WAIT_MS = 15000;
 const ATTRIBUTION_SYNC_LOCK_WAIT_MS = 5000;
+const OUTREACH_SEND_LEASE_PROPERTY = 'OUTREACH_SEND_LEASE';
+const OUTREACH_SEND_LEASE_TTL_MS = MAX_EXECUTION_MS + 60000;
+const OUTREACH_SEND_LOCK_WAIT_MS = ATTRIBUTION_SYNC_LOCK_WAIT_MS;
+const OUTREACH_SUPPRESSION_VERSION_PROPERTY = 'OUTREACH_SUPPRESSION_VERSION';
+const CONCURRENT_SUPPRESSION_STATUSES = ['UNSUBSCRIBED', 'REPLIED', 'BOUNCED'];
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
   'NEEDS_FALLBACK',
@@ -4199,6 +4204,340 @@ function sendInitialEmailAndCaptureThreadId(recipient, subject, body, sendOption
 }
 
 /**
+ * Generates a unique owner token for an outreach send lease.
+ */
+function generateOutreachLeaseOwnerId_(runnerName, nowMs) {
+  try {
+    if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.getUuid === 'function') {
+      const uuid = String(Utilities.getUuid() || '').trim();
+      if (uuid) return uuid;
+    }
+  } catch (err) {
+    // Fall back to timestamp + random token below.
+  }
+  const ts = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const rand = Math.random().toString(36).slice(2, 10);
+  return (runnerName || 'outreach') + '-' + ts + '-' + rand;
+}
+
+/**
+ * Safely parses an OUTREACH_SEND_LEASE JSON string from Script Properties.
+ */
+function parseOutreachSendLease_(raw) {
+  if (!raw || !String(raw).trim()) return null;
+  try {
+    const parsed = JSON.parse(String(raw));
+    if (!parsed || typeof parsed !== 'object') return null;
+    const ownerId = String(parsed.ownerId || '').trim();
+    const runner = String(parsed.runner || '').trim();
+    const acquiredAtMs = Number(parsed.acquiredAtMs);
+    const expiresAtMs = Number(parsed.expiresAtMs);
+    if (!ownerId || !Number.isFinite(expiresAtMs)) return null;
+    return {
+      ownerId,
+      runner,
+      acquiredAtMs: Number.isFinite(acquiredAtMs) ? acquiredAtMs : 0,
+      expiresAtMs,
+    };
+  } catch (err) {
+    return null;
+  }
+}
+
+/**
+ * Reads the current outreach send lease from Script Properties (unavailable-safe).
+ */
+function readOutreachSendLeaseUnlocked_() {
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return null;
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props || typeof props.getProperty !== 'function') return null;
+    return parseOutreachSendLease_(props.getProperty(OUTREACH_SEND_LEASE_PROPERTY));
+  } catch (err) {
+    return null;
+  }
+}
+
+/**
+ * Writes an outreach send lease JSON object to Script Properties (unavailable-safe).
+ */
+function writeOutreachSendLeaseUnlocked_(lease) {
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return false;
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props || typeof props.setProperty !== 'function') return false;
+    props.setProperty(OUTREACH_SEND_LEASE_PROPERTY, JSON.stringify(lease));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+/**
+ * Deletes the outreach send lease from Script Properties (unavailable-safe).
+ */
+function deleteOutreachSendLeaseUnlocked_() {
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return false;
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props) return false;
+    if (typeof props.deleteProperty === 'function') {
+      props.deleteProperty(OUTREACH_SEND_LEASE_PROPERTY);
+      return true;
+    }
+    if (typeof props.setProperty === 'function') {
+      props.setProperty(OUTREACH_SEND_LEASE_PROPERTY, '');
+      return true;
+    }
+    return false;
+  } catch (err) {
+    return false;
+  }
+}
+
+/**
+ * Atomically acquires OUTREACH_SEND_LEASE inside a brief ScriptLock critical section.
+ */
+function tryAcquireOutreachSendLease_(runnerName, ttlMs, lockWaitMs) {
+  const effectiveTtlMs =
+    typeof ttlMs === 'number' && Number.isFinite(ttlMs) && ttlMs > 0
+      ? ttlMs
+      : OUTREACH_SEND_LEASE_TTL_MS;
+  const effectiveWaitMs =
+    typeof lockWaitMs === 'number' && Number.isFinite(lockWaitMs) && lockWaitMs >= 0
+      ? lockWaitMs
+      : OUTREACH_SEND_LOCK_WAIT_MS;
+  const lock =
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+      ? LockService.getScriptLock()
+      : null;
+  if (!lock || !lock.tryLock(effectiveWaitMs)) {
+    return { acquired: false, reason: 'script_lock_unavailable', lease: null };
+  }
+
+  try {
+    const nowMs = Date.now();
+    const existing = readOutreachSendLeaseUnlocked_();
+    if (existing && existing.expiresAtMs > nowMs) {
+      return {
+        acquired: false,
+        reason: 'lease_active',
+        existingLease: existing,
+        lease: null,
+      };
+    }
+
+    const lease = {
+      ownerId: generateOutreachLeaseOwnerId_(runnerName, nowMs),
+      runner: String(runnerName || 'outreach'),
+      acquiredAtMs: nowMs,
+      expiresAtMs: nowMs + effectiveTtlMs,
+    };
+    writeOutreachSendLeaseUnlocked_(lease);
+    return { acquired: true, reason: 'acquired', lease };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Refreshes the lease heartbeat (expiresAtMs) assuming ScriptLock is already held by caller.
+ * Only refreshes if the stored ownerId still matches this runner.
+ */
+function refreshOutreachSendLeaseUnlocked_(lease, ttlMs) {
+  if (!lease || !lease.ownerId) return false;
+  const effectiveTtlMs =
+    typeof ttlMs === 'number' && Number.isFinite(ttlMs) && ttlMs > 0
+      ? ttlMs
+      : OUTREACH_SEND_LEASE_TTL_MS;
+  const current = readOutreachSendLeaseUnlocked_();
+  if (current && current.ownerId !== lease.ownerId) {
+    return false;
+  }
+  const nowMs = Date.now();
+  lease.expiresAtMs = nowMs + effectiveTtlMs;
+  return writeOutreachSendLeaseUnlocked_(lease);
+}
+
+/**
+ * Refreshes the lease heartbeat inside a brief ScriptLock critical section.
+ */
+function refreshOutreachSendLease_(lease, ttlMs, lockWaitMs) {
+  if (!lease || !lease.ownerId) return false;
+  const effectiveWaitMs =
+    typeof lockWaitMs === 'number' && Number.isFinite(lockWaitMs) && lockWaitMs >= 0
+      ? lockWaitMs
+      : OUTREACH_SEND_LOCK_WAIT_MS;
+  const lock =
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+      ? LockService.getScriptLock()
+      : null;
+  if (!lock || !lock.tryLock(effectiveWaitMs)) {
+    return false;
+  }
+  try {
+    return refreshOutreachSendLeaseUnlocked_(lease, ttlMs);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Releases OUTREACH_SEND_LEASE inside a brief ScriptLock critical section,
+ * deleting the property ONLY when ownerId still matches this runner.
+ */
+function releaseOutreachSendLease_(lease, lockWaitMs) {
+  if (!lease || !lease.ownerId) return false;
+  const effectiveWaitMs =
+    typeof lockWaitMs === 'number' && Number.isFinite(lockWaitMs) && lockWaitMs >= 0
+      ? lockWaitMs
+      : INGEST_LOCK_WAIT_MS;
+  try {
+    const lock =
+      typeof LockService !== 'undefined' &&
+      LockService &&
+      typeof LockService.getScriptLock === 'function'
+        ? LockService.getScriptLock()
+        : null;
+    if (!lock || !lock.tryLock(effectiveWaitMs)) {
+      return false;
+    }
+    try {
+      const current = readOutreachSendLeaseUnlocked_();
+      if (current && current.ownerId === lease.ownerId) {
+        return deleteOutreachSendLeaseUnlocked_();
+      }
+      return false;
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    Logger.log('Warning: could not release outreach send lease: ' + err);
+    return false;
+  }
+}
+
+/**
+ * Formats a uniform locked contention response for outreach send runners.
+ */
+function buildOutreachSendLockedOutcome_(opts) {
+  if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
+  const lockedAlertTitle =
+    opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody ? opts.lockedAlertTitle : null;
+  const lockedAlertBody = lockedAlertTitle ? opts.lockedAlertBody : null;
+  if (opts.returnOutcome) {
+    return {
+      result: opts.lockedResult,
+      alertTitle: lockedAlertTitle,
+      alertBody: lockedAlertBody,
+    };
+  }
+  if (lockedAlertTitle && lockedAlertBody) {
+    showUiAlertIfAvailable(lockedAlertTitle, lockedAlertBody);
+  }
+  return opts.lockedResult;
+}
+
+/**
+ * Acquires a TTL-backed OUTREACH_SEND_LEASE in Script Properties via a brief ScriptLock,
+ * handles contention uniformly, passes a heartbeat lease handle to callback, and releases
+ * the lease in a finally block only when ownerId still matches.
+ */
+function withOutreachSendLease_(options, callback) {
+  const opts = options || {};
+  const ttlMs =
+    typeof opts.ttlMs === 'number' && Number.isFinite(opts.ttlMs) && opts.ttlMs > 0
+      ? opts.ttlMs
+      : OUTREACH_SEND_LEASE_TTL_MS;
+  const acq = tryAcquireOutreachSendLease_(opts.runner || 'outreach', ttlMs, opts.lockWaitMs);
+  if (!acq.acquired) {
+    return buildOutreachSendLockedOutcome_(opts);
+  }
+
+  const leaseHandle = {
+    lease: acq.lease,
+    refresh: () => refreshOutreachSendLease_(acq.lease, ttlMs, opts.lockWaitMs),
+    refreshUnlocked: () => refreshOutreachSendLeaseUnlocked_(acq.lease, ttlMs),
+  };
+
+  let outcome;
+  try {
+    outcome = callback(leaseHandle);
+  } finally {
+    releaseOutreachSendLease_(acq.lease);
+  }
+  return outcome;
+}
+
+/**
+ * Reads the lightweight outreach suppression version stamp from Script Properties.
+ */
+function getOutreachSuppressionVersion_() {
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return '';
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props || typeof props.getProperty !== 'function') return '';
+    return String(props.getProperty(OUTREACH_SUPPRESSION_VERSION_PROPERTY) || '');
+  } catch (err) {
+    return '';
+  }
+}
+
+/**
+ * Bumps the lightweight outreach suppression version stamp inside a write lock
+ * whenever replies, opt-outs, or hard bounces are marked.
+ */
+function bumpOutreachSuppressionVersion_() {
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return;
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props || typeof props.setProperty !== 'function') return;
+    const prev =
+      typeof props.getProperty === 'function'
+        ? parseInt(String(props.getProperty(OUTREACH_SUPPRESSION_VERSION_PROPERTY) || '0'), 10)
+        : 0;
+    const next = (Number.isFinite(prev) ? prev : 0) + 1;
+    props.setProperty(OUTREACH_SUPPRESSION_VERSION_PROPERTY, String(next));
+  } catch (err) {
+    // Best-effort stamp; live per-row status checks still guard sends.
+  }
+}
+
+/**
  * Acquires the script lock for an outreach send runner, handles contention uniformly,
  * and guarantees lock release in a finally block.
  */
@@ -4206,23 +4545,7 @@ function withOutreachSendLock_(options, callback) {
   const opts = options || {};
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
-    if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
-    const lockedAlertTitle =
-      opts.showAlert && opts.lockedAlertTitle && opts.lockedAlertBody
-        ? opts.lockedAlertTitle
-        : null;
-    const lockedAlertBody = lockedAlertTitle ? opts.lockedAlertBody : null;
-    if (opts.returnOutcome) {
-      return {
-        result: opts.lockedResult,
-        alertTitle: lockedAlertTitle,
-        alertBody: lockedAlertBody,
-      };
-    }
-    if (lockedAlertTitle && lockedAlertBody) {
-      showUiAlertIfAvailable(lockedAlertTitle, lockedAlertBody);
-    }
-    return opts.lockedResult;
+    return buildOutreachSendLockedOutcome_(opts);
   }
 
   let outcome;
@@ -4898,106 +5221,156 @@ function writeColumnCellUpdatesBatched_(sheet, col, rowUpdates) {
 }
 
 /**
- * Dispatches a single READY initial outreach row with live pre-send status guard,
- * duplicate suppression, blank-field guard, in-memory quota check, compliant email send,
- * coalesced contiguous-range writeback, immediate flush on successful sends, and error logging.
+ * Dispatches a single READY initial outreach row with brief ScriptLock critical sections:
+ * 1. Pre-send ScriptLock: refreshes send lease heartbeat, syncs concurrent suppression updates,
+ *    re-verifies live row status & duplicate suppression, hydrates Subject/Body if needed,
+ *    validates blank fields & quota reserve, and marks row SENDING + flushes.
+ * 2. Unlocked Gmail RPC: sends compliant email via GmailApp.createDraft + draft.send().
+ * 3. Post-send ScriptLock (inside commitPostSendWriteback_): re-checks live status so concurrent
+ *    suppression (UNSUBSCRIBED/REPLIED/BOUNCED) is never downgraded to SENT while still recording
+ *    Sent Timestamp, Thread ID, and merged notes, then flushes.
  */
 function dispatchInitialOutreachRow_(sheet, rowItem, context) {
   const normalizedRecipient = rowItem.recipient.toLowerCase();
   const snapshot = context && context.pipelineSnapshot ? context.pipelineSnapshot : null;
   const snapshotTabName = (context && (context.tabName || context.suppressionTabLabel)) || null;
+  const leaseHandle = context && context.leaseHandle ? context.leaseHandle : null;
+  const suppressionState = context && context.suppressionState ? context.suppressionState : null;
+  const spreadsheet = (context && context.ss) || (snapshot && snapshot.ss) || null;
   let remainingQuota =
     typeof context.remainingQuota === 'number' && Number.isFinite(context.remainingQuota)
       ? context.remainingQuota
       : MailApp.getRemainingDailyQuota();
 
-  const liveStatus = String(sheet.getRange(rowItem.rowIndex, 1).getValue() || '')
-    .trim()
-    .toUpperCase();
-  if (liveStatus !== 'READY') {
-    applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
-      status: liveStatus,
-    });
-    if (SUPPRESSED_SEND_STATUSES.indexOf(liveStatus) !== -1) {
-      context.suppressedRecipients.set(normalizedRecipient, {
-        status: liveStatus,
-        tab: context.suppressionTabLabel,
-      });
-    }
-    Logger.log(
-      `Skipped initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): live status is ${liveStatus || '(blank)'} (expected READY)`
+  let compliantBody = '';
+  let preSendOutcome;
+
+  try {
+    preSendOutcome = withOutreachWriteLock_(
+      OUTREACH_SEND_LOCK_WAIT_MS,
+      'outreach pre-send check',
+      () => {
+        if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
+          leaseHandle.refreshUnlocked();
+        }
+
+        if (suppressionState) {
+          const liveVersion = getOutreachSuppressionVersion_();
+          if (liveVersion && liveVersion !== suppressionState.version) {
+            const refreshedSuppressed = buildSuppressedRecipientsMap(spreadsheet, null);
+            refreshedSuppressed.forEach((info, email) => {
+              context.suppressedRecipients.set(email, info);
+            });
+            suppressionState.version = liveVersion;
+          }
+        }
+
+        const liveStatus = String(sheet.getRange(rowItem.rowIndex, 1).getValue() || '')
+          .trim()
+          .toUpperCase();
+        if (liveStatus !== 'READY') {
+          applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+            status: liveStatus,
+          });
+          if (SUPPRESSED_SEND_STATUSES.indexOf(liveStatus) !== -1) {
+            context.suppressedRecipients.set(normalizedRecipient, {
+              status: liveStatus,
+              tab: context.suppressionTabLabel,
+            });
+          }
+          Logger.log(
+            `Skipped initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): live status is ${liveStatus || '(blank)'} (expected READY)`
+          );
+          return { proceed: false, result: { status: 'skipped', remainingQuota } };
+        }
+
+        if (context.suppressedRecipients.has(normalizedRecipient)) {
+          const matchInfo = context.suppressedRecipients.get(normalizedRecipient);
+          const dedupeNote = `Skipped duplicate recipient: already marked ${matchInfo.status} in ${matchInfo.tab}`;
+          const sanitizedDedupeNote = sanitizeCellValue(dedupeNote);
+          try {
+            writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+              { col: 1, value: 'SKIP' },
+              { col: 10, value: sanitizedDedupeNote },
+            ]);
+            applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+              status: 'SKIP',
+              notes: sanitizedDedupeNote,
+            });
+          } catch (writeErr) {
+            invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+            throw writeErr;
+          }
+          if (typeof context.formatDuplicateLog === 'function') {
+            Logger.log(context.formatDuplicateLog(rowItem, dedupeNote));
+          }
+          return { proceed: false, result: { status: 'skipped', remainingQuota } };
+        }
+
+        if (context.hydrateBeforeSend && !rowItem.hydrated) {
+          hydrateOutreachRowContent_(sheet, rowItem);
+        }
+
+        if (!rowItem.subject || !rowItem.body) {
+          const missingFields =
+            !rowItem.subject && !rowItem.body
+              ? 'subject and body'
+              : !rowItem.subject
+                ? 'subject'
+                : 'body';
+          const sanitizedBlankNote = sanitizeCellValue(
+            `Blocked send: blank email ${missingFields}`
+          );
+          try {
+            writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+              { col: 1, value: 'ERROR' },
+              { col: 10, value: sanitizedBlankNote },
+            ]);
+            applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+              status: 'ERROR',
+              notes: sanitizedBlankNote,
+            });
+          } catch (writeErr) {
+            invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+            throw writeErr;
+          }
+          if (typeof context.formatBlankLog === 'function') {
+            Logger.log(context.formatBlankLog(rowItem, missingFields));
+          }
+          return { proceed: false, result: { status: 'error', remainingQuota } };
+        }
+
+        if (remainingQuota <= context.quotaReserve) {
+          return { proceed: false, result: { status: 'quota_reserve', remainingQuota } };
+        }
+
+        compliantBody = ensureOutboundBodyCompliance(
+          rowItem.body,
+          context.isSpanish,
+          context.complianceConfig
+        );
+        writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 1, value: 'SENDING' }]);
+        safeSpreadsheetFlush();
+        applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+          status: 'SENDING',
+        });
+        return { proceed: true };
+      }
     );
-    return { status: 'skipped', remainingQuota };
+  } catch (preSendErr) {
+    if (preSendErr && preSendErr.code === 'locked') {
+      return { status: 'locked', remainingQuota };
+    }
+    throw preSendErr;
   }
 
-  if (context.suppressedRecipients.has(normalizedRecipient)) {
-    const matchInfo = context.suppressedRecipients.get(normalizedRecipient);
-    const dedupeNote = `Skipped duplicate recipient: already marked ${matchInfo.status} in ${matchInfo.tab}`;
-    const sanitizedDedupeNote = sanitizeCellValue(dedupeNote);
-    try {
-      writeRowCellsBatched_(sheet, rowItem.rowIndex, [
-        { col: 1, value: 'SKIP' },
-        { col: 10, value: sanitizedDedupeNote },
-      ]);
-      applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
-        status: 'SKIP',
-        notes: sanitizedDedupeNote,
-      });
-    } catch (writeErr) {
-      invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
-      throw writeErr;
-    }
-    if (typeof context.formatDuplicateLog === 'function') {
-      Logger.log(context.formatDuplicateLog(rowItem, dedupeNote));
-    }
-    return { status: 'skipped', remainingQuota };
-  }
-
-  if (!rowItem.subject || !rowItem.body) {
-    const missingFields =
-      !rowItem.subject && !rowItem.body
-        ? 'subject and body'
-        : !rowItem.subject
-          ? 'subject'
-          : 'body';
-    const sanitizedBlankNote = sanitizeCellValue(`Blocked send: blank email ${missingFields}`);
-    try {
-      writeRowCellsBatched_(sheet, rowItem.rowIndex, [
-        { col: 1, value: 'ERROR' },
-        { col: 10, value: sanitizedBlankNote },
-      ]);
-      applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
-        status: 'ERROR',
-        notes: sanitizedBlankNote,
-      });
-    } catch (writeErr) {
-      invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
-      throw writeErr;
-    }
-    if (typeof context.formatBlankLog === 'function') {
-      Logger.log(context.formatBlankLog(rowItem, missingFields));
-    }
-    return { status: 'error', remainingQuota };
-  }
-
-  if (remainingQuota <= context.quotaReserve) {
-    return { status: 'quota_reserve', remainingQuota };
+  if (!preSendOutcome || !preSendOutcome.proceed) {
+    return preSendOutcome ? preSendOutcome.result : { status: 'skipped', remainingQuota };
   }
 
   let emailSent = false;
   let followUpCols = context.followUpCols || null;
   try {
-    const compliantBody = ensureOutboundBodyCompliance(
-      rowItem.body,
-      context.isSpanish,
-      context.complianceConfig
-    );
-    writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 1, value: 'SENDING' }]);
-    safeSpreadsheetFlush();
-    applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
-      status: 'SENDING',
-    });
-
     const threadId = sendInitialEmailAndCaptureThreadId(
       rowItem.recipient,
       rowItem.subject,
@@ -5019,26 +5392,53 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       (context && context.tabName) ||
       (sheet && typeof sheet.getName === 'function' ? sheet.getName() : '');
 
+    let finalWrittenStatus = 'SENT';
+    let finalWrittenNotes = context.successNote;
+    let preserveSuppression = false;
+
     const writebackResult = commitPostSendWriteback_({
       startTimeMs: context.startTimeMs,
       writeFn: () => {
-        followUpCols = followUpCols || resolveFollowUpColumns_(sheet, { ensure: true });
-        const cellUpdates = [
-          { col: 1, value: 'SENT' },
-          { col: 9, value: sentAtIso },
-          { col: 10, value: context.successNote },
-        ];
-        if (followUpCols.threadIdCol) {
-          cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
-        }
-        if (followUpCols.followupStageCol) {
-          cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
-        }
-        if (followUpCols.nextActionDateCol) {
-          cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
-        }
-        writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
-        safeSpreadsheetFlush();
+        withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'outreach post-send writeback', () => {
+          followUpCols = followUpCols || resolveFollowUpColumns_(sheet, { ensure: true });
+          const livePostSendStatus = String(sheet.getRange(rowItem.rowIndex, 1).getValue() || '')
+            .trim()
+            .toUpperCase();
+          preserveSuppression = CONCURRENT_SUPPRESSION_STATUSES.indexOf(livePostSendStatus) !== -1;
+
+          const cellUpdates = [];
+          if (preserveSuppression) {
+            finalWrittenStatus = livePostSendStatus;
+            const existingNotes = String(
+              sheet.getRange(rowItem.rowIndex, 10).getValue() || ''
+            ).trim();
+            finalWrittenNotes = sanitizeCellValue(
+              existingNotes ? existingNotes + ' | ' + context.successNote : context.successNote
+            );
+            cellUpdates.push({ col: 9, value: sentAtIso });
+            cellUpdates.push({ col: 10, value: finalWrittenNotes });
+            if (followUpCols.threadIdCol) {
+              cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
+            }
+          } else {
+            finalWrittenStatus = 'SENT';
+            finalWrittenNotes = context.successNote;
+            cellUpdates.push({ col: 1, value: 'SENT' });
+            cellUpdates.push({ col: 9, value: sentAtIso });
+            cellUpdates.push({ col: 10, value: context.successNote });
+            if (followUpCols.threadIdCol) {
+              cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
+            }
+            if (followUpCols.followupStageCol) {
+              cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
+            }
+            if (followUpCols.nextActionDateCol) {
+              cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
+            }
+          }
+          writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
+          safeSpreadsheetFlush();
+        });
       },
       ledgerEntry: {
         k: 'i',
@@ -5060,20 +5460,29 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       return { status: 'sent', remainingQuota, followUpCols };
     }
 
+    if (preserveSuppression) {
+      context.suppressedRecipients.set(normalizedRecipient, {
+        status: finalWrittenStatus,
+        tab: context.suppressionTabLabel,
+      });
+    }
+
     const sentPatch = {
-      status: 'SENT',
+      status: finalWrittenStatus,
       sentTimestamp: sentAtIso,
-      notes: context.successNote,
+      notes: finalWrittenNotes,
       followUpCols,
     };
     if (followUpCols.threadIdCol) {
       sentPatch.threadId = sanitizedThreadId;
     }
-    if (followUpCols.followupStageCol) {
-      sentPatch.followupStage = 1;
-    }
-    if (followUpCols.nextActionDateCol) {
-      sentPatch.nextActionDate = nextActionDate;
+    if (!preserveSuppression) {
+      if (followUpCols.followupStageCol) {
+        sentPatch.followupStage = 1;
+      }
+      if (followUpCols.nextActionDateCol) {
+        sentPatch.nextActionDate = nextActionDate;
+      }
     }
     applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, sentPatch);
     if (typeof context.formatSuccessLog === 'function') {
@@ -5090,13 +5499,35 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     }
     const sanitizedErrNote = sanitizeCellValue(err.message || String(err));
     try {
-      writeRowCellsBatched_(sheet, rowItem.rowIndex, [
-        { col: 1, value: 'ERROR' },
-        { col: 10, value: sanitizedErrNote },
-      ]);
-      applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
-        status: 'ERROR',
-        notes: sanitizedErrNote,
+      withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'outreach send error writeback', () => {
+        const liveErrStatus = String(sheet.getRange(rowItem.rowIndex, 1).getValue() || '')
+          .trim()
+          .toUpperCase();
+        const isSuppressed = CONCURRENT_SUPPRESSION_STATUSES.indexOf(liveErrStatus) !== -1;
+        if (isSuppressed) {
+          const existingNotes = String(
+            sheet.getRange(rowItem.rowIndex, 10).getValue() || ''
+          ).trim();
+          const mergedNote = sanitizeCellValue(
+            existingNotes ? existingNotes + ' | ' + sanitizedErrNote : sanitizedErrNote
+          );
+          writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 10, value: mergedNote }]);
+          safeSpreadsheetFlush();
+          applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+            status: liveErrStatus,
+            notes: mergedNote,
+          });
+        } else {
+          writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+            { col: 1, value: 'ERROR' },
+            { col: 10, value: sanitizedErrNote },
+          ]);
+          safeSpreadsheetFlush();
+          applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+            status: 'ERROR',
+            notes: sanitizedErrNote,
+          });
+        }
       });
     } catch (writeErr) {
       invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
@@ -5128,23 +5559,25 @@ function paceOutreachSend_(startTimeMs) {
 function batchSendActiveTabOutreach(targetTabName, options) {
   const fromResumeTrigger = Boolean(options && options.fromResumeTrigger === true);
   const baseResult = { sent: 0, skipped: 0, errors: 0 };
-  const outcome = withOutreachSendLock_(
+  const lockedResult = {
+    ...baseResult,
+    stoppedReason: 'locked',
+    remainingQuota: null,
+    resumeScheduled: false,
+  };
+  const outcome = withOutreachSendLease_(
     {
+      runner: 'batchSendActiveTabOutreach',
       returnOutcome: true,
       lockedLogMessage:
-        'Batch send skipped: another send run is already active (script lock unavailable).',
+        'Batch send skipped: another send run is already active (send lease unavailable).',
       showAlert: true,
       lockedAlertTitle: 'Outreach Batch Skipped',
       lockedAlertBody:
         'Another outreach send run is already active. Wait for it to finish before starting a new batch.',
-      lockedResult: {
-        ...baseResult,
-        stoppedReason: 'locked',
-        remainingQuota: null,
-        resumeScheduled: false,
-      },
+      lockedResult,
     },
-    () => {
+    (leaseHandle) => {
       if (fromResumeTrigger) {
         try {
           clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
@@ -5154,47 +5587,91 @@ function batchSendActiveTabOutreach(targetTabName, options) {
       }
       const startTimeMs = Date.now();
       const ss = getTargetSpreadsheet();
-      let sheet = null;
-      if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
-        sheet = ss.getSheetByName(targetTabName);
-      }
-      if (!sheet) sheet = ss.getActiveSheet();
-      if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
-        sheet = ss.getSheetByName(OUTREACH_TAB_ES);
-      }
-      if (!sheet) {
-        throw new Error(
-          'No se encontró la pestaña de outreach. Ejecuta la inicialización primero.'
-        );
-      }
-
-      const tabName = sheet.getName();
-      reconcilePendingOutreachSentLedger_(ss, { startTimeMs });
       const batchSnapshot = createOutreachPipelineSnapshot_(ss);
+
       try {
-        const preflight = validateOutreachSendPreflight_({
-          ss,
-          pipelineSnapshot: batchSnapshot,
-          compliancePrefix: `Blocked outreach send on ${tabName}`,
-          showAlert: true,
-          complianceAlertTitle: `Outreach Configuration Error — ${tabName}`,
-          bounceAlertTitle: `Outreach Batch Paused — ${tabName}`,
-          quotaAlertTitle: `Outreach Batch Stopped — ${tabName}`,
-          formatQuotaLog: (rem, res) =>
-            `Batch send stopped before starting on ${tabName}: remaining Gmail quota (${rem}) is at or below reserve (${res}).`,
-          formatQuotaAlertBody: (rem, res) =>
-            `Remaining Gmail quota (${rem}) is at or below the reserve (${res}). No emails were sent.`,
-          baseResult,
-          extraResultFields: { resumeScheduled: false },
-        });
-        if (!preflight.ok) {
-          return {
-            result: preflight.result,
-            alertTitle: preflight.alertTitle,
-            alertBody: preflight.alertBody,
-          };
+        let initOutcome;
+        try {
+          initOutcome = withOutreachWriteLock_(
+            OUTREACH_SEND_LOCK_WAIT_MS,
+            'batch outreach initial read',
+            () => {
+              let sheet = null;
+              if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
+                sheet = ss.getSheetByName(targetTabName);
+              }
+              if (!sheet) sheet = ss.getActiveSheet();
+              if (
+                !sheet ||
+                (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)
+              ) {
+                sheet = ss.getSheetByName(OUTREACH_TAB_ES);
+              }
+              if (!sheet) {
+                throw new Error(
+                  'No se encontró la pestaña de outreach. Ejecuta la inicialización primero.'
+                );
+              }
+
+              const tabName = sheet.getName();
+              reconcilePendingOutreachSentLedger_(ss, { startTimeMs });
+              const preflight = validateOutreachSendPreflight_({
+                ss,
+                pipelineSnapshot: batchSnapshot,
+                compliancePrefix: `Blocked outreach send on ${tabName}`,
+                showAlert: true,
+                complianceAlertTitle: `Outreach Configuration Error — ${tabName}`,
+                bounceAlertTitle: `Outreach Batch Paused — ${tabName}`,
+                quotaAlertTitle: `Outreach Batch Stopped — ${tabName}`,
+                formatQuotaLog: (rem, res) =>
+                  `Batch send stopped before starting on ${tabName}: remaining Gmail quota (${rem}) is at or below reserve (${res}).`,
+                formatQuotaAlertBody: (rem, res) =>
+                  `Remaining Gmail quota (${rem}) is at or below the reserve (${res}). No emails were sent.`,
+                baseResult,
+                extraResultFields: { resumeScheduled: false },
+              });
+              if (!preflight.ok) {
+                return {
+                  earlyOutcome: {
+                    result: preflight.result,
+                    alertTitle: preflight.alertTitle,
+                    alertBody: preflight.alertBody,
+                  },
+                };
+              }
+
+              const data = sheet.getDataRange().getValues();
+              const suppressedRecipients =
+                data.length > 1 ? buildSuppressedRecipientsMap(ss, batchSnapshot) : new Map();
+              const suppressionVersion = getOutreachSuppressionVersion_();
+              return {
+                sheet,
+                tabName,
+                preflight,
+                data,
+                suppressedRecipients,
+                suppressionVersion,
+              };
+            }
+          );
+        } catch (lockErr) {
+          if (lockErr && lockErr.code === 'locked') {
+            return {
+              result: lockedResult,
+              alertTitle: 'Outreach Batch Skipped',
+              alertBody:
+                'Another outreach send run is already active. Wait for it to finish before starting a new batch.',
+            };
+          }
+          throw lockErr;
         }
 
+        if (initOutcome.earlyOutcome) {
+          return initOutcome.earlyOutcome;
+        }
+
+        const { sheet, tabName, preflight, data, suppressedRecipients } = initOutcome;
+        const suppressionState = { version: initOutcome.suppressionVersion };
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
         const isSpanishTab = tabName === OUTREACH_TAB_ES;
@@ -5204,7 +5681,6 @@ function batchSendActiveTabOutreach(targetTabName, options) {
           1
         );
 
-        const data = sheet.getDataRange().getValues();
         if (data.length <= 1) {
           scheduleResumeTrigger(tabName, 'completed');
           return {
@@ -5219,7 +5695,6 @@ function batchSendActiveTabOutreach(targetTabName, options) {
           };
         }
 
-        const suppressedRecipients = buildSuppressedRecipientsMap(ss, batchSnapshot);
         let followUpCols = null;
         let sentCount = 0;
         let skippedCount = 0;
@@ -5254,6 +5729,9 @@ function batchSendActiveTabOutreach(targetTabName, options) {
               body: String(row[7] || '').trim(),
             },
             {
+              ss,
+              leaseHandle,
+              suppressionState,
               isSpanish: isSpanishTab,
               complianceConfig,
               quotaReserve,
@@ -5275,6 +5753,10 @@ function batchSendActiveTabOutreach(targetTabName, options) {
 
           if (typeof dispatchResult.remainingQuota === 'number') {
             remainingQuota = dispatchResult.remainingQuota;
+          }
+          if (dispatchResult.status === 'locked') {
+            stoppedReason = 'locked';
+            break;
           }
           if (dispatchResult.status === 'skipped') {
             skippedCount++;
@@ -5298,8 +5780,11 @@ function batchSendActiveTabOutreach(targetTabName, options) {
         }
 
         if (hasPendingFlush) {
-          safeSpreadsheetFlush();
+          withOutreachWriteLock_(OUTREACH_SEND_LOCK_WAIT_MS, 'batch outreach final flush', () => {
+            safeSpreadsheetFlush();
+          });
         }
+
         const resumeInfo = scheduleResumeTrigger(tabName, stoppedReason);
         const resumeScheduled = Boolean(resumeInfo && resumeInfo.scheduled);
 
@@ -6041,6 +6526,9 @@ function scanRepliesAndOptOuts(startTimeMs, pipelineSnapshot) {
       if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
         safeSpreadsheetFlush();
       }
+      if (totalUnsubscribed > 0 || totalReplied > 0) {
+        bumpOutreachSuppressionVersion_();
+      }
     } finally {
       clearOutreachPipelineSnapshot_(lockSnapshot);
     }
@@ -6261,6 +6749,9 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
 
       if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
         safeSpreadsheetFlush();
+      }
+      if (totalBouncedFound > 0) {
+        bumpOutreachSuppressionVersion_();
       }
     } finally {
       clearOutreachPipelineSnapshot_(lockSnapshot);
@@ -6901,91 +7392,128 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
  */
 function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot) {
   const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
-  return withOutreachSendLock_(
+  const lockedResult = { ...baseResult, stoppedReason: 'locked', remainingQuota: null };
+  return withOutreachSendLease_(
     {
-      lockedLogMessage: 'Daily bilingual send skipped: script lock unavailable.',
-      lockedResult: { ...baseResult, stoppedReason: 'locked', remainingQuota: null },
+      runner: 'sendDailyBilingualBatch',
+      lockedLogMessage: 'Daily bilingual send skipped: send lease unavailable.',
+      lockedResult,
     },
-    () => {
+    (leaseHandle) => {
       clearOutreachPipelineSnapshot_(pipelineSnapshot);
       const startedAt = typeof startTimeMs === 'number' ? startTimeMs : Date.now();
       const ss = (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
       const effectiveSnapshot = pipelineSnapshot || createOutreachPipelineSnapshot_(ss);
       try {
-        reconcilePendingOutreachSentLedger_(ss, {
-          startTimeMs: startedAt,
-          pipelineSnapshot: effectiveSnapshot,
-        });
-        const configuredDailyCap = getConfiguredIntProperty(
-          DAILY_SEND_CAP_PROPERTY,
-          DEFAULT_DAILY_SEND_CAP,
-          1
-        );
-        const dailyCap =
-          typeof maxSendsOverride === 'number' && Number.isFinite(maxSendsOverride)
-            ? Math.max(0, Math.min(configuredDailyCap, Math.floor(maxSendsOverride)))
-            : configuredDailyCap;
+        let initOutcome;
+        try {
+          initOutcome = withOutreachWriteLock_(
+            OUTREACH_SEND_LOCK_WAIT_MS,
+            'daily bilingual outreach initial read',
+            () => {
+              reconcilePendingOutreachSentLedger_(ss, {
+                startTimeMs: startedAt,
+                pipelineSnapshot: effectiveSnapshot,
+              });
+              const configuredDailyCap = getConfiguredIntProperty(
+                DAILY_SEND_CAP_PROPERTY,
+                DEFAULT_DAILY_SEND_CAP,
+                1
+              );
+              const dailyCap =
+                typeof maxSendsOverride === 'number' && Number.isFinite(maxSendsOverride)
+                  ? Math.max(0, Math.min(configuredDailyCap, Math.floor(maxSendsOverride)))
+                  : configuredDailyCap;
 
-        const preflight = validateOutreachSendPreflight_({
-          ss,
-          pipelineSnapshot: effectiveSnapshot,
-          compliancePrefix: 'Blocked daily bilingual outreach send',
-          maxSends: dailyCap,
-          formatQuotaLog: (rem, res) =>
-            `Daily bilingual send stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
-          baseResult,
-        });
-        if (!preflight.ok) return preflight.result;
+              const preflight = validateOutreachSendPreflight_({
+                ss,
+                pipelineSnapshot: effectiveSnapshot,
+                compliancePrefix: 'Blocked daily bilingual outreach send',
+                maxSends: dailyCap,
+                formatQuotaLog: (rem, res) =>
+                  `Daily bilingual send stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
+                baseResult,
+              });
+              if (!preflight.ok) {
+                return { earlyResult: preflight.result };
+              }
 
+              const enShare = getConfiguredShareFraction(
+                PER_TAB_SHARE_PROPERTY,
+                DEFAULT_PER_TAB_SHARE_PCT
+              );
+              const suppressedRecipients = buildSuppressedRecipientsMap(ss, effectiveSnapshot);
+              const suppressionVersion = getOutreachSuppressionVersion_();
+
+              const buildQueue = (tabName) => {
+                const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
+                if (!tabSnapshot || !tabSnapshot.sheet) {
+                  return { tabName, sheet: null, rows: [], cursor: 0, sent: 0, followUpCols: null };
+                }
+                const rows = [];
+                for (let i = 0; i < tabSnapshot.rows.length; i++) {
+                  const row = tabSnapshot.rows[i];
+                  const status = String(row.status || '')
+                    .trim()
+                    .toUpperCase();
+                  const recipient = String(row.recipientEmail || '').trim();
+                  if (status === 'READY' && recipient && recipient.includes('@')) {
+                    rows.push({
+                      rowIndex: row.rowIndex,
+                      company: row.company,
+                      recipient,
+                      subject: '',
+                      body: '',
+                      hydrated: false,
+                    });
+                  }
+                }
+                const hasAllFollowUpCols = Boolean(
+                  tabSnapshot.followUpCols &&
+                  tabSnapshot.followUpCols.threadIdCol &&
+                  tabSnapshot.followUpCols.followupStageCol &&
+                  tabSnapshot.followUpCols.nextActionDateCol
+                );
+                return {
+                  tabName,
+                  sheet: tabSnapshot.sheet,
+                  rows,
+                  cursor: 0,
+                  sent: 0,
+                  followUpCols: hasAllFollowUpCols ? tabSnapshot.followUpCols : null,
+                };
+              };
+
+              const enQueue = buildQueue(OUTREACH_TAB_EN);
+              const esQueue = buildQueue(OUTREACH_TAB_ES);
+              return {
+                dailyCap,
+                preflight,
+                enShare,
+                suppressedRecipients,
+                suppressionVersion,
+                enQueue,
+                esQueue,
+              };
+            }
+          );
+        } catch (lockErr) {
+          if (lockErr && lockErr.code === 'locked') {
+            return lockedResult;
+          }
+          throw lockErr;
+        }
+
+        if (initOutcome.earlyResult) {
+          return initOutcome.earlyResult;
+        }
+
+        const { dailyCap, preflight, enShare, suppressedRecipients, enQueue, esQueue } =
+          initOutcome;
+        const suppressionState = { version: initOutcome.suppressionVersion };
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
-        const enShare = getConfiguredShareFraction(
-          PER_TAB_SHARE_PROPERTY,
-          DEFAULT_PER_TAB_SHARE_PCT
-        );
-        const suppressedRecipients = buildSuppressedRecipientsMap(ss, effectiveSnapshot);
 
-        const buildQueue = (tabName) => {
-          const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
-          if (!tabSnapshot || !tabSnapshot.sheet) {
-            return { tabName, sheet: null, rows: [], cursor: 0, sent: 0, followUpCols: null };
-          }
-          const rows = [];
-          for (let i = 0; i < tabSnapshot.rows.length; i++) {
-            const row = tabSnapshot.rows[i];
-            const status = String(row.status || '')
-              .trim()
-              .toUpperCase();
-            const recipient = String(row.recipientEmail || '').trim();
-            if (status === 'READY' && recipient && recipient.includes('@')) {
-              rows.push({
-                rowIndex: row.rowIndex,
-                company: row.company,
-                recipient,
-                subject: '',
-                body: '',
-                hydrated: false,
-              });
-            }
-          }
-          const hasAllFollowUpCols = Boolean(
-            tabSnapshot.followUpCols &&
-            tabSnapshot.followUpCols.threadIdCol &&
-            tabSnapshot.followUpCols.followupStageCol &&
-            tabSnapshot.followUpCols.nextActionDateCol
-          );
-          return {
-            tabName,
-            sheet: tabSnapshot.sheet,
-            rows,
-            cursor: 0,
-            sent: 0,
-            followUpCols: hasAllFollowUpCols ? tabSnapshot.followUpCols : null,
-          };
-        };
-
-        const enQueue = buildQueue(OUTREACH_TAB_EN);
-        const esQueue = buildQueue(OUTREACH_TAB_ES);
         const targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
         const targetEs = Math.max(0, dailyCap - targetEn);
 
@@ -7022,10 +7550,11 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
           }
 
           const item = chosen.rows[chosen.cursor++];
-          if (!suppressedRecipients.has(item.recipient.toLowerCase())) {
-            hydrateOutreachRowContent_(chosen.sheet, item);
-          }
           const dispatchResult = dispatchInitialOutreachRow_(chosen.sheet, item, {
+            ss,
+            leaseHandle,
+            suppressionState,
+            hydrateBeforeSend: true,
             isSpanish: chosen.tabName === OUTREACH_TAB_ES,
             complianceConfig,
             quotaReserve,
@@ -7045,6 +7574,10 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
 
           if (typeof dispatchResult.remainingQuota === 'number') {
             remainingQuota = dispatchResult.remainingQuota;
+          }
+          if (dispatchResult.status === 'locked') {
+            stoppedReason = 'locked';
+            break;
           }
           if (dispatchResult.status === 'skipped') {
             skippedCount++;
@@ -7073,7 +7606,13 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
         }
 
         if (hasPendingFlush) {
-          safeSpreadsheetFlush();
+          withOutreachWriteLock_(
+            OUTREACH_SEND_LOCK_WAIT_MS,
+            'daily bilingual outreach final flush',
+            () => {
+              safeSpreadsheetFlush();
+            }
+          );
         }
 
         return {
@@ -7467,17 +8006,19 @@ function sendDueFollowUps(options) {
   }
 
   const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
-  const outcome = withOutreachSendLock_(
+  const lockedResult = { ...baseResult, stoppedReason: 'locked', remainingQuota: null };
+  const outcome = withOutreachSendLease_(
     {
+      runner: 'sendDueFollowUps',
       returnOutcome: true,
-      lockedLogMessage: 'Follow-up pass skipped: script lock unavailable.',
+      lockedLogMessage: 'Follow-up pass skipped: send lease unavailable.',
       showAlert,
       lockedAlertTitle: 'Follow-Up Pass Skipped',
       lockedAlertBody:
         'Another outreach run is already active. Wait for it to finish before running follow-ups.',
-      lockedResult: { ...baseResult, stoppedReason: 'locked', remainingQuota: null },
+      lockedResult,
     },
-    () => {
+    (leaseHandle) => {
       const sharedSnapshot =
         opts.pipelineSnapshot && typeof opts.pipelineSnapshot === 'object'
           ? opts.pipelineSnapshot
@@ -7486,43 +8027,155 @@ function sendDueFollowUps(options) {
       const ss = (sharedSnapshot && sharedSnapshot.ss) || getTargetSpreadsheet();
       const effectiveSnapshot = sharedSnapshot || createOutreachPipelineSnapshot_(ss);
       try {
-        reconcilePendingOutreachSentLedger_(ss, {
-          startTimeMs: startedAt,
-          pipelineSnapshot: effectiveSnapshot,
-        });
-        const configuredDailyCap = getConfiguredIntProperty(
-          DAILY_SEND_CAP_PROPERTY,
-          DEFAULT_DAILY_SEND_CAP,
-          1
-        );
-        const maxSends =
-          typeof opts.maxSends === 'number' && Number.isFinite(opts.maxSends)
-            ? Math.max(0, Math.min(configuredDailyCap, Math.floor(opts.maxSends)))
-            : configuredDailyCap;
+        const todayIso = formatIsoDateOnly(startedAt);
+        const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
 
-        const preflight = validateOutreachSendPreflight_({
-          ss,
-          pipelineSnapshot: effectiveSnapshot,
-          compliancePrefix: 'Blocked outreach follow-up send',
-          showAlert,
-          complianceAlertTitle: 'Follow-Up Configuration Error',
-          bounceAlertTitle: 'Follow-Up Pass Paused — Bounce Circuit Breaker',
-          quotaAlertTitle: 'Follow-Up Pass Stopped',
-          maxSends,
-          formatQuotaLog: (rem, res) =>
-            `Follow-up pass stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
-          formatQuotaAlertBody: (rem, res) =>
-            `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
-          baseResult,
-        });
-        if (!preflight.ok) {
-          return {
-            result: preflight.result,
-            alertTitle: preflight.alertTitle,
-            alertBody: preflight.alertBody,
-          };
+        let initOutcome;
+        try {
+          initOutcome = withOutreachWriteLock_(
+            OUTREACH_SEND_LOCK_WAIT_MS,
+            'follow-up initial read',
+            () => {
+              reconcilePendingOutreachSentLedger_(ss, {
+                startTimeMs: startedAt,
+                pipelineSnapshot: effectiveSnapshot,
+              });
+              const configuredDailyCap = getConfiguredIntProperty(
+                DAILY_SEND_CAP_PROPERTY,
+                DEFAULT_DAILY_SEND_CAP,
+                1
+              );
+              const maxSends =
+                typeof opts.maxSends === 'number' && Number.isFinite(opts.maxSends)
+                  ? Math.max(0, Math.min(configuredDailyCap, Math.floor(opts.maxSends)))
+                  : configuredDailyCap;
+
+              const preflight = validateOutreachSendPreflight_({
+                ss,
+                pipelineSnapshot: effectiveSnapshot,
+                compliancePrefix: 'Blocked outreach follow-up send',
+                showAlert,
+                complianceAlertTitle: 'Follow-Up Configuration Error',
+                bounceAlertTitle: 'Follow-Up Pass Paused — Bounce Circuit Breaker',
+                quotaAlertTitle: 'Follow-Up Pass Stopped',
+                maxSends,
+                formatQuotaLog: (rem, res) =>
+                  `Follow-up pass stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
+                formatQuotaAlertBody: (rem, res) =>
+                  `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
+                baseResult,
+              });
+              if (!preflight.ok) {
+                return {
+                  earlyOutcome: {
+                    result: preflight.result,
+                    alertTitle: preflight.alertTitle,
+                    alertBody: preflight.alertBody,
+                  },
+                };
+              }
+
+              const blockedRecipients = buildFollowUpBlockedRecipientsSet(ss, effectiveSnapshot);
+              const suppressionVersion = getOutreachSuppressionVersion_();
+              const tabWork = [];
+
+              for (let t = 0; t < tabs.length; t++) {
+                const tabName = tabs[t];
+                const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
+                if (!tabSnapshot || !tabSnapshot.sheet) continue;
+                const sheet = tabSnapshot.sheet;
+                const followUpCols = tabSnapshot.followUpCols || {};
+                if (
+                  !followUpCols.threadIdCol ||
+                  !followUpCols.followupStageCol ||
+                  !followUpCols.nextActionDateCol
+                ) {
+                  continue;
+                }
+
+                const tabCandidates = [];
+                for (let r = 0; r < tabSnapshot.rows.length; r++) {
+                  const row = tabSnapshot.rows[r];
+                  const status = String(row.status || '')
+                    .trim()
+                    .toUpperCase();
+                  if (status !== 'SENT') continue;
+
+                  const stage = parseInt(String(row.followupStage || '').trim(), 10);
+                  if (stage !== 1) continue;
+
+                  const threadId = String(row.threadId || '')
+                    .replace(/^'/, '')
+                    .trim();
+                  if (!threadId) {
+                    tabCandidates.push({
+                      rowIndex: row.rowIndex,
+                      row,
+                      threadId: '',
+                      recipient: '',
+                      missingThreadId: true,
+                      thread: null,
+                      messages: null,
+                    });
+                    continue;
+                  }
+
+                  const nextActionIso = normalizeIsoDateOnly(row.nextActionDate);
+                  if (!nextActionIso || nextActionIso > todayIso) {
+                    continue;
+                  }
+
+                  const recipient = String(row.recipientEmail || '')
+                    .trim()
+                    .toLowerCase();
+                  tabCandidates.push({
+                    rowIndex: row.rowIndex,
+                    row,
+                    threadId,
+                    recipient,
+                    missingThreadId: false,
+                    thread: null,
+                    messages: null,
+                  });
+                }
+
+                tabWork.push({
+                  tabName,
+                  isSpanish: tabName === OUTREACH_TAB_ES,
+                  sheet,
+                  followUpCols,
+                  tabCandidates,
+                });
+              }
+
+              return {
+                maxSends,
+                preflight,
+                blockedRecipients,
+                suppressionVersion,
+                tabWork,
+              };
+            }
+          );
+        } catch (lockErr) {
+          if (lockErr && lockErr.code === 'locked') {
+            return {
+              result: lockedResult,
+              alertTitle: showAlert ? 'Follow-Up Pass Skipped' : null,
+              alertBody: showAlert
+                ? 'Another outreach run is already active. Wait for it to finish before running follow-ups.'
+                : null,
+            };
+          }
+          throw lockErr;
         }
 
+        if (initOutcome.earlyOutcome) {
+          return initOutcome.earlyOutcome;
+        }
+
+        const { maxSends, preflight, blockedRecipients, tabWork } = initOutcome;
+        let lastSeenSuppressionVersion = initOutcome.suppressionVersion;
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
 
@@ -7531,10 +8184,7 @@ function sendDueFollowUps(options) {
         if (senderEmail) selfAddresses.add(senderEmail);
         if (complianceConfig.replyTo) selfAddresses.add(complianceConfig.replyTo.toLowerCase());
 
-        const blockedRecipients = buildFollowUpBlockedRecipientsSet(ss, effectiveSnapshot);
         const followedUpThisRun = new Set();
-        const todayIso = formatIsoDateOnly(startedAt);
-        const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
 
         let totalSent = 0;
         let sentEn = 0;
@@ -7544,69 +8194,10 @@ function sendDueFollowUps(options) {
         let stoppedReason = 'completed';
         let hasPendingFlush = false;
 
-        for (let t = 0; t < tabs.length; t++) {
+        for (let t = 0; t < tabWork.length; t++) {
           if (stoppedReason !== 'completed') break;
 
-          const tabName = tabs[t];
-          const isSpanish = tabName === OUTREACH_TAB_ES;
-          const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
-          if (!tabSnapshot || !tabSnapshot.sheet) continue;
-          const sheet = tabSnapshot.sheet;
-
-          const followUpCols = tabSnapshot.followUpCols || {};
-          if (
-            !followUpCols.threadIdCol ||
-            !followUpCols.followupStageCol ||
-            !followUpCols.nextActionDateCol
-          ) {
-            continue;
-          }
-
-          const tabCandidates = [];
-          for (let r = 0; r < tabSnapshot.rows.length; r++) {
-            const row = tabSnapshot.rows[r];
-            const status = String(row.status || '')
-              .trim()
-              .toUpperCase();
-            if (status !== 'SENT') continue;
-
-            const stage = parseInt(String(row.followupStage || '').trim(), 10);
-            if (stage !== 1) continue;
-
-            const threadId = String(row.threadId || '')
-              .replace(/^'/, '')
-              .trim();
-            if (!threadId) {
-              tabCandidates.push({
-                rowIndex: row.rowIndex,
-                row,
-                threadId: '',
-                recipient: '',
-                missingThreadId: true,
-                thread: null,
-                messages: null,
-              });
-              continue;
-            }
-
-            const nextActionIso = normalizeIsoDateOnly(row.nextActionDate);
-            if (!nextActionIso || nextActionIso > todayIso) {
-              continue;
-            }
-
-            const recipient = String(row.recipientEmail || '')
-              .trim()
-              .toLowerCase();
-            tabCandidates.push({
-              rowIndex: row.rowIndex,
-              row,
-              threadId,
-              recipient,
-              missingThreadId: false,
-              thread: null,
-              messages: null,
-            });
-          }
+          const { tabName, isSpanish, sheet, followUpCols, tabCandidates } = tabWork[t];
 
           let cursor = 0;
           while (cursor < tabCandidates.length && stoppedReason === 'completed') {
@@ -7743,30 +8334,76 @@ function sendDueFollowUps(options) {
               const rowIndex = candidate.rowIndex;
               const threadId = candidate.threadId;
               const company = String(row.company || '').trim();
-              const liveStatus = String(sheet.getRange(rowIndex, 1).getValue() || '')
-                .trim()
-                .toUpperCase();
-              if (liveStatus !== 'SENT') {
-                applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
-                  status: liveStatus,
-                });
-                if (FOLLOWUP_BLOCKED_STATUSES.indexOf(liveStatus) !== -1) {
-                  blockedRecipients.add(recipient);
-                }
-                Logger.log(
-                  'Skipped 7-day follow-up [' +
-                    tabName +
-                    '] row ' +
-                    rowIndex +
-                    ' (' +
-                    recipient +
-                    '): live status is ' +
-                    (liveStatus || '(blank)') +
-                    ' (expected SENT)'
+
+              let preSendCheck;
+              try {
+                preSendCheck = withOutreachWriteLock_(
+                  OUTREACH_SEND_LOCK_WAIT_MS,
+                  'follow-up pre-send check',
+                  () => {
+                    if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
+                      leaseHandle.refreshUnlocked();
+                    }
+
+                    const liveVersion = getOutreachSuppressionVersion_();
+                    if (liveVersion && liveVersion !== lastSeenSuppressionVersion) {
+                      const refreshedBlocked = buildFollowUpBlockedRecipientsSet(ss, null);
+                      refreshedBlocked.forEach((email) => blockedRecipients.add(email));
+                      lastSeenSuppressionVersion = liveVersion;
+                    }
+
+                    if (blockedRecipients.has(recipient)) {
+                      Logger.log(
+                        'Skipped 7-day follow-up [' +
+                          tabName +
+                          '] row ' +
+                          rowIndex +
+                          ' (' +
+                          recipient +
+                          '): recipient became suppressed concurrently'
+                      );
+                      return { proceed: false };
+                    }
+
+                    const liveStatus = String(sheet.getRange(rowIndex, 1).getValue() || '')
+                      .trim()
+                      .toUpperCase();
+                    if (liveStatus !== 'SENT') {
+                      applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                        status: liveStatus,
+                      });
+                      if (FOLLOWUP_BLOCKED_STATUSES.indexOf(liveStatus) !== -1) {
+                        blockedRecipients.add(recipient);
+                      }
+                      Logger.log(
+                        'Skipped 7-day follow-up [' +
+                          tabName +
+                          '] row ' +
+                          rowIndex +
+                          ' (' +
+                          recipient +
+                          '): live status is ' +
+                          (liveStatus || '(blank)') +
+                          ' (expected SENT)'
+                      );
+                      return { proceed: false };
+                    }
+                    return { proceed: true };
+                  }
                 );
+              } catch (preSendLockErr) {
+                if (preSendLockErr && preSendLockErr.code === 'locked') {
+                  stoppedReason = 'locked';
+                  break;
+                }
+                throw preSendLockErr;
+              }
+
+              if (!preSendCheck || !preSendCheck.proceed) {
                 skippedCount++;
                 continue;
               }
+
               let emailSent = false;
               try {
                 const replySubject = buildFollowUpReplySubject(row.subject, thread, isSpanish);
@@ -7789,36 +8426,51 @@ function sendDueFollowUps(options) {
                 blockedRecipients.add(recipient);
 
                 const sentAtMs = Date.now();
-                const existingNotes = String(row.notes || '').trim();
                 const followupNote =
                   '[' +
                   new Date(sentAtMs).toISOString() +
                   '] Sent 7-day in-thread follow-up (stage 2)';
-                const mergedNotes = existingNotes
-                  ? existingNotes + ' | ' + followupNote
-                  : followupNote;
-                const sanitizedMergedNotes = sanitizeCellValue(mergedNotes);
+                let sanitizedMergedNotes = sanitizeCellValue(
+                  String(row.notes || '').trim()
+                    ? String(row.notes || '').trim() + ' | ' + followupNote
+                    : followupNote
+                );
 
                 const writebackResult = commitPostSendWriteback_({
                   startTimeMs: startedAt,
                   writeFn: () => {
-                    if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
-                      // Non-contiguous reverse layout: write Follow-Up Stage before Next Action Date.
-                      writeRowCellsBatched_(sheet, rowIndex, [
-                        { col: 10, value: sanitizedMergedNotes },
-                        { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
-                      ]);
-                      writeRowCellsBatched_(sheet, rowIndex, [
-                        { col: followUpCols.nextActionDateCol, value: '' },
-                      ]);
-                    } else {
-                      writeRowCellsBatched_(sheet, rowIndex, [
-                        { col: 10, value: sanitizedMergedNotes },
-                        { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
-                        { col: followUpCols.nextActionDateCol, value: '' },
-                      ]);
-                    }
-                    safeSpreadsheetFlush();
+                    withOutreachWriteLock_(
+                      INGEST_LOCK_WAIT_MS,
+                      'follow-up post-send writeback',
+                      () => {
+                        const liveNotes = String(
+                          sheet.getRange(rowIndex, 10).getValue() || ''
+                        ).trim();
+                        const baseNotes = liveNotes || String(row.notes || '').trim();
+                        const mergedNotes = baseNotes
+                          ? baseNotes + ' | ' + followupNote
+                          : followupNote;
+                        sanitizedMergedNotes = sanitizeCellValue(mergedNotes);
+
+                        if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
+                          // Non-contiguous reverse layout: write Follow-Up Stage before Next Action Date.
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: 10, value: sanitizedMergedNotes },
+                            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                          ]);
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: followUpCols.nextActionDateCol, value: '' },
+                          ]);
+                        } else {
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: 10, value: sanitizedMergedNotes },
+                            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                            { col: followUpCols.nextActionDateCol, value: '' },
+                          ]);
+                        }
+                        safeSpreadsheetFlush();
+                      }
+                    );
                   },
                   ledgerEntry: {
                     k: 'f',
@@ -7882,7 +8534,6 @@ function sendDueFollowUps(options) {
                       errAtMs,
                       FOLLOWUP_ERROR_BACKOFF_DAYS
                     );
-                    const existingNotes = String(row.notes || '').trim();
                     const errMessage =
                       sendErr && sendErr.message ? String(sendErr.message) : String(sendErr);
                     const errNote =
@@ -7892,19 +8543,27 @@ function sendDueFollowUps(options) {
                       backoffDate +
                       '): ' +
                       errMessage;
-                    const mergedErrNotes = existingNotes
-                      ? existingNotes + ' | ' + errNote
-                      : errNote;
-                    const sanitizedErrNotes = sanitizeCellValue(mergedErrNotes);
-                    writeRowCellsBatched_(sheet, rowIndex, [
-                      { col: 10, value: sanitizedErrNotes },
-                      { col: followUpCols.nextActionDateCol, value: backoffDate },
-                    ]);
-                    hasPendingFlush = true;
-                    applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
-                      nextActionDate: backoffDate,
-                      notes: sanitizedErrNotes,
-                    });
+                    withOutreachWriteLock_(
+                      INGEST_LOCK_WAIT_MS,
+                      'follow-up error backoff writeback',
+                      () => {
+                        const liveNotes = String(
+                          sheet.getRange(rowIndex, 10).getValue() || ''
+                        ).trim();
+                        const baseNotes = liveNotes || String(row.notes || '').trim();
+                        const mergedErrNotes = baseNotes ? baseNotes + ' | ' + errNote : errNote;
+                        const sanitizedErrNotes = sanitizeCellValue(mergedErrNotes);
+                        writeRowCellsBatched_(sheet, rowIndex, [
+                          { col: 10, value: sanitizedErrNotes },
+                          { col: followUpCols.nextActionDateCol, value: backoffDate },
+                        ]);
+                        hasPendingFlush = true;
+                        applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                          nextActionDate: backoffDate,
+                          notes: sanitizedErrNotes,
+                        });
+                      }
+                    );
                   } catch (backoffErr) {
                     invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
                     Logger.log(
@@ -7930,7 +8589,9 @@ function sendDueFollowUps(options) {
         }
 
         if (hasPendingFlush) {
-          safeSpreadsheetFlush();
+          withOutreachWriteLock_(OUTREACH_SEND_LOCK_WAIT_MS, 'follow-up final flush', () => {
+            safeSpreadsheetFlush();
+          });
         }
 
         const alertTitle = showAlert ? 'Follow-Up Pass Complete' : null;

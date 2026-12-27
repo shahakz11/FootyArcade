@@ -7,11 +7,18 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from scripts import build_content_hubs, build_entity_hubs, i18n_pt
+from scripts import (
+    build_content_hubs,
+    build_entity_hubs,
+    build_league_mode_pages,
+    i18n_pt,
+    stage_hosting_dist,
+)
 from scripts.jsonld_graph import SITE_URL
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -114,15 +121,221 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                         f"{rel_path} missing hreflang={hl}",
                     )
 
-        # Non-pilot pages must remain strictly bilingual (no hreflang="pt-BR").
-        for non_pilot in (
-            "games/anyone_but.html",
-            "es/games/anyone_but.html",
-            "clubs/real-madrid/index.html",
-            "es/clubes/real-madrid/index.html",
-        ):
-            text = (REPO_ROOT / non_pilot).read_text(encoding="utf-8")
-            self.assertNotIn('hreflang="pt-BR"', text, f"Unexpected pt-BR hreflang in {non_pilot}")
+        # Verify global hreflang reciprocity and non-pilot PT-BR isolation across all generated HTML pages.
+        allowed_pt_pilot_canonicals = {
+            f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
+        }
+        canon_re = re.compile(r'<link\s+rel="canonical"\s+href="([^"]+)"')
+        hreflang_re = re.compile(r'<link\s+rel="alternate"\s+hreflang="([^"]+)"\s+href="([^"]+)"')
+        switcher_re = re.compile(r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>', re.DOTALL)
+        pt_link_re = re.compile(r'<a\b[^>]*\bhref="/pt/[^"]*"')
+
+        html_files: list[Path] = []
+        for root_file in stage_hosting_dist.ALLOWED_ROOT_FILES:
+            if root_file.endswith(".html") and (REPO_ROOT / root_file).is_file():
+                html_files.append(REPO_ROOT / root_file)
+        for public_dir in stage_hosting_dist.ALLOWED_PUBLIC_DIRS:
+            dir_path = REPO_ROOT / public_dir
+            if dir_path.is_dir():
+                html_files.extend(sorted(dir_path.rglob("*.html")))
+
+        self.assertGreater(len(html_files), 700, "Expected full generated HTML corpus")
+
+        pages: dict[Path, tuple[str | None, list[tuple[str, str]], str]] = {}
+        for page_file in html_files:
+            text = page_file.read_text(encoding="utf-8", errors="ignore")
+            cm = canon_re.search(text)
+            sm = switcher_re.search(text)
+            pages[page_file] = (
+                cm.group(1) if cm else None,
+                hreflang_re.findall(text),
+                sm.group(1) if sm else "",
+            )
+
+        for page_file, (canon_url, hreflangs, switcher_html) in pages.items():
+            rel_display = page_file.relative_to(REPO_ROOT).as_posix()
+            if canon_url not in allowed_pt_pilot_canonicals:
+                self.assertFalse(
+                    any(code == "pt-BR" for code, _ in hreflangs),
+                    f"Unexpected pt-BR hreflang in non-pilot page {rel_display}",
+                )
+                self.assertIsNone(
+                    pt_link_re.search(switcher_html) if switcher_html else None,
+                    f"Unexpected /pt/ link inside #lang-switcher in non-pilot page {rel_display}",
+                )
+            if not hreflangs:
+                continue
+            self.assertIsNotNone(canon_url, f"Missing canonical on hreflang page {rel_display}")
+            assert canon_url is not None
+            lang_targets = {u for code, u in hreflangs if code != "x-default"}
+            self.assertIn(
+                canon_url,
+                lang_targets,
+                f"Missing self-referencing hreflang on {rel_display}",
+            )
+            for code, target_url in hreflangs:
+                self.assertTrue(
+                    target_url.startswith(SITE_URL),
+                    f"Non-site hreflang target ({code} -> {target_url}) on {rel_display}",
+                )
+                target_file = _file_for(target_url.removeprefix(SITE_URL) or "/")
+                self.assertIn(
+                    target_file,
+                    pages,
+                    f"Hreflang target ({code} -> {target_url}) missing on {rel_display}",
+                )
+                _, target_hreflangs, _ = pages[target_file]
+                self.assertIn(
+                    canon_url,
+                    {u for _, u in target_hreflangs},
+                    f"Non-reciprocal hreflang ({code} -> {target_url} missing {canon_url}) on {rel_display}",
+                )
+
+    def test_render_league_mode_page_strips_pt_br_hreflang_and_switcher_link(self):
+        (
+            games,
+            scorers_by_league,
+            transfers_by_club,
+            linem_by_comp,
+            nationality_transfers,
+            passport_fc,
+        ) = build_content_hubs.load_datasets(str(REPO_ROOT))
+        pl_cfg = next(
+            cfg for cfg in build_content_hubs.LEAGUE_CONFIGS if cfg["slug"] == "premier-league"
+        )
+        records = build_content_hubs.compute_league_records(
+            pl_cfg,
+            scorers_by_league,
+            transfers_by_club,
+            linem_by_comp,
+            nationality_transfers=nationality_transfers,
+            passport_fc=passport_fc,
+        )
+        entry = next(
+            item
+            for item in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS
+            if item["league_slug"] == "premier-league" and item["game_id"] == "top_transfers"
+        )
+        en_url = f"{SITE_URL}{entry['en_path']}"
+        es_url = f"{SITE_URL}{entry['es_path']}"
+
+        for lang, expected_canon in (("en", en_url), ("es", es_url)):
+            rendered = build_league_mode_pages.render_league_mode_page(
+                root_dir=str(REPO_ROOT),
+                entry=entry,
+                records=records,
+                games=games,
+                lang=lang,
+                date_modified="2026-12-27",
+            )
+            self.assertIn(f'<link rel="canonical" href="{expected_canon}" />', rendered)
+            self.assertIn(f'<link rel="alternate" hreflang="en" href="{en_url}" />', rendered)
+            self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}" />', rendered)
+            self.assertIn(
+                f'<link rel="alternate" hreflang="x-default" href="{en_url}" />', rendered
+            )
+            self.assertNotIn('hreflang="pt-BR"', rendered)
+
+            switcher_m = re.search(
+                r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>', rendered, re.DOTALL
+            )
+            self.assertIsNotNone(switcher_m, f"Missing #lang-switcher in rendered {lang} page")
+            assert switcher_m is not None
+            switcher_html = switcher_m.group(1)
+            self.assertIn(f'href="{entry["en_path"]}"', switcher_html)
+            self.assertIn(f'href="{entry["es_path"]}"', switcher_html)
+            self.assertNotIn("/pt/", switcher_html)
+            dividers = re.findall(r"<span[^>]*>\s*\|\s*</span>", switcher_html)
+            self.assertEqual(
+                len(dividers),
+                1,
+                f"Expected exactly 1 divider span between EN and ES in {lang} switcher: {switcher_html}",
+            )
+
+    def test_verify_global_hreflang_reciprocity_catches_leaks_and_handles_edge_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            (dist / "es").mkdir()
+            (dist / "pt").mkdir()
+            (dist / "leagues" / "pl").mkdir(parents=True)
+            (dist / "es" / "ligas" / "pl").mkdir(parents=True)
+
+            # Utility page with no hreflang must be skipped cleanly.
+            (dist / "404.html").write_text("<html><body>Not found</body></html>", encoding="utf-8")
+
+            # Valid trilingual home group.
+            trilingual_links = (
+                f'<link rel="alternate" hreflang="en" href="{SITE_URL}/" />'
+                f'<link rel="alternate" hreflang="es" href="{SITE_URL}/es/" />'
+                f'<link rel="alternate" hreflang="pt-BR" href="{SITE_URL}/pt/" />'
+                f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/" />'
+            )
+            (dist / "index.html").write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/" />{trilingual_links}</head></html>',
+                encoding="utf-8",
+            )
+            (dist / "es" / "index.html").write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/es/" />{trilingual_links}</head></html>',
+                encoding="utf-8",
+            )
+            (dist / "pt" / "index.html").write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/pt/" />{trilingual_links}</head></html>',
+                encoding="utf-8",
+            )
+
+            # Valid bilingual league-mode pair.
+            bilingual_links = (
+                f'<link rel="alternate" hreflang="en" href="{SITE_URL}/leagues/pl/" />'
+                f'<link rel="alternate" hreflang="es" href="{SITE_URL}/es/ligas/pl/" />'
+                f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/leagues/pl/" />'
+            )
+            en_league = dist / "leagues" / "pl" / "index.html"
+            es_league = dist / "es" / "ligas" / "pl" / "index.html"
+            en_league.write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/leagues/pl/" />{bilingual_links}</head>'
+                '<body><div id="lang-switcher"><a href="/leagues/pl/">EN</a><span>|</span><a href="/es/ligas/pl/">ES</a></div></body></html>',
+                encoding="utf-8",
+            )
+            es_league.write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/es/ligas/pl/" />{bilingual_links}</head>'
+                '<body><div id="lang-switcher"><a href="/leagues/pl/">EN</a><span>|</span><a href="/es/ligas/pl/">ES</a></div></body></html>',
+                encoding="utf-8",
+            )
+
+            allowed_pt = {f"{SITE_URL}/", f"{SITE_URL}/es/", f"{SITE_URL}/pt/"}
+            self.assertEqual(
+                stage_hosting_dist._verify_global_hreflang_reciprocity(
+                    dist, site_url=SITE_URL, allowed_pt_pilot_canonicals=allowed_pt
+                ),
+                [],
+            )
+
+            # Inject leaked pt-BR hreflang and /pt/ switcher link on non-pilot EN league page.
+            en_league.write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/leagues/pl/" />{bilingual_links}'
+                f'<link rel="alternate" hreflang="pt-BR" href="{SITE_URL}/pt/" /></head>'
+                '<body><div id="lang-switcher"><a href="/leagues/pl/">EN</a><span>|</span>'
+                '<a href="/pt/games/top_transfers.html">PT</a></div></body></html>',
+                encoding="utf-8",
+            )
+            errs = stage_hosting_dist._verify_global_hreflang_reciprocity(
+                dist, site_url=SITE_URL, allowed_pt_pilot_canonicals=allowed_pt
+            )
+            self.assertTrue(any("hreflang='pt-BR'" in e for e in errs), errs)
+            self.assertTrue(any("#lang-switcher" in e for e in errs), errs)
+            self.assertTrue(any("Non-reciprocal hreflang" in e for e in errs), errs)
+
+            # Verify x-default alone does not satisfy language-code self-reciprocity.
+            en_league.write_text(
+                f'<html><head><link rel="canonical" href="{SITE_URL}/leagues/pl/" />'
+                f'<link rel="alternate" hreflang="es" href="{SITE_URL}/es/ligas/pl/" />'
+                f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/leagues/pl/" /></head></html>',
+                encoding="utf-8",
+            )
+            errs_self = stage_hosting_dist._verify_global_hreflang_reciprocity(
+                dist, site_url=SITE_URL, allowed_pt_pilot_canonicals=allowed_pt
+            )
+            self.assertTrue(any("self-referencing hreflang" in e for e in errs_self), errs_self)
 
     def test_firebase_hosting_rules_manifest_and_sw_precache_isolation(self):
         firebase_cfg = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
