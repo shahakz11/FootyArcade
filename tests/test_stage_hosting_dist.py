@@ -288,6 +288,27 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
                 ),
                 encoding="utf-8",
             )
+        elif dname == "pt":
+            (d / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "name": "Playmaker PT",
+                        "short_name": "Playmaker",
+                        "start_url": "/pt/",
+                        "lang": "pt-BR",
+                        "theme_color": "#f8fafc",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (d / "index.html").write_text(
+                _synthetic_html_page(
+                    "manifest.json",
+                    "../assets/apple-touch-icon.png",
+                    body="<main></main>",
+                ),
+                encoding="utf-8",
+            )
         elif dname == "answers":
             (d / "index.html").write_text(
                 _synthetic_html_page(
@@ -674,6 +695,23 @@ class TestStageHostingDist(unittest.TestCase):
                                 "name": "Playmaker ES",
                                 "short_name": "Playmaker",
                                 "start_url": "/es/",
+                                "theme_color": "#f8fafc",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    (d / "sample.html").write_text(
+                        _synthetic_html_page("manifest.json", "../assets/apple-touch-icon.png"),
+                        encoding="utf-8",
+                    )
+                elif dname == "pt":
+                    (d / "manifest.json").write_text(
+                        json.dumps(
+                            {
+                                "name": "Playmaker PT",
+                                "short_name": "Playmaker",
+                                "start_url": "/pt/",
+                                "lang": "pt-BR",
                                 "theme_color": "#f8fafc",
                             }
                         ),

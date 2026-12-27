@@ -424,6 +424,7 @@
       pwa_dismiss_label: 'Dismiss banner',
       switch_to_en_title: 'Switch to English',
       switch_to_es_title: 'Switch to Spanish',
+      switch_to_pt_title: 'Switch to Portuguese',
       card_hint_title: 'Reveal nationality & position hint',
       card_hint_aria: 'Reveal hint for card #{num}',
       card_reveal_title: 'Reveal this player',
@@ -1101,6 +1102,7 @@
       pwa_dismiss_label: 'Descartar aviso',
       switch_to_en_title: 'Cambiar a Inglés',
       switch_to_es_title: 'Cambiar a Español',
+      switch_to_pt_title: 'Cambiar a Portugués',
       card_hint_title: 'Revelar pista de nacionalidad y posición',
       card_hint_aria: 'Revelar pista para la tarjeta #{num}',
       card_reveal_title: 'Revelar este jugador',
@@ -1372,14 +1374,691 @@
       rarity_col_rarest: 'Más Raro',
       rarity_missed_label: 'Fallado',
     },
+    pt: {
+      switch_to: 'English',
+
+      // Brand & Navigation
+      skip_to_main: 'Pular para o conteúdo principal',
+      nav_primary_aria: 'Navegação principal',
+      all_games: 'Todos os Jogos',
+      home: 'Início',
+      prev: 'Ant.',
+      next: 'Próx.',
+      puzzle: 'DESAFIO',
+      back_in_time: 'Jogar Desafios Anteriores',
+      played: 'Jogados',
+      wins: 'Vitórias',
+      win_pct: '% Vitórias',
+      streak: 'Sequência',
+      best_streak: 'Melhor Sequência de Vitórias',
+      win_streak: 'Sequência de Vitórias',
+      best_win_streak: 'Melhor Sequência de Vitórias',
+      played_streak: 'Sequência Jogada',
+      best_played_streak: 'Melhor Sequência Jogada',
+      best_short: 'Recorde',
+      streak_freezes_label: 'Proteções',
+      streak_freeze_used: 'Proteção aplicada',
+      streak_freeze_earned: '+1 Proteção ganha',
+      streak_repaired_msg: 'Ontem recuperado',
+      streak_risk_title: 'Sua sequência de {count} dias está em risco!',
+      streak_risk_desc: 'Complete 1 jogo hoje antes de {resetTime}.',
+      streak_risk_play_cta: 'Jogar {game}',
+      streak_risk_play_fallback: 'Jogar Próximo Jogo',
+      streak_risk_cta: 'Lembrar',
+      streak_risk_dismiss_aria: 'Dispensar alerta de sequência',
+      streak_risk_freeze_note: '{count} proteção pronta',
+      streak_pill_freeze_ready: 'PROTEÇÃO PRONTA',
+      streak_pill_frozen_grace: 'PROTEGIDA',
+      streak_pill_repairable: 'RECUPERÁVEL',
+      streak_tag_freeze_ready: 'Proteção Pronta',
+      streak_tag_frozen_grace: 'Protegida',
+      streak_tag_repairable: 'Recuperável',
+      streak_comeback_freeze_title: 'Sua sequência de {count} dias está protegida!',
+      streak_comeback_freeze_desc:
+        'Jogue 1 partida hoje antes de {resetTime} para aplicar sua Proteção de Sequência e mantê-la ativa.',
+      streak_comeback_frozen_desc:
+        'Ontem foi coberto por uma Proteção de Sequência. Complete 1 jogo hoje antes de {resetTime} para estender sua sequência.',
+      streak_comeback_play_cta: 'Jogar Hoje para Salvar',
+      streak_comeback_repair_title: 'Sua sequência de {count} dias pode ser recuperada!',
+      streak_comeback_repair_desc:
+        'Complete 1 desafio de ontem no arquivo antes de {resetTime} para restaurar sua sequência.',
+      streak_comeback_repair_cta: 'Recuperar Desafio de Ontem',
+      rem_desc_local: 'Escolha quando receber lembrete antes do reinício às {resetTime}',
+      backup_section_title: 'BACKUP E RESTAURAÇÃO',
+      backup_desc:
+        'Salve ou transfira seu histórico e sequências entre dispositivos sem criar conta.',
+      backup_copy_code: 'Copiar Código de Backup',
+      backup_copied: 'Código de backup copiado!',
+      backup_export_json: 'Exportar JSON',
+      backup_exported_json: 'Backup baixado ({filename}).',
+      backup_import_file: 'Importar JSON',
+      backup_import_file_aria: 'Importar arquivo de backup JSON',
+      backup_paste_placeholder: 'Cole o código PM1... ou JSON aqui',
+      backup_mode_merge: 'Mesclar por data',
+      backup_mode_replace: 'Substituir tudo',
+      backup_restore_btn: 'Restaurar Dados',
+      backup_confirm_replace:
+        'Clique em "Restaurar Dados" novamente para confirmar a substituição de todos os dados locais.',
+      backup_success: 'Dados restaurados ({count} registros)!',
+      backup_error_empty: 'Cole um código de backup ou importe um arquivo JSON primeiro.',
+      stats_backup_btn: 'Backup / Restaurar',
+      stats_title: 'Estatísticas',
+      stats_btn_aria: 'Ver estatísticas',
+      stats_close_aria: 'Fechar estatísticas',
+      stats_score_distribution: 'Distribuição de Pontuação',
+      stats_clue_distribution: 'Distribuição de Dicas',
+      stats_empty_state: 'Complete o desafio de hoje para ver sua distribuição de pontuação.',
+      stats_missed: 'Errados',
+      b_t: 'Comunidade Hoje',
+      b_p: '{count} jogadores',
+      b_wr: 'Taxa de Vitória',
+      b_as: 'Média',
+      b_rk: 'Sua Posição',
+      b_ca: 'Média da Comunidade',
+      b_ls: 'Estatísticas da comunidade liberadas após {min} partidas diárias.',
+      settings_title: 'Configurações',
+      settings_subtitle: 'PREFERÊNCIAS DE EXIBIÇÃO',
+      settings_btn_aria: 'Configurações de exibição',
+      settings_close_aria: 'Fechar configurações',
+      settings_dark_theme_label: 'Tema Escuro',
+      settings_dark_theme_desc: 'Usar visual de estádio escuro. Desative para Modo Claro.',
+      settings_high_contrast_label: 'Modo Alto Contraste',
+      settings_high_contrast_desc:
+        'Para melhor percepção de cores. Usa laranja e azul celeste para estados e grades compartilhadas.',
+      settings_dark_theme_on_announce: 'Tema escuro ativado.',
+      settings_dark_theme_off_announce: 'Modo claro ativado.',
+      settings_high_contrast_on_announce: 'Modo alto contraste ativado.',
+      settings_high_contrast_off_announce: 'Modo alto contraste desativado.',
+      sfx_label: 'Efeitos Sonoros',
+      sfx_desc: 'Sons e vibração.',
+      sfx_on: 'Som ativado.',
+      sfx_off: 'Som desativado.',
+      rem_sub: 'LEMBRETES DIÁRIOS',
+      rem_lbl: 'Horário do Lembrete Diário',
+      rem_desc: 'Escolha quando receber lembrete antes do reinício às 00:00 UTC',
+      rem_ics: 'Baixar .ics',
+      rem_cap: 'Funciona no Apple Calendar, Google Agenda e Outlook. Sem conta.',
+      rem_cta: 'Definir Lembrete Diário',
+      feedback: 'Feedback',
+      share: 'Compartilhar',
+      copy_btn: 'COPIAR',
+      img_btn: 'IMAGEM',
+      img_wait: 'CRIANDO...',
+      img_saved: 'SALVO!',
+      img_ok: 'PNG salvo!',
+      img_err: 'Erro ao gerar PNG.',
+      load_err: 'Não foi possível carregar. Verifique sua conexão.',
+      copied_toast: 'Resultado copiado para a área de transferência! 📋',
+      copy_failed_toast: 'Não foi possível copiar automaticamente. Copie abaixo.',
+      manual_copy_prompt: 'Copie seu resultado manualmente:',
+      share_card_permalink: 'SEU CARD · #{num} LINK FIXO',
+      share_card_league_permalink: '{league} · #{num} LINK FIXO',
+      puzzle_pill: 'Desafio #{num}',
+
+      // Game Names
+      game_top_transfers: 'Top Transferências',
+      game_transfer_destination: 'Destino da Transferência',
+      game_top_scorers: 'Artilheiros',
+      game_club_connect: 'Conexão de Clubes',
+      game_player_chain: 'Cadeia de Jogadores',
+      game_played_with: 'Jogou Com',
+      game_passport_fc: 'Passaporte FC',
+      game_this_and_that: 'Isso e Aquilo',
+      game_anyone_but: 'Qualquer Um Menos',
+      game_linem_up: 'Escalação Histórica',
+      game_teammates: 'Companheiros',
+      game_more_or_less: 'Mais ou Menos',
+
+      // More Daily Challenges suggestions
+      more_daily_challenges: 'MAIS DESAFIOS DIÁRIOS',
+      tagline_top_transfers: 'Adivinhe as contratações recordes',
+      tagline_transfer_destination: 'Adivinhe a trajetória de um jogador',
+      tagline_top_scorers: 'Nomeie os maiores artilheiros',
+      tagline_club_connect: '5 jogadores, 1 clube contratou todos',
+      tagline_player_chain: 'Conecte clubes consecutivos via companheiros',
+      tagline_played_with: '5 companheiros revelados por jogos juntos',
+      tagline_passport_fc: 'Colecione carimbos de nacionalidade para um clube',
+      tagline_this_and_that: 'Nomeie jogadores que cumprem AMBAS as regras',
+      tagline_anyone_but: 'Trivia inversa: chute qualquer um menos o craque',
+      tagline_linem_up: 'Adivinhe os titulares ocultos de jogos históricos',
+      tagline_teammates: 'Nomeie 10 companheiros do craque do dia por fotos',
+      tagline_more_or_less: 'Compare estatísticas de carreira em 10 rodadas',
+      badge_new: 'NOVO ✨',
+      badge_solved: 'RESOLVIDO ✅',
+      badge_partial: 'PARCIAL ⚡',
+      badge_failed: 'PERDIDO ❌',
+      badge_in_progress: 'EM ANDAMENTO ⏳',
+      back_to_playmaker: '← Voltar ao Playmaker',
+
+      // Common Gameplay
+      lives: 'Vidas',
+      guessed: 'Acertos',
+      guess: 'CHUTAR',
+      submit: 'ENVIAR',
+      give_up: 'Desistir',
+      give_up_confirm:
+        'Tem certeza de que deseja desistir desta partida? Sua pontuação atual será registrada.',
+      skip: 'Pular',
+      hint: 'Dica',
+      hints: 'Dicas',
+      var_review: 'Revisar VAR',
+      label_guess_player: 'Adivinhar jogador',
+      label_guess_club: 'Adivinhar clube',
+      clear_search_aria: 'Limpar busca',
+      listbox_matching_players: 'Jogadores correspondentes',
+      listbox_matching_clubs: 'Clubes correspondentes',
+      results_available_one: '1 resultado disponível',
+      results_available_many: '{count} resultados disponíveis',
+      no_matches: 'Nenhum jogador encontrado',
+      no_matches_club: 'Nenhum clube encontrado',
+      badge_already_used: 'Já Usado',
+      catalog_error_players: 'Não foi possível carregar os jogadores. Verifique sua conexão.',
+      catalog_error_clubs: 'Não foi possível carregar os clubes. Verifique sua conexão.',
+      catalog_retry: 'Tentar novamente',
+      catalog_partial_offline: 'Offline — mostrando resultados em cache.',
+      catalog_submit_error_players:
+        'Não foi possível verificar o jogador — problema de conexão. Tente novamente.',
+      catalog_submit_error_clubs:
+        'Não foi possível verificar o clube — problema de conexão. Tente novamente.',
+
+      // Toasts & Messages
+      toast_already_guessed: '"{name}" já foi escolhido!',
+      toast_invalid_selection: 'Selecione uma opção da lista suspensa.',
+      toast_life_added: '+1 Vida! ❤️',
+      toast_hint_revealed: 'Dica revelada! 💡',
+
+      // Top-10 Shared Engine & Mode Labels
+      puzzle_badge_current: 'DESAFIO #{num}',
+      puzzle_badge_past: 'DESAFIO #{num} — ANTERIOR',
+      top10_give_up_title: 'DESISTIR?',
+      top10_give_up_msg: 'Tem certeza de que deseja desistir e revelar todas as respostas?',
+      top10_give_up_confirm: 'DESISTIR',
+      top10_give_up_cancel: 'CONTINUAR JOGANDO',
+      top10_reveal_player_title: 'REVELAR JOGADOR?',
+      top10_reveal_player_msg: 'Tem certeza de que deseja revelar este jogador?',
+      top10_reveal_player_confirm: 'REVELAR',
+      top10_reveal_player_cancel: 'CANCELAR',
+      top10_correct_title: 'ACERTOU!',
+      top10_correct_msg: '{name} está na lista!',
+      top10_incorrect_title: 'ERROU!',
+      top10_incorrect_msg: '{name} não está na lista. Perdeu 1 vida.',
+      top10_var_overruled_msg: 'VAR corrigiu: {player} inserido em #{rank}!',
+      top10_var_dropped_suffix: ' ({dropped} saiu do top {max})',
+      top10_completed_title: 'COMPLETOU',
+      top10_solid_effort_title: 'BOM DESEMPENHO!',
+      top10_game_over_title: 'FIM DE JOGO',
+      top10_already_completed_msg: 'Você já completou este desafio.',
+      top10_already_played_msg: 'Você já jogou este desafio. Placar final: {score} / {total}.',
+      top_transfers_club_title: 'Contratações Recordes do Clube',
+      top_transfers_club_label: 'CONTRATAÇÕES RECORDES DE',
+      top_transfers_nat_title: 'Transferências Recordes por Nacionalidade',
+      top_transfers_nat_label: 'TRANSFERÊNCIAS MAIS CARAS DE',
+      top_transfers_th_transfer: 'Transferência',
+
+      // Modal & Outcomes
+      outcome_win_title: 'COMPLETOU!',
+      outcome_perfect_title: 'CRAQUE!',
+      outcome_partial_title: 'NA RAÇA!',
+      outcome_loss_title: 'FIM DE JOGO',
+      outcome_lineups_completed: 'ESCALAÇÕES COMPLETAS!',
+      outcome_match_completed: 'PARTIDA ENCERRADA',
+      outcome_solid_effort: 'BOM DESEMPENHO!',
+      outcome_partial_default_msg:
+        'Você chegou ao apito final! Placar: {score}/{maxScore}. Excelente persistência.',
+      outcome_loss_default_msg: 'Sem vidas! Mais sorte amanhã.',
+      outcome_solved: 'Acertos',
+      outcome_missed: 'Erros',
+      outcome_revealed: 'Revelados',
+      next_puzzle_in: 'Próximo desafio em',
+      score: 'Placar',
+      post_game_completed: 'Jogo Concluído',
+      view_results_share: 'Ver Resultado e Compartilhar',
+      daily_progress_played: '{completed} / {total} JOGADOS HOJE',
+      daily_progress_completed: '{completed} / {total} CONCLUÍDOS',
+      daily_reset_in: 'PRÓXIMO REINÍCIO EM',
+      play_next_game: 'PRÓXIMO: {game}',
+      resume_next_game: 'CONTINUAR: {game}',
+      daily_left_count: 'FALTAM {count}',
+      daily_left_one: 'FALTA 1',
+      daily_all_done_cta: 'TUDO PRONTO — VOLTAR AO HUB',
+      modal_share_daily_scorecard_btn: 'COMPARTILHAR PLACAR DIÁRIO',
+      modal_back_to_hub_cta: 'VOLTAR AO HUB',
+      league_pack_progress_played: '{league} · {completed} / {total} JOGADOS',
+      league_pack_progress_label: 'PROGRESSO DO PACOTE',
+      league_pack_complete: '{league} · PACOTE COMPLETO',
+      league_play_next: 'PRÓXIMO: {league} #{num}',
+      league_back_to_hub: 'VOLTAR AO HUB {league}',
+      league_play_daily_puzzle: 'JOGAR DESAFIO DIÁRIO',
+      daily_streak_pill: 'SEQUÊNCIA DE {count} DIAS',
+      daily_streak_pill_one: 'SEQUÊNCIA DE 1 DIA',
+      daily_share_scorecard_btn: 'COMPARTILHAR PLACAR',
+      daily_scorecard_title: 'Placar Diário Playmaker',
+      daily_scorecard_completed: '{completed}/{total} Concluídos',
+      daily_scorecard_streak: 'Sequência de {count} dias no Arcade',
+      daily_scorecard_streak_one: 'Sequência de 1 dia no Arcade',
+      daily_scorecard_copied: 'Placar diário copiado! 📋',
+
+      // Lobby Filters & Format Cues
+      lobby_filter_categories_aria: 'Categorias de desafios',
+      lobby_cat_all: 'Todos',
+      lobby_cat_transfers: 'Transferências',
+      lobby_cat_connections: 'Conexões',
+      lobby_cat_records: 'Stats e Escalações',
+      lobby_cat_logic: 'Critérios e Lógica',
+      lobby_cat_two_player: '2 Jogadores',
+      lobby_cat_open_challenge: 'Desafio Aberto',
+      lobby_unplayed_only: 'Só não jogados',
+      lobby_showing_count: 'Mostrando {shown} de {total}',
+      lobby_empty_title: 'Nenhum desafio corresponde a estes filtros.',
+      lobby_empty_subtitle: 'Você completou todos os desafios desta seleção.',
+      lobby_reset_filters: 'Limpar filtros',
+      lobby_lives_many: '{count} vidas',
+      lobby_lives_one: '1 vida',
+
+      // Share Card Titles & Descriptions
+      share_challenge: 'Consegue bater minha pontuação?',
+      challenge_banner_aria: 'Desafio de amigo',
+      challenge_dismiss_aria: 'Dispensar desafio',
+      challenge_banner_named: '{name} desafiou você · {stats}',
+      challenge_banner_anon: 'Desafio de Amigo · {stats}',
+      ch_beat: 'Supere {stats}',
+      ch_miss_cta: 'Errou — acerte para vencer',
+      ch_clues: '{score}/{maxScore} dicas',
+      ch_inv_aria: 'Link de desafio inválido',
+      ch_inv_msg: 'Este link de desafio é inválido ou expirou — jogue o desafio de hoje solo!',
+      challenge_h2h_win: 'VOCÊ VENCEU O DESAFIO!',
+      challenge_h2h_win_named: 'VOCÊ VENCEU {name}!',
+      challenge_h2h_tie: 'EMPATE!',
+      challenge_h2h_loss: 'O DESAFIANTE VENCEU!',
+      challenge_h2h_loss_named: '{name} VENCEU!',
+      challenge_you: 'Você',
+      challenge_friend: 'Amigo',
+      challenge_back_btn: 'Desafiar de Volta',
+      challenge_h2h_image_btn: 'Compartilhar Imagem',
+      oc_share_image: 'Compartilhar Imagem',
+      challenge_name_label: 'Seu nome',
+      challenge_name_placeholder: 'Opcional (máx. 16)',
+
+      // Teammates Game
+      teammates_title: 'COMPANHEIROS',
+      teammates_subtitle: 'Nomeie 10 Companheiros do Craque do Dia',
+      teammates_who_is: 'Quem é este companheiro?',
+      teammates_round_of: 'Rodada {round}/10',
+      teammates_peak_value: 'Pico: €{val}M',
+      teammates_hint_btn: 'Dica: Clubes em Comum',
+      teammates_hint_nat_btn: 'Dica: Nacionalidade',
+      teammates_nat_hint_toast: 'Nacionalidade: {nat} 💡',
+      teammates_shared_clubs: 'Clube(s) em Comum',
+      teammates_matches_together: '{count} jogos juntos',
+      teammates_name_btn: 'ENVIAR',
+      teammates_skip_btn: 'PULAR',
+      teammates_guessed_badge: 'Acertou',
+      teammates_skipped_badge: 'Pulou',
+      teammates_breakdown_title: 'RESUMO DAS RODADAS',
+      teammates_wrong_guess: 'Não é {name} — tente novamente ou use uma dica!',
+      teammates_skipped_toast: 'Pulou — era {name}',
+      teammates_correct_toast: 'Acertou! É {name} ⚽',
+      teammates_player_portrait_alt: 'Foto do jogador',
+      teammates_teammate_num_alt: 'Companheiro #{num}',
+      teammates_round_title: 'Rodada {round}',
+
+      // More or Less Game
+      mol_title: 'MAIS OU MENOS',
+      mol_subtitle: 'Compare Estatísticas Verificadas em 10 Rodadas',
+      mol_anchor_badge: 'REFERÊNCIA',
+      mol_challenger_badge: 'DESAFIANTE',
+      mol_more_btn: 'MAIS',
+      mol_less_btn: 'MENOS',
+      mol_round_of: 'Rodada {round}/{total}',
+      mol_score_of: 'Placar: {score}/{total}',
+      mol_prompt:
+        '{challenger} tem MAIS ou MENOS {challengerStat} do que {anchor} tem de {anchorStat} ({anchorVal})?',
+      mol_kbd_hint: 'Teclado: ↑ / M para Mais · ↓ / L para Menos',
+      mol_correct_toast: 'Acertou! {name} tem {val} {stat} ✅',
+      mol_wrong_toast: 'Errou! {name} tem {val} {stat} — perdeu 1 vida',
+      mol_win_msg: 'Você venceu a sequência de {total} rodadas com {lives} vidas restantes!',
+      mol_partial_msg: 'Você completou as {total} rodadas com {score}/{total} acertos!',
+      mol_loss_msg: 'Sem vidas na Rodada {round}! Placar final: {score}/{total}.',
+      mol_surrender_title: 'DESISTIU',
+      mol_surrender_msg: 'Você encerrou antes do fim. Placar final: {score}/{total}.',
+      mol_surrender_zero_msg: 'Você desistiu antes de chutar. Placar final: 0/{total}.',
+      mol_breakdown_title: 'RESUMO DAS RODADAS',
+      mol_stat_club_goals: 'Gols por Clubes',
+      mol_stat_club_appearances: 'Jogos por Clubes',
+      mol_stat_club_assists: 'Assistências por Clubes',
+      mol_stat_international_caps: 'Jogos pela Seleção',
+      mol_stat_international_goals: 'Gols pela Seleção',
+      mol_stat_overall_total_appearances: 'Jogos na Carreira',
+      mol_stat_overall_total_goals: 'Gols na Carreira',
+
+      // Passport FC Summary Breakdown & Difficulty Tiers
+      passport_eligible_players: '{count} Jogadores Válidos',
+      passport_solved_player: 'Acertou: {player}',
+      passport_skipped: 'Pulado',
+      passport_unfinished: 'Incompleto',
+      passport_view_all_qualifying: 'Ver todos os {count} jogadores válidos',
+      passport_difficulty_easy: 'Fácil',
+      passport_difficulty_medium: 'Médio',
+      passport_difficulty_hard: 'Difícil',
+      passport_difficulty_unicorn: 'O Unicórnio',
+      passport_modal_win_title: 'PASSAPORTE COMPLETO!',
+      passport_modal_partial_title: 'PASSAPORTE SUPERADO!',
+      passport_modal_loss_title: 'SEM VIDAS!',
+      passport_modal_surrender_title: 'DESISTIU',
+      passport_modal_win_msg: 'Espetacular! Você dominou a escada de nacionalidades de {club}.',
+      passport_modal_partial_msg:
+        'Passaporte superado! Você completou {score} de {total} carimbos de {club}.',
+      passport_modal_loss_msg: 'Quase! Você completou {score} de {total} etapas de {club}.',
+      passport_modal_surrender_msg: 'Você encerrou cedo com {score} de {total} etapas de {club}.',
+
+      // Cookie Consent & Privacy
+      cookie_consent_title: 'PREFERÊNCIAS DE COOKIES',
+      cookie_consent_msg: 'Usamos cookies para estatísticas de jogo.',
+      cookie_consent_accept: 'ACEITAR TODOS',
+      cookie_consent_decline: 'RECUSAR',
+      cookie_privacy_link: 'Política de Privacidade',
+      cookie_terms_link: 'Termos',
+      toast_consent_saved: 'Preferências de cookies salvas! 🍪',
+
+      // Accessible Attributes & Tooltips
+      feedback_email_placeholder: 'seu@email.com',
+      feedback_modal_title_puzzle: 'REPORTAR PROBLEMA DO DESAFIO',
+      feedback_modal_title_general: 'ENVIAR FEEDBACK',
+      feedback_modal_subtitle: 'Encontrou um erro ou tem uma sugestão? Conte para nós!',
+      feedback_category_label: 'Categoria',
+      feedback_cat_wrong_answer: 'Resposta Errada / Faltando',
+      feedback_cat_data_error: 'Erro de Dados de Jogador / Transferência',
+      feedback_cat_bug_report: 'Relatar Bug',
+      feedback_cat_suggestion: 'Sugestão',
+      feedback_cat_general_contact: 'Contato Geral',
+      feedback_message_label: 'Sua Mensagem',
+      feedback_message_placeholder: 'Descreva o jogador faltando, clube incorreto ou bug...',
+      feedback_email_label: 'E-mail (Opcional)',
+      feedback_submit_btn: 'ENVIAR RELATO',
+      feedback_submitting_btn: 'ENVIANDO...',
+      feedback_report_issue_link: 'Reportar Problema',
+      feedback_report_bug_link: 'Relatar um Bug',
+      feedback_contact_link: 'Fale Conosco',
+      feedback_preview_notice:
+        'Modo prévia: os relatos só são enviados à planilha oficial em playmaker.best.',
+      feedback_archive_badge: 'Arquivo',
+      feedback_guess_label: 'Palpite',
+      var_replay_alt: 'Replay do VAR',
+      pwa_close_label: 'Fechar',
+      pwa_icon_alt: 'Ícone do Playmaker',
+      pwa_install_label: 'Instalar App',
+      pwa_dismiss_label: 'Dispensar aviso',
+      switch_to_en_title: 'Mudar para Inglês',
+      switch_to_es_title: 'Mudar para Espanhol',
+      switch_to_pt_title: 'Mudar para Português',
+      card_hint_title: 'Revelar dica de nacionalidade e posição',
+      card_hint_aria: 'Revelar dica do card #{num}',
+      card_reveal_title: 'Revelar este jogador',
+      card_reveal_aria: 'Revelar jogador #{num}',
+      slot_hint_title: 'Revelar dica para esta vaga',
+      slot_hint_aria: 'Revelar dica para {label} vaga #{num}',
+      feedback_close_aria: 'Fechar feedback',
+      modal_close_aria: 'Fechar janela de resultado',
+      row_hint_aria: 'Revelar todas as dicas da linha #{num}',
+      row_reveal_aria: 'Revelar jogador da linha #{num}',
+      step_reveal_aria: 'Revelar esta etapa (custa 1 vida)',
+      starter_hint_aria: 'Dica para {team} {zone} #{num}',
+      starter_hint_aria_no_num: 'Dica para {team} {zone} titular {index}',
+      club_connect_hint_aria: 'Dica para {name} (Jogador #{num})',
+      club_connect_hint_aria_locked: 'Dica para Jogador #{num}',
+      reveal_matches_btn: 'Revelar Jogos',
+      reveal_matches_aria: 'Revelar jogos de {name} (Dica #{num})',
+
+      // Screen-Reader Live-Region Announcements (WCAG 2.2 4.1.3)
+      a11y_lives_remaining_one: '1 vida restante',
+      a11y_lives_remaining_many: '{count} vidas restantes',
+      a11y_lives_none: 'Nenhuma vida restante',
+      a11y_var_available: 'Botão de apelação ao VAR disponível.',
+      a11y_var_final: 'Última vida. Revisar VAR ou Encerrar partida.',
+      a11y_var_started: 'Revisão do VAR iniciada para {guess}.',
+      a11y_var_accepted: 'VAR corrigiu: apelação aceita. {reason}',
+      a11y_var_rejected: 'VAR confirmou: decisão mantida. {reason}',
+      a11y_var_error: 'VAR indisponível. {reason}',
+      a11y_modal_score: 'Placar final {score} de {maxScore}.',
+      a11y_hint_revealed: 'Dica revelada: {details}',
+      a11y_player_revealed: 'Jogador revelado: {name}',
+      a11y_step_revealed: 'Etapa revelada: {name}',
+
+      // VAR Review Modal & Feedback
+      var_check_btn: 'Revisar VAR',
+      var_end_btn: 'Encerrar Partida',
+      var_check_for_aria: 'Revisar VAR para {guess}',
+      var_left_badge: '{count} restantes',
+      var_in_review_badge: '1 em revisão',
+      var_already_reviewed: '"{guess}" já foi revisado pelo VAR!',
+      var_no_checks_left: 'Sem revisões do VAR restantes nesta partida!',
+      var_official_review: 'REVISÃO OFICIAL DO VAR',
+      var_check_in_progress: 'REVISÃO DO VAR EM ANDAMENTO',
+      var_appealing: 'Apelando:',
+      var_room_live: 'CABINE DO VAR / AO VIVO',
+      var_loading_replay: 'CARREGANDO REPLAY...',
+      var_status_connecting: 'CONECTANDO COM A ARBITRAGEM...',
+      var_status_analyzing: 'ANALISANDO REPLAY MULTIÂNGULO...',
+      var_status_archive: 'CONSULTANDO ARQUIVO OFICIAL...',
+      var_status_pending: 'DECISÃO PENDENTE...',
+      var_continue_match: 'CONTINUAR PARTIDA',
+      var_close_btn: 'FECHAR',
+      var_retry_btn: 'TENTAR VAR NOVAMENTE',
+      var_overruled_title: 'DECISÃO REVERTIDA! ⚽',
+      var_appeal_upheld: 'APELAÇÃO ACEITA — DECISÃO REVERTIDA',
+      var_criteria_met: 'Critérios confirmados nos registros oficiais.',
+      var_token_refunded: '✓ FICHA DEVOLVIDA (1 VAR DISPONÍVEL • {used}/{max} USADOS)',
+      var_max_reviews_reached: '✓ LIMITE DE 3 REVISÕES VAR ATINGIDO (0 RESTANTES)',
+      var_unavailable_title: 'VAR INDISPONÍVEL',
+      var_paused_replay: 'PAUSADO • REPLAY',
+      var_signal_interrupted: 'SINAL INTERROMPIDO',
+      var_technical_error: 'ERRO TÉCNICO — FICHA RESTAURADA',
+      var_rate_limit_title: 'CABINE DO VAR OCUPADA',
+      var_rate_limit_heading: 'LIMITE ATINGIDO — FICHA RESTAURADA',
+      var_daily_limit_heading: 'LIMITE DIÁRIO ATINGIDO',
+      var_rate_limit_window_reason:
+        'Muitas apelações ao VAR no momento. Aguarde um instante e tente novamente.',
+      var_rate_limit_daily_reason: 'Limite diário do VAR atingido. Tente novamente amanhã.',
+      var_retry_countdown_btn: 'TENTAR EM {sec}s',
+      var_token_preserved: '1 FICHA DE VAR PRESERVADA PARA NOVA TENTATIVA',
+      var_invalid_response: 'O serviço do VAR retornou resposta inválida. Ficha restaurada.',
+      var_timeout_error: 'Tempo esgotado no servidor do VAR. Ficha restaurada.',
+      var_timeout_default: 'Tempo esgotado no servidor do VAR. Sua ficha foi restaurada.',
+      var_connection_error: 'Sem conexão com o servidor do VAR. Ficha restaurada.',
+      var_decision_stands_title: 'DECISÃO MANTIDA ❌',
+      var_challenge_failed: 'APELAÇÃO AO VAR REJEITADA',
+      var_challenge_failed_default: 'A apelação ao VAR falhou e a decisão foi mantida.',
+
+      // PWA Install Banner & iOS Sheet
+      pwa_ios_title: 'Instalar Playmaker',
+      pwa_ios_desc: 'Instale este app no seu iPhone ou iPad para jogar em tela cheia:',
+      pwa_ios_step1_pre: 'Toque no botão',
+      pwa_ios_step1_share: 'Compartilhar',
+      pwa_ios_step1_post: '{icon} na barra do Safari',
+      pwa_ios_step2_pre: 'Role para baixo e toque em',
+      pwa_ios_step2_add: 'Adicionar à Tela de Início',
+      pwa_ios_done: 'Entendi!',
+      pwa_badge_app: 'App',
+      pwa_banner_desc: 'Instale para quizzes diários instantâneos e sequências!',
+      pwa_install_btn: 'Instalar',
+      pwa_fallback_guidance:
+        'Toque no menu do navegador (⋮) e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".',
+
+      // Extracted Game Engine Dynamic Copy
+      top_transfers_win_title: 'CRAQUE DAS TRANSFERÊNCIAS',
+      top_transfers_win_msg: 'Incrível! Você completou o ranking de transferências sem erro.',
+      top_transfers_partial_msg:
+        'Belo esforço! Você completou o quadro e acertou {score} de {total} transferências recordes.',
+      top_transfers_loss_msg: 'Você acertou {score} de {total} transferências recordes.',
+      top_scorers_win_title: 'CHUTEIRA DE OURO',
+      top_scorers_win_msg: 'Incrível! Você completou a tabela de artilheiros perfeitamente.',
+      top_scorers_partial_msg:
+        'Fim de jogo! Você completou o quadro e acertou {score} de {total} artilheiros.',
+      top_scorers_loss_msg: 'Você acertou {score} de {total} artilheiros.',
+      top_scorers_mob_goals: '({goals} gols)',
+      this_and_that_locked_player: 'Jogador Bloqueado',
+
+      td_give_up_msg: 'Tem certeza de que deseja desistir e revelar toda a trajetória?',
+      td_reveal_step_title: 'REVELAR ETAPA?',
+      td_reveal_step_msg:
+        'Tem certeza de que deseja revelar o clube anterior desta etapa? Contará como erro.',
+      td_career_solved_title: 'TRAJETÓRIA COMPLETA!',
+      td_career_survived_title: 'TRAJETÓRIA SUPERADA!',
+      td_season_label: 'Temporada: {year}',
+      td_from_label: 'DE',
+      td_to_label: 'PARA',
+      td_initial_step_label: 'ADIVINHE O DESTINO DA ETAPA 1',
+      td_guess_club_before: 'ADIVINHE O CLUBE ANTES DE {club}',
+      td_correct_club_msg: '{club} está correto!',
+      td_incorrect_club_msg: '{club} não é o clube anterior. Perdeu 1 vida.',
+      td_win_msg: 'Brilhante! Você acertou toda a trajetória de transferências.',
+      td_partial_msg:
+        'Bom desempenho! Você percorreu toda a carreira com {score} de {total} clubes.',
+      td_loss_msg: 'Você não conseguiu acertar toda a trajetória.',
+
+      cc_give_up_msg: 'Tem certeza de que deseja desistir e revelar a resposta?',
+      cc_wrong_club_title: 'CLUBE ERRADO!',
+      cc_wrong_club_msg: 'Não é {club}. Aqui está mais um jogador de dica.',
+      cc_mystery_club_label: 'O CLUBE MISTERIOSO',
+      cc_mystery_club_was_label: 'O CLUBE MISTERIOSO ERA',
+      cc_one_card: '1 carta',
+      cc_many_cards: '{count} cartas',
+      cc_connected_title: 'CONECTADO!',
+      cc_win_first_msg: 'Inacreditável! Você descobriu {club} com apenas um jogador!',
+      cc_win_final_msg: 'No último lance! Você conectou todos os jogadores ao {club}!',
+      cc_win_reveals_msg: 'Brilhante! Você conectou todos ao {club} após {score} revelações!',
+      cc_loss_msg: 'O clube misterioso de hoje era {club}. Mais sorte amanhã!',
+      cc_loss_msg_league: 'O clube misterioso era {club}. Pronto para o próximo desafio!',
+
+      pc_give_up_msg:
+        'Tem certeza de que deseja desistir? O jogador misterioso e a cadeia completa serão revelados.',
+      pc_instant_win_title: 'VITÓRIA INSTANTÂNEA!',
+      pc_instant_win_toast_title: '⭐️ VITÓRIA INSTANTÂNEA! ⭐️',
+      pc_instant_win_toast_msg: 'Você acertou o Jogador do Dia ({player}) de primeira!',
+      pc_step_solved_title: 'ETAPA RESOLVIDA!',
+      pc_step_solved_msg: '{player} cumpre todos os critérios ativos!',
+      pc_wrong_guess_title: 'PALPITE ERRADO',
+      pc_wrong_guess_msg: '{player} não jogou por {clubs}. Perdeu 1 vida.',
+      pc_var_overruled_msg: 'VAR corrigiu: Etapa {step} resolvida com "{player}"!',
+      pc_skipped_step_toast: 'Etapa {step} pulada. Próximo critério desbloqueado!',
+      pc_current_step: 'ETAPA ATUAL {step}',
+      pc_active_badge: 'ATIVA',
+      pc_must_have_played: 'Deve ter jogado por todos os {count} clubes / seleções:',
+      pc_badge_solved: 'RESOLVIDA',
+      pc_badge_instant_win: 'VITÓRIA INSTANTÂNEA ⭐️',
+      pc_badge_skipped: 'PULADA',
+      pc_step_club: 'Etapa {step}: + {club}',
+      pc_clubs_label: 'Clubes:',
+      pc_step_locked: 'Etapa {step} — Bloqueada',
+      pc_complete_prev_step: 'Complete a Etapa {step} para revelar o próximo critério',
+      pc_step_criteria_label: 'CRITÉRIO DA ETAPA {step} — NOMEIE QUEM JOGOU POR:',
+      pc_chain_completed_title: 'CADEIA COMPLETA!',
+      pc_chain_survived_title: 'CADEIA SUPERADA!',
+      pc_instant_win_modal_msg:
+        'Conhecimento absurdo! Você identificou {player} diretamente e quebrou a cadeia.',
+      pc_win_modal_msg: 'Aula! Você conectou cada clube da cadeia para revelar {player}.',
+      pc_partial_modal_msg: 'Você chegou até {player}! Resolveu {score} de {total} elos da cadeia.',
+      pc_loss_modal_msg:
+        'Que pena! O jogador misterioso de hoje era {player}. Confira a cadeia completa abaixo!',
+      pc_loss_modal_msg_league:
+        'Que pena! O jogador misterioso era {player}. Confira a cadeia completa abaixo!',
+
+      pf_give_up_msg: 'Tem certeza de que deseja desistir? Todas as respostas serão reveladas.',
+      pf_stamp_upper: 'CARIMBO #{num}',
+      pf_stamp_title: 'Carimbo #{num}',
+      pf_unicorn_stamp: 'O Carimbo Unicórnio',
+      pf_locked_upper: 'BLOQUEADO',
+      pf_locked_label: 'Bloqueado',
+      pf_complete_prev_stamp: 'Complete o Carimbo #{num} para revelar o destino',
+      pf_only_one_unicorn: 'Apenas 1 Unicórnio Válido!',
+      pf_qualifying_players: '{count} Jogadores Válidos',
+      pf_in_progress: 'Em Andamento',
+      pf_total_qualifying: '{count} válidos no total',
+      pf_your_answer: 'Sua resposta:',
+      pf_valid_label: 'Válido:',
+      pf_player_not_recognized: 'Jogador não reconhecido. Selecione na lista.',
+      pf_already_guessed_player: 'Você já escolheu {player}!',
+      pf_incorrect_guess_title: 'PALPITE ERRADO',
+      pf_stamp_collected_title: 'CARIMBO COLETADO!',
+      pf_stamp_collected_msg: '{player} jogou por {club} e {nat}!',
+      pf_incorrect_guess_msg: '{player} não representou {club} com {nat}. Perdeu 1 vida.',
+      pf_var_overruled_msg: 'VAR corrigiu: carimbo de {nat} desbloqueado com "{player}"!',
+      pf_skip_stamp_title: 'PULAR ESTE CARIMBO?',
+      pf_skip_stamp_msg: 'Pular este carimbo de nacionalidade e avançar ao próximo país?',
+      pf_skip_stamp_confirm: 'PULAR CARIMBO',
+      pf_keep_trying: 'CONTINUAR TENTANDO',
+      pf_stamp_skipped: 'Carimbo pulado.',
+      pf_share_step: 'Etapa {num}',
+
+      pw_give_up_msg: 'Tem certeza de que deseja desistir? O jogador misterioso será revelado.',
+      pw_matches_together_toast: '💡 {name} jogou {count} partidas junto!',
+      pw_clue_1: 'DICA 1 · 20º MAIS FREQUENTE 🔥',
+      pw_clue_2: 'DICA 2 · 10º MAIS FREQUENTE 🧠',
+      pw_clue_3: 'DICA 3 · 5º MAIS FREQUENTE ⚡',
+      pw_clue_4: 'DICA 4 · 2º MAIS FREQUENTE 🎯',
+      pw_clue_5: 'DICA 5 · #1 MAIS FREQUENTE 🎁',
+      pw_clue_fallback: 'DICA {num}',
+      pw_matches_label: 'Jogos',
+      pw_reveal_matches_title: 'Revelar jogos juntos',
+      pw_reveals_after: 'Revela após erro ou pulo',
+      pw_already_guessed_err: 'Você já chutou este jogador!',
+      pw_brilliant_title: 'BRILHANTE!',
+      pw_mystery_player_match: '{player} é o jogador misterioso de hoje!',
+      pw_not_mystery_player: '{player} não é o jogador misterioso do dia!',
+      pw_all_clues_revealed: 'Todas as 5 dicas de companheiros já foram reveladas!',
+      pw_skip_clue_title: 'PULAR DICA?',
+      pw_skip_clue_msg: 'Deseja revelar a Dica {num} sem enviar um palpite?',
+      pw_skip_clue_confirm: 'PULAR DICA',
+      pw_keep_guessing: 'CONTINUAR CHUTANDO',
+      pw_clue_revealed_toast: 'Dica {num} revelada!',
+      pw_magnificent_title: 'MAGNÍFICO!',
+      pw_deduced_in_clues: 'Você descobriu {player} em {count} dica(s)!',
+      pw_loss_tomorrow: 'O jogador misterioso era {player}. Mais sorte amanhã!',
+      pw_loss_league: 'O jogador misterioso era {player}. Pronto para o próximo desafio!',
+      pw_deduced_restore: 'Você descobriu {player}!',
+      pw_loss_restore: 'O jogador misterioso era {player}.',
+
+      // Rarity Scoring
+      rarity_score: 'Raridade',
+      rarity_rarest_pick: 'Escolha Mais Rara',
+      rarity_tooltip: 'Menor é mais raro (1–99 por acerto, +100 por vaga perdida)',
+      rarity_tooltip_live:
+        'Menor é mais raro (1%–99% dos jogadores de hoje por acerto, +100 por vaga perdida)',
+      rarity_status_live: 'Escolhas ao vivo · {count} jogadores',
+      rarity_status_live_generic: 'Escolhas ao vivo',
+      rarity_status_estimated: 'Estimado · Dados ao vivo após 20 partidas',
+      rarity_est: 'Raridade estimada',
+      rarity_share_line: '💎 Raridade: {score} ({tier})',
+      rarity_tier_unicorn: 'Unicórnio',
+      rarity_tier_deep_cut: 'Joia Oculta',
+      rarity_tier_cult_hero: 'Ídolo Cult',
+      rarity_tier_crowd_fav: 'Favorito',
+      rarity_tier_household: 'Clássico',
+      rarity_badge_pick_sr: 'Pontuação de raridade {weight}, menor é mais raro',
+      rarity_badge_popular_sr: 'Pontuação de raridade mais popular {weight}',
+      rarity_badge_rarest_sr: 'Pontuação de raridade mais rara possível {weight}',
+      rarity_badge_pick_live_sr: 'Escolhido por {weight}% dos jogadores hoje, menor é mais raro',
+      rarity_badge_popular_live_sr: 'Escolha mais popular hoje, {weight}% dos jogadores',
+      rarity_badge_rarest_live_sr: 'Escolha mais rara, {weight}% dos jogadores',
+      rarity_badge_missed_sr: 'Penalidade por vaga perdida {weight}',
+      rarity_breakdown_region: 'Detalhes de raridade por escolha',
+      rarity_breakdown_toggle: 'Ver detalhes das escolhas',
+      rarity_breakdown_caption:
+        'Comparação de raridade por escolha frente às respostas mais populares e mais raras possíveis',
+      rarity_col_pick: 'Sua Escolha',
+      rarity_col_popular: 'Mais Pop.',
+      rarity_col_rarest: 'Mais Raro',
+      rarity_missed_label: 'Perdido',
+    },
   };
 
   const _win = typeof window !== 'undefined' ? window : null;
   const _doc = typeof document !== 'undefined' ? document : null;
   const _path = () => _win?.location?.pathname || '';
   const _isEs = (p) => p === '/es' || p.startsWith('/es/');
+  const _isPt = (p) => p === '/pt' || p.startsWith('/pt/');
 
-  let currentLang = _isEs(_path()) ? 'es' : 'en';
+  let currentLang = _isPt(_path()) ? 'pt' : _isEs(_path()) ? 'es' : 'en';
   const getLang = () => currentLang;
 
   function isSpanish() {
@@ -1392,8 +2071,18 @@
     );
   }
 
+  function isPortuguese() {
+    const p = _path();
+    return (
+      getLang() === 'pt' ||
+      (_doc?.documentElement?.lang || '').slice(0, 2).toLowerCase() === 'pt' ||
+      p === '/pt' ||
+      p.includes('/pt/')
+    );
+  }
+
   function setLang(lang) {
-    currentLang = lang === 'es' ? 'es' : 'en';
+    currentLang = lang === 'pt' || lang === 'pt-BR' ? 'pt' : lang === 'es' ? 'es' : 'en';
     try {
       localStorage.setItem('playmaker_lang', currentLang);
     } catch {}
@@ -1417,13 +2106,20 @@
 
   const R_EN = {};
   const R_ES = {};
-  const addRoute = (e, s) => {
+  const R_PT = {};
+  const addRoute = (e, s, p) => {
     R_EN[e] = s;
     R_ES[s] = e;
+    if (p) {
+      R_PT[e] = R_PT[s] = p;
+      R_EN[p] = s;
+      R_ES[p] = e;
+    }
   };
   const _each = (s, fn) => s.split('\n').forEach((r, i) => fn(...r.split(';'), i));
   _each(
-    '/leagues/world-cup/;/es/ligas/mundial/\n' +
+    '/;/es/;/pt/\n' +
+      '/leagues/world-cup/;/es/ligas/mundial/\n' +
       '/guides/;/es/guias/\n' +
       '/clubs/;/es/clubes/\n' +
       '/nations/;/es/selecciones/\n' +
@@ -1431,6 +2127,12 @@
       '/answers/;/es/respuestas/',
     addRoute
   );
+  'brasileirao,copa-libertadores'
+    .split(',')
+    .forEach((s) => addRoute(`/leagues/${s}/`, `/es/ligas/${s}/`, `/pt/ligas/${s}/`));
+  'flamengo,palmeiras,benfica,porto,sporting-cp'
+    .split(',')
+    .forEach((s) => addRoute(`/clubs/${s}/`, `/es/clubes/${s}/`, `/pt/clubes/${s}/`));
   _each(
     'football-wordle-games;juegos-wordle-futbol\n' +
       'how-to-play;como-jugar\n' +
@@ -1440,34 +2142,41 @@
       'football-trivia-mistakes;errores-trivia-futbol',
     (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
   );
-  'ac-milan,arsenal,barcelona,bayern-munich,juventus,liverpool,manchester-united,real-madrid'
-    .split(',')
-    .forEach((slug) => addRoute(`/clubs/${slug}/`, `/es/clubes/${slug}/`));
   _each(
     'argentina;\n' +
-      'brazil;brasil\n' +
+      'brazil;brasil;brasil\n' +
       'england;inglaterra\n' +
       'france;francia\n' +
       'germany;alemania\n' +
       'italy;italia\n' +
+      'portugal;;portugal\n' +
       'spain;espana\n' +
       'uruguay;',
-    (e, s) => addRoute(`/nations/${e}/`, `/es/selecciones/${s || e}/`)
+    (e, s, p) =>
+      addRoute(
+        `/nations/${e}/`,
+        `/es/selecciones/${s || e}/`,
+        typeof p === 'string' && p ? `/pt/selecoes/${p}/` : 0
+      )
   );
   _each(
-    'linem-up;once-inicial\n' +
-      'top-transfers;top-fichajes\n' +
+    'linem-up;once-inicial;1\n' +
+      'top-transfers;top-fichajes;1\n' +
       'club-connect;conexion-de-clubes\n' +
-      'top-scorers;maximos-goleadores\n' +
+      'top-scorers;maximos-goleadores;1\n' +
       'player-chain;cadena-de-jugadores\n' +
       'this-and-that;esto-y-aquello\n' +
-      'more-or-less;mas-o-menos\n' +
-      'transfer-destination;destino-de-fichaje\n' +
+      'more-or-less;mas-o-menos;1\n' +
+      'transfer-destination;destino-de-fichaje;1\n' +
       'teammates;companeros\n' +
       'played-with;jugo-con\n' +
-      'passport-fc;pasaporte-fc\n' +
+      'passport-fc;pasaporte-fc;1\n' +
       'anyone-but;cualquiera-menos',
-    (e, s) => {
+    (e, s, pt) => {
+      if (pt === '1') {
+        const g = e.replaceAll('-', '_') + '.html';
+        addRoute(`/games/${g}`, `/es/games/${g}`, `/pt/games/${g}`);
+      }
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
       'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
         .split(',')
@@ -1497,36 +2206,61 @@
     }
   }
 
+  const _norm = (p) => {
+    let n = (p || '/').replace(/\/index\.html$/i, '/');
+    if (n[0] !== '/') n = '/' + n;
+    return !n.endsWith('/') && !/\.[a-z0-9]+$/i.test(n) ? n + '/' : n;
+  };
+  const _ptOf = (p, n) =>
+    _isPt(p)
+      ? p
+      : R_PT[n] ||
+        (R_PT[p.replace(/^\/es\//, '/').replace(/_d[1-7](?=\.html$)/, '')]
+          ? '/pt' + p.replace(/^\/es/, '')
+          : getHreflangCounterpart('pt-BR'));
+
+  function hasPortugueseCounterpart() {
+    const p = _path() || '/';
+    return Boolean(_ptOf(p, _norm(p)));
+  }
+
   function getCounterpartUrl(targetLang) {
     const loc = _win?.location;
     if (!loc) return '/';
-    const path = loc.pathname || '/';
-    const suffix = (loc.search || '') + (loc.hash || '');
-    let norm = path.replace(/\/index\.html$/i, '/');
-    if (norm[0] !== '/') norm = '/' + norm;
-    if (!norm.endsWith('/') && !/\.[a-z0-9]+$/i.test(norm)) norm += '/';
-    const isEsPath = _isEs(path);
+    const p = loc.pathname || '/';
+    const suf = (loc.search || '') + (loc.hash || '');
+    const n = _norm(p);
+    const isEs = _isEs(p);
+    const isPt = _isPt(p);
     const dest =
-      targetLang === 'es'
-        ? R_EN[norm] ||
-          (isEsPath
-            ? path
-            : norm === '/'
-              ? '/es/'
-              : /^\/(?:games\/|(?:about|contact|privacy|terms)\.html$)/.test(path)
-                ? '/es' + path
+      targetLang === 'pt' || targetLang === 'pt-BR'
+        ? _ptOf(p, n) || '/pt/'
+        : targetLang === 'es'
+          ? R_EN[n] ||
+            (isEs
+              ? p
+              : /^\/(?:(?:pt\/)?games\/|(?:about|contact|privacy|terms)\.html$)/.test(p)
+                ? '/es/' + p.replace(/^\/(?:pt\/)?/, '')
                 : getHreflangCounterpart('es') ||
-                  (norm.startsWith('/leagues/') ? '/es/ligas/' + norm.slice(9) : '/es/'))
-        : R_ES[norm] ||
-          (!isEsPath
-            ? path
-            : path.startsWith('/es/games/')
-              ? path.slice(3)
-              : getHreflangCounterpart('en') ||
-                (norm.startsWith('/es/ligas/')
-                  ? '/leagues/' + norm.slice(10)
-                  : '/' + path.replace(/^\/es\/?/, '')));
-    return dest + suffix;
+                  (n.startsWith('/leagues/')
+                    ? '/es/ligas/' + n.slice(9)
+                    : n.startsWith('/clubs/')
+                      ? '/es/clubes/' + n.slice(7)
+                      : '/es/'))
+          : R_ES[n] ||
+            (!isEs && !isPt
+              ? p
+              : /^\/(?:es|pt)\/games\//.test(p)
+                ? p.slice(3)
+                : getHreflangCounterpart('en') ||
+                  (n.startsWith('/es/ligas/')
+                    ? '/leagues/' + n.slice(10)
+                    : n.startsWith('/es/clubes/')
+                      ? '/clubs/' + n.slice(11)
+                      : isPt
+                        ? '/'
+                        : '/' + p.replace(/^\/es\/?/, '')));
+    return dest + suf;
   }
 
   function switchLanguage(targetLang) {
@@ -1724,10 +2458,12 @@
   }
 
   function renderLanguageSwitcher() {
-    const isEs = getLang() === 'es';
-    const mk = (code, up, active) =>
-      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
-    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', 'EN', !isEs)}<span class="text-white/20 text-[10px]">|</span>${mk('es', 'ES', isEs)}</div>`;
+    const cur = getLang();
+    const mk = (code, up, active, hl) =>
+      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${hl || code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    const sep = '<span class="text-white/20 text-[10px]">|</span>';
+    const ptPart = hasPortugueseCounterpart() ? sep + mk('pt', 'PT', cur === 'pt', 'pt-BR') : '';
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', 'EN', cur === 'en')}${sep}${mk('es', 'ES', cur === 'es')}${ptPart}</div>`;
   }
 
   function applyTranslations(root) {
@@ -1752,6 +2488,8 @@
     getLang,
     setLang,
     isSpanish,
+    isPortuguese,
+    hasPortugueseCounterpart,
     t,
     tr,
     escapeAttr,

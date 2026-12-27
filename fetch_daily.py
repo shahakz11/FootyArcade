@@ -118,6 +118,15 @@ PARTIALS_DIR = os.path.join(TEMPLATES_DIR, "partials")
 OUTPUT_DIR = "games"
 CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
+PT_OUTPUT_DIR = os.path.join("pt", "games")
+PT_PILOT_GAME_IDS = (
+    "top_transfers",
+    "transfer_destination",
+    "top_scorers",
+    "linem_up",
+    "passport_fc",
+    "more_or_less",
+)
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "113"
@@ -334,7 +343,7 @@ def format_archive_title(
     is_archive = bool(is_back_in_time) or (day_offset is not None and day_offset > 0)
     if not is_archive:
         return clean_base
-    prefix = "Archivo" if lang == "es" else "Archive"
+    prefix = "Arquivo" if lang == "pt" else ("Archivo" if lang == "es" else "Archive")
     if puzzle_num is not None:
         return f"{prefix} #{puzzle_num} | {clean_base}"
     return f"{prefix} | {clean_base}"
@@ -543,7 +552,7 @@ def _rewrite_lang_switcher_archive_hrefs(html, game_id, day_offset):
     if not day_offset or int(day_offset) <= 0:
         return html
     offset_int = int(day_offset)
-    href_re = re.compile(rf'href="(/es)?/games/{re.escape(game_id)}\.html"')
+    href_re = re.compile(rf'href="(/(?:es|pt))?/games/{re.escape(game_id)}\.html"')
 
     def _replace_switcher(match):
         return href_re.sub(rf'href="\1/games/{game_id}_d{offset_int}.html"', match.group(0))
@@ -555,6 +564,453 @@ def _rewrite_lang_switcher_archive_hrefs(html, game_id, day_offset):
         count=1,
         flags=re.DOTALL | re.IGNORECASE,
     )
+
+
+def _inject_pt_pilot_head_and_switcher(html, game_id, lang="en", day_offset=0):
+    """Adds hreflang="pt-BR" and the PT link in #lang-switcher strictly for the 6 PT pilot games."""
+    if game_id not in PT_PILOT_GAME_IDS:
+        return html
+
+    pt_canonical = f"https://playmaker.best/pt/games/{game_id}.html"
+    if 'hreflang="pt-BR"' not in html:
+        html = re.sub(
+            r'(<link\s+rel="alternate"\s+hreflang="es"\s+href="[^"]+"\s*/?>)',
+            rf'\1\n    <link rel="alternate" hreflang="pt-BR" href="{pt_canonical}"/>',
+            html,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+
+    suffix = f"_d{int(day_offset)}" if (day_offset and int(day_offset) > 0) else ""
+    pt_href = f"/pt/games/{game_id}{suffix}.html"
+    active_cls = "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+    idle_cls = "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+    pt_cls = active_cls if lang == "pt" else idle_cls
+    pt_title = (
+        "Mudar para Português"
+        if lang == "pt"
+        else ("Cambiar a Portugués" if lang == "es" else "Switch to Portuguese")
+    )
+    pt_label = "PT" if lang == "pt" else '<span lang="pt-BR">PT</span>'
+
+    def _update_switcher(match):
+        block = match.group(0)
+        if f"/pt/games/{game_id}" in block:
+            return block
+        pt_snippet = (
+            '\n                <span class="text-white/20 text-[10px] select-none">|</span>\n'
+            f'                <a href="{pt_href}" onclick="if(typeof FootyI18n!==\'undefined\')FootyI18n.setLang(\'pt\')" class="{pt_cls}" title="{pt_title}" hreflang="pt-BR">{pt_label}</a>\n'
+        )
+        return block[:-6] + pt_snippet + "            </div>"
+
+    return re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        _update_switcher,
+        html,
+        count=1,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+
+
+def localize_for_portuguese(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
+    """
+    Transforms English compiled HTML into a localized Brazilian Portuguese (pt-BR) pilot game page:
+    - lang="pt-BR", canonical URL, and <head> metadata + JSON-LD from data/seo_metadata.json
+    - Assets and scripts mapped to ../../ relative depth + footy-i18n.pt.min.js + ../manifest.json
+    - Strict 3-way hreflang (en, es, pt-BR, x-default) and EN | ES | PT switcher with PT active
+    - Pre-rendered PT-BR UI text, GEO blocks, and sibling pilot links
+    """
+    game_id = game_cfg["id"]
+    seo_metadata = load_seo_metadata()
+
+    head_end_match = re.search(r"</head>", html, flags=re.IGNORECASE)
+    if head_end_match:
+        head_html = html[: head_end_match.start()]
+        pt_html = html[head_end_match.start() :]
+    else:
+        head_html = html
+        pt_html = ""
+
+    # 1. Localize <head>
+    head_html = re.sub(r'<html\b([^>]*?)\blang="en"([^>]*?)>', r'<html\1lang="pt-BR"\2>', head_html)
+    head_html = head_html.replace(
+        f'<link rel="canonical" href="https://playmaker.best/games/{game_id}.html"',
+        f'<link rel="canonical" href="https://playmaker.best/pt/games/{game_id}.html"',
+    )
+    head_html = head_html.replace('href="../assets/', 'href="../../assets/')
+    head_html = head_html.replace('src="../assets/', 'src="../../assets/')
+    head_html = head_html.replace('href="../games/', 'href="../../games/')
+    head_html = head_html.replace('src="../games/', 'src="../../games/')
+    head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.pt.min.js")
+    head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
+    head_html = render_head_metadata_and_jsonld(
+        head_html,
+        game_id,
+        lang="pt",
+        seo_metadata=seo_metadata,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
+
+    # 2. Update relative asset paths in <body> for 2-level depth (pt/games/)
+    pt_html = pt_html.replace('href="../assets/', 'href="../../assets/')
+    pt_html = pt_html.replace('src="../assets/', 'src="../../assets/')
+    pt_html = pt_html.replace('href="../games/', 'href="../../games/')
+    pt_html = pt_html.replace('src="../games/', 'src="../../games/')
+    pt_html = pt_html.replace("footy-i18n.en.min.js", "footy-i18n.pt.min.js")
+    pt_html = pt_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
+    pt_html = pt_html.replace('href="../about.html"', 'href="/about.html"')
+    pt_html = pt_html.replace('href="../contact.html"', 'href="/contact.html"')
+    pt_html = pt_html.replace('href="../privacy.html"', 'href="/privacy.html"')
+    pt_html = pt_html.replace('href="../terms.html"', 'href="/terms.html"')
+    pt_html = pt_html.replace('href="../report-bug.html"', 'href="/report-bug.html"')
+    pt_html = pt_html.replace('href="../"', 'href="/pt/"')
+    pt_html = pt_html.replace('href="/"', 'href="/pt/"')
+
+    # 3. Set active state on PT in #lang-switcher (and idle on EN/ES)
+    active_cls = "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+    idle_cls = "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+
+    def _normalize_pt_switcher(match):
+        block = match.group(0)
+        block = block.replace(active_cls, idle_cls)
+        block = re.sub(
+            r'(<a\s+href="/pt/games/[^"]+"[^>]*class=")[^"]*(")',
+            rf"\1{active_cls}\2",
+            block,
+            count=1,
+        )
+        return block
+
+    pt_html = re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        _normalize_pt_switcher,
+        pt_html,
+        count=1,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+
+    # 4. Localize core visible HTML UI copy (outside <script> blocks)
+    ui_replacements = [
+        ("DAILY ARCADE", "ARCADE DIÁRIO"),
+        ("How to Play", "Como Jogar"),
+        ("Give Up", "Desistir"),
+        ("Check VAR", "Revisar VAR"),
+        ("Report Bug", "Reportar Erro"),
+        ("Privacy Policy", "Política de Privacidade"),
+        ("Terms &amp; Conditions", "Termos de Uso"),
+        ("Cookie Preferences", "Preferências de Cookies"),
+        ("ALL RIGHTS RESERVED.", "TODOS OS DIREITOS RESERVADOS."),
+        ("Top Transfers", "Top Transferências"),
+        ("Transfer Destination", "Destino da Transferência"),
+        ("Top Scorers", "Artilheiros"),
+        ("Lin'em Up", "Escalação"),
+        ("Passport FC", "Passaporte FC"),
+        ("More or Less", "Mais ou Menos"),
+        ("· Daily Football Transfer Quiz", "· Quiz Diário de Transferências"),
+        ("· Daily Football Career Path Quiz", "· Quiz Diário de Carreira"),
+        ("· Daily Football Top Scorers Quiz", "· Quiz Diário de Artilheiros"),
+        ("· Daily Football Starting XI Quiz", "· Quiz Diário de Escalações"),
+        ("· Daily Football Nationality Quiz", "· Quiz Diário de Nacionalidades"),
+        ("· Football Higher or Lower Quiz", "· Quiz de Futebol Mais ou Menos"),
+    ]
+    segments = _split_script_segments(pt_html)
+    for idx in range(0, len(segments), 2):
+        seg = segments[idx]
+        for en_str, pt_str in ui_replacements:
+            seg = seg.replace(en_str, pt_str)
+        segments[idx] = seg
+    pt_html = "".join(segments)
+
+    # 5. Inject FootyI18n.setLang('pt') before MAX_BACK_DAYS
+    pt_html = pt_html.replace(
+        "const MAX_BACK_DAYS",
+        "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('pt');\n        const MAX_BACK_DAYS",
+    )
+
+    # 6. Inject canonical PT-BR <article>, Quick Facts, How-To/FAQ, and sibling pilot links
+    pt_html = build_geo_surfaces.inject_game_geo_blocks(
+        pt_html, game_cfg, lang="pt", seo_metadata=seo_metadata
+    )
+    resolved_games = all_games if all_games is not None else load_all_games()
+    pt_html = build_geo_surfaces.inject_game_static_links(
+        pt_html, resolved_games, game_id, lang="pt"
+    )
+
+    full_pt = _inject_pt_pilot_head_and_switcher(
+        head_html + pt_html, game_id, lang="pt", day_offset=day_offset
+    )
+    return full_pt
+
+
+def generate_pt_manifest(root_dir=ROOT_DIR):
+    """Writes pt/manifest.json for the staged Brazilian Portuguese PWA scope."""
+    manifest = {
+        "id": "/pt/",
+        "name": "Playmaker | Trivia Diária de Futebol",
+        "short_name": "Playmaker",
+        "description": "Desafios diários gratuitos de transferências, carreiras, artilheiros, escalações e Passaporte FC.",
+        "lang": "pt-BR",
+        "start_url": "/pt/?utm_source=pwa&utm_medium=homescreen",
+        "scope": "/pt/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#f8fafc",
+        "theme_color": "#f8fafc",
+        "categories": ["games", "sports", "trivia"],
+        "icons": [
+            {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/assets/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/assets/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "shortcuts": [
+            {
+                "name": "Top Transferências",
+                "short_name": "Transferências",
+                "description": "Adivinhe as 10 maiores contratações do clube ou seleção do dia.",
+                "url": "/pt/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers",
+                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "Escalação",
+                "short_name": "Escalação",
+                "description": "Monte os 11 titulares de uma partida histórica.",
+                "url": "/pt/games/linem_up.html?utm_source=pwa&utm_medium=shortcut&utm_content=linem_up",
+                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "Passaporte FC",
+                "short_name": "Passaporte",
+                "description": "Complete 4 níveis de nacionalidades verificadas por um grande clube.",
+                "url": "/pt/games/passport_fc.html?utm_source=pwa&utm_medium=shortcut&utm_content=passport_fc",
+                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+        ],
+    }
+    out_path = os.path.join(root_dir, "pt", "manifest.json")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return out_path
+
+
+def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
+    """Generates pt/index.html with zero-signup above-the-fold pilot games and Lusophone/LatAm hubs."""
+    from scripts import build_content_hubs
+    from scripts.jsonld_graph import (
+        SITE_URL,
+        build_breadcrumb_node,
+        build_faq_node,
+        build_item_list_node,
+        build_organization_node,
+        build_website_node,
+        resolve_date_modified,
+    )
+
+    date_modified = resolve_date_modified(build_date)
+    pilot_cards = [
+        ("top_transfers", "Top Transferências", "Adivinhe as 10 maiores contratações em euros (€) de um clube ou seleção.", "payments", "accent"),
+        ("transfer_destination", "Destino da Transferência", "Reconstrua a carreira de um craque clube a clube em ordem inversa.", "route", "cyan"),
+        ("top_scorers", "Artilheiros", "Nomeie os 10 maiores goleadores das grandes ligas e clubes desde 2012.", "sports_soccer", "purple"),
+        ("linem_up", "Escalação", "Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.", "groups", "amber"),
+        ("passport_fc", "Passaporte FC", "Complete 4 níveis de nacionalidades verificadas até O Unicórnio.", "badge", "cyan"),
+        ("more_or_less", "Mais ou Menos", "Compare valores de transferência, gols e marcas de carreira em 10 rodadas.", "swap_vert", "accent"),
+    ]
+    faqs = [
+        (
+            "Os jogos diários do Playmaker em português são gratuitos?",
+            "Sim. Todos os 6 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro, com novo desafio todos os dias às 00:00 UTC.",
+        ),
+        (
+            "De onde vêm os dados de transferências, artilheiros e clubes?",
+            "Todos os valores em euros (€), carreiras, elencos do Brasileirão Série A e Copa Libertadores são verificados no Transfermarkt até junho de 2026.",
+        ),
+        (
+            "Posso alternar entre Português, Inglês e Espanhol?",
+            "Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente mantendo sua preferência salva no navegador.",
+        ),
+    ]
+
+    canonical_url = f"{SITE_URL}/pt/"
+    title = "Jogos Diários de Futebol Grátis em Português | Playmaker"
+    description = (
+        "Jogue 6 desafios diários grátis de trivia de futebol em português: Top Transferências, "
+        "Artilheiros, Escalação, Passaporte FC e Mais ou Menos."
+    )
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang="pt"),
+            build_website_node(lang="pt"),
+            {
+                "@type": "WebApplication",
+                "name": "Playmaker PT-BR",
+                "url": canonical_url,
+                "inLanguage": "pt-BR",
+                "description": description,
+                "applicationCategory": "GameApplication",
+                "operatingSystem": "Web",
+                "isAccessibleForFree": True,
+                "dateModified": date_modified,
+                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+            },
+            build_item_list_node(
+                name="Jogos Diários de Futebol PT-BR",
+                items=[(name, f"{SITE_URL}/pt/games/{gid}.html") for gid, name, *_ in pilot_cards],
+                node_id=f"{canonical_url}#itemlist",
+            ),
+            build_breadcrumb_node([("Início", canonical_url)], node_id=f"{canonical_url}#breadcrumb"),
+            build_faq_node(faqs),
+        ],
+    }
+
+    head_html = build_content_hubs.render_head(
+        "pt",
+        title,
+        description,
+        "/pt/",
+        "/",
+        "/es/",
+        "../",
+        jsonld_obj,
+        og_type="website",
+        og_image_url=f"{SITE_URL}/assets/og/default-pt.png",
+        og_image_alt="Playmaker — Trivia Diária de Futebol em Português",
+        pt_path="/pt/",
+    )
+    header_html = build_content_hubs.render_header("pt", "../", "/", "/es/", pt_path="/pt/")
+    footer_html = build_content_hubs.render_footer("pt", "../")
+
+    game_cards_html = "\n".join(
+        f"""                <a href="/pt/games/{gid}.html" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/40 transition-all flex flex-col justify-between gap-4 group">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[11px] uppercase tracking-widest fa-accent-{hue} font-bold">DESAFIO DIÁRIO</span>
+                            <span class="w-9 h-9 rounded-xl flex items-center justify-center border fa-accent-badge-{hue}">
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{icon}</span>
+                            </span>
+                        </div>
+                        <h2 class="font-headline text-2xl italic uppercase tracking-tight text-on-background group-hover:text-accent transition-colors">{html_lib.escape(name)}</h2>
+                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{html_lib.escape(desc)}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-white/5 font-mono text-xs font-bold text-accent uppercase tracking-wider">
+                        <span>Jogar agora</span>
+                        <span aria-hidden="true">→</span>
+                    </div>
+                </a>"""
+        for gid, name, desc, icon, hue in pilot_cards
+    )
+
+    latam_cards_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/40 transition-colors flex flex-col justify-between gap-3 group">
+                    <div class="space-y-1.5">
+                        <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">{badge}</span>
+                        <h3 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">{name}</h3>
+                        <p class="font-body text-sm text-on-surface-variant">{desc}</p>
+                    </div>
+                    <span class="font-mono text-xs uppercase tracking-wider text-accent font-bold">Explorar hub →</span>
+                </a>"""
+        for href, badge, name, desc in (
+            (
+                "/pt/ligas/brasileirao/",
+                "BRASIL · BRA1",
+                "Brasileirão Série A",
+                "17 clubes verificados, 252 jogadores catalogados e transferências recordes em euros (€).",
+            ),
+            (
+                "/pt/ligas/copa-libertadores/",
+                "CONMEBOL · CLI",
+                "Copa Libertadores",
+                "32 clubes sul-americanos verificados, 405 jogadores catalogados e ídolos continentais.",
+            ),
+        )
+    )
+
+    lusophone_links_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">{label}</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>"""
+        for href, label in (
+            ("/pt/selecoes/brasil/", "Seleção Brasileira (5★)"),
+            ("/pt/selecoes/portugal/", "Seleção de Portugal"),
+            ("/pt/clubes/flamengo/", "Flamengo"),
+            ("/pt/clubes/palmeiras/", "Palmeiras"),
+            ("/pt/clubes/benfica/", "Benfica"),
+            ("/pt/clubes/porto/", "FC Porto"),
+            ("/pt/clubes/sporting-cp/", "Sporting CP"),
+        )
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{' open' if idx == 0 else ''}>
+                    <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
+                        <span>{html_lib.escape(q)}</span>
+                        <span class="font-mono text-xs text-accent">+</span>
+                    </summary>
+                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">{html_lib.escape(a)}</p>
+                </details>"""
+        for idx, (q, a) in enumerate(faqs)
+    )
+
+    page_html = f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent/30 bg-accent/10 font-mono text-[11px] uppercase tracking-widest text-accent font-bold">
+                <span>100% GRÁTIS · SEM CADASTRO · REINICIA 00:00 UTC</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">
+                JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
+            </h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">
+                6 desafios diários de futebol em português com dados verificados do Transfermarkt até junho de 2026. Escolha um modo e jogue na hora.
+            </p>
+        </section>
+
+        <section aria-labelledby="pt-games-heading" class="space-y-4">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">6 MODOS DIÁRIOS EM PORTUGUÊS</h2>
+                <span class="font-mono text-xs text-accent">PILOTO PT-BR</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+{game_cards_html}
+            </div>
+        </section>
+
+        <section aria-labelledby="pt-latam-heading" class="space-y-4">
+            <h2 id="pt-latam-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">COMPETIÇÕES DA AMÉRICA DO SUL</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+{latam_cards_html}
+            </div>
+        </section>
+
+        <section aria-labelledby="pt-lusophone-heading" class="space-y-4">
+            <h2 id="pt-lusophone-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">SELEÇÕES E CLUBES LUSÓFONOS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+{lusophone_links_html}
+            </div>
+        </section>
+
+        <section aria-labelledby="pt-faq-heading" class="space-y-4">
+            <h2 id="pt-faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PERGUNTAS FREQUENTES</h2>
+            <div class="space-y-3">
+{faq_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+    out_path = os.path.join(root_dir, "pt", "index.html")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(page_html)
+    generate_pt_manifest(root_dir=root_dir)
+    return out_path
 
 
 def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
@@ -4476,6 +4932,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     hub_alternates = [
         ("en", f"{site_url}/"),
         ("es", f"{site_url}/es/"),
+        ("pt-BR", f"{site_url}/pt/"),
         ("x-default", f"{site_url}/"),
     ]
 
@@ -4496,6 +4953,8 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("leagues/bundesliga/", "es/ligas/bundesliga/", "weekly", "0.85"),
         ("leagues/ligue-1/", "es/ligas/ligue-1/", "weekly", "0.85"),
         ("leagues/world-cup/", "es/ligas/mundial/", "weekly", "0.85"),
+        ("leagues/brasileirao/", "es/ligas/brasileirao/", "weekly", "0.85"),
+        ("leagues/copa-libertadores/", "es/ligas/copa-libertadores/", "weekly", "0.85"),
         ("guides/", "es/guias/", "monthly", "0.85"),
         ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
         ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
@@ -4652,11 +5111,26 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         for archive_date in discovered_dates
     ]
 
+    pt_hub_by_en_path = {
+        "leagues/brasileirao/": "pt/ligas/brasileirao/",
+        "leagues/copa-libertadores/": "pt/ligas/copa-libertadores/",
+        "nations/brazil/": "pt/selecoes/brasil/",
+        "nations/portugal/": "pt/selecoes/portugal/",
+        "clubs/flamengo/": "pt/clubes/flamengo/",
+        "clubs/palmeiras/": "pt/clubes/palmeiras/",
+        "clubs/benfica/": "pt/clubes/benfica/",
+        "clubs/porto/": "pt/clubes/porto/",
+        "clubs/sporting-cp/": "pt/clubes/sporting-cp/",
+    }
+
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
         es_url = f"{site_url}/es/games/{gid}.html"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        alts = [("en", en_url), ("es", es_url)]
+        if gid in PT_PILOT_GAME_IDS:
+            alts.append(("pt-BR", f"{site_url}/pt/games/{gid}.html"))
+        alts.append(("x-default", en_url))
         core_sections.append(_url_block(en_url, daily_lastmod, "daily", "0.9", alts))
 
     core_sections.append("")
@@ -4665,7 +5139,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        alts = [("en", en_url), ("es", es_url)]
+        if en_path in pt_hub_by_en_path:
+            alts.append(("pt-BR", f"{site_url}/{pt_hub_by_en_path[en_path]}"))
+        alts.append(("x-default", en_url))
         en_lastmod = (
             daily_lastmod
             if en_path in daily_content_hub_paths
@@ -4683,7 +5160,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
         es_url = f"{site_url}/es/games/{gid}.html"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        alts = [("en", en_url), ("es", es_url)]
+        if gid in PT_PILOT_GAME_IDS:
+            alts.append(("pt-BR", f"{site_url}/pt/games/{gid}.html"))
+        alts.append(("x-default", en_url))
         core_sections.append(_url_block(es_url, daily_lastmod, "daily", "0.9", alts))
 
     core_sections.append("")
@@ -4691,13 +5171,41 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        alts = [("en", en_url), ("es", es_url)]
+        if en_path in pt_hub_by_en_path:
+            alts.append(("pt-BR", f"{site_url}/{pt_hub_by_en_path[en_path]}"))
+        alts.append(("x-default", en_url))
         es_lastmod = (
             daily_lastmod
             if es_path in daily_content_hub_paths
             else get_manifest_lastmod(es_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
         core_sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
+
+    core_sections.append("")
+    core_sections.append("  <!-- Portuguese (PT-BR) Core Pilot Pages -->")
+    core_sections.append(
+        _url_block(f"{site_url}/pt/", daily_lastmod, "daily", "1.0", hub_alternates)
+    )
+    for g in live_games:
+        gid = g["id"]
+        if gid not in PT_PILOT_GAME_IDS:
+            continue
+        en_url = f"{site_url}/games/{gid}.html"
+        es_url = f"{site_url}/es/games/{gid}.html"
+        pt_url = f"{site_url}/pt/games/{gid}.html"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
+        core_sections.append(_url_block(pt_url, daily_lastmod, "daily", "0.9", alts))
+    for en_path, es_path, changefreq, priority in content_hub_pairs:
+        pt_path = pt_hub_by_en_path.get(en_path)
+        if not pt_path:
+            continue
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        pt_url = f"{site_url}/{pt_path}"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
+        pt_lastmod = get_manifest_lastmod(pt_path, root_dir=root_dir, fallback_date=daily_lastmod)
+        core_sections.append(_url_block(pt_url, pt_lastmod, changefreq, priority, alts))
 
     core_sections.append("")
     core_sections.append("  <!-- Legal / Trust -->")
@@ -5096,6 +5604,30 @@ def compile_game(
             if not is_permalink_page and day_offset > 0:
                 en_html = _rewrite_lang_switcher_archive_hrefs(en_html, game_id, day_offset)
 
+        pt_html = None
+        if game_id in PT_PILOT_GAME_IDS:
+            pt_html = localize_for_portuguese(
+                en_html,
+                game_cfg,
+                puzzle_num,
+                is_archive_page,
+                all_games=resolved_games,
+                day_offset=0 if is_permalink_page else day_offset,
+            )
+            pt_html = inject_asset_version(pt_html, ASSET_VERSION)
+            pt_html = inject_static_chunk_modulepreloads(pt_html, ROOT_DIR)
+            pt_html = inject_inline_consent_init(pt_html, ROOT_DIR)
+            pt_html = inject_inline_route_prefetch(pt_html, ROOT_DIR)
+            if is_archive_page:
+                pt_html = re.sub(
+                    r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+                    '<meta name="robots" content="noindex, follow"/>',
+                    pt_html,
+                    count=1,
+                    flags=re.IGNORECASE,
+                )
+            pt_html = compact_compiled_game_html(pt_html)
+
         es_html = localize_for_spanish(
             en_html,
             game_cfg,
@@ -5116,11 +5648,18 @@ def compile_game(
                 count=1,
                 flags=re.IGNORECASE,
             )
+        if game_id in PT_PILOT_GAME_IDS:
+            en_html = _inject_pt_pilot_head_and_switcher(
+                en_html, game_id, lang="en", day_offset=0 if is_permalink_page else day_offset
+            )
+            es_html = _inject_pt_pilot_head_and_switcher(
+                es_html, game_id, lang="es", day_offset=0 if is_permalink_page else day_offset
+            )
         en_html = compact_compiled_game_html(en_html)
         es_html = compact_compiled_game_html(es_html)
-        return en_html, es_html
+        return en_html, es_html, pt_html
 
-    compiled, es_compiled = _render_en_and_es(is_back_in_time)
+    compiled, es_compiled, pt_compiled = _render_en_and_es(is_back_in_time)
 
     # Determine output filename
     if day_offset == 0:
@@ -5141,6 +5680,13 @@ def compile_game(
     os.makedirs(target_es_out_dir, exist_ok=True)
     with open(es_out_path, "w", encoding="utf-8") as f:
         f.write(es_compiled)
+
+    # Write Portuguese pilot version when enabled
+    if pt_compiled is not None and output_dir is None and es_output_dir is None:
+        pt_out_path = os.path.join(PT_OUTPUT_DIR, out_name)
+        os.makedirs(PT_OUTPUT_DIR, exist_ok=True)
+        with open(pt_out_path, "w", encoding="utf-8") as f:
+            f.write(pt_compiled)
 
     back_label = f" (back-in-time d{day_offset})" if is_back_in_time else ""
     print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}]")
@@ -5449,11 +5995,14 @@ def main():
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()
         )
+        pt_home_path = generate_pt_homepage(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+        )
         offline_outputs = build_offline_pages.generate_offline_pages(ROOT_DIR)
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         print(
             f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
-            f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
+            f"{geo_outputs['en_home']}, {geo_outputs['es_home']}, {pt_home_path}"
         )
         print(f"✓ Regenerated offline pages: {offline_outputs['en']}, {offline_outputs['es']}")
         print(f"✓ Synced sw.js and homepages to ASSET_VERSION={ASSET_VERSION}")

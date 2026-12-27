@@ -929,16 +929,19 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   if (typeof FootyI18n > 'u') return;
   const container = $id(containerId);
   if (container && !container.hasAttribute?.('data-preserve')) {
-    const isEs = isSpanishLocale();
-    const mkLink = (code, active, langName) => {
+    const cur = FootyI18n.getLang?.() || (isSpanishLocale() ? 'es' : 'en');
+    const mkLink = (code, active, langName, hreflang) => {
       const up = code.toUpperCase();
       const label = active ? up : `<span lang="${code}">${up}</span>`;
       const cls = active
         ? 'bg-accent/20 text-accent font-bold shadow-sm'
         : 'text-on-surface-variant hover:text-white';
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${label}</a>`;
+      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${hreflang || code}">${label}</a>`;
     };
-    container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
+    const sep = '<span class="text-white/20 text-[10px] select-none">|</span>';
+    const showPt = Boolean(FootyI18n.hasPortugueseCounterpart?.() || cur === 'pt');
+    const ptPart = showPt ? `${sep}${mkLink('pt', cur === 'pt', 'Portuguese', 'pt-BR')}` : '';
+    container.innerHTML = `${mkLink('en', cur === 'en', 'English')}${sep}${mkLink('es', cur === 'es', 'Spanish')}${ptPart}`;
     for (const link of container.querySelectorAll?.('a') || []) {
       link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
     }
