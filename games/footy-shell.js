@@ -4940,13 +4940,20 @@
     return safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
   };
 
-  function canDispatchAnalytics() {
+  const isWebhookDispatchDisabled = () => W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true;
+
+  function isProdAnalyticsContext() {
     if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
     const loc = W()?.location;
     return !(
       loc &&
       (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
     );
+  }
+
+  function canDispatchAnalytics() {
+    if (isWebhookDispatchDisabled()) return false;
+    return isProdAnalyticsContext();
   }
 
   const serializeBatchEnvelope = (events) =>
@@ -5224,7 +5231,7 @@
       return;
     }
 
-    if (!canDispatchAnalytics()) return;
+    if (!isProdAnalyticsContext()) return;
 
     if (isPageView && !isOff) {
       if (runtimeState.hasTrackedPageView) return;
@@ -5372,7 +5379,7 @@
       });
     }
 
-    enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
+    if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
 
   // Auto game start detection

@@ -18,6 +18,12 @@
  *    - Select function "repairFeedbackSheet" from the Apps Script editor toolbar and click "Run" (▶).
  *    - This function is intentionally editor-only and is not exposed via HTTP doGet.
  *    - This will auto-migrate headers and unshift any previously corrupted feedback rows!
+ * 8. (ONE-TIME SYNTHETIC CI TELEMETRY CLEANUP):
+ *    - First select "cleanupSyntheticTestSheetRows" from the Apps Script editor toolbar and click "Run" (▶)
+ *      to inspect exact dry-run match counts without modifying any sheet.
+ *    - After reviewing the logged counts, select "cleanupSyntheticTestSheetRowsApply" and click "Run" (▶)
+ *      to delete historical synthetic oc_err* rows, CI error bursts from Events, and localhost rows from Open_Challenges.
+ *    - Both functions are intentionally editor-only and are never exposed via HTTP doGet or doPost.
  */
 
 /**
@@ -2818,6 +2824,63 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
 
 const ANALYTICS_BATCH_MAX_EVENTS = 50;
 const ANALYTICS_BATCH_LOCK_TIMEOUT_MS = 10000;
+const SYNTHETIC_TEST_OC_ID_RE_ = /^oc_err[a-z0-9_-]*$/i;
+const SYNTHETIC_TEST_OC_URL_RE_ = /(?:[?&])oc=oc_err[a-z0-9_-]*(?:&|#|$)/i;
+const LOCALHOST_URL_RE_ =
+  /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|::1)(?::\d+)?(?:\/|$|\?|#)/i;
+
+function isSyntheticTestAnalyticsUrl_(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  const lower = rawUrl.toLowerCase();
+  if (SYNTHETIC_TEST_OC_URL_RE_.test(lower)) return true;
+  if (lower.includes('%')) {
+    try {
+      const decoded = decodeURIComponent(lower);
+      if (SYNTHETIC_TEST_OC_URL_RE_.test(decoded)) return true;
+    } catch (_) {
+      // Ignore malformed URI sequences
+    }
+  }
+  return false;
+}
+
+function isSyntheticTestPayload_(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  if (
+    payload.isTest === true ||
+    payload.testMode === true ||
+    payload.disableWebhookDispatch === true ||
+    payload.synthetic === true
+  ) {
+    return true;
+  }
+  const directChallengeIds = [payload.challengeId, payload.challenge_id, payload.id];
+  for (let i = 0; i < directChallengeIds.length; i++) {
+    const cid = directChallengeIds[i];
+    if (typeof cid === 'string' && SYNTHETIC_TEST_OC_ID_RE_.test(cid.trim())) {
+      return true;
+    }
+  }
+  if (payload.params && typeof payload.params === 'object' && !Array.isArray(payload.params)) {
+    const p = payload.params;
+    if (
+      p.isTest === true ||
+      p.testMode === true ||
+      p.disableWebhookDispatch === true ||
+      p.synthetic === true
+    ) {
+      return true;
+    }
+    const paramChallengeIds = [p.challengeId, p.challenge_id];
+    for (let j = 0; j < paramChallengeIds.length; j++) {
+      const pcid = paramChallengeIds[j];
+      if (typeof pcid === 'string' && SYNTHETIC_TEST_OC_ID_RE_.test(pcid.trim())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function isValidProductionAnalyticsUrl_(rawUrl) {
   if (typeof rawUrl !== 'string' || !rawUrl) return false;
@@ -2825,7 +2888,8 @@ function isValidProductionAnalyticsUrl_(rawUrl) {
   return (
     lower.includes('playmaker.best') &&
     !lower.includes('/templates/') &&
-    !lower.includes('_template.html')
+    !lower.includes('_template.html') &&
+    !isSyntheticTestAnalyticsUrl_(lower)
   );
 }
 
@@ -2905,11 +2969,16 @@ function handleAnalyticsBatch_(payload) {
     return jsonResponse_({ status: 'error', message: 'Invalid analytics_batch payload' });
   }
 
+  if (isSyntheticTestPayload_(payload)) {
+    return jsonResponse_({ status: 'ignored', written: 0, reason: 'Synthetic test traffic' });
+  }
+
   const cappedEvents = payload.events.slice(0, ANALYTICS_BATCH_MAX_EVENTS);
   const validEvents = [];
   for (let i = 0; i < cappedEvents.length; i++) {
     const item = cappedEvents[i];
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    if (isSyntheticTestPayload_(item)) continue;
     if (!isValidProductionAnalyticsUrl_(item.url)) continue;
     validEvents.push(item);
   }
@@ -3086,7 +3155,10 @@ function doPost(e) {
     }
 
     // ── 2. Guard for general feedback/events & Open Challenge writes ──
-    // Only record events from the production domain, and never from template URLs
+    // Reject explicit synthetic/test payloads and non-production/template URLs
+    if (isSyntheticTestPayload_(payload)) {
+      return jsonResponse_({ status: 'ignored', reason: 'Synthetic test traffic' });
+    }
     if (type === 'event') {
       if (!isValidProductionAnalyticsUrl_(payload.url)) {
         return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
@@ -6622,6 +6694,341 @@ function repairFeedbackSheet() {
     Logger.log('Error repairing feedback sheet: ' + err.toString());
     return { status: 'error', message: err.toString() };
   }
+}
+
+/**
+ * Editor-only maintenance utility to audit and remove historical synthetic CI rows
+ * from 'Events' (oc_err* rows, non-production URLs, and synthetic CI error bursts)
+ * and 'Open_Challenges' / 'Open_Challenge_Entries' (localhost and oc_err* rows).
+ *
+ * Defaults to dry-run mode ({ dryRun: true }) so running directly from the Apps Script
+ * editor toolbar safely reports exact row counts without modifying any sheet.
+ * Intentionally editor-only and never exposed over HTTP doGet or doPost.
+ *
+ * @param {{
+ *   dryRun?: boolean,
+ *   includeErrorBursts?: boolean,
+ *   burstThreshold?: number,
+ *   burstWindowMs?: number
+ * }=} options
+ */
+function cleanupSyntheticTestSheetRows(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = opts.dryRun !== false;
+  const includeErrorBursts = opts.includeErrorBursts !== false;
+  const burstThreshold =
+    typeof opts.burstThreshold === 'number' && opts.burstThreshold >= 2
+      ? Math.floor(opts.burstThreshold)
+      : 5;
+  const burstWindowMs =
+    typeof opts.burstWindowMs === 'number' && opts.burstWindowMs > 0
+      ? opts.burstWindowMs
+      : 10 * 60 * 1000;
+
+  let lockHandle = null;
+  try {
+    if (!dryRun) {
+      lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
+      if (!lockHandle.acquired) {
+        const busyResult = {
+          status: 'error',
+          code: 'lock_timeout',
+          dryRun: false,
+          message: 'Could not acquire document lock for sheet cleanup',
+        };
+        Logger.log(JSON.stringify(busyResult));
+        return busyResult;
+      }
+    }
+
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const eventsSummary = {
+      scanned: 0,
+      matched: 0,
+      deleted: 0,
+      kept: 0,
+      byReason: {
+        ocErr: 0,
+        nonProdUrl: 0,
+        linkedSyntheticVisitor: 0,
+        syntheticErrorBurst: 0,
+      },
+    };
+    const openChallengesSummary = {
+      scanned: 0,
+      matched: 0,
+      deleted: 0,
+      kept: 0,
+    };
+    const openChallengeEntriesSummary = {
+      scanned: 0,
+      matched: 0,
+      deleted: 0,
+      kept: 0,
+    };
+
+    // 1. Clean up Events sheet
+    const eventsSheet = doc.getSheetByName('Events');
+    if (eventsSheet && eventsSheet.getLastRow() >= 2) {
+      const eData = eventsSheet.getDataRange().getValues();
+      const headerRow = eData[0] || [];
+      const numCols = headerRow.length;
+      const eHeaderMap = buildHeaderIndexMap_(headerRow);
+      const tsIdx = resolveHeaderIdx_(eHeaderMap, 'timestamp', 0);
+      const eventNameIdx = resolveHeaderIdx_(eHeaderMap, 'event name', 1);
+      const extraDetailsIdx = resolveHeaderIdx_(eHeaderMap, 'extra details', 16);
+      const urlIdx = resolveHeaderIdx_(eHeaderMap, 'url', 17);
+      const visitorIdIdx = resolveHeaderIdx_(eHeaderMap, 'visitor id', 18);
+      const reasonIdx = resolveHeaderIdx_(eHeaderMap, 'reason', -1);
+      const challengeIdIdx = resolveHeaderIdx_(eHeaderMap, 'challenge id', -1);
+
+      const dataRows = eData.slice(1);
+      eventsSummary.scanned = dataRows.length;
+
+      const rowMatchReason = new Array(dataRows.length).fill('');
+      const syntheticVisitorIds = new Set();
+      const burstCandidates = [];
+
+      for (let i = 0; i < dataRows.length; i++) {
+        const row = dataRows[i];
+        const rawUrl = urlIdx >= 0 ? String(unquoteSheetCell_(row[urlIdx]) || '').trim() : '';
+        const lowerUrl = rawUrl.toLowerCase();
+        const eventName =
+          eventNameIdx >= 0 ? String(unquoteSheetCell_(row[eventNameIdx]) || '').trim() : '';
+        const extraDetails =
+          extraDetailsIdx >= 0 ? String(unquoteSheetCell_(row[extraDetailsIdx]) || '') : '';
+        const challengeId =
+          challengeIdIdx >= 0 ? String(unquoteSheetCell_(row[challengeIdIdx]) || '').trim() : '';
+        const visitorId =
+          visitorIdIdx >= 0 ? String(unquoteSheetCell_(row[visitorIdIdx]) || '').trim() : '';
+        const reasonVal =
+          reasonIdx >= 0
+            ? String(unquoteSheetCell_(row[reasonIdx]) || '')
+                .trim()
+                .toLowerCase()
+            : '';
+
+        const isOcErr =
+          isSyntheticTestAnalyticsUrl_(rawUrl) ||
+          SYNTHETIC_TEST_OC_ID_RE_.test(challengeId) ||
+          /(?:^|["'=?&\s,])oc_err[a-z0-9_-]*/i.test(extraDetails);
+
+        if (isOcErr) {
+          rowMatchReason[i] = 'ocErr';
+          if (visitorId) syntheticVisitorIds.add(visitorId);
+          continue;
+        }
+
+        const isNonProdUrl =
+          Boolean(rawUrl) &&
+          (LOCALHOST_URL_RE_.test(rawUrl) ||
+            lowerUrl.includes('/templates/') ||
+            lowerUrl.includes('_template.html'));
+        if (isNonProdUrl) {
+          rowMatchReason[i] = 'nonProdUrl';
+          continue;
+        }
+
+        if (
+          includeErrorBursts &&
+          (eventName === 'open_challenge_sync_failed' ||
+            eventName === 'community_benchmark_fetch_error')
+        ) {
+          const is204BenchmarkError =
+            eventName === 'community_benchmark_fetch_error' &&
+            (reasonVal === 'invalid_payload' ||
+              extraDetails.toLowerCase().includes('invalid_payload'));
+          if (is204BenchmarkError) {
+            rowMatchReason[i] = 'syntheticErrorBurst';
+            continue;
+          }
+          const tsMs = parseSheetTimestampMs_(row[tsIdx]);
+          burstCandidates.push({ index: i, tsMs: Number.isFinite(tsMs) ? tsMs : NaN });
+        }
+      }
+
+      // Mark any remaining synthetic error rows sharing a Visitor ID with an oc_err* row
+      if (syntheticVisitorIds.size > 0) {
+        for (let i = 0; i < dataRows.length; i++) {
+          if (rowMatchReason[i]) continue;
+          const row = dataRows[i];
+          const eventName =
+            eventNameIdx >= 0 ? String(unquoteSheetCell_(row[eventNameIdx]) || '').trim() : '';
+          const visitorId =
+            visitorIdIdx >= 0 ? String(unquoteSheetCell_(row[visitorIdIdx]) || '').trim() : '';
+          if (
+            visitorId &&
+            syntheticVisitorIds.has(visitorId) &&
+            (eventName === 'open_challenge_sync_failed' ||
+              eventName === 'community_benchmark_fetch_error')
+          ) {
+            rowMatchReason[i] = 'linkedSyntheticVisitor';
+          }
+        }
+      }
+
+      // Detect high-density synthetic CI error bursts within burstWindowMs
+      if (includeErrorBursts && burstCandidates.length >= burstThreshold) {
+        const timedCandidates = burstCandidates
+          .filter((c) => !rowMatchReason[c.index] && Number.isFinite(c.tsMs))
+          .sort((a, b) => a.tsMs - b.tsMs);
+        let left = 0;
+        for (let right = 0; right < timedCandidates.length; right++) {
+          while (timedCandidates[right].tsMs - timedCandidates[left].tsMs > burstWindowMs) {
+            left++;
+          }
+          if (right - left + 1 >= burstThreshold) {
+            for (let k = left; k <= right; k++) {
+              if (!rowMatchReason[timedCandidates[k].index]) {
+                rowMatchReason[timedCandidates[k].index] = 'syntheticErrorBurst';
+              }
+            }
+          }
+        }
+      }
+
+      const keptEventRows = [];
+      for (let i = 0; i < dataRows.length; i++) {
+        const matchReason = rowMatchReason[i];
+        if (matchReason) {
+          eventsSummary.matched += 1;
+          eventsSummary.byReason[matchReason] += 1;
+        } else {
+          keptEventRows.push(dataRows[i]);
+        }
+      }
+      eventsSummary.kept = keptEventRows.length;
+
+      if (!dryRun && eventsSummary.matched > 0) {
+        if (keptEventRows.length > 0) {
+          const normalizedKept = keptEventRows.map((r) => {
+            const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+            while (copy.length < numCols) copy.push('');
+            return sanitizeRow(copy);
+          });
+          eventsSheet.getRange(2, 1, normalizedKept.length, numCols).setValues(normalizedKept);
+        }
+        eventsSheet.deleteRows(2 + keptEventRows.length, eventsSummary.matched);
+        eventsSummary.deleted = eventsSummary.matched;
+      }
+    }
+
+    // 2. Clean up Open_Challenges sheet (localhost & oc_err* rows)
+    const removedChallengeIds = new Set();
+    const challengesSheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+    if (challengesSheet && challengesSheet.getLastRow() >= 2) {
+      const cData = challengesSheet.getDataRange().getValues();
+      const cHeader = cData[0] || [];
+      const numCols = cHeader.length || OPEN_CHALLENGE_HEADERS.length;
+      const cHeaderMap = buildHeaderIndexMap_(cHeader);
+      const cIdIdx = resolveHeaderIdx_(cHeaderMap, 'challenge id', 0);
+      const cUrlIdx = resolveHeaderIdx_(cHeaderMap, 'puzzle url', 7);
+
+      const keptChallengeRows = [];
+      openChallengesSummary.scanned = cData.length - 1;
+      for (let i = 1; i < cData.length; i++) {
+        const row = cData[i];
+        const cid = normalizeOpenChallengeId_(unquoteSheetCell_(row[cIdIdx]));
+        const puzzleUrl = String(unquoteSheetCell_(row[cUrlIdx]) || '').trim();
+        const isSyntheticChallenge =
+          LOCALHOST_URL_RE_.test(puzzleUrl) ||
+          SYNTHETIC_TEST_OC_ID_RE_.test(cid) ||
+          isSyntheticTestAnalyticsUrl_(puzzleUrl);
+        if (isSyntheticChallenge) {
+          openChallengesSummary.matched += 1;
+          if (cid) removedChallengeIds.add(cid);
+        } else {
+          keptChallengeRows.push(row);
+        }
+      }
+      openChallengesSummary.kept = keptChallengeRows.length;
+
+      if (!dryRun && openChallengesSummary.matched > 0) {
+        if (keptChallengeRows.length > 0) {
+          const normalizedKept = keptChallengeRows.map((r) => {
+            const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+            while (copy.length < numCols) copy.push('');
+            return sanitizeRow(copy);
+          });
+          challengesSheet.getRange(2, 1, normalizedKept.length, numCols).setValues(normalizedKept);
+        }
+        challengesSheet.deleteRows(2 + keptChallengeRows.length, openChallengesSummary.matched);
+        openChallengesSummary.deleted = openChallengesSummary.matched;
+      }
+    }
+
+    // 3. Clean up orphaned synthetic rows in Open_Challenge_Entries
+    const entriesSheet = doc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+    if (entriesSheet && entriesSheet.getLastRow() >= 2) {
+      const enData = entriesSheet.getDataRange().getValues();
+      const enHeader = enData[0] || [];
+      const numCols = enHeader.length || OPEN_CHALLENGE_ENTRIES_HEADERS.length;
+      const enHeaderMap = buildHeaderIndexMap_(enHeader);
+      const enIdIdx = resolveHeaderIdx_(enHeaderMap, 'challenge id', 0);
+
+      const keptEntryRows = [];
+      openChallengeEntriesSummary.scanned = enData.length - 1;
+      for (let i = 1; i < enData.length; i++) {
+        const row = enData[i];
+        const cid = normalizeOpenChallengeId_(unquoteSheetCell_(row[enIdIdx]));
+        const isSyntheticEntry =
+          (Boolean(cid) && removedChallengeIds.has(cid)) || SYNTHETIC_TEST_OC_ID_RE_.test(cid);
+        if (isSyntheticEntry) {
+          openChallengeEntriesSummary.matched += 1;
+        } else {
+          keptEntryRows.push(row);
+        }
+      }
+      openChallengeEntriesSummary.kept = keptEntryRows.length;
+
+      if (!dryRun && openChallengeEntriesSummary.matched > 0) {
+        if (keptEntryRows.length > 0) {
+          const normalizedKept = keptEntryRows.map((r) => {
+            const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+            while (copy.length < numCols) copy.push('');
+            return sanitizeRow(copy);
+          });
+          entriesSheet.getRange(2, 1, normalizedKept.length, numCols).setValues(normalizedKept);
+        }
+        entriesSheet.deleteRows(2 + keptEntryRows.length, openChallengeEntriesSummary.matched);
+        openChallengeEntriesSummary.deleted = openChallengeEntriesSummary.matched;
+      }
+    }
+
+    if (!dryRun && removedChallengeIds.size > 0) {
+      const cacheKeys = [];
+      removedChallengeIds.forEach((cid) => {
+        cacheKeys.push(OPEN_CHALLENGE_CACHE_PREFIX + cid);
+      });
+      safeCacheRemoveKeys_(cacheKeys);
+    }
+
+    const result = {
+      status: 'success',
+      dryRun: dryRun,
+      events: eventsSummary,
+      openChallenges: openChallengesSummary,
+      openChallengeEntries: openChallengeEntriesSummary,
+    };
+    Logger.log(JSON.stringify(result));
+    return result;
+  } catch (err) {
+    Logger.log('Error cleaning up synthetic test sheet rows: ' + err.toString());
+    return { status: 'error', dryRun: dryRun, message: err.toString() };
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Synthetic test sheet cleanup');
+    }
+  }
+}
+
+/**
+ * Editor-only wrapper that executes cleanupSyntheticTestSheetRows({ dryRun: false }).
+ * Run cleanupSyntheticTestSheetRows() first to inspect dry-run counts before running this.
+ * Intentionally editor-only and never exposed over HTTP doGet or doPost.
+ */
+function cleanupSyntheticTestSheetRowsApply() {
+  return cleanupSyntheticTestSheetRows({ dryRun: false });
 }
 
 /**
