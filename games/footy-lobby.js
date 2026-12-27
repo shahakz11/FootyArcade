@@ -475,7 +475,7 @@
     'onboarding-DIGSZDH2.js',
     'settings-EQ7V7YWN.js',
     'share-A6LB2KFY.js',
-    'stats-E5VWL77I.js',
+    'stats-TEQFZY2J.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
