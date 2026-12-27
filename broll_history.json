@@ -97,15 +97,19 @@
       "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4",
       "clip_wikimedia_uefa_euro_qualifiers_sweden_vs_spain_20191015_al.mp4",
       "clip_wikimedia_alexander_isak_france_v_sweden_6_30_26_043.mp4",
-      "clip_procedural_tunnel_glow_rise.mp4",
       "clip_hd_fans_cheering.mp4",
-      "clip_procedural_tactical_turf_drift.mp4",
       "clip_hd_goal_scored.mp4",
       "clip_hd_passing_drill.mp4",
-      "clip_procedural_corner_beam_sweep.mp4"
+      "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4"
     ],
-    "last_selected": "clip_procedural_corner_beam_sweep.mp4",
-    "last_selected_at": "2026-12-26T20:41:25.234564+00:00"
+    "last_selected": "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4",
+    "last_selected_at": "2026-12-27T14:02:57.038525+00:00",
+    "procedural_cycle_number": 1,
+    "procedural_used": [
+      "clip_procedural_tunnel_glow_rise.mp4",
+      "clip_procedural_tactical_turf_drift.mp4",
+      "clip_procedural_corner_beam_sweep.mp4"
+    ]
   },
   "clip_hd_goalkeeper.mp4": {
     "use_count": 1,
@@ -247,6 +251,17 @@
       {
         "date": "2026-12-26T20:41:25.234564+00:00",
         "game": "passport_fc"
+      }
+    ]
+  },
+  "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-27T14:02:57.038525+00:00",
+    "last_game": "played_with",
+    "history": [
+      {
+        "date": "2026-12-27T14:02:57.038525+00:00",
+        "game": "played_with"
       }
     ]
   }
