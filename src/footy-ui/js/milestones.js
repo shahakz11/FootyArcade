@@ -351,8 +351,9 @@ export function ensureMilestonesBackfilled(referenceDate, opts = {}) {
 }
 
 export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
+  const isYesterdayRepairArchive = Boolean(opts?.repairedYesterday);
   if (
-    opts?.archiveMode ||
+    (opts?.archiveMode && !isYesterdayRepairArchive) ||
     opts?.isPersistentPack ||
     opts?.passAndPlay ||
     _isPassAndPlayUrl() ||
@@ -365,8 +366,20 @@ export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
       ? referenceDate
       : todayStr();
   const hadStored = Boolean(_readRawStoredState()?.backfilledAt);
-  const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
   const metrics = computeMilestoneMetrics(today);
+  if (isYesterdayRepairArchive && !hadStored) {
+    const preBest = opts?.preSaveRecord
+      ? computeMilestoneMetrics(today, { preSaveRecord: opts.preSaveRecord }).bestArcadeStreak
+      : 0;
+    const hasNewStreakMilestone = MILESTONE_CATALOG.some(
+      (badge) =>
+        badge.category === 'streak' &&
+        metrics.bestArcadeStreak >= badge.target &&
+        preBest < badge.target
+    );
+    if (!hasNewStreakMilestone) return [];
+  }
+  const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
 
   const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
   const sweepDates = Array.from(sweepSet).sort();
@@ -377,6 +390,7 @@ export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
   const newlyUnlocked = [];
   for (const badge of MILESTONE_CATALOG) {
     if (state.unlocked[badge.id]) continue;
+    if (isYesterdayRepairArchive && badge.category !== 'streak') continue;
     const val = _categoryValue(badge.category, metrics, sweepCount);
     if (val >= badge.target) {
       state.unlocked[badge.id] = { unlockedAt: today };
