@@ -722,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 432 + 2 * len(dated_dirs)
+        expected_total = 438 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -2332,7 +2332,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             r"<td\b[^>]*>\s*(?:Croatia|Spain|England|Germany|France|Italy|Brazil|Netherlands|Sweden|Belgium|Switzerland|Norway|Denmark|Poland|Scotland|Wales|Greece|Turkey|Japan|Morocco|Ivory Coast|United States|Mexico)\s*</td>"
         )
 
-        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 58)
+        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 60)
         for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
             for lang, p in (("en", en_path), ("es", es_path)):
                 rel = p.strip("/") + "/index.html"

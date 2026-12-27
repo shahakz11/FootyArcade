@@ -681,10 +681,6 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/jugar/",
         )
         parent_hub_routes = (
-            "/awards",
-            "/awards/",
-            "/es/premios",
-            "/es/premios/",
             "/es/ligas/world-cup",
             "/es/ligas/world-cup/",
         )
@@ -712,10 +708,6 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/play/": "/play/pass-and-play/",
             "/es/jugar": "/es/jugar/pasa-y-juega/",
             "/es/jugar/": "/es/jugar/pasa-y-juega/",
-            "/awards": "/awards/ballon-dor/",
-            "/awards/": "/awards/ballon-dor/",
-            "/es/premios": "/es/premios/balon-de-oro/",
-            "/es/premios/": "/es/premios/balon-de-oro/",
             "/es/ligas/world-cup": "/es/ligas/mundial/",
             "/es/ligas/world-cup/": "/es/ligas/mundial/",
             "/templates/played_with_template.html": "/games/played_with.html",
@@ -804,10 +796,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     f"Redirect {source} must appear before /templates/** catch-all",
                 )
 
-        # Ensure /play, /es/jugar, /awards, and /es/premios root redirects do not intercept child routes
+        # Ensure /play, /es/jugar, and /es/ligas/world-cup root redirects do not intercept child or live awards hub routes
         for child_route in (
             "/play/pass-and-play/",
             "/es/jugar/pasa-y-juega/",
+            "/awards/",
+            "/es/premios/",
             "/awards/ballon-dor/",
             "/es/premios/balon-de-oro/",
         ):
@@ -1282,9 +1276,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 432)
+            self.assertEqual(len(core_nodes), 438)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 432 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 438 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1561,7 +1555,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 432 + 2 * len(dated_dirs)
+        expected_canonical_count = 438 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2014,7 +2008,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 432 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 438 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2442,8 +2436,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            397,
-            f"Expected exactly 397 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            403,
+            f"Expected exactly 403 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2507,7 +2501,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 446)
+            self.assertEqual(len(future_locs), 452)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2766,7 +2760,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 432 + 2 * len(dated_dirs)
+        expected_canonical_count = 438 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

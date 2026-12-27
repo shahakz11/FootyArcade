@@ -1464,8 +1464,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            375,
-            f"Expected 375 non-game HTML pages, found {len(non_game_pages)}",
+            381,
+            f"Expected 381 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -2048,8 +2048,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            377,
-            f"Expected 377 non-game HTML pages, found {len(non_game_pages)}",
+            383,
+            f"Expected 383 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='

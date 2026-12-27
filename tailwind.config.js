@@ -43,6 +43,7 @@ module.exports = {
     './games/footy-lobby.js',
     './games/footy-i18n.js',
     './games/footy-top10-engine.js',
+    './games/entity-micro-trivia.js',
   ],
   theme: {
     extend: {

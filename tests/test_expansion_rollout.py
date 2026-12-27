@@ -146,11 +146,11 @@ class TestExpansionRollout(unittest.TestCase):
                 )
 
     def test_32_entity_hubs_and_4_parent_directory_indexes(self):
-        """40 clubs + 16 nations + Europa League + Ballon d'Or + 4 parent indexes exist with required JSON-LD and parent links."""
+        """40 clubs + 16 nations + 4 special hubs + 6 parent directory indexes exist with required JSON-LD and parent links."""
         self.assertEqual(len(build_entity_hubs.CLUB_HUB_CONFIGS), 40)
         self.assertEqual(len(build_entity_hubs.NATION_HUB_CONFIGS), 16)
-        self.assertEqual(len(build_entity_hubs.SPECIAL_ENTITY_HUB_CONFIGS), 2)
-        self.assertEqual(len(build_entity_hubs.ENTITY_DIRECTORY_ROUTES), 2)
+        self.assertEqual(len(build_entity_hubs.SPECIAL_ENTITY_HUB_CONFIGS), 4)
+        self.assertEqual(len(build_entity_hubs.ENTITY_DIRECTORY_ROUTES), 3)
 
         for en_path, es_path in build_entity_hubs.ENTITY_DIRECTORY_ROUTES:
             for p in (en_path, es_path):
@@ -171,6 +171,8 @@ class TestExpansionRollout(unittest.TestCase):
                 en_parent, es_parent = "/nations/", "/es/selecciones/"
             elif en_path.startswith("/leagues/"):
                 en_parent, es_parent = "/leagues/", "/es/ligas/"
+            elif en_path.startswith("/awards/"):
+                en_parent, es_parent = "/awards/", "/es/premios/"
             else:
                 en_parent, es_parent = "/", "/es/"
             for p, parent in ((en_path, en_parent), (es_path, es_parent)):

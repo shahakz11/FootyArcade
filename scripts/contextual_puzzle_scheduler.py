@@ -2137,6 +2137,44 @@ def build_schedule_ledger(
     upcoming_fixture_entities, dynamic_marquee_clubs = _build_fixture_lookahead_index(
         fixtures_map, start_date, total_days, effective_min_days=effective_min_days
     )
+    _named_derby_keywords = (
+        "clásico",
+        "clasico",
+        "clássico",
+        "classique",
+        "madonnina",
+        "klassiker",
+        "north london",
+        "manchester derby",
+        "north west",
+        "derby d",
+        "madrid derby",
+        "capitale",
+        "seville derby",
+        "basque derby",
+        "valencian",
+        "lisboa",
+        "merseyside derby",
+        "derbi barcelon",
+        "derby della mole",
+        "west london derby",
+        "derby del sole",
+        "olympico",
+    )
+    named_derby_days = set()
+    for _fx_d_str, _raw_fxs in (fixtures_map or {}).items():
+        _fx_d = _parse_date(_fx_d_str)
+        if _fx_d is None:
+            continue
+        _fxs_list = (
+            [_raw_fxs]
+            if isinstance(_raw_fxs, dict)
+            else (_raw_fxs if isinstance(_raw_fxs, list) else [])
+        )
+        if _fxs_list and isinstance(_fxs_list[0], dict):
+            _clash_lower = str(_fxs_list[0].get("clash_name", "")).lower()
+            if any(kw in _clash_lower for kw in _named_derby_keywords):
+                named_derby_days.add((_fx_d - start_date).days)
     bucket_valid_entities = _build_bucket_valid_entities(metadata)
     marquee_puzzles = set()
     for canon_club in dynamic_marquee_clubs:
@@ -3287,9 +3325,39 @@ def build_schedule_ledger(
             selected_pfc = None
             pfc_upcoming_clubs = upcoming_fixture_entities[day_idx].get("passport_fc", {})
             if matchday_canon_clubs:
+                pfc_store = _entity_store("passport_fc")
+                pfc_min_gap = effective_min_days["passport_fc"]
+                pfc_valid_pool = bucket_valid_entities.get("passport_fc")
+
+                def _pfc_club_priority(item):
+                    idx_pos, club_key = item
+                    upcoming_list = pfc_upcoming_clubs.get(club_key, ())
+                    kills_derby = 0
+                    kills_primary = 0
+                    kills_any = 0
+                    for fx_day_idx, is_primary, opponent in upcoming_list:
+                        opp_last = (
+                            pfc_store.get(opponent)
+                            if (pfc_store is not None and opponent)
+                            else None
+                        )
+                        opp_missing = (not opponent) or (
+                            pfc_valid_pool is not None and opponent not in pfc_valid_pool
+                        )
+                        opp_frozen = opp_missing or (
+                            opp_last is not None and (fx_day_idx - opp_last) < pfc_min_gap
+                        )
+                        if opp_frozen:
+                            kills_any += 1
+                            if is_primary:
+                                kills_primary += 1
+                                if fx_day_idx in named_derby_days:
+                                    kills_derby += 1
+                    return (kills_derby, kills_primary, kills_any, len(upcoming_list), idx_pos)
+
                 ordered_pfc_clubs = sorted(
                     enumerate(matchday_canon_clubs),
-                    key=lambda item: (len(pfc_upcoming_clubs.get(item[1], ())), item[0]),
+                    key=_pfc_club_priority,
                 )
                 for _, c in ordered_pfc_clubs:
                     selected_pfc = select_first_valid(

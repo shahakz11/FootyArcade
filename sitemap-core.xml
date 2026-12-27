@@ -410,6 +410,15 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/awards/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/clubs/real-madrid/</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>weekly</changefreq>
@@ -937,6 +946,24 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/balon-de-oro/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/ballon-dor/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/awards/champions-league-winners/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/champions-league-winners/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/awards/world-cup-winners/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/world-cup-winners/"/>
   </url>
   <url>
     <loc>https://playmaker.best/play/pass-and-play/</loc>
@@ -2248,6 +2275,15 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/es/premios/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/es/clubes/real-madrid/</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>weekly</changefreq>
@@ -2775,6 +2811,24 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/balon-de-oro/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/ballon-dor/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/premios/ganadores-champions-league/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/champions-league-winners/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/premios/ganadores-mundial/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/world-cup-winners/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/jugar/pasa-y-juega/</loc>
