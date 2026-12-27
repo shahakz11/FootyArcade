@@ -111,6 +111,7 @@ PROMOTED_LEAGUE_MODES = {
         "club_connect",
         "top_transfers",
         "top_scorers",
+        "linem_up",
         "this_and_that",
         "player_chain",
         *WAVE_1_MODES,
@@ -645,7 +646,11 @@ LEAGUE_META = {
             ),
             "linem_up": (
                 "Once Inicial de la UEFA Europa League te reta a reconstruir seis titulares "
-                "ocultos de grandes noches europeas combinando formación, dorsal y bandera."
+                "ocultos de grandes noches europeas combinando formación, dorsal y bandera. "
+                "Desde las finales ganadas por Sevilla, Villarreal, Eintracht Frankfurt, Atalanta "
+                "y Tottenham hasta eliminatorias inolvidables en Old Trafford, Anfield, Camp Nou y "
+                "Mestalla, dominar los esquemas 3-4-2-1 y 4-2-3-1 desbloquea defensas, mediocentros "
+                "y goleadores decisivos de noches de jueves."
             ),
             "this_and_that": (
                 "Esto y Aquello de la UEFA Europa League cruza a grandes clubes del torneo —Sevilla, "
@@ -2564,6 +2569,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     f"Never—every puzzle uses the official starting XI from kick-off, giving you 16 visible teammates to triangulate the 6 missing starters within {lives_label}.",
                 ),
             ],
+            "europa-league": [
+                (
+                    "How many UEFA Europa League matches are playable in this Lin'em Up pack?",
+                    f"This curated Thursday-night archive features {pack_total} verified Europa League finals and knockout classics—including {sample_match} and {row1[1]} ({row1[2]})—with official starting XIs.",
+                ),
+                (
+                    "Which iconic UEFA Europa League Finals appear in the lineup pack?",
+                    f"Relive Bilbao 2025, Dublin 2024, Budapest 2023, Seville 2022, Gdańsk 2021, Cologne 2020, Baku 2019, Lyon 2018, Stockholm 2017, Basel 2016, and Turin 2014 ({row_last[0]}–{row0[0]}).",
+                ),
+                (
+                    "How do Sevilla, Atalanta, and Eintracht Frankfurt shapes help solve boards?",
+                    "Europa League champions frequently deploy back-three wing-back systems (3-4-2-1) or classic 4-2-3-1 double pivots—matching each slot's zone with its nationality flag isolates hidden stars fast.",
+                ),
+                (
+                    "Do penalty-shootout substitutes appear on Europa League Final pitch boards?",
+                    f"No—every Europa League Lin'em Up puzzle locks to the 22 kick-off starters, hiding one defender, one midfielder, and one forward per side across {lives_label}.",
+                ),
+            ],
             "world-cup": [
                 (
                     "Which historic tournaments are featured in World Cup Lin'em Up?",
@@ -3423,6 +3446,24 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 f"Nunca: cada tablero refleja fielmente el once inicial del pitido de arranque, con 16 titulares visibles para deducir los 6 huecos dentro de tus {lives_label}.",
             ),
         ],
+        "europa-league": [
+            (
+                "¿Qué duelos históricos reúne Once Inicial de la Europa League?",
+                f"Esta selección especial recopila {pack_total} finales y cruces eliminatorios memorables —como {sample_match} o {row1[1]} ({row1[2]})— extraídos directamente de hojas arbitrales UEFA.",
+            ),
+            (
+                "¿Qué finales europeas recientes se pueden revivir en este reto?",
+                f"Están presentes Bilbao 2025, Dublín 2024, Budapest 2023, Sevilla 2022, Gdansk 2021, Colonia 2020, Bakú 2019, Lyon 2018, Estocolmo 2017, Basilea 2016 y Turín 2014 ({row_last[0]}–{row0[0]}).",
+            ),
+            (
+                "¿Por qué dominan sistemas 3-4-2-1 y 4-2-3-1 entre los campeones de jueves?",
+                "Sevilla, Atalanta, Villarreal y Eintracht Frankfurt triunfaron alternando carrileros largos y dobles pivotes sólidos; observar la banda y la nacionalidad despeja rápidamente cada incógnita.",
+            ),
+            (
+                "¿Aparecen revulsivos de prórroga o lanzadores de penaltis en las pizarras?",
+                f"No: únicamente figuran los 22 futbolistas que saltaron al césped al inicio, con un zaguero, un mediocentro y un atacante ocultos por escuadra para resolver con {lives_label}.",
+            ),
+        ],
         "world-cup": [
             (
                 "¿Qué partidos históricos reúne Once Inicial del Mundial?",
@@ -3891,6 +3932,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Resuelve el bloque medio con pistas",
                         "Cruza el año de la eliminatoria con la bandera del futbolista para completar los partidos europeos pendientes.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Examina la noche europea de jueves",
+                        f"Consulta resultado, fase eliminatoria y dorsales visibles a lo largo de {pack_total} {unit} de UEFA Europa League.",
+                    ),
+                    (
+                        "Descifra seis ausentes en la pizarra",
+                        f"Elige cada hueco libre del césped y escribe el nombre exacto del acta arbitral preservando tus {lives_label}.",
+                    ),
+                    (
+                        "Relaciona club campeón, dorsal y país",
+                        "Recuerda campañas ganadoras de Sevilla, Villarreal, Roma o Atalanta para clavar finales y remontadas sin gastar pistas.",
                     ),
                 ],
                 "world-cup": [
@@ -4556,6 +4611,20 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Crack Midfield Slots With Clues",
                         "Match the tournament year against player nationalities and initials to finish Europe's greatest nights.",
+                    ),
+                ],
+                "europa-league": [
+                    (
+                        "Read the Thursday-Night Knockout Sheet",
+                        f"Check the final score, knockout round, and visible shirt numbers across {pack_total} {unit} of UEFA Europa League drama.",
+                    ),
+                    (
+                        "Rebuild All Six Hidden Starters",
+                        f"Click each masked defender, midfielder, or forward slot and pick the verified kick-off starter within {lives_label}.",
+                    ),
+                    (
+                        "Use Club Pedigree & Nationality Clues",
+                        "Pair tournament specialists like Sevilla, Atalanta, Villarreal, and Eintracht Frankfurt with flag and number clues to clear every board.",
                     ),
                 ],
                 "world-cup": [
@@ -5667,6 +5736,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             "premier-league": "Claves Verificadas de Clásicos Ingleses",
             "la-liga": "Datos de Alineaciones Clásicas de LaLiga",
             "champions-league": "Noches Europeas Verificadas en Once Inicial",
+            "europa-league": "Finales y Eliminatorias de Europa League en Once Inicial",
             "world-cup": "Actas Históricas de Once Inicial del Mundial",
             "serie-a": "Clásicos Tácticos Verificados de la Serie A",
             "bundesliga": "Partidos Históricos Verificados de Bundesliga",
@@ -5709,6 +5779,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             "premier-league": "Premier League Classic Lineup Highlights",
             "la-liga": "La Liga Historic XI Archive Notes",
             "champions-league": "Champions League Classic Lineup Benchmarks",
+            "europa-league": "UEFA Europa League Classic Lineup Benchmarks",
             "world-cup": "World Cup Historic Match Sheet Notes",
             "serie-a": "Serie A Tactical Lineup Highlights",
             "bundesliga": "Bundesliga Classic Lineup Notes",
@@ -6039,7 +6110,7 @@ def _render_editorial_article(
         other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
         other_name = other["name_es"] if is_es else other["name_en"]
         sibling_links.append(
-            f'<a href="{other_href}" class="text-accent hover:underline font-bold">{html_lib.escape(other_name)}</a>'
+            f'<a href="{other_href}" class="inline-flex items-center min-h-[44px] text-accent hover:underline font-bold">{html_lib.escape(other_name)}</a>'
         )
     sibling_links_html = ' <span aria-hidden="true">·</span> '.join(sibling_links)
 

@@ -2116,7 +2116,7 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         pill_lines = []
         for l_href, l_label in league_editions:
             pill_lines.append(
-                f'        <a href="{_escape_attr(l_href)}" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors">'
+                f'        <a href="{_escape_attr(l_href)}" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors">'
                 f"<span>{_escape_text(l_label)}</span>"
                 f'<span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span>'
                 f"</a>"
@@ -2885,6 +2885,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/premier-league/linem-up/", "Premier League"),
             ("/leagues/la-liga/linem-up/", "La Liga"),
             ("/leagues/champions-league/linem-up/", "Champions League"),
+            ("/leagues/europa-league/linem-up/", "Europa League"),
             ("/leagues/world-cup/linem-up/", "World Cup"),
             ("/leagues/serie-a/linem-up/", "Serie A"),
             ("/leagues/bundesliga/linem-up/", "Bundesliga"),
@@ -2894,6 +2895,7 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/premier-league/once-inicial/", "Premier League"),
             ("/es/ligas/la-liga/once-inicial/", "LaLiga"),
             ("/es/ligas/champions-league/once-inicial/", "Champions League"),
+            ("/es/ligas/europa-league/once-inicial/", "Europa League"),
             ("/es/ligas/mundial/once-inicial/", "Mundial"),
             ("/es/ligas/serie-a/once-inicial/", "Serie A"),
             ("/es/ligas/bundesliga/once-inicial/", "Bundesliga"),

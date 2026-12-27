@@ -439,16 +439,24 @@ CURATED_ICONIC_MATCHES = [
     # Continental Derbies & Showdowns
     3058666,  # Day 45: 2019 Bundesliga — Bayern Munich 5-0 Borussia Dortmund (Der Klassiker Demolition)
     3229392,  # Day 46: 2020 Serie A — Inter Milan 4-2 AC Milan (Madonnina Comeback from 0-2)
+    # UEFA Europa League Finals (EL)
+    4343513,  # 2024 UEL Final — Atalanta 3-0 Bayer Leverkusen (Lookman Hat-trick)
+    4077815,  # 2023 UEL Final — Sevilla 1-1 (4-1p) Roma (Budapest)
+    3812392,  # 2022 UEL Final — Eintracht Frankfurt 1-1 (5-4p) Rangers (Seville)
+    3562548,  # 2021 UEL Final — Villarreal 1-1 (11-10p) Manchester United (Gdansk)
+    3421018,  # 2020 UEL Final — Sevilla 3-2 Inter Milan (Cologne)
+    3183106,  # 2019 UEL Final — Chelsea 4-1 Arsenal (Baku)
 ]
 
 TARGET_TOTAL_MATCHES = 360
-ALGORITHMIC_COMPETITIONS = {"CL", "GB1", "ES1", "IT1", "L1", "FR1"}
+ALGORITHMIC_COMPETITIONS = {"CL", "EL", "GB1", "ES1", "IT1", "L1", "FR1"}
 COMP_MIN_QUOTAS = {
     "FR1": 18,
     "IT1": 22,
     "L1": 22,
     "GB1": 26,
     "ES1": 26,
+    "EL": 20,
     "CL": 45,
 }
 RECENT_SEASONS = (2024, 2025)
@@ -763,8 +771,8 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
 
         score = combined_mv_m
         score += min(total_goals, 7) * 25.0
-        if comp_id == "CL" and any(kr.lower() in round_str.lower() for kr in knockout_rounds):
-            score += 140.0
+        if comp_id in ("CL", "EL") and any(kr.lower() in round_str.lower() for kr in knockout_rounds):
+            score += 140.0 if comp_id == "CL" else 110.0
         if season_int == 2025:
             score += 90.0
         elif season_int == 2024:
@@ -813,9 +821,9 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
         season_counts[int(g["season"])] += 1
         return True
 
-    # Phase A1: Guarantee recent seasons (2024/25 and 2025/26) across leagues, including FR1/IT1/L1
+    # Phase A1: Guarantee recent seasons (2024/25 and 2025/26) across leagues, including FR1/IT1/L1/EL
     for target_season in RECENT_SEASONS:
-        for req_comp in ["FR1", "IT1", "L1", "GB1", "ES1", "CL"]:
+        for req_comp in ["FR1", "IT1", "L1", "GB1", "ES1", "EL", "CL"]:
             added_for_comp = 0
             for _, s_int, gid, cid in scored_candidates:
                 if s_int == target_season and cid == req_comp:
@@ -824,8 +832,8 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
                         if added_for_comp >= 4:
                             break
 
-    # Phase A2: Enforce minimum quotas for FR1, IT1, L1, GB1, ES1, CL
-    for req_comp in ["FR1", "IT1", "L1", "GB1", "ES1", "CL"]:
+    # Phase A2: Enforce minimum quotas for FR1, IT1, L1, GB1, ES1, EL, CL
+    for req_comp in ["FR1", "IT1", "L1", "GB1", "ES1", "EL", "CL"]:
         min_q = COMP_MIN_QUOTAS[req_comp]
         if comp_counts[req_comp] >= min_q:
             continue

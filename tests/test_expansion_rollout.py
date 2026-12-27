@@ -101,7 +101,7 @@ class TestExpansionRollout(unittest.TestCase):
 
     def test_all_83_league_mode_pairs_and_spanish_world_cup_alignment(self):
         """All 83 EN/ES league packs exist, 0 /es/ligas/world-cup/ URLs remain, and 10 301 redirects are configured."""
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 94)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
         self.assertFalse(
             (REPO_ROOT / "es" / "ligas" / "world-cup").exists(),
             "Legacy es/ligas/world-cup directory must be removed",

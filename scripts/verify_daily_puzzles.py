@@ -7424,6 +7424,39 @@ class PuzzleVerifier:
                         peak_mv_map=peak_mv_map,
                     )
 
+        # 2c-ii. Audit data/europa_league_linem_up.json
+        el_lu_path = os.path.join(root_dir, "data", "europa_league_linem_up.json")
+        if os.path.exists(el_lu_path):
+            try:
+                with open(el_lu_path, encoding="utf-8") as f:
+                    el_lu = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "europa_league_linem_up",
+                    0,
+                    "ERROR",
+                    f"data/europa_league_linem_up.json: failed to parse JSON ({exc})",
+                )
+                el_lu = None
+
+            if el_lu is not None:
+                if not isinstance(el_lu, list) or not el_lu:
+                    self.log_issue(
+                        "europa_league_linem_up",
+                        0,
+                        "ERROR",
+                        "data/europa_league_linem_up.json: top-level JSON must be a non-empty list",
+                    )
+                else:
+                    peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                    self._audit_world_cup_linem_up_matches(
+                        el_lu,
+                        dataset_label="europa_league_linem_up",
+                        source_label="data/europa_league_linem_up.json",
+                        root_dir=root_dir,
+                        peak_mv_map=peak_mv_map,
+                    )
+
         # 2d. Audit data/league_membership_index.json
         lmi_path = os.path.join(root_dir, "data", "league_membership_index.json")
         if os.path.exists(lmi_path):
@@ -8384,7 +8417,12 @@ class PuzzleVerifier:
                     dataset_label="league_packs",
                     source_label=rel_posix,
                 )
-            elif rel_posix.startswith("games/league-packs/world-cup/linem_up/c"):
+            elif rel_posix.startswith(
+                (
+                    "games/league-packs/world-cup/linem_up/c",
+                    "games/league-packs/europa-league/linem_up/c",
+                )
+            ):
                 if peak_mv_map is None:
                     peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
                 self._audit_world_cup_linem_up_matches(
