@@ -162,19 +162,39 @@ const STANDALONE_TARGETS = [
     charset: 'utf8',
   },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
-  { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   {
-    src: 'games/footy-league-hub.js',
-    out: 'games/footy-league-hub.min.js',
+    src: 'src/footy-league-mode.js',
+    out: 'games/footy-league-mode.min.js',
+    compatOut: 'games/footy-league-mode.js',
+    compatModules: [
+      'src/league-shared/league-storage.js',
+      'src/league-shared/pack-pool.js',
+      'src/footy-league-mode.js',
+    ],
     js: true,
+    bundle: true,
+    format: 'iife',
+  },
+  {
+    src: 'src/footy-league-hub.js',
+    out: 'games/footy-league-hub.min.js',
+    compatOut: 'games/footy-league-hub.js',
+    compatModules: ['src/league-shared/league-storage.js', 'src/footy-league-hub.js'],
+    js: true,
+    bundle: true,
+    format: 'iife',
     minifyInlineCss: true,
   },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   {
-    src: 'games/footy-pass-and-play.js',
+    src: 'src/footy-pass-and-play.js',
     out: 'games/footy-pass-and-play.min.js',
+    compatOut: 'games/footy-pass-and-play.js',
+    compatModules: ['src/league-shared/pack-pool.js', 'src/footy-pass-and-play.js'],
     js: true,
+    bundle: true,
+    format: 'iife',
     minifyInlineCss: true,
   },
   { src: 'games/footy-sfx.js', out: 'games/footy-sfx.min.js', js: true },
@@ -2162,7 +2182,7 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   const sourcePaths = [
     ...FOOTY_SHELL_JS_MODULES.map((mod) => path.join(jsDir, mod)),
     path.join(jsDir, 'shell.js'),
-    path.join(rootDir, 'games', 'footy-league-hub.js'),
+    path.join(rootDir, 'src', 'footy-league-hub.js'),
   ];
   const callRe =
     /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
@@ -2393,10 +2413,77 @@ function minifyInlineStyleTemplates(rawSource) {
   );
 }
 
-function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
+async function buildCompatIife(target) {
+  const chunks = target.compatModules.map((relMod) => {
+    const raw = fs.readFileSync(path.join(ROOT, relMod), 'utf8');
+    const body = stripModuleSyntax(raw);
+    return `  // ── Module: ${relMod} ──\n${body}`;
+  });
+  const assembled = [
+    '/*',
+    ` * Generated from ${target.src} and shared modules via \`npm run build:runtime\` — edit modular sources, not this file.`,
+    ' */',
+    '(function () {',
+    "  'use strict';",
+    '',
+    chunks.join('\n\n'),
+    '})();',
+    '',
+  ].join('\n');
+  return prettier.format(assembled, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+async function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
+  const results = [];
+  if (target.compatOut && Array.isArray(target.compatModules)) {
+    const compatContent = await buildCompatIife(target);
+    results.push({
+      relOut: target.compatOut,
+      absOut: path.join(ROOT, target.compatOut),
+      content: compatContent,
+    });
+  }
   let result;
+  if (target.bundle) {
+    const plugins = target.minifyInlineCss
+      ? [
+          {
+            name: 'minify-inline-css',
+            setup(build) {
+              build.onLoad({ filter: /\.js$/ }, (args) => ({
+                contents: minifyInlineStyleTemplates(fs.readFileSync(args.path, 'utf8')),
+                loader: 'js',
+              }));
+            },
+          },
+        ]
+      : [];
+    result = await esbuild.build({
+      entryPoints: [entry],
+      bundle: true,
+      minify: true,
+      target: 'es2022',
+      legalComments: 'none',
+      ...(target.format ? { format: target.format } : {}),
+      ...(target.charset ? { charset: target.charset } : {}),
+      ...(plugins.length ? { plugins } : {}),
+      write: false,
+      outfile,
+    });
+    let content = result.outputFiles[0].text;
+    if (target.minifyInlineCss) {
+      content = compactMinJsInlineStyles(compactHtmlTemplateWhitespace(content));
+    } else if (target.js) {
+      content = compactHtmlTemplateWhitespace(content);
+    }
+    results.push({ relOut: target.out, absOut: outfile, content });
+    return results;
+  }
   if (
     target.compactI18n ||
     target.compactFallbackGames ||
@@ -2426,7 +2513,8 @@ function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
     if (target.shellOnly && shellI18nKeys) {
       verifyShellI18nBundle(content, target.compactI18n, shellI18nKeys);
     }
-    return [{ relOut: target.out, absOut: outfile, content }];
+    results.push({ relOut: target.out, absOut: outfile, content });
+    return results;
   }
   result = esbuild.buildSync({
     entryPoints: [entry],
@@ -2443,7 +2531,8 @@ function buildStandaloneTarget(target, bilingualKeys, glossary, shellI18nKeys) {
   } else if (target.css) {
     content = compactMinifiedCss(content);
   }
-  return [{ relOut: target.out, absOut: outfile, content }];
+  results.push({ relOut: target.out, absOut: outfile, content });
+  return results;
 }
 
 const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
@@ -2890,7 +2979,9 @@ async function main() {
 
   const shellI18nKeys = collectShellI18nKeys(bilingualKeys, ROOT);
   for (const target of STANDALONE_TARGETS) {
-    outputs.push(...buildStandaloneTarget(target, bilingualKeys, esGlossary, shellI18nKeys));
+    outputs.push(
+      ...(await buildStandaloneTarget(target, bilingualKeys, esGlossary, shellI18nKeys))
+    );
   }
 
   const chunksDir = path.join(ROOT, 'games', 'chunks');

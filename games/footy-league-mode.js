@@ -1,14 +1,143 @@
 /*
- * Playmaker / FootyArcade — Standalone Query-Parameter League Mode Runtime
- * Loaded after footy-permalink.min.js on hub-linked game pages.
- * When ?league={slug} is valid for the current game, fetches the compact
- * manifest from games/league-packs/{slug}/{gameId}/index.json, loads only the
- * required 10-puzzle chunk (and shared step-0 pool for player_chain), renders
- * a localized EN/ES league context bar, and scopes FootyStorage/localStorage
- * keys per league so daily streaks and Back-in-Time archives remain untouched.
+ * Generated from src/footy-league-mode.js and shared modules via `npm run build:runtime` — edit modular sources, not this file.
  */
 (function () {
   'use strict';
+
+  // ── Module: src/league-shared/league-storage.js ──
+  /*
+   * Playmaker / FootyArcade — Shared League Progress Storage Helpers
+   * Zero-dependency ES module bundled into footy-league-mode and footy-league-hub.
+   */
+
+  function readLeagueStorage(gameId, slug) {
+    try {
+      const raw =
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem(`footy_v2_${gameId}_league_${slug}`);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getSolvedPuzzleNums(data) {
+    const solved = new Set();
+    const hist = data && data.history && typeof data.history === 'object' ? data.history : {};
+    for (const k of Object.keys(hist)) {
+      if (!k.startsWith('bit_')) {
+        const n = parseInt(k, 10);
+        if (Number.isFinite(n) && n >= 1) solved.add(n);
+      }
+    }
+    return solved;
+  }
+
+  // ── Module: src/league-shared/pack-pool.js ──
+  /*
+   * Playmaker / FootyArcade — Shared League Pack Cache & Step-0 Pool Hydration Helpers
+   * Bundled into footy-league-mode and footy-pass-and-play at build time.
+   */
+
+  const COMPACT_POOL_KEYS = ['valid_id_deltas', 'valid_custom_ids', 'valid_names_no_id'];
+
+  function getSharedPackCache(fallbackCache) {
+    if (typeof window !== 'undefined' && window) {
+      if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
+        window.__faLeaguePackCache = Object.create(null);
+      }
+      return window.__faLeaguePackCache;
+    }
+    return fallbackCache || Object.create(null);
+  }
+
+  function getSharedPackEntry(leagueSlug, gameId, fallbackCache) {
+    const cache = getSharedPackCache(fallbackCache);
+    const cacheKey = `${leagueSlug}:${gameId}`;
+    let entry = cache[cacheKey];
+    if (!entry || typeof entry !== 'object') {
+      entry = {
+        manifest: null,
+        manifestPromise: null,
+        chunks: Object.create(null),
+        chunkPromises: Object.create(null),
+      };
+      cache[cacheKey] = entry;
+    } else {
+      if (!entry.chunks || typeof entry.chunks !== 'object') {
+        entry.chunks = Object.create(null);
+      }
+      if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
+        entry.chunkPromises = Object.create(null);
+      }
+    }
+    return entry;
+  }
+
+  function resolveLeaguePoolUrl(packsBase, poolId, poolHash) {
+    const base = String(packsBase || '').replace(/\/+$/, '');
+    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
+    return `${base}/_pools/${encodeURIComponent(poolId)}.json${q}`;
+  }
+
+  function isCompactPoolPayload(poolData) {
+    return Boolean(
+      poolData &&
+      typeof poolData === 'object' &&
+      !Array.isArray(poolData) &&
+      COMPACT_POOL_KEYS.some((k) => Array.isArray(poolData[k]))
+    );
+  }
+
+  function isValidPoolPayload(poolData) {
+    return (
+      isCompactPoolPayload(poolData) ||
+      Array.isArray(poolData) ||
+      Array.isArray(poolData?.valid_players)
+    );
+  }
+
+  function hydrateStep0Pool(step0, poolData) {
+    if (!step0 || !isValidPoolPayload(poolData)) {
+      return false;
+    }
+    if (isCompactPoolPayload(poolData)) {
+      for (const k of COMPACT_POOL_KEYS) {
+        if (Array.isArray(poolData[k])) step0[k] = poolData[k];
+      }
+      if (typeof poolData.valid_players_count === 'number') {
+        step0.valid_players_count = poolData.valid_players_count;
+      }
+      if (poolData.valid_names_pool) {
+        step0.valid_names_pool = poolData.valid_names_pool;
+      }
+      if (typeof poolData.rarity_weights === 'string') {
+        step0.rarity_weights = poolData.rarity_weights;
+      }
+      if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
+        step0.rarity_benchmarks = poolData.rarity_benchmarks;
+      }
+    } else {
+      step0.valid_players = Array.isArray(poolData) ? poolData : poolData.valid_players;
+      if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+        step0.valid_player_ids = poolData.valid_player_ids;
+      }
+    }
+    delete step0.valid_players_pool;
+    return true;
+  }
+
+  // ── Module: src/footy-league-mode.js ──
+  /*
+   * Playmaker / FootyArcade — Standalone Query-Parameter League Mode Runtime
+   * Loaded after footy-permalink.min.js on hub-linked game pages.
+   * When ?league={slug} is valid for the current game, fetches the compact
+   * manifest from games/league-packs/{slug}/{gameId}/index.json, loads only the
+   * required 10-puzzle chunk (and shared step-0 pool for player_chain), renders
+   * a localized EN/ES league context bar, and scopes FootyStorage/localStorage
+   * keys per league so daily streaks and Back-in-Time archives remain untouched.
+   */
 
   const DOMESTIC_LEAGUE_MODES = [
     'top_scorers',
@@ -111,30 +240,6 @@
     if (lang === 'es') return `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`;
     if (lang === 'pt') return `/pt/ligas/${slug === 'world-cup' ? 'copa-do-mundo' : slug}/`;
     return `/leagues/${slug}/`;
-  }
-
-  function readLeagueStorage(gameId, slug) {
-    try {
-      if (typeof localStorage === 'undefined') return null;
-      const raw = localStorage.getItem(`footy_v2_${gameId}_league_${slug}`);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function getSolvedPuzzleNums(data) {
-    const solved = new Set();
-    const hist = data && data.history && typeof data.history === 'object' ? data.history : {};
-    Object.keys(hist).forEach((k) => {
-      if (typeof k === 'string' && !k.startsWith('bit_')) {
-        const n = parseInt(k, 10);
-        if (Number.isFinite(n) && n >= 1) solved.add(n);
-      }
-    });
-    return solved;
   }
 
   function getPackProgress(gameIdArg) {
@@ -428,12 +533,6 @@
     const base = resolveLeaguePacksBase();
     const q = chunkHash ? `?v=${encodeURIComponent(chunkHash)}` : '';
     return `${base}/${encodeURIComponent(league)}/${encodeURIComponent(gameId)}/c${chunkIdx}.json${q}`;
-  }
-
-  function resolveLeaguePoolUrl(poolId, poolHash) {
-    const base = resolveLeaguePacksBase();
-    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
-    return `${base}/_pools/${encodeURIComponent(poolId)}.json${q}`;
   }
 
   function selectPuzzleIndex(manifestOrPuzzles, parsed) {
@@ -1306,37 +1405,6 @@
             });
         };
 
-        const getSharedPackEntry = (leagueSlug, gid) => {
-          let cache;
-          if (typeof window !== 'undefined' && window) {
-            if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
-              window.__faLeaguePackCache = Object.create(null);
-            }
-            cache = window.__faLeaguePackCache;
-          } else {
-            cache = Object.create(null);
-          }
-          const cacheKey = `${leagueSlug}:${gid}`;
-          let entry = cache[cacheKey];
-          if (!entry || typeof entry !== 'object') {
-            entry = {
-              manifest: null,
-              manifestPromise: null,
-              chunks: Object.create(null),
-              chunkPromises: Object.create(null),
-            };
-            cache[cacheKey] = entry;
-          } else {
-            if (!entry.chunks || typeof entry.chunks !== 'object') {
-              entry.chunks = Object.create(null);
-            }
-            if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
-              entry.chunkPromises = Object.create(null);
-            }
-          }
-          return entry;
-        };
-
         const sharedEntry = getSharedPackEntry(parsed.league, gameId);
         const rawManifestPromise = consumedPrefetch
           ? Promise.resolve(consumedPrefetch.manifestPromise).catch((err) => {
@@ -1392,7 +1460,7 @@
                 ? String(manifest.pools[prefetchedPoolId])
                 : '';
             const prefetchedPoolUrl = prefetchedPoolId
-              ? resolveLeaguePoolUrl(prefetchedPoolId, prefetchedPoolHash)
+              ? resolveLeaguePoolUrl(resolveLeaguePacksBase(), prefetchedPoolId, prefetchedPoolHash)
               : '';
 
             loadStage = 'chunk';
@@ -1456,58 +1524,15 @@
               const loadPool =
                 prefetchedPool !== null && prefetchedPoolId === String(poolId)
                   ? Promise.resolve(prefetchedPool)
-                  : fetchJson(resolveLeaguePoolUrl(poolId, poolHash), 'pool');
+                  : fetchJson(
+                      resolveLeaguePoolUrl(resolveLeaguePacksBase(), poolId, poolHash),
+                      'pool'
+                    );
 
               return loadPool.then((poolData) => {
-                const isCompactPool =
-                  poolData &&
-                  typeof poolData === 'object' &&
-                  !Array.isArray(poolData) &&
-                  (Array.isArray(poolData.valid_id_deltas) ||
-                    Array.isArray(poolData.valid_custom_ids) ||
-                    Array.isArray(poolData.valid_names_no_id));
-                if (isCompactPool) {
-                  if (Array.isArray(poolData.valid_id_deltas)) {
-                    step0.valid_id_deltas = poolData.valid_id_deltas;
-                  }
-                  if (Array.isArray(poolData.valid_custom_ids)) {
-                    step0.valid_custom_ids = poolData.valid_custom_ids;
-                  }
-                  if (Array.isArray(poolData.valid_names_no_id)) {
-                    step0.valid_names_no_id = poolData.valid_names_no_id;
-                  }
-                  if (typeof poolData.valid_players_count === 'number') {
-                    step0.valid_players_count = poolData.valid_players_count;
-                  }
-                  if (poolData.valid_names_pool) {
-                    step0.valid_names_pool = poolData.valid_names_pool;
-                  }
-                  if (typeof poolData.rarity_weights === 'string') {
-                    step0.rarity_weights = poolData.rarity_weights;
-                  }
-                  if (
-                    poolData.rarity_benchmarks &&
-                    typeof poolData.rarity_benchmarks === 'object'
-                  ) {
-                    step0.rarity_benchmarks = poolData.rarity_benchmarks;
-                  }
-                  delete step0.valid_players_pool;
-                  return { manifest, idx, total, entry };
-                }
-
-                const validPlayers = Array.isArray(poolData)
-                  ? poolData
-                  : poolData && Array.isArray(poolData.valid_players)
-                    ? poolData.valid_players
-                    : null;
-                if (!Array.isArray(validPlayers)) {
+                if (!hydrateStep0Pool(step0, poolData)) {
                   throw tagStageError(new Error('Invalid player_chain pool payload'), 'pool');
                 }
-                step0.valid_players = validPlayers;
-                if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
-                  step0.valid_player_ids = poolData.valid_player_ids;
-                }
-                delete step0.valid_players_pool;
                 return { manifest, idx, total, entry };
               });
             });
@@ -1639,7 +1664,8 @@
     parseLeagueParams,
     resolveLeaguePackUrl,
     resolveLeagueChunkUrl,
-    resolveLeaguePoolUrl,
+    resolveLeaguePoolUrl: (poolId, poolHash) =>
+      resolveLeaguePoolUrl(resolveLeaguePacksBase(), poolId, poolHash),
     selectPuzzleIndex,
     buildPuzzleHref,
     getPackProgress,

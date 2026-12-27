@@ -1,34 +1,14 @@
 /*
- * Playmaker / FootyArcade — Standalone League Hub Progress Hydration Runtime
- * Loaded with defer after footy-shell.min.js on English and Spanish league hub
- * pages (/leagues/<slug>/ and /es/ligas/<slug>/).
+ * Generated from src/footy-league-hub.js and shared modules via `npm run build:runtime` — edit modular sources, not this file.
  */
 (function () {
   'use strict';
 
-  const HEX_HUE = {
-    '#00f0ff': 'cyan',
-    '#059669': 'emerald',
-    '#39ff14': 'green',
-    '#f59e0b': 'amber',
-    '#a3e635': 'lime',
-    '#e879f9': 'fuchsia',
-    '#38bdf8': 'sky',
-    '#f97316': 'orange',
-    '#10b981': 'emerald',
-    '#c084fc': 'purple',
-    '#ff6699': 'pink',
-    '#06b6d4': 'teal',
-    '#fb7185': 'rose',
-  };
-  const HUE_RE = new RegExp(
-    `\\bfa-accent-(?:(?:badge|border|hover)-)?(${Object.values(HEX_HUE).join('|')})\\b`
-  );
-  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-
-  const escapeHtml = (s) => String(s || '').replace(/[&<>"]/g, (c) => ESC[c]);
-  const icon = (name, size) =>
-    `<span class="material-symbols-outlined" style="font-size:${size}px" aria-hidden="true">${name}</span>`;
+  // ── Module: src/league-shared/league-storage.js ──
+  /*
+   * Playmaker / FootyArcade — Shared League Progress Storage Helpers
+   * Zero-dependency ES module bundled into footy-league-mode and footy-league-hub.
+   */
 
   function readLeagueStorage(gameId, slug) {
     try {
@@ -53,6 +33,37 @@
     }
     return solved;
   }
+
+  // ── Module: src/footy-league-hub.js ──
+  /*
+   * Playmaker / FootyArcade — Standalone League Hub Progress Hydration Runtime
+   * Loaded with defer after footy-shell.min.js on English and Spanish league hub
+   * pages (/leagues/<slug>/ and /es/ligas/<slug>/).
+   */
+
+  const HEX_HUE = {
+    '#00f0ff': 'cyan',
+    '#059669': 'emerald',
+    '#39ff14': 'green',
+    '#f59e0b': 'amber',
+    '#a3e635': 'lime',
+    '#e879f9': 'fuchsia',
+    '#38bdf8': 'sky',
+    '#f97316': 'orange',
+    '#10b981': 'emerald',
+    '#c084fc': 'purple',
+    '#ff6699': 'pink',
+    '#06b6d4': 'teal',
+    '#fb7185': 'rose',
+  };
+  const HUE_RE = new RegExp(
+    `\\bfa-accent-(?:(?:badge|border|hover)-)?(${Object.values(HEX_HUE).join('|')})\\b`
+  );
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+
+  const escapeHtml = (s) => String(s || '').replace(/[&<>"]/g, (c) => ESC[c]);
+  const icon = (name, size) =>
+    `<span class="material-symbols-outlined" style="font-size:${size}px" aria-hidden="true">${name}</span>`;
 
   let userSelectedMode = null;
 
