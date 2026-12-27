@@ -49,18 +49,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=119"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=119"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-5PVGXKTJ.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-CJWRTKAK.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-SYLI7TMP.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=120"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=120"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-3DFA2HBA.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-S5TPD4UP.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-UPHUKRJ2.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -537,11 +537,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.pt.min.js?v=119"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=119"></script>
-<script defer src="../../games/footy-permalink.min.js?v=119"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=119"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=119"></script>
+<script defer src="../../games/footy-i18n.pt.min.js?v=120"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=120"></script>
+<script defer src="../../games/footy-permalink.min.js?v=120"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=120"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=120"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Bayer Leverkusen", "transfers": [{"player_id": 632349, "player_name": "Jarell Quansah", "nationality": "England", "from_club_name": "Liverpool", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-02"}, {"player_id": 467437, "player_name": "Malik Tillman", "nationality": "United States", "from_club_name": "PSV Eindhoven", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-12"}, {"player_id": 810895, "player_name": "Eliesse Ben Seghir", "nationality": "Morocco", "from_club_name": "AS Monaco", "to_club_name": "Bayer Leverkusen", "transfer_fee": "32000000.0", "transfer_date": "2025-08-31"}, {"player_id": 125858, "player_name": "Kerem Demirbay", "nationality": "Germany", "from_club_name": "Hoffenheim", "to_club_name": "Bayer Leverkusen", "transfer_fee": "32000000.0", "transfer_date": "2019-07-01"}, {"player_id": 242086, "player_name": "Patrik Schick", "nationality": "Czech Republic", "from_club_name": "Roma", "to_club_name": "Bayer Leverkusen", "transfer_fee": "26500000.0", "transfer_date": "2020-09-08"}, {"player_id": 730581, "player_name": "Loïc Badé", "nationality": "France", "from_club_name": "Sevilla", "to_club_name": "Bayer Leverkusen", "transfer_fee": "25000000.0", "transfer_date": "2025-08-21"}, {"player_id": 664708, "player_name": "Equi Fernández", "nationality": "Argentina", "from_club_name": "Al-Qadsiah", "to_club_name": "Bayer Leverkusen", "transfer_fee": "25000000.0", "transfer_date": "2025-09-01"}, {"player_id": 340322, "player_name": "Nathan Tella", "nationality": "Nigeria", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_id": 644771, "player_name": "Odilon Kossounou", "nationality": "Ivory Coast", "from_club_name": "Club Brugge", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23000000.0", "transfer_date": "2021-07-22"}, {"player_id": 656681, "player_name": "Victor Boniface", "nationality": "Nigeria", "from_club_name": "Union SG", "to_club_name": "Bayer Leverkusen", "transfer_fee": "22600000.0", "transfer_date": "2023-07-22"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -553,6 +553,6 @@ CLOSE
         const DAY_OFFSET       = 1;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=119"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=120"></script>
 </body>
 </html>

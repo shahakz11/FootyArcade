@@ -2970,8 +2970,16 @@ def _build_club_faqs(cfg, rec, is_es):
     is_pt = is_es == "pt"
     is_es_bool = is_es is True or is_es == "es"
     pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
-    name = pt_copy.get("name_pt", cfg["name_en"]) if is_pt else (cfg["name_es"] if is_es_bool else cfg["name_en"])
-    league = pt_copy.get("league_pt", cfg["league_en"]) if is_pt else (cfg["league_es"] if is_es_bool else cfg["league_en"])
+    name = (
+        pt_copy.get("name_pt", cfg["name_en"])
+        if is_pt
+        else (cfg["name_es"] if is_es_bool else cfg["name_en"])
+    )
+    league = (
+        pt_copy.get("league_pt", cfg["league_en"])
+        if is_pt
+        else (cfg["league_es"] if is_es_bool else cfg["league_en"])
+    )
     top0 = (
         rec["top_transfers"][0]
         if rec["top_transfers"]
@@ -3056,7 +3064,11 @@ def _build_nation_faqs(cfg, rec, is_es):
     is_pt = is_es == "pt"
     is_es_bool = is_es is True or is_es == "es"
     pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
-    name = pt_copy.get("name_pt", cfg["name_en"]) if is_pt else (cfg["name_es"] if is_es_bool else cfg["name_en"])
+    name = (
+        pt_copy.get("name_pt", cfg["name_en"])
+        if is_pt
+        else (cfg["name_es"] if is_es_bool else cfg["name_en"])
+    )
     top0 = (
         rec["top_transfers"][0]
         if rec["top_transfers"]
@@ -3454,11 +3466,15 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     es_path = cfg["es_path"]
     pt_path = get_entity_pt_path(cfg)
     pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
-    canonical_url = f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
+    canonical_url = (
+        f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
+    )
     home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
     clubs_dir_href = "/pt/" if is_pt else ("/es/clubes/" if is_es else "/clubs/")
     clubs_dir_label = "Clubes" if (is_es or is_pt) else "Clubs"
-    nations_dir_href = "/pt/selecoes/brasil/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
+    nations_dir_href = (
+        "/pt/selecoes/brasil/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
+    )
     nations_dir_label = (
         "Seleção Brasileira" if is_pt else ("Todas las Selecciones" if is_es else "All Nations")
     )
@@ -3506,9 +3522,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             ("LENDAS VERIFICADAS", f"{rec['legends_total']} ({rec['ucl_legends_count']} UCL)"),
             ("COMPETIÇÃO", league_name),
         ]
-        transfers_h2 = (
-            f"TOP {len(rec['top_transfers'])} CONTRATAÇÕES RECORDES DO {name.upper()} (TRANSFERMARKT)"
-        )
+        transfers_h2 = f"TOP {len(rec['top_transfers'])} CONTRATAÇÕES RECORDES DO {name.upper()} (TRANSFERMARKT)"
         transfers_pill = "TRANSFERÊNCIAS DEFINITIVAS · EUROS (€)"
         passport_h2 = f"SELOS VERIFICADOS DE PASSAPORTE FC — {name.upper()}"
         passport_pill = "4 NÍVEIS · DESDE 1990"
@@ -3691,12 +3705,18 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         def _club_honour_badges(leg):
             tags = []
             if leg["bdo"]:
-                tags.append("Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or"))
+                tags.append(
+                    "Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or")
+                )
             if leg["wc"]:
                 tags.append("Copa do Mundo" if is_pt else ("Mundial" if is_es else "World Cup"))
             if leg["ucl"]:
                 tags.append("UCL")
-            return " · ".join(tags) if tags else ("Lenda" if is_pt else ("Leyenda" if is_es else "Legend"))
+            return (
+                " · ".join(tags)
+                if tags
+                else ("Lenda" if is_pt else ("Leyenda" if is_es else "Legend"))
+            )
 
         leg_rows_html = "\n".join(
             f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -3870,7 +3890,9 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     es_path = cfg["es_path"]
     pt_path = get_entity_pt_path(cfg)
     pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
-    canonical_url = f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
+    canonical_url = (
+        f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
+    )
     home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
     nations_dir_href = "/pt/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
     nations_dir_label = "Seleções" if is_pt else ("Selecciones" if is_es else "Nations")
@@ -3928,9 +3950,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 f"{rec['wc_winners_count']} Copa · {rec['ucl_winners_count']} UCL",
             ),
         ]
-        transfers_h2 = (
-            f"TOP {len(rec['top_transfers'])} TRANSFERÊNCIAS MAIS CARAS DE {name.upper()} (TRANSFERMARKT)"
-        )
+        transfers_h2 = f"TOP {len(rec['top_transfers'])} TRANSFERÊNCIAS MAIS CARAS DE {name.upper()} (TRANSFERMARKT)"
         transfers_pill = "TRANSFERÊNCIAS DEFINITIVAS · EUROS (€)"
         legends_h2 = f"LENDAS E CAMPEÕES VERIFICADOS DE {name.upper()}"
         legends_pill = "REGISTRO DE TÍTULOS · TRANSFERMARKT + WIKIDATA"
@@ -4089,7 +4109,11 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 tags.append("UCL")
             if leg["bdo"]:
                 tags.append("Bola de Ouro" if is_pt else "Ballon d'Or")
-            return " · ".join(tags) if tags else ("Lenda" if is_pt else ("Leyenda" if is_es else "Legend"))
+            return (
+                " · ".join(tags)
+                if tags
+                else ("Lenda" if is_pt else ("Leyenda" if is_es else "Legend"))
+            )
 
         leg_rows_html = "\n".join(
             f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -4193,9 +4217,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2=explore_h2,
         explore_entries=explore_entries,
         itemlist_name=(
-            f"Modos de Trivia de {name}"
-            if (is_es or is_pt)
-            else f"{name} World Cup Trivia Modes"
+            f"Modos de Trivia de {name}" if (is_es or is_pt) else f"{name} World Cup Trivia Modes"
         ),
         og_image_slug=f"nation-{cfg['slug']}",
         extra_graph_nodes=(country_node, sports_team_node),

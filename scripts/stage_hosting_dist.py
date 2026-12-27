@@ -1478,7 +1478,11 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
                             )
 
     # Verify non-pilot pages do NOT emit hreflang="pt-BR".
-    for non_pilot_rel in ("games/anyone_but.html", "es/games/anyone_but.html", "clubs/real-madrid/index.html"):
+    for non_pilot_rel in (
+        "games/anyone_but.html",
+        "es/games/anyone_but.html",
+        "clubs/real-madrid/index.html",
+    ):
         non_pilot_file = dist_dir / non_pilot_rel
         if non_pilot_file.is_file():
             np_text = non_pilot_file.read_text(encoding="utf-8", errors="ignore")

@@ -2236,7 +2236,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         "    </div>",
         "</section>",
     ]
-    strategy_guide = None if lang == "pt" else MODE_STRATEGY_GUIDE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    strategy_guide = (
+        None
+        if lang == "pt"
+        else MODE_STRATEGY_GUIDE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    )
     if strategy_guide:
         sections.extend(
             [
@@ -2254,7 +2258,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
                 "</section>",
             ]
         )
-    league_editions = None if lang == "pt" else PROMOTED_MODE_LEAGUE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    league_editions = (
+        None
+        if lang == "pt"
+        else PROMOTED_MODE_LEAGUE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    )
     if league_editions:
         mode_name = game_cfg.get("name_es") if is_es else game_cfg.get("name")
         if is_es:
@@ -3405,7 +3413,11 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     guide_back_lines = [
         f'        <a href="{home_url}" class="{target_link_classes}">{_escape_text(back_text)}</a>'
     ]
-    mode_guide = None if is_pt else MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
+    mode_guide = (
+        None
+        if is_pt
+        else MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
+    )
     if mode_guide:
         g_href, g_label = mode_guide
         guide_back_lines.append('        <span aria-hidden="true"> · </span>')
@@ -3433,7 +3445,11 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
         )
 
     league_strip_lines = []
-    league_links = None if is_pt else PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    league_links = (
+        None
+        if is_pt
+        else PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    )
     if league_links:
         strip_label = "Jugar por Liga:" if is_es else "Play by League:"
         all_leagues_href, all_leagues_label = (

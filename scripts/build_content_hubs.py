@@ -2460,9 +2460,7 @@ def render_header(lang, asset_prefix, en_path, es_path, pt_path=None):
         else ("Playmaker en YouTube" if is_es else "Playmaker on YouTube")
     )
     home_aria = (
-        "Início do PLAYMAKER"
-        if is_pt
-        else ("Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home")
+        "Início do PLAYMAKER" if is_pt else ("Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home")
     )
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
@@ -8684,13 +8682,9 @@ def evaluate_latam_hub_gate(records: dict) -> tuple[bool, list[str]]:
     """Verified-data quality gate for LatAm competition hubs (equivalent to evaluate_club_hub_gate)."""
     reasons: list[str] = []
     if int(records.get("club_count", 0)) < LATAM_HUB_MIN_CLUBS:
-        reasons.append(
-            f"club_count={records.get('club_count', 0)} < {LATAM_HUB_MIN_CLUBS}"
-        )
+        reasons.append(f"club_count={records.get('club_count', 0)} < {LATAM_HUB_MIN_CLUBS}")
     if int(records.get("player_count", 0)) < LATAM_HUB_MIN_PLAYERS:
-        reasons.append(
-            f"player_count={records.get('player_count', 0)} < {LATAM_HUB_MIN_PLAYERS}"
-        )
+        reasons.append(f"player_count={records.get('player_count', 0)} < {LATAM_HUB_MIN_PLAYERS}")
     if len(records.get("top_transfers") or []) < LATAM_HUB_MIN_TRANSFERS:
         reasons.append(
             f"top_transfers={len(records.get('top_transfers') or [])} < {LATAM_HUB_MIN_TRANSFERS}"
@@ -8776,7 +8770,9 @@ def compute_latam_competition_records(cfg: dict, transfers_by_club: dict, root_d
     }
 
 
-def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: list, date_modified=None) -> str:
+def render_latam_competition_hub(
+    cfg: dict, records: dict, lang: str, games: list, date_modified=None
+) -> str:
     """Render an EN, ES, or PT-BR LatAm competition hub backed by verified Transfermarkt data."""
     is_pt = lang == "pt"
     is_es = lang == "es"
@@ -8793,12 +8789,16 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
     hero_sub = cfg[f"hero_sub_{lang}"]
     canonical_url = f"{SITE_URL}{canonical_path}"
 
-    top_tx = records["top_transfers"][0] if records["top_transfers"] else {
-        "player": "—",
-        "club": "—",
-        "fee_display": "—",
-        "year": "—",
-    }
+    top_tx = (
+        records["top_transfers"][0]
+        if records["top_transfers"]
+        else {
+            "player": "—",
+            "club": "—",
+            "fee_display": "—",
+            "year": "—",
+        }
+    )
     fmt_ctx = {
         "club_count": records["club_count"],
         "player_count": records["player_count"],
@@ -8808,12 +8808,8 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
         "top_transfer_year": top_tx["year"],
     }
 
-    faqs = [
-        (q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in cfg[f"faqs_{lang}"]
-    ]
-    editorial = [
-        (h.format(**fmt_ctx), p.format(**fmt_ctx)) for h, p in cfg[f"editorial_{lang}"]
-    ]
+    faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in cfg[f"faqs_{lang}"]]
+    editorial = [(h.format(**fmt_ctx), p.format(**fmt_ctx)) for h, p in cfg[f"editorial_{lang}"]]
 
     pilot_cards = [
         (
@@ -8931,7 +8927,11 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
     og_image_url = f"{SITE_URL}/assets/og/league-{cfg['slug']}-{lang}.png"
     home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
     leagues_crumb = "Ligas" if (is_pt or is_es) else "Leagues"
-    leagues_url = f"{SITE_URL}/pt/" if is_pt else (f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/")
+    leagues_url = (
+        f"{SITE_URL}/pt/"
+        if is_pt
+        else (f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/")
+    )
     breadcrumb_id = f"{canonical_url}#breadcrumb"
     itemlist_id = f"{canonical_url}#games"
     jsonld = {
@@ -8940,7 +8940,11 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
             build_organization_node(games, lang=lang),
             build_website_node(lang=lang, date_modified=date_modified),
             build_breadcrumb_node(
-                [(home_crumb, f"{SITE_URL}{home_href}"), (leagues_crumb, leagues_url), (name, canonical_url)],
+                [
+                    (home_crumb, f"{SITE_URL}{home_href}"),
+                    (leagues_crumb, leagues_url),
+                    (name, canonical_url),
+                ],
                 node_id=breadcrumb_id,
             ),
             build_collection_page_node(
@@ -8994,9 +8998,7 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
         else ("Jugadores Catalogados" if is_es else "Catalogued Players")
     )
     stat_top_lbl = (
-        "Maior Contratação"
-        if is_pt
-        else ("Fichaje Récord" if is_es else "Top Tracked Signing")
+        "Maior Contratação" if is_pt else ("Fichaje Récord" if is_es else "Top Tracked Signing")
     )
     play_section_title = (
         f"Jogue Trivia de {name} Agora"
@@ -9030,7 +9032,11 @@ def render_latam_competition_hub(cfg: dict, records: dict, lang: str, games: lis
             else f"Verified Clubs ({records['club_count']})"
         )
     )
-    faq_title = "Perguntas Frequentes" if is_pt else ("Preguntas Frecuentes" if is_es else "Frequently Asked Questions")
+    faq_title = (
+        "Perguntas Frequentes"
+        if is_pt
+        else ("Preguntas Frecuentes" if is_es else "Frequently Asked Questions")
+    )
 
     return f"""{head_html}
 <body class="bg-background text-on-surface font-body antialiased min-h-screen hub-hero-glow">
@@ -9187,8 +9193,10 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
                 write_manifest_page(
                     root_dir,
                     cfg[path_key],
-                    lambda dm, _cfg=cfg, _rec=latam_records, _lc=lang_code: render_latam_competition_hub(
-                        _cfg, _rec, lang=_lc, games=games, date_modified=dm
+                    lambda dm, _cfg=cfg, _rec=latam_records, _lc=lang_code: (
+                        render_latam_competition_hub(
+                            _cfg, _rec, lang=_lc, games=games, date_modified=dm
+                        )
                     ),
                     build_date=date_modified,
                 )

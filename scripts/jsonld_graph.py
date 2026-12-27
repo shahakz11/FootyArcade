@@ -669,8 +669,11 @@ def build_website_node(
         "@type": "WebSite",
         "@id": WEBSITE_ID,
         "name": name or "Playmaker",
-        "alternateName": _localized_alternate_names(lang="pt" if is_pt else ("es" if is_es else "en")),
-        "url": url or (f"{SITE_URL}/pt/" if is_pt else f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"),
+        "alternateName": _localized_alternate_names(
+            lang="pt" if is_pt else ("es" if is_es else "en")
+        ),
+        "url": url
+        or (f"{SITE_URL}/pt/" if is_pt else f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"),
         "inLanguage": "pt-BR" if is_pt else ("es" if is_es else "en"),
         "publisher": {"@id": ORG_ID},
     }

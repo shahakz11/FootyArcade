@@ -129,7 +129,7 @@ PT_PILOT_GAME_IDS = (
 )
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "119"
+ASSET_VERSION = "120"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -612,7 +612,9 @@ def _inject_pt_pilot_head_and_switcher(html, game_id, lang="en", day_offset=0):
     )
 
 
-def localize_for_portuguese(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
+def localize_for_portuguese(
+    html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0
+):
     """
     Transforms English compiled HTML into a localized Brazilian Portuguese (pt-BR) pilot game page:
     - lang="pt-BR", canonical URL, and <head> metadata + JSON-LD from data/seo_metadata.json
@@ -760,10 +762,30 @@ def generate_pt_manifest(root_dir=ROOT_DIR):
         "theme_color": "#f8fafc",
         "categories": ["games", "sports", "trivia"],
         "icons": [
-            {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/assets/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {"src": "/assets/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-            {"src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {
+                "src": "/assets/favicon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any",
+            },
+            {
+                "src": "/assets/favicon.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any",
+            },
+            {
+                "src": "/assets/icon-maskable-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
+            {
+                "src": "/assets/icon-maskable-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
         ],
         "shortcuts": [
             {
@@ -771,21 +793,27 @@ def generate_pt_manifest(root_dir=ROOT_DIR):
                 "short_name": "Transferências",
                 "description": "Adivinhe as 10 maiores contratações do clube ou seleção do dia.",
                 "url": "/pt/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers",
-                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [
+                    {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}
+                ],
             },
             {
                 "name": "Escalação",
                 "short_name": "Escalação",
                 "description": "Monte os 11 titulares de uma partida histórica.",
                 "url": "/pt/games/linem_up.html?utm_source=pwa&utm_medium=shortcut&utm_content=linem_up",
-                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [
+                    {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}
+                ],
             },
             {
                 "name": "Passaporte FC",
                 "short_name": "Passaporte",
                 "description": "Complete 4 níveis de nacionalidades verificadas por um grande clube.",
                 "url": "/pt/games/passport_fc.html?utm_source=pwa&utm_medium=shortcut&utm_content=passport_fc",
-                "icons": [{"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [
+                    {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}
+                ],
             },
         ],
     }
@@ -812,12 +840,48 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
 
     date_modified = resolve_date_modified(build_date)
     pilot_cards = [
-        ("top_transfers", "Top Transferências", "Adivinhe as 10 maiores contratações em euros (€) de um clube ou seleção.", "payments", "accent"),
-        ("transfer_destination", "Destino da Transferência", "Reconstrua a carreira de um craque clube a clube em ordem inversa.", "route", "cyan"),
-        ("top_scorers", "Artilheiros", "Nomeie os 10 maiores goleadores das grandes ligas e clubes desde 2012.", "sports_soccer", "purple"),
-        ("linem_up", "Escalação", "Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.", "groups", "amber"),
-        ("passport_fc", "Passaporte FC", "Complete 4 níveis de nacionalidades verificadas até O Unicórnio.", "badge", "cyan"),
-        ("more_or_less", "Mais ou Menos", "Compare valores de transferência, gols e marcas de carreira em 10 rodadas.", "swap_vert", "accent"),
+        (
+            "top_transfers",
+            "Top Transferências",
+            "Adivinhe as 10 maiores contratações em euros (€) de um clube ou seleção.",
+            "payments",
+            "accent",
+        ),
+        (
+            "transfer_destination",
+            "Destino da Transferência",
+            "Reconstrua a carreira de um craque clube a clube em ordem inversa.",
+            "route",
+            "cyan",
+        ),
+        (
+            "top_scorers",
+            "Artilheiros",
+            "Nomeie os 10 maiores goleadores das grandes ligas e clubes desde 2012.",
+            "sports_soccer",
+            "purple",
+        ),
+        (
+            "linem_up",
+            "Escalação",
+            "Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.",
+            "groups",
+            "amber",
+        ),
+        (
+            "passport_fc",
+            "Passaporte FC",
+            "Complete 4 níveis de nacionalidades verificadas até O Unicórnio.",
+            "badge",
+            "cyan",
+        ),
+        (
+            "more_or_less",
+            "Mais ou Menos",
+            "Compare valores de transferência, gols e marcas de carreira em 10 rodadas.",
+            "swap_vert",
+            "accent",
+        ),
     ]
     faqs = [
         (
@@ -867,7 +931,9 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
                 items=[(name, f"{SITE_URL}/pt/games/{gid}.html") for gid, name, *_ in pilot_cards],
                 node_id=f"{canonical_url}#itemlist",
             ),
-            build_breadcrumb_node([("Início", canonical_url)], node_id=f"{canonical_url}#breadcrumb"),
+            build_breadcrumb_node(
+                [("Início", canonical_url)], node_id=f"{canonical_url}#breadcrumb"
+            ),
             build_faq_node(faqs),
         ],
     }
@@ -951,7 +1017,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     )
 
     faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{' open' if idx == 0 else ''}>
+        f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{" open" if idx == 0 else ""}>
                     <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
                         <span>{html_lib.escape(q)}</span>
                         <span class="font-mono text-xs text-accent">+</span>

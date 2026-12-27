@@ -986,6 +986,7 @@ async function runShareAttributionTests() {
     'Retry Count',
     'CTA Slot',
     'Pick Rank',
+    'iOS Browser',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

@@ -732,7 +732,9 @@ def collect_verified_latam_repo_players(
     cids_map = comp_club_ids or {
         comp: set(HISTORICAL_COMPETITION_CLUB_IDS.get(comp, set())) for comp in ("BRA1", "CLI")
     }
-    pids_allowed = catalog_pids if catalog_pids is not None else _load_catalog_numeric_player_ids(root_dir)
+    pids_allowed = (
+        catalog_pids if catalog_pids is not None else _load_catalog_numeric_player_ids(root_dir)
+    )
     ac_path = os.path.join(root_dir, "all_clubs.json")
     ap_path = os.path.join(root_dir, "all_players.json")
     if not (os.path.exists(ac_path) and os.path.exists(ap_path)):
