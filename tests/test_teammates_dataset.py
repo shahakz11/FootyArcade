@@ -365,8 +365,90 @@ class TestTeammatesDataset(unittest.TestCase):
                     "102,10,3,IT1,90\n"
                     "102,20,3,IT1,90\n"
                 )
-            _p_info, _mains, _matrix, shared = btd.load_dataset(dc_path=tmpdir)
+            _p_info, _mains, _matrix, shared = btd.load_dataset(
+                dc_path=tmpdir, career_club_index={}
+            )
             self.assertEqual(shared[10][20], {"Roma", "Lazio", "Club Brugge"})
+
+    def test_load_dataset_reconciles_swapped_lineup_and_excludes_non_career_clubs(self):
+        import tempfile
+
+        if btd.pd is None:
+            return
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "competitions.csv"), "w", encoding="utf-8") as f:
+                f.write("competition_id\nFR1\nGB1\n")
+            with open(os.path.join(tmpdir, "clubs.csv"), "w", encoding="utf-8") as f:
+                f.write("club_id,name\n1,Paris Saint-Germain\n2,Manchester United\n3,Chelsea FC\n")
+            with open(os.path.join(tmpdir, "players.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,highest_market_value_in_eur,image_url\n"
+                    "342229,Kylian Mbappé,France,Attack,180000000,https://img.a.com/342229.jpg\n"
+                    "532826,Mason Greenwood,England,Attack,50000000,https://img.a.com/532826.jpg\n"
+                    "900001,Real PSG Mate,France,Midfield,30000000,https://img.a.com/900001.jpg\n"
+                    "900002,Real United Mate,England,Midfield,30000000,https://img.a.com/900002.jpg\n"
+                )
+            # Match 100: Greenwood corrupted as PSG (1) in appearances, but Man Utd (2) in game_lineups.
+            # Match 101: No lineup row, but Greenwood corrupted as Chelsea (3) which is outside his career DB.
+            with open(os.path.join(tmpdir, "appearances.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_id,player_id,player_club_id,competition_id,minutes_played\n"
+                    "100,342229,1,FR1,90\n"
+                    "100,900001,1,FR1,90\n"
+                    "100,532826,1,FR1,90\n"
+                    "100,900002,2,FR1,90\n"
+                    "101,532826,3,GB1,90\n"
+                    "101,900002,3,GB1,90\n"
+                )
+            with open(os.path.join(tmpdir, "game_lineups.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_id,player_id,club_id\n"
+                    "100,342229,1\n"
+                    "100,900001,1\n"
+                    "100,532826,2\n"
+                    "100,900002,2\n"
+                )
+            career_index = {
+                "342229": frozenset({"Paris Saint-Germain", "Real Madrid"}),
+                "532826": frozenset({"Manchester United", "Getafe", "Marseille"}),
+                "900001": frozenset({"Paris Saint-Germain"}),
+                "900002": frozenset({"Manchester United", "Chelsea"}),
+            }
+            _p_info, _mains, matrix, shared = btd.load_dataset(
+                dc_path=tmpdir, career_club_index=career_index
+            )
+            # Mbappé and Greenwood must NOT be paired at Paris Saint-Germain
+            self.assertNotIn(532826, matrix[342229])
+            self.assertNotIn(342229, matrix[532826])
+            self.assertEqual(shared[342229].get(900001), {"Paris Saint-Germain"})
+            # Reassigned Greenwood is paired with his real Man Utd teammate, NOT at Chelsea
+            self.assertEqual(shared[532826].get(900002), {"Manchester United"})
+            self.assertEqual(matrix[532826][900002], 1)
+
+    def test_committed_teammates_shared_clubs_match_career_index(self):
+        from scripts.alias_utils import canonicalize_club_key
+        from scripts.player_catalog_cache import load_cached_career_club_index
+
+        e2c = load_cached_career_club_index()["entity_to_clubs"]
+        norm_e2c = {
+            str(pid).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
+            for pid, clubs in e2c.items()
+        }
+        mismatches = []
+        with open(CSV_PATH, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                mpid = str(row["player_id"]).strip()
+                mclubs = norm_e2c.get(mpid)
+                for tm in json.loads(row["teammates"]):
+                    tpid = str(tm["player_id"]).strip()
+                    tclubs = norm_e2c.get(tpid)
+                    for club in tm.get("shared_clubs", []):
+                        ck = canonicalize_club_key(club)
+                        if (mclubs is not None and ck not in mclubs) or (
+                            tclubs is not None and ck not in tclubs
+                        ):
+                            mismatches.append((row["game_day"], row["name"], tm["name"], club))
+        self.assertEqual(mismatches, [], f"Non-career shared_clubs found: {mismatches[:10]}")
 
 
 if __name__ == "__main__":

@@ -573,12 +573,15 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
             "Jugó Con en la Premier League escala desde el 20.º compañero más frecuente hasta el #1. "
             "Cuando las pistas mezclen jugadores de Manchester City, Chelsea, Arsenal o Liverpool, "
             "ubica la ventana exacta de temporada y separa las sociedades de club de las de la "
-            "selección inglesa."
+            "selección inglesa. Cruzar etapas en Everton, Tottenham, Newcastle o Aston Villa con "
+            "el periodo de Guardiola, Klopp o Ferguson acota al instante qué vestuario compartieron."
         ),
         "teammates": (
             "Cada escalera inglesa de Compañeros ordena diez socios verificados desde los más "
             "habituales hasta los más exigentes. Despeja primero a porteros, centrales y capitanes "
-            "de la etapa principal en Inglaterra y revisa banderas para los puestos #7 a #10."
+            "de la etapa principal en Inglaterra y revisa banderas para los puestos #7 a #10. "
+            "Distinguir pasos breves por Southampton, West Ham o Leicester frente a titulares fijos "
+            "del Big Six evita gastar pistas en los retratos finales."
         ),
         "passport_fc": (
             "Pasaporte FC de la Premier League pasa de colonias amplias como Inglaterra, Francia y "
@@ -615,12 +618,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con de LaLiga premia reconocer vestuarios míticos de Primera División: el centro "
             "del campo azulgrana, la columna blanca de Champions y bloques clásicos de Sevilla o "
-            "Atlético. Usa las dos primeras pistas para detectar si el jugador salió después a otra liga."
+            "Atlético. Usa las dos primeras pistas para detectar si el jugador salió después a otra liga. "
+            "Recordar traspasos internos entre Valencia, Villarreal, Betis y Real Sociedad ayuda a "
+            "encajar socios menos obvios sin agotar vidas."
         ),
         "teammates": (
             "Las escaleras españolas de Compañeros combinan ídolos de club con socios sudamericanos "
             "e ibéricos en Liga, Copa y Europa. Asegura primero a los titulares indiscutibles de "
-            "varias campañas antes de buscar fichajes breves en los últimos retratos."
+            "varias campañas antes de buscar fichajes breves en los últimos retratos. "
+            "Fijarte en canteranos de La Masia, Valdebebas, Lezama o Zubieta desbloquea con rapidez "
+            "los escalones intermedios de cada plantilla."
         ),
         "passport_fc": (
             "Pasaporte FC en LaLiga viaja desde grandes grupos españoles, argentinos y brasileños "
@@ -658,12 +665,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con de la Champions League combina compañeros domésticos con sociedades de "
             "noches europeas entre España, Inglaterra, Italia, Alemania y Francia. Cuando dos "
-            "pistas no coinciden en liga local, el vínculo apunta directo a un gigante UEFA."
+            "pistas no coinciden en liga local, el vínculo apunta directo a un gigante UEFA. "
+            "Separar las etapas de fase de grupos en Oporto, Benfica o Ajax de las eliminatorias "
+            "en Madrid, Múnich o Milán acierta el puente exacto."
         ),
         "teammates": (
             "Compañeros de la Champions reúne diez socios verificados de estrellas que recorrieron "
             "varios campeonatos europeos. Completa primero los titulares de finales continentales "
-            "y analiza el valor pico y la bandera para destapar socios de Ajax, Dortmund o Mónaco."
+            "y analiza el valor pico y la bandera para destapar socios de Ajax, Dortmund o Mónaco. "
+            "Tener presentes rotaciones de porteros y laterales en octavos o cuartos resuelve sin "
+            "tropiezos los últimos retratos de la escalera."
         ),
         "passport_fc": (
             "Pasaporte FC en la Champions abarca más de 36 gigantes continentales desde Bayern y "
@@ -745,12 +756,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con del Mundial enlaza socios de vestuario en clubes europeos con compañeros de "
             "selección de Brasil, Argentina, Francia, España, Alemania o Inglaterra. Fíjate en los "
-            "clubes compartidos y en el pico de valor para encuadrar la generación exacta."
+            "clubes compartidos y en el pico de valor para encuadrar la generación exacta. "
+            "Distinguir a campeones de 2010, 2014, 2018 o 2022 que también coincidieron en Europa "
+            "permite resolver el misterio en los primeros intentos."
         ),
         "teammates": (
             "Compañeros del Mundial presenta diez socios verificados de figuras internacionales en "
             "su carrera de clubes y torneos. Empieza por los referentes de sus equipos principales "
-            "y usa las banderas para acertar los escalones más exigentes."
+            "y usa las banderas para acertar los escalones más exigentes. "
+            "Repasar convocatorias de CONMEBOL, UEFA y CAF entre 2006 y 2022 ayuda a identificar "
+            "socios puntuales que compartieron pocas campañas."
         ),
         "passport_fc": (
             "Pasaporte FC del Mundial pone a prueba tu geografía futbolística sobre plantillas "
@@ -787,12 +802,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con de la Serie A refleja los vestuarios cruzados entre Turín, Milán, Roma y "
             "Nápoles. Como tantas leyendas del Calcio pasaron por dos o tres rivales italianos, "
-            "cruza las etiquetas de clubes compartidos en las primeras pistas para acertar pronto."
+            "cruza las etiquetas de clubes compartidos en las primeras pistas para acertar pronto. "
+            "Detectar escalas intermedias en Fiorentina, Atalanta, Lazio o Torino aclara enseguida "
+            "qué década del campeonato italiano conecta a los cinco compañeros."
         ),
         "teammates": (
             "Compañeros de la Serie A clasifica diez socios de campeones del Scudetto y referentes "
             "italianos. Asegura primero la columna vertebral italiana, argentina y balcánica y "
-            "recuerda etapas anteriores en Palermo, Sampdoria o Udinese para cerrar el tablero."
+            "recuerda etapas anteriores en Palermo, Sampdoria o Udinese para cerrar el tablero. "
+            "Separar la hegemonía bianconera de los ciclos recientes de Inter, Milan y Napoli "
+            "simplifica los retratos más exigentes."
         ),
         "passport_fc": (
             "Pasaporte FC del Calcio avanza desde amplios bloques italianos, argentinos y "
@@ -827,12 +846,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con de la Bundesliga gira en torno a núcleos muy reconocibles: la columna del "
             "Bayern, el Dortmund de Klopp y Tuchel y la hornada de Leipzig. Revisa si los clubes "
-            "compartidos incluyen salidas hacia Inglaterra o España."
+            "compartidos incluyen salidas hacia Inglaterra o España. "
+            "Identificar etapas formativas en Hoffenheim, Stuttgart, Friburgo o Eintracht Frankfurt "
+            "descarta homónimos y acelera la deducción."
         ),
         "teammates": (
             "Compañeros de la Bundesliga reúne diez socios verificados de figuras alemanas, "
             "polacas, francesas y austriacas. Empieza por los fijos de Bayern o Dortmund y busca "
-            "etapas juveniles en Schalke, Gladbach o Leverkusen en las casillas inferiores."
+            "etapas juveniles en Schalke, Gladbach o Leverkusen en las casillas inferiores. "
+            "Recordar extremos rápidos y centrales llegados desde Austria o Suiza completa los "
+            "últimos huecos de la escalera."
         ),
         "passport_fc": (
             "Pasaporte FC alemán cubre Bayern, Dortmund, Leverkusen, Leipzig, Frankfurt y "
@@ -866,12 +889,16 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
         "played_with": (
             "Jugó Con de la Ligue 1 entrelaza las eras estelares del PSG, el Lyon heptacampeón y "
             "los bloques campeones de Mónaco y Lille. Las dos primeras pistas revelan enseguida "
-            "si la carrera siguió en Francia o emigró a otra gran liga."
+            "si la carrera siguió en Francia o emigró a otra gran liga. "
+            "Rastrear canteranos de Rennes, Niza, Lens o Nantes que luego coincidieron en París "
+            "afina la pista decisiva antes del último intento."
         ),
         "teammates": (
             "Compañeros de la Ligue 1 ordena diez socios verificados entre PSG, Marsella, Lyon, "
             "Mónaco y Lille. Asegura primero a los referentes franceses y brasileños y fíjate en "
-            "las nacionalidades africanas francófonas para completar los últimos puestos."
+            "las nacionalidades africanas francófonas para completar los últimos puestos. "
+            "Separar la generación dorada de Mónaco 2017 y Lille 2021 de los ciclos parisinos "
+            "aclara enseguida las posiciones finales."
         ),
         "passport_fc": (
             "Pasaporte FC de Francia arranca con amplias colonias francesas, brasileñas y "
