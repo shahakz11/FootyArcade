@@ -1455,6 +1455,238 @@ class TestPlayerCatalogCache(unittest.TestCase):
             self.assertIsNot(pass_src, pass_after_evict)
             self.assertEqual(len(calls), 3)
 
+    def test_unified_player_snapshot_single_scan_and_invalidation(self):
+        import more_or_less_generator as mol
+
+        players_v1 = [
+            {
+                "Name": "Hakan Çalhanoğlu",
+                "Nationality": "Türkiye",
+                "Position": "Midfield",
+                "MarketValue": 40000000,
+                "player_id": 126414,
+                "Aliases": ["Calhanoglu"],
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 10000000,
+                "player_id": 145707,
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 25000000,
+                "player_id": 725912,
+            },
+        ]
+        players_v2 = players_v1 + [
+            {
+                "Name": "Bukayo Saka",
+                "Nationality": "England",
+                "Position": "Attack",
+                "MarketValue": 140000000,
+                "player_id": 433177,
+            }
+        ]
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+        cfg_v2 = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Bukayo Saka",
+                        "aliases": ["Starboy"],
+                        "player_ids": [433177],
+                    }
+                ],
+                "hidden": [],
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, players_v1)
+            _write_json(cfg_path, cfg_v1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
+                wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
+            ) as mock_build_snap:
+                v_idx = player_catalog_cache.load_cached_verifier_player_indexes(ap_path)
+                c_idx = player_catalog_cache.load_canonical_player_indexes(
+                    ap_path, root_dir=tmp_dir
+                )
+                resolver = player_catalog_cache.load_cached_player_resolver(
+                    path=ap_path, root_dir=tmp_dir
+                )
+                mol_pids = mol._load_all_players_pids_by_name(ap_path)
+
+                self.assertEqual(
+                    mock_build_snap.call_count,
+                    1,
+                    f"Expected 1 unified player catalog scan, got {mock_build_snap.call_count}",
+                )
+                self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
+                self.assertEqual(v_idx["pid_to_nationality"]["126414"], "Turkey")
+                self.assertEqual(c_idx["tat"][0]["Hakan Çalhanoğlu"]["Nationality"], "Turkey")
+                self.assertEqual(resolver.canonical_name_for_id(126414), "Hakan Çalhanoğlu")
+                self.assertEqual(mol_pids["danilo"], frozenset({"145707", "725912"}))
+                with self.assertRaises(TypeError):
+                    mol_pids["new"] = frozenset({"999"})
+
+                # Modifying all_players.json invalidates and evicts stale snapshot automatically
+                _write_json(ap_path, players_v2)
+                st = os.stat(ap_path)
+                os.utime(ap_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                v_idx_2 = player_catalog_cache.load_cached_verifier_player_indexes(ap_path)
+                mol_pids_2 = mol._load_all_players_pids_by_name(ap_path)
+                self.assertIn("433177", v_idx_2["player_ids_in_all"])
+                self.assertEqual(mol_pids_2["bukayo saka"], frozenset({"433177"}))
+                self.assertEqual(mock_build_snap.call_count, 2)
+                self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
+
+                # Modifying data/aliases_config.json invalidates snapshot automatically
+                _write_json(cfg_path, cfg_v2)
+                st = os.stat(cfg_path)
+                os.utime(cfg_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                resolver_2 = player_catalog_cache.load_cached_player_resolver(
+                    path=ap_path, root_dir=tmp_dir
+                )
+                self.assertIn("starboy", resolver_2.id_to_norm_aliases["433177"])
+                self.assertEqual(mock_build_snap.call_count, 3)
+                self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
+
+            player_catalog_cache.evict_json_cache_path(ap_path)
+            self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 0)
+
+    def test_unified_club_snapshot_single_scan_and_invalidation(self):
+        import fetch_daily
+
+        clubs_v1 = [
+            {"name": "Arsenal", "club_id": 11, "aliases": ["The Gunners"]},
+            {"name": "Chelsea", "club_id": 631, "aliases": []},
+        ]
+        clubs_v2 = clubs_v1 + [{"name": "Liverpool", "club_id": 31, "aliases": []}]
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+        cfg_v2 = {
+            "version": 1,
+            "clubs": {
+                "groups": [{"display_name": "Arsenal", "aliases": ["North London Reds"]}],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            clubs_path = os.path.join(tmp_dir, "all_clubs.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(clubs_path, clubs_v1)
+            _write_json(cfg_path, cfg_v1)
+
+            orig_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_dir)
+                with mock.patch(
+                    "scripts.player_catalog_cache.filter_and_canonicalize_clubs",
+                    wraps=player_catalog_cache.filter_and_canonicalize_clubs,
+                ) as mock_filter_clubs:
+                    v_clubs = player_catalog_cache.load_cached_verifier_club_indexes(clubs_path)
+                    by_norm, by_canon = fetch_daily._get_club_catalog_index()
+
+                    self.assertEqual(
+                        mock_filter_clubs.call_count,
+                        1,
+                        f"Expected 1 unified club catalog scan, got {mock_filter_clubs.call_count}",
+                    )
+                    self.assertEqual(len(player_catalog_cache._CLUB_CATALOG_SNAPSHOT_CACHE), 1)
+                    self.assertIn("Arsenal", v_clubs["club_primary_names"])
+                    self.assertEqual(by_norm["the gunners"]["club_id"], 11)
+                    self.assertIn("arsenal", by_canon)
+
+                    # Modifying all_clubs.json invalidates club snapshot automatically
+                    _write_json(clubs_path, clubs_v2)
+                    st = os.stat(clubs_path)
+                    os.utime(clubs_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                    v_clubs_2 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_path)
+                    by_norm_2, _ = fetch_daily._get_club_catalog_index()
+                    self.assertIn("Liverpool", v_clubs_2["club_primary_names"])
+                    self.assertEqual(by_norm_2["liverpool"]["club_id"], 31)
+                    self.assertEqual(mock_filter_clubs.call_count, 2)
+                    self.assertEqual(len(player_catalog_cache._CLUB_CATALOG_SNAPSHOT_CACHE), 1)
+
+                    # Modifying data/aliases_config.json invalidates club snapshot automatically
+                    _write_json(cfg_path, cfg_v2)
+                    st = os.stat(cfg_path)
+                    os.utime(cfg_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                    by_norm_3, _ = player_catalog_cache.load_cached_club_catalog_index(
+                        clubs_path, root_dir=tmp_dir
+                    )
+                    self.assertEqual(by_norm_3["north london reds"]["name"], "Arsenal")
+                    self.assertEqual(len(player_catalog_cache._CLUB_CATALOG_SNAPSHOT_CACHE), 1)
+            finally:
+                os.chdir(orig_cwd)
+
+            player_catalog_cache.evict_json_cache_path(clubs_path)
+            self.assertEqual(len(player_catalog_cache._CLUB_CATALOG_SNAPSHOT_CACHE), 0)
+
+    def test_unified_career_snapshot_shared_between_club_index_and_merged_db(self):
+        fake_db = (
+            {"Player A": {"Arsenal"}},
+            {"Player A": {"id": 201, "nationality": "England"}},
+            {"Arsenal": {201}},
+            {201: "Player A"},
+            {201: {"Arsenal"}},
+        )
+        hist = {
+            "Legend One": {
+                "player_id": "custom:player:legend-one",
+                "clubs": ["Real Madrid"],
+            }
+        }
+        stats = {
+            "profiles": {
+                "202": {"player_id": 202, "name": "Player B", "club": {"clubs": ["Roma"]}},
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmp_dir, "historical_careers.json")
+            stats_path = os.path.join(tmp_dir, "data", "player_career_stats_summary.json")
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db, f)
+            _write_json(hist_path, hist)
+            _write_json(stats_path, stats)
+
+            with mock.patch(
+                "scripts.player_catalog_cache._build_unified_career_snapshot",
+                wraps=player_catalog_cache._build_unified_career_snapshot,
+            ) as mock_build_career:
+                idx = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+                merged = player_catalog_cache.load_merged_career_db_cached(tmp_dir, pkl_path)
+                self.assertEqual(mock_build_career.call_count, 1)
+                self.assertEqual(idx["entity_to_clubs"]["202"], frozenset({"Roma"}))
+                self.assertIn("Roma", merged[4][202])
+
+            player_catalog_cache.evict_json_cache_path(hist_path)
+            self.assertEqual(len(player_catalog_cache._CAREER_SNAPSHOT_CACHE), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
