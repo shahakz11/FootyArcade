@@ -13848,6 +13848,27 @@ def validate_patched_league_pack_entry(
     return errors
 
 
+def _is_league_player_chain_pool_referenced(packs_root, pool_id):
+    """Return True if pool_id is still referenced by any league's player_chain/index.json manifest."""
+    if not pool_id or not packs_root or not os.path.isdir(packs_root):
+        return False
+    for entry in sorted(os.listdir(packs_root)):
+        if entry == "_pools":
+            continue
+        manifest_path = os.path.join(packs_root, entry, "player_chain", "index.json")
+        if not os.path.isfile(manifest_path):
+            continue
+        with open(manifest_path, encoding="utf-8") as mf:
+            manifest = json.load(mf)
+        pools_map = manifest.get("pools") or {}
+        if isinstance(pools_map, dict) and pool_id in pools_map:
+            return True
+        puzzle_pools = manifest.get("puzzle_pools") or []
+        if isinstance(puzzle_pools, list) and pool_id in puzzle_pools:
+            return True
+    return False
+
+
 def apply_approved_override_to_league_pack(
     item,
     games_by_id=None,
@@ -13978,6 +13999,8 @@ def apply_approved_override_to_league_pack(
     # Handle externalized player_chain step-0 pool patching
     pool_writes = []  # list of (path, new_bytes, orig_bytes_or_None)
     pool_changed = False
+    replaced_old_pool_id = None
+    replaced_old_pool_path = None
     if gid == "player_chain":
         steps = pdata.get("steps") or []
         if (
@@ -14013,6 +14036,9 @@ def apply_approved_override_to_league_pack(
             )
             if p_changed:
                 pool_changed = True
+                if old_pool_id and old_pool_id != new_pool_id:
+                    replaced_old_pool_id = old_pool_id
+                    replaced_old_pool_path = old_pool_path
                 steps[0]["valid_players_pool"] = {"id": new_pool_id, "v": new_pool_hash}
 
                 new_pool_path = os.path.join(packs_root, "_pools", f"{new_pool_id}.json")
@@ -14154,6 +14180,16 @@ def apply_approved_override_to_league_pack(
             f"Deterministic re-validation failed after League Mode override (rolled back): {errors[0]}",
         )
 
+    if (
+        replaced_old_pool_id
+        and replaced_old_pool_path
+        and not _is_league_player_chain_pool_referenced(packs_root, replaced_old_pool_id)
+    ):
+        try:
+            os.unlink(replaced_old_pool_path)
+        except FileNotFoundError:
+            pass
+
     return (
         True,
         f"Applied League Mode override '{player_name}' to {found_chunk_path} [{gid} {raw_puzzle_id}]",
@@ -14208,9 +14244,17 @@ def sync_approved_overrides(
         slug, _ = parse_league_mode_puzzle_id(item.get("puzzleId"))
         if slug is not None:
             return False
-        print(
-            f"  ⏭️ Skipping unscoped non-numeric override [{item.get('gameId')} {item.get('puzzleId')}]"
+        row_index = item.get("rowIndex")
+        game_id = item.get("gameId")
+        puzzle_id = item.get("puzzleId")
+        warning_msg = (
+            f"Skipping unscoped non-numeric override "
+            f"(rowIndex={row_index}, gameId={game_id}, puzzleId={puzzle_id}): "
+            f"expected league:<slug>:<raw_id> format"
         )
+        print(f"  ⏭️ {warning_msg}")
+        if os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true":
+            print(f"::warning::{warning_msg}")
         return True
 
     def _apply_daily_or_league(item, games_by_id=None, recompile=True):

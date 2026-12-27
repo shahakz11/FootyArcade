@@ -2714,7 +2714,7 @@ function createClientEnv({
       'Open_Challenge_Entries!A2:A',
     ]);
     assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[1], [
-      'Open_Challenges!A2:K2',
+      'Open_Challenges!A2:L2',
       'Open_Challenge_Entries!A2:K2',
       'Open_Challenge_Entries!A4:K5',
     ]);
@@ -5596,7 +5596,7 @@ function createClientEnv({
     assert.strictEqual(submitNoId.status, 'error');
 
     // Server-side maxScore pinning:
-    // Case A: challenge without initial entry pins to first submitted entry's validated maxScore (5),
+    // Case A: pre-play challenge with creator-supplied maxScore (5) pins all entries to 5
     // and anchors all later entries to that pinned denominator (rejecting score > pinnedMaxScore).
     const ttNoInit = gas.post({
       type: 'create_open_challenge',
@@ -5604,6 +5604,7 @@ function createClientEnv({
       participantId: 'p_tt_pin_h',
       gameId: 'top_transfers',
       puzzleNum: 97,
+      maxScore: 5,
     });
     assert.strictEqual(ttNoInit.status, 'success');
     const firstEntryPin = gas.post({
@@ -5621,11 +5622,11 @@ function createClientEnv({
     assert.strictEqual(
       firstEntryPin.entry.maxScore,
       5,
-      'First entry on an empty pre-play challenge must pin maxScore to its validated entry.maxScore (5)'
+      'First entry on a pre-play challenge must pin maxScore to challenge.maxScore (5)'
     );
     const entryRows = gas.sheets.get('Open_Challenge_Entries')._rows;
     const lastRow = entryRows[entryRows.length - 1];
-    assert.strictEqual(lastRow[4], 5, 'Persisted sheet row must use first-entry pinned maxScore');
+    assert.strictEqual(lastRow[4], 5, 'Persisted sheet row must use challenge pinned maxScore');
 
     const secondEntryInflated = gas.post({
       type: 'submit_open_challenge_entry',
@@ -5642,7 +5643,7 @@ function createClientEnv({
     assert.strictEqual(
       secondEntryInflated.entry.maxScore,
       5,
-      'Subsequent entry must remain pinned to challenge.entries[0].maxScore (5)'
+      'Subsequent entry must remain pinned to challenge.maxScore (5)'
     );
     const secondEntryOverflow = gas.post({
       type: 'submit_open_challenge_entry',
@@ -6370,7 +6371,7 @@ function createClientEnv({
     assert.strictEqual(toggleEvents[1].value, 'close');
   });
 
-  await test('GAS: pre-play Open Challenges pin first-entry maxScore across variable-score modes and reject overflows', () => {
+  await test('GAS: pre-play Open Challenges pin creator maxScore across variable-score modes and reject overflows', () => {
     const gas = createGasSandbox();
     const cases = [
       { gameId: 'linem_up', score: 6, maxScore: 6, secondScore: 5, ceiling: 11 },
@@ -6386,6 +6387,7 @@ function createClientEnv({
         participantId: `p_host_${c.gameId}`,
         gameId: c.gameId,
         puzzleNum: 42,
+        maxScore: c.maxScore,
       });
       assert.strictEqual(created.status, 'success', `Create failed for ${c.gameId}`);
       assert.strictEqual(created.challenge.entries.length, 0);
@@ -6476,6 +6478,7 @@ function createClientEnv({
       participantId: 'p_host_rec',
       gameId: 'linem_up',
       puzzleNum: 32,
+      maxScore: 6,
     });
     const ocId = created.challenge.id;
     let submitPosts = 0;
@@ -7289,6 +7292,126 @@ function createClientEnv({
       assert.strictEqual(endCopied.searchParams.get('utm_source'), 'copy_link');
       assert.strictEqual(endCopied.searchParams.get('utm_medium'), 'social_share');
       assert.strictEqual(endCopied.searchParams.get('utm_campaign'), 'open_challenge');
+    }
+  });
+
+  // ── Double-loss ranking ties & neutral lives placeholder (EN/ES) ──
+  await test('Client: rankOpenChallengeEntries ties double losses regardless of lives or solveTimeSec and renders neutral lives cell', () => {
+    for (const cfg of [
+      { lang: 'en', url: 'https://playmaker.best/games/club_connect_p142.html', missed: 'Missed' },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/club_connect_p142.html',
+        missed: 'Fallado',
+      },
+    ]) {
+      const env = createClientEnv({ url: cfg.url, lang: cfg.lang });
+      const ccEntries = [
+        {
+          participantId: 'p_giveup',
+          playerName: 'Quitter',
+          score: 1,
+          maxScore: 5,
+          lives: 3,
+          outcome: 'loss',
+          solveTimeSec: 10,
+          submittedAt: '2026-12-27T10:00:00Z',
+        },
+        {
+          participantId: 'p_tried',
+          playerName: 'Fighter',
+          score: 5,
+          maxScore: 5,
+          lives: 0,
+          outcome: 'loss',
+          solveTimeSec: 120,
+          submittedAt: '2026-12-27T10:02:00Z',
+        },
+        {
+          participantId: 'p_winner',
+          playerName: 'Champ',
+          score: 3,
+          maxScore: 5,
+          lives: 2,
+          outcome: 'win',
+          solveTimeSec: 45,
+          submittedAt: '2026-12-27T10:03:00Z',
+        },
+      ];
+      const rankedCc = env.FootyUI.rankOpenChallengeEntries(ccEntries, 'club_connect');
+      assert.strictEqual(rankedCc[0].playerName, 'Champ');
+      assert.strictEqual(rankedCc[0].rank, 1);
+      assert.strictEqual(rankedCc[1].rank, 2, `${cfg.lang}: first loss should rank #2`);
+      assert.strictEqual(
+        rankedCc[2].rank,
+        2,
+        `${cfg.lang}: second loss must tie #2 regardless of lives or solveTimeSec`
+      );
+
+      // Standard game equal-score double losses also tie regardless of lives/solveTimeSec
+      const stdEntries = [
+        {
+          participantId: 'p_a',
+          playerName: 'GiveUp',
+          score: 0,
+          maxScore: 10,
+          lives: 5,
+          outcome: 'loss',
+          solveTimeSec: 5,
+          submittedAt: '2026-12-27T10:00:00Z',
+        },
+        {
+          participantId: 'p_b',
+          playerName: 'OutOfLives',
+          score: 0,
+          maxScore: 10,
+          lives: 0,
+          outcome: 'loss',
+          solveTimeSec: 90,
+          submittedAt: '2026-12-27T10:01:00Z',
+        },
+      ];
+      const rankedStd = env.FootyUI.rankOpenChallengeEntries(stdEntries, 'top_transfers');
+      assert.strictEqual(rankedStd[0].rank, 1);
+      assert.strictEqual(
+        rankedStd[1].rank,
+        1,
+        `${cfg.lang}: standard game equal-score double losses must tie at rank 1`
+      );
+
+      // Open Challenge leaderboard HTML omits hearts on loss rows and renders '—'
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: {
+          id: 'ocloss1234',
+          gameId: 'club_connect',
+          puzzleNum: 142,
+          leagueSlug: '',
+          creatorName: 'Champ',
+          lang: cfg.lang,
+          maxScore: 5,
+          entries: ccEntries,
+        },
+        skipAutoRetry: true,
+      });
+      const card = env.document.getElementById('fa-oc-card');
+      assert.ok(card, `${cfg.lang}: OC modal card must render`);
+      assert.ok(
+        card.innerHTML.includes(cfg.missed),
+        `${cfg.lang}: OC table shows localized Missed`
+      );
+      assert.ok(
+        card.innerHTML.includes('❤️ 2'),
+        `${cfg.lang}: winning row must still display remaining lives`
+      );
+      assert.ok(
+        !card.innerHTML.includes('❤️ 3') && !card.innerHTML.includes('❤️ 0'),
+        `${cfg.lang}: loss rows must not display remaining lives hearts`
+      );
+      assert.ok(
+        card.innerHTML.includes('<td class="fa-oc-cell-lives">—</td>'),
+        `${cfg.lang}: loss rows must render neutral '—' in lives column`
+      );
     }
   });
 
@@ -8224,6 +8347,242 @@ function createClientEnv({
         `${cfg.lang}: expected other-puzzle coalesced toast containing "${cfg.otherToastFrag}", got "${diffToast}"`
       );
     }
+  });
+
+  // ── Pre-play Open Challenge Column L Max Score pinning & legacy 11-column compatibility ──
+  await test('GAS: pre-play Open Challenge persists Column L Max Score, blocks forged maxScore griefing, and supports legacy 11-col rows', () => {
+    const gas = createGasSandbox();
+
+    // 1. Pre-play Anyone But challenge with explicit creator maxScore = 18
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_host_1',
+      gameId: 'anyone_but',
+      puzzleNum: 57,
+      maxScore: 18,
+      puzzleUrl: 'https://playmaker.best/games/anyone_but_p57.html',
+      lang: 'en',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.challenge.maxScore, 18);
+
+    // Verify Column L header and value in Open_Challenges sheet
+    const ocSheet = gas.sheets.get('Open_Challenges');
+    assert.strictEqual(ocSheet._rows[0][11], 'Max Score', 'Column L header must be Max Score');
+    assert.strictEqual(Number(ocSheet._rows[1][11]), 18, 'Column L must persist creator maxScore');
+
+    // Invalid maxScore rejected on create
+    const badMaxLow = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_host_bad',
+      gameId: 'anyone_but',
+      puzzleNum: 57,
+      maxScore: 0,
+      puzzleUrl: 'https://playmaker.best/games/anyone_but_p57.html',
+    });
+    assert.strictEqual(badMaxLow.status, 'error');
+    const badMaxHigh = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_host_bad',
+      gameId: 'anyone_but',
+      puzzleNum: 57,
+      maxScore: 61,
+      puzzleUrl: 'https://playmaker.best/games/anyone_but_p57.html',
+    });
+    assert.strictEqual(badMaxHigh.status, 'error');
+
+    // 2. Unauthenticated griefer posts { score: 0, maxScore: 1 } first -> server anchors entry.maxScore to 18
+    const grieferRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_griefer',
+      playerName: 'Troll',
+      score: 0,
+      maxScore: 1,
+      lives: 5,
+      outcome: 'loss',
+    });
+    assert.strictEqual(grieferRes.status, 'success');
+    assert.strictEqual(
+      grieferRes.entry.maxScore,
+      18,
+      'Forged low maxScore must be anchored to stored puzzle maxScore (18)'
+    );
+
+    // 3. Subsequent friend submits valid higher score (15/18) -> succeeds!
+    const friendRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_friend',
+      playerName: 'Friend',
+      score: 15,
+      maxScore: 18,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(
+      friendRes.status,
+      'success',
+      'Valid friend score must succeed after forged low-maxScore submission'
+    );
+    assert.strictEqual(friendRes.entry.score, 15);
+    assert.strictEqual(friendRes.entry.maxScore, 18);
+
+    // 4. Score exceeding creator maxScore (19 > 18) is rejected
+    const overRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_cheater',
+      playerName: 'Cheater',
+      score: 19,
+      maxScore: 19,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(
+      overRes.status,
+      'error',
+      'Score exceeding stored challenge maxScore must be rejected'
+    );
+
+    // 5. Cold Sheets v4 read preserves Column L maxScore
+    gas.cacheStore.delete('open_challenge_v1_' + created.challenge.id);
+    const coldRead = gas.get({ action: 'get_open_challenge', id: created.challenge.id });
+    assert.strictEqual(coldRead.status, 'success');
+    assert.strictEqual(coldRead.challenge.maxScore, 18);
+
+    // 6. Legacy 11-column row without Max Score: unauthenticated first entry cannot pin maxScore
+    const legacyId = 'legacy11col1';
+    ocSheet._rows.push([
+      legacyId,
+      new Date().toISOString(),
+      'anyone_but',
+      58,
+      '',
+      'LegacyHost',
+      'p_legacy_host',
+      'https://playmaker.best/games/anyone_but_p58.html',
+      'en',
+      '',
+      '',
+    ]);
+    const legacyRead = gas.get({ action: 'get_open_challenge', id: legacyId });
+    assert.strictEqual(legacyRead.status, 'success');
+    assert.strictEqual(legacyRead.challenge.maxScore, null);
+
+    // Non-creator submits { score: 0, maxScore: 1 } first on legacy 11-column row
+    const legacyTroll = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: legacyId,
+      participantId: 'p_legacy_troll',
+      playerName: 'Troll',
+      score: 0,
+      maxScore: 1,
+      lives: 5,
+      outcome: 'loss',
+    });
+    assert.strictEqual(legacyTroll.status, 'success');
+
+    // Legitimate friend submits { score: 16, maxScore: 18 } -> must succeed because troll is not creator!
+    const legacyFriend = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: legacyId,
+      participantId: 'p_legacy_friend',
+      playerName: 'Friend',
+      score: 16,
+      maxScore: 18,
+      lives: 4,
+      outcome: 'partial',
+    });
+    assert.strictEqual(
+      legacyFriend.status,
+      'success',
+      'Legacy 11-col pre-play row must not let non-creator first entry pin maxScore'
+    );
+
+    // 7. Legacy 11-column row where creator IS first entry still pins maxScore to creator's maxScore
+    const legacyCreatorId = 'legacy11col2';
+    ocSheet._rows.push([
+      legacyCreatorId,
+      new Date().toISOString(),
+      'anyone_but',
+      59,
+      '',
+      'LegacyCreator',
+      'p_legacy_creator',
+      'https://playmaker.best/games/anyone_but_p59.html',
+      'en',
+      '',
+      '',
+    ]);
+    const creatorEntry = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: legacyCreatorId,
+      participantId: 'p_legacy_creator',
+      playerName: 'LegacyCreator',
+      score: 10,
+      maxScore: 14,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(creatorEntry.status, 'success');
+    const overCreatorRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: legacyCreatorId,
+      participantId: 'p_other_2',
+      playerName: 'Other',
+      score: 15,
+      maxScore: 15,
+      lives: 3,
+      outcome: 'win',
+    });
+    assert.strictEqual(
+      overCreatorRes.status,
+      'error',
+      'Legacy 11-col row with creator first entry must pin maxScore to creator entry'
+    );
+
+    // 8. Client createOpenChallenge sends active puzzle maxScore (window.PUZZLE_MAX_SCORE & default fallback)
+    const sentPayloads = [];
+    const clientEnv = createClientEnv({
+      url: 'https://playmaker.best/games/anyone_but_p57.html',
+      lang: 'en',
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(init.body);
+        sentPayloads.push(body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            status: 'success',
+            challenge: {
+              id: 'occlient1234',
+              gameId: body.gameId,
+              puzzleNum: body.puzzleNum,
+              creatorName: body.creatorName,
+              maxScore: body.maxScore,
+              entries: [],
+            },
+          }),
+        };
+      },
+    });
+    clientEnv.window.PUZZLE_MAX_SCORE = 22;
+    return clientEnv.FootyUI.createOpenChallenge({
+      creatorName: 'Alex',
+      gameId: 'anyone_but',
+      puzzleNum: 57,
+    }).then((res) => {
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(
+        sentPayloads[0].maxScore,
+        22,
+        'createOpenChallenge must pass active puzzle maxScore from window.PUZZLE_MAX_SCORE'
+      );
+    });
   });
 
   await test('Client UI: failed fetchOpenChallenge in nextRoundBtn.onclick re-enables button, shows localized EN/ES toasts, and does not redirect to parent game', async () => {

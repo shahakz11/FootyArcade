@@ -1774,6 +1774,71 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             (REPO_ROOT / "es" / "ligas" / "europa-league" / "once-inicial" / "index.html").is_file()
         )
 
+    def test_single_reference_player_chain_override_unlinks_orphaned_pool_and_matches_builder(self):
+        """Replacing a single-reference player_chain pool unlinks the orphaned _pools/pc_*.json so extra == [] against build_all_league_pack_files()."""
+        import shutil
+        import tempfile
+
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_orphan_pool_") as tmpdir:
+            packs_root = Path(tmpdir) / "games" / "league-packs"
+            pools_root = Path(tmpdir) / "games" / "pools"
+            ledger_path = Path(tmpdir) / "approved_override_ledger.json"
+
+            shutil.copytree(PACKS_ROOT, packs_root)
+            shutil.copytree(REPO_ROOT / "games" / "pools", pools_root)
+
+            bundesliga_idx = json.loads(
+                (packs_root / "bundesliga" / "player_chain" / "index.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            bundesliga_c0 = json.loads(
+                (packs_root / "bundesliga" / "player_chain" / "c0.json").read_text(encoding="utf-8")
+            )
+            old_pool_id = bundesliga_idx["puzzle_pools"][0]
+            self.assertEqual(old_pool_id, "pc_4e475c491484")
+            old_pool_path = packs_root / "_pools" / f"{old_pool_id}.json"
+            self.assertTrue(old_pool_path.is_file())
+            target_raw_id = bundesliga_c0["puzzles"][0]["id"]
+
+            ok, msg = vdp.apply_approved_override_to_league_pack(
+                {
+                    "rowIndex": 401,
+                    "gameId": "player_chain",
+                    "puzzleId": f"league:bundesliga:{target_raw_id}",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "step_number": 2,
+                },
+                ledger_path=str(ledger_path),
+                league_packs_root=str(packs_root),
+                name_pools_dir=str(pools_root),
+            )
+            self.assertTrue(ok, f"Single-reference player_chain override failed: {msg}")
+            self.assertFalse(
+                old_pool_path.exists(),
+                f"Orphaned single-reference pool {old_pool_path.name} should be unlinked after validation",
+            )
+
+            fresh_files = build_league_packs.build_all_league_pack_files(
+                root_dir=str(REPO_ROOT),
+                ledger_path=str(ledger_path),
+            )
+            patched_files = {
+                p.relative_to(packs_root).as_posix(): p.read_bytes()
+                for p in sorted(packs_root.rglob("*.json"))
+            }
+            missing = sorted(set(fresh_files.keys()) - set(patched_files.keys()))
+            extra = sorted(set(patched_files.keys()) - set(fresh_files.keys()))
+            mismatched = sorted(
+                k
+                for k in (set(fresh_files.keys()) & set(patched_files.keys()))
+                if patched_files[k] != fresh_files[k]
+            )
+            self.assertEqual((missing, extra, mismatched), ([], [], []))
+
 
 if __name__ == "__main__":
     unittest.main()
