@@ -388,6 +388,23 @@ const CLUB_AFFIX_RULES = {
   prefixes: [
     '1 fc',
     '1 fsv',
+    'fussball club',
+    'fussballclub',
+    'associazione calcio',
+    'societa sportiva calcio',
+    'societa sportiva',
+    'unione sportiva',
+    'sport club',
+    'sportclub',
+    'sportklub',
+    'sportverein',
+    'turn und sportgemeinschaft',
+    'verein fur leibesubungen',
+    'verein fur bewegungsspiele',
+    'esporte clube',
+    'sociedade esportiva',
+    'clube de regatas do',
+    's a f',
     'fc',
     'cf',
     'ac',
@@ -427,6 +444,17 @@ const CLUB_AFFIX_RULES = {
     'aps',
   ],
   suffixes: [
+    's a de c v',
+    's a d',
+    's p a',
+    's a f',
+    'esporte clube',
+    'futebol clube',
+    'fussball spielbetriebs',
+    'union deportiva',
+    'jimnastik kulubu',
+    'athlitikos omilos',
+    'calcio',
     'fc',
     'cf',
     'cfc',
@@ -444,7 +472,7 @@ const CLUB_AFFIX_RULES = {
     'fk',
     'kv',
   ],
-  ambiguousStems: ['atletico', 'inter', 'sporting', 'athletic', 'vitoria'],
+  ambiguousStems: ['atletico', 'inter', 'sporting', 'athletic', 'vitoria', 'spezia'],
 };
 
 function buildClubAffixRegexSources(affixRules = CLUB_AFFIX_RULES) {
@@ -461,16 +489,45 @@ const CLUB_AFFIX_PREFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.prefixSource);
 const CLUB_AFFIX_SUFFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.suffixSource);
 const CLUB_AMBIGUOUS_AFFIX_STEMS = new Set(CLUB_AFFIX_RULES.ambiguousStems);
 
+function normalizeClubAliasTerm(str) {
+  let s = String(str || '')
+    .replace(/\s*\(\s*-\s*\d{4}\s*\)/g, ' ')
+    .replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => NON_DECOMPOSING_LATIN_MAP[ch] || ch);
+  s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripClubAffixRepeated(norm) {
+  let cur = norm
+    .replace(/\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s+von\s+(?:18|19)\d{2}$/, '')
+    .trim();
+  for (let i = 0; i < 3; i++) {
+    const next =
+      cur.replace(CLUB_AFFIX_PREFIX_RE, '').replace(CLUB_AFFIX_SUFFIX_RE, '').trim() || cur;
+    if (next === cur || CLUB_AMBIGUOUS_AFFIX_STEMS.has(next)) break;
+    cur = next;
+  }
+  return cur;
+}
+
 function buildClubAliasSpecFromConfig(rootDir = ROOT) {
   const cfgPath = path.join(rootDir, 'data', 'aliases_config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   const groups = [];
   const termToGroupIdx = new Map();
 
-  const addGroup = (rawTerms) => {
+  const addGroup = (rawTerms, normalizer = normalizeTaxonomyText) => {
     const terms = [];
     for (const t of rawTerms) {
-      const nt = normalizeTaxonomyText(t);
+      const nt = normalizer(t);
       if (nt && !terms.includes(nt)) terms.push(nt);
     }
     if (terms.length === 0) return;
@@ -546,6 +603,92 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     addGroup(rawTerms);
   }
 
+  // Merge catalog club aliases from all_clubs.json deterministically without collapsing
+  // distinct clubs that share homonym stems or overly generic short codes.
+  const allClubsPath = path.join(rootDir, 'all_clubs.json');
+  if (fs.existsSync(allClubsPath)) {
+    const allClubs = JSON.parse(fs.readFileSync(allClubsPath, 'utf8'));
+    if (Array.isArray(allClubs)) {
+      const canonicalOf = (rawTerm) => {
+        const strippedRaw = String(rawTerm || '')
+          .replace(/\s*\(\s*-\s*\d{4}\s*\)/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const norm = normalizeClubAliasTerm(strippedRaw);
+        if (!norm) return '';
+        if (termToGroupIdx.has(norm)) return groups[termToGroupIdx.get(norm)][0] || norm;
+        if (/-[A-Z]{2}$/.test(strippedRaw)) return norm;
+        const stripped = stripClubAffixRepeated(norm);
+        if (
+          stripped !== norm &&
+          ambiguousAffixStems.has(stripped) &&
+          termToGroupIdx.has(stripped) &&
+          groups[termToGroupIdx.get(stripped)][0] !== stripped
+        ) {
+          return norm;
+        }
+        if (termToGroupIdx.has(stripped))
+          return groups[termToGroupIdx.get(stripped)][0] || stripped;
+        return stripped;
+      };
+
+      const clubTermCounts = new Map();
+      for (const c of allClubs) {
+        if (!c || !c.name || !Array.isArray(c.aliases) || c.aliases.length === 0) continue;
+        const seenInClub = new Set();
+        for (const raw of [c.name, ...c.aliases]) {
+          const nt = normalizeClubAliasTerm(raw);
+          if (nt && !seenInClub.has(nt)) {
+            seenInClub.add(nt);
+            clubTermCounts.set(nt, (clubTermCounts.get(nt) || 0) + 1);
+          }
+        }
+      }
+
+      for (const c of allClubs) {
+        if (!c || !c.name || !Array.isArray(c.aliases) || c.aliases.length === 0) continue;
+        const nameNorm = normalizeClubAliasTerm(c.name);
+        if (!nameNorm) continue;
+        const nameCanon = canonicalOf(c.name);
+        const nameGroupIdx = termToGroupIdx.has(nameNorm)
+          ? termToGroupIdx.get(nameNorm)
+          : termToGroupIdx.has(nameCanon)
+            ? termToGroupIdx.get(nameCanon)
+            : undefined;
+
+        const neededTerms = [nameCanon || nameNorm];
+        if (!neededTerms.includes(nameNorm)) neededTerms.push(nameNorm);
+        let hasUnmatchedAlias = false;
+
+        for (const rawAlias of c.aliases) {
+          const aliasNorm = normalizeClubAliasTerm(rawAlias);
+          if (!aliasNorm || aliasNorm === nameNorm) continue;
+          // Guard short (<= 3 char) tokens against colliding across multiple distinct clubs.
+          if (aliasNorm.length <= 3 && (clubTermCounts.get(aliasNorm) || 0) > 1) continue;
+          const aliasCanon = canonicalOf(rawAlias);
+          if (aliasCanon && nameCanon && aliasCanon === nameCanon) continue;
+          // Do not merge two distinct existing alias groups via a catalog alias.
+          const aliasGroupIdx = termToGroupIdx.get(aliasNorm);
+          if (
+            aliasGroupIdx !== undefined &&
+            nameGroupIdx !== undefined &&
+            aliasGroupIdx !== nameGroupIdx
+          ) {
+            continue;
+          }
+          if (!neededTerms.includes(aliasNorm)) {
+            neededTerms.push(aliasNorm);
+            hasUnmatchedAlias = true;
+          }
+        }
+
+        if (hasUnmatchedAlias) {
+          addGroup(neededTerms, normalizeClubAliasTerm);
+        }
+      }
+    }
+  }
+
   // Fail-fast homonym isolation checks
   const mustDiffer = [
     ['barcelona', 'barcelona sc'],
@@ -565,12 +708,42 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     }
   }
 
-  return groups
+  // Prune non-canonical terms that already resolve to the same group via affix stripping,
+  // keeping canonical keys and explicit homonym-protecting singletons intact.
+  const explicitSingletons = new Set([
+    'aston villa',
+    'inter miami',
+    'liverpool montevideo',
+    'los angeles',
+    'new york city',
+    'new york red bulls',
+    'queens park rangers',
+    'racing club',
+  ]);
+  const prunedGroups = groups
     .filter((g) => g.length > 0)
     .map((g) => {
       const [canon, ...rest] = g;
-      return [canon, ...rest.sort()].join('|');
+      const groupSet = new Set(g);
+      const kept = [];
+      for (const t of rest) {
+        const st = stripClubAffixRepeated(t);
+        if (
+          st !== t &&
+          !ambiguousAffixStems.has(st) &&
+          (st === canon ||
+            (groupSet.has(st) && termToGroupIdx.get(st) === termToGroupIdx.get(canon)))
+        ) {
+          continue;
+        }
+        kept.push(t);
+      }
+      return [canon, ...kept.sort()];
     })
+    .filter((g) => g.length > 1 || explicitSingletons.has(g[0]));
+
+  return prunedGroups
+    .map((g) => g.join('|'))
     .sort()
     .join(';');
 }
@@ -630,6 +803,29 @@ function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody,
   );
 }
 
+function compactDelimitedSpec(spec, allowSwap = false) {
+  return spec
+    .split(';')
+    .map((row) => {
+      const parts = row.split('|');
+      const canon = parts[0];
+      if (!canon || parts.length <= 1) return row;
+      const words = allowSwap ? canon.split(' ') : [];
+      const swapped = words.length === 2 ? `${words[1]} ${words[0]}` : '';
+      const encoded = parts.slice(1).map((t) => {
+        if (swapped && t === swapped) return '!';
+        if (t.startsWith(canon)) return `~${t.slice(canon.length)}`;
+        if (t.endsWith(canon)) return `${t.slice(0, t.length - canon.length)}~`;
+        if (canon.length > 3 && t.startsWith(canon.slice(0, -1))) {
+          return `^${t.slice(canon.length - 1)}`;
+        }
+        return t;
+      });
+      return [canon, ...encoded].join('|');
+    })
+    .join(';');
+}
+
 async function syncClubAliasesInNormalizationSource(
   rawSource,
   clubSpec,
@@ -639,7 +835,8 @@ async function syncClubAliasesInNormalizationSource(
   const beginMarker =
     '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
   const endMarker = '// END GENERATED: CLUB_ALIASES';
-  const chunks = formatSpecChunks(clubSpec, 88)
+  const compactClubSpec = compactDelimitedSpec(clubSpec, true);
+  const chunks = formatSpecChunks(compactClubSpec, 88)
     .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
     .join(' +\n');
   const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
@@ -673,7 +870,8 @@ async function syncClubAliasesInNormalizationSource(
     const natBegin =
       '// BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)';
     const natEnd = '// END GENERATED: NATIONALITY_MAP';
-    const natChunks = formatSpecChunks(natSpec, 88)
+    const compactNatSpec = compactDelimitedSpec(natSpec, false);
+    const natChunks = formatSpecChunks(compactNatSpec, 88)
       .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
       .join(' +\n');
     const natBody = `export const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(\n${natChunks}\n);`;
@@ -1089,8 +1287,8 @@ function getBilingualI18nKeys() {
   const sb = { window: {}, document: {}, location: { pathname: '/' } };
   vm.runInNewContext(raw, sb);
   const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
-  if (!T || !T.en || !T.es) return new Set();
-  return new Set(Object.keys(T.en).filter((k) => T.es[k] !== undefined));
+  if (!T || !T.en || !T.es || !T.pt) return new Set();
+  return new Set(Object.keys(T.en).filter((k) => T.es[k] !== undefined && T.pt[k] !== undefined));
 }
 
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
@@ -1099,6 +1297,10 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|(?:lang|l)\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
     (match, fn, key, _esQ, enLiteral) =>
       bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
+  );
+  out = out.replace(
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*_(?:fb|m|s|d)Pick\([\s\S]*?\)\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
     /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
@@ -1631,6 +1833,13 @@ function loadPtGlossary(rootDir = ROOT) {
   return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
 }
 
+function mergeGlossaryNationalities(glossary) {
+  return {
+    ...(glossary.nationalities || {}),
+    ...(glossary.additional_nationalities || {}),
+  };
+}
+
 function buildEsGlossaryMapsSource(glossary, locale = 'es') {
   const isPt = locale === 'pt';
   const matchdayExpr = isPt ? "(m[1] || m[2]) + 'ª Rodada'" : "'Jornada ' + (m[1] || m[2])";
@@ -1648,7 +1857,7 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
       `    ${JSON.stringify(row + (idx < posRows.length - 1 ? '\n' : ''))}${idx < posRows.length - 1 ? ' +' : ''}`
   );
 
-  const natMap = glossary.nationalities || {};
+  const natMap = mergeGlossaryNationalities(glossary);
   const demMap = glossary.demonyms_by_country || {};
   const allCountryKeys = Array.from(new Set([...Object.keys(natMap), ...Object.keys(demMap)]));
   const countryGroups = new Map();
@@ -1711,7 +1920,7 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     '    (keys, nat, dem) => {',
     "      keys.split('|').forEach((k) => {",
     "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
-    '        DEMONYMS_ES[k] = dem;',
+    '        if (dem) DEMONYMS_ES[k] = dem;',
     '      });',
     '    }',
     '  );',
@@ -1770,7 +1979,163 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
   ].join('\n');
 }
 
-async function syncEsGlossaryInI18nSource(rawSource, glossary) {
+function buildMultiLocaleGlossaryMapsSource(esGlossary, ptGlossary) {
+  const buildMaps = (glossary, suffix) => {
+    const posGroups = new Map();
+    for (const [key, val] of Object.entries(glossary.positions || {})) {
+      if (!posGroups.has(val)) posGroups.set(val, []);
+      posGroups.get(val).push(key);
+    }
+    const posRows = Array.from(posGroups.entries()).map(
+      ([label, keys]) => `${keys.join('|')};${label}`
+    );
+    const posLines = posRows.map(
+      (row, idx) =>
+        `    ${JSON.stringify(row + (idx < posRows.length - 1 ? '\n' : ''))}${idx < posRows.length - 1 ? ' +' : ''}`
+    );
+
+    const natMap = mergeGlossaryNationalities(glossary);
+    const demMap = glossary.demonyms_by_country || {};
+    const allCountryKeys = Array.from(new Set([...Object.keys(natMap), ...Object.keys(demMap)]));
+    const countryGroups = new Map();
+    for (const key of allCountryKeys) {
+      const hasNat = Object.prototype.hasOwnProperty.call(natMap, key);
+      const natRaw = hasNat ? natMap[key] : null;
+      const natCode = !hasNat ? '-' : natRaw === key ? '' : natRaw;
+      const dem = demMap[key] || '';
+      const sig = `${natCode}\t${dem}`;
+      if (!countryGroups.has(sig)) countryGroups.set(sig, { keys: [], natCode, dem });
+      countryGroups.get(sig).keys.push(key);
+    }
+    const countryRows = Array.from(countryGroups.values())
+      .map(({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`)
+      .sort();
+    const countryLines = countryRows.map(
+      (row, idx) =>
+        `    ${JSON.stringify(row + (idx < countryRows.length - 1 ? '\n' : ''))}${idx < countryRows.length - 1 ? ' +' : ''}`
+    );
+
+    const roundGroups = new Map();
+    for (const [key, val] of Object.entries(glossary.match_rounds || {})) {
+      if (!roundGroups.has(val)) roundGroups.set(val, []);
+      roundGroups.get(val).push(key);
+    }
+    const roundRows = Array.from(roundGroups.entries()).map(
+      ([val, keys]) => `${keys.join('|')};${val}`
+    );
+    const roundLines = roundRows.map(
+      (row, idx) =>
+        `    ${JSON.stringify(row + (idx < roundRows.length - 1 ? '\n' : ''))}${idx < roundRows.length - 1 ? ' +' : ''}`
+    );
+
+    const zonesObj = glossary.zones || {};
+    const zoneLines = Object.entries(zonesObj).map(([k, v]) => `    ${k}: ${JSON.stringify(v)},`);
+    const formModsObj = glossary.formation_modifiers || {};
+    const formModLines = Object.entries(formModsObj).map(([k, v]) => {
+      const keyOut = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+      return `    ${keyOut}: ${JSON.stringify(v)},`;
+    });
+
+    return [
+      `  const POSITIONS_${suffix} = {};`,
+      ...(suffix === 'ES'
+        ? [
+            '  const _fill = (t, s) =>',
+            '    _each(s, (k, v) => {',
+            "      k.split('|').forEach((n) => {",
+            '        t[n] = v;',
+            '      });',
+            '    });',
+          ]
+        : []),
+      '  _fill(',
+      `    POSITIONS_${suffix},`,
+      ...posLines,
+      '  );',
+      '',
+      `  const NATIONALITIES_${suffix} = {};`,
+      `  const DEMONYMS_${suffix} = {};`,
+      '  _each(',
+      ...countryLines,
+      '    ,',
+      '    (keys, nat, dem) => {',
+      "      keys.split('|').forEach((k) => {",
+      `        if (nat !== '-') NATIONALITIES_${suffix}[k] = nat || k;`,
+      `        if (dem) DEMONYMS_${suffix}[k] = dem;`,
+      '      });',
+      '    }',
+      '  );',
+      '',
+      `  const ZONES_${suffix} = {`,
+      ...zoneLines,
+      '  };',
+      '',
+      `  const MATCH_ROUNDS_${suffix} = {};`,
+      '  _fill(',
+      `    MATCH_ROUNDS_${suffix},`,
+      ...roundLines,
+      '  );',
+      '',
+      `  const FORM_MODS_${suffix} = {`,
+      ...formModLines,
+      '  };',
+      '',
+    ];
+  };
+
+  const esLines = buildMaps(esGlossary, 'ES');
+  // Preserve leading line format (`const POSITIONS_ES = {};` without extra indent) for indexOf anchor
+  esLines[0] = 'const POSITIONS_ES = {};';
+  const ptLines = buildMaps(ptGlossary, 'PT');
+
+  return [
+    ...esLines,
+    ...ptLines,
+    '  const _tx = (maps, val, lang, upper) => {',
+    "    if (!val) return '';",
+    '    const map = maps[lang || getLang()];',
+    '    return map ? map[upper ? String(val).trim().toUpperCase() : val] || val : val;',
+    '  };',
+    '  const translateZone = (z, l) => _tx({ es: ZONES_ES, pt: ZONES_PT }, z, l, true);',
+    '  const translatePosition = (p, l) => _tx({ es: POSITIONS_ES, pt: POSITIONS_PT }, p, l);',
+    '  const translateNationality = (n, l) => _tx({ es: NATIONALITIES_ES, pt: NATIONALITIES_PT }, n, l);',
+    '  const translateDemonym = (n, l) => _tx({ es: DEMONYMS_ES, pt: DEMONYMS_PT }, n, l);',
+    '',
+    '  function translateMatchRound(round, lang) {',
+    "    if (!round) return '';",
+    '    const raw = String(round).trim();',
+    '    const active = lang || getLang();',
+    "    if (active !== 'es' && active !== 'pt') return raw;",
+    "    const isPt = active === 'pt';",
+    '    const rounds = isPt ? MATCH_ROUNDS_PT : MATCH_ROUNDS_ES;',
+    '    const m = raw.match(/^(?:(\\d+)\\.\\s*matchday|matchday\\s*(\\d+))$/i);',
+    "    if (m) return isPt ? (m[1] || m[2]) + 'ª Rodada' : 'Jornada ' + (m[1] || m[2]);",
+    '    const leg = raw.match(/\\s+(1st|2nd)\\s+leg$/i);',
+    '    const base = leg ? raw.slice(0, leg.index).trim() : raw;',
+    '    const tx = rounds[base.toLowerCase()];',
+    "    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : isPt ? ' (Volta)' : ' (Vuelta)') : '');",
+    '    const g = raw.match(/^group\\s+([a-z0-9]+)$/i);',
+    "    return g ? 'Grupo ' + g[1].toUpperCase() : raw;",
+    '  }',
+    '',
+    '  function translateFormation(formation, lang) {',
+    "    if (!formation) return '';",
+    '    const raw = String(formation).trim();',
+    '    const active = lang || getLang();',
+    "    const mods = active === 'pt' ? FORM_MODS_PT : active === 'es' ? FORM_MODS_ES : null;",
+    '    return mods',
+    '      ? raw.replace(',
+    '          /\\b(double\\s+6|diamond|attacking|defending|flat)\\b/gi,',
+    "          (m) => mods[m.toLowerCase().replace(/\\s+/, ' ')] || m",
+    '        )',
+    '      : raw;',
+    '  }',
+    '',
+    '',
+  ].join('\n');
+}
+
+async function syncEsGlossaryInI18nSource(rawSource, glossary, ptGlossary = loadPtGlossary(ROOT)) {
   const esMapsStart = rawSource.indexOf('const POSITIONS_ES = {};');
   const esMapsEnd = rawSource.indexOf('  function renderLanguageSwitcher() {');
   if (esMapsStart === -1 || esMapsEnd === -1 || esMapsEnd <= esMapsStart) {
@@ -1778,7 +2143,7 @@ async function syncEsGlossaryInI18nSource(rawSource, glossary) {
   }
   const updated =
     rawSource.slice(0, esMapsStart) +
-    buildEsGlossaryMapsSource(glossary) +
+    buildMultiLocaleGlossaryMapsSource(glossary, ptGlossary) +
     rawSource.slice(esMapsEnd);
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
@@ -1801,12 +2166,17 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   ];
   const callRe =
     /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
+  const GAMEPLAY_ONLY_KEYS = new Set([
+    'a11y_hint_revealed',
+    'a11y_player_revealed',
+    'a11y_step_revealed',
+  ]);
   for (const filePath of sourcePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');
     for (const m of src.matchAll(callRe)) {
       for (const q of m[1].matchAll(/['"]([a-z][a-z0-9_]{1,60})['"]/g)) {
-        if (bilingualKeys.has(q[1])) keys.add(q[1]);
+        if (bilingualKeys.has(q[1]) && !GAMEPLAY_ONLY_KEYS.has(q[1])) keys.add(q[1]);
       }
     }
   }
@@ -1824,6 +2194,8 @@ function verifyShellI18nBundle(bundleCode, locale, requiredKeys) {
   }
   const requiredMethods = [
     'getLang',
+    'getLocalePrefix',
+    'stripLocalePrefix',
     'setLang',
     'isSpanish',
     'isPortuguese',
@@ -1925,28 +2297,26 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       const switchStart = output.indexOf('  function switchLanguage(targetLang) {');
       if (routeStart !== -1 && switchStart !== -1 && switchStart > routeStart) {
         const shellRouteBlock =
-          "  const CANONICAL_ORIGIN = 'https://playmaker.best';\n" +
           '  function getHreflangCounterpart(lang) {\n' +
           '    try {\n' +
-          '      const o = _win.location.origin;\n' +
-          '      const h = _doc.querySelector(`link[rel="alternate"][hreflang="${lang}"]`)?.getAttribute(\'href\');\n' +
-          '      const u = h && new URL(h, o);\n' +
-          "      return u && u.origin !== 'null' && (u.origin === o || u.origin === CANONICAL_ORIGIN) ? u.pathname : null;\n" +
+          '      const o = _win.location.origin,\n' +
+          '        h = _doc.querySelector(`link[rel="alternate"][hreflang="${lang}"]`)?.getAttribute(\'href\'),\n' +
+          '        u = h && new URL(h, o);\n' +
+          "      return u && u.origin !== 'null' && (u.origin === o || u.origin === 'https://playmaker.best') ? u.pathname : null;\n" +
           '    } catch { return null; }\n' +
           '  }\n' +
           "  const _ptOf = (p) => _isPt(p) ? p : getHreflangCounterpart('pt-BR');\n" +
-          "  const hasPortugueseCounterpart = () => Boolean(_ptOf(_path() || '/'));\n" +
-          '  function getCounterpartUrl(targetLang) {\n' +
+          "  const hasPortugueseCounterpart = () => !!_ptOf(_path() || '/');\n" +
+          '  function getCounterpartUrl(t) {\n' +
           '    const loc = _win?.location;\n' +
           "    if (!loc) return '/';\n" +
-          "    const p = loc.pathname || '/';\n" +
-          "    const suf = (loc.search || '') + (loc.hash || '');\n" +
-          "    const dest = targetLang === 'pt' || targetLang === 'pt-BR'\n" +
-          "      ? _ptOf(p) || '/pt/'\n" +
-          "      : targetLang === 'es'\n" +
-          "        ? (_isEs(p) ? p : getHreflangCounterpart('es') || '/es/')\n" +
-          "        : (!_isEs(p) && !_isPt(p) ? p : getHreflangCounterpart('en') || '/');\n" +
-          '    return dest + suf;\n' +
+          "    const p = loc.pathname || '/',\n" +
+          "      d = t === 'pt' || t === 'pt-BR'\n" +
+          "        ? _ptOf(p) || '/pt/'\n" +
+          "        : t === 'es'\n" +
+          "          ? (_isEs(p) ? p : getHreflangCounterpart('es') || '/es/')\n" +
+          "          : (!_isEs(p) && !_isPt(p) ? p : getHreflangCounterpart('en') || '/');\n" +
+          "    return d + (loc.search || '') + (loc.hash || '');\n" +
           '  }\n';
         output = output.slice(0, routeStart) + shellRouteBlock + output.slice(switchStart);
       }
@@ -1956,6 +2326,8 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
         const shellExport =
           `  global.FootyI18n = {\n` +
           `    getLang,\n` +
+          `    getLocalePrefix,\n` +
+          `    stripLocalePrefix,\n` +
           `    setLang,\n` +
           `    isSpanish,\n` +
           `    isPortuguese,\n` +
@@ -1975,7 +2347,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
     const resolvedGlossary =
       activeLocale === 'pt' ? loadPtGlossary(ROOT) : glossary || loadEsGlossary(ROOT);
     if (activeLocale === 'en') {
-      const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
+      const natKeys = Object.keys(mergeGlossaryNationalities(resolvedGlossary)).sort();
       const packedNatKeys = natKeys
         .join('|')
         .replace(/\\/g, '\\\\')

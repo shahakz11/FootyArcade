@@ -188,28 +188,6 @@
       });
     };
 
-    const defaultResolveUnsolvedBoardMatch = (raw, normRaw, items, guessed, pool) => {
-      const unsolvedBoardMatch = items.find((item, idx) => {
-        const k = getItemKey(item, idx);
-        return (
-          !guessed.has(k) &&
-          (FootyUI.isPlayerMatch(item.player_name, raw) ||
-            FootyUI.normalizeStr(item.player_name) === normRaw)
-        );
-      });
-      const targetPid = getPlayerId(unsolvedBoardMatch);
-      if (targetPid !== null) {
-        return (
-          pool.find((p) => getPlayerId(p) === targetPid) || {
-            player_id: unsolvedBoardMatch.player_id,
-            Name: unsolvedBoardMatch.player_name,
-            Nationality: unsolvedBoardMatch.nationality || '',
-          }
-        );
-      }
-      return null;
-    };
-
     const defaultMatchGuess = (matched, items, guessed, wrong) => {
       const matchedId = getPlayerId(matched);
 
@@ -264,11 +242,19 @@
     let allPlayersPool = [];
     let initialListLength = 0;
 
-    function isEsLocale() {
-      return Boolean(
-        (typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.()) ||
-        (typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish?.())
-      );
+    function getLocale() {
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.getLocale === 'function') {
+        return FootyUI.getLocale();
+      }
+      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+        return FootyI18n.getLang();
+      }
+      return 'en';
+    }
+
+    function pickLoc(en, es, pt) {
+      const lang = getLocale();
+      return lang === 'es' ? es : lang === 'pt' ? pt : en;
     }
 
     function recordTimelineStep(entry) {
@@ -700,22 +686,24 @@
         disableHintBtn();
       }
       if (!silent && !gameOver) {
-        const isEs = FootyUI.isSpanishLocale();
+        const lang = getLocale();
         const hintToastMsg =
           typeof FootyI18n !== 'undefined' && FootyI18n.t
             ? FootyI18n.t('toast_hint_revealed')
-            : isEs
-              ? '¡Pista revelada! 💡'
-              : 'Hint revealed! 💡';
+            : pickLoc('Hint revealed! 💡', '¡Pista revelada! 💡', 'Dica revelada! 💡');
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
-        const parts = item && config.getHintAnnouncementParts?.(item, isEs);
+        const parts = item && config.getHintAnnouncementParts?.(item, lang === 'es');
         if (Array.isArray(parts)) FootyUI.announceHint(parts);
         if (!global.FootyEngineKit?.isPassAndPlayActive?.()) {
           const hintCtx = Array.isArray(parts) ? parts.filter(Boolean).join(' · ') : '';
           recordTimelineStep({
             action: 'hint',
             outcome: 'revealed',
-            label: isEs ? `Pista fila #${index + 1}` : `Row #${index + 1} hint`,
+            label: pickLoc(
+              `Row #${index + 1} hint`,
+              `Pista fila #${index + 1}`,
+              `Dica linha #${index + 1}`
+            ),
             context: hintCtx,
             livesLeft: livesCtrl.get(),
             clueNum: index + 1,
@@ -765,12 +753,17 @@
             }
             return;
           }
-          const isEsRev = isEsLocale();
           recordTimelineStep({
             action: 'reveal',
             outcome: 'revealed',
-            label: item.player_name || (isEsRev ? `Fila #${index + 1}` : `Row #${index + 1}`),
-            context: isEsRev ? `Revelado fila #${index + 1}` : `Revealed row #${index + 1}`,
+            label:
+              item.player_name ||
+              pickLoc(`Row #${index + 1}`, `Fila #${index + 1}`, `Linha #${index + 1}`),
+            context: pickLoc(
+              `Revealed row #${index + 1}`,
+              `Revelado fila #${index + 1}`,
+              `Revelado linha #${index + 1}`
+            ),
             livesLeft: livesCtrl.get(),
             clueNum: index + 1,
             totalClues: getItems().length,
@@ -801,8 +794,8 @@
       let matched = dropdown.getSelected();
       const items = getItems();
 
-      if (!matched) {
-        matched = (config.resolveUnsolvedBoardMatch || defaultResolveUnsolvedBoardMatch)(
+      if (!matched && typeof config.resolveUnsolvedBoardMatch === 'function') {
+        matched = await config.resolveUnsolvedBoardMatch(
           raw,
           normRaw,
           items,
@@ -811,13 +804,31 @@
         );
       }
       if (!matched) {
-        matched =
+        const fallbackLookup = async () =>
           allPlayersPool.find(
             (p) => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw
           ) ||
           (await dropdown?.resolveMatch?.(raw)) ||
           dropdown?.getTopMatch?.(raw) ||
           null;
+        if (typeof FootyUI.resolveBoardAwarePlayer === 'function') {
+          const unsolvedItems = items.filter(
+            (item, idx) => !guessedPlayers.has(getItemKey(item, idx))
+          );
+          const solvedItems = items.filter((item, idx) =>
+            guessedPlayers.has(getItemKey(item, idx))
+          );
+          matched = await FootyUI.resolveBoardAwarePlayer({
+            rawGuess: raw,
+            selected: matched,
+            targets: unsolvedItems,
+            secondaryTargets: solvedItems,
+            pools: [allPlayersPool],
+            fallback: fallbackLookup,
+          });
+        } else {
+          matched = await fallbackLookup();
+        }
       }
       if (!matched) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
@@ -901,7 +912,6 @@
             name: matched.Name,
           }),
         });
-        const isEsHit = isEsLocale();
         const rankLabel = newlySolvedIndices.length
           ? newlySolvedIndices.map((idx) => `#${idx + 1}`).join(', ')
           : `#${score}`;
@@ -909,9 +919,11 @@
           action: 'guess',
           outcome: 'correct',
           label: matched.Name,
-          context: isEsHit
-            ? `Puesto ${rankLabel} (${score}/${items.length})`
-            : `Rank ${rankLabel} (${score}/${items.length})`,
+          context: pickLoc(
+            `Rank ${rankLabel} (${score}/${items.length})`,
+            `Puesto ${rankLabel} (${score}/${items.length})`,
+            `Posição ${rankLabel} (${score}/${items.length})`
+          ),
           livesLeft: livesCtrl.get(),
           clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
           totalClues: items.length,
@@ -946,14 +958,15 @@
           score: score,
           maxScore: items.length,
         });
-        const isEsMiss = isEsLocale();
         recordTimelineStep({
           action: 'guess',
           outcome: 'wrong',
           label: matched.Name,
-          context: isEsMiss
-            ? `Fuera del top ${items.length} (${score}/${items.length})`
-            : `Not in top ${items.length} (${score}/${items.length})`,
+          context: pickLoc(
+            `Not in top ${items.length} (${score}/${items.length})`,
+            `Fuera del top ${items.length} (${score}/${items.length})`,
+            `Fora do top ${items.length} (${score}/${items.length})`
+          ),
           livesLeft: remainingLives,
           clueNum: score,
           totalClues: items.length,
@@ -1075,14 +1088,15 @@
           sessionStorage.setItem(getVarSessionKey('save'), JSON.stringify(items));
         } catch (e) {}
 
-        const isEsVar = isEsLocale();
         recordTimelineStep({
           action: 'guess',
           outcome: 'correct',
           label: playerName,
-          context: isEsVar
-            ? `VAR aprobado · Puesto #${insertedIndex + 1}`
-            : `VAR approved · Rank #${insertedIndex + 1}`,
+          context: pickLoc(
+            `VAR approved · Rank #${insertedIndex + 1}`,
+            `VAR aprobado · Puesto #${insertedIndex + 1}`,
+            `VAR aprovado · Posição #${insertedIndex + 1}`
+          ),
           livesLeft: livesCtrl.get(),
           clueNum: insertedIndex + 1,
           totalClues: items.length,
@@ -1192,11 +1206,10 @@
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       if (!isFullWin && guessHistory.length === 0) {
-        const isEsGiveUp = isEsLocale();
         recordTimelineStep({
           action: 'reveal',
           outcome: 'revealed',
-          label: isEsGiveUp ? 'Rendición' : 'Gave up',
+          label: pickLoc('Gave up', 'Rendición', 'Desistiu'),
           context: `${score}/${total}`,
           livesLeft: livesCtrl ? livesCtrl.get() : 0,
           totalClues: total,

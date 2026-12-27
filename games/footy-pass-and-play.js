@@ -19,21 +19,31 @@
   const SESSION_STORAGE_KEY = 'fa_pnp_session_prefs_v1';
   const HINTS_PER_PLAYER_PER_ROUND = 1;
   const SUPPORTED_GAMES = [
-    { id: 'this_and_that', en: 'This & That', es: 'Esto y Aquello' },
-    { id: 'anyone_but', en: 'Anyone But', es: 'Cualquiera Menos' },
-    { id: 'passport_fc', en: 'Passport FC', es: 'Pasaporte FC' },
-    { id: 'top_transfers', en: 'Top Transfers', es: 'Top Fichajes' },
-    { id: 'top_scorers', en: 'Top Scorers', es: 'Máximos Goleadores' },
-    { id: 'more_or_less', en: 'More or Less', es: 'Más o Menos' },
-    { id: 'linem_up', en: "Lin'em Up", es: 'Once Inicial' },
-    { id: 'teammates', en: 'Teammates', es: 'Compañeros' },
-    { id: 'player_chain', en: 'Player Chain', es: 'Cadena de Jugadores' },
-    { id: 'transfer_destination', en: 'Transfer Destination', es: 'Destino de Fichaje' },
-    { id: 'club_connect', en: 'Club Connect', es: 'Conexión de Clubes' },
-    { id: 'played_with', en: 'Played With', es: 'Jugó Con' },
+    { id: 'this_and_that', en: 'This & That', es: 'Esto y Aquello', pt: 'Isso ou Aquilo' },
+    { id: 'anyone_but', en: 'Anyone But', es: 'Cualquiera Menos', pt: 'Qualquer Um Menos' },
+    { id: 'passport_fc', en: 'Passport FC', es: 'Pasaporte FC', pt: 'Passaporte FC' },
+    { id: 'top_transfers', en: 'Top Transfers', es: 'Top Fichajes', pt: 'Top Transferências' },
+    { id: 'top_scorers', en: 'Top Scorers', es: 'Máximos Goleadores', pt: 'Maiores Artilheiros' },
+    { id: 'more_or_less', en: 'More or Less', es: 'Más o Menos', pt: 'Mais ou Menos' },
+    { id: 'linem_up', en: "Lin'em Up", es: 'Once Inicial', pt: 'Escalação' },
+    { id: 'teammates', en: 'Teammates', es: 'Compañeros', pt: 'Companheiros' },
+    {
+      id: 'player_chain',
+      en: 'Player Chain',
+      es: 'Cadena de Jugadores',
+      pt: 'Corrente de Jogadores',
+    },
+    {
+      id: 'transfer_destination',
+      en: 'Transfer Destination',
+      es: 'Destino de Fichaje',
+      pt: 'Destino da Transferência',
+    },
+    { id: 'club_connect', en: 'Club Connect', es: 'Conexión de Clubes', pt: 'Conexão de Clubes' },
+    { id: 'played_with', en: 'Played With', es: 'Jugó Con', pt: 'Jogou Com' },
   ];
   const LEAGUE_PACKS = [
-    ['', 'Current Puzzle', 'Reto Actual'],
+    ['', 'Current Puzzle', 'Reto Actual', 'Desafio Atual'],
     ['champions-league', 'Champions League'],
     ['europa-league', 'Europa League'],
     ['premier-league', 'Premier League'],
@@ -41,8 +51,13 @@
     ['serie-a', 'Serie A'],
     ['bundesliga', 'Bundesliga'],
     ['ligue-1', 'Ligue 1'],
-    ['world-cup', 'World Cup Pack', 'Pack Mundial'],
-  ].map(([slug, en, es]) => ({ slug, en: es ? en : `${en} Pack`, es: es || `Pack ${en}` }));
+    ['world-cup', 'World Cup Pack', 'Pack Mundial', 'Pack Copa do Mundo'],
+  ].map(([slug, en, es, pt]) => ({
+    slug,
+    en: es ? en : `${en} Pack`,
+    es: es || `Pack ${en}`,
+    pt: pt || `Pack ${en}`,
+  }));
 
   const PLAYER_STYLES = [
     {
@@ -183,26 +198,89 @@
       winnerTag: 'GANADOR',
       drawTag: 'EMPATE',
     },
+    pt: {
+      badge: 'Passar e Jogar',
+      setupTitle: 'PASSAR E JOGAR',
+      setupSubtitle: 'Duelo Local 2 Jogadores · Mesmo Dispositivo',
+      setupNote: 'Suas sequências diárias e o progresso solo permanecem intactos.',
+      p1Label: 'Nome do Jogador 1',
+      p2Label: 'Nome do Jogador 2',
+      p1Default: 'Jogador 1',
+      p2Default: 'Jogador 2',
+      livesLabel: 'Vidas por Jogador',
+      shotClockLabel: 'Relógio de Turno (Opcional)',
+      shotClockOff: 'Sem relógio',
+      timerAria: '{n} segundos restantes',
+      timeoutToast: 'Acabou o tempo de {name}! -1 vida.',
+      packLabel: 'Fonte de Desafios (Pack de Liga Opcional)',
+      startBtn: 'INICIAR DUELO',
+      cancelBtn: 'Cancelar',
+      turnPrefix: 'VEZ DE ',
+      waiting: 'AGUARDANDO',
+      out: 'ELIMINADO',
+      soloExit: 'Sair para Solo',
+      endMatch: 'Encerrar',
+      viewResults: 'Ver Resultados',
+      dailyPuzzle: 'Desafio Diário',
+      puzzleHash: 'Desafio #',
+      promptSuffix: 'DIGITE UM JOGADOR VÁLIDO:',
+      promptMoreOrLess: 'MAIS OU MENOS?',
+      turnAnnounce: 'Vez de {name}!',
+      winsTitle: '{name} VENCEU!',
+      drawTitle: 'EMPATE!',
+      matchOverSub: 'Duelo Passar e Jogar Finalizado',
+      livesLeftLabel: 'Vidas',
+      tiebreakerLives: 'Desempate: Mais Vidas Restantes',
+      tiebreakerHints: 'Desempate: Menos Dicas Usadas',
+      seriesBadge: 'Série {p1}-{p2}',
+      seriesBadgeDraws: 'Série {p1}-{p2} ({d}E)',
+      seriesModal: 'Série (Rodada {r}): {p1Name} {p1} – {p2} {p2Name}',
+      seriesModalDraws: 'Série (Rodada {r}): {p1Name} {p1} – {p2} {p2Name} · {d}E',
+      switchPackLabel: 'Pack da Próxima Revanche',
+      switchGameLabel: 'Jogar Outro Modo 2J',
+      switchGameBtn: 'Jogar',
+      dailyToPackToast: 'Desafio diário concluído — continuando com {pack}!',
+      rematchBtn: 'Revanche (Próximo Desafio)',
+      backToSoloBtn: 'Voltar ao Solo',
+      shareResultBtn: 'Compartilhar Resultado',
+      saveImageBtn: 'Salvar Imagem',
+      savingImageBtn: 'Gerando...',
+      loadingNext: 'Carregando próximo desafio...',
+      packLoadErr: 'Não foi possível carregar o Pack de Liga. Usando o desafio atual.',
+      noMorePuzzles: 'Não há mais desafios não jogados neste pack — recomeçando!',
+      heartsAria: '{n} vidas restantes',
+      hintAriaAvail: '{n} dica restante nesta rodada',
+      hintAriaUsed: 'Dica usada nesta rodada',
+      hintLimitReached: '{name} já usou sua dica nesta rodada.',
+      winnerTag: 'VENCEDOR',
+      drawTag: 'EMPATE',
+    },
   };
 
-  function isEs() {
-    if (global.FootyI18n && typeof global.FootyI18n.isSpanish === 'function') {
-      return Boolean(global.FootyI18n.isSpanish());
+  function getLang() {
+    if (global.FootyI18n && typeof global.FootyI18n.getLang === 'function') {
+      const l = global.FootyI18n.getLang();
+      if (l === 'es' || l === 'pt') return l;
+      return 'en';
     }
-    if (global.FootyUI && typeof global.FootyUI.isSpanishLocale === 'function') {
-      return Boolean(global.FootyUI.isSpanishLocale());
+    if (global.FootyUI && typeof global.FootyUI.getLocale === 'function') {
+      const l = global.FootyUI.getLocale();
+      if (l === 'es' || l === 'pt') return l;
+      return 'en';
     }
-    return (
-      typeof document !== 'undefined' &&
-      String(document.documentElement?.lang || '')
-        .toLowerCase()
-        .startsWith('es')
-    );
+    if (typeof document !== 'undefined') {
+      const docLang = String(document.documentElement?.lang || '').toLowerCase();
+      if (docLang.startsWith('es')) return 'es';
+      if (docLang.startsWith('pt')) return 'pt';
+    }
+    const p = (global.location && global.location.pathname) || '';
+    const m = p.match(/^\/(es|pt)(?:\/|$)/i);
+    return m ? m[1].toLowerCase() : 'en';
   }
 
   function t(key, vars) {
-    const lang = isEs() ? 'es' : 'en';
-    let str = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+    const lang = getLang();
+    let str = (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS.en[key] ?? key;
     if (vars) {
       Object.keys(vars).forEach((k) => {
         str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
@@ -252,9 +330,9 @@
       }
     } catch (_) {}
     const path = (global.location && global.location.pathname) || '';
-    if (path.includes('/es/ligas/')) return '../../../../games/';
+    if (/\/[a-z]{2}\/ligas\//i.test(path)) return '../../../../games/';
     if (path.includes('/leagues/')) return '../../../games/';
-    if (path.includes('/es/games/')) return '../../games/';
+    if (/\/[a-z]{2}\/games\//i.test(path)) return '../../games/';
     return '../games/';
   }
 
@@ -264,7 +342,8 @@
     const gamesBase = resolveGamesBase();
     const rootBase = gamesBase.replace(/games\/$/, '');
     const file = `${game.id}.html`;
-    const pageBase = isEs() ? `${rootBase}es/games/${file}` : `${gamesBase}${file}`;
+    const lang = getLang();
+    const pageBase = lang === 'en' ? `${gamesBase}${file}` : `${rootBase}${lang}/games/${file}`;
     const params = ['mode=pass-and-play'];
     const safePackSlug = sanitizePackForGame(packSlug, gameId);
     if (safePackSlug) params.push(`league=${encodeURIComponent(safePackSlug)}`);
@@ -331,7 +410,7 @@
 
   function formatPackName(slug, fallbackName) {
     const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
-    if (packObj) return isEs() ? packObj.es : packObj.en;
+    if (packObj) return packObj[getLang()] || packObj.en;
     return fallbackName || slug;
   }
 
@@ -2142,7 +2221,8 @@
   function getTurnPillText(player, isTurn) {
     if (player.lives <= 0) return t('out');
     if (!isTurn) return t('waiting');
-    return isEs()
+    const lang = getLang();
+    return lang === 'es' || lang === 'pt'
       ? `${t('turnPrefix')}${player.name.toUpperCase()}`
       : `${player.name.toUpperCase()}${t('turnSuffix')}`;
   }
@@ -2909,10 +2989,11 @@
   }
 
   function buildPackOptionsHtml(selectedSlug, gameId) {
+    const lang = getLang();
     return getAvailableLeaguePacks(gameId)
       .map(
         (p) =>
-          `<option value="${p.slug}"${p.slug === selectedSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
+          `<option value="${p.slug}"${p.slug === selectedSlug ? ' selected' : ''}>${escapeHtml(p[lang] || p.en)}</option>`
       )
       .join('');
   }
@@ -3428,7 +3509,7 @@
     const packMeta = matchState.packSlug
       ? LEAGUE_PACKS.find((p) => p.slug === matchState.packSlug)
       : null;
-    const leagueName = packMeta ? (isEs() ? packMeta.es : packMeta.en) : '';
+    const leagueName = packMeta ? packMeta[getLang()] || packMeta.en : '';
 
     let rawUrl = '';
     if (global.location) {
@@ -3526,8 +3607,9 @@
     const resultPackOptionsHtml = buildPackOptionsHtml(currentPackSlug, activeGameId);
 
     const otherGames = SUPPORTED_GAMES.filter((g) => g.id !== matchState.gameId);
+    const lang = getLang();
     const gameOptionsHtml = (otherGames.length ? otherGames : SUPPORTED_GAMES)
-      .map((g) => `<option value="${g.id}">${escapeHtml(isEs() ? g.es : g.en)}</option>`)
+      .map((g) => `<option value="${g.id}">${escapeHtml(g[lang] || g.en)}</option>`)
       .join('');
 
     const resCardsHtml = [p1, p2]

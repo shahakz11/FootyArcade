@@ -478,17 +478,31 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 30400, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 35700, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 35700, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 13400, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 15600, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 15600, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 30900, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 36700, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 36700, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 13700, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 16100, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 16100, `PT bundle gz9 size too large: ${ptGz9} B`);
 
-  // 8. PT-BR locale bundle parity, 3-way counterpart routing, and negative leakage checks
+  // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
   const { i18n: minPt } = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
+  assert.deepStrictEqual(
+    Object.keys(minPt).sort(),
+    Object.keys(srcPt).sort(),
+    'PT bundle must preserve full window.FootyI18n API'
+  );
   assert.strictEqual(minPt.getLang(), 'pt');
+  assert.strictEqual(minPt.getLocalePrefix(), '/pt');
+  assert.strictEqual(minPt.getLocalePrefix('en'), '');
+  assert.strictEqual(minPt.getLocalePrefix('es'), '/es');
+  assert.strictEqual(
+    minPt.stripLocalePrefix('/pt/games/top_transfers.html'),
+    '/games/top_transfers.html'
+  );
+  assert.strictEqual(minPt.stripLocalePrefix('/es/'), '/');
+  assert.strictEqual(minPt.stripLocalePrefix('/pt'), '/');
   assert.strictEqual(minPt.isPortuguese(), true);
   assert.strictEqual(minPt.isSpanish(), false);
   assert.strictEqual(minPt.hasPortugueseCounterpart(), true);
@@ -500,6 +514,82 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   for (const key of ptKeys) {
     assert.strictEqual(minPt.t(key), srcPt.t(key), `PT bundle mismatch for key "${key}"`);
   }
+  for (const zone of ['GK', 'DEF', 'MID', 'FWD', 'gk', '']) {
+    assert.strictEqual(minPt.translateZone(zone), srcPt.translateZone(zone));
+  }
+  for (const pos of ['Forward', 'Centre-Back', 'Attacking Midfield', 'Goalkeeper', 'Unknown', '']) {
+    assert.strictEqual(minPt.translatePosition(pos), srcPt.translatePosition(pos));
+  }
+  for (const nat of [
+    'Germany',
+    'Spain',
+    'Ivory Coast',
+    'USA',
+    'South Korea',
+    'Brazil',
+    'Unknown',
+    '',
+  ]) {
+    assert.strictEqual(minPt.translateNationality(nat), srcPt.translateNationality(nat));
+    assert.strictEqual(minPt.translateDemonym(nat), srcPt.translateDemonym(nat));
+  }
+  for (const round of [
+    'Group Stage',
+    'Round of 16 1st leg',
+    'Quarter-Finals 2nd leg',
+    'Semi-Final',
+    'Final',
+    '3. Matchday',
+    'Group B',
+    '',
+  ]) {
+    assert.strictEqual(minPt.translateMatchRound(round), srcPt.translateMatchRound(round));
+  }
+  for (const form of ['4-2-3-1 double 6', '4-4-2 diamond', '4-3-3 attacking', '3-5-2 flat', '']) {
+    assert.strictEqual(minPt.translateFormation(form), srcPt.translateFormation(form));
+  }
+
+  // 8b. Full 126-country nationality parity (nationalities + additional_nationalities) in ES and PT bundles
+  const esGlossary = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n_es_glossary.json'), 'utf8')
+  );
+  const ptGlossary = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n_pt_glossary.json'), 'utf8')
+  );
+  const mergedEsNats = {
+    ...(esGlossary.nationalities || {}),
+    ...(esGlossary.additional_nationalities || {}),
+  };
+  const mergedPtNats = {
+    ...(ptGlossary.nationalities || {}),
+    ...(ptGlossary.additional_nationalities || {}),
+  };
+  assert.strictEqual(Object.keys(mergedEsNats).length, 126);
+  assert.strictEqual(Object.keys(mergedPtNats).length, 126);
+
+  const { i18n: minEsNat } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
+  assert.strictEqual(Object.keys(minEsNat.NATIONALITIES_ES).length, 126);
+  assert.strictEqual(Object.keys(minPt.NATIONALITIES_ES).length, 126);
+  for (const [country, expectedEs] of Object.entries(mergedEsNats)) {
+    assert.strictEqual(
+      minEsNat.translateNationality(country),
+      expectedEs,
+      `ES bundle translateNationality("${country}") mismatch`
+    );
+  }
+  for (const [country, expectedPt] of Object.entries(mergedPtNats)) {
+    assert.strictEqual(
+      minPt.translateNationality(country),
+      expectedPt,
+      `PT bundle translateNationality("${country}") mismatch`
+    );
+  }
+  assert.deepStrictEqual({ ...minEsNat.DEMONYMS_ES }, esGlossary.demonyms_by_country);
+  assert.deepStrictEqual({ ...minPt.DEMONYMS_ES }, ptGlossary.demonyms_by_country);
+  assert.strictEqual(minEsNat.translateDemonym('Bosnia & Herzegovina'), 'bosnio');
+  assert.strictEqual(minEsNat.translateDemonym('Guinea-Bissau'), 'bisauguineano');
+  assert.strictEqual(minPt.translateDemonym('Bosnia & Herzegovina'), 'bósnio');
+  assert.strictEqual(minPt.translateDemonym('Guinea-Bissau'), 'guineense');
   assert.strictEqual(minPt.getCounterpartUrl('en'), '/games/top_transfers.html');
   assert.strictEqual(minPt.getCounterpartUrl('es'), '/es/games/top_transfers.html');
   assert.strictEqual(minPt.getCounterpartUrl('pt'), '/pt/games/top_transfers.html');
@@ -531,6 +621,113 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     loadI18n(PT_CODE, '/pt/selecoes/brasil/').i18n.getCounterpartUrl('es'),
     '/es/selecciones/brasil/'
   );
+
+  // 9. FootyUI analytics metadata, locale helpers, and PT route classification
+  for (const [routePath, expectedGameId] of [
+    ['/pt/', 'lobby'],
+    ['/pt/games/top_transfers.html', 'top_transfers'],
+    ['/pt/selecoes/brasil/', 'nations'],
+  ]) {
+    const uiEnv = loadI18n(PT_CODE, routePath);
+    uiEnv.sandbox.document.readyState = 'loading';
+    uiEnv.sandbox.document.documentElement = { lang: 'pt-BR', style: { setProperty() {} } };
+    uiEnv.sandbox.document.head = { appendChild() {} };
+    uiEnv.sandbox.document.body = { appendChild() {}, classList: { add() {}, remove() {} } };
+    uiEnv.sandbox.document.getElementById = () => null;
+    uiEnv.sandbox.document.createElement = () => ({
+      style: {},
+      setAttribute() {},
+      appendChild() {},
+      addEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      classList: { add() {}, remove() {} },
+    });
+    uiEnv.sandbox.sessionStorage = uiEnv.sandbox.localStorage;
+    uiEnv.sandbox.navigator = { userAgent: 'node-test' };
+    uiEnv.sandbox.addEventListener = () => {};
+    uiEnv.sandbox.setTimeout = () => 0;
+    uiEnv.sandbox.clearTimeout = () => {};
+    uiEnv.sandbox.URLSearchParams = URLSearchParams;
+    vm.runInContext(UI_CODE, uiEnv.sandbox);
+    const ui = uiEnv.sandbox.window.FootyUI;
+    const meta = ui.getActiveGameMetadata();
+    assert.strictEqual(meta.locale, 'pt', `Expected locale 'pt' on ${routePath}`);
+    assert.strictEqual(
+      meta.gameId,
+      expectedGameId,
+      `Expected gameId '${expectedGameId}' on ${routePath}`
+    );
+    assert.strictEqual(ui.getLocale(), 'pt', `Expected getLocale() === 'pt' on ${routePath}`);
+    assert.strictEqual(ui.getLocalePrefix(), '/pt');
+    assert.strictEqual(ui.stripLocalePrefix(routePath), routePath.replace(/^\/pt/, '') || '/');
+    assert.strictEqual(ui.isSpanishLocale(), false);
+  }
+
+  // 10. footy-route-prefetch.js and footy-permalink.js resolve ../../games/ on /pt/games/*_p1.html
+  {
+    const prefetchCode = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+    const permalinkCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
+    const fetchedUrls = [];
+    const doc = {
+      readyState: 'complete',
+      head: { appendChild() {} },
+      createElement: () => ({ setAttribute() {} }),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+    };
+    const sandbox = {
+      URL,
+      URLSearchParams,
+      location: {
+        pathname: '/pt/games/top_transfers_p1.html',
+        search: '',
+        hash: '',
+        origin: 'https://playmaker.best',
+        href: 'https://playmaker.best/pt/games/top_transfers_p1.html',
+      },
+      document: doc,
+      navigator: { connection: { saveData: false, effectiveType: '4g' } },
+      fetch: (url) => {
+        fetchedUrls.push(String(url));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ puzzles: {} }) });
+      },
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      addEventListener() {},
+      console,
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(prefetchCode, sandbox);
+    assert.ok(
+      sandbox.window.__faRoutePrefetch &&
+        sandbox.window.__faRoutePrefetch.url === '../../games/puzzles/top_transfers/p1.json',
+      `footy-route-prefetch.js must prefetch ../../games/puzzles/top_transfers/p1.json on /pt/games/top_transfers_p1.html, got: ${sandbox.window.__faRoutePrefetch?.url}`
+    );
+    assert.ok(
+      fetchedUrls.includes('../../games/puzzles/top_transfers/p1.json'),
+      `Expected fetch for ../../games/puzzles/top_transfers/p1.json, got: ${JSON.stringify(fetchedUrls)}`
+    );
+
+    vm.runInContext(permalinkCode, sandbox);
+    const parsed = sandbox.window.FootyUI.parsePermalinkRoute('/pt/games/top_transfers_p1.html');
+    assert.strictEqual(parsed.gameId, 'top_transfers');
+    assert.strictEqual(parsed.puzzleNum, 1);
+    assert.strictEqual(
+      sandbox.window.FootyUI.resolvePuzzleJsonUrl('top_transfers', 1),
+      '../../games/puzzles/top_transfers/p1.json',
+      'footy-permalink.js must resolve ../../games/ on /pt/games/*_p1.html'
+    );
+  }
+
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
   );

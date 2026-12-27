@@ -1,5 +1,5 @@
 // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
-import { $id, isSpanishLocale, todayStr, uiT, _tKey } from './core.js';
+import { $id, getLocale, getLocalePrefix, todayStr, uiT, _tKey } from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -66,10 +66,7 @@ export const FootyDailyProgress = (() => {
     return () => clearInterval?.(timerId);
   }
 
-  const resolveLocale = (opts = {}) => {
-    const l = opts.lang || opts.locale;
-    return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
-  };
+  const resolveLocale = (opts = {}) => getLocale(opts.lang || opts.locale);
 
   const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
 
@@ -78,7 +75,7 @@ export const FootyDailyProgress = (() => {
     const p = winPath();
     return p.includes('/games/')
       ? 'game'
-      : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
+      : /^\/(?:index\.html|[a-z]{2}(?:\/(?:index\.html)?)?)?$/i.test(p)
         ? 'hub'
         : 'root';
   }
@@ -94,24 +91,24 @@ export const FootyDailyProgress = (() => {
     const file = extractGameFile(gameOrFile);
     if (!file) return '#';
     const lang = resolveLocale(opts);
+    const prefix = getLocalePrefix(lang);
     const context = inferContext(opts);
     const leagueSlug =
       opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
-      return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
+      return `${/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath()) ? `${prefix}/games/` : ''}${file}${suffix}`;
     }
-    return `${context === 'hub' ? 'games/' : `${lang === 'es' ? '/es' : '..'}/games/`}${file}${suffix}`;
+    return `${context === 'hub' ? 'games/' : `${prefix || '..'}/games/`}${file}${suffix}`;
   }
 
   function resolveHubUrl(opts = {}) {
     const lang = resolveLocale(opts);
+    const prefix = getLocalePrefix(lang);
     return inferContext(opts) === 'game'
-      ? getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/')
-      : lang === 'es'
-        ? '/es/'
-        : '/';
+      ? getActiveLeagueContext()?.hubUrl || (prefix ? `../..${prefix}/` : '/')
+      : `${prefix}/`;
   }
 
   function getSnapshot(opts = {}) {
@@ -210,7 +207,7 @@ export function initGameSuggestions(opts = {}) {
     container.getAttribute?.('data-current-game') ||
     (typeof window < 'u' ? window.GAME_ID : '') ||
     '';
-  const lang = isSpanishLocale() ? 'es' : 'en';
+  const lang = getLocale();
   const ctxOpts = { context: 'game', lang };
   const snap = opts.snapshot || FootyDailyProgress.getSnapshot(ctxOpts);
   const homeUrl = FootyDailyProgress.resolveHubUrl(ctxOpts);

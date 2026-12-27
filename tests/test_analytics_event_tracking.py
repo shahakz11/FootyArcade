@@ -3018,6 +3018,292 @@ console.log('BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK');
         )
         self.assertIn("BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK", proc.stdout)
 
+    def test_awards_and_premios_hub_route_classification_and_ctas(self):
+        """Verify /awards/ and /es/premios/ hubs classify as awards, emit content_cta_click for <main> CTAs, and preserve trivia."""
+        awards_routes = []
+        for rel_dir in ("awards", os.path.join("es", "premios")):
+            full_dir = os.path.join(REPO_ROOT, rel_dir)
+            for root_dir, _dirs, files in os.walk(full_dir):
+                for fname in sorted(files):
+                    if not fname.endswith(".html"):
+                        continue
+                    rel_path = os.path.relpath(os.path.join(root_dir, fname), REPO_ROOT).replace(
+                        os.sep, "/"
+                    )
+                    route_path = "/" + re.sub(r"(?:^|/)index\.html$", "/", rel_path).lstrip("/")
+                    awards_routes.append(route_path)
+        awards_routes.sort()
+        self.assertIn("/awards/ballon-dor/", awards_routes)
+        self.assertIn("/es/premios/balon-de-oro/", awards_routes)
+
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = process.env.REPO_ROOT;
+const SHELL_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-shell.js'), 'utf8');
+const AWARDS_ROUTES = JSON.parse(process.env.AWARDS_ROUTES_JSON);
+
+function makeNode(tag, { id = '', className = '', attrs = {} } = {}) {
+  const classes = new Set(className.split(/\s+/).filter(Boolean));
+  const attrMap = Object.assign({}, attrs);
+  const listeners = {};
+  const node = {
+    tagName: tag.toUpperCase(),
+    id,
+    className,
+    classList: {
+      contains: (c) => classes.has(c),
+      add: (...cs) => cs.forEach((c) => classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+    },
+    innerHTML: '',
+    textContent: '',
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    style: { setProperty() {} },
+    getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null),
+    setAttribute: (k, v) => {
+      attrMap[k] = String(v);
+    },
+    removeAttribute: (k) => {
+      delete attrMap[k];
+    },
+    hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrMap, k),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => {
+      (listeners[ev] ||= []).push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      if (listeners[ev]) listeners[ev] = listeners[ev].filter((f) => f !== fn);
+    },
+    dispatchEvent: (ev, obj = {}) => {
+      (listeners[ev] || []).forEach((fn) => fn(Object.assign({ type: ev, target: node }, obj)));
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    },
+  };
+  if (attrs.href) node.href = attrs.href;
+  return node;
+}
+
+function bootShell(url) {
+  const u = new URL(url);
+  const store = new Map([['playmaker_cookie_consent', 'granted']]);
+  const sess = new Map();
+  const makeStorage = (m) => ({
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  });
+  const body = makeNode('body');
+  const beaconCalls = [];
+  const doc = {
+    readyState: 'complete',
+    referrer: '',
+    documentElement: { lang: u.pathname.startsWith('/es/') ? 'es' : 'en', style: { setProperty() {} } },
+    head: makeNode('head'),
+    body,
+    getElementById: (id) => (id === 'fa-feedback-modal' ? makeNode('div') : null),
+    createElement: (t) => makeNode(t),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const sb = {
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    RegExp,
+    Promise,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout: (fn, ms) => {
+      if (ms === 5000 && typeof fn === 'function') {
+        fn();
+        return null;
+      }
+      return 0;
+    },
+    clearTimeout() {},
+    console: { log() {}, warn() {}, error() {} },
+    localStorage: makeStorage(store),
+    sessionStorage: makeStorage(sess),
+    navigator: {
+      sendBeacon: (_targetUrl, bodyStr) => {
+        const parsed = JSON.parse(bodyStr);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => beaconCalls.push(ev));
+        } else {
+          beaconCalls.push(parsed);
+        }
+        return true;
+      },
+    },
+    fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+    location: {
+      href: u.href,
+      origin: u.origin,
+      hostname: u.hostname,
+      pathname: u.pathname,
+      search: u.search,
+      hash: u.hash,
+    },
+    document: doc,
+    addEventListener() {},
+    removeEventListener() {},
+    gtag() {},
+  };
+  sb.window = sb;
+  sb.self = sb;
+  vm.runInContext(SHELL_SRC, vm.createContext(sb));
+  return { sb, body, beaconCalls };
+}
+
+// 1. All /awards/ and /es/premios/ routes classify as awards (never lobby or trivia)
+for (const routePath of AWARDS_ROUTES) {
+  const { sb } = bootShell(`https://playmaker.best${routePath}`);
+  const meta = sb.FootyUI.getActiveGameMetadata();
+  assert.strictEqual(
+    meta.gameId,
+    'awards',
+    `Expected ${routePath} to classify as awards, got ${meta.gameId}`
+  );
+}
+
+// 2. /trivia/ and /es/trivia/ remain classified as trivia
+for (const triviaPath of ['/trivia/', '/es/trivia/', '/trivia/ballon-dor/', '/es/trivia/balon-de-oro/']) {
+  const { sb } = bootShell(`https://playmaker.best${triviaPath}`);
+  const meta = sb.FootyUI.getActiveGameMetadata();
+  assert.strictEqual(
+    meta.gameId,
+    'trivia',
+    `Expected ${triviaPath} to remain trivia, got ${meta.gameId}`
+  );
+}
+
+// 3. <main> daily game, league hub, and lobby CTAs on EN & ES Ballon d'Or hubs emit content_cta_click,
+//    while breadcrumbs and .fa-suggestion-card remain excluded.
+const ballonDorCases = [
+  {
+    pageUrl: 'https://playmaker.best/awards/ballon-dor/',
+    gameHref: '/games/this_and_that.html',
+    leagueHubHref: '/leagues/europa-league/',
+    lobbyHref: '/',
+    crumbLabel: 'Breadcrumb',
+  },
+  {
+    pageUrl: 'https://playmaker.best/es/premios/balon-de-oro/',
+    gameHref: '/es/games/this_and_that.html',
+    leagueHubHref: '/es/ligas/europa-league/',
+    lobbyHref: '/es/',
+    crumbLabel: 'Ruta de navegación',
+  },
+];
+
+for (const c of ballonDorCases) {
+  const { body, beaconCalls } = bootShell(c.pageUrl);
+  const main = makeNode('main');
+  const gameLink = makeNode('a', { attrs: { href: c.gameHref } });
+  const leagueHubLink = makeNode('a', { attrs: { href: c.leagueHubHref } });
+  const lobbyLink = makeNode('a', { attrs: { href: c.lobbyHref } });
+  const crumbNav = makeNode('nav', { attrs: { 'aria-label': c.crumbLabel } });
+  const crumbHome = makeNode('a', { attrs: { href: c.lobbyHref } });
+  const crumbLeague = makeNode('a', { attrs: { href: c.leagueHubHref } });
+  crumbNav.appendChild(crumbHome);
+  crumbNav.appendChild(crumbLeague);
+  const suggestionCard = makeNode('a', {
+    className: 'fa-suggestion-card',
+    attrs: { href: '/games/top_scorers.html' },
+  });
+  main.appendChild(gameLink);
+  main.appendChild(leagueHubLink);
+  main.appendChild(lobbyLink);
+  main.appendChild(crumbNav);
+  main.appendChild(suggestionCard);
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: gameLink });
+  assert.strictEqual(beaconCalls.length, 1, `Game CTA on ${c.pageUrl} must emit 1 event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, 'awards');
+  assert.strictEqual(beaconCalls[0].to_game, 'this_and_that');
+  assert.strictEqual(beaconCalls[0].target, 'this_and_that');
+  assert.ok(beaconCalls[0].extraDetails.includes('surface: awards_cta'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: leagueHubLink });
+  assert.strictEqual(beaconCalls.length, 1, `League hub CTA on ${c.pageUrl} must emit 1 event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, 'awards');
+  assert.strictEqual(beaconCalls[0].to_game, 'leagues');
+  assert.strictEqual(beaconCalls[0].target, 'europa-league');
+  assert.strictEqual(beaconCalls[0].league_id, 'europa-league');
+  assert.ok(beaconCalls[0].extraDetails.includes('surface: awards_cta | cta: league_hub'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: lobbyLink });
+  assert.strictEqual(beaconCalls.length, 1, `Lobby CTA on ${c.pageUrl} must emit 1 event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, 'awards');
+  assert.strictEqual(beaconCalls[0].to_game, 'lobby');
+  assert.strictEqual(beaconCalls[0].target, 'lobby');
+  assert.ok(beaconCalls[0].extraDetails.includes('surface: awards_cta | cta: lobby_hero'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: crumbHome });
+  body.dispatchEvent('click', { target: crumbLeague });
+  body.dispatchEvent('click', { target: suggestionCard });
+  assert.strictEqual(
+    beaconCalls.length,
+    0,
+    `Breadcrumbs and .fa-suggestion-card must emit 0 content_cta_click events on ${c.pageUrl}`
+  );
+}
+
+console.log('AWARDS_PREMIOS_ANALYTICS_OK');
+"""
+        env = dict(
+            os.environ,
+            REPO_ROOT=REPO_ROOT,
+            AWARDS_ROUTES_JSON=json.dumps(awards_routes),
+        )
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Awards/premios analytics test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("AWARDS_PREMIOS_ANALYTICS_OK", proc.stdout)
+
     def test_slot_picks_ingestion_and_live_rarity_attribution(self):
         """Regression test for Slot Picks & Is Live Rarity buildEventsRow mapping, header guards, and client attribution."""
         node_script = r"""

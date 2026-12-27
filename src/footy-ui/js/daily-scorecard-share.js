@@ -1,6 +1,6 @@
 // Shared 12-game Daily Scorecard text + lazy PNG sharing module
 import { runtimeState } from './state.js';
-import { todayStr, remapEmojiGrid, getDisplayPrefs } from './core.js';
+import { todayStr, remapEmojiGrid, getDisplayPrefs, getLocale, getLocalePrefix } from './core.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -19,16 +19,10 @@ const _scTr = (key, fallback, params, lang) =>
     ? globalThis.FootyI18n.tr(key, fallback, params, lang)
     : fallback;
 
-const _scTitle = (lang) =>
-  _scTr(
-    'daily_scorecard_title',
-    lang === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard',
-    null,
-    lang
-  );
+const _scTitle = (lang) => _scTr('daily_scorecard_title', 'Playmaker Daily Scorecard', null, lang);
 
 function _resolveScorecardContext(cfg) {
-  const lang = cfg.lang === 'es' ? 'es' : 'en';
+  const lang = getLocale(cfg.lang);
   const dp = _ui()?.FootyDailyProgress || FootyDailyProgress;
   const snapshot = cfg.snapshot ||
     dp?.getSnapshot?.({ context: cfg.context || 'hub', lang }) || {
@@ -72,7 +66,7 @@ function _trackScorecardShare(
 }
 
 export function buildDailyScorecardUrl(lang, utmSource) {
-  const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+  const base = `https://playmaker.best${getLocalePrefix(lang)}/`;
   return appendSocialUtm(base, {
     utmSource: utmSource || 'clipboard',
     utmMedium: 'social_share',
@@ -83,7 +77,6 @@ export function buildDailyScorecardUrl(lang, utmSource) {
 export function buildDailyScorecardText(opts) {
   const cfg = opts || {};
   const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-  const isEs = lang === 'es';
   const dateStr =
     typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
       ? cfg.dateStr
@@ -91,9 +84,7 @@ export function buildDailyScorecardText(opts) {
   const title = _scTitle(lang);
   const completedLine = _scTr(
     'daily_scorecard_completed',
-    isEs
-      ? `${snapshot.completed}/${snapshot.total} Completados`
-      : `${snapshot.completed}/${snapshot.total} Completed`,
+    `${snapshot.completed}/${snapshot.total} Completed`,
     { completed: snapshot.completed, total: snapshot.total },
     lang
   );
@@ -108,15 +99,10 @@ export function buildDailyScorecardText(opts) {
   if (arcadeStreak > 0) {
     const streakLine =
       arcadeStreak === 1
-        ? _scTr(
-            'daily_scorecard_streak_one',
-            isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak',
-            null,
-            lang
-          )
+        ? _scTr('daily_scorecard_streak_one', '1-day Arcade Streak', null, lang)
         : _scTr(
             'daily_scorecard_streak',
-            isEs ? `Racha Arcade de ${arcadeStreak} días` : `${arcadeStreak}-day Arcade Streak`,
+            `${arcadeStreak}-day Arcade Streak`,
             { count: arcadeStreak },
             lang
           );
@@ -135,23 +121,22 @@ export function copyScorecardText(text, navObj) {
 export async function shareDailyScorecard(opts) {
   const cfg = opts || {};
   const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-  const isEs = lang === 'es';
   const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard';
   const trackShare = (method, ch, url, extra) =>
     _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang, extra);
   const copiedMsg = _scTr(
     'daily_scorecard_copied',
-    isEs
-      ? '¡Resumen diario copiado al portapapeles! 📋'
-      : 'Daily scorecard copied to clipboard! 📋',
+    'Daily scorecard copied to clipboard! 📋',
     null,
     lang
   );
   const failedMsg = _scTr(
     'daily_scorecard_copy_failed',
-    isEs
-      ? 'No se pudo copiar ahora mismo. Inténtalo de nuevo.'
-      : 'Could not copy right now. Please try again.',
+    lang === 'pt'
+      ? 'Não foi possível copiar agora. Tente novamente.'
+      : lang === 'es'
+        ? 'No se pudo copiar ahora mismo. Inténtalo de nuevo.'
+        : 'Could not copy right now. Please try again.',
     null,
     lang
   );
@@ -236,11 +221,11 @@ export function resolveScorecardImageUrl() {
     }
   }
   const pathname = String(loc?.pathname || '');
-  const rel = pathname.includes('/es/games/')
+  const rel = /\/[a-z]{2}\/games\//i.test(pathname)
     ? '../../games/footy-scorecard-image.min.js'
     : pathname.includes('/games/')
       ? './footy-scorecard-image.min.js'
-      : pathname.includes('/es/')
+      : /^\/[a-z]{2}(?:\/|$)/i.test(pathname)
         ? '../games/footy-scorecard-image.min.js'
         : 'games/footy-scorecard-image.min.js';
   if (loc?.href) {

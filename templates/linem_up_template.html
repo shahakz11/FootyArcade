@@ -55,18 +55,18 @@
     </noscript>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=131"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=131"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-7PVAYCIO.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-FBHC4BSP.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-XI7352SI.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=136"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=136"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-BMILMMUF.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-DE63SHDM.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-Q3DSOL6J.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=136" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=131"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=136"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=131" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=136" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=131"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=136"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -242,7 +242,7 @@
                             </span>
                         </div>
                     </div>
-                    <img loading="eager" id="home-club-crest" src="../assets/badges/real_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                    <img loading="eager" id="home-club-crest" src="../assets/badges/real_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                 </div>
 
                 <!-- Score Box -->
@@ -255,7 +255,7 @@
 
                 <!-- Club 2 -->
                 <div class="flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0">
-                    <img loading="eager" id="away-club-crest" src="../assets/badges/atletico_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                    <img loading="eager" id="away-club-crest" src="../assets/badges/atletico_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                     <div class="min-w-0 max-w-full">
                         <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             ATLÉTICO DE MADRID
@@ -324,7 +324,7 @@
             <div id="home-pitch-card" class="bg-surface border border-white/10 rounded-3xl p-3 sm:p-5 shadow-xl space-y-3">
                 <div class="flex items-center justify-between border-b border-white/5 pb-2">
                     <div class="flex items-center gap-2">
-                        <img loading="eager" id="home-board-crest" src="../assets/badges/real_madrid.png" alt="" width="24" height="24" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                        <img loading="eager" id="home-board-crest" src="../assets/badges/real_madrid.png" alt="" width="24" height="24" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                         <span id="home-board-title" class="font-headline text-sm sm:text-base text-white uppercase italic tracking-wide">
                             REAL MADRID
                         </span>
@@ -344,7 +344,7 @@
             <div id="away-pitch-card" class="bg-surface border border-white/10 rounded-3xl p-3 sm:p-5 shadow-xl space-y-3">
                 <div class="flex items-center justify-between border-b border-white/5 pb-2">
                     <div class="flex items-center gap-2">
-                        <img loading="eager" id="away-board-crest" src="../assets/badges/atletico_madrid.png" alt="" width="24" height="24" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                        <img loading="eager" id="away-board-crest" src="../assets/badges/atletico_madrid.png" alt="" width="24" height="24" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                         <span id="away-board-title" class="font-headline text-sm sm:text-base text-white uppercase italic tracking-wide">
                             ATLÉTICO DE MADRID
                         </span>
@@ -562,12 +562,12 @@
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Static Libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=131"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=131"></script>
-    <script defer src="../games/footy-permalink.min.js?v=131"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=136"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=136"></script>
+    <script defer src="../games/footy-permalink.min.js?v=136"></script>
 
     <!-- Micro-interaction Script -->
-    <script defer src="../games/footy-engine-kit.min.js?v=131"></script>
-    <script defer src="../games/engines/linem_up.min.js?v=131"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=136"></script>
+    <script defer src="../games/engines/linem_up.min.js?v=136"></script>
 </body>
 </html>
