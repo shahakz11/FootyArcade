@@ -1,0 +1,53 @@
+name: Set up Python Pipeline
+description: Set up Python from .python-version, filter playwright/greenlet from requirements.txt, cache ~/.cache/pip via pr-safe-cache, and optionally install pipeline dependencies.
+
+inputs:
+  install:
+    description: Whether to run `pip install --disable-pip-version-check -r "$PIPELINE_REQS"` after restoring the pip cache.
+    required: false
+    default: 'true'
+
+outputs:
+  requirements-path:
+    description: Path to the filtered requirements-pipeline.txt file in RUNNER_TEMP.
+    value: ${{ steps.pipeline-reqs.outputs.path }}
+  requirements-sha:
+    description: SHA-256 hex digest of the filtered requirements-pipeline.txt file.
+    value: ${{ steps.pipeline-reqs.outputs.sha }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version-file: '.python-version'
+
+    - name: Prepare pipeline requirements (exclude playwright and greenlet)
+      id: pipeline-reqs
+      shell: bash
+      run: |
+        PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+        grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+        REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+        {
+          echo "path=${PIPELINE_REQS}"
+          echo "sha=${REQS_SHA}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Cache pip packages (pipeline)
+      uses: ./.github/actions/pr-safe-cache
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
+        restore-keys: |
+          ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
+          ${{ runner.os }}-pip-pipeline-
+
+    - name: Install Python pipeline dependencies
+      if: ${{ inputs.install == 'true' }}
+      shell: bash
+      env:
+        PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
+      run: |
+        pip install --disable-pip-version-check -r "$PIPELINE_REQS"

@@ -1,15 +1,116 @@
-/**
- * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
- *
- * Loaded on demand when the user clicks "Pass & Play" or visits ?mode=pass-and-play
- * on any of the 12 turn-friendly modes:
- *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less,
- *   linem_up, teammates, player_chain, transfer_destination, club_connect, played_with
- *
- * Holds all match state strictly in memory — never mutates FootyStorage / localStorage.
+/*
+ * Generated from src/footy-pass-and-play.js and shared modules via `npm run build:runtime` — edit modular sources, not this file.
  */
-(function (global) {
+(function () {
   'use strict';
+
+  // ── Module: src/league-shared/pack-pool.js ──
+  /*
+   * Playmaker / FootyArcade — Shared League Pack Cache & Step-0 Pool Hydration Helpers
+   * Bundled into footy-league-mode and footy-pass-and-play at build time.
+   */
+
+  const COMPACT_POOL_KEYS = ['valid_id_deltas', 'valid_custom_ids', 'valid_names_no_id'];
+
+  function getSharedPackCache(fallbackCache) {
+    if (typeof window !== 'undefined' && window) {
+      if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
+        window.__faLeaguePackCache = Object.create(null);
+      }
+      return window.__faLeaguePackCache;
+    }
+    return fallbackCache || Object.create(null);
+  }
+
+  function getSharedPackEntry(leagueSlug, gameId, fallbackCache) {
+    const cache = getSharedPackCache(fallbackCache);
+    const cacheKey = `${leagueSlug}:${gameId}`;
+    let entry = cache[cacheKey];
+    if (!entry || typeof entry !== 'object') {
+      entry = {
+        manifest: null,
+        manifestPromise: null,
+        chunks: Object.create(null),
+        chunkPromises: Object.create(null),
+      };
+      cache[cacheKey] = entry;
+    } else {
+      if (!entry.chunks || typeof entry.chunks !== 'object') {
+        entry.chunks = Object.create(null);
+      }
+      if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
+        entry.chunkPromises = Object.create(null);
+      }
+    }
+    return entry;
+  }
+
+  function resolveLeaguePoolUrl(packsBase, poolId, poolHash) {
+    const base = String(packsBase || '').replace(/\/+$/, '');
+    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
+    return `${base}/_pools/${encodeURIComponent(poolId)}.json${q}`;
+  }
+
+  function isCompactPoolPayload(poolData) {
+    return Boolean(
+      poolData &&
+      typeof poolData === 'object' &&
+      !Array.isArray(poolData) &&
+      COMPACT_POOL_KEYS.some((k) => Array.isArray(poolData[k]))
+    );
+  }
+
+  function isValidPoolPayload(poolData) {
+    return (
+      isCompactPoolPayload(poolData) ||
+      Array.isArray(poolData) ||
+      Array.isArray(poolData?.valid_players)
+    );
+  }
+
+  function hydrateStep0Pool(step0, poolData) {
+    if (!step0 || !isValidPoolPayload(poolData)) {
+      return false;
+    }
+    if (isCompactPoolPayload(poolData)) {
+      for (const k of COMPACT_POOL_KEYS) {
+        if (Array.isArray(poolData[k])) step0[k] = poolData[k];
+      }
+      if (typeof poolData.valid_players_count === 'number') {
+        step0.valid_players_count = poolData.valid_players_count;
+      }
+      if (poolData.valid_names_pool) {
+        step0.valid_names_pool = poolData.valid_names_pool;
+      }
+      if (typeof poolData.rarity_weights === 'string') {
+        step0.rarity_weights = poolData.rarity_weights;
+      }
+      if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
+        step0.rarity_benchmarks = poolData.rarity_benchmarks;
+      }
+    } else {
+      step0.valid_players = Array.isArray(poolData) ? poolData : poolData.valid_players;
+      if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+        step0.valid_player_ids = poolData.valid_player_ids;
+      }
+    }
+    delete step0.valid_players_pool;
+    return true;
+  }
+
+  // ── Module: src/footy-pass-and-play.js ──
+  /**
+   * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
+   *
+   * Loaded on demand when the user clicks "Pass & Play" or visits ?mode=pass-and-play
+   * on any of the 12 turn-friendly modes:
+   *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less,
+   *   linem_up, teammates, player_chain, transfer_destination, club_connect, played_with
+   *
+   * Holds all match state strictly in memory — never mutates FootyStorage / localStorage.
+   */
+
+  const global = typeof window !== 'undefined' ? window : globalThis;
 
   const MAX_NAME_LEN = 16;
   const DEFAULT_LIVES_OPTIONS = [3, 5, 7];
@@ -1808,39 +1909,6 @@
   }
   let localPackCache = Object.create(null); // fallback when window is absent
   let poolCache = Object.create(null); // poolUrl -> Promise<poolData>
-
-  function getPackCache() {
-    if (typeof window !== 'undefined' && window) {
-      if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
-        window.__faLeaguePackCache = Object.create(null);
-      }
-      return window.__faLeaguePackCache;
-    }
-    return localPackCache;
-  }
-
-  function getOrCreatePackEntry(slug, gameId) {
-    const cache = getPackCache();
-    const cacheKey = `${slug}:${gameId}`;
-    let entry = cache[cacheKey];
-    if (!entry || typeof entry !== 'object') {
-      entry = {
-        manifest: null,
-        manifestPromise: null,
-        chunks: Object.create(null),
-        chunkPromises: Object.create(null),
-      };
-      cache[cacheKey] = entry;
-    } else {
-      if (!entry.chunks || typeof entry.chunks !== 'object') {
-        entry.chunks = Object.create(null);
-      }
-      if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
-        entry.chunkPromises = Object.create(null);
-      }
-    }
-    return entry;
-  }
   let originalPromptText = null;
   let hiddenSoloNodes = [];
   let shotClockInterval = null;
@@ -2616,32 +2684,8 @@
     return JSON.parse(JSON.stringify(payload));
   }
 
-  function resolveLeaguePoolUrl(poolId, poolHash) {
-    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
-    return `${resolveGamesBase()}league-packs/_pools/${encodeURIComponent(poolId)}.json${q}`;
-  }
-
-  const COMPACT_POOL_KEYS = ['valid_id_deltas', 'valid_custom_ids', 'valid_names_no_id'];
-
-  function isCompactPoolPayload(poolData) {
-    return Boolean(
-      poolData &&
-      typeof poolData === 'object' &&
-      !Array.isArray(poolData) &&
-      COMPACT_POOL_KEYS.some((k) => Array.isArray(poolData[k]))
-    );
-  }
-
-  function isValidPoolPayload(poolData) {
-    return (
-      isCompactPoolPayload(poolData) ||
-      Array.isArray(poolData) ||
-      Array.isArray(poolData?.valid_players)
-    );
-  }
-
   function fetchLeaguePool(poolId, poolHash) {
-    const url = resolveLeaguePoolUrl(poolId, poolHash);
+    const url = resolveLeaguePoolUrl(`${resolveGamesBase()}league-packs`, poolId, poolHash);
     if (!poolCache[url]) {
       poolCache[url] = fetchJson(url)
         .then((poolData) => {
@@ -2672,7 +2716,7 @@
 
     let rawPoolData;
     if (cacheOnly) {
-      const url = resolveLeaguePoolUrl(poolId, poolHash);
+      const url = resolveLeaguePoolUrl(`${resolveGamesBase()}league-packs`, poolId, poolHash);
       if (!poolCache[url]) return null;
       try {
         rawPoolData = await poolCache[url];
@@ -2690,28 +2734,7 @@
       throw new Error('Invalid pool');
     }
     const poolData = clonePuzzlePayload(rawPoolData);
-
-    if (isCompactPoolPayload(poolData)) {
-      for (const k of COMPACT_POOL_KEYS) {
-        if (Array.isArray(poolData[k])) step0[k] = poolData[k];
-      }
-      if (typeof poolData.valid_players_count === 'number') {
-        step0.valid_players_count = poolData.valid_players_count;
-      }
-      if (poolData.valid_names_pool) step0.valid_names_pool = poolData.valid_names_pool;
-      if (typeof poolData.rarity_weights === 'string') {
-        step0.rarity_weights = poolData.rarity_weights;
-      }
-      if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
-        step0.rarity_benchmarks = poolData.rarity_benchmarks;
-      }
-    } else {
-      step0.valid_players = Array.isArray(poolData) ? poolData : poolData.valid_players;
-      if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
-        step0.valid_player_ids = poolData.valid_player_ids;
-      }
-    }
-    delete step0.valid_players_pool;
+    hydrateStep0Pool(step0, poolData);
     return puzzleData;
   }
 
@@ -2740,7 +2763,7 @@
   }
 
   async function findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played) {
-    const entry = getPackCache()[`${slug}:${gameId}`];
+    const entry = getSharedPackCache(localPackCache)[`${slug}:${gameId}`];
     const count = entry?.chunks ? Math.max(0, Number(entry.manifest?.count) || 0) : 0;
     for (let pass = 0; pass < 2 && count > 0; pass++) {
       for (let offset = 0; offset < count; offset++) {
@@ -2798,7 +2821,7 @@
 
   async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
     const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
-    const entry = getOrCreatePackEntry(slug, gameId);
+    const entry = getSharedPackEntry(slug, gameId, localPackCache);
     const assetQuery = resolveAssetVersionQuery();
 
     const m = await ensurePackManifest(entry, base, assetQuery);
@@ -3972,4 +3995,4 @@
     SUPPORTED_GAMES,
     SHOT_CLOCK_OPTIONS,
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+})();

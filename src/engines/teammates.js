@@ -756,26 +756,27 @@ FootyUI.bootGamePermalink(
       const normVal = FootyUI.normalizeStr(rawVal);
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
-      // When the user types the exact teammate name without explicitly picking a different
-      // homonym from the dropdown, resolve directly to the target teammate instead of an
-      // arbitrary higher-value homonym from the catalog (e.g. Fred 31005 vs Fred 191614).
-      const directTeammateMatch =
-        !selected && FootyUI.isPlayerMatch(rawVal, teammate)
-          ? {
-              name: teammate.name,
-              player_id: teammate.player_id != null ? teammate.player_id : null,
-            }
-          : null;
+      // Resolve typed guesses against the active round teammate (including catalog Aliases
+      // hydrated by player_id) when the user did not explicitly select a dropdown row.
       const matchedPlayer =
         selected ||
-        directTeammateMatch ||
-        allPlayersList.find((p) => FootyUI.normalizeStr(p.Name) === normVal) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(rawVal)
-          : null) ||
-        (dropdown && typeof dropdown.getTopMatch === 'function'
-          ? dropdown.getTopMatch(rawVal)
-          : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: rawVal,
+          selected,
+          targets: [teammate],
+          secondaryTargets: currentRoundWrongGuesses,
+          pools: [allPlayersList],
+          fallback: async () =>
+            allPlayersList.find(
+              (p) => FootyUI.isPlayerMatch(p, rawVal) || FootyUI.normalizeStr(p.Name) === normVal
+            ) ||
+            (dropdown && typeof dropdown.resolveMatch === 'function'
+              ? await dropdown.resolveMatch(rawVal)
+              : null) ||
+            (dropdown && typeof dropdown.getTopMatch === 'function'
+              ? dropdown.getTopMatch(rawVal)
+              : null),
+        }));
 
       const candidateObj = matchedPlayer || null;
 

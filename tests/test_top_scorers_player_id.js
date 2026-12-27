@@ -597,6 +597,48 @@ const catalogPlayers = [
     );
   }
 
+  // Test 5: Typing a catalog player alias ("Ronaldo Nazário") without dropdown selection
+  // resolves via FootyUI.resolveBoardAwarePlayer to unsolved board target Ronaldo (player_id=3140)
+  {
+    const aliasBoard = {
+      name: 'All-Time Top Scorers',
+      scorers: [
+        { player_id: 3140, player_name: 'Ronaldo', nationality: 'Brazil', goals: 104 },
+        { player_id: 1001, player_name: 'Ari', nationality: 'Russia', goals: 54 },
+      ],
+    };
+    const aliasCatalog = [
+      {
+        player_id: 9993140,
+        Name: 'Ronaldo',
+        Nationality: 'Portugal',
+        Position: 'Attack',
+      },
+      {
+        player_id: 3140,
+        Name: 'Ronaldo',
+        Nationality: 'Brazil',
+        Position: 'Attack',
+        Aliases: ['Ronaldo Nazário'],
+      },
+      {
+        player_id: 1001,
+        Name: 'Ari',
+        Nationality: 'Russia',
+        Position: 'Attack',
+      },
+    ];
+    const env = createHarness(aliasBoard, aliasCatalog);
+    await env.hooks.typeAndSubmit('Ronaldo Nazário');
+    const state = env.hooks.getState();
+    assert.strictEqual(state.score, 1, 'Typed alias "Ronaldo Nazário" must solve Ronaldo (3140)');
+    assert.deepStrictEqual(state.guessedPlayers, ['3140']);
+    assert.strictEqual(state.lives, 6, 'Valid typed alias must not lose a life');
+    console.log(
+      '  ✓ Test 5 passed: Typed catalog alias "Ronaldo Nazário" resolves to board target player_id=3140'
+    );
+  }
+
   console.log('\n✅ ALL TOP SCORERS PLAYER_ID TESTS PASSED!');
 })().catch((err) => {
   console.error('❌ TEST FAILED:', err);
