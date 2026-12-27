@@ -1143,7 +1143,23 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 "/games/player_chain.html",
                 """() => {
                     const g = typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : window.DAILY_CHAIN_GAME;
-                    return g?.steps?.[0]?.valid_players?.[0] || null;
+                    const step0 = g?.steps?.[0];
+                    if (!step0) return null;
+                    const target = String(g?.target_player || '').trim().toLowerCase();
+                    const candidates = [
+                        ...(Array.isArray(step0.valid_players) ? step0.valid_players : []),
+                        step0.rarity_benchmarks?.mostPopular?.name,
+                        step0.rarity_benchmarks?.rarestPossible?.name,
+                        ...(g?.steps?.slice(1) || []).flatMap((s) =>
+                            Array.isArray(s?.valid_players) ? s.valid_players : []
+                        ),
+                    ].filter(Boolean);
+                    return (
+                        candidates.find((name) => String(name).trim().toLowerCase() !== target) ||
+                        candidates[0] ||
+                        g?.target_player ||
+                        null
+                    );
                 }""",
             ),
             (
