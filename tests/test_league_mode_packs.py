@@ -104,6 +104,11 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 10 KB",
         )
 
+        alias_map = build_league_packs._build_expanded_alias_map(str(REPO_ROOT))
+        league_matchers = build_league_packs._build_league_club_matchers(
+            str(REPO_ROOT), configs, alias_map
+        )
+
         pack_count = 0
         for cfg in configs:
             slug = cfg["slug"]
@@ -151,12 +156,32 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 # Spot-check domain filtering invariants on every puzzle in the pack
                 if mode == "top_scorers":
                     prefix = cfg["scorers_prefix"]
+                    matcher = None if is_intl else league_matchers[slug]
+                    seen_club_era = False
                     for entry in puzzles:
                         data = entry["data"]
-                        self.assertTrue(
-                            data["name"].startswith(prefix + " "),
-                            f"{slug}/top_scorers contains non-matching target: {data['name']}",
-                        )
+                        name = data["name"]
+                        if name.startswith(prefix + " "):
+                            self.assertFalse(
+                                seen_club_era,
+                                f"{slug}/top_scorers has season target '{name}' after club-era target",
+                            )
+                        else:
+                            self.assertFalse(
+                                is_intl,
+                                f"{slug}/top_scorers contains non-matching target: {name}",
+                            )
+                            self.assertIn(
+                                " (",
+                                name,
+                                f"{slug}/top_scorers contains non-matching target: {name}",
+                            )
+                            club_name = name.split(" (", 1)[0].strip()
+                            self.assertTrue(
+                                build_league_packs._club_matches(club_name, matcher, alias_map),
+                                f"{slug}/top_scorers club target '{name}' does not match league_matchers",
+                            )
+                            seen_club_era = True
                         self.assertGreater(len(data.get("scorers", [])), 0)
                 elif mode == "linem_up":
                     comp = cfg["linem_up_comp"]
@@ -874,12 +899,49 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         # 5. world-cup/top_scorers and world-cup/linem_up ship verified deterministic World Cup packs
         _, wc_ts = self._load_pack_puzzles("world-cup", "top_scorers")
-        self.assertGreaterEqual(len(wc_ts), 7)
+        self.assertEqual(len(wc_ts), 22)
+        expected_wc_years = [
+            "2022",
+            "2018",
+            "2014",
+            "2010",
+            "2006",
+            "2002",
+            "1998",
+            "1994",
+            "1990",
+            "1986",
+            "1982",
+            "1978",
+            "1974",
+            "1970",
+            "1966",
+            "1962",
+            "1958",
+            "1954",
+            "1950",
+            "1938",
+            "1934",
+            "1930",
+        ]
+        self.assertEqual(
+            [entry["data"]["name"] for entry in wc_ts],
+            [f"FIFA World Cup {yr}" for yr in expected_wc_years],
+        )
+        all_players_ids = {
+            str(p["player_id"])
+            for p in json.loads((REPO_ROOT / "all_players.json").read_text(encoding="utf-8"))
+        }
         for entry in wc_ts:
             self.assertTrue(entry["data"]["name"].startswith("FIFA World Cup "))
             self.assertEqual(len(entry["data"]["scorers"]), 10)
             for sc in entry["data"]["scorers"]:
                 self.assertIsNotNone(sc.get("player_id"))
+                self.assertIn(
+                    str(sc["player_id"]),
+                    all_players_ids,
+                    f"World Cup scorer {sc.get('player_name')} ({sc.get('player_id')}) missing from all_players.json",
+                )
 
         _, wc_lu = self._load_pack_puzzles("world-cup", "linem_up")
         self.assertGreaterEqual(len(wc_lu), 8)

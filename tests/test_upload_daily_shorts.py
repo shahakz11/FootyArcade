@@ -1343,13 +1343,14 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
             out_en = os.path.join(tmpdir, "linemup_day_1.json")
             payload_es = extract_lineup_video_payload(game_day=1, out_path=out_es, lang="es")
             self.assertEqual(payload_es["lang"], "es")
-            self.assertIn("¿ADIVINAS", payload_es["outro_cta"]["headline"])
-            self.assertIn("/es/games/linem_up.html", payload_es["outro_cta"]["url"])
+            self.assertIn("¿QUIÉN GANA", payload_es["outro_cta"]["headline"])
+            self.assertEqual(payload_es["outro_cta"]["url"], "https://playmaker.best/es")
 
             payload_en = extract_lineup_video_payload(game_day=1, out_path=out_en, lang="en")
             self.assertEqual(payload_en["lang"], "en")
-            self.assertIn("CAN YOU GUESS", payload_en["outro_cta"]["headline"])
-            self.assertNotIn("/es/", payload_en["outro_cta"]["url"])
+            self.assertIn("WHO TAKES", payload_en["outro_cta"]["headline"])
+            self.assertEqual(payload_en["outro_cta"]["url"], "https://playmaker.best")
+            self.assertNotIn("/es", payload_en["outro_cta"]["url"])
 
 
 class TestFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestCase):

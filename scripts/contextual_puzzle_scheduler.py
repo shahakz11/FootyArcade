@@ -34,6 +34,12 @@ TOTAL_PUZZLES = 180  # fallback only when cycleDays is omitted in games.json
 FREEZE_DAYS = 100
 DEFAULT_MIN_FORWARD_DAYS = 365
 
+# Pool coverage & repeat-skew audit guardrails enforced by audit_schedule_freeze.
+MIN_CYCLE_WINDOW_COVERAGE_RATIO = 0.65
+MIN_EXTENDED_COVERAGE_RATIO = 0.90
+MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE = 3
+MAX_TRIPLE_REPEAT_PUZZLES_RATIO = 0.125
+
 # Base Launch Date: 2026-07-27 (Playmaker Day 1)
 DEFAULT_START_DATE = datetime.date(2026, 7, 27)
 
@@ -1904,9 +1910,17 @@ def build_schedule_ledger(
 
     # State tracking
     last_used_puzzles = {gid: {} for gid in game_ids}
+    puzzle_usage_counts = {gid: Counter() for gid in game_ids}
     last_used_entities = {bucket: {} for bucket in ENTITY_FREEZE_CONFIG}
     last_used_cross_mode_players = {}
     last_featured_derby = {}
+
+    def _puzzle_recency_key(game_id, pnum):
+        """Return (usage_count, last_used_day) with unplayed puzzles ranked first as (0, -1)."""
+        return (
+            puzzle_usage_counts[game_id].get(pnum, 0),
+            last_used_puzzles[game_id].get(pnum, -1),
+        )
 
     def _entity_store(bucket):
         return last_used_entities.get(bucket)
@@ -1960,6 +1974,7 @@ def build_schedule_ledger(
 
             day_entry["puzzles"][gid] = pnum
             last_used_puzzles[gid][pnum] = d_idx
+            puzzle_usage_counts[gid][pnum] += 1
             last_historical_pnum[gid] = pnum
 
             for bucket, entity_key, _ in _entities_for_puzzle(gid, pnum, metadata):
@@ -2261,6 +2276,7 @@ def build_schedule_ledger(
 
         def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx
+            puzzle_usage_counts[game_id][pnum] += 1
             for bucket, entity_key, _ in _entities_for_puzzle(game_id, pnum, metadata):
                 store = _entity_store(bucket)
                 if store is not None and entity_key:
@@ -2290,18 +2306,33 @@ def build_schedule_ledger(
             else:
                 parity_ordered = ordered
 
-            # Pass 1: Strict freeze + marquee reservation
-            for candidate in parity_ordered:
-                if is_puzzle_valid(
+            # Pass 1: Strict freeze + marquee reservation, ranked by
+            # (parity_mismatch, usage_count, last_used_day, idx_pos)
+            best_pass1_key = None
+            best_pass1_candidate = None
+            for idx_pos, candidate in enumerate(parity_ordered):
+                if not is_puzzle_valid(
                     game_id,
                     candidate,
                     is_matchday=False,
                     allow_marquee=False,
                     enforce_entity_freeze=True,
                 ):
-                    record_selection(game_id, candidate)
-                    rotation_cursor[game_id] = (candidate % g_cycle) + 1
-                    return candidate
+                    continue
+                parity_mismatch = (
+                    0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
+                )
+                usage_count, last_day = _puzzle_recency_key(game_id, candidate)
+                key = (parity_mismatch, usage_count, last_day, idx_pos)
+                if best_pass1_key is None or key < best_pass1_key:
+                    best_pass1_key = key
+                    best_pass1_candidate = candidate
+                    if parity_mismatch == 0 and usage_count == 0 and last_day == -1:
+                        break
+            if best_pass1_candidate is not None:
+                record_selection(game_id, best_pass1_candidate)
+                rotation_cursor[game_id] = (best_pass1_candidate % g_cycle) + 1
+                return best_pass1_candidate
 
             # Pass 2: Strict freeze, relaxing marquee/lookahead reservation if Pass 1 pool is
             # exhausted; prefer candidates that do not burn the last alignable club/nation of
@@ -2414,6 +2445,7 @@ def build_schedule_ledger(
                                 if not has_other:
                                     kills_nat += 1
 
+                    usage_count, last_day = _puzzle_recency_key(game_id, candidate)
                     pass2_candidates.append(
                         (
                             kills_pair,
@@ -2422,6 +2454,8 @@ def build_schedule_ledger(
                             kills_club,
                             club_hits + nat_hits,
                             -nearest_delta,
+                            usage_count,
+                            last_day,
                             idx_pos,
                             candidate,
                         )
@@ -2500,8 +2534,28 @@ def build_schedule_ledger(
                                     kills_primary += 1
 
                 total_upcoming_hits = entity_hits + nat_hits
+                parity_mismatch = (
+                    0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
+                )
+                usage_count, last_day = _puzzle_recency_key(game_id, candidate)
                 if total_upcoming_hits == 0:
-                    pass2_candidates.append((0, 0, 0, 0, 0, 0, 0, -(10**9), idx_pos, candidate))
+                    pass2_candidates.append(
+                        (
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            -(10**9),
+                            parity_mismatch,
+                            usage_count,
+                            last_day,
+                            idx_pos,
+                            candidate,
+                        )
+                    )
                     continue
 
                 pass2_candidates.append(
@@ -2514,6 +2568,9 @@ def build_schedule_ledger(
                         nat_primary_hits,
                         nat_hits,
                         -nearest_delta,
+                        parity_mismatch,
+                        usage_count,
+                        last_day,
                         idx_pos,
                         candidate,
                     )
@@ -2554,11 +2611,17 @@ def build_schedule_ledger(
                     for canon_club, _ in _cross_mode_clubs_for_puzzle(game_id, candidate, metadata):
                         if canon_club and canon_club in day_used_clubs and day_idx > last_e:
                             last_e = day_idx
-                lru_candidates.append((last_e, idx_pos, candidate))
+                parity_mismatch = (
+                    0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
+                )
+                usage_count, last_day = _puzzle_recency_key(game_id, candidate)
+                lru_candidates.append(
+                    (last_e, parity_mismatch, usage_count, last_day, idx_pos, candidate)
+                )
 
             if lru_candidates:
                 lru_candidates.sort()
-                chosen = lru_candidates[0][2]
+                chosen = lru_candidates[0][-1]
                 record_selection(game_id, chosen)
                 rotation_cursor[game_id] = (chosen % g_cycle) + 1
                 return chosen
@@ -2569,8 +2632,10 @@ def build_schedule_ledger(
             return curr
 
         def select_first_valid(game_id, candidates, target_club=None, is_matchday=True):
-            for p in candidates:
-                if is_puzzle_valid(
+            best_key = None
+            best_p = None
+            for orig_idx, p in enumerate(candidates):
+                if not is_puzzle_valid(
                     game_id,
                     p,
                     target_club=target_club,
@@ -2578,8 +2643,31 @@ def build_schedule_ledger(
                     allow_marquee=True,
                     enforce_entity_freeze=True,
                 ):
-                    record_selection(game_id, p)
-                    return p
+                    continue
+                usage_count, last_day = _puzzle_recency_key(game_id, p)
+                key = (usage_count, last_day, orig_idx)
+                if best_key is None or key < best_key:
+                    best_key = key
+                    best_p = p
+                    if usage_count == 0 and last_day == -1:
+                        break
+            if best_p is not None:
+                record_selection(game_id, best_p)
+                return best_p
+            return None
+
+        def select_first_valid_tiered(game_id, tiers, target_club=None, is_matchday=True):
+            for tier in tiers:
+                if not tier:
+                    continue
+                chosen = select_first_valid(
+                    game_id,
+                    tier,
+                    target_club=target_club,
+                    is_matchday=is_matchday,
+                )
+                if chosen is not None:
+                    return chosen
             return None
 
         chosen_club_actual = None
@@ -2773,9 +2861,9 @@ def build_schedule_ledger(
                     conflicting_pair = [
                         p for p in pair_cands if _bridges_other_upcoming_pair(p, derby_key)
                     ]
-                    selected_td = select_first_valid(
+                    selected_td = select_first_valid_tiered(
                         "transfer_destination",
-                        non_conflicting_pair + conflicting_pair,
+                        (non_conflicting_pair, conflicting_pair),
                         is_matchday=True,
                     )
 
@@ -2786,9 +2874,9 @@ def build_schedule_ledger(
                         continue
                     non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
                     bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
-                    selected_td = select_first_valid(
+                    selected_td = select_first_valid_tiered(
                         "transfer_destination",
-                        non_bridge + bridge,
+                        (non_bridge, bridge),
                         is_matchday=True,
                     )
                     if selected_td is not None:
@@ -2932,9 +3020,9 @@ def build_schedule_ledger(
                     conflicting = [
                         p for p in pair_cands if _bridges_other_upcoming_pair(p, derby_key)
                     ]
-                    selected = select_first_valid(
+                    selected = select_first_valid_tiered(
                         game_id,
-                        non_conflicting + conflicting,
+                        (non_conflicting, conflicting),
                         is_matchday=True,
                     )
 
@@ -2947,9 +3035,9 @@ def build_schedule_ledger(
                         conflicting = [
                             p for p in dual_cands if _bridges_other_upcoming_pair(p, derby_key)
                         ]
-                        selected = select_first_valid(
+                        selected = select_first_valid_tiered(
                             game_id,
-                            non_conflicting + conflicting,
+                            (non_conflicting, conflicting),
                             is_matchday=True,
                         )
 
@@ -2960,9 +3048,9 @@ def build_schedule_ledger(
                         continue
                     non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
                     bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
-                    selected = select_first_valid(
+                    selected = select_first_valid_tiered(
                         game_id,
-                        non_bridge + bridge,
+                        (non_bridge, bridge),
                         is_matchday=True,
                     )
                     if selected is not None:
@@ -2976,9 +3064,9 @@ def build_schedule_ledger(
                         continue
                     non_bridge = [p for p in nat_cands if not _bridges_other_upcoming_pair(p)]
                     bridge = [p for p in nat_cands if _bridges_other_upcoming_pair(p)]
-                    selected = select_first_valid(
+                    selected = select_first_valid_tiered(
                         game_id,
-                        non_bridge + bridge,
+                        (non_bridge, bridge),
                         is_matchday=True,
                     )
                     if selected is not None:
@@ -3140,6 +3228,116 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
     return issues
 
 
+def audit_pool_coverage_and_repeat_skew(ledger, active_games=None):
+    """
+    Audits per-mode unique-puzzle coverage and repeat skew across every sliding
+    window of length `cycle_days` (when `len(ledger) >= cycle_days`) and across
+    the full extended ledger (when `len(ledger) >= cycle_days + FREEZE_DAYS`).
+
+    Returns a list of issue strings (empty when clean).
+    """
+    if not ledger:
+        return []
+    games = load_active_games() if active_games is None else active_games
+    sorted_dates = sorted(ledger.keys())
+    num_days = len(sorted_dates)
+    issues = []
+
+    for g in games:
+        gid = g["id"]
+        cycle_days = g["cycle_days"]
+        if cycle_days <= 0 or num_days < cycle_days:
+            continue
+
+        seq = []
+        valid_seq = True
+        for date_str in sorted_dates:
+            pnum = ledger[date_str].get("puzzles", {}).get(gid)
+            if not isinstance(pnum, int) or not (1 <= pnum <= cycle_days):
+                valid_seq = False
+                break
+            seq.append(pnum)
+        if not valid_seq:
+            continue
+
+        min_window_unique = int(cycle_days * MIN_CYCLE_WINDOW_COVERAGE_RATIO)
+        max_triple_puzzles = max(1, int(cycle_days * MAX_TRIPLE_REPEAT_PUZZLES_RATIO))
+
+        window_counts = Counter()
+        triple_plus_count = 0
+        worst_unique = (cycle_days + 1, sorted_dates[0], sorted_dates[cycle_days - 1])
+        worst_occ = (0, None, sorted_dates[0], sorted_dates[cycle_days - 1])
+        worst_triple = (0, sorted_dates[0], sorted_dates[cycle_days - 1])
+
+        for i, pnum in enumerate(seq):
+            prev = window_counts[pnum]
+            window_counts[pnum] = prev + 1
+            if prev == 2:
+                triple_plus_count += 1
+
+            if i >= cycle_days:
+                old_p = seq[i - cycle_days]
+                old_cnt = window_counts[old_p]
+                if old_cnt == 3:
+                    triple_plus_count -= 1
+                if old_cnt == 1:
+                    del window_counts[old_p]
+                else:
+                    window_counts[old_p] = old_cnt - 1
+
+            if i >= cycle_days - 1:
+                win_start = sorted_dates[i - cycle_days + 1]
+                win_end = sorted_dates[i]
+                uniq = len(window_counts)
+                if uniq < worst_unique[0]:
+                    worst_unique = (uniq, win_start, win_end)
+                if i == cycle_days - 1:
+                    init_p, init_occ = window_counts.most_common(1)[0]
+                    if init_occ > worst_occ[0]:
+                        worst_occ = (init_occ, init_p, win_start, win_end)
+                elif window_counts[pnum] > worst_occ[0]:
+                    worst_occ = (window_counts[pnum], pnum, win_start, win_end)
+                if triple_plus_count > worst_triple[0]:
+                    worst_triple = (triple_plus_count, win_start, win_end)
+
+        if worst_unique[0] < min_window_unique:
+            pct = (worst_unique[0] / cycle_days) * 100.0
+            req_pct = MIN_CYCLE_WINDOW_COVERAGE_RATIO * 100.0
+            issues.append(
+                f"🚨 Pool Coverage Violation in {gid} ({worst_unique[1]}..{worst_unique[2]}): "
+                f"only {worst_unique[0]}/{cycle_days} ({pct:.1f}%) unique puzzles used in a "
+                f"{cycle_days}-day window (Required: >={min_window_unique} / {req_pct:.0f}%)"
+            )
+
+        if worst_occ[0] > MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE:
+            issues.append(
+                f"🚨 Repeat-Skew Violation in {gid} ({worst_occ[2]}..{worst_occ[3]}): "
+                f"Puzzle #{worst_occ[1]} appeared {worst_occ[0]} times in a {cycle_days}-day "
+                f"window (Max allowed: {MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE})"
+            )
+
+        if worst_triple[0] > max_triple_puzzles:
+            issues.append(
+                f"🚨 Repeat-Skew Violation in {gid} ({worst_triple[1]}..{worst_triple[2]}): "
+                f"{worst_triple[0]} puzzles repeated 3+ times in a {cycle_days}-day window "
+                f"(Max allowed: {max_triple_puzzles})"
+            )
+
+        if num_days >= cycle_days + FREEZE_DAYS:
+            full_unique = len(set(seq))
+            min_extended_unique = int(cycle_days * MIN_EXTENDED_COVERAGE_RATIO)
+            if full_unique < min_extended_unique:
+                pct = (full_unique / cycle_days) * 100.0
+                req_pct = MIN_EXTENDED_COVERAGE_RATIO * 100.0
+                issues.append(
+                    f"🚨 Pool Coverage Violation in {gid} ({sorted_dates[0]}..{sorted_dates[-1]}): "
+                    f"only {full_unique}/{cycle_days} ({pct:.1f}%) unique puzzles used across "
+                    f"{num_days} days (Required: >={min_extended_unique} / {req_pct:.0f}%)"
+                )
+
+    return issues
+
+
 def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path=None):
     """
     Audits the schedule ledger for:
@@ -3291,6 +3489,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
 
     issues.extend(audit_entity_freeze_pool_bounds(metadata=metadata, active_games=active_games))
     issues.extend(audit_cross_csv_aliases_and_coverage(metadata=metadata))
+    issues.extend(audit_pool_coverage_and_repeat_skew(ledger, active_games=active_games))
 
     if issues:
         print(f"❌ Audit Failed! Found {len(issues)} freeze or assignment issues:")
@@ -3306,6 +3505,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
     print(
         f"  • 0 pool-size drift or ceiling errors across {len(ENTITY_FREEZE_CONFIG)} freeze buckets."
     )
+    print(f"  • 0 pool coverage or repeat-skew violations across {len(games)} active games.")
     print(f"  • All {len(games)} active games have valid puzzle assignments for every date.")
     print(
         f"  • {matchdays_count} active matchday derbies & special events successfully contextualized."
