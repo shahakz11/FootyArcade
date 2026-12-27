@@ -278,6 +278,19 @@ def append_unique_hashtags(text, hashtags):
     return f"{trimmed}{sep}{' '.join(to_add)}"
 
 
+def resolve_matchday_hook(matchday_context, lang="en"):
+    """Returns the localized matchday hook badge, falling back cleanly when missing or blank."""
+    norm_lang = normalize_lang(lang)
+    default_hook = "⚔️ ¡ESPECIAL DE JORNADA!" if norm_lang == "es" else "⚔️ MATCHDAY SPECIAL!"
+    if not isinstance(matchday_context, dict):
+        return default_hook
+    raw_hook = (
+        matchday_context.get("hook_es") if norm_lang == "es" else matchday_context.get("hook")
+    )
+    hook = str(raw_hook or "").strip()
+    return hook or default_hook
+
+
 def apply_matchday_metadata(
     yt_title=None,
     yt_desc=None,
@@ -300,11 +313,7 @@ def apply_matchday_metadata(
         return result
 
     norm_lang = normalize_lang(lang)
-    default_hook = "⚔️ ¡ESPECIAL DE JORNADA!" if norm_lang == "es" else "⚔️ MATCHDAY SPECIAL!"
-    if norm_lang == "es":
-        hook = (matchday_context.get("hook_es") or default_hook).strip()
-    else:
-        hook = (matchday_context.get("hook") or default_hook).strip()
+    hook = resolve_matchday_hook(matchday_context, lang=norm_lang)
     clash_name = (matchday_context.get("clash_name") or "").strip()
     comp = (matchday_context.get("competition") or "").strip()
     raw_hashtags = [t for t in (matchday_context.get("hashtags") or []) if str(t or "").strip()]

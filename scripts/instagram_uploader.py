@@ -34,6 +34,7 @@ try:
         log_uploader_message,
         normalize_lang as _normalize_lang,
         record_posted_ledger_entry,
+        resolve_matchday_hook,
         save_json_file,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
@@ -48,6 +49,7 @@ except ImportError:
         log_uploader_message,
         normalize_lang as _normalize_lang,
         record_posted_ledger_entry,
+        resolve_matchday_hook,
         save_json_file,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
@@ -170,7 +172,7 @@ def build_instagram_caption(
         hook_line = base_hook
         matchday_tags_str = ""
         if is_matched and matchday_context:
-            hook_badge = matchday_context.get("hook", "⚔️ ¡ESPECIAL DE JORNADA!")
+            hook_badge = resolve_matchday_hook(matchday_context, lang=norm_lang)
             hook_line = f"{hook_badge}\n{base_hook}"
             raw_tags = matchday_context.get("hashtags", [])
             if raw_tags:
@@ -206,7 +208,7 @@ def build_instagram_caption(
     hook_line = base_hook
     matchday_tags_str = ""
     if is_matched and matchday_context:
-        hook_badge = matchday_context.get("hook", "⚔️ MATCHDAY SPECIAL!")
+        hook_badge = resolve_matchday_hook(matchday_context, lang=norm_lang)
         hook_line = f"{hook_badge}\n{base_hook}"
         raw_tags = matchday_context.get("hashtags", [])
         if raw_tags:
