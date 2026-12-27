@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# Aligned with tests/test_sharded_catalogs_and_assets.py (raised from 160 KiB to
+# 161 KiB after PR #1122, PR #1125, and PR #1132 club alias sync).
 MAX_PRECACHE_GZIP_BYTES = 161 * 1024  # 164,864 bytes
 LIGHT_LUMINANCE_THRESHOLD = 128.0
 MIN_LIGHT_MEAN_LUMINANCE = 150.0
