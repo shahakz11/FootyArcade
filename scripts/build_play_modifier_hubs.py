@@ -245,7 +245,7 @@ PLAY_MODIFIER_CONFIGS = [
         "icon": "fitness_center",
         "name_en": "Unlimited Practice",
         "name_es": "Práctica Ilimitada",
-        "title_en": "Unlimited Football Trivia Practice & League Packs | Playmaker",
+        "title_en": "Unlimited Football Trivia Practice & Packs | Playmaker",
         "title_es": "Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker",
         "desc_en": (
             "Practice unlimited football trivia across 7 competitions and 83 verified league "

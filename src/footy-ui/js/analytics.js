@@ -386,23 +386,22 @@ function hydratePreConsentQueue() {
   if (preConsentHydrated) return;
   preConsentHydrated = true;
   const raw = getSess(PRE_CONSENT_QUEUE_KEY);
-  if (raw) {
-    safeTry(() => {
-      const parsed = JSON.parse(raw);
-      if (isAArr(parsed)) {
-        for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-          if (isAArr(it) && isAStr(it[0]) && it[0]) {
-            preConsentQueue.push([
-              it[0],
-              isAObj(it[1]) ? it[1] : {},
-              isAStr(it[2]) ? it[2] : nowIso(),
-              1,
-            ]);
-          }
+  if (!raw) return;
+  safeTry(() => {
+    const parsed = JSON.parse(raw);
+    if (isAArr(parsed)) {
+      for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+        if (isAArr(it) && isAStr(it[0]) && it[0]) {
+          preConsentQueue.push([
+            it[0],
+            isAObj(it[1]) ? it[1] : {},
+            isAStr(it[2]) ? it[2] : nowIso(),
+            1,
+          ]);
         }
       }
-    });
-  }
+    }
+  });
 }
 
 const batchBytes = (events) => {
@@ -430,12 +429,9 @@ function serializeBatchEnvelope(events) {
 const overBatchCap = (arr) =>
   arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
 
-function clearBatchFlushTimer() {
-  if (batchFlushTimer !== null) {
-    safeTry(() => clearTimeout(batchFlushTimer));
-    batchFlushTimer = null;
-  }
-}
+const clearBatchFlushTimer = () =>
+  batchFlushTimer !== null &&
+  (safeTry(() => clearTimeout(batchFlushTimer)), (batchFlushTimer = null));
 
 let activeReplayPromises = null;
 
@@ -536,11 +532,9 @@ export function withBatchHold(fn, { flushOnExit = true } = {}) {
 export function bindAnalyticsFlushListeners() {
   if (hasBoundAnalyticsFlushListeners) return;
   hasBoundAnalyticsFlushListeners = true;
-  const flush = () => flushWithBeacon(true);
-  const doc = D();
-  doc?.addEventListener?.('visibilitychange', () => {
-    if (doc.visibilityState === 'hidden') flush();
-  });
+  const flush = () => flushWithBeacon(true),
+    doc = D();
+  doc?.addEventListener?.('visibilitychange', () => doc.visibilityState === 'hidden' && flush());
   W()?.addEventListener?.('pagehide', flush);
 }
 
@@ -820,7 +814,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -890,15 +884,16 @@ function detectGameStart(e) {
 export const bindGameStartListeners = () => toggleStartListeners('addEventListener');
 
 export function resolveHeaderArchiveDaysAgo(control, direction, href) {
-  const h = stripQH(href);
-  const m = h.match(/_d(\d+)\.html$/i);
+  const h = stripQH(href),
+    dRe = /_d(\d+)\.html$/i,
+    m = h.match(dRe);
   if (m) return +m[1];
   if (direction === 'next' && /(?:^|\/)[\w-]+\.html$/i.test(h) && !/_(?:d|p)\d+\.html$/i.test(h)) {
     return 0;
   }
-  const d = getPathname().match(/_d(\d+)\.html$/i);
-  const o = +W()?.DAY_OFFSET;
-  const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
+  const d = getPathname().match(dRe),
+    o = +W()?.DAY_OFFSET,
+    cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
   return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
 }
 
@@ -918,19 +913,14 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   runtimeState._initDelegatedAnalytics?.();
   if (typeof FootyI18n > 'u') return;
   const container = $id(containerId);
-  if (container && !container.hasAttribute?.('data-preserve')) {
-    const isEs = isSpanishLocale();
-    const mkLink = (code, active, langName) => {
-      const up = code.toUpperCase();
-      const label = active ? up : `<span lang="${code}">${up}</span>`;
-      const cls = active
-        ? 'bg-accent/20 text-accent font-bold shadow-sm'
-        : 'text-on-surface-variant hover:text-white';
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${label}</a>`;
-    };
-    container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
-    for (const link of container.querySelectorAll?.('a') || []) {
-      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
-    }
+  if (!container || container.hasAttribute?.('data-preserve')) return;
+  const isEs = isSpanishLocale();
+  const mkLink = (code, active, langName) => {
+    const up = code.toUpperCase();
+    return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+  };
+  container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
+  for (const link of container.querySelectorAll?.('a') || []) {
+    link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
   }
 }

@@ -194,13 +194,14 @@ export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
 }
 
 export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-  const btn = $el('button');
-  btn.id = id;
-  btn.type = 'button';
-  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+  const btn = Object.assign($el('button'), {
+    id,
+    type: 'button',
+    className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
+    innerHTML: faIconSvg(iconPath, 20),
+  });
   btn.setAttribute('aria-label', ariaLabel);
   btn.setAttribute('title', title);
-  btn.innerHTML = faIconSvg(iconPath, 20);
   btn.addEventListener('click', () => onClick(btn));
   return btn;
 }
@@ -274,14 +275,13 @@ export function mountSettingsTrigger(onOpenSettings) {
 }
 
 export function mountFeedbackTrigger() {
-  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
-    return;
-  }
-  const trigger = $el('button');
-  trigger.type = 'button';
-  trigger.className = 'fa-feedback-trigger';
-  trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
+  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
+  const trigger = Object.assign($el('button'), {
+    type: 'button',
+    className: 'fa-feedback-trigger',
+    id: 'fa-feedback-btn',
+    innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`,
+  });
   const dock = $el('div');
   dock.className = 'fa-feedback-dock';
   dock.appendChild(trigger);
@@ -334,15 +334,6 @@ export function applyDisplayPrefs(prefs) {
   return n;
 }
 
-function _syncSettingsSwitchStates(prefs) {
-  const c = _normalizePrefs(prefs);
-  [
-    ['dark-theme', c.theme === 'dark'],
-    ['high-contrast', c.contrast === 'high'],
-    ['sound-effects', c.sound !== 'off'],
-  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
-}
-
 let _sfxS;
 export function playSfx(cue) {
   if (getDisplayPrefs().sound === 'off') return;
@@ -351,12 +342,10 @@ export function playSfx(cue) {
   if (typeof document === 'undefined') return;
   if (!_sfxS) {
     _sfxS = $el('script');
-    const entryUrl = runtimeState.entryScriptUrl || '/games/';
-    const [withoutHash] = entryUrl.split('#');
-    const qIdx = withoutHash.indexOf('?');
-    const basePath = (qIdx === -1 ? withoutHash : withoutHash.slice(0, qIdx)).replace(/[^/]+$/, '');
-    const query = qIdx !== -1 && qIdx < withoutHash.length - 1 ? withoutHash.slice(qIdx) : '';
-    _sfxS.src = `${basePath}footy-sfx.min.js${query}`;
+    const [, bp = '/games/', q = ''] = (runtimeState.entryScriptUrl || '/games/').match(
+      /^([^?#]*\/)?[^?#]*(\?[^#]*)?/
+    );
+    _sfxS.src = `${bp}footy-sfx.min.js${q.length > 1 ? q : ''}`;
     _sfxS.onerror = () => (_sfxS = 0);
     document.head?.appendChild?.(_sfxS);
   }
@@ -369,12 +358,16 @@ export function setDisplayPrefs(partial) {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch (_) {}
   applyDisplayPrefs(next);
-  _syncSettingsSwitchStates(next);
+  [
+    ['dark-theme', next.theme === 'dark'],
+    ['high-contrast', next.contrast === 'high'],
+    ['sound-effects', next.sound !== 'off'],
+  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
   try {
+    const ev = 'footy:display-prefs-changed',
+      detail = { ...next };
     window?.dispatchEvent?.(
-      typeof CustomEvent === 'function'
-        ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-        : { type: 'footy:display-prefs-changed', detail: { ...next } }
+      typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
     );
   } catch (_) {}
   return next;

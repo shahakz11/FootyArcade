@@ -5,75 +5,64 @@ import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
 
 function getActiveLeagueContext() {
-  const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
-  const slug = lm?.active?.slug;
+  const lm = typeof window < 'u' && window.FootyLeagueMode,
+    slug = lm?.active?.slug;
   if (!slug) return null;
   const modes = lm.LEAGUE_MODES?.[slug];
   return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
 }
 
-function cmpNewOrder(a, b) {
-  if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
-  if (a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
-    return a.puzzleNum - b.puzzleNum;
-  }
-  return a.originalIndex - b.originalIndex;
-}
+const cmpNewOrder = (a, b) =>
+  a.isNew !== b.isNew
+    ? a.isNew
+      ? -1
+      : 1
+    : a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum
+      ? a.puzzleNum - b.puzzleNum
+      : a.originalIndex - b.originalIndex;
 
-// ────────────────────────────────────────────────────────
-// Shared Daily Progress & UTC Midnight Countdown Helper
-// ────────────────────────────────────────────────────────
 export const FootyDailyProgress = (() => {
-  const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-  const NEXT_PRIORITY = {
-    in_progress: 1,
-    unplayed: 2,
-  };
+  const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']),
+    NEXT_PRIORITY = { in_progress: 1, unplayed: 2 };
 
-  function getMsUntilUtcMidnight(nowInput) {
+  const getMsUntilUtcMidnight = (nowInput) => {
     const now =
-      nowInput instanceof Date
-        ? nowInput
-        : typeof nowInput === 'number'
-          ? new Date(nowInput)
-          : new Date();
+      nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
     return Math.max(
       0,
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
     );
-  }
+  };
 
-  function formatUtcCountdown(nowInput) {
-    const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
-    const p = (n) => String(n).padStart(2, '0');
+  const formatUtcCountdown = (nowInput) => {
+    const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000)),
+      p = (n) => String(n).padStart(2, '0');
     return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
-  }
+  };
 
   function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-    const isObj = intervalMs && typeof intervalMs === 'object';
-    const rawInt = isObj ? intervalMs.intervalMs : intervalMs;
-    const rawCb =
-      typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover;
-    const resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000;
-    const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
+    const isObj = intervalMs && typeof intervalMs === 'object',
+      rawInt = isObj ? intervalMs.intervalMs : intervalMs,
+      rawCb =
+        typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover,
+      resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000,
+      rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
     let lastDateStr = new Date().toISOString().slice(0, 10);
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
     const timerId = setInterval(() => {
-      const now = new Date();
-      const currentDateStr = now.toISOString().slice(0, 10);
+      const now = new Date(),
+        cur = now.toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown(now));
-      if (currentDateStr !== lastDateStr) {
-        const prevDateStr = lastDateStr;
-        lastDateStr = currentDateStr;
-        rolloverCb?.(currentDateStr, prevDateStr);
+      if (cur !== lastDateStr) {
+        const prev = lastDateStr;
+        lastDateStr = cur;
+        rolloverCb?.(cur, prev);
       }
     }, resolvedInterval);
     timerId?.unref?.();
-    return () => {
-      if (typeof clearInterval === 'function') clearInterval(timerId);
-    };
+    return () => typeof clearInterval === 'function' && clearInterval(timerId);
   }
 
   const resolveLocale = (opts = {}) => {
@@ -81,49 +70,47 @@ export const FootyDailyProgress = (() => {
     return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
   };
 
-  function inferContext(opts = {}) {
+  const inferContext = (opts = {}) => {
     if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-    const p = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
+    const p = typeof window < 'u' ? String(window.location?.pathname || '') : '';
     return p.includes('/games/')
       ? 'game'
       : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
         ? 'hub'
         : 'root';
-  }
+  };
 
-  function extractGameFile(g) {
-    if (!g) return '';
-    const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
+  const extractGameFile = (g) => {
+    const raw = g && (typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : ''));
     return raw ? String(raw).replace(/^.*\//, '') : '';
-  }
+  };
 
   function resolveGameUrl(gameOrFile, opts = {}) {
     const file = extractGameFile(gameOrFile);
     if (!file) return '#';
-    const lang = resolveLocale(opts);
-    const context = inferContext(opts);
-    const leagueSlug =
-      opts.league !== undefined
-        ? opts.league
-        : context === 'game'
-          ? getActiveLeagueContext()?.slug || ''
-          : '';
-    const suffix =
-      leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
+    const lang = resolveLocale(opts),
+      context = inferContext(opts),
+      leagueSlug =
+        opts.league !== undefined
+          ? opts.league
+          : context === 'game'
+            ? getActiveLeagueContext()?.slug || ''
+            : '',
+      suffix = leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
-      const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+      const path = (typeof window < 'u' && window.location?.pathname) || '';
       return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
     }
-    if (context === 'hub') return `games/${file}${suffix}`;
-    return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
+    return `${context === 'hub' ? '' : `${lang === 'es' ? '/es' : '..'}/`}games/${file}${suffix}`;
   }
 
   function resolveHubUrl(opts = {}) {
     const lang = resolveLocale(opts);
-    if (inferContext(opts) === 'game') {
-      return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
-    }
-    return lang === 'es' ? '/es/' : '/';
+    return (
+      (inferContext(opts) === 'game' &&
+        (getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/'))) ||
+      (lang === 'es' ? '/es/' : '/')
+    );
   }
 
   function getLocalizedGameTitle(game, lang) {

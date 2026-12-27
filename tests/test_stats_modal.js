@@ -1140,4 +1140,60 @@ test('renders localized Mejor Tiempo and Tiempo Medio in Spanish lobby detail mo
   h.FootyUI.closeStatsModal();
 });
 
+test('keeps repair_available comeback CTA and recoverableStreak visible after today first play', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const days = [-5, -4, -3, -2].map((delta) => shift(today, delta));
+
+  const h = createHarness('/index.html');
+  const todayNum = h.FootyUI.getGamePuzzleNum('top_transfers', today);
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 5,
+      won: 5,
+      streak: 1,
+      bestStreak: 4,
+      lastPlayedDate: today,
+      lastPuzzleNum: todayNum,
+      history: {
+        ...Object.fromEntries(
+          days.map((date, idx) => [String(50 + idx), { won: true, score: 5, maxScore: 5, date }])
+        ),
+        [String(todayNum)]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_arcade_streak',
+    JSON.stringify({
+      version: 1,
+      current: 1,
+      best: 4,
+      freezes: 0,
+      lastPlayedDate: today,
+      lastEarnedAtStreak: 0,
+      frozenDates: [],
+      repairedDates: [],
+    })
+  );
+
+  const summary = h.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(summary.playedTodayCount, 1);
+  assert.strictEqual(summary.comebackStatus, 'repair_available');
+  assert.strictEqual(summary.recoverableStreak, 4);
+  assert.strictEqual(summary.displayArcadeStreak, 4);
+  assert.ok(summary.comebackCta?.href?.endsWith('_d1.html'));
+
+  h.FootyUI.openStatsModal('lobby');
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal.innerHTML.includes('id="stats-val-comeback-tag"'));
+  assert.ok(modal.innerHTML.includes('id="stats-streak-comeback-cta"'));
+  assert.ok(modal.innerHTML.includes('Your 4-day Played Streak can be repaired!'));
+  h.FootyUI.closeStatsModal();
+});
+
 console.log(`\nAll ${passed} tests passed!`);

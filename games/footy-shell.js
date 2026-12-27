@@ -15,6 +15,7 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     activeOpenChallenge: null,
+    pendingRematchParent: null,
     challengeInitPromise: null,
     refreshModalChallengeCards: null,
     entryScriptUrl: '',
@@ -274,13 +275,14 @@
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-    const btn = $el('button');
-    btn.id = id;
-    btn.type = 'button';
-    btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+    const btn = Object.assign($el('button'), {
+      id,
+      type: 'button',
+      className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
+      innerHTML: faIconSvg(iconPath, 20),
+    });
     btn.setAttribute('aria-label', ariaLabel);
     btn.setAttribute('title', title);
-    btn.innerHTML = faIconSvg(iconPath, 20);
     btn.addEventListener('click', () => onClick(btn));
     return btn;
   }
@@ -354,14 +356,14 @@
   }
 
   function mountFeedbackTrigger() {
-    if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
+    if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal'))
       return;
-    }
-    const trigger = $el('button');
-    trigger.type = 'button';
-    trigger.className = 'fa-feedback-trigger';
-    trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
+    const trigger = Object.assign($el('button'), {
+      type: 'button',
+      className: 'fa-feedback-trigger',
+      id: 'fa-feedback-btn',
+      innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`,
+    });
     const dock = $el('div');
     dock.className = 'fa-feedback-dock';
     dock.appendChild(trigger);
@@ -414,15 +416,6 @@
     return n;
   }
 
-  function _syncSettingsSwitchStates(prefs) {
-    const c = _normalizePrefs(prefs);
-    [
-      ['dark-theme', c.theme === 'dark'],
-      ['high-contrast', c.contrast === 'high'],
-      ['sound-effects', c.sound !== 'off'],
-    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
-  }
-
   let _sfxS;
   function playSfx(cue) {
     if (getDisplayPrefs().sound === 'off') return;
@@ -431,15 +424,10 @@
     if (typeof document === 'undefined') return;
     if (!_sfxS) {
       _sfxS = $el('script');
-      const entryUrl = runtimeState.entryScriptUrl || '/games/';
-      const [withoutHash] = entryUrl.split('#');
-      const qIdx = withoutHash.indexOf('?');
-      const basePath = (qIdx === -1 ? withoutHash : withoutHash.slice(0, qIdx)).replace(
-        /[^/]+$/,
-        ''
+      const [, bp = '/games/', q = ''] = (runtimeState.entryScriptUrl || '/games/').match(
+        /^([^?#]*\/)?[^?#]*(\?[^#]*)?/
       );
-      const query = qIdx !== -1 && qIdx < withoutHash.length - 1 ? withoutHash.slice(qIdx) : '';
-      _sfxS.src = `${basePath}footy-sfx.min.js${query}`;
+      _sfxS.src = `${bp}footy-sfx.min.js${q.length > 1 ? q : ''}`;
       _sfxS.onerror = () => (_sfxS = 0);
       document.head?.appendChild?.(_sfxS);
     }
@@ -452,12 +440,16 @@
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch (_) {}
     applyDisplayPrefs(next);
-    _syncSettingsSwitchStates(next);
+    [
+      ['dark-theme', next.theme === 'dark'],
+      ['high-contrast', next.contrast === 'high'],
+      ['sound-effects', next.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
     try {
+      const ev = 'footy:display-prefs-changed',
+        detail = { ...next };
       window?.dispatchEvent?.(
-        typeof CustomEvent === 'function'
-          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-          : { type: 'footy:display-prefs-changed', detail: { ...next } }
+        typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
       );
     } catch (_) {}
     return next;
@@ -2467,21 +2459,19 @@
       if (e?.d) records.push(e.d);
     }
     try {
-      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (
-            !key ||
-            seen.has(key) ||
-            !key.startsWith('footy_v2_') ||
-            /_(inprogress|league_)|_htp_seen$/.test(key)
-          ) {
-            continue;
-          }
-          const d = rc(key, nm)?.d;
-          if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-            records.push(d);
-          }
+      for (let i = 0; i < (localStorage.length || 0); i++) {
+        const key = localStorage.key?.(i);
+        if (
+          !key ||
+          seen.has(key) ||
+          !key.startsWith('footy_v2_') ||
+          /_(inprogress|league_)|_htp_seen$/.test(key)
+        ) {
+          continue;
+        }
+        const d = rc(key, nm)?.d;
+        if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
+          records.push(d);
         }
       }
     } catch (_) {}
@@ -2504,18 +2494,11 @@
     return best;
   }
 
-  function _walkStreak(startDate, playedSet, frozenSet, shift) {
-    let cursor = startDate;
+  function _walkStreak(cursor, playedSet, frozenSet, shift) {
     let count = 0;
-    while (cursor) {
-      if (playedSet.has(cursor)) {
-        count++;
-        cursor = shift(cursor, -1);
-      } else if (frozenSet.has(cursor)) {
-        cursor = shift(cursor, -1);
-      } else {
-        break;
-      }
+    while (cursor && (playedSet.has(cursor) || frozenSet.has(cursor))) {
+      if (playedSet.has(cursor)) count++;
+      cursor = shift(cursor, -1);
     }
     return count;
   }
@@ -2536,12 +2519,10 @@
     const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
     const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
 
-    let currentArcadeStreak = 0;
-    if (playedToday) {
-      currentArcadeStreak = _walkStreak(today, playedSet, frozenSet, shift);
-    } else if (playedYesterday) {
-      currentArcadeStreak = _walkStreak(yesterday, playedSet, frozenSet, shift);
-    }
+    let currentArcadeStreak =
+      playedToday || playedYesterday
+        ? _walkStreak(playedToday ? today : yesterday, playedSet, frozenSet, shift)
+        : 0;
     if (!currentArcadeStreak && state.current > 0 && state.lastPlayedDate) {
       const diff = udiff(state.lastPlayedDate, today);
       if (diff === 0 || diff === 1) currentArcadeStreak = state.current;
@@ -2552,20 +2533,20 @@
     let missedDate = null;
     let isRecoverable = false;
 
-    if (!playedToday && !playedYesterday && yesterday) {
+    if (!playedYesterday && yesterday) {
       let gapStreak = twoDaysAgo ? _walkStreak(twoDaysAgo, playedSet, frozenSet, shift) : 0;
-      if (gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+      if (!playedToday && gapStreak === 0 && state.current > 0 && state.lastPlayedDate) {
         const diff = udiff(state.lastPlayedDate, today);
         if (diff === 2) gapStreak = state.current;
       }
-      if (gapStreak > 0) {
+      if (gapStreak > 0 && (!playedToday || (!frozenYesterday && state.freezes === 0))) {
         missedDate = yesterday;
         recoverableStreak = gapStreak;
         isRecoverable = true;
-        if (frozenYesterday) {
+        if (!playedToday && frozenYesterday) {
           currentArcadeStreak = gapStreak;
           comebackStatus = 'frozen_grace';
-        } else if (state.freezes > 0) {
+        } else if (!playedToday && state.freezes > 0) {
           comebackStatus = 'freeze_ready';
         } else {
           comebackStatus = 'repair_available';
@@ -2597,13 +2578,17 @@
     };
   }
 
-  function _awardFreeze(state) {
+  function _awardFreeze(state, useStep) {
+    const step = useStep
+      ? Math.floor(state.current / FREEZE_EARN_INTERVAL) * FREEZE_EARN_INTERVAL
+      : state.current;
     if (
-      state.current >= FREEZE_EARN_INTERVAL &&
-      state.current % FREEZE_EARN_INTERVAL === 0 &&
-      state.lastEarnedAtStreak !== state.current
+      step >= FREEZE_EARN_INTERVAL &&
+      (useStep
+        ? step > state.lastEarnedAtStreak
+        : step % FREEZE_EARN_INTERVAL === 0 && state.lastEarnedAtStreak !== step)
     ) {
-      state.lastEarnedAtStreak = state.current;
+      state.lastEarnedAtStreak = step;
       return _addFreeze(state);
     }
     return false;
@@ -2644,6 +2629,9 @@
         (state.repairedDates.includes(yesterday) || state.frozenDates.includes(yesterday)))
     ) {
       state.current = Math.max(1, state.current + 1);
+      if (diff === 1 && state.current < state.lastEarnedAtStreak) {
+        state.lastEarnedAtStreak = 0;
+      }
     } else if (diff === 2 && state.freezes > 0 && yesterday) {
       state.freezes = Math.max(0, state.freezes - 1);
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
@@ -2651,7 +2639,7 @@
       freezeUsed = true;
     } else {
       state.current = 1;
-      state.lastEarnedAtStreak = 0;
+      if (diff !== 2 || !yesterday) state.lastEarnedAtStreak = 0;
     }
 
     const freezeEarned = _awardFreeze(state);
@@ -2669,9 +2657,10 @@
 
   function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
     const today = _refDate(referenceDate);
-    const pathname = (typeof window !== 'undefined' && window.location?.pathname) || '';
-    if (/_d1\.html$/.test(pathname)) return true;
-    if (/_d([2-9]|\d{2,})\.html$/.test(pathname)) return false;
+    const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
+      /_d([1-9]\d*)\.html$/
+    );
+    if (m) return m[1] === '1';
     const d =
       (_isObj(extra) && _isUtc(extra.puzzleDate) && extra.puzzleDate) ||
       (typeof window !== 'undefined' && _isUtc(window.PUZZLE_DATE) && window.PUZZLE_DATE);
@@ -2716,31 +2705,22 @@
 
     state.repairedDates = _dates([...state.repairedDates, yesterday]);
     const metrics = computeArcadeStreakMetrics(records, today, state);
-    const retain = Boolean(
+    const retain =
       prevLast &&
       (udiff(prevLast, yesterday) === 1 ||
-        (prevLast === today && (wasFrozen || alreadyRepaired)) ||
-        (prevLast === yesterday && alreadyRepaired))
-    );
-    if (retain) {
-      state.current = Math.max(metrics.currentArcadeStreak, prevCur > 0 ? prevCur : 1);
-    } else {
-      state.current = metrics.currentArcadeStreak;
-      state.lastEarnedAtStreak = 0;
-    }
+        (prevLast === today &&
+          (wasFrozen || alreadyRepaired || metrics.currentArcadeStreak > prevCur)) ||
+        (prevLast === yesterday && alreadyRepaired));
+    state.current = retain
+      ? Math.max(metrics.currentArcadeStreak, prevCur || 1)
+      : metrics.currentArcadeStreak;
+    if (!retain) state.lastEarnedAtStreak = 0;
     state.best = Math.max(state.best, metrics.bestArcadeStreak, state.current);
     if (!state.lastPlayedDate || udiff(state.lastPlayedDate, yesterday) > 0) {
       state.lastPlayedDate = metrics.playedToday ? today : yesterday;
     }
 
-    let freezeEarned = false;
-    if (!alreadyRepaired) {
-      const step = Math.floor(state.current / FREEZE_EARN_INTERVAL) * FREEZE_EARN_INTERVAL;
-      if (step >= FREEZE_EARN_INTERVAL && step > state.lastEarnedAtStreak) {
-        freezeEarned = _addFreeze(state);
-        state.lastEarnedAtStreak = step;
-      }
-    }
+    const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
     const saved = saveArcadeStreakState(state);
     if (!alreadyRepaired)
@@ -2837,23 +2817,21 @@
     const ms = parseUtcDate(s);
     return ms === null ? null : new Date(ms + d * MS_DAY).toISOString().slice(0, 10);
   };
-  const isDateProtected = (d) => {
-    if (!d) return false;
-    const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-    return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
-  };
-
-  const hasBankedStreakFreeze = () => {
-    const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-    return !!(s && Number(s.freezes) > 0);
+  const isDateProtected = (d, allowBanked) => {
+    const s = d && readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+    return !!(
+      s &&
+      (s.frozenDates?.includes(d) ||
+        s.repairedDates?.includes(d) ||
+        (allowBanked && Number(s.freezes) > 0))
+    );
   };
 
   const getActiveStreak = (d) => {
-    const t = todayStr();
-    const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
+    const t = todayStr(),
+      k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
     return k !== null &&
-      ((k >= 0 && k <= 1) ||
-        (k === 2 && (isDateProtected(shiftUtcDateStr(t, -1)) || hasBankedStreakFreeze())))
+      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1), 1)))
       ? d.streak
       : 0;
   };
@@ -3095,10 +3073,8 @@
       return { ...p };
     }
 
-    function saveInProgressMap(map, archiveMode) {
-      const nonEmpty = map && Object.keys(map).length ? map : null;
-      writeCached(mapKey(archiveMode), nonEmpty, nonEmpty);
-    }
+    const saveInProgressMap = (m, am) =>
+      writeCached(mapKey(am), (m = m && Object.keys(m).length ? m : null), m);
 
     function pruneInProgressMap(map, archiveMode) {
       const today = todayStr();
@@ -3179,7 +3155,6 @@
       });
     };
 
-    /** Mark a provisional pendingLoss on the in-progress state when the final life drops */
     this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
@@ -3192,18 +3167,18 @@
       return true;
     };
 
-    /** Clear any provisional pendingLoss flag from the in-progress state (e.g. after VAR overturn) */
     this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
-      const am = resolveArchiveMode(puzzleNum, isBackInTime);
-      const cur = this.getInProgress(puzzleNum, am);
-      if (!isPlainObj(cur) || !cur.pendingLoss) return false;
-      this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am);
-      return true;
+      const am = resolveArchiveMode(puzzleNum, isBackInTime),
+        cur = this.getInProgress(puzzleNum, am);
+      return !!(
+        isPlainObj(cur) &&
+        cur.pendingLoss &&
+        (this.saveInProgress(puzzleNum, { ...cur, pendingLoss: false }, am), 1)
+      );
     };
 
-    /** Returns true if a provisional pendingLoss marker is persisted for the puzzle */
     this.hasPendingLoss = (puzzleNum, isBackInTime = false) =>
-      Boolean(this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss);
+      !!this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss;
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
@@ -3279,32 +3254,35 @@
       ) {
         return withActiveStreak(d);
       }
-      const resolvedOutcome = outcome || (won ? 'win' : 'loss');
-      const isPartial = resolvedOutcome === 'partial';
-      const preSaveMilestoneOpts =
-        !isPersistentPack && !archiveMode
-          ? {
-              preSaveRecord: {
-                gameId: scopedGameId,
-                record: cloneMain(d),
-                arcadeStreak: getArcadeStreakState(),
-              },
-            }
-          : null;
+      const resolvedOutcome = outcome || (won ? 'win' : 'loss'),
+        isDaily = !isPersistentPack && !archiveMode,
+        isRepair =
+          !isPersistentPack &&
+          archiveMode &&
+          isYesterdayArchivePlay(gameId, puzzleNum, today, extra),
+        preSaveMilestoneOpts =
+          isDaily || isRepair
+            ? {
+                preSaveRecord: {
+                  gameId: scopedGameId,
+                  record: cloneMain(d),
+                  arcadeStreak: getArcadeStreakState(),
+                },
+                repairedYesterday: isRepair,
+              }
+            : null;
 
       let arcadeStreakUpdate = null;
 
       if (!archiveMode) {
-        if (!isPersistentPack) {
-          arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
-        }
-        const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
-        const isConsecutiveDay =
-          dayDiff === 1 ||
-          (dayDiff === 2 &&
-            !isPersistentPack &&
-            isDateProtected(shiftUtcDateStr(recordDate, -1))) ||
-          (isPersistentPack && dayDiff === 0);
+        if (isDaily) arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
+        const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate),
+          isConsecutiveDay =
+            dayDiff === 1 ||
+            (dayDiff === 2 &&
+              !isPersistentPack &&
+              isDateProtected(shiftUtcDateStr(recordDate, -1))) ||
+            (isPersistentPack && dayDiff === 0);
         d.played++;
         if (won) d.won++;
         if (dayDiff === null || dayDiff >= 0) {
@@ -3312,7 +3290,7 @@
             ? isConsecutiveDay
               ? d.streak + 1
               : 1
-            : isPartial && isConsecutiveDay
+            : resolvedOutcome === 'partial' && isConsecutiveDay
               ? d.streak
               : 0;
           d.bestStreak = Math.max(d.bestStreak, d.streak);
@@ -3336,16 +3314,17 @@
         : null;
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
-      if (
-        !isPersistentPack &&
-        archiveMode &&
-        isYesterdayArchivePlay(gameId, puzzleNum, today, extra)
-      ) {
-        arcadeStreakUpdate = recordYesterdayRepair(today);
-      }
+      if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
       const result = withActiveStreak(d);
-      if (!isPersistentPack && !archiveMode) {
-        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
+      if (
+        isDaily ||
+        (arcadeStreakUpdate?.repaired &&
+          !arcadeStreakUpdate.alreadyCounted &&
+          arcadeStreakUpdate.current >= 3)
+      ) {
+        const u = runMilestoneHook((m) =>
+          m.e?.(archiveMode ? today : recordDate, preSaveMilestoneOpts)
+        );
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
@@ -3873,8 +3852,9 @@
   }
 
   function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
+    const isYesterdayRepairArchive = Boolean(opts?.repairedYesterday);
     if (
-      opts?.archiveMode ||
+      (opts?.archiveMode && !isYesterdayRepairArchive) ||
       opts?.isPersistentPack ||
       opts?.passAndPlay ||
       _isPassAndPlayUrl() ||
@@ -3887,8 +3867,20 @@
         ? referenceDate
         : todayStr();
     const hadStored = Boolean(_readRawStoredState()?.backfilledAt);
-    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
     const metrics = computeMilestoneMetrics(today);
+    if (isYesterdayRepairArchive && !hadStored) {
+      const preBest = opts?.preSaveRecord
+        ? computeMilestoneMetrics(today, { preSaveRecord: opts.preSaveRecord }).bestArcadeStreak
+        : 0;
+      const hasNewStreakMilestone = MILESTONE_CATALOG.some(
+        (badge) =>
+          badge.category === 'streak' &&
+          metrics.bestArcadeStreak >= badge.target &&
+          preBest < badge.target
+      );
+      if (!hasNewStreakMilestone) return [];
+    }
+    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
 
     const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
     const sweepDates = Array.from(sweepSet).sort();
@@ -3899,6 +3891,7 @@
     const newlyUnlocked = [];
     for (const badge of MILESTONE_CATALOG) {
       if (state.unlocked[badge.id]) continue;
+      if (isYesterdayRepairArchive && badge.category !== 'streak') continue;
       const val = _categoryValue(badge.category, metrics, sweepCount);
       if (val >= badge.target) {
         state.unlocked[badge.id] = { unlockedAt: today };
@@ -4887,23 +4880,22 @@
     if (preConsentHydrated) return;
     preConsentHydrated = true;
     const raw = getSess(PRE_CONSENT_QUEUE_KEY);
-    if (raw) {
-      safeTry(() => {
-        const parsed = JSON.parse(raw);
-        if (isAArr(parsed)) {
-          for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-            if (isAArr(it) && isAStr(it[0]) && it[0]) {
-              preConsentQueue.push([
-                it[0],
-                isAObj(it[1]) ? it[1] : {},
-                isAStr(it[2]) ? it[2] : nowIso(),
-                1,
-              ]);
-            }
+    if (!raw) return;
+    safeTry(() => {
+      const parsed = JSON.parse(raw);
+      if (isAArr(parsed)) {
+        for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+          if (isAArr(it) && isAStr(it[0]) && it[0]) {
+            preConsentQueue.push([
+              it[0],
+              isAObj(it[1]) ? it[1] : {},
+              isAStr(it[2]) ? it[2] : nowIso(),
+              1,
+            ]);
           }
         }
-      });
-    }
+      }
+    });
   }
 
   const batchBytes = (events) => {
@@ -4931,12 +4923,9 @@
   const overBatchCap = (arr) =>
     arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
 
-  function clearBatchFlushTimer() {
-    if (batchFlushTimer !== null) {
-      safeTry(() => clearTimeout(batchFlushTimer));
-      batchFlushTimer = null;
-    }
-  }
+  const clearBatchFlushTimer = () =>
+    batchFlushTimer !== null &&
+    (safeTry(() => clearTimeout(batchFlushTimer)), (batchFlushTimer = null));
 
   let activeReplayPromises = null;
 
@@ -5037,11 +5026,9 @@
   function bindAnalyticsFlushListeners() {
     if (hasBoundAnalyticsFlushListeners) return;
     hasBoundAnalyticsFlushListeners = true;
-    const flush = () => flushWithBeacon(true);
-    const doc = D();
-    doc?.addEventListener?.('visibilitychange', () => {
-      if (doc.visibilityState === 'hidden') flush();
-    });
+    const flush = () => flushWithBeacon(true),
+      doc = D();
+    doc?.addEventListener?.('visibilitychange', () => doc.visibilityState === 'hidden' && flush());
     W()?.addEventListener?.('pagehide', flush);
   }
 
@@ -5321,7 +5308,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5391,8 +5378,9 @@
   const bindGameStartListeners = () => toggleStartListeners('addEventListener');
 
   function resolveHeaderArchiveDaysAgo(control, direction, href) {
-    const h = stripQH(href);
-    const m = h.match(/_d(\d+)\.html$/i);
+    const h = stripQH(href),
+      dRe = /_d(\d+)\.html$/i,
+      m = h.match(dRe);
     if (m) return +m[1];
     if (
       direction === 'next' &&
@@ -5401,9 +5389,9 @@
     ) {
       return 0;
     }
-    const d = getPathname().match(/_d(\d+)\.html$/i);
-    const o = +W()?.DAY_OFFSET;
-    const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
+    const d = getPathname().match(dRe),
+      o = +W()?.DAY_OFFSET,
+      cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
     return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
   }
 
@@ -5423,20 +5411,15 @@
     runtimeState._initDelegatedAnalytics?.();
     if (typeof FootyI18n > 'u') return;
     const container = $id(containerId);
-    if (container && !container.hasAttribute?.('data-preserve')) {
-      const isEs = isSpanishLocale();
-      const mkLink = (code, active, langName) => {
-        const up = code.toUpperCase();
-        const label = active ? up : `<span lang="${code}">${up}</span>`;
-        const cls = active
-          ? 'bg-accent/20 text-accent font-bold shadow-sm'
-          : 'text-on-surface-variant hover:text-white';
-        return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${label}</a>`;
-      };
-      container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
-      for (const link of container.querySelectorAll?.('a') || []) {
-        link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
-      }
+    if (!container || container.hasAttribute?.('data-preserve')) return;
+    const isEs = isSpanishLocale();
+    const mkLink = (code, active, langName) => {
+      const up = code.toUpperCase();
+      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    };
+    container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
+    for (const link of container.querySelectorAll?.('a') || []) {
+      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
     }
   }
 
@@ -7035,75 +7018,68 @@
   // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
 
   function getActiveLeagueContext() {
-    const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
-    const slug = lm?.active?.slug;
+    const lm = typeof window < 'u' && window.FootyLeagueMode,
+      slug = lm?.active?.slug;
     if (!slug) return null;
     const modes = lm.LEAGUE_MODES?.[slug];
     return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
   }
 
-  function cmpNewOrder(a, b) {
-    if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
-    if (a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
-      return a.puzzleNum - b.puzzleNum;
-    }
-    return a.originalIndex - b.originalIndex;
-  }
+  const cmpNewOrder = (a, b) =>
+    a.isNew !== b.isNew
+      ? a.isNew
+        ? -1
+        : 1
+      : a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum
+        ? a.puzzleNum - b.puzzleNum
+        : a.originalIndex - b.originalIndex;
 
-  // ────────────────────────────────────────────────────────
-  // Shared Daily Progress & UTC Midnight Countdown Helper
-  // ────────────────────────────────────────────────────────
   const FootyDailyProgress = (() => {
-    const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-    const NEXT_PRIORITY = {
-      in_progress: 1,
-      unplayed: 2,
-    };
+    const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']),
+      NEXT_PRIORITY = { in_progress: 1, unplayed: 2 };
 
-    function getMsUntilUtcMidnight(nowInput) {
+    const getMsUntilUtcMidnight = (nowInput) => {
       const now =
-        nowInput instanceof Date
-          ? nowInput
-          : typeof nowInput === 'number'
-            ? new Date(nowInput)
-            : new Date();
+        nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
       return Math.max(
         0,
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
       );
-    }
+    };
 
-    function formatUtcCountdown(nowInput) {
-      const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
-      const p = (n) => String(n).padStart(2, '0');
+    const formatUtcCountdown = (nowInput) => {
+      const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000)),
+        p = (n) => String(n).padStart(2, '0');
       return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
-    }
+    };
 
     function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-      const isObj = intervalMs && typeof intervalMs === 'object';
-      const rawInt = isObj ? intervalMs.intervalMs : intervalMs;
-      const rawCb =
-        typeof intervalMs === 'function' ? intervalMs : isObj ? intervalMs.onRollover : onRollover;
-      const resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000;
-      const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
+      const isObj = intervalMs && typeof intervalMs === 'object',
+        rawInt = isObj ? intervalMs.intervalMs : intervalMs,
+        rawCb =
+          typeof intervalMs === 'function'
+            ? intervalMs
+            : isObj
+              ? intervalMs.onRollover
+              : onRollover,
+        resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000,
+        rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
       let lastDateStr = new Date().toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
       const timerId = setInterval(() => {
-        const now = new Date();
-        const currentDateStr = now.toISOString().slice(0, 10);
+        const now = new Date(),
+          cur = now.toISOString().slice(0, 10);
         onTick?.(formatUtcCountdown(now));
-        if (currentDateStr !== lastDateStr) {
-          const prevDateStr = lastDateStr;
-          lastDateStr = currentDateStr;
-          rolloverCb?.(currentDateStr, prevDateStr);
+        if (cur !== lastDateStr) {
+          const prev = lastDateStr;
+          lastDateStr = cur;
+          rolloverCb?.(cur, prev);
         }
       }, resolvedInterval);
       timerId?.unref?.();
-      return () => {
-        if (typeof clearInterval === 'function') clearInterval(timerId);
-      };
+      return () => typeof clearInterval === 'function' && clearInterval(timerId);
     }
 
     const resolveLocale = (opts = {}) => {
@@ -7111,49 +7087,49 @@
       return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
     };
 
-    function inferContext(opts = {}) {
+    const inferContext = (opts = {}) => {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-      const p = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
+      const p = typeof window < 'u' ? String(window.location?.pathname || '') : '';
       return p.includes('/games/')
         ? 'game'
         : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
           ? 'hub'
           : 'root';
-    }
+    };
 
-    function extractGameFile(g) {
-      if (!g) return '';
-      const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
+    const extractGameFile = (g) => {
+      const raw =
+        g && (typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : ''));
       return raw ? String(raw).replace(/^.*\//, '') : '';
-    }
+    };
 
     function resolveGameUrl(gameOrFile, opts = {}) {
       const file = extractGameFile(gameOrFile);
       if (!file) return '#';
-      const lang = resolveLocale(opts);
-      const context = inferContext(opts);
-      const leagueSlug =
-        opts.league !== undefined
-          ? opts.league
-          : context === 'game'
-            ? getActiveLeagueContext()?.slug || ''
-            : '';
-      const suffix =
-        leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
+      const lang = resolveLocale(opts),
+        context = inferContext(opts),
+        leagueSlug =
+          opts.league !== undefined
+            ? opts.league
+            : context === 'game'
+              ? getActiveLeagueContext()?.slug || ''
+              : '',
+        suffix =
+          leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+        const path = (typeof window < 'u' && window.location?.pathname) || '';
         return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      if (context === 'hub') return `games/${file}${suffix}`;
-      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
+      return `${context === 'hub' ? '' : `${lang === 'es' ? '/es' : '..'}/`}games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
       const lang = resolveLocale(opts);
-      if (inferContext(opts) === 'game') {
-        return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
-      }
-      return lang === 'es' ? '/es/' : '/';
+      return (
+        (inferContext(opts) === 'game' &&
+          (getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/'))) ||
+        (lang === 'es' ? '/es/' : '/')
+      );
     }
 
     function getLocalizedGameTitle(game, lang) {
@@ -11862,14 +11838,19 @@
     const recoverableStreak = streakMetrics.recoverableStreak || 0;
     const missedDate = streakMetrics.missedDate || null;
     const isRecoverable = Boolean(streakMetrics.isRecoverable);
-    const displayArcadeStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayArcadeStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
     const recordsByGameId = {};
     games.forEach((g, idx) => {
       recordsByGameId[g.id] = rawRecords[idx];
     });
     const comebackCta =
-      comebackStatus !== 'none' && playedTodayCount === 0
+      comebackStatus !== 'none' && (playedTodayCount === 0 || isRepairAvailable)
         ? resolveComebackCtaTarget(comebackStatus, {
             lang,
             referenceDate,
@@ -12211,12 +12192,16 @@
     const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
     const comebackStatus = lobbyData.comebackStatus || 'none';
-    const isComebackActive =
-      comebackStatus !== 'none' &&
-      lobbyData.playedTodayCount === 0 &&
-      lobbyData.displayArcadeStreak > 0;
     const isRepairComeback = comebackStatus === 'repair_available';
     const isFrostComeback = comebackStatus === 'freeze_ready' || comebackStatus === 'frozen_grace';
+    const displayedArcadeStreak =
+      isRepairComeback && lobbyData.recoverableStreak > 0
+        ? lobbyData.recoverableStreak
+        : lobbyData.displayArcadeStreak;
+    const isComebackActive =
+      comebackStatus !== 'none' &&
+      (lobbyData.playedTodayCount === 0 || isRepairComeback) &&
+      displayedArcadeStreak > 0;
 
     const comebackTagText = isRepairComeback
       ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
@@ -12246,13 +12231,7 @@
     const summaryHtml = [
       ['played', lobbyData.totalPlayed, playedLabel, '', ''],
       ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
-      [
-        'arcadestreak',
-        lobbyData.displayArcadeStreak,
-        arcadeStreakLabel,
-        streakValCls,
-        streakMetricExtras,
-      ],
+      ['arcadestreak', displayedArcadeStreak, arcadeStreakLabel, streakValCls, streakMetricExtras],
       ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
       ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
     ]
@@ -12264,7 +12243,7 @@
 
     const showBanner =
       (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
-    const bannerStreak = isComebackActive ? lobbyData.displayArcadeStreak : lobbyData.arcadeStreak;
+    const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
     const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
     const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
     let riskBannerHtml = '';
@@ -12291,7 +12270,7 @@
         isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
       );
       if (isComebackActive) {
-        const count = lobbyData.displayArcadeStreak;
+        const count = displayedArcadeStreak;
         const variantCls = isRepairComeback
           ? 'fa-streak-risk-banner--repair'
           : 'fa-streak-risk-banner--frost';
@@ -14400,7 +14379,7 @@
       if (daily) trackEvent('page_view');
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-      const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+      const sw = typeof navigator < 'u' && navigator.serviceWorker;
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
         if (document.readyState === 'complete') regSW();
@@ -14414,9 +14393,7 @@
     const rs = document.readyState;
     if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
       document.addEventListener('DOMContentLoaded', boot);
-    } else {
-      boot();
-    }
+    } else boot();
   }
 
   // ── Module: src/footy-ui/js/shell-compat.js ──

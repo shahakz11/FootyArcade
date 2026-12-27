@@ -35,31 +35,19 @@ if (import.meta.url) {
 const _noop = () => {};
 const _resolveShellI18nSrc = () => {
   const existing =
-    typeof document !== 'undefined' &&
+    typeof document < 'u' &&
     document.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src');
   if (existing) return existing;
   const lang = isSpanishLocale() ? 'es' : 'en';
-  const base = runtimeState.entryScriptUrl;
-  if (base) {
-    const m = base.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
-    if (m) return `${m[1]}footy-i18n-shell.${lang}.min.js${m[2] || ''}`;
-  }
-  return `/games/footy-i18n-shell.${lang}.min.js`;
+  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+  return `${m ? m[1] : '/games/'}footy-i18n-shell.${lang}.min.js${m?.[2] || ''}`;
 };
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.FootyI18n) {
-        resolve(window.FootyI18n);
-        return;
-      }
-      if (
-        typeof document === 'undefined' ||
-        !document.head ||
-        typeof HTMLScriptElement === 'undefined'
-      ) {
-        reject(new Error('i18n_unavailable'));
-        return;
+      if (typeof window < 'u' && window.FootyI18n) return resolve(window.FootyI18n);
+      if (typeof document > 'u' || !document.head || typeof HTMLScriptElement > 'u') {
+        return reject(new Error('i18n_unavailable'));
       }
       const s = document.createElement('script');
       let done = false;
@@ -72,15 +60,17 @@ const loadShellI18n = _once(
         else reject(new Error(err));
       };
       const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
-      s.src = _resolveShellI18nSrc();
-      s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      Object.assign(s, {
+        src: _resolveShellI18nSrc(),
+        async: true,
+        onload: () => finish(true, 'i18n_missing'),
+        onerror: () => finish(false, 'i18n_load_failed'),
+      });
       document.head.appendChild(s);
     })
 );
 const _ensureShellI18n = () =>
-  typeof window !== 'undefined' && window.FootyI18n
+  typeof window < 'u' && window.FootyI18n
     ? Promise.resolve(window.FootyI18n)
     : loadShellI18n().catch(_noop);
 const _open = (load, fn) =>
@@ -127,39 +117,34 @@ bootstrapFootyRuntime(
     ],
   ],
   () => {
-    if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
-      runtimeState.delegatedTriggers = true;
-      document.addEventListener?.('click', (e) => {
-        const t = e?.target;
-        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
+    if (runtimeState.delegatedTriggers || typeof document > 'u') return;
+    runtimeState.delegatedTriggers = true;
+    document.addEventListener?.('click', (e) => {
+      const t = e?.target;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
+      );
+      if (!el) return;
+      const a = el.getAttribute?.('data-action');
+      const isTrophy = a === 'open-trophy-shelf';
+      if (el.id === 'lobby-stats-btn' || a === 'open-lobby-stats' || isTrophy) {
+        e.preventDefault?.();
+        const view = isTrophy ? 'trophies' : el.dataset?.view || undefined;
+        const entrySource =
+          el.dataset?.entrySource ||
+          el.getAttribute?.('data-entry-source') ||
+          (isTrophy
+            ? 'trophy_shelf_trigger'
+            : el.id === 'lobby-stats-btn'
+              ? 'lobby_stats_btn'
+              : 'lobby_stats_trigger');
+        return _open(loadStats, (m) =>
+          m.openStatsModal('lobby', el, { ...(view && { view }), entrySource })
         );
-        if (!el) return;
-        const action = el.getAttribute?.('data-action');
-        if (
-          el.id === 'lobby-stats-btn' ||
-          action === 'open-lobby-stats' ||
-          action === 'open-trophy-shelf'
-        ) {
-          e.preventDefault?.();
-          const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
-          const entrySource =
-            el.dataset?.entrySource ||
-            el.getAttribute?.('data-entry-source') ||
-            (action === 'open-trophy-shelf'
-              ? 'trophy_shelf_trigger'
-              : el.id === 'lobby-stats-btn'
-                ? 'lobby_stats_btn'
-                : 'lobby_stats_trigger');
-          _open(loadStats, (m) =>
-            m.openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource })
-          );
-          return;
-        }
-        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-        _open(loadFeedback, (m) => m.openFeedback(el));
-      });
-    }
+      }
+      if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+      _open(loadFeedback, (m) => m.openFeedback(el));
+    });
   },
   null,
   () =>
@@ -177,12 +162,9 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    const startDelegatedAnalytics = () =>
+    const run = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
-    } else {
-      setTimeout(startDelegatedAnalytics, 1);
-    }
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 1);
   }
 );
