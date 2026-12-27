@@ -212,22 +212,24 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
 }
 
 /**
- * Checks if a game is newly released (first 30 calendar days from launchDate, without modulo wrapping).
+ * Checks if a game is newly released (default first 30 calendar days from launchDate, without modulo wrapping).
  */
-export function isNewGame(game, targetDate) {
+export function isNewGame(game, targetDate, windowDays = 30) {
   if (!game) return false;
   if (typeof game === 'string') {
-    const found = GAMES_REGISTRY.find((g) => g.id === game);
-    return found ? isNewGame(found, targetDate) : false;
+    return isNewGame(
+      GAMES_REGISTRY.find((g) => g.id === game),
+      targetDate,
+      windowDays
+    );
   }
   if (game.status === 'coming_soon') return false;
   if (typeof game.isNew === 'boolean') return game.isNew;
   if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
-    return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+    return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
   }
-  const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
-  const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
-  return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
+  const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
+  return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
 }
 
 export function getGameDisplayName(gameId) {
