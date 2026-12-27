@@ -472,7 +472,7 @@
     'onboarding-DIGSZDH2.js',
     'settings-WW2IDSNU.js',
     'share-A6LB2KFY.js',
-    'stats-KYAD4NJM.js',
+    'stats-BEGBFEXT.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
