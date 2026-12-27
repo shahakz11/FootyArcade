@@ -583,6 +583,28 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     });
   }
 
+  if (!isDay && isArchive && curNum > 0 && curNum <= todayNum - maxDays) {
+    const windowNums = [];
+    const maxNewer = Math.min(todayNum - 1, curNum + 2);
+    for (let pNum = maxNewer; pNum > curNum && windowNums.length < maxDays; pNum--) {
+      windowNums.push(pNum);
+    }
+    for (let pNum = curNum - 1; pNum >= 1 && windowNums.length < maxDays; pNum--) {
+      windowNums.push(pNum);
+    }
+    for (const pNum of windowNums) {
+      links.push({
+        label: _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, isEs ? 'es' : 'en'),
+        href: `${gameId}_p${pNum}.html`,
+        gameId,
+        daysAgo: todayNum - pNum,
+        puzzleNum: pNum,
+        status: readStatus(pNum, true),
+      });
+    }
+    return links;
+  }
+
   for (let d = 1; d <= maxDays; d++) {
     const pNum = todayNum - d;
     if (!isDay && pNum < 1) break;

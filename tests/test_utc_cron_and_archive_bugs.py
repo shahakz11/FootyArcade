@@ -1098,5 +1098,67 @@ class TestMonotonicPuzzleNumbersCycleBoundary(unittest.TestCase):
             self.assertEqual(p361["data"], expected_p1_data)
 
 
+class TestDay7PermalinkBridge(unittest.TestCase):
+    def test_inject_static_day_nav_hrefs_bridges_d7_to_permalink_and_disables_at_p1(self):
+        sample_html = (
+            '<a id="nav-back-btn" class="hidden" title="Prev">Prev</a>'
+            '<a id="nav-front-btn" class="hidden" title="Next">Next</a>'
+        )
+        # off == max_back (7) with puzzle_num > 1 -> bridges to _p{p_num - 1}.html
+        bridged = fetch_daily.inject_static_day_nav_hrefs(
+            sample_html,
+            game_id="top_transfers",
+            day_offset=7,
+            max_back_days=7,
+            puzzle_num=25,
+        )
+        self.assertIn('id="nav-back-btn" href="top_transfers_p24.html"', bridged)
+        self.assertNotIn('id="nav-back-btn" aria-disabled="true"', bridged)
+        self.assertIn('id="nav-front-btn" href="top_transfers_d6.html"', bridged)
+
+        # off == max_back (7) with puzzle_num == 1 -> disabled with aria-disabled="true"
+        disabled = fetch_daily.inject_static_day_nav_hrefs(
+            sample_html,
+            game_id="more_or_less",
+            day_offset=7,
+            max_back_days=7,
+            puzzle_num=1,
+        )
+        self.assertIn('id="nav-back-btn" aria-disabled="true" tabindex="-1"', disabled)
+        self.assertNotIn("more_or_less_p0.html", disabled)
+        self.assertIn('id="nav-front-btn" href="more_or_less_d6.html"', disabled)
+
+    def test_all_compiled_en_and_es_d7_pages_have_valid_static_back_bridge(self):
+        games = _active_games()
+        self.assertEqual(len(games), 12)
+        pnum_re = re.compile(r"\bPUZZLE_NUM(?:BER)?\s*=\s*(\d+)\b")
+        back_tag_re = re.compile(r'<a\b[^>]*\bid=["\']nav-back-btn["\'][^>]*>', re.IGNORECASE)
+
+        for game_cfg in games:
+            gid = game_cfg["id"]
+            for rel_dir in (REPO_ROOT / "games", REPO_ROOT / "es" / "games"):
+                path = rel_dir / f"{gid}_d7.html"
+                self.assertTrue(path.is_file(), f"Missing compiled {path}")
+                html = path.read_text(encoding="utf-8")
+                m_pnum = pnum_re.search(html)
+                self.assertIsNotNone(m_pnum, f"Missing PUZZLE_NUM in {path}")
+                assert m_pnum is not None
+                pnum = int(m_pnum.group(1))
+                m_tag = back_tag_re.search(html)
+                self.assertIsNotNone(m_tag, f"Missing #nav-back-btn in {path}")
+                assert m_tag is not None
+                tag = m_tag.group(0)
+                if pnum > 1:
+                    self.assertIn(
+                        f'href="{gid}_p{pnum - 1}.html"',
+                        tag,
+                        f"{path} (PUZZLE_NUM={pnum}) must link #nav-back-btn to {gid}_p{pnum - 1}.html",
+                    )
+                    self.assertNotIn('aria-disabled="true"', tag)
+                else:
+                    self.assertIn('aria-disabled="true"', tag)
+                    self.assertNotIn(f'href="{gid}_p0.html"', tag)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -747,6 +747,9 @@
         if (curNum > 1) {
           backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
         }
+      } else if (off >= maxBackDays && curNum > 1) {
+        backHref = `${gameId}_p${curNum - 1}.html`;
+        backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
       }
       if (off > 1) {
         frontHref = `${gameId}_d${off - 1}.html`;
