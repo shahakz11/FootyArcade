@@ -9936,20 +9936,14 @@
       true
     );
 
-    const win = W();
-    const maybeReplayPendingLeaderboardSync = () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      const hasPending = safeTry(() => {
-        const raw = win?.localStorage?.getItem?.('fa_daily_lb_sync_queue_v1');
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        return Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
-      }, false);
-      if (!hasPending) return;
-      Promise.resolve(win?.FootyUI?.replayPendingDailyLeaderboardSync?.()).catch(() => {});
-    };
-    win?.addEventListener?.('online', maybeReplayPendingLeaderboardSync);
-    maybeReplayPendingLeaderboardSync();
+    const replayLb = () =>
+      globalThis.navigator?.onLine !== false &&
+      safeTry(() => localStorage.getItem('fa_daily_lb_sync_queue_v1'))?.length > 2 &&
+      window.FootyUI?.replayPendingDailyLeaderboardSync?.()?.catch?.(() => {});
+    if (typeof window < 'u') {
+      window.addEventListener?.('online', replayLb);
+      replayLb();
+    }
   }
 
   runtimeState._initDelegatedAnalytics = initDelegatedAnalyticsTracking;

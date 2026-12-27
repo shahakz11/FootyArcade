@@ -2642,6 +2642,7 @@ Object.defineProperty(navigator, 'clipboard', {
                     extra_init_script=init_extra,
                     allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
                 )
+                page.emulate_media(reduced_motion="reduce")
                 page.goto(self.url_for(route), wait_until="domcontentloaded")
                 page.wait_for_function("() => Boolean(window.FootyUI?.FootyModal)", timeout=10000)
 
