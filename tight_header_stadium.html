@@ -244,13 +244,32 @@
     background: rgba(30,41,59,0.96);
     border: 2px solid #10B981;
     border-radius: 10px;
-    padding: 5px 22px;
+    padding: 5px 20px;
+    max-width: 244px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 20px;
     font-weight: 700;
     color: #10B981;
     box-shadow: 0 6px 18px rgba(2,6,23,0.8);
     letter-spacing: 2px;
+    transform-origin: center center;
+  }
+  .nameplate.revealed {
+    background: #10B981;
+    color: #020617;
+    border: 2px solid #F8FAFC;
+    padding: 6px 14px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    box-shadow: 0 0 22px rgba(16,185,129,0.85), 0 6px 18px rgba(2,6,23,0.85);
+  }
+  .nameplate.pulsing {
+    border-color: #10B981;
+    color: #F8FAFC;
   }
 
   .slot-fwd-1 { top: 22%; left: 30%; }
@@ -260,12 +279,12 @@
   .slot-def-1 { top: 78%; left: 28%; }
   .slot-def-2 { top: 78%; left: 72%; }
 
-  /* Broadcast Header: Floating RIGHT ABOVE THE PITCH (strictly inside safe zone) */
+  /* Broadcast Header: Floating RIGHT ABOVE THE PITCH (strictly inside x in [48, 920] safe zone) */
   .broadcast-header {
     position: absolute;
-    top: 320px;
+    top: 280px;
     left: 48px;
-    width: 984px;
+    width: 872px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -275,56 +294,124 @@
   .header-prompt {
     font-family: 'Barlow Condensed', sans-serif;
     font-style: italic;
-    font-size: 38px;
+    font-size: 34px;
     font-weight: 800;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     text-transform: uppercase;
     color: #F8FAFC;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     text-shadow: 0 3px 12px rgba(2,6,23,0.95);
     max-width: 100%;
+    line-height: 1.08;
   }
   .match-criteria {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 10px;
     width: 100%;
   }
   .crit-card {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
     background: rgba(30,41,59,0.96);
-    border-radius: 18px;
-    padding: 10px 20px;
-    min-width: 340px;
-    max-width: 440px;
-    flex: 1;
+    border-radius: 16px;
+    padding: 10px 14px;
+    min-width: 0;
+    max-width: 404px;
+    flex: 1 1 0;
     box-shadow: 0 8px 24px rgba(2,6,23,0.85);
     text-align: left;
+    overflow: hidden;
+  }
+  .crit-text-wrap {
+    min-width: 0;
+    flex: 1;
   }
   .crit-a { border: 3px solid #10B981; }
   .crit-b { border: 3px solid #10B981; }
-  .club-logo { width: 66px; height: 66px; object-fit: contain; }
-  .crit-emoji { font-size: 50px; line-height: 66px; width: 66px; text-align: center; }
-  .crit-text-main { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 25px; font-weight: 700; color: #F8FAFC; }
-  .crit-text-sub { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+  .club-logo { width: 54px; height: 54px; flex: 0 0 54px; object-fit: contain; }
+  .crit-emoji { font-size: 42px; line-height: 54px; width: 54px; flex: 0 0 54px; text-align: center; }
+  .crit-text-main {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    color: #F8FAFC;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+  }
+  .crit-text-sub {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.15;
+    margin-bottom: 2px;
+  }
   .col-cyan { color: #10B981; }
   .col-purple { color: #94A3B8; }
   .connector-and {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
     border-radius: 50%;
     background: #0F172A;
     border: 3px solid #10B981;
     color: #10B981;
     font-family: 'Barlow Condensed', sans-serif;
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .countdown-hud {
+    margin-top: 12px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+  }
+  .countdown-track {
+    flex: 1;
+    height: 16px;
+    background: rgba(30,41,59,0.94);
+    border: 2px solid rgba(16,185,129,0.55);
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(2,6,23,0.75);
+  }
+  .countdown-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #059669 0%, #10B981 100%);
+    border-radius: 999px;
+    box-shadow: 0 0 14px rgba(16,185,129,0.75);
+  }
+  .countdown-pill {
+    min-width: 78px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: #10B981;
+    color: #020617;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(16,185,129,0.65);
+  }
+  .countdown-pill.is-go {
+    background: #F8FAFC;
+    color: #020617;
+    border: 2px solid #10B981;
+    box-shadow: 0 0 24px rgba(16,185,129,0.9);
   }
   .total-count-pill {
     margin-top: 10px;
@@ -455,10 +542,10 @@
   <!-- TV Broadcast Header: Floating RIGHT ABOVE THE FOOTBALL FIELD -->
   <div class="broadcast-header">
     <div class="header-prompt">{header_prompt}</div>
-            <div class="match-criteria">
+    <div class="match-criteria">
       <div class="crit-card crit-a">
         {card_icon_a}
-        <div>
+        <div class="crit-text-wrap">
           <div class="crit-text-sub col-cyan">{crit_sub_a}</div>
           <div class="crit-text-main" id="crit-name-a">{crit_main_a}</div>
         </div>
@@ -466,17 +553,23 @@
       <div class="connector-and">{connector_and}</div>
       <div class="crit-card crit-b">
         {card_icon_b}
-        <div>
+        <div class="crit-text-wrap">
           <div class="crit-text-sub col-purple">{crit_sub_b}</div>
           <div class="crit-text-main" id="crit-name-b">{crit_main_b}</div>
         </div>
       </div>
     </div>
+    <div class="countdown-hud" id="countdown-hud">
+      <div class="countdown-track">
+        <div class="countdown-fill" id="countdown-fill"></div>
+      </div>
+      <div class="countdown-pill" id="countdown-pill">3</div>
+    </div>
   </div>
 
   <!-- Footer CTA -->
   <div class="broadcast-footer">
-    <div class="footer-cta-text">{footer_cta_text}</div>
+    <div class="footer-cta-text" id="footer-cta-text">{footer_cta_text}</div>
     <div class="playmaker-pill-btn">{footer_btn_text}</div>
   </div>
 

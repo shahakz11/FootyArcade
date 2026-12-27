@@ -40,24 +40,41 @@ def classify_audio_source(path_or_name):
     return "curated"
 
 
-def get_audio_pool_health(min_tracks=MIN_HEALTHY_AUDIO_POOL):
+def is_procedural_audio(path_or_name):
+    """Returns True if the audio track is a synthetic procedural fallback track."""
+    return classify_audio_source(path_or_name) == "procedural"
+
+
+def get_audio_pool_health(min_tracks=MIN_HEALTHY_AUDIO_POOL, audio_dir=None):
     """
-    Audits the active music pool, returning track count and per-source breakdown.
-    Logs a warning when valid music tracks drop below `min_tracks`.
+    Audits the active music pool, returning track counts with an explicit
+    real-vs-procedural breakdown.
+    Computes `healthy` strictly from real (non-procedural) tracks and logs
+    a warning whenever real tracks drop below `min_tracks`.
     """
-    tracks = get_all_available_audio()
+    tracks = get_all_available_audio(audio_dir=audio_dir)
+    real_count = 0
+    procedural_count = 0
     by_source = {}
     for t in tracks:
         src = classify_audio_source(t)
+        if src == "procedural":
+            procedural_count += 1
+        else:
+            real_count += 1
         by_source[src] = by_source.get(src, 0) + 1
-    healthy = len(tracks) >= min_tracks
+
+    healthy = real_count >= min_tracks
     if not healthy:
         print(
-            f"⚠️ [Audio Pool Health] Only {len(tracks)} valid music tracks available "
-            f"(recommended >= {min_tracks}). Sources: {by_source}"
+            f"⚠️ [Audio Pool Health] Only {real_count} real valid music tracks available "
+            f"(procedural: {procedural_count}, total: {len(tracks)}, "
+            f"recommended real >= {min_tracks}). Sources: {by_source}"
         )
     return {
         "total_valid": len(tracks),
+        "real_count": real_count,
+        "procedural_count": procedural_count,
         "min_tracks": min_tracks,
         "healthy": healthy,
         "by_source": by_source,
@@ -143,13 +160,14 @@ def save_audio_history(history):
         print(f"⚠️ Could not save audio history: {e}")
 
 
-def get_all_available_audio():
+def get_all_available_audio(audio_dir=None):
     """Discovers all valid full-length background music tracks in assets/audio/."""
-    os.makedirs(AUDIO_DIR, exist_ok=True)
+    target_dir = audio_dir if audio_dir is not None else AUDIO_DIR
+    os.makedirs(target_dir, exist_ok=True)
     extensions = ["*.wav", "*.mp3", "*.m4a", "*.aac", "*.ogg"]
     tracks = []
     for ext in extensions:
-        tracks.extend(glob.glob(os.path.join(AUDIO_DIR, ext)))
+        tracks.extend(glob.glob(os.path.join(target_dir, ext)))
 
     valid_tracks = []
     for track_path in tracks:
@@ -195,10 +213,12 @@ def select_audio_track(
     if not all_tracks:
         return None
 
-    if len(all_tracks) < MIN_HEALTHY_AUDIO_POOL:
+    real_count = sum(1 for t in all_tracks if not is_procedural_audio(t))
+    procedural_count = len(all_tracks) - real_count
+    if real_count < MIN_HEALTHY_AUDIO_POOL:
         print(
-            f"⚠️ [Audio Pool Health] Active valid music tracks ({len(all_tracks)}) below "
-            f"recommended threshold ({MIN_HEALTHY_AUDIO_POOL})."
+            f"⚠️ [Audio Pool Health] Active real valid music tracks ({real_count}) below "
+            f"recommended threshold ({MIN_HEALTHY_AUDIO_POOL}; procedural: {procedural_count})."
         )
 
     history = load_audio_history()

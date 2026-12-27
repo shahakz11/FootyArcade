@@ -352,17 +352,11 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
                     """() => {
-                        const modal = document.getElementById('stats-modal');
-                        const card = document.querySelector('.fa-stats-card--lobby');
-                        if (!modal || !card) return false;
-                        const anims = [
-                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
-                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
-                        ];
-                        if (anims.some((a) => a.playState !== 'finished' && a.playState !== 'idle')) {
-                            return false;
-                        }
-                        return getComputedStyle(card).transform === 'none';
+                        const m = document.getElementById('stats-modal');
+                        const c = document.querySelector('.fa-stats-card--lobby');
+                        if (!m || !c) return false;
+                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
+                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
                     }""",
                     timeout=5000,
                 )
@@ -448,17 +442,11 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
                     """() => {
-                        const modal = document.getElementById('stats-modal');
-                        const card = document.querySelector('.fa-stats-card--lobby');
-                        if (!modal || !card) return false;
-                        const anims = [
-                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
-                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
-                        ];
-                        if (anims.some((a) => a.playState !== 'finished' && a.playState !== 'idle')) {
-                            return false;
-                        }
-                        return getComputedStyle(card).transform === 'none';
+                        const m = document.getElementById('stats-modal');
+                        const c = document.querySelector('.fa-stats-card--lobby');
+                        if (!m || !c) return false;
+                        const active = m.getAnimations({ subtree: true }).some(a => a.playState === 'running');
+                        return !active && getComputedStyle(m).transform === 'none' && getComputedStyle(c).transform === 'none';
                     }""",
                     timeout=5000,
                 )
