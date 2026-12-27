@@ -2566,11 +2566,12 @@ vm.createContext(sandbox);
                     puzzle_num = int(m_pnum.group(1))
                     max_back_days = int(m_max.group(1))
 
-                    expected_back = (
-                        f"{game_id}_d{day_offset + 1}.html"
-                        if (day_offset + 1 <= max_back_days and puzzle_num > 1)
-                        else None
-                    )
+                    if day_offset + 1 <= max_back_days and puzzle_num > 1:
+                        expected_back = f"{game_id}_d{day_offset + 1}.html"
+                    elif day_offset >= max_back_days and puzzle_num > 1:
+                        expected_back = f"{game_id}_p{puzzle_num - 1}.html"
+                    else:
+                        expected_back = None
                     if day_offset > 1:
                         expected_front = f"{game_id}_d{day_offset - 1}.html"
                     elif day_offset == 1:

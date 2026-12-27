@@ -68,12 +68,15 @@ export function enforceCanonicalDomain() {
   const loc = typeof window !== 'undefined' && window.location;
   if (!loc) return false;
   const { hostname: h, pathname: p } = loc;
-  const redir = /^footyarcade\.(?:web\.app|firebaseapp\.com)$/.test(h)
-    ? `${p}${loc.search}${loc.hash}`
-    : p.startsWith('/templates/') || p.includes('_template.html')
-      ? '/'
-      : '';
-  return redir ? (loc.replace(`https://playmaker.best${redir}`), true) : false;
+  if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
+    loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
+    return true;
+  }
+  if (p.startsWith('/templates/') || p.includes('_template.html')) {
+    loc.replace('https://playmaker.best/');
+    return true;
+  }
+  return false;
 }
 
 export const isSpanishLocale = () => {
@@ -194,14 +197,13 @@ export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
 }
 
 export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-  const btn = Object.assign($el('button'), {
-    id,
-    type: 'button',
-    className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
-    innerHTML: faIconSvg(iconPath, 20),
-  });
+  const btn = $el('button');
+  btn.id = id;
+  btn.type = 'button';
+  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
   btn.setAttribute('aria-label', ariaLabel);
   btn.setAttribute('title', title);
+  btn.innerHTML = faIconSvg(iconPath, 20);
   btn.addEventListener('click', () => onClick(btn));
   return btn;
 }
@@ -275,13 +277,14 @@ export function mountSettingsTrigger(onOpenSettings) {
 }
 
 export function mountFeedbackTrigger() {
-  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
-  const trigger = Object.assign($el('button'), {
-    type: 'button',
-    className: 'fa-feedback-trigger',
-    id: 'fa-feedback-btn',
-    innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`,
-  });
+  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
+    return;
+  }
+  const trigger = $el('button');
+  trigger.type = 'button';
+  trigger.className = 'fa-feedback-trigger';
+  trigger.id = 'fa-feedback-btn';
+  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
   const dock = $el('div');
   dock.className = 'fa-feedback-dock';
   dock.appendChild(trigger);
@@ -334,6 +337,15 @@ export function applyDisplayPrefs(prefs) {
   return n;
 }
 
+function _syncSettingsSwitchStates(prefs) {
+  const c = _normalizePrefs(prefs);
+  [
+    ['dark-theme', c.theme === 'dark'],
+    ['high-contrast', c.contrast === 'high'],
+    ['sound-effects', c.sound !== 'off'],
+  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
+}
+
 let _sfxS;
 export function playSfx(cue) {
   if (getDisplayPrefs().sound === 'off') return;
@@ -342,10 +354,9 @@ export function playSfx(cue) {
   if (typeof document === 'undefined') return;
   if (!_sfxS) {
     _sfxS = $el('script');
-    const [, bp = '/games/', q = ''] = (runtimeState.entryScriptUrl || '/games/').match(
-      /^([^?#]*\/)?[^?#]*(\?[^#]*)?/
-    );
-    _sfxS.src = `${bp}footy-sfx.min.js${q.length > 1 ? q : ''}`;
+    const [, base = '', query = ''] =
+      (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
+    _sfxS.src = `${base}footy-sfx.min.js${query}`;
     _sfxS.onerror = () => (_sfxS = 0);
     document.head?.appendChild?.(_sfxS);
   }
@@ -358,16 +369,12 @@ export function setDisplayPrefs(partial) {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch (_) {}
   applyDisplayPrefs(next);
-  [
-    ['dark-theme', next.theme === 'dark'],
-    ['high-contrast', next.contrast === 'high'],
-    ['sound-effects', next.sound !== 'off'],
-  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
+  _syncSettingsSwitchStates(next);
   try {
-    const ev = 'footy:display-prefs-changed',
-      detail = { ...next };
     window?.dispatchEvent?.(
-      typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
+      typeof CustomEvent === 'function'
+        ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+        : { type: 'footy:display-prefs-changed', detail: { ...next } }
     );
   } catch (_) {}
   return next;

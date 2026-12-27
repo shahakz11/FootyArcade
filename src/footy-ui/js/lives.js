@@ -543,28 +543,24 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
-  const isArchive = m?.[1]
-    ? true
-    : m
-      ? typeof win?.IS_BACK_IN_TIME === 'boolean'
-        ? win.IS_BACK_IN_TIME
-        : resolveIsBackInTime(pathname, gameId, curNum)
-      : !!win?.IS_BACK_IN_TIME;
+  const bit = win?.IS_BACK_IN_TIME;
+  const isArchive = !!(
+    m?.[1] || (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+  );
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {
     try {
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const gp = (a) => storage?.getPuzzleResult?.(n, a);
-        const r = gp(arch) || (arch && gp(false));
-        if (r) {
+        const r =
+          storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+        if (r)
           return r.won || r.outcome === 'win'
             ? 'won'
             : r.outcome === 'partial'
               ? 'partial'
               : 'loss';
-        }
         if (storage?.getInProgress?.(n, arch)) return 'in_progress';
       }
     } catch (_) {}
@@ -575,21 +571,26 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     : curNum > 0 && activeDay > 0
       ? curNum + activeDay
       : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
-  const isDay = !(todayNum > 0);
-  const links = [];
+  const isDay = todayNum <= 0;
+  const links = isArchive
+    ? [
+        {
+          label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+          href: `${gameId}.html`,
+          gameId,
+          daysAgo: 0,
+          isToday: true,
+          status: readStatus(todayNum, false, true),
+        },
+      ]
+    : [];
 
-  if (isArchive) {
-    links.push({
-      label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
-      href: `${gameId}.html`,
-      gameId,
-      daysAgo: 0,
-      isToday: true,
-      status: readStatus(todayNum, false, true),
-    });
-  }
-
-  for (let d = 1; d <= maxDays; d++) {
+  const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+  for (
+    let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
+    deep ? links.length <= maxDays : d <= maxDays;
+    d++
+  ) {
     const pNum = todayNum - d;
     if (!isDay && pNum < 1) break;
     if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;

@@ -121,48 +121,59 @@ GAMES_REGISTRY.forEach((g) => {
   g.file = `${g.id}.html`;
 });
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
-const parseParts = (s) => {
-  const p = String(s || '')
-    .split('-')
-    .map(Number);
-  return p.length === 3 && !p.some(isNaN) ? p : null;
-};
-const winPuzzleDate = () =>
-  (typeof window !== 'undefined' && typeof window.PUZZLE_DATE === 'string' && window.PUZZLE_DATE) ||
-  (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-
 export function isVarSupportedGame(gameId) {
-  return Boolean(findGame(gameId)?.supportsVar);
+  return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
 }
 
 export function getLaunchDaysDiff(launchStr, targetDate) {
-  const lp = launchStr && parseParts(launchStr);
-  if (!lp) return null;
-  const launchUtc = Date.UTC(lp[0], lp[1] - 1, lp[2]);
+  if (!launchStr) return null;
+  const parts = String(launchStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+
   let targetUtc;
-  if (typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)) {
-    const tp = parseParts(targetDate);
-    targetUtc = Date.UTC(tp[0], tp[1] - 1, tp[2]);
+  if (targetDate instanceof Date) {
+    targetUtc = Date.UTC(
+      targetDate.getUTCFullYear(),
+      targetDate.getUTCMonth(),
+      targetDate.getUTCDate()
+    );
+  } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+    const tParts = targetDate.split('-').map(Number);
+    targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
   } else {
-    const d = targetDate instanceof Date ? targetDate : new Date();
+    const d = new Date();
     targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   }
-  return Math.floor((targetUtc - launchUtc) / 864e5);
+
+  return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Calculates the monotonic chronological puzzle number (1-based) for a given game.
+ * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
+ */
 export function getGamePuzzleNum(game, targetDate) {
   if (!game) return 0;
   if (typeof game === 'string') {
-    const found = findGame(game);
+    const found = GAMES_REGISTRY.find((g) => g.id === game);
     return found ? getGamePuzzleNum(found, targetDate) : 0;
   }
-  if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) return game.puzzleNum;
-  const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
-  return daysDiff === null || daysDiff < 0 ? 0 : daysDiff + 1;
+  if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+    return game.puzzleNum;
+  }
+  const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+  const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+  if (daysDiff === null || daysDiff < 0) return 0;
+  return daysDiff + 1;
 }
 
+/**
+ * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
+ * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
+ */
 export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
   if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
@@ -172,56 +183,74 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   const hasValidNum = Number.isFinite(n) && n >= 1;
 
   const win = typeof window !== 'undefined' ? window : null;
-  const winDate = winPuzzleDate();
+  const winDate =
+    (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+    (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
   if (winDate && ISO_DATE_RE.test(winDate)) {
     const winGameId = win?.GAME_ID || '';
     const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-    if (
-      (!winGameId || !gameId || winGameId === gameId) &&
-      (!Number.isFinite(winPuzzleNum) ||
-        winPuzzleNum <= 0 ||
-        !hasValidNum ||
-        Math.floor(n) === Math.floor(winPuzzleNum))
-    ) {
-      return winDate;
-    }
+    const gameMatches = !winGameId || !gameId || winGameId === gameId;
+    const numMatches =
+      !Number.isFinite(winPuzzleNum) ||
+      winPuzzleNum <= 0 ||
+      !hasValidNum ||
+      Math.floor(n) === Math.floor(winPuzzleNum);
+    if (gameMatches && numMatches) return winDate;
   }
 
   if (!game || !hasValidNum) return null;
-  const entry = typeof game === 'string' ? findGame(game) : game;
-  const parts = entry && parseParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-  if (!parts) return null;
-  return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-    .toISOString()
-    .slice(0, 10);
+  let entry = game;
+  if (typeof game === 'string') {
+    entry = GAMES_REGISTRY.find((g) => g.id === game);
+    if (!entry) return null;
+  }
+  const launchStr = entry.launchDate || DEFAULT_LAUNCH_DATE;
+  const parts = String(launchStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1));
+  return new Date(utcMs).toISOString().slice(0, 10);
 }
 
-export function isNewGame(game, targetDate) {
+/**
+ * Checks if a game is newly released (default first 30 calendar days from launchDate, without modulo wrapping).
+ */
+export function isNewGame(game, targetDate, windowDays = 30) {
   if (!game) return false;
   if (typeof game === 'string') {
-    const found = findGame(game);
-    return found ? isNewGame(found, targetDate) : false;
+    return isNewGame(
+      GAMES_REGISTRY.find((g) => g.id === game),
+      targetDate,
+      windowDays
+    );
   }
   if (game.status === 'coming_soon') return false;
   if (typeof game.isNew === 'boolean') return game.isNew;
   if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
-    return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+    return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
   }
   const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
-  return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
+  return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
 }
 
 export function getGameDisplayName(gameId) {
   if (!gameId || gameId === 'lobby') return '';
-  const entry = Array.isArray(GAMES_REGISTRY) ? findGame(gameId) : null;
+  const entry = Array.isArray(GAMES_REGISTRY) ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
   if (entry) {
-    return typeof FootyI18n !== 'undefined' && FootyI18n.t
-      ? FootyI18n.t(entry.nameKey, entry.defaultName)
-      : entry.defaultName;
+    if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
+      return FootyI18n.t(entry.nameKey, entry.defaultName);
+    }
+    return entry.defaultName;
   }
   return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/**
+ * Resolves effective `isBackInTime` status for any game route:
+ * - `_d{N}.html` rolling archives always return `true`.
+ * - `_p{N}.html` permalinks return `false` on their live UTC release day
+ *   (`PUZZLE_DATE` match, falling back to `getGamePuzzleNum(gameId)`), else `true`.
+ * - Live non-archive routes return `false`.
+ */
 export function resolveIsBackInTime(path, gameId, puzzleNum) {
   path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
   if (/_d\d+\.html$/.test(path)) return true;
@@ -233,8 +262,12 @@ export function resolveIsBackInTime(path, gameId, puzzleNum) {
   if (pathGid && gid && pathGid !== gid) return true;
   const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
   const today = new Date().toISOString().slice(0, 10);
-  const pDate = pNum === permNum ? winPuzzleDate() : '';
-  if (pDate && ISO_DATE_RE.test(pDate)) return pDate !== today;
+  const pDate =
+    pNum === permNum
+      ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      : '';
+  if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
   const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
   return liveNum > 0 ? pNum !== liveNum : true;
 }

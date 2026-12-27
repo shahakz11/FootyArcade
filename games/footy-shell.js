@@ -149,12 +149,15 @@
     const loc = typeof window !== 'undefined' && window.location;
     if (!loc) return false;
     const { hostname: h, pathname: p } = loc;
-    const redir = /^footyarcade\.(?:web\.app|firebaseapp\.com)$/.test(h)
-      ? `${p}${loc.search}${loc.hash}`
-      : p.startsWith('/templates/') || p.includes('_template.html')
-        ? '/'
-        : '';
-    return redir ? (loc.replace(`https://playmaker.best${redir}`), true) : false;
+    if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
+      loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
+      return true;
+    }
+    if (p.startsWith('/templates/') || p.includes('_template.html')) {
+      loc.replace('https://playmaker.best/');
+      return true;
+    }
+    return false;
   }
 
   const isSpanishLocale = () => {
@@ -275,14 +278,13 @@
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-    const btn = Object.assign($el('button'), {
-      id,
-      type: 'button',
-      className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
-      innerHTML: faIconSvg(iconPath, 20),
-    });
+    const btn = $el('button');
+    btn.id = id;
+    btn.type = 'button';
+    btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
     btn.setAttribute('aria-label', ariaLabel);
     btn.setAttribute('title', title);
+    btn.innerHTML = faIconSvg(iconPath, 20);
     btn.addEventListener('click', () => onClick(btn));
     return btn;
   }
@@ -356,14 +358,14 @@
   }
 
   function mountFeedbackTrigger() {
-    if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal'))
+    if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
       return;
-    const trigger = Object.assign($el('button'), {
-      type: 'button',
-      className: 'fa-feedback-trigger',
-      id: 'fa-feedback-btn',
-      innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`,
-    });
+    }
+    const trigger = $el('button');
+    trigger.type = 'button';
+    trigger.className = 'fa-feedback-trigger';
+    trigger.id = 'fa-feedback-btn';
+    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
     const dock = $el('div');
     dock.className = 'fa-feedback-dock';
     dock.appendChild(trigger);
@@ -416,6 +418,15 @@
     return n;
   }
 
+  function _syncSettingsSwitchStates(prefs) {
+    const c = _normalizePrefs(prefs);
+    [
+      ['dark-theme', c.theme === 'dark'],
+      ['high-contrast', c.contrast === 'high'],
+      ['sound-effects', c.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
+  }
+
   let _sfxS;
   function playSfx(cue) {
     if (getDisplayPrefs().sound === 'off') return;
@@ -424,10 +435,9 @@
     if (typeof document === 'undefined') return;
     if (!_sfxS) {
       _sfxS = $el('script');
-      const [, bp = '/games/', q = ''] = (runtimeState.entryScriptUrl || '/games/').match(
-        /^([^?#]*\/)?[^?#]*(\?[^#]*)?/
-      );
-      _sfxS.src = `${bp}footy-sfx.min.js${q.length > 1 ? q : ''}`;
+      const [, base = '', query = ''] =
+        (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
+      _sfxS.src = `${base}footy-sfx.min.js${query}`;
       _sfxS.onerror = () => (_sfxS = 0);
       document.head?.appendChild?.(_sfxS);
     }
@@ -440,16 +450,12 @@
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch (_) {}
     applyDisplayPrefs(next);
-    [
-      ['dark-theme', next.theme === 'dark'],
-      ['high-contrast', next.contrast === 'high'],
-      ['sound-effects', next.sound !== 'off'],
-    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
+    _syncSettingsSwitchStates(next);
     try {
-      const ev = 'footy:display-prefs-changed',
-        detail = { ...next };
       window?.dispatchEvent?.(
-        typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
+        typeof CustomEvent === 'function'
+          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+          : { type: 'footy:display-prefs-changed', detail: { ...next } }
       );
     } catch (_) {}
     return next;
@@ -1429,50 +1435,59 @@
     g.file = `${g.id}.html`;
   });
 
-  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
-  const parseParts = (s) => {
-    const p = String(s || '')
-      .split('-')
-      .map(Number);
-    return p.length === 3 && !p.some(isNaN) ? p : null;
-  };
-  const winPuzzleDate = () =>
-    (typeof window !== 'undefined' &&
-      typeof window.PUZZLE_DATE === 'string' &&
-      window.PUZZLE_DATE) ||
-    (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-
   function isVarSupportedGame(gameId) {
-    return Boolean(findGame(gameId)?.supportsVar);
+    return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
   }
 
   function getLaunchDaysDiff(launchStr, targetDate) {
-    const lp = launchStr && parseParts(launchStr);
-    if (!lp) return null;
-    const launchUtc = Date.UTC(lp[0], lp[1] - 1, lp[2]);
+    if (!launchStr) return null;
+    const parts = String(launchStr).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+
     let targetUtc;
-    if (typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)) {
-      const tp = parseParts(targetDate);
-      targetUtc = Date.UTC(tp[0], tp[1] - 1, tp[2]);
+    if (targetDate instanceof Date) {
+      targetUtc = Date.UTC(
+        targetDate.getUTCFullYear(),
+        targetDate.getUTCMonth(),
+        targetDate.getUTCDate()
+      );
+    } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+      const tParts = targetDate.split('-').map(Number);
+      targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
     } else {
-      const d = targetDate instanceof Date ? targetDate : new Date();
+      const d = new Date();
       targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
     }
-    return Math.floor((targetUtc - launchUtc) / 864e5);
+
+    return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
   }
 
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  /**
+   * Calculates the monotonic chronological puzzle number (1-based) for a given game.
+   * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
+   */
   function getGamePuzzleNum(game, targetDate) {
     if (!game) return 0;
     if (typeof game === 'string') {
-      const found = findGame(game);
+      const found = GAMES_REGISTRY.find((g) => g.id === game);
       return found ? getGamePuzzleNum(found, targetDate) : 0;
     }
-    if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) return game.puzzleNum;
-    const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
-    return daysDiff === null || daysDiff < 0 ? 0 : daysDiff + 1;
+    if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+      return game.puzzleNum;
+    }
+    const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+    const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+    if (daysDiff === null || daysDiff < 0) return 0;
+    return daysDiff + 1;
   }
 
+  /**
+   * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
+   * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
+   */
   function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
     const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
     if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
@@ -1482,56 +1497,76 @@
     const hasValidNum = Number.isFinite(n) && n >= 1;
 
     const win = typeof window !== 'undefined' ? window : null;
-    const winDate = winPuzzleDate();
+    const winDate =
+      (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+      (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
     if (winDate && ISO_DATE_RE.test(winDate)) {
       const winGameId = win?.GAME_ID || '';
       const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      if (
-        (!winGameId || !gameId || winGameId === gameId) &&
-        (!Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !hasValidNum ||
-          Math.floor(n) === Math.floor(winPuzzleNum))
-      ) {
-        return winDate;
-      }
+      const gameMatches = !winGameId || !gameId || winGameId === gameId;
+      const numMatches =
+        !Number.isFinite(winPuzzleNum) ||
+        winPuzzleNum <= 0 ||
+        !hasValidNum ||
+        Math.floor(n) === Math.floor(winPuzzleNum);
+      if (gameMatches && numMatches) return winDate;
     }
 
     if (!game || !hasValidNum) return null;
-    const entry = typeof game === 'string' ? findGame(game) : game;
-    const parts = entry && parseParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-    if (!parts) return null;
-    return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-      .toISOString()
-      .slice(0, 10);
+    let entry = game;
+    if (typeof game === 'string') {
+      entry = GAMES_REGISTRY.find((g) => g.id === game);
+      if (!entry) return null;
+    }
+    const launchStr = entry.launchDate || DEFAULT_LAUNCH_DATE;
+    const parts = String(launchStr).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1));
+    return new Date(utcMs).toISOString().slice(0, 10);
   }
 
-  function isNewGame(game, targetDate) {
+  /**
+   * Checks if a game is newly released (default first 30 calendar days from launchDate, without modulo wrapping).
+   */
+  function isNewGame(game, targetDate, windowDays = 30) {
     if (!game) return false;
     if (typeof game === 'string') {
-      const found = findGame(game);
-      return found ? isNewGame(found, targetDate) : false;
+      return isNewGame(
+        GAMES_REGISTRY.find((g) => g.id === game),
+        targetDate,
+        windowDays
+      );
     }
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
     if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
-      return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+      return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
     }
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
-    return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
+    return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
 
   function getGameDisplayName(gameId) {
     if (!gameId || gameId === 'lobby') return '';
-    const entry = Array.isArray(GAMES_REGISTRY) ? findGame(gameId) : null;
+    const entry = Array.isArray(GAMES_REGISTRY)
+      ? GAMES_REGISTRY.find((g) => g.id === gameId)
+      : null;
     if (entry) {
-      return typeof FootyI18n !== 'undefined' && FootyI18n.t
-        ? FootyI18n.t(entry.nameKey, entry.defaultName)
-        : entry.defaultName;
+      if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
+        return FootyI18n.t(entry.nameKey, entry.defaultName);
+      }
+      return entry.defaultName;
     }
     return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
+  /**
+   * Resolves effective `isBackInTime` status for any game route:
+   * - `_d{N}.html` rolling archives always return `true`.
+   * - `_p{N}.html` permalinks return `false` on their live UTC release day
+   *   (`PUZZLE_DATE` match, falling back to `getGamePuzzleNum(gameId)`), else `true`.
+   * - Live non-archive routes return `false`.
+   */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
     path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
@@ -1543,8 +1578,12 @@
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
     const today = new Date().toISOString().slice(0, 10);
-    const pDate = pNum === permNum ? winPuzzleDate() : '';
-    if (pDate && ISO_DATE_RE.test(pDate)) return pDate !== today;
+    const pDate =
+      pNum === permNum
+        ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
+          (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+        : '';
+    if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     return liveNum > 0 ? pNum !== liveNum : true;
   }
@@ -5308,7 +5347,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -7018,68 +7057,64 @@
   // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
 
   function getActiveLeagueContext() {
-    const lm = typeof window < 'u' && window.FootyLeagueMode,
-      slug = lm?.active?.slug;
+    const lm = typeof window < 'u' && window.FootyLeagueMode;
+    const slug = lm?.active?.slug;
     if (!slug) return null;
     const modes = lm.LEAGUE_MODES?.[slug];
     return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
   }
 
-  const cmpNewOrder = (a, b) =>
-    a.isNew !== b.isNew
-      ? a.isNew
-        ? -1
-        : 1
-      : a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum
-        ? a.puzzleNum - b.puzzleNum
-        : a.originalIndex - b.originalIndex;
+  function cmpNewOrder(a, b, key = 'isNew') {
+    const aNew = !!a[key];
+    if (aNew !== !!b[key]) return aNew ? -1 : 1;
+    return aNew && a.puzzleNum !== b.puzzleNum
+      ? a.puzzleNum - b.puzzleNum
+      : a.originalIndex - b.originalIndex;
+  }
 
+  // ────────────────────────────────────────────────────────
+  // Shared Daily Progress & UTC Midnight Countdown Helper
+  // ────────────────────────────────────────────────────────
   const FootyDailyProgress = (() => {
-    const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']),
-      NEXT_PRIORITY = { in_progress: 1, unplayed: 2 };
-
-    const getMsUntilUtcMidnight = (nowInput) => {
+    function getMsUntilUtcMidnight(nowInput) {
       const now =
         nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
       return Math.max(
         0,
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
       );
-    };
+    }
 
-    const formatUtcCountdown = (nowInput) => {
-      const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000)),
-        p = (n) => String(n).padStart(2, '0');
-      return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
-    };
+    function formatUtcCountdown(nowInput) {
+      const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
+      return [s / 3600, (s % 3600) / 60, s % 60]
+        .map((n) => String(n | 0).padStart(2, '0'))
+        .join(':');
+    }
 
-    function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
-      const isObj = intervalMs && typeof intervalMs === 'object',
-        rawInt = isObj ? intervalMs.intervalMs : intervalMs,
-        rawCb =
-          typeof intervalMs === 'function'
-            ? intervalMs
-            : isObj
-              ? intervalMs.onRollover
-              : onRollover,
-        resolvedInterval = typeof rawInt === 'number' ? rawInt : 1000,
-        rolloverCb = typeof rawCb === 'function' ? rawCb : null;
+    function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
+      const rawMs = opts?.intervalMs ?? opts;
+      const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
+      const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
       let lastDateStr = new Date().toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
-      const timerId = setInterval(() => {
-        const now = new Date(),
-          cur = now.toISOString().slice(0, 10);
-        onTick?.(formatUtcCountdown(now));
-        if (cur !== lastDateStr) {
-          const prev = lastDateStr;
-          lastDateStr = cur;
-          rolloverCb?.(cur, prev);
-        }
-      }, resolvedInterval);
+      const timerId = setInterval(
+        () => {
+          const now = new Date();
+          const currentDateStr = now.toISOString().slice(0, 10);
+          onTick?.(formatUtcCountdown(now));
+          if (currentDateStr !== lastDateStr) {
+            const prevDateStr = lastDateStr;
+            lastDateStr = currentDateStr;
+            rolloverCb?.(currentDateStr, prevDateStr);
+          }
+        },
+        typeof rawMs === 'number' ? rawMs : 1000
+      );
       timerId?.unref?.();
-      return () => typeof clearInterval === 'function' && clearInterval(timerId);
+      return () => clearInterval?.(timerId);
     }
 
     const resolveLocale = (opts = {}) => {
@@ -7087,7 +7122,7 @@
       return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
     };
 
-    const inferContext = (opts = {}) => {
+    function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
       const p = typeof window < 'u' ? String(window.location?.pathname || '') : '';
       return p.includes('/games/')
@@ -7095,48 +7130,37 @@
         : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
           ? 'hub'
           : 'root';
-    };
+    }
 
-    const extractGameFile = (g) => {
-      const raw =
-        g && (typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : ''));
+    function extractGameFile(g) {
+      if (!g) return '';
+      const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
       return raw ? String(raw).replace(/^.*\//, '') : '';
-    };
+    }
 
     function resolveGameUrl(gameOrFile, opts = {}) {
       const file = extractGameFile(gameOrFile);
       if (!file) return '#';
-      const lang = resolveLocale(opts),
-        context = inferContext(opts),
-        leagueSlug =
-          opts.league !== undefined
-            ? opts.league
-            : context === 'game'
-              ? getActiveLeagueContext()?.slug || ''
-              : '',
-        suffix =
-          leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
+      const lang = resolveLocale(opts);
+      const context = inferContext(opts);
+      const leagueSlug =
+        opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
+      const suffix =
+        leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
         const path = (typeof window < 'u' && window.location?.pathname) || '';
         return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      return `${context === 'hub' ? '' : `${lang === 'es' ? '/es' : '..'}/`}games/${file}${suffix}`;
+      if (context === 'hub') return `games/${file}${suffix}`;
+      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
       const lang = resolveLocale(opts);
-      return (
-        (inferContext(opts) === 'game' &&
-          (getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/'))) ||
-        (lang === 'es' ? '/es/' : '/')
-      );
-    }
-
-    function getLocalizedGameTitle(game, lang) {
-      if (!game) return '';
-      if (lang === 'es' && game.name_es) return game.name_es;
-      const fallback = game.defaultName || game.name || game.id || '';
-      return game.nameKey ? _tKey(game.nameKey, fallback, {}, lang) : fallback;
+      if (inferContext(opts) === 'game') {
+        return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
+      }
+      return lang === 'es' ? '/es/' : '/';
     }
 
     function getSnapshot(opts = {}) {
@@ -7148,19 +7172,18 @@
         Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
       const liveGames = sourceList.filter(
         (g) =>
-          g &&
-          g.status !== 'coming_soon' &&
-          (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+          g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
-      const statusByGameId = opts.statusByGameId || null;
+      const statusByGameId = opts.statusByGameId;
+      const targetDate = opts.targetDate;
 
       const enriched = liveGames.map((game, originalIndex) => {
-        let todayStatus = { status: 'unplayed' };
-        if (statusByGameId?.get && statusByGameId.has(game.id)) {
-          todayStatus = statusByGameId.get(game.id);
-        } else if (statusByGameId && Object.hasOwn(statusByGameId, game.id)) {
-          todayStatus = statusByGameId[game.id];
-        } else {
+        let todayStatus =
+          statusByGameId?.get?.(game.id) ??
+          (statusByGameId && Object.hasOwn(statusByGameId, game.id)
+            ? statusByGameId[game.id]
+            : null);
+        if (!todayStatus) {
           try {
             todayStatus = new FootyStorage(
               game.id,
@@ -7169,37 +7192,49 @@
           } catch (_) {}
         }
         const status = todayStatus?.status || 'unplayed';
+        const fallbackTitle = game.defaultName || game.name || game.id || '';
+        const title =
+          lang === 'es' && game.name_es
+            ? game.name_es
+            : game.nameKey
+              ? _tKey(game.nameKey, fallbackTitle, {}, lang)
+              : fallbackTitle;
         return {
           id: game.id,
-          title: getLocalizedGameTitle(game, lang),
+          title,
           icon: game.icon || 'sports_soccer',
           color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
-          todayStatus,
-          isCompleted: COMPLETED_STATUSES.has(status),
-          isNew: isNewGame(game),
-          puzzleNum: getGamePuzzleNum(game),
+          todayStatus: todayStatus || { status },
+          isCompleted: status === 'won' || status === 'partial' || status === 'loss',
+          isNew: isNewGame(game, targetDate),
+          isNewBoost: isNewGame(game, targetDate, 7),
+          puzzleNum: getGamePuzzleNum(game, targetDate),
           originalIndex,
         };
       });
 
       const total = enriched.length;
       const completed = enriched.filter((g) => g.isCompleted).length;
-      const remaining = Math.max(0, total - completed);
-      const candidates = enriched
+      const remaining = total - completed;
+      const nextCandidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 2 }))
-        .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
+        .sort(
+          (a, b) =>
+            (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
+        )
+        .slice(0, 3);
 
       return {
         completed,
         total,
         remaining,
-        percent: total > 0 ? Math.round((completed / total) * 100) : 0,
-        allCompleted: total > 0 && remaining === 0,
-        nextGame: candidates[0] || null,
+        percent: total ? Math.round((completed / total) * 100) : 0,
+        allCompleted: total > 0 && !remaining,
+        nextGame: nextCandidates[0] || null,
+        nextCandidates,
         games: enriched,
         locale: lang,
         league: leagueCtx?.slug || '',
@@ -7223,7 +7258,7 @@
     const currentGame =
       opts.currentGame ||
       container.getAttribute?.('data-current-game') ||
-      (typeof window !== 'undefined' ? window.GAME_ID : '') ||
+      (typeof window < 'u' ? window.GAME_ID : '') ||
       '';
     const lang = isSpanishLocale() ? 'es' : 'en';
     const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
@@ -7241,12 +7276,11 @@
 
     const otherGames = snap.games
       .filter((g) => g.id !== currentGame)
-      .map((g) => ({
-        ...GAMES_REGISTRY.find((r) => r.id === g.id),
-        ...g,
-        rank: STATUS_PRIORITY[g.status] || 1,
-      }))
-      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
+      .map((g) => ({ ...GAMES_REGISTRY.find((r) => r.id === g.id), ...g }))
+      .sort(
+        (a, b) =>
+          (STATUS_PRIORITY[a.status] || 1) - (STATUS_PRIORITY[b.status] || 1) || cmpNewOrder(a, b)
+      );
 
     const cardsHtml = otherGames
       .map((game) => {
