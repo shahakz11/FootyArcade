@@ -4690,8 +4690,8 @@
   const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id', 's_');
 
   // ── Feedback System ──────────────────────────────────────
-  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,trivia');
-  const ES_ROUTE_PREFIXES = csv('guias,jugar,ligas,respuestas,clubes,selecciones');
+  const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,awards,trivia');
+  const ES_ROUTE_PREFIXES = csv('guias,jugar,ligas,respuestas,clubes,selecciones,premios');
   const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
   function classifyNonGameRoute(pathname) {
