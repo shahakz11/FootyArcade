@@ -188,28 +188,6 @@
       });
     };
 
-    const defaultResolveUnsolvedBoardMatch = (raw, normRaw, items, guessed, pool) => {
-      const unsolvedBoardMatch = items.find((item, idx) => {
-        const k = getItemKey(item, idx);
-        return (
-          !guessed.has(k) &&
-          (FootyUI.isPlayerMatch(item.player_name, raw) ||
-            FootyUI.normalizeStr(item.player_name) === normRaw)
-        );
-      });
-      const targetPid = getPlayerId(unsolvedBoardMatch);
-      if (targetPid !== null) {
-        return (
-          pool.find((p) => getPlayerId(p) === targetPid) || {
-            player_id: unsolvedBoardMatch.player_id,
-            Name: unsolvedBoardMatch.player_name,
-            Nationality: unsolvedBoardMatch.nationality || '',
-          }
-        );
-      }
-      return null;
-    };
-
     const defaultMatchGuess = (matched, items, guessed, wrong) => {
       const matchedId = getPlayerId(matched);
 
@@ -816,8 +794,8 @@
       let matched = dropdown.getSelected();
       const items = getItems();
 
-      if (!matched) {
-        matched = (config.resolveUnsolvedBoardMatch || defaultResolveUnsolvedBoardMatch)(
+      if (!matched && typeof config.resolveUnsolvedBoardMatch === 'function') {
+        matched = await config.resolveUnsolvedBoardMatch(
           raw,
           normRaw,
           items,
@@ -826,13 +804,31 @@
         );
       }
       if (!matched) {
-        matched =
+        const fallbackLookup = async () =>
           allPlayersPool.find(
             (p) => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw
           ) ||
           (await dropdown?.resolveMatch?.(raw)) ||
           dropdown?.getTopMatch?.(raw) ||
           null;
+        if (typeof FootyUI.resolveBoardAwarePlayer === 'function') {
+          const unsolvedItems = items.filter(
+            (item, idx) => !guessedPlayers.has(getItemKey(item, idx))
+          );
+          const solvedItems = items.filter((item, idx) =>
+            guessedPlayers.has(getItemKey(item, idx))
+          );
+          matched = await FootyUI.resolveBoardAwarePlayer({
+            rawGuess: raw,
+            selected: matched,
+            targets: unsolvedItems,
+            secondaryTargets: solvedItems,
+            pools: [allPlayersPool],
+            fallback: fallbackLookup,
+          });
+        } else {
+          matched = await fallbackLookup();
+        }
       }
       if (!matched) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
