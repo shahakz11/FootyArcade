@@ -4637,17 +4637,14 @@
   const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
   function classifyNonGameRoute(pathname) {
-    let normalized = isAStr(pathname) ? trimLow(pathname) : '';
-    if (!normalized) return 'lobby';
-    normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
-
-    const stripped = stripLocalePrefix(normalized);
-    if (stripped === '/' || stripped === '/index.html') return 'lobby';
-    const seg = stripped.split('/')[1] || '';
+    const s = isAStr(pathname)
+      ? stripLocalePrefix(`/${trimLow(pathname)}`.replace(/\/{2,}/g, '/'))
+      : '';
+    if (!s || s === '/' || s === '/index.html') return 'lobby';
+    const seg = s.split('/')[1] || '';
     const mapped = ROUTE_PREFIXES[LOCALE_ROUTE_MAP[seg]] || seg;
     if (ROUTE_PREFIXES.includes(mapped)) return mapped;
-
-    const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+    const key = s.replace(/^\/|\/+$|\.html$/g, '');
     return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
   }
 
@@ -4656,8 +4653,7 @@
     return isAStr(p) ? p : '';
   };
 
-  const ARCHIVE_DATE_RE =
-    /(?:^|\/)(?:respuestas|respostas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
+  const ARCHIVE_DATE_RE = /(?:^|\/)(?:resp(?:ue|o)stas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
   const pathSeg2 = (p) => {
     const s = stripLocalePrefix(trimLow(p)).split('/')[2] || '';
     return /^[a-z0-9-]+$/.test(s) && s !== 'index' ? s : '';
@@ -12380,6 +12376,7 @@
 
     const showBanner =
       (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
+    const bannerVariant = isComebackActive ? comebackStatus : 'at_risk';
     const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
     const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
     const resetInfo = showBanner ? formatLocalUtcResetTime({ lang }) : null;
@@ -12397,6 +12394,7 @@
       if (!alreadyViewedToday) {
         trackEvent('streak_risk_banner_view', {
           surface: 'stats_modal',
+          reason: bannerVariant,
           arcade_streak: bannerStreak,
           streak_freezes_remaining: bannerFreezes,
           date_key: todayKey,
@@ -12440,6 +12438,7 @@
         const ctaLabel = isRepairComeback
           ? statsT('streak_comeback_repair_cta', "Repair Yesterday's Puzzle")
           : statsT('streak_comeback_play_cta', 'Play Today to Save');
+        const ctaGameId = lobbyData.comebackCta?.gameId || 'top_transfers';
         const ctaHref =
           lobbyData.comebackCta?.href || `${getLocalePrefix(lang)}/games/top_transfers.html`;
         const ctaCls = isRepairComeback
@@ -12453,7 +12452,7 @@
           `<span class="fa-streak-risk-desc">${escapeStatsHtml(bannerDesc)}</span></div>` +
           `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button>` +
           `</div>` +
-          `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}">${escapeStatsHtml(ctaLabel)}</a></div>` +
+          `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}" data-lobby-cta-game="${escapeStatsHtml(ctaGameId)}" data-lobby-cta-surface="streak_comeback_banner" data-banner-variant="${escapeStatsHtml(bannerVariant)}">${escapeStatsHtml(ctaLabel)}</a></div>` +
           `</div>`;
       } else {
         const riskTitle = statsT(
@@ -12483,7 +12482,7 @@
           : statsT('streak_risk_play_fallback', 'Play Next Game');
         const playCtaHtml =
           nextRiskGame && nextRiskGame.href
-            ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
+            ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner" data-banner-variant="at_risk">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
             : '';
         const remindCtaLabel = statsT('streak_risk_cta', 'Remind Me');
         const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
@@ -12658,6 +12657,7 @@
       dismissStreakRiskBanner();
       trackEvent('streak_risk_banner_dismiss', {
         surface: 'stats_modal',
+        reason: bannerVariant,
         arcade_streak: bannerStreak,
         streak_freezes_remaining: bannerFreezes,
         date_key: todayStr(),
@@ -12667,6 +12667,12 @@
     });
     const statsRemindBtn = modal.querySelector('#stats-streak-risk-remind-btn');
     statsRemindBtn?.addEventListener('click', () => {
+      trackEvent('reminder_cta_click', {
+        from_game: 'lobby',
+        daily_completed: lobbyData.playedTodayCount,
+        locale: lang,
+        entry_source: 'stats_streak_risk_banner',
+      });
       closeStatsModal();
       window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
         focusSection: 'reminders',
@@ -12687,19 +12693,24 @@
       if (gid) selectGame(gid);
     });
 
-    const bodyEl = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
-    bodyEl?.addEventListener?.('click', (e) => {
+    const ctaDelegateEl =
+      modal.querySelector?.('.fa-stats-card--lobby') ||
+      $id('stats-lobby-body') ||
+      modal.querySelector?.('#stats-lobby-body');
+    ctaDelegateEl?.addEventListener?.('click', (e) => {
       const ctaLink = e?.target?.closest?.('a[data-lobby-cta-game]');
       if (!ctaLink) return;
       const toGame = ctaLink.getAttribute('data-lobby-cta-game');
       if (!toGame) return;
       const surface = ctaLink.getAttribute('data-lobby-cta-surface') || 'modal';
+      const variant = ctaLink.getAttribute('data-banner-variant');
       trackEvent('stats_modal_game_click', {
         game_id: 'lobby',
         from_game: 'lobby',
         to_game: toGame,
         useBeacon: true,
         extraDetails: `surface: ${surface}`,
+        ...(variant ? { reason: variant } : {}),
       });
     });
 

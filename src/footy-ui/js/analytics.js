@@ -183,17 +183,14 @@ const LOCALE_ROUTE_MAP = kv(
 const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
 export function classifyNonGameRoute(pathname) {
-  let normalized = isAStr(pathname) ? trimLow(pathname) : '';
-  if (!normalized) return 'lobby';
-  normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
-
-  const stripped = stripLocalePrefix(normalized);
-  if (stripped === '/' || stripped === '/index.html') return 'lobby';
-  const seg = stripped.split('/')[1] || '';
+  const s = isAStr(pathname)
+    ? stripLocalePrefix(`/${trimLow(pathname)}`.replace(/\/{2,}/g, '/'))
+    : '';
+  if (!s || s === '/' || s === '/index.html') return 'lobby';
+  const seg = s.split('/')[1] || '';
   const mapped = ROUTE_PREFIXES[LOCALE_ROUTE_MAP[seg]] || seg;
   if (ROUTE_PREFIXES.includes(mapped)) return mapped;
-
-  const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+  const key = s.replace(/^\/|\/+$|\.html$/g, '');
   return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
 }
 
@@ -202,8 +199,7 @@ export const getPathname = () => {
   return isAStr(p) ? p : '';
 };
 
-const ARCHIVE_DATE_RE =
-  /(?:^|\/)(?:respuestas|respostas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
+const ARCHIVE_DATE_RE = /(?:^|\/)(?:resp(?:ue|o)stas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
 export const pathSeg2 = (p) => {
   const s = stripLocalePrefix(trimLow(p)).split('/')[2] || '';
   return /^[a-z0-9-]+$/.test(s) && s !== 'index' ? s : '';
