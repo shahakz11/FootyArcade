@@ -1435,6 +1435,8 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
             f"{SITE_URL}/es/clubes/",
             f"{SITE_URL}/nations/",
             f"{SITE_URL}/es/selecciones/",
+            f"{SITE_URL}/awards/",
+            f"{SITE_URL}/es/premios/",
         ):
             if required_dir not in llms_text:
                 errors.append(

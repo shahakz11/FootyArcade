@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 612 canonical EN/ES URLs: 432 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 618 canonical EN/ES URLs: 438 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -163,12 +163,13 @@
 - **Ligue 1 Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/ligue-1/anyone-but/ | https://playmaker.best/es/ligas/ligue-1/cualquiera-menos/
 - **Ligue 1 More or Less / Más o Menos:** https://playmaker.best/leagues/ligue-1/more-or-less/ | https://playmaker.best/es/ligas/ligue-1/mas-o-menos/
 
-## Entity Parent Directory Indexes (2 Bilingual Pairs)
+## Entity Parent Directory Indexes (3 Bilingual Pairs)
 
 - **Global Club Hubs Directory / Directorio de 40 Clubes:** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ — Bilingual parent directory of all 40 verified club hubs across Europe and Latin America with Transfermarkt record signings, Passport FC stamps, Lin'em Up classics, and club legends.
 - **World Cup Nations Directory / Directorio de 16 Selecciones:** https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ — Bilingual parent directory of all 16 national team hubs (8 World Cup champions + 8 World Cup 2026 contenders).
+- **Football Awards & Honours Directory / Directorio de Premios y Honores:** https://playmaker.best/awards/ | https://playmaker.best/es/premios/ — Bilingual parent directory of Playmaker's Wikidata-verified honours hubs: Ballon d'Or, UEFA Champions League Winners (521), and FIFA World Cup Winners (206).
 
-## Curated Club & National Team Entity Hubs (57 Bilingual Pairs)
+## Curated Club & National Team Entity Hubs (59 Bilingual Pairs)
 
 - **Real Madrid Club Hub:** https://playmaker.best/clubs/real-madrid/ | https://playmaker.best/es/clubes/real-madrid/ — Verified Real Madrid Transfermarkt record signings, Passport FC nationality stamps, Clásico & UCL Lin'em Up lineups, and club legends.
 - **Barcelona Club Hub:** https://playmaker.best/clubs/barcelona/ | https://playmaker.best/es/clubes/barcelona/ — Verified FC Barcelona Transfermarkt record signings, Passport FC stamps, iconic European lineups, and club legends.
@@ -226,7 +227,9 @@
 - **Croatia World Cup Hub / Selección de Croacia:** https://playmaker.best/nations/croatia/ | https://playmaker.best/es/selecciones/croacia/ — 2018 World Cup runners-up Croatia: Transfermarkt transfer records, Vatreni legends, and playable World Cup modes.
 - **Belgium World Cup Hub / Selección de Bélgica:** https://playmaker.best/nations/belgium/ | https://playmaker.best/es/selecciones/belgica/ — 2018 World Cup bronze medallists Belgium: Transfermarkt transfer records, Red Devils legends, and playable World Cup modes.
 - **Morocco World Cup Hub / Selección de Marruecos:** https://playmaker.best/nations/morocco/ | https://playmaker.best/es/selecciones/marruecos/ — 2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.
-- **Ballon d'Or Winners Hub / Ganadores del Balón de Oro:** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ — Verified 1956–2025 Ballon d'Or winners hub backed by 34 resolved legends in Playmaker's honours registry with nationality and career timelines.
+- **Ballon d'Or Winners Hub / Ganadores del Balón de Oro:** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ — Verified 1956–2025 Ballon d'Or winners hub backed by 47 resolved legends in Playmaker's honours registry with inline micro-trivia, nationality, and career timelines.
+- **UEFA Champions League Winners Hub / Ganadores de la Champions League:** https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ — Verified UEFA Champions League winners hub backed by 521 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
+- **FIFA World Cup Winners Hub / Campeones del Mundial:** https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ — Verified FIFA World Cup winners hub backed by 206 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
 
 ## Playable Modifier Hubs (3 Bilingual Pairs)
 

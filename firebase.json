@@ -702,26 +702,6 @@
         "type": 301
       },
       {
-        "source": "/awards",
-        "destination": "/awards/ballon-dor/",
-        "type": 301
-      },
-      {
-        "source": "/awards/",
-        "destination": "/awards/ballon-dor/",
-        "type": 301
-      },
-      {
-        "source": "/es/premios",
-        "destination": "/es/premios/balon-de-oro/",
-        "type": 301
-      },
-      {
-        "source": "/es/premios/",
-        "destination": "/es/premios/balon-de-oro/",
-        "type": 301
-      },
-      {
         "source": "/games/top_transfers",
         "destination": "/games/top_transfers.html",
         "type": 301

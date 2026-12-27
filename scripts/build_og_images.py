@@ -511,6 +511,20 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             "VER SELECCIONES →",
             "playmaker.best/es/selecciones/",
         ),
+        (
+            "awards",
+            "#f59e0b",
+            "Awards & Honours Hubs",
+            "Verified Ballon d'Or, UEFA Champions League (521) & FIFA World Cup (206) winner registries.",
+            "HONOURS DIRECTORY · EN",
+            "BROWSE HONOURS →",
+            "playmaker.best/awards/",
+            "Premios y Honores de Fútbol",
+            "Registros verificados de Balón de Oro, Champions League (521) y Campeones del Mundial (206).",
+            "PREMIOS · ES",
+            "VER PREMIOS →",
+            "playmaker.best/es/premios/",
+        ),
     ]
 
     for (
@@ -645,13 +659,33 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             en_cta = "EXPLORE HUB →"
             es_cta = "VER HUB →"
             file_prefix = "league-europa-league"
+        elif slug == "champions-league-winners":
+            en_title = "Champions League Winners"
+            es_title = "Ganadores de Champions"
+            en_badge = "HONOURS REGISTRY · 521 WINNERS"
+            es_badge = "PALMARÉS · 521 CAMPEONES"
+            en_chips = ["521 UCL Winners", "Inline Quiz", "Wikidata & Transfermarkt"]
+            es_chips = ["521 Campeones", "Reto Instantáneo", "Wikidata y Transfermarkt"]
+            en_cta = "EXPLORE WINNERS →"
+            es_cta = "VER PALMARÉS →"
+            file_prefix = f"award-{slug}"
+        elif slug == "world-cup-winners":
+            en_title = "FIFA World Cup Winners"
+            es_title = "Campeones del Mundial"
+            en_badge = "HONOURS REGISTRY · 206 WINNERS"
+            es_badge = "PALMARÉS · 206 CAMPEONES"
+            en_chips = ["206 World Champions", "Inline Quiz", "Wikidata & Transfermarkt"]
+            es_chips = ["206 Campeones", "Reto Instantáneo", "Wikidata y Transfermarkt"]
+            en_cta = "EXPLORE WINNERS →"
+            es_cta = "VER PALMARÉS →"
+            file_prefix = f"award-{slug}"
         else:
             en_title = "Ballon d'Or Winners Hub"
             es_title = "Ganadores del Balón de Oro"
             en_badge = "HONOURS REGISTRY · 1956–2025"
             es_badge = "PALMARÉS · 1956–2025"
-            en_chips = ["34 Resolved Legends", "1956–2025", "Wikidata & Transfermarkt"]
-            es_chips = ["34 Leyendas", "1956–2025", "Wikidata y Transfermarkt"]
+            en_chips = ["47 Resolved Legends", "1956–2025", "Wikidata & Transfermarkt"]
+            es_chips = ["47 Leyendas", "1956–2025", "Wikidata y Transfermarkt"]
             en_cta = "EXPLORE WINNERS →"
             es_cta = "VER PALMARÉS →"
             file_prefix = f"award-{slug}"
