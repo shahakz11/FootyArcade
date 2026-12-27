@@ -371,10 +371,11 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         self.assertEqual(data["club"], "Galatasaray")
         step1 = data["steps"][0]
         self.assertEqual(step1["nationality"], "Turkey")
-        # Unverified Galatasaray appearance Berat Luş (1076981) was pruned in #670,
-        # and Jem Karacan (61447) was pruned in #958's career DB rebuild.
-        self.assertEqual(step1["pool_size"], 162)
-        self.assertEqual(len(step1["valid_players"]), 162)
+        # Senior appearances backfill from Transfermarkt appearances.csv (minutes_played > 0)
+        # added 4 verified Galatasaray senior debutants (Berat Luş, Caner Doğan,
+        # Enes Emre Büyük, Jem Karacan), bringing the pool from 162 to 166.
+        self.assertEqual(step1["pool_size"], 166)
+        self.assertEqual(len(step1["valid_players"]), 166)
         self.assertIn("Hamit Altintop", step1["valid_players"])
         self.assertNotIn("Hamit Altıntop", step1["valid_players"])
 
