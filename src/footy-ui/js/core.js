@@ -353,9 +353,9 @@ export function playSfx(cue) {
   if (typeof document === 'undefined') return;
   if (!_sfxS) {
     _sfxS = $el('script');
-    const [, base = '/games/', q = ''] =
+    const [, base = '', query = ''] =
       (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
-    _sfxS.src = `${base}footy-sfx.min.js${q}`;
+    _sfxS.src = `${base}footy-sfx.min.js${query}`;
     _sfxS.onerror = () => (_sfxS = 0);
     document.head?.appendChild?.(_sfxS);
   }
