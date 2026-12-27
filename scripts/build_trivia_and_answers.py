@@ -2163,9 +2163,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
-            f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</span>'
-            f"{esc(toggle_lbl)}</span>"
+            f'<summary class="fa-asum"><span>{esc(toggle_lbl)}</span>'
             f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
             f'<div class="fa-afoot">'
@@ -2288,17 +2286,26 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    head_html = re.sub(
+        r"<style>(.*?)</style>",
+        lambda m: (
+            "<style>"
+            + re.sub(r"\s*([{}:;,])\s*", r"\1", re.sub(r"\s+", " ", m.group(1)).strip())
+            + "</style>"
+        ),
+        re.sub(r">\n+<", "><", re.sub(r"\n[ \t]+", "\n", head_html)),
+        flags=re.S,
+    )
     header_html = re.sub(
         r">\n+<",
         "><",
         re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
-    )
+    ).strip()
     footer_html = re.sub(
         r">\n+<",
         "><",
         re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
-    )
+    ).strip()
 
     main_html = re.sub(
         r">\n+<",
@@ -2359,19 +2366,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>""",
     )
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
-{header_html}
-{main_html}
-<section id="faq" class="space-y-4">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-<div class="space-y-3">
-{faq_html}
-</div>
-</section>
-</main>
-{footer_html}
-"""
+    return (
+        f'{head_html}<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">'
+        f"{header_html}{main_html}"
+        f'<section id="faq" class="space-y-4">'
+        f'<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">'
+        f"{'PREGUNTAS FRECUENTES' if is_es else 'FREQUENTLY ASKED QUESTIONS'}</h2>"
+        f'<div class="space-y-3">{faq_html}</div></section></main>{footer_html}\n'
+    )
 
 
 def render_dated_answers_archive_page(
