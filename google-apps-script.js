@@ -1258,6 +1258,12 @@ function buildEventsRow(headers, payload, timestamp) {
         return '';
       }
     }
+    if (h === 'cta slot' || h === 'cta_slot') {
+      return payload.cta_slot !== undefined && payload.cta_slot !== null ? payload.cta_slot : '';
+    }
+    if (h === 'pick rank' || h === 'pick_rank') {
+      return payload.pick_rank !== undefined && payload.pick_rank !== null ? payload.pick_rank : '';
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1862,6 +1868,8 @@ function ensureEventsHeaders(sheet) {
       'Streak Freezes Remaining',
       'Backup Source',
       'Is Live Rarity',
+      'CTA Slot',
+      'Pick Rank',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1883,7 +1891,11 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
+      {
+        name: 'Step',
+        includes: ['step', 'slot'],
+        excludeExact: ['slot picks', 'slot_picks', 'cta slot', 'cta_slot'],
+      },
       {
         name: 'Target',
         includes: ['target'],
@@ -1983,6 +1995,8 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
       { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
+      { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
+      { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
