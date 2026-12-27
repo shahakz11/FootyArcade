@@ -730,6 +730,31 @@
     }
   }
 
+  function _getNavVisibleLabel(btn, direction, lang) {
+    const isFront = direction === 'front';
+    const fallback = isFront ? (lang === 'es' ? 'Sig.' : 'Next') : lang === 'es' ? 'Ant.' : 'Prev';
+    if (!btn) return fallback;
+    const isLabelNode = (el) => {
+      if (!el) return false;
+      const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+      if (tag && tag !== 'SPAN') return false;
+      if (el.getAttribute?.('aria-hidden') === 'true') return false;
+      if (el.classList?.contains?.('fa-nav-status-dot')) return false;
+      return true;
+    };
+    const spans =
+      typeof btn.querySelectorAll === 'function' ? Array.from(btn.querySelectorAll('span')) : [];
+    const candidates = spans.length > 0 ? spans : Array.isArray(btn.children) ? btn.children : [];
+    for (const el of candidates) {
+      if (!isLabelNode(el)) continue;
+      const text = String(el.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text) return text;
+    }
+    return fallback;
+  }
+
   function _setNavButtonState(btn, href, statusInfo) {
     if (!btn) return;
     const isBtn = typeof btn.tagName === 'string' && btn.tagName.toUpperCase() === 'BUTTON';
@@ -772,16 +797,14 @@
         }
         const lang = statusInfo?.lang || (statusInfo?.isEs ? 'es' : 'en');
         const pickDir = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
-        const dirLabel =
-          statusInfo?.direction === 'front'
-            ? statusInfo?.isToday
-              ? pickDir("Today's puzzle", 'Puzzle de hoy', 'Desafio de hoje')
-              : pickDir('Next puzzle', 'Siguiente puzzle', 'Próximo desafio')
-            : pickDir('Previous puzzle', 'Puzzle anterior', 'Desafio anterior');
-        const numSuffix =
-          statusInfo?.puzzleNum > 0 && !statusInfo?.isToday ? ` #${statusInfo.puzzleNum}` : '';
+        const visibleLabel = _getNavVisibleLabel(btn, statusInfo?.direction, lang);
+        const targetLabel = statusInfo?.isToday
+          ? pickDir("Today's puzzle", 'Puzzle de hoy', 'Desafio de hoje')
+          : `${pickDir('puzzle', 'puzzle', 'desafio')}${
+              statusInfo?.puzzleNum > 0 ? ` #${statusInfo.puzzleNum}` : ''
+            }`;
         const statusText = (NAV_STATUS_LABELS[lang] || NAV_STATUS_LABELS.en)[validStatus];
-        const fullLabel = `${dirLabel}${numSuffix} — ${statusText}`;
+        const fullLabel = `${visibleLabel}: ${targetLabel} (${statusText})`;
         setAttr('aria-label', fullLabel);
         setAttr('title', fullLabel);
       } else {
