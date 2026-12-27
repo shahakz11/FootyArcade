@@ -1412,18 +1412,19 @@ def _capture_route_screenshots(
     }
 
 
-def _resolve_baked_puzzle_utc_date(game_id: str, html_rel_path: str) -> str:
-    """Return the UTC YYYY-MM-DD date matching the baked PUZZLE_NUMBER in a daily game HTML."""
-    html_text = (REPO_ROOT / html_rel_path).read_text(encoding="utf-8")
-    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+def _get_embedded_puzzle_utc_date(game_id: str, game_rel_path: str) -> str:
+    """Resolve the UTC date (YYYY-MM-DD) for the embedded PUZZLE_NUMBER in ``game_rel_path``."""
+    html = (REPO_ROOT / game_rel_path).read_text(encoding="utf-8")
+    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
     if not match:
-        return datetime.now(UTC).strftime("%Y-%m-%d")
+        raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
     puzzle_num = int(match.group(1))
     games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
-    entry = next((g for g in games if g.get("id") == game_id), None)
-    if not entry or not entry.get("launchDate"):
-        return datetime.now(UTC).strftime("%Y-%m-%d")
-    return (date.fromisoformat(entry["launchDate"]) + timedelta(days=puzzle_num - 1)).isoformat()
+    for entry in games:
+        if entry.get("id") == game_id and entry.get("launchDate"):
+            launch = date.fromisoformat(entry["launchDate"])
+            return (launch + timedelta(days=puzzle_num - 1)).isoformat()
+    raise AssertionError(f"Could not resolve launchDate for {game_id!r} in games.json")
 
 
 def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
@@ -1721,14 +1722,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
 
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                    played_with_date = _resolve_baked_puzzle_utc_date(
+                    played_with_puzzle_date = _get_embedded_puzzle_utc_date(
                         "played_with", "games/played_with.html"
                     )
-                    _seed_all_done_and_milestone_storage(page, today=played_with_date)
+                    _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
                     result_page, result_guard = open_guarded_page(ctx)
                     try:
-                        result_page.clock.install(time=f"{played_with_date}T12:00:00Z")
                         result_page.set_viewport_size(MOBILE_VIEWPORT)
+                        result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                         result_page.goto(
                             f"{server.base_url}/games/played_with.html",
                             wait_until="domcontentloaded",
@@ -1737,6 +1738,17 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         _win_played_with_clue_one(result_page)
                         result_page.wait_for_selector("#fa-modal-milestone-banner", timeout=5000)
                         result_page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
+                        result_page.wait_for_function(
+                            """() => {
+                                const modal = document.getElementById('result-modal');
+                                if (!modal) return false;
+                                const card = modal.querySelector('.fa-modal-card, .modal-content, :scope > div');
+                                if (!card) return true;
+                                const tf = getComputedStyle(card).transform;
+                                return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
+                            }""",
+                            timeout=3000,
+                        )
                         for vp_label, vp in (
                             ("390x844", MOBILE_VIEWPORT),
                             ("320x568", NARROW_VIEWPORT),
