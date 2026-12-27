@@ -624,12 +624,32 @@
         if (hasHttpError) {
           const httpStatus = Number(res?.status) || 0;
           const retryable = isRetryableHttpStatus(httpStatus);
+          let errData;
+          if (httpStatus === 429 && res) {
+            try {
+              let parsedErr;
+              if (typeof res.text === 'function') {
+                const rawErrText = await Promise.race([res.text(), timeoutPromise]);
+                parsedErr = JSON.parse(rawErrText);
+              } else if (typeof res.json === 'function') {
+                parsedErr = await Promise.race([res.json(), timeoutPromise]);
+              }
+              if (parsedErr && typeof parsedErr === 'object') {
+                errData = parsedErr;
+              }
+            } catch (bodyErr) {
+              if (timedOut || bodyErr?.name === 'AbortError') {
+                throw bodyErr;
+              }
+            }
+          }
           result = {
             ok: false,
             status: httpStatus,
             code: 'http_error',
             retryable,
             message: `HTTP ${httpStatus}`,
+            ...(errData ? { data: errData } : {}),
             attempts: attempt + 1,
           };
           shouldRetry = retryable;

@@ -977,7 +977,11 @@ async function _ocPost(body) {
     body: JSON.stringify(body),
     timeoutMs: 12000,
   });
-  return res.ok ? res.data : null;
+  if (res.ok) return res.data;
+  if (res.status === 429 && res.data && typeof res.data === 'object') {
+    return res.data.status ? res.data : Object.assign({ status: 'rate_limited' }, res.data);
+  }
+  return null;
 }
 
 export async function createOpenChallenge(opts = {}) {
@@ -1161,8 +1165,8 @@ export async function fetchOpenChallenge(challengeId) {
       `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`,
       { method: 'GET', timeoutMs: 10000 }
     );
-    if (res.ok && res.data) {
-      const data = res.data;
+    const data = res.data;
+    if (res.ok && data) {
       if (data.status === 'success' && data.challenge?.id) {
         _writeOpenChallengeCache(data.challenge);
         if (runtimeState.activeOpenChallenge?.id === id) {
@@ -1181,6 +1185,13 @@ export async function fetchOpenChallenge(challengeId) {
       if (data.status === 'not_found') {
         return { status: 'not_found', message: data.message || 'Challenge not found' };
       }
+    } else if (res.status === 429 && data && typeof data === 'object') {
+      const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+      return {
+        status: 'rate_limited',
+        retryAfterSec,
+        message: _ocRateLimitMsg(retryAfterSec, 'load'),
+      };
     }
   }
 
