@@ -10,6 +10,7 @@ Connects to:
 """
 
 import os
+import sys
 import json
 import glob
 import pickle
@@ -19,6 +20,12 @@ import urllib.parse
 import urllib.error
 from datetime import UTC, datetime, timedelta
 from collections import defaultdict
+
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from gas_http_client import GasHttpError, post_gas_json  # noqa: E402
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
@@ -429,24 +436,22 @@ def fetch_outreach_attribution(webhook_url=None, admin_token=None, timeout=15):
             "by_segment": [],
         }
 
-    body = json.dumps(
-        {
-            "type": "get_outreach_attribution",
-            "adminToken": resolved_token,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        resolved_url,
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8")
-        payload = json.loads(raw)
-    except Exception as e:
+        payload = post_gas_json(
+            resolved_url,
+            {
+                "type": "get_outreach_attribution",
+                "adminToken": resolved_token,
+            },
+            expected_statuses=("success",),
+            timeout=timeout,
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label="get_outreach_attribution",
+        )
+    except GasHttpError as e:
         return {
             "available": False,
             "error": str(e),
@@ -462,15 +467,10 @@ def fetch_outreach_attribution(webhook_url=None, admin_token=None, timeout=15):
             "partners": [],
             "by_segment": [],
         }
-
-    if not isinstance(payload, dict) or payload.get("status") != "success":
+    except Exception as e:
         return {
             "available": False,
-            "error": (
-                payload.get("message", "Unexpected response")
-                if isinstance(payload, dict)
-                else "Unexpected response"
-            ),
+            "error": str(e),
             "totals": {
                 "cookieless_landings": 0,
                 "consented_visits": 0,

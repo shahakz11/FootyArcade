@@ -28,6 +28,11 @@ _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+from gas_http_client import (  # noqa: E402
+    GasHttpError,
+    is_retryable_gas_payload,
+    post_gas_json,
+)
 from outreach_discovery import (  # noqa: E402
     discover_candidate_domains,
     is_blocked_email_prefix,
@@ -1006,13 +1011,21 @@ def push_to_google_sheet(
         "token": token,
     }
     try:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            target_url, data=data, headers={"Content-Type": "application/json"}
+        post_gas_json(
+            target_url,
+            payload,
+            expected_statuses=("ok",),
+            timeout=15,
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label=f"prospect_domain ({domain})",
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            res_json = json.loads(resp.read().decode("utf-8"))
-            return res_json.get("status") == "ok"
+        return True
+    except GasHttpError as e:
+        print(f"Error pushing {domain} to Google Sheet Web App: {e}")
+        return False
     except Exception as e:
         print(f"Error pushing {domain} to Google Sheet Web App: {e}")
         return False
@@ -1043,25 +1056,22 @@ def fetch_existing_sheet_domains(
         "token": token,
     }
     try:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            target_url, data=data, headers={"Content-Type": "application/json"}
+        res_json = post_gas_json(
+            target_url,
+            payload,
+            expected_statuses=("ok",),
+            timeout=15,
+            max_retries=3,
+            initial_backoff_seconds=1.0,
+            max_backoff_seconds=8.0,
+            max_total_backoff_seconds=15.0,
+            context_label="list_existing_domains",
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            res_json = json.loads(resp.read().decode("utf-8"))
-            if not isinstance(res_json, dict) or res_json.get("status") != "ok":
-                msg = f"Unexpected list_existing_domains response: {res_json}"
-                if raise_on_error:
-                    raise RuntimeError(msg)
-                print(f"Warning: {msg}")
-                return set(), set()
-            domains = {
-                str(d).strip().lower() for d in (res_json.get("domains") or []) if str(d).strip()
-            }
-            emails = {
-                str(e).strip().lower() for e in (res_json.get("emails") or []) if str(e).strip()
-            }
-            return domains, emails
+        domains = {
+            str(d).strip().lower() for d in (res_json.get("domains") or []) if str(d).strip()
+        }
+        emails = {str(e).strip().lower() for e in (res_json.get("emails") or []) if str(e).strip()}
+        return domains, emails
     except Exception as e:
         if raise_on_error:
             raise RuntimeError(f"Could not fetch existing sheet domains: {e}") from e
@@ -1112,21 +1122,7 @@ def build_verified_prospect_payload(
 
 def _is_retryable_lock_response(res_json: any) -> bool:
     """Returns True only when a Web App JSON response indicates transient lock contention."""
-    if not isinstance(res_json, dict):
-        return False
-
-    status = str(res_json.get("status") or "").strip().lower()
-    if status == "unauthorized":
-        return False
-    if status in ("busy", "locked"):
-        return True
-
-    code = str(res_json.get("code") or res_json.get("reason") or "").strip().lower()
-    if code in ("busy", "locked", "lock_timeout", "lock_contention"):
-        return True
-
-    message = str(res_json.get("message") or res_json.get("error") or "").strip()
-    return bool(message and LOCK_CONTENTION_MESSAGE_REGEX.search(message))
+    return is_retryable_gas_payload(res_json)
 
 
 def push_verified_prospects_batch(
@@ -1173,7 +1169,7 @@ def push_verified_prospects_batch(
     effective_initial_backoff = max(0.0, float(initial_backoff_seconds))
     effective_max_backoff = max(0.0, float(max_backoff_seconds))
     effective_max_total_backoff = max(0.0, float(max_total_backoff_seconds))
-    total_backoff_spent = 0.0
+    backoff_budget = {"spent": 0.0}
 
     chunks = [
         prospects[i : i + effective_chunk_size]
@@ -1198,62 +1194,43 @@ def push_verified_prospects_batch(
             "token": token,
             "prospects": chunk,
         }
-        data = json.dumps(payload).encode("utf-8")
-
-        for attempt in range(effective_max_retries + 1):
-            try:
-                req = urllib.request.Request(
-                    target_url, data=data, headers={"Content-Type": "application/json"}
-                )
-                with urllib.request.urlopen(req, timeout=INGEST_BATCH_TIMEOUT_SECONDS) as resp:
-                    res_json = json.loads(resp.read().decode("utf-8"))
-            except Exception as e:
-                print(
-                    f"Error pushing verified batch chunk {idx}/{len(chunks)} "
-                    f"to Google Sheet Web App: {e}"
-                )
-                return None
-
-            if isinstance(res_json, dict) and res_json.get("status") == "ok":
-                chunk_result = res_json.get("result")
-                if isinstance(chunk_result, dict):
-                    for key in (
-                        "insertedReady",
-                        "insertedPendingReview",
-                        "insertedNeedsFallback",
-                        "skippedDuplicate",
-                        "skippedSuppressed",
-                        "rejectedInvalid",
-                        "truncatedCount",
-                    ):
-                        aggregated_result[key] += int(chunk_result.get(key, 0) or 0)
-                    if chunk_result.get("truncated"):
-                        aggregated_result["truncated"] = True
-                    chunk_details = chunk_result.get("details")
-                    if isinstance(chunk_details, list):
-                        aggregated_result["details"].extend(chunk_details)
-                break
-
-            if _is_retryable_lock_response(res_json) and attempt < effective_max_retries:
-                remaining_budget = effective_max_total_backoff - total_backoff_spent
-                if remaining_budget > 0:
-                    backoff = min(
-                        effective_initial_backoff * (2**attempt),
-                        effective_max_backoff,
-                        remaining_budget,
-                    )
-                    print(
-                        f"Transient lock contention pushing chunk {idx}/{len(chunks)} "
-                        f"(attempt {attempt + 1}/{effective_max_retries + 1}): {res_json}. "
-                        f"Retrying in {backoff:.1f}s..."
-                    )
-                    if backoff > 0:
-                        time.sleep(backoff)
-                        total_backoff_spent += backoff
-                    continue
-
-            print(f"Error pushing verified batch chunk {idx}/{len(chunks)}: {res_json}")
+        try:
+            res_json = post_gas_json(
+                target_url,
+                payload,
+                expected_statuses=("ok",),
+                timeout=INGEST_BATCH_TIMEOUT_SECONDS,
+                max_retries=effective_max_retries,
+                initial_backoff_seconds=effective_initial_backoff,
+                max_backoff_seconds=effective_max_backoff,
+                max_total_backoff_seconds=effective_max_total_backoff,
+                backoff_budget=backoff_budget,
+                context_label=f"ingest_verified_prospects chunk {idx}/{len(chunks)}",
+            )
+        except Exception as e:
+            print(
+                f"Error pushing verified batch chunk {idx}/{len(chunks)} "
+                f"to Google Sheet Web App: {e}"
+            )
             return None
+
+        chunk_result = res_json.get("result")
+        if isinstance(chunk_result, dict):
+            for key in (
+                "insertedReady",
+                "insertedPendingReview",
+                "insertedNeedsFallback",
+                "skippedDuplicate",
+                "skippedSuppressed",
+                "rejectedInvalid",
+                "truncatedCount",
+            ):
+                aggregated_result[key] += int(chunk_result.get(key, 0) or 0)
+            if chunk_result.get("truncated"):
+                aggregated_result["truncated"] = True
+            chunk_details = chunk_result.get("details")
+            if isinstance(chunk_details, list):
+                aggregated_result["details"].extend(chunk_details)
 
     return {
         "status": "ok",
