@@ -108,6 +108,9 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             ("world_cup_winner", "Kevin Großkreutz"),
             ("world_cup_winner", "Erik Durm"),
             ("world_cup_winner", "Álvaro Arbeloa"),
+            ("world_cup_winner", "Rudi Völler"),
+            ("world_cup_winner", "Emmanuel Petit"),
+            ("world_cup_winner", "Jorginho"),
             ("ballon_dor", "Pavel Nedvěd"),
             ("ballon_dor", "Luis Figo"),
             ("ballon_dor", "Ousmane Dembélé"),
@@ -119,6 +122,38 @@ class TestThisAndThatIntegrity(unittest.TestCase):
                 norm_players,
                 f"Expected winner '{target_name}' missing from {hid} in honours_registry.json",
             )
+
+    def test_world_cup_1990_2026_winners_complete_and_reflected_in_daily_pools(self):
+        """All 231 verified 1990-2026 FIFA World Cup winners resolve in world_cup_winner and appear in Day 144 & Day 158 pools."""
+        from scripts.verify_daily_puzzles import VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS
+
+        self.assertEqual(len(VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS), 231)
+        wc_entries = self.honours_by_id["world_cup_winner"]["entries"]
+        resolved_qids = {
+            str(e.get("wikidata_qid") or "").strip()
+            for e in wc_entries
+            if str(e.get("wikidata_qid") or "").strip()
+        }
+        missing_qids = sorted(VERIFIED_WORLD_CUP_1990_2026_WINNER_QIDS - resolved_qids)
+        self.assertEqual(
+            missing_qids,
+            [],
+            f"Missing verified 1990-2026 FIFA World Cup winners in honours_registry.json: {missing_qids}",
+        )
+
+        # Verify 1994 Brazilian Jorginho (Q163750, player_id=17166) is distinct from Italian Jorginho (102017)
+        jorginho_entry = next((e for e in wc_entries if e.get("wikidata_qid") == "Q163750"), None)
+        self.assertIsNotNone(jorginho_entry)
+        self.assertEqual(jorginho_entry["canonical_name"], "Jorginho")
+        self.assertNotEqual(jorginho_entry["player_id"], 102017)
+
+        # Verify Day 144 (Werder Bremen) includes Rudi Völler and Day 158 (Bayer Leverkusen) includes Rudi Völler & Jorginho
+        by_day = {int(r["game_day"]): r for r in self.rows}
+        day144_answers = set(json.loads(by_day[144]["answer_names"]))
+        self.assertIn("Rudi Völler", day144_answers)
+        day158_answers = set(json.loads(by_day[158]["answer_names"]))
+        self.assertIn("Rudi Völler", day158_answers)
+        self.assertIn("Jorginho", day158_answers)
 
     def test_homonym_rejection_in_catalog_resolver(self):
         """CatalogResolver rejects cross-nationality and ambiguous homonyms rather than guessing by name."""
