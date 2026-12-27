@@ -3475,22 +3475,6 @@
     "player_id": 61253,
     "wikidata_qid": "Q54084"
   },
-  "Jorginho": {
-    "nationality": "Brazil",
-    "position": "Defender",
-    "clubs": [
-      "America-RJ",
-      "Flamengo",
-      "Bayer Leverkusen",
-      "Bayern Munich",
-      "Kashima Antlers",
-      "São Paulo",
-      "Vasco Da Gama",
-      "Fluminense"
-    ],
-    "player_id": 17166,
-    "wikidata_qid": "Q163750"
-  },
   "Kalidou Koulibaly": {
     "nationality": "Senegal",
     "position": "Defender",
@@ -7500,7 +7484,7 @@
     "position": "Midfield",
     "clubs": [
       "Köln",
-      "Paris",
+      "Racing Paris",
       "JEF Utd. Chiba",
       "Vegalta Sendai"
     ],
@@ -7588,7 +7572,7 @@
       "Kashima Antlers",
       "Al-Ittihad"
     ],
-    "player_id": 26541,
+    "player_id": "26541",
     "wikidata_qid": "Q204825"
   },
   "Branco": {
@@ -7632,8 +7616,24 @@
       "Flamengo",
       "Cerezo Osaka"
     ],
-    "player_id": 102585,
+    "player_id": "102585",
     "wikidata_qid": "Q2015814"
+  },
+  "Jorginho": {
+    "nationality": "Brazil",
+    "position": "Defender",
+    "clubs": [
+      "America-RJ",
+      "Flamengo",
+      "Bayer Leverkusen",
+      "Bayern Munich",
+      "Kashima Antlers",
+      "São Paulo",
+      "Vasco Da Gama",
+      "Fluminense"
+    ],
+    "player_id": "17166",
+    "wikidata_qid": "Q163750"
   },
   "Mauro Silva": {
     "nationality": "Brazil",
@@ -7643,7 +7643,7 @@
       "Bragantino",
       "Dep. La Coruña"
     ],
-    "player_id": 15476,
+    "player_id": "15476",
     "wikidata_qid": "Q342457"
   },
   "Mazinho": {
@@ -7660,7 +7660,7 @@
       "Elche",
       "EC Vitória"
     ],
-    "player_id": 102588,
+    "player_id": "102588",
     "wikidata_qid": "Q350761"
   },
   "Márcio Santos": {
@@ -7746,7 +7746,7 @@
       "Coritiba",
       "Ponte Preta"
     ],
-    "player_id": 102589,
+    "player_id": "102589",
     "wikidata_qid": "Q929023"
   },
   "Viola": {
@@ -7793,7 +7793,7 @@
       "Nova Iguaçu",
       "Miami FC"
     ],
-    "player_id": 27766,
+    "player_id": "27766",
     "wikidata_qid": "Q204555"
   },
   "Alain Boghossian": {
@@ -7875,7 +7875,7 @@
       "Dallas",
       "Palmeiras"
     ],
-    "player_id": 7660,
+    "player_id": "7660",
     "wikidata_qid": "Q311641"
   },
   "Edílson": {
@@ -7896,7 +7896,7 @@
       "Nagoya Grampus",
       "EC Bahia"
     ],
-    "player_id": 130295,
+    "player_id": "130295",
     "wikidata_qid": "Q535429"
   },
   "Júnior": {
@@ -7911,7 +7911,7 @@
       "Atlético-MG",
       "Goiás"
     ],
-    "player_id": 5861,
+    "player_id": "5861",
     "wikidata_qid": "Q1990849"
   },
   "Ricardinho": {
@@ -7929,7 +7929,7 @@
       "Atlético-MG",
       "EC Bahia"
     ],
-    "player_id": 13833,
+    "player_id": "13833",
     "wikidata_qid": "Q72886"
   },
   "Rogério Ceni": {
@@ -8002,7 +8002,7 @@
       "Cagliari",
       "Livorno"
     ],
-    "player_id": 5866,
+    "player_id": "5866",
     "wikidata_qid": "Q299105"
   }
 }

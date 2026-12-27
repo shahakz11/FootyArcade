@@ -359,8 +359,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         expected_precache_entries = [
             "./offline.html",
             "./es/offline.html",
+            "./pt/offline.html",
             "./manifest.json",
             "./es/manifest.json",
+            "./pt/manifest.json",
             "./favicon.ico",
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
@@ -368,6 +370,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-i18n-shell.en.min.js?v={expected_v}",
             f"./games/footy-i18n-shell.es.min.js?v={expected_v}",
+            f"./games/footy-i18n-shell.pt.min.js?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
             *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],
@@ -431,10 +434,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Non-essential entry {removed_entry} must not be precached in sw.js",
             )
 
-        # Regression cap: total gzipped precache payload must stay at or below 161 KiB
-        # (raised from 160 KiB to 161 KiB after PR #1122 brought main to 163,836 B,
-        # PR #1125 added the offline Daily Leaderboard replay hook in delegated-analytics.js,
-        # and PR #1132 synced all_clubs.json aliases into CLUB_ALIASES with compacted shorthands)
+        # Regression cap: total gzipped precache payload must stay at or below 175 KiB
+        # (includes PT-BR offline/manifest/shell-i18n parity, PR #1125's offline
+        # Daily Leaderboard replay hook in delegated-analytics.js, and PR #1132's
+        # all_clubs.json aliases synced into CLUB_ALIASES with compacted shorthands)
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")
@@ -447,7 +450,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 161 * 1024
+        max_precache_gzip_bytes = 175 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,

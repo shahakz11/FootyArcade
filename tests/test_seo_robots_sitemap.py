@@ -1098,6 +1098,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/clubes/benfica/",
             "https://playmaker.best/pt/clubes/porto/",
             "https://playmaker.best/pt/clubes/sporting-cp/",
+            "https://playmaker.best/pt/about.html",
+            "https://playmaker.best/pt/contact.html",
+            "https://playmaker.best/pt/report-bug.html",
+            "https://playmaker.best/pt/privacy.html",
+            "https://playmaker.best/pt/terms.html",
         ]
         expected_pages = (
             ["https://playmaker.best/"]
@@ -1276,9 +1281,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 438)
+            self.assertEqual(len(core_nodes), 443)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 438 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 443 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1555,7 +1560,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 438 + 2 * len(dated_dirs)
+        expected_canonical_count = 443 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2008,7 +2013,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 438 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 443 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2436,8 +2441,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            403,
-            f"Expected exactly 403 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            408,
+            f"Expected exactly 408 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2501,7 +2506,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 452)
+            self.assertEqual(len(future_locs), 457)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2760,7 +2765,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 438 + 2 * len(dated_dirs)
+        expected_canonical_count = 443 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,
@@ -3040,7 +3045,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
 
         # Exclude noindex service-worker fallback pages with ?utm_source=offline_fallback links
-        excluded_rel_paths = {"offline.html", "es/offline.html"}
+        excluded_rel_paths = {"offline.html", "es/offline.html", "pt/offline.html"}
 
         anchor_re = re.compile(r"<a\b[^>]*>", re.IGNORECASE | re.DOTALL)
         href_re = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)

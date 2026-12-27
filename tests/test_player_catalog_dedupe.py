@@ -934,7 +934,9 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                 if row["game_day"] in ("47", "65", "189"):
                     rows_by_day[row["game_day"]] = row
 
-        for day, excluded_pid, expected_count in (("47", 15445, 7), ("65", 214104, 5)):
+        # Day 65 (Wales + Manchester United) grew from 5 to 8 after backfilling
+        # verified senior academy debutants (Tom Lawrence, Dylan Levitt, Regan Poole).
+        for day, excluded_pid, expected_count in (("47", 15445, 7), ("65", 214104, 8)):
             row = rows_by_day[day]
             names = json.loads(row["answer_names"])
             vids = json.loads(row["valid_player_ids"])
