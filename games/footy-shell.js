@@ -15,6 +15,7 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     activeOpenChallenge: null,
+    pendingRematchParent: null,
     challengeInitPromise: null,
     refreshModalChallengeCards: null,
     entryScriptUrl: '',
@@ -7136,7 +7137,7 @@
     }
 
     function formatUtcCountdown(nowInput) {
-      const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
+      const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
       const p = (n) => String(n).padStart(2, '0');
       return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
     }
@@ -7273,10 +7274,10 @@
       const remaining = total - completed;
       const nextCandidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .sort((a, b) => {
-          const d = (a.status === 'unplayed' ? 1 : 2) - (b.status === 'unplayed' ? 1 : 2);
-          return d || cmpNewOrder(a, b, 'isNewBoost');
-        })
+        .sort(
+          (a, b) =>
+            (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
+        )
         .slice(0, 3);
 
       return {
@@ -7328,12 +7329,11 @@
 
     const otherGames = snap.games
       .filter((g) => g.id !== currentGame)
-      .map((g) => ({
-        ...GAMES_REGISTRY.find((r) => r.id === g.id),
-        ...g,
-        rank: STATUS_PRIORITY[g.status] || 1,
-      }))
-      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
+      .map((g) => ({ ...GAMES_REGISTRY.find((r) => r.id === g.id), ...g }))
+      .sort(
+        (a, b) =>
+          (STATUS_PRIORITY[a.status] || 1) - (STATUS_PRIORITY[b.status] || 1) || cmpNewOrder(a, b)
+      );
 
     const cardsHtml = otherGames
       .map((game) => {
