@@ -203,5 +203,32 @@
     "status": "completed",
     "updated_at": "2026-12-26T06:33:21Z",
     "utc_date": "2026-12-26"
+  },
+  "2026-12-27|linem_up|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "linem_up",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-27T03:13:25Z",
+        "run_id": "52047765392",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "audit_required",
+        "run_id": "52047765392",
+        "status": "failed",
+        "updated_at": "2026-12-27T03:13:25Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-27T03:13:25Z",
+        "run_id": "52047765392",
+        "status": "completed"
+      }
+    },
+    "run_id": "52047765392",
+    "status": "partial",
+    "updated_at": "2026-12-27T03:13:25Z",
+    "utc_date": "2026-12-27"
   }
 }
