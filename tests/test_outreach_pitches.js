@@ -462,6 +462,18 @@ function run() {
         categoryKey === 'enterprise_scores',
         `${tag}: opt-in pilot note must appear only for enterprise_scores`
       );
+      if (categoryKey === 'enterprise_scores') {
+        assert.ok(
+          pitch.body.includes(isSpanish ? '8 Hubs de Liga' : '8 League Hubs'),
+          `${tag}: enterprise_scores pitch must highlight ${isSpanish ? '8 Hubs de Liga' : '8 League Hubs'}`
+        );
+        assert.ok(
+          isSpanish
+            ? pitch.body.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos')
+            : pitch.body.includes('2-Player Pass & Play across 12 of 12 modes'),
+          `${tag}: enterprise_scores pitch must highlight 2-Player Pass & Play across 12 of 12 modes`
+        );
+      }
       if (categoryKey === 'creator') {
         assert.ok(
           pitch.body.includes(isSpanish ? 'Reto Abierto' : 'Open Challenge'),

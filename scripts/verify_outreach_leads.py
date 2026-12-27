@@ -89,6 +89,12 @@ MIN_EN_US_NA_LEADS = 10
 MIN_ES_LATAM_LEADS = 24
 MIN_ES_LATAM_PODCASTS = 4
 MIN_ES_LATAM_FANTASY_LEADS = 3
+MIN_EN_CLUB_HUB_LINKS = 1
+MIN_ES_CLUB_HUB_LINKS = 1
+MIN_EN_NATION_HUB_LINKS = 1
+MIN_ES_NATION_HUB_LINKS = 1
+MIN_EN_EUROPA_LEAGUE_HUB_LINKS = 1
+MIN_ES_EUROPA_LEAGUE_HUB_LINKS = 1
 MAX_EN_GENERIC_GAMING_BLOGS = 8
 REQUIRED_ES_LATAM_COUNTRIES = ("argentina", "mexico", "colombia", "peru", "chile")
 MIN_ES_LEADS_PER_LATAM_COUNTRY = 2
@@ -323,6 +329,26 @@ _EN_FOOTBALL_SIGNAL_RE = re.compile(
 _EN_GENERIC_GAMING_BLOG_RE = re.compile(
     r"\b(wordle|daily\s+trivia|daily\s+game|daily\s+games|puzzle|browser\s+directory|indie\s+media|quiz\s+platform)\b"
 )
+STALE_PRE_WC2026_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("ahead of World Cup 2026", re.compile(r"\bahead\s+of\s+(?:the\s+)?world\s+cup\s+2026\b")),
+    ("road to World Cup 2026", re.compile(r"\broad\s+to\s+(?:the\s+)?world\s+cup\s+2026\b")),
+    (
+        "buildup to World Cup 2026",
+        re.compile(r"\bbuild-?up\s+to\s+(?:the\s+)?world\s+cup\s+2026\b"),
+    ),
+    (
+        "countdown to World Cup 2026",
+        re.compile(r"\bcountdown\s+to\s+(?:the\s+)?world\s+cup\s+2026\b"),
+    ),
+    ("before World Cup 2026", re.compile(r"\bbefore\s+(?:the\s+)?world\s+cup\s+2026\b")),
+    ("World Cup 2026", re.compile(r"\b(?:world\s+cup\s+2026|2026\s+world\s+cup)\b")),
+    ("rumbo al Mundial 2026", re.compile(r"\brumbo\s+al\s+mundial\s+(?:de\s+)?2026\b")),
+    ("camino al Mundial 2026", re.compile(r"\bcamino\s+al\s+mundial\s+(?:de\s+)?2026\b")),
+    ("hacia el Mundial 2026", re.compile(r"\bhacia\s+el\s+mundial\s+(?:de\s+)?2026\b")),
+    ("de cara al Mundial 2026", re.compile(r"\bde\s+cara\s+al\s+mundial\s+(?:de\s+)?2026\b")),
+    ("antes del Mundial 2026", re.compile(r"\bantes\s+del\s+mundial\s+(?:de\s+)?2026\b")),
+    ("Mundial 2026", re.compile(r"\bmundial\s+(?:de\s+)?2026\b")),
+)
 _APPLE_PODCAST_ID_RE = re.compile(r"/id(\d+)(?:[/?#]|$)", re.IGNORECASE)
 _RSS_LINK_TAG_RE = re.compile(
     r"""<link\b[^>]*\brel\s*=\s*["'][^"']*\balternate\b[^"']*["'][^>]*>""",
@@ -468,6 +494,28 @@ def is_en_generic_gaming_blog(row: dict[str, str]) -> bool:
     return bool(_EN_GENERIC_GAMING_BLOG_RE.search(cat))
 
 
+def find_stale_pre_wc2026_phrase(row: dict[str, str]) -> str | None:
+    """Returns the first stale pre-World Cup 2026 phrase found in a lead's Subject, Category, or Email Body."""
+    combined = _ascii_lower(
+        f"{row.get('Subject', '')}\n{row.get('Category', '')}\n{row.get('Email Body', '')}"
+    )
+    for label, pattern in STALE_PRE_WC2026_PATTERNS:
+        if pattern.search(combined):
+            return label
+    return None
+
+
+def _has_playmaker_path_prefix(row: dict[str, str], prefixes: tuple[str, ...]) -> bool:
+    """Returns True if Email Body contains a playmaker.best URL whose path starts with any prefix."""
+    body = row.get("Email Body") or ""
+    for raw_url in PLAYMAKER_URL_REGEX.findall(body):
+        clean_url = raw_url.rstrip(".,;:!?")
+        path = (urllib.parse.urlparse(clean_url).path or "").lower()
+        if any(path.startswith(prefix) for prefix in prefixes):
+            return True
+    return False
+
+
 def compute_portfolio_coverage(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
@@ -478,6 +526,22 @@ def compute_portfolio_coverage(
     trivia_count = en_trivia_count + es_trivia_count
     en_us_na_count = sum(1 for row in en_rows if is_en_us_na_lead(row))
     en_generic_gaming_count = sum(1 for row in en_rows if is_en_generic_gaming_blog(row))
+    en_club_hub_links = sum(1 for row in en_rows if _has_playmaker_path_prefix(row, ("/clubs/",)))
+    es_club_hub_links = sum(
+        1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/clubes/",))
+    )
+    en_nation_hub_links = sum(
+        1 for row in en_rows if _has_playmaker_path_prefix(row, ("/nations/",))
+    )
+    es_nation_hub_links = sum(
+        1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/selecciones/",))
+    )
+    en_europa_league_hub_links = sum(
+        1 for row in en_rows if _has_playmaker_path_prefix(row, ("/leagues/europa-league/",))
+    )
+    es_europa_league_hub_links = sum(
+        1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/ligas/europa-league/",))
+    )
     es_latam_count = 0
     es_latam_podcasts = 0
     es_latam_fantasy = 0
@@ -500,6 +564,12 @@ def compute_portfolio_coverage(
         "es_football_trivia_directories": es_trivia_count,
         "en_us_na_leads": en_us_na_count,
         "en_generic_gaming_blogs": en_generic_gaming_count,
+        "en_club_hub_links": en_club_hub_links,
+        "es_club_hub_links": es_club_hub_links,
+        "en_nation_hub_links": en_nation_hub_links,
+        "es_nation_hub_links": es_nation_hub_links,
+        "en_europa_league_hub_links": en_europa_league_hub_links,
+        "es_europa_league_hub_links": es_europa_league_hub_links,
         "es_latam_leads": es_latam_count,
         "es_latam_podcasts": es_latam_podcasts,
         "es_latam_fantasy_leads": es_latam_fantasy,
@@ -547,6 +617,12 @@ def validate_offline_rows(
     min_es_latam: int = MIN_ES_LATAM_LEADS,
     min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
     min_es_latam_fantasy: int | None = None,
+    min_en_club_hubs: int | None = None,
+    min_es_club_hubs: int | None = None,
+    min_en_nation_hubs: int | None = None,
+    min_es_nation_hubs: int | None = None,
+    min_en_europa_league_hubs: int | None = None,
+    min_es_europa_league_hubs: int | None = None,
     max_en_generic_gaming_blogs: int | None = None,
     required_es_latam_countries: tuple[str, ...] = REQUIRED_ES_LATAM_COUNTRIES,
     min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
@@ -685,6 +761,14 @@ def validate_offline_rows(
                         f"{row_label}: Email Body must end with exact localized opt-out footer"
                     )
 
+            if status == "READY":
+                stale_wc_phrase = find_stale_pre_wc2026_phrase(row)
+                if stale_wc_phrase:
+                    report.errors.append(
+                        f"{row_label}: stale pre-World Cup 2026 phrasing detected "
+                        f"({stale_wc_phrase!r}); rewrite to evergreen or post-tournament copy"
+                    )
+
     should_enforce_quotas = (
         enforce_coverage_quotas
         if enforce_coverage_quotas is not None
@@ -711,6 +795,36 @@ def validate_offline_rows(
             max_en_generic_gaming_blogs
             if max_en_generic_gaming_blogs is not None
             else MAX_EN_GENERIC_GAMING_BLOGS
+        )
+        eff_min_en_club_hubs = (
+            min_en_club_hubs
+            if min_en_club_hubs is not None
+            else (MIN_EN_CLUB_HUB_LINKS if min_en >= MIN_EN_LEADS else 0)
+        )
+        eff_min_es_club_hubs = (
+            min_es_club_hubs
+            if min_es_club_hubs is not None
+            else (MIN_ES_CLUB_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
+        )
+        eff_min_en_nation_hubs = (
+            min_en_nation_hubs
+            if min_en_nation_hubs is not None
+            else (MIN_EN_NATION_HUB_LINKS if min_en >= MIN_EN_LEADS else 0)
+        )
+        eff_min_es_nation_hubs = (
+            min_es_nation_hubs
+            if min_es_nation_hubs is not None
+            else (MIN_ES_NATION_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
+        )
+        eff_min_en_europa_hubs = (
+            min_en_europa_league_hubs
+            if min_en_europa_league_hubs is not None
+            else (MIN_EN_EUROPA_LEAGUE_HUB_LINKS if min_en >= MIN_EN_LEADS else 0)
+        )
+        eff_min_es_europa_hubs = (
+            min_es_europa_league_hubs
+            if min_es_europa_league_hubs is not None
+            else (MIN_ES_EUROPA_LEAGUE_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
         )
 
         if cov["football_trivia_directories"] < min_trivia_directories:
@@ -766,6 +880,31 @@ def validate_offline_rows(
                 report.errors.append(
                     "Portfolio coverage quota unmet: expected at least "
                     f"{min_per_latam_country} Spanish lead(s) in {country.title()}, found {actual}"
+                )
+        for hub_key, min_req, hub_desc in (
+            ("en_club_hub_links", eff_min_en_club_hubs, "English Club Hub links (/clubs/)"),
+            ("es_club_hub_links", eff_min_es_club_hubs, "Spanish Club Hub links (/es/clubes/)"),
+            ("en_nation_hub_links", eff_min_en_nation_hubs, "English Nation Hub links (/nations/)"),
+            (
+                "es_nation_hub_links",
+                eff_min_es_nation_hubs,
+                "Spanish Nation Hub links (/es/selecciones/)",
+            ),
+            (
+                "en_europa_league_hub_links",
+                eff_min_en_europa_hubs,
+                "English UEFA Europa League hub links (/leagues/europa-league/)",
+            ),
+            (
+                "es_europa_league_hub_links",
+                eff_min_es_europa_hubs,
+                "Spanish UEFA Europa League hub links (/es/ligas/europa-league/)",
+            ),
+        ):
+            if cov.get(hub_key, 0) < min_req:
+                report.errors.append(
+                    "Portfolio coverage quota unmet: expected at least "
+                    f"{min_req} {hub_desc}, found {cov.get(hub_key, 0)}"
                 )
 
     return report
@@ -1592,7 +1731,10 @@ def main(argv: list[str] | None = None) -> int:
             f"es_latam={cov.get('es_latam_leads', 0)} (min {args.min_es_latam}), "
             f"es_latam_podcasts={cov.get('es_latam_podcasts', 0)} (min {args.min_es_latam_podcasts}), "
             f"es_latam_fantasy={cov.get('es_latam_fantasy_leads', 0)} (min {args.min_es_latam_fantasy})\n"
-            f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)"
+            f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)\n"
+            f"  Hub links:     club_hubs(en={cov.get('en_club_hub_links', 0)}, es={cov.get('es_club_hub_links', 0)}), "
+            f"nation_hubs(en={cov.get('en_nation_hub_links', 0)}, es={cov.get('es_nation_hub_links', 0)}), "
+            f"europa_league(en={cov.get('en_europa_league_hub_links', 0)}, es={cov.get('es_europa_league_hub_links', 0)})"
         )
         if args.live:
             print(
