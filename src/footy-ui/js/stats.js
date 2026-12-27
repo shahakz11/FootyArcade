@@ -39,7 +39,7 @@ export {
   getTrophyShelfData,
   shareMilestoneCard,
 } from './milestones.js';
-import { formatLocalUtcResetTime } from './reminders.js';
+import { formatLocalUtcResetTime, getReminderPrefs } from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -770,6 +770,10 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
           ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
           : '';
       const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
+      const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+      const statsRemindBtnHtml = hasActiveReminder
+        ? ''
+        : `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>`;
       riskBannerHtml =
         `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--has-actions" role="status">` +
         `<div class="fa-streak-risk-header">` +
@@ -779,7 +783,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         `</div>` +
         `<div class="fa-streak-risk-actions fa-streak-risk-actions--stats">` +
         playCtaHtml +
-        `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>` +
+        statsRemindBtnHtml +
         `</div></div>`;
     }
   }
