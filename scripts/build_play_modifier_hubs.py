@@ -248,29 +248,29 @@ PLAY_MODIFIER_CONFIGS = [
         "title_en": "Unlimited Football Trivia Practice & Packs | Playmaker",
         "title_es": "Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker",
         "desc_en": (
-            "Practice unlimited football trivia across 7 competitions and 83 verified league "
-            "packs—World Cup, Premier League, Champions League, La Liga & more."
+            "Practice unlimited football trivia across {league_count} competitions and {total_packs} league "
+            "packs—World Cup, Premier League, Champions League, Europa League & more."
         ),
         "desc_es": (
-            "Practica trivia de fútbol gratis en 7 competiciones y 83 packs verificados: "
-            "Mundial, Premier League, Champions, LaLiga, Serie A, Bundesliga y Ligue 1."
+            "Practica trivia de fútbol gratis en {league_count} competiciones y {total_packs} packs: "
+            "Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más."
         ),
-        "badge_en": "83 VERIFIED PACKS · 5,500+ PUZZLES · UNLIMITED REPLAYS",
-        "badge_es": "83 PACKS VERIFICADOS · +5.500 RETOS · PARTIDAS ILIMITADAS",
+        "badge_en": "{total_packs} VERIFIED PACKS · 5,500+ PUZZLES · UNLIMITED REPLAYS",
+        "badge_es": "{total_packs} PACKS VERIFICADOS · +5.500 RETOS · PARTIDAS ILIMITADAS",
         "h1_en": 'UNLIMITED <span class="text-primary-container neon-text-glow">TRIVIA PRACTICE</span>',
         "h1_es": 'PRÁCTICA ILIMITADA <span class="text-primary-container neon-text-glow">DE TRIVIA</span>',
         "subtitle_en": (
-            "Finished today's daily boards? Drill any of our 7 competitions across 83 verified "
+            "Finished today's daily boards? Drill any of our {league_count} competitions across {total_packs} verified "
             "league-mode packs—instantly playable with zero wait and zero sign-up."
         ),
         "subtitle_es": (
-            "¿Ya completaste los tableros diarios? Entrena en cualquiera de nuestras 7 "
-            "competiciones y 83 packs verificados de modo-liga sin esperas ni registro."
+            "¿Ya completaste los tableros diarios? Entrena en cualquiera de nuestras {league_count} "
+            "competiciones y {total_packs} packs verificados de modo-liga sin esperas ni registro."
         ),
         "steps_en": [
             (
                 "1. Pick Your Competition",
-                "Choose World Cup, Premier League, Champions League, La Liga, Serie A, Bundesliga, or Ligue 1 below.",
+                "Choose World Cup, Premier League, Champions League, Europa League, La Liga, Serie A, Bundesliga, or Ligue 1 below.",
             ),
             (
                 "2. Launch Any Mode Pack",
@@ -284,7 +284,7 @@ PLAY_MODIFIER_CONFIGS = [
         "steps_es": [
             (
                 "1. Elige tu Competición",
-                "Selecciona Mundial, Premier League, Champions League, LaLiga, Serie A, Bundesliga o Ligue 1.",
+                "Selecciona Mundial, Premier League, Champions League, Europa League, LaLiga, Serie A, Bundesliga o Ligue 1.",
             ),
             (
                 "2. Lanza Cualquier Pack de Modo",
@@ -298,7 +298,7 @@ PLAY_MODIFIER_CONFIGS = [
         "faqs_en": [
             (
                 "How many unlimited practice puzzles are included on Playmaker?",
-                "Playmaker hosts 83 curated league-mode packs spanning 7 major competitions and 12 game modes—thousands of Transfermarkt-verified practice boards.",
+                "Playmaker hosts {total_packs} curated league-mode packs spanning {league_count} major competitions and 12 game modes—thousands of Transfermarkt-verified practice boards.",
             ),
             (
                 "Does Practice Mode affect my daily streak?",
@@ -316,7 +316,7 @@ PLAY_MODIFIER_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántos retos de práctica ilimitada incluye Playmaker?",
-                "Playmaker ofrece 83 packs verificados distribuidos en 7 grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt.",
+                "Playmaker ofrece {total_packs} packs verificados distribuidos en {league_count} grandes competiciones y 12 modos de juego, con miles de tableros verificados en Transfermarkt.",
             ),
             (
                 "¿Afecta el modo Práctica a mi racha diaria?",
@@ -337,7 +337,9 @@ PLAY_MODIFIER_CONFIGS = [
 PLAY_MODIFIER_ROUTES = [(c["en_path"], c["es_path"]) for c in PLAY_MODIFIER_CONFIGS]
 
 
-def _render_comparison_table(is_es: bool, pnp_count: int, total_modes: int) -> str:
+def _render_comparison_table(
+    is_es: bool, pnp_count: int, total_modes: int, league_count: int, total_packs: int
+) -> str:
     if is_es:
         headers = ("Característica", "Pasa y Juega", "Reto Online", "Práctica Ilimitada")
         rows = [
@@ -357,7 +359,7 @@ def _render_comparison_table(is_es: bool, pnp_count: int, total_modes: int) -> s
                 "Modos Disponibles",
                 f"{pnp_count} modos por turnos",
                 f"Los {total_modes} modos diarios",
-                "83 packs en 7 ligas",
+                f"{total_packs} packs en {league_count} ligas",
             ),
             (
                 "Mismo Tablero",
@@ -376,7 +378,7 @@ def _render_comparison_table(is_es: bool, pnp_count: int, total_modes: int) -> s
                 "Available Modes",
                 f"{pnp_count} turn-based modes",
                 f"All {total_modes} daily modes",
-                "83 packs across 7 leagues",
+                f"{total_packs} packs across {league_count} leagues",
             ),
             (
                 "Identical Board",
@@ -427,9 +429,12 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
     pnp_count = len(pnp_en)
     total_modes = len(live_games)
+    league_count, total_packs, packs_by_slug = hubs_mod.get_league_pack_summary()
     fmt_vars = {
         "pnp_count": pnp_count,
         "total_modes": total_modes,
+        "league_count": league_count,
+        "total_packs": total_packs,
         "pnp_modes_en": format_localized_list(pnp_en, lang="en"),
         "pnp_modes_es": format_localized_list(pnp_es, lang="es"),
     }
@@ -438,7 +443,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     description = (cfg["desc_es"] if is_es else cfg["desc_en"]).format(**fmt_vars)
     h1_html = cfg["h1_es"] if is_es else cfg["h1_en"]
     subtitle = (cfg["subtitle_es"] if is_es else cfg["subtitle_en"]).format(**fmt_vars)
-    badge = cfg["badge_es"] if is_es else cfg["badge_en"]
+    badge = (cfg["badge_es"] if is_es else cfg["badge_en"]).format(**fmt_vars)
     name = cfg["name_es"] if is_es else cfg["name_en"]
     accent_hue = accent_hue_from_hex(cfg["accent"])
     steps = [
@@ -504,70 +509,89 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             else f"LAUNCH AN ONLINE CHALLENGE LINK INSTANTLY ({len(games)} MODES)"
         )
     else:
-        # Practice hub: direct 1-click launch into all 7 competition hubs + flagship practice packs
+        # Practice hub: direct 1-click launch into all competition hubs + flagship practice packs
+        wc_packs = packs_by_slug.get("world-cup", 11)
+        pl_packs = packs_by_slug.get("premier-league", 12)
+        ucl_packs = packs_by_slug.get("champions-league", 12)
+        uel_packs = packs_by_slug.get("europa-league", 11)
+        ll_packs = packs_by_slug.get("la-liga", 12)
+        sa_packs = packs_by_slug.get("serie-a", 12)
+        bl_packs = packs_by_slug.get("bundesliga", 12)
+        l1_packs = packs_by_slug.get("ligue-1", 12)
         league_cards = [
             (
-                "Mundial 2026 (11 Packs)" if is_es else "World Cup 2026 (11 Packs)",
+                f"Mundial 2026 ({wc_packs} Packs)"
+                if is_es
+                else f"World Cup 2026 ({wc_packs} Packs)",
                 "Top Fichajes, Goleadores, Once Inicial, Destino, Compañeros y más."
                 if is_es
                 else "Top Transfers, Top Scorers, Lin'em Up, Transfer Destination, Teammates & more.",
                 "/es/ligas/mundial/" if is_es else "/leagues/world-cup/",
                 "#f59e0b",
-                "11 PACKS",
+                f"{wc_packs} PACKS",
             ),
             (
-                "Premier League (12 Packs)",
-                "Los 12 modos completos con datos verificados de Transfermarkt."
+                f"Premier League ({pl_packs} Packs)",
+                f"Los {pl_packs} modos completos con datos verificados de Transfermarkt."
                 if is_es
-                else "All 12 modes with verified Transfermarkt Premier League records.",
+                else f"All {pl_packs} modes with verified Transfermarkt Premier League records.",
                 "/es/ligas/premier-league/" if is_es else "/leagues/premier-league/",
                 "#39ff14",
-                "12 PACKS",
+                f"{pl_packs} PACKS",
             ),
             (
-                "Champions League (12 Packs)",
+                f"Champions League ({ucl_packs} Packs)",
                 "Noches europeas, récords de traspasos, cadenas y onces históricos."
                 if is_es
                 else "European nights, record fees, player chains & iconic starting XIs.",
                 "/es/ligas/champions-league/" if is_es else "/leagues/champions-league/",
                 "#00f0ff",
-                "12 PACKS",
+                f"{ucl_packs} PACKS",
             ),
             (
-                "LaLiga (12 Packs)" if is_es else "La Liga (12 Packs)",
+                f"UEFA Europa League ({uel_packs} Packs)",
+                "Sevilla, Villarreal, Roma, Frankfurt y 14 temporadas verificadas de UEL."
+                if is_es
+                else "Sevilla, Villarreal, Roma, Frankfurt & 14 verified UEL seasons.",
+                "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
+                "#f97316",
+                f"{uel_packs} PACKS",
+            ),
+            (
+                f"LaLiga ({ll_packs} Packs)" if is_es else f"La Liga ({ll_packs} Packs)",
                 "Real Madrid, Barcelona, Atlético y estrellas históricas de España."
                 if is_es
                 else "Real Madrid, Barcelona, Atletico & Spanish football icons.",
                 "/es/ligas/la-liga/" if is_es else "/leagues/la-liga/",
                 "#fb7185",
-                "12 PACKS",
+                f"{ll_packs} PACKS",
             ),
             (
-                "Serie A (12 Packs)",
+                f"Serie A ({sa_packs} Packs)",
                 "AC Milan, Inter, Juventus y leyendas del Calcio."
                 if is_es
-                else "AC Milan, Inter, Juventus & Calcio legends across all 12 modes.",
+                else f"AC Milan, Inter, Juventus & Calcio legends across all {sa_packs} modes.",
                 "/es/ligas/serie-a/" if is_es else "/leagues/serie-a/",
                 "#a855f7",
-                "12 PACKS",
+                f"{sa_packs} PACKS",
             ),
             (
-                "Bundesliga (12 Packs)",
+                f"Bundesliga ({bl_packs} Packs)",
                 "Bayern Munich, Borussia Dortmund y goleadores alemanes."
                 if is_es
                 else "Bayern Munich, Borussia Dortmund & German top-flight records.",
                 "/es/ligas/bundesliga/" if is_es else "/leagues/bundesliga/",
                 "#fb7185",
-                "12 PACKS",
+                f"{bl_packs} PACKS",
             ),
             (
-                "Ligue 1 (12 Packs)",
+                f"Ligue 1 ({l1_packs} Packs)",
                 "PSG, Lyon, Marsella y las estrellas de Francia."
                 if is_es
                 else "PSG, Lyon, Marseille & French top-flight trivia packs.",
                 "/es/ligas/ligue-1/" if is_es else "/leagues/ligue-1/",
                 "#06b6d4",
-                "12 PACKS",
+                f"{l1_packs} PACKS",
             ),
             (
                 "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
@@ -590,9 +614,9 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         ]
         launcher_items.extend(league_cards)
         launcher_heading = (
-            "ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES (83 PACKS)"
+            f"ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES ({total_packs} PACKS)"
             if is_es
-            else "PICK A COMPETITION FOR UNLIMITED PRACTICE (83 PACKS)"
+            else f"PICK A COMPETITION FOR UNLIMITED PRACTICE ({total_packs} PACKS)"
         )
 
     cards_html = "\n".join(
@@ -656,7 +680,9 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             ),
             (
                 "/es/ligas/" if is_es else "/leagues/",
-                "7 Competiciones y 83 Packs" if is_es else "7 Competitions & 83 Packs",
+                f"{league_count} Competiciones y {total_packs} Packs"
+                if is_es
+                else f"{league_count} Competitions & {total_packs} Packs",
                 "#39ff14",
             ),
             (
@@ -763,7 +789,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 <h2 id="modifier-compare-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{"COMPARATIVA DE MODOS DE JUEGO" if is_es else "PLAY MODES COMPARISON"}</h2>
                 <span class="font-mono text-xs fa-accent-lime uppercase tracking-wider">{"100% GRATIS · SIN REGISTRO" if is_es else "100% FREE · ZERO SIGN-UP"}</span>
             </div>
-{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(is_es, pnp_count, total_modes), "modifier-compare-heading")}
+{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(is_es, pnp_count, total_modes, league_count, total_packs), "modifier-compare-heading")}
         </section>
 
         <section class="space-y-6">

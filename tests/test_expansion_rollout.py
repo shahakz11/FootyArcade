@@ -12,6 +12,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import (
+    build_content_hubs,
     build_entity_hubs,
     build_league_mode_pages,
     build_league_quizzes,
@@ -397,6 +398,61 @@ class TestExpansionRollout(unittest.TestCase):
                     f"{rel} summary heading missing tabindex=-1",
                 )
                 self.assertTrue(callable(build_league_quizzes.build_competition_quiz_questions))
+
+    def test_league_hub_2p_toggle_and_europa_league_discovery_parity(self):
+        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 8 competitions / 95 packs."""
+        league_count, total_packs, _ = build_content_hubs.get_league_pack_summary()
+        self.assertEqual(league_count, 8)
+        self.assertEqual(total_packs, 95)
+
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            for lang, rel_path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
+                fpath = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+                html = fpath.read_text(encoding="utf-8")
+                self.assertIn(
+                    'id="fa-league-hub-mode-toggle"', html, f"{rel_path} missing 2P toggle"
+                )
+                self.assertIn('data-lm-mode="solo"', html, f"{rel_path} missing Solo toggle button")
+                self.assertIn(
+                    'data-lm-mode="pass-and-play"',
+                    html,
+                    f"{rel_path} missing 2P Pass & Play toggle button",
+                )
+                self.assertIn(
+                    "2P Pasa y Juega" if lang == "es" else "2P Pass & Play",
+                    html,
+                    f"{rel_path} missing localized 2P button label",
+                )
+                self.assertIn(
+                    "/es/ligas/europa-league/" if lang == "es" else "/leagues/europa-league/",
+                    html,
+                    f"{rel_path} footer missing Europa League link",
+                )
+
+        en_home = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        es_home = (REPO_ROOT / "es" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("8 competition hubs", en_home)
+        self.assertIn('href="/leagues/europa-league/"', en_home)
+        self.assertIn("8 hubs de competición", es_home)
+        self.assertIn('href="/es/ligas/europa-league/"', es_home)
+        self.assertIn("Práctica (95 Packs)", es_home)
+
+        en_pnp = (REPO_ROOT / "play" / "pass-and-play" / "index.html").read_text(encoding="utf-8")
+        es_pnp = (REPO_ROOT / "es" / "jugar" / "pasa-y-juega" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        en_practice = (REPO_ROOT / "play" / "practice" / "index.html").read_text(encoding="utf-8")
+        es_practice = (REPO_ROOT / "es" / "jugar" / "practica" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('href="/leagues/europa-league/"', en_pnp)
+        self.assertIn('href="/es/ligas/europa-league/"', es_pnp)
+        self.assertIn(f"{league_count} Competitions &amp; {total_packs} Packs", en_pnp)
+        self.assertIn(f"{league_count} Competiciones y {total_packs} Packs", es_pnp)
+        self.assertIn(f"{total_packs} packs across {league_count} leagues", en_pnp)
+        self.assertIn(f"{total_packs} packs en {league_count} ligas", es_pnp)
+        self.assertIn("UEFA Europa League (12 Packs)", en_practice)
+        self.assertIn("UEFA Europa League (12 Packs)", es_practice)
 
 
 if __name__ == "__main__":

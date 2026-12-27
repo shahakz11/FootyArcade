@@ -49,14 +49,14 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=124"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=124"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=125"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=125"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-45RSSTDW.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-K7XARG5P.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-TEHLZH4K.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=124" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=125" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=124"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=125"/>
     </noscript>
     <style>
         :root {
@@ -800,9 +800,21 @@
         <section id="fa-league-hub-progress" data-league-slug="world-cup" data-league-name="Mundial" class="min-h-[116px] sm:min-h-[72px]" aria-label="Progreso de Liga"></section>
 
         <section class="space-y-3 sm:space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 sm:pb-3">
-                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DEL MUNDIAL HOY</h2>
-                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">11 MODOS INSTANTÁNEOS</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DEL MUNDIAL HOY</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">11 MODOS INSTANTÁNEOS</span>
+                </div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="Modo de juego">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>2P Pasa y Juega</span>
+                    </button>
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/es/ligas/mundial/maximos-goleadores/" data-league-slug="world-cup" data-game-id="top_scorers" data-pack-total="22" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
@@ -1338,12 +1350,12 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/europa-league/">Europa League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=124"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=124"></script>
-    <script defer src="../../../games/footy-league-hub.min.js?v=124"></script>
-    <script defer src="../../../games/league-quiz.js?v=124"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=125"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=125"></script>
+    <script defer src="../../../games/footy-league-hub.min.js?v=125"></script>
+    <script defer src="../../../games/league-quiz.js?v=125"></script>
 </body>
 </html>

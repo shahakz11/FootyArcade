@@ -2472,6 +2472,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/ligas/premier-league/", "Premier League"),
             ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/europa-league/", "Europa League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
@@ -2503,6 +2504,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
             ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/europa-league/", "Europa League Trivia"),
             ("/leagues/serie-a/", "Serie A Trivia"),
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
@@ -2573,6 +2575,25 @@ def _get_league_pack_total(league_slug, game_id):
         return len(puzzles) if isinstance(puzzles, list) else 0
     except Exception:
         return 0
+
+
+def get_league_pack_summary():
+    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS."""
+    from scripts import build_league_packs
+
+    packs_by_slug = {}
+    total_packs = 0
+    for cfg in LEAGUE_CONFIGS:
+        slug = cfg["slug"]
+        modes = (
+            build_league_packs.INTERNATIONAL_MODES
+            if slug == "world-cup"
+            else build_league_packs.DOMESTIC_MODES
+        )
+        count = sum(1 for mode_id in modes if _get_league_pack_total(slug, mode_id) > 0)
+        packs_by_slug[slug] = count
+        total_packs += count
+    return len(LEAGUE_CONFIGS), total_packs, packs_by_slug
 
 
 def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False):
@@ -3370,9 +3391,21 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="min-h-[116px] sm:min-h-[72px]" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
 
         <section class="space-y-3 sm:space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 sm:pb-3">
-                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
-                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
+                </div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="{"Modo de juego" if is_es else "Play mode"}">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>{"2P Pasa y Juega" if is_es else "2P Pass & Play"}</span>
+                    </button>
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(challenge_cards_html)}
@@ -6982,6 +7015,7 @@ def _render_structured_guide_page(
         for q, a in spec["faqs"]
     )
 
+    _, total_league_packs, _ = get_league_pack_summary()
     if is_es:
         modes_h2 = (
             f"JUEGA LOS {len(display_modes)} MODOS DE PASAR Y JUGAR (2 JUGADORES)"
@@ -6992,7 +7026,7 @@ def _render_structured_guide_page(
         companion_links = [
             ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2 Jugadores)", "#39ff14"),
             ("/es/jugar/reto-online/", "Reto Online (1v1)", "#00f0ff"),
-            ("/es/jugar/practica/", "Práctica Ilimitada (83 Packs)", "#f59e0b"),
+            ("/es/jugar/practica/", f"Práctica Ilimitada ({total_league_packs} Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["es_path"],
@@ -7014,7 +7048,7 @@ def _render_structured_guide_page(
         companion_links = [
             ("/play/pass-and-play/", "Pass & Play (2-Player)", "#39ff14"),
             ("/play/online-challenge/", "Online Challenge (1v1)", "#00f0ff"),
-            ("/play/practice/", "Unlimited Practice (83 Packs)", "#f59e0b"),
+            ("/play/practice/", f"Unlimited Practice ({total_league_packs} Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["en_path"],

@@ -2731,7 +2731,7 @@ FOOTER_HUB_LINKS = {
         ("/es/premios/balon-de-oro/", "Balón de Oro"),
         ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
         ("/es/jugar/reto-online/", "Reto Online"),
-        ("/es/jugar/practica/", "Práctica (83 Packs)"),
+        ("/es/jugar/practica/", "Práctica (95 Packs)"),
         ("/es/ligas/premier-league/", "Premier League"),
         ("/es/ligas/la-liga/", "LaLiga / La Liga"),
         ("/es/ligas/champions-league/", "Champions League"),
