@@ -210,7 +210,7 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
         self.assertIn("357565", wc_pids, "Rodri must be listed as a verified World Cup winner")
         self.assertIn("Rodri", wc_honour.get("players", []))
         self.assertEqual(wc_honour.get("total_resolved"), len(wc_honour.get("entries", [])))
-        self.assertEqual(wc_honour.get("total_resolved"), 206)
+        self.assertEqual(wc_honour.get("total_resolved"), 249)
 
         bdo_en = (REPO_ROOT / "awards" / "ballon-dor" / "index.html").read_text(encoding="utf-8")
         bdo_es = (REPO_ROOT / "es" / "premios" / "balon-de-oro" / "index.html").read_text(
