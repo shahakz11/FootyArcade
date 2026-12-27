@@ -53,21 +53,21 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=110" />
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=110" />
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=111" />
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=111" />
 <link rel="modulepreload" href="../../../../games/chunks/chunk-LPE2QIKT.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-TH6FJ2AD.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-WBB5W5CW.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=110"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=110" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=111"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=111" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=110"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=111"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=110" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=111" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=110"/>
+<link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=111"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=110",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=d033e0cd57ad",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=111",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=d033e0cd57ad",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -162,7 +162,7 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
       },
       "image": "https://playmaker.best/assets/og/game-teammates-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-27"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -490,11 +490,11 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <section class="max-w-2xl mx-auto px-4 mt-14 space-y-8" aria-label="Guía del juego y más desafíos">
 <!-- GEO:ARTICLE_START -->
             <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
+                <a href="/es/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Inicio</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
-                <a href="/es/ligas/" class="hover:text-on-background transition-colors">Ligas</a>
+                <a href="/es/ligas/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Ligas</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
-                <a href="/es/ligas/la-liga/" class="hover:text-on-background transition-colors">LaLiga</a>
+                <a href="/es/ligas/la-liga/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">LaLiga</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold" aria-current="page">Compañeros</span>
             </nav>
@@ -951,7 +951,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
 <div>
 <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Puntuación</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/10</span>
+<span id="modal-score" class="fa-modal-score-value font-headline text-2xl sm:text-3xl text-accent">0/10</span>
 </div>
 <div>
 <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
@@ -1179,10 +1179,10 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=110"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=110"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=110"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=110"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=111"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=111"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=111"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=111"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Retratos de jugadores y partidos juntos basados en registros de Transfermarkt.";
@@ -1201,7 +1201,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=110"></script>
-<script defer src="../../../../games/engines/teammates.min.js?v=110"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=111"></script>
+<script defer src="../../../../games/engines/teammates.min.js?v=111"></script>
 </body>
 </html>

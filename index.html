@@ -52,16 +52,16 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="games/tailwind.min.css?v=110"/>
-    <link rel="stylesheet" href="games/footy-ui.min.css?v=110"/>
+    <link rel="stylesheet" href="games/tailwind.min.css?v=111"/>
+    <link rel="stylesheet" href="games/footy-ui.min.css?v=111"/>
     <link rel="modulepreload" href="games/chunks/chunk-LPE2QIKT.js"/>
     <link rel="modulepreload" href="games/chunks/chunk-TH6FJ2AD.js"/>
     <link rel="modulepreload" href="games/chunks/chunk-WBB5W5CW.js"/>
-    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=110" media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=110" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=111" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=111" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=110"/>
-        <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=110"/>
+        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=111"/>
+        <link rel="stylesheet" href="games/footy-lobby-deferred.min.css?v=111"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 52,211,153; --fa-text-glow-color: rgba(52,211,153,0.28); }
@@ -446,7 +446,7 @@
                 <h4 class="font-headline text-2xl text-accent uppercase italic">ARCADE STANDINGS</h4>
                 <p class="font-body text-on-surface-variant max-w-md">Your streaks and scores are stored locally in your browser. Complete challenges every day to build your streak.</p>
                 <div class="pt-1">
-                    <button id="lobby-stats-btn" type="button" data-action="open-lobby-stats" class="fa-standings-stats-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer">
+                    <button id="lobby-stats-btn" type="button" data-action="open-lobby-stats" class="fa-standings-stats-btn inline-flex items-center min-h-[44px] gap-2 px-4 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
                         <span>View Full Stats</span>
                     </button>
@@ -621,22 +621,22 @@
                 </a>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="/clubs/real-madrid/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Real Madrid</a>
-                <a href="/clubs/barcelona/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Barcelona</a>
-                <a href="/clubs/arsenal/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Arsenal</a>
-                <a href="/clubs/manchester-united/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Manchester United</a>
-                <a href="/clubs/liverpool/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Liverpool</a>
-                <a href="/clubs/bayern-munich/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Bayern Munich</a>
-                <a href="/clubs/ac-milan/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">AC Milan</a>
-                <a href="/clubs/juventus/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Juventus</a>
-                <a href="/nations/brazil/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Brazil</a>
-                <a href="/nations/france/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">France</a>
-                <a href="/nations/england/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">England</a>
-                <a href="/nations/germany/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Germany</a>
-                <a href="/nations/argentina/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Argentina</a>
-                <a href="/nations/uruguay/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Uruguay</a>
-                <a href="/nations/spain/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Spain</a>
-                <a href="/nations/italy/" class="glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Italy</a>
+                <a href="/clubs/real-madrid/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Real Madrid</a>
+                <a href="/clubs/barcelona/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Barcelona</a>
+                <a href="/clubs/arsenal/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Arsenal</a>
+                <a href="/clubs/manchester-united/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Manchester United</a>
+                <a href="/clubs/liverpool/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Liverpool</a>
+                <a href="/clubs/bayern-munich/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Bayern Munich</a>
+                <a href="/clubs/ac-milan/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">AC Milan</a>
+                <a href="/clubs/juventus/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs text-on-background border border-white/10 hover:border-accent/40 hover:text-accent transition-colors">Juventus</a>
+                <a href="/nations/brazil/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Brazil</a>
+                <a href="/nations/france/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">France</a>
+                <a href="/nations/england/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">England</a>
+                <a href="/nations/germany/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Germany</a>
+                <a href="/nations/argentina/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Argentina</a>
+                <a href="/nations/uruguay/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Uruguay</a>
+                <a href="/nations/spain/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Spain</a>
+                <a href="/nations/italy/" class="inline-flex items-center min-h-[44px] glass-card rounded-lg px-3 py-1.5 font-mono text-xs fa-accent-cyan border border-white/10 fa-accent-hover-cyan transition-colors">Italy</a>
             </div>
         </section>
 
@@ -738,63 +738,63 @@
         <section class="space-y-6">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
             <div class="space-y-4">
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is Playmaker?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is Playmaker?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Playmaker is a free daily football and soccer trivia arcade featuring 12 daily game modes. Every day, fresh puzzles test your knowledge of record transfers, career paths, teammate chains, starting lineups, and single-season top scorers from Europe's top leagues and UEFA competitions.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How do you play Playmaker?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How do you play Playmaker?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Choose any of the 12 daily challenges, type player or club names into the autocomplete search box, and solve the board before your lives run out. Track your streak locally and share Wordle-style results with friends.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is Player Chain?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is Player Chain?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Player Chain is a daily career puzzle where you deduce the Mystery Player of the Day by naming footballers who match an expanding chain of career clubs step-by-step, or go for an instant win if you identify the player right away.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Is Playmaker free to play?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Is Playmaker free to play?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Yes, Playmaker is 100% free with no sign-up or downloads required. All streaks, scores, and daily progress are stored locally in your browser.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How often are new puzzles added?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How often are new puzzles added?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Every day at 00:00 UTC, all 12 game modes receive a fresh daily puzzle. You can also replay the last 7 days of past puzzles via the back-in-time archive.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What data does Playmaker use?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What data does Playmaker use?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Playmaker uses verified senior transfer, appearance, and goalscoring data sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), with a dataset cutoff of June 2026 across all 12 modes.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is the football version of Wordle?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What is the football version of Wordle?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Playmaker is a free daily football Wordle and soccer trivia arcade with shareable emoji grids, streak tracking, VAR appeals, and 12 daily modes spanning transfers, career paths, teammate links, lineups, and goalscorer trivia.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Can I play Playmaker with 2 players or challenge friends?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Can I play Playmaker with 2 players or challenge friends?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Yes. Playmaker includes zero-sign-up 2-Player Pass &amp; Play on one device across 12 modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This &amp; That, Anyone But, Lin'em Up, Teammates, and More or Less) with an optional turn shot clock, deterministic tie-breakers, and session series counter, plus shareable Open Challenge live leaderboards supporting up to 200 entries per challenge.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How do the Global Leaderboard and Daily Community Benchmarks work?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How do the Global Leaderboard and Daily Community Benchmarks work?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks display today's community win rate, average score, and your Top X% percentile rank.</p>
                     </div>
                 </details>
-                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Does Playmaker include Private Friend Leagues, Live Per-Slot Pick Rarity, and a Trophy Shelf?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Does Playmaker include Private Friend Leagues, Live Per-Slot Pick Rarity, and a Trophy Shelf?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
                         <p>Yes. Zero-sign-up Private Friend Leagues let groups compete in daily or weekly standings using 6-character join codes and ?league=CODE invite links. Live Per-Slot Pick Rarity shows per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) against live community picks. The browser-saved Trophy Shelf tracks 18 Milestone Badges across 5 categories: Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer.</p>
                     </div>
                 </details>
@@ -1007,9 +1007,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script defer src="games/footy-i18n.en.min.js?v=110"></script>
-    <script type="module" src="games/footy-shell.min.js?v=110"></script>
-    <script src="games/footy-lobby.min.js?v=110"></script>
+    <script defer src="games/footy-i18n.en.min.js?v=111"></script>
+    <script type="module" src="games/footy-shell.min.js?v=111"></script>
+    <script src="games/footy-lobby.min.js?v=111"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

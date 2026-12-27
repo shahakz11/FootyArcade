@@ -168,6 +168,10 @@ class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
             "DISABLE_NATIVE_SHORTS_SCHEDULE: ${{ vars.DISABLE_NATIVE_SHORTS_SCHEDULE || 'false' }}",
             self.workflow_text,
         )
+        self.assertIn(
+            "DISABLE_CRONJOB_ORG_SYNC: ${{ vars.DISABLE_CRONJOB_ORG_SYNC || 'false' }}",
+            self.workflow_text,
+        )
 
     def test_run_script_passes_bash_syntax_check(self) -> None:
         proc = subprocess.run(
@@ -195,6 +199,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         cronjob_api_key: str | None = "TEST_SECRET_CRON_KEY_123",
         github_cron_token: str | None = "TEST_SECRET_GH_PAT_456",
         disable_native_shorts_schedule: str = "false",
+        disable_cronjob_org_sync: str = "false",
         scenario: str = "in_sync",
     ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -214,6 +219,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 "INPUT_ACTION": input_action,
                 "INPUT_FORCE": input_force,
                 "DISABLE_NATIVE_SHORTS_SCHEDULE": disable_native_shorts_schedule,
+                "DISABLE_CRONJOB_ORG_SYNC": disable_cronjob_org_sync,
                 "GITHUB_STEP_SUMMARY": str(summary_file),
                 "STUB_CALLS_FILE": str(calls_file),
                 "STUB_STATE_FILE": str(state_file),
@@ -288,19 +294,21 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("| Sync outcome | Drift detected and auto-remediated |", summary)
         self.assertIn("| Verified jobs | 12 / 12 |", summary)
 
-    def test_schedule_event_with_drift_fails_loudly_when_github_token_missing(self) -> None:
-        proc, calls, summary = self._run_workflow_step(
-            event_name="schedule",
-            github_cron_token="",
-            scenario="drift_then_fixed",
-        )
-        self.assertEqual(proc.returncode, 1)
-        self.assertEqual(calls, ["--check"])
-        self.assertIn("::error::", proc.stderr)
-        self.assertIn("GITHUB_CRON_TOKEN", proc.stderr)
-        self.assertIn("missing GITHUB_CRON_TOKEN", summary)
-        self.assertIn("| Verified jobs | 7 / 12 |", summary)
-        self.assertIn("#### Remediation", summary)
+    def test_schedule_event_fails_loudly_when_github_token_missing(self) -> None:
+        for scenario in ("in_sync", "drift_then_fixed"):
+            with self.subTest(scenario=scenario):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name="schedule",
+                    github_cron_token="",
+                    scenario=scenario,
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, [])
+                self.assertIn("::error::", proc.stderr)
+                self.assertIn("GITHUB_CRON_TOKEN", proc.stderr)
+                self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
+                self.assertIn("DISABLE_CRONJOB_ORG_SYNC=true", summary)
+                self.assertIn("#### Remediation", summary)
 
     def test_workflow_dispatch_check_runs_check_only_without_github_token(self) -> None:
         proc, calls, summary = self._run_workflow_step(
@@ -353,21 +361,42 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("::error::Unsupported action 'delete_all'", proc.stderr)
         self.assertIn("Failed: unsupported action 'delete_all'", summary)
 
-    def test_automated_events_skip_cleanly_when_cronjob_api_key_missing(self) -> None:
+    def test_automated_events_fail_loudly_when_cronjob_api_key_missing(self) -> None:
         for event_name in ("push", "schedule"):
             with self.subTest(event_name=event_name):
                 proc, calls, summary = self._run_workflow_step(
                     event_name=event_name,
                     cronjob_api_key="",
                 )
-                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.returncode, 1)
                 self.assertEqual(calls, [])
-                self.assertIn("::warning::CRONJOB_API_KEY", proc.stdout + proc.stderr)
-                self.assertNotIn("::error::", proc.stderr)
-                self.assertIn("Skipped: unprovisioned secrets", summary)
-                self.assertIn("CRONJOB_API_KEY", summary)
+                self.assertIn("::error::CRONJOB_API_KEY", proc.stderr)
+                self.assertIn("Failed: missing CRONJOB_API_KEY", summary)
+                self.assertIn("DISABLE_CRONJOB_ORG_SYNC=true", summary)
                 self.assertIn("| Native shorts schedule | Active", summary)
                 self.assertIn("#### Remediation", summary)
+
+    def test_automated_events_skip_with_notice_only_when_sync_explicitly_disabled(self) -> None:
+        for event_name in ("push", "schedule"):
+            for missing_case in (
+                {"cronjob_api_key": "", "github_cron_token": "TEST_SECRET_GH_PAT_456"},
+                {"cronjob_api_key": "TEST_SECRET_CRON_KEY_123", "github_cron_token": ""},
+                {"cronjob_api_key": "", "github_cron_token": ""},
+            ):
+                with self.subTest(event_name=event_name, **missing_case):
+                    proc, calls, summary = self._run_workflow_step(
+                        event_name=event_name,
+                        disable_cronjob_org_sync="true",
+                        **missing_case,
+                    )
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertIn("::notice::", proc.stdout + proc.stderr)
+                    self.assertIn("DISABLE_CRONJOB_ORG_SYNC=true", proc.stdout + proc.stderr)
+                    self.assertNotIn("::error::", proc.stderr)
+                    self.assertIn("Skipped: disabled via DISABLE_CRONJOB_ORG_SYNC=true", summary)
+                    self.assertIn("0 (skipped)", summary)
+                    self.assertIn("#### Remediation", summary)
 
     def test_missing_cronjob_api_key_fails_loudly_when_native_schedule_disabled(self) -> None:
         for event_name in ("push", "schedule"):
@@ -415,17 +444,16 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 self.assertIn("Failed: missing CRONJOB_API_KEY", summary)
                 self.assertIn("#### Remediation", summary)
 
-    def test_push_event_skips_cleanly_when_github_cron_token_missing(self) -> None:
+    def test_push_event_fails_loudly_when_github_cron_token_missing(self) -> None:
         proc, calls, summary = self._run_workflow_step(
             event_name="push",
             github_cron_token="",
         )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.returncode, 1)
         self.assertEqual(calls, [])
-        self.assertIn("::warning::GITHUB_CRON_TOKEN", proc.stdout + proc.stderr)
-        self.assertNotIn("::error::", proc.stderr)
-        self.assertIn("Skipped: unprovisioned secrets", summary)
-        self.assertIn("GITHUB_CRON_TOKEN", summary)
+        self.assertIn("::error::GITHUB_CRON_TOKEN", proc.stderr)
+        self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
+        self.assertIn("DISABLE_CRONJOB_ORG_SYNC=true", summary)
         self.assertIn("#### Remediation", summary)
 
     def test_workflow_dispatch_sync_fails_loudly_when_github_cron_token_missing(self) -> None:
@@ -862,6 +890,48 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
 
             # 3. --check now passes cleanly with all 7 specs and 0 orphans
             self.assertTrue(cron.check_cronjob_api(api_key, github_token=gh_token))
+
+    def test_check_publish_window_cli_and_negative_window_validation(self) -> None:
+        script_path = REPO_ROOT / "scripts" / "setup_cronjob_org.py"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gh_out = Path(tmpdir) / "gh_out.txt"
+            summary = Path(tmpdir) / "summary.md"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(script_path),
+                    "--check-publish-window",
+                    "--mode",
+                    "this_and_that",
+                    "--event-name",
+                    "workflow_dispatch",
+                    "--trigger-source",
+                    "manual",
+                    "--force-dispatch",
+                    "false",
+                    "--dry-run",
+                    "false",
+                    "--now-utc",
+                    "2026-12-26T23:01:00Z",
+                    "--github-output",
+                    str(gh_out),
+                    "--step-summary",
+                    str(summary),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("skip=true\n", gh_out.read_text(encoding="utf-8"))
+            summary_text = summary.read_text(encoding="utf-8")
+            self.assertIn("this_and_that", summary_text)
+            self.assertIn("08:45-10:30 UTC", summary_text)
+            self.assertIn("force=true", summary_text)
+
+        with self.assertRaises(ValueError):
+            cron.check_publish_window("this_and_that", before_minutes=-1)
+        with self.assertRaises(ValueError):
+            cron.check_publish_window("this_and_that", after_minutes=-5)
 
 
 if __name__ == "__main__":
