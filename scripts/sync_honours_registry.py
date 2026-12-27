@@ -277,13 +277,16 @@ class CatalogResolver:
     Strictly rejects ambiguous homonyms rather than guessing by name alone.
     """
 
-    def __init__(self, all_players, alias_map=None, historical_legends=None):
+    def __init__(
+        self, all_players, alias_map=None, historical_legends=None, historical_career_pids=None
+    ):
         self.all_players = all_players
         self.alias_map = alias_map or {}
         self.alias_map_norm = {normalize_search_text(k): v for k, v in self.alias_map.items() if k}
         self.historical_legends_norm = {
             normalize_search_text(n) for n in (historical_legends or set()) if n
         }
+        self.historical_career_pids = {str(pid) for pid in (historical_career_pids or set()) if pid}
 
         self.by_tm_id = {}
         self.by_norm_name = {}
@@ -344,6 +347,19 @@ class CatalogResolver:
 
         if not candidates:
             return "not_in_catalog", None, "no_catalog_match"
+
+        # When historical_career_pids is populated, require non-numeric custom:player:* records
+        # to have verified senior club records in historical_careers.json so clubless catalog
+        # records (e.g. pre-1966 World Cup top scorers) do not leak into honours_registry.json.
+        if self.historical_career_pids:
+            candidates = [
+                c
+                for c in candidates
+                if is_numeric_entity_id(c.get("player_id"))
+                or str(c.get("player_id")) in self.historical_career_pids
+            ]
+            if not candidates:
+                return "not_in_catalog", None, "custom_player_no_career_record"
 
         # If Wikidata supplied a Transfermarkt P2446 ID that did NOT exist in all_players.json,
         # strictly reject candidates that carry a DIFFERENT numeric Transfermarkt player_id
@@ -408,14 +424,24 @@ def sync_honours_registry(
         all_players = json.load(f)
 
     historical_legends = set()
+    historical_career_pids = set()
     if os.path.exists(historical_path):
         with open(historical_path, encoding="utf-8") as f:
-            historical_legends = set(json.load(f).keys())
+            hist_data = json.load(f)
+            historical_legends = set(hist_data.keys())
+            historical_career_pids = {
+                str(v.get("player_id"))
+                for v in hist_data.values()
+                if isinstance(v, dict) and v.get("player_id") is not None
+            }
 
     alias_cfg = load_aliases_config(PROJECT_ROOT)
     alias_map = get_player_alias_map(alias_cfg)
     resolver = CatalogResolver(
-        all_players, alias_map=alias_map, historical_legends=historical_legends
+        all_players,
+        alias_map=alias_map,
+        historical_legends=historical_legends,
+        historical_career_pids=historical_career_pids,
     )
 
     honours_out = []

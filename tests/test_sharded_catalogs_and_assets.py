@@ -990,6 +990,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for critical_strip_selector in (
             ".fa-daily-strip{",
             ".fa-daily-strip-main{",
+            ".fa-lobby-game-card{",
         ):
             self.assertIn(
                 critical_strip_selector,
@@ -1007,7 +1008,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Strip selector {critical_strip_selector} must not duplicate into games/footy-lobby-deferred.min.css",
             )
         for lobby_selector in (
-            ".fa-lobby-game-card{",
             ".fa-filter-chip-oc{",
             ".fa-oc-ico{",
             ".fa-streak-risk-banner{",

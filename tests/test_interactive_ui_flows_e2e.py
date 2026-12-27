@@ -1141,9 +1141,22 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             (
                 "player_chain",
                 "/games/player_chain.html",
-                """() => {
+                """async () => {
                     const g = typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : window.DAILY_CHAIN_GAME;
-                    return g?.steps?.[0]?.valid_players?.[0] || null;
+                    const s = g?.steps?.[0];
+                    if (!s) return null;
+                    if (s.valid_players?.[0]) return s.valid_players[0];
+                    if (s.valid_names_no_id?.[0]) return s.valid_names_no_id[0];
+                    if (s.rarity_benchmarks?.mostPopular?.name) return s.rarity_benchmarks.mostPopular.name;
+                    const pool = s.valid_names_pool;
+                    const id = typeof pool === 'string' ? pool : pool?.id;
+                    if (!id) return null;
+                    const v = typeof pool === 'object' && pool ? pool.v || pool.hash || '' : '';
+                    const url = `/games/pools/${encodeURIComponent(id)}.json${v ? '?v=' + encodeURIComponent(v) : ''}`;
+                    const res = await fetch(url);
+                    if (!res.ok) return null;
+                    const payload = await res.json();
+                    return (Array.isArray(payload) ? payload[0] : payload?.names?.[0]) || null;
                 }""",
             ),
             (

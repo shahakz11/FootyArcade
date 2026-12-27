@@ -516,17 +516,22 @@
   }
 
   // ── Module: src/footy-ui/js/header-overflow.js ──
-  const _hoPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+  const _moreLabel = () => _tKey('ho_more', 'More options');
   const _LANG_LABELS = { en: 'English (EN)', es: 'Español (ES)', pt: 'Português (PT)' };
+  const _hoAttr = (el, k, v) => el.setAttribute(k, v);
+  const _hoMk = (tag, cls, role) => {
+    const el = $el(tag);
+    el.className = cls;
+    if (role) _hoAttr(el, 'role', role);
+    return el;
+  };
 
   function ensureHeaderOverflowMenu(controls, moreLabel) {
     let menu = $id('fa-header-overflow-menu');
     if (!menu) {
-      menu = $el('div');
+      menu = _hoMk('div', 'fa-header-overflow-menu hidden', 'menu');
       menu.id = 'fa-header-overflow-menu';
-      menu.className = 'fa-header-overflow-menu hidden';
-      menu.setAttribute('role', 'menu');
-      menu.setAttribute('aria-label', moreLabel);
+      _hoAttr(menu, 'aria-label', moreLabel);
       controls.appendChild(menu);
     }
     return menu;
@@ -539,26 +544,22 @@
       return;
     }
 
-    const lang = getLocale();
-    const moreLabel = _hoPick(lang, 'More options', 'Más opciones', 'Mais opções');
-    const menu = ensureHeaderOverflowMenu(controls, moreLabel);
+    const menu = ensureHeaderOverflowMenu(controls, _moreLabel());
 
     let isOpen = false;
     const close = (restoreFocus) => {
       if (!isOpen) return;
       isOpen = false;
       menu.classList.add('hidden');
-      btn.setAttribute('aria-expanded', 'false');
+      _hoAttr(btn, 'aria-expanded', 'false');
       if (restoreFocus) btn.focus?.();
     };
 
     const addAction = (label, srcEl) => {
       if (!srcEl) return;
-      const item = $el('button');
+      const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
       item.type = 'button';
-      item.className = 'fa-overflow-item';
-      item.setAttribute('role', 'menuitem');
-      if (srcEl.id) item.setAttribute('data-source-id', srcEl.id);
+      if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
       const iconSvg = srcEl.querySelector?.('svg');
       item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
       item.addEventListener('click', () => {
@@ -577,15 +578,9 @@
       menu.innerHTML = '';
       addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
       addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
+      addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
       addAction(
-        _tKey('oc_title', _hoPick(lang, 'Open Challenge', 'Reto Abierto', 'Desafio Aberto')),
-        $id('fa-open-challenge-btn')
-      );
-      addAction(
-        _tKey(
-          'feedback_report_issue_link',
-          _hoPick(lang, 'Report Issue', 'Reportar problema', 'Informar problema')
-        ),
+        _tKey('feedback_report_issue_link', 'Report Issue'),
         header.querySelector?.('.fa-header-report-btn')
       );
       const switcher = $id('lang-switcher');
@@ -593,23 +588,18 @@
         ? Array.from(switcher.querySelectorAll('a'))
         : [];
       if (langLinks.length) {
-        const div = $el('div');
-        div.className = 'fa-overflow-divider';
-        div.setAttribute('role', 'separator');
-        menu.appendChild(div);
+        menu.appendChild(_hoMk('div', 'fa-overflow-divider', 'separator'));
         for (const a of langLinks) {
-          const link = $el('a');
-          link.className = 'fa-overflow-item';
-          link.setAttribute('role', 'menuitem');
-          link.setAttribute('href', a.getAttribute?.('href') || '#');
+          const link = _hoMk('a', 'fa-overflow-item', 'menuitem');
+          _hoAttr(link, 'href', a.getAttribute?.('href') || '#');
           const txtLang = (a.textContent || '').trim().toLowerCase();
           const targetLang =
             a.getAttribute?.('data-target-lang') ||
             a.getAttribute?.('hreflang') ||
             a.getAttribute?.('lang') ||
             (txtLang === 'es' || txtLang === 'pt' ? txtLang : 'en');
-          link.setAttribute('data-target-lang', targetLang);
-          link.textContent = _LANG_LABELS[targetLang] || `${targetLang.toUpperCase()}`;
+          _hoAttr(link, 'data-target-lang', targetLang);
+          link.textContent = _LANG_LABELS[targetLang] || targetLang.toUpperCase();
           link.addEventListener('click', (e) => {
             close(false);
             const sourceLocale = getLocale();
@@ -623,9 +613,7 @@
                 extraDetails: `from: ${sourceLocale} | to: ${targetLang}`,
               });
             }
-            if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
-              window.FootyI18n.setLang(targetLang);
-            }
+            if (typeof window !== 'undefined') window.FootyI18n?.setLang?.(targetLang);
             if (a.getAttribute?.('data-target-lang')) {
               e?.preventDefault?.();
               a._faSkipLangSwitchTrack = true;
@@ -645,29 +633,34 @@
       populate();
       isOpen = true;
       menu.classList.remove('hidden');
-      btn.setAttribute('aria-expanded', 'true');
+      _hoAttr(btn, 'aria-expanded', 'true');
       menu.querySelector?.('[role="menuitem"]')?.focus?.();
       trackEvent('header_overflow_open', { entry_source: 'header_more_btn' });
     };
 
     menu.addEventListener('keydown', (e) => {
       const items = Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []);
+      const n = items.length;
       const idx = items.indexOf(document.activeElement);
       if (e.key === 'Escape') {
         e.preventDefault();
         close(true);
-      } else if (e.key === 'ArrowDown' && items.length) {
+        return;
+      }
+      const target =
+        n &&
+        (e.key === 'ArrowDown'
+          ? items[(idx + 1 + n) % n]
+          : e.key === 'ArrowUp'
+            ? items[(idx - 1 + n) % n]
+            : e.key === 'Home'
+              ? items[0]
+              : e.key === 'End'
+                ? items[n - 1]
+                : null);
+      if (target) {
         e.preventDefault();
-        items[(idx + 1 + items.length) % items.length]?.focus?.();
-      } else if (e.key === 'ArrowUp' && items.length) {
-        e.preventDefault();
-        items[(idx - 1 + items.length) % items.length]?.focus?.();
-      } else if (e.key === 'Home' && items.length) {
-        e.preventDefault();
-        items[0]?.focus?.();
-      } else if (e.key === 'End' && items.length) {
-        e.preventDefault();
-        items[items.length - 1]?.focus?.();
+        target.focus?.();
       }
     });
 
@@ -710,7 +703,6 @@
       if (!match) return;
 
       const num = match[1];
-      const loc = getLocale();
       const isCompactNow = /^#\d+(?:\s*↺)?$/i.test(raw);
       if (!isCompactNow) {
         fullLabel = raw;
@@ -718,12 +710,7 @@
 
       const fullSource = fullLabel || raw;
       const isPast = /\b(?:PAST|ANTERIOR)\b/i.test(fullSource) || /—|↺/.test(fullSource);
-      const ariaLabel = _hoPick(
-        loc,
-        `Puzzle #${num}${isPast ? ' — Past' : ''}`,
-        `Reto #${num}${isPast ? ' — Anterior' : ''}`,
-        `Desafio #${num}${isPast ? ' — Anterior' : ''}`
-      );
+      const ariaLabel = `${_tKey('ho_puz', 'Puzzle')} #${num}${isPast ? ` — ${_tKey('ho_past', 'Past')}` : ''}`;
       badge.setAttribute?.('aria-label', ariaLabel);
 
       const isNarrow = !!mql?.matches;
@@ -739,16 +726,13 @@
     apply();
 
     if (typeof MutationObserver === 'function') {
-      const observer = new MutationObserver(() => apply());
-      observer.observe(badge, { childList: true, characterData: true, subtree: true });
+      new MutationObserver(apply).observe(badge, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
     }
-    if (mql) {
-      if (typeof mql.addEventListener === 'function') {
-        mql.addEventListener('change', apply);
-      } else if (typeof mql.addListener === 'function') {
-        mql.addListener(apply);
-      }
-    }
+    mql?.addEventListener ? mql.addEventListener('change', apply) : mql?.addListener?.(apply);
   }
 
   function mountHeaderOverflowMenu() {
@@ -759,13 +743,12 @@
       const t = $el('button');
       t.type = 'button';
       t.className = 'fa-note-toggle';
-      t.setAttribute('aria-expanded', 'false');
-      t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
-      const noteLang = getLocale();
-      t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${_hoPick(noteLang, 'Data info', 'Info de datos', 'Info de dados')}</span>`;
+      _hoAttr(t, 'aria-expanded', 'false');
+      _hoAttr(t, 'aria-controls', $id('game-note-text')?.id || 'game-note-text');
+      t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${_tKey('ho_data', 'Data info')}</span>`;
       t.addEventListener('click', () => {
         const expanded = noteBar.classList.toggle('is-expanded');
-        t.setAttribute('aria-expanded', String(expanded));
+        _hoAttr(t, 'aria-expanded', String(expanded));
         trackEvent('data_info_toggle', {
           value: expanded ? 'expanded' : 'collapsed',
           entry_source: 'note_toggle_btn',
@@ -778,7 +761,7 @@
     const controls = header?.querySelector?.('.fa-game-header-controls');
     if (!header || !controls || typeof document.createElement !== 'function') return;
 
-    const moreLabel = _hoPick(getLocale(), 'More options', 'Más opciones', 'Mais opções');
+    const moreLabel = _moreLabel();
     const btn = createHeaderIconBtn(
       'fa-header-more-btn',
       'fa-header-more-btn',
@@ -787,11 +770,11 @@
       'M5 12h.01M12 12h.01M19 12h.01',
       (b) => toggleHeaderOverflowMenu(b, header, controls)
     );
-    btn.setAttribute('aria-haspopup', 'menu');
-    btn.setAttribute('aria-expanded', 'false');
+    _hoAttr(btn, 'aria-haspopup', 'menu');
+    _hoAttr(btn, 'aria-expanded', 'false');
     controls.appendChild(btn);
     ensureHeaderOverflowMenu(controls, moreLabel);
-    btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
+    _hoAttr(btn, 'aria-controls', 'fa-header-overflow-menu');
   }
 
   const _mo = mountHeaderOverflowMenu;
@@ -5860,16 +5843,11 @@
   }
 
   // ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
-  const trimLowOverride = (v) =>
-    String(v || '')
-      .trim()
-      .toLowerCase();
-
   const toInt = (v) => parseInt(v, 10) || 0;
 
   function resolveOverrideSteps(steps, ov, opts) {
     if (!isArr(steps) || !isAObj(ov)) return [];
-    const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
+    const nat = opts?.matchNationality && trimLow(ov.nationality);
     const num =
       toInt(ov.step_number) ||
       +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
@@ -5881,7 +5859,7 @@
           : [];
     return nat
       ? list.filter((s) => {
-          const sn = trimLowOverride(s.nationality);
+          const sn = trimLow(s.nationality);
           return sn === nat || (num > 0 && !sn);
         })
       : list;
@@ -5901,7 +5879,6 @@
 
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
     const lang = getLocale();
-    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const win = W();
     const pathname = win?.location?.pathname || '';
     const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
@@ -5942,7 +5919,7 @@
     const links = isArchive
       ? [
           {
-            label: pick("Today's Puzzle", 'Puzzle de Hoy', 'Desafio de Hoje'),
+            label: _tKey('bit_today', "Today's Puzzle"),
             href: `${gameId}.html`,
             gameId,
             daysAgo: 0,
@@ -5964,8 +5941,8 @@
       links.push({
         label: isDay
           ? d === 1
-            ? pick('Yesterday', 'Ayer', 'Ontem')
-            : pick(`${d} days ago`, `Hace ${d} días`, `Há ${d} dias`)
+            ? _tKey('bit_yest', 'Yesterday')
+            : _tKey('bit_days', `${d} days ago`, { d })
           : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
         href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
         gameId,
@@ -5978,11 +5955,9 @@
   }
 
   function formatFee(val, transferType) {
-    const lang = getLocale();
-    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const fee = parseFloat(val);
-    const t = trimLowOverride(transferType);
-    const loan = pick('Loan', 'Cesión', 'Empréstimo');
+    const t = trimLow(transferType);
+    const loan = _tKey('fee_loan', 'Loan');
     if (fee > 0) {
       const f =
         '€' +
@@ -5996,16 +5971,16 @@
     return t === 'loan'
       ? loan
       : t === 'return from loan' || t === 'loan return'
-        ? pick('Loan Return', 'Fin de Cesión', 'Fim de Empréstimo')
+        ? _tKey('fee_ret', 'Loan Return')
         : t === 'transfer' || t === 'free' || t === 'free transfer'
-          ? pick('Free Transfer', 'Traspaso Libre', 'Transferência Livre')
+          ? _tKey('fee_free', 'Free Transfer')
           : t === 'draft'
             ? 'Draft'
-            : pick('Free / Loan', 'Libre / Cesión', 'Livre / Empréstimo');
+            : _tKey('fee_fl', 'Free / Loan');
   }
 
   function renderOutcomeBadge(status, opts = {}) {
-    const key = typeof status === 'string' ? trimLowOverride(status) : '';
+    const key = typeof status === 'string' ? trimLow(status) : '';
     const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
     if (!outcomeIcon) return '';
     const p = 'fa-outcome-badge';
@@ -6026,7 +6001,7 @@
   };
 
   function formatCompetition(slug) {
-    const raw = trimLowOverride(slug);
+    const raw = trimLow(slug);
     const hit = raw && COMPETITION_LABELS[raw];
     return typeof hit === 'string'
       ? hit
@@ -6042,15 +6017,14 @@
     if (!m) return raw;
     const [, y, mo, d] = m.map(Number);
     if (new Date(Date.UTC(y, mo - 1, d)).toISOString().slice(0, 10) !== raw) return raw;
-    const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
-    const loc = l ? (l.startsWith('pt') ? 'pt' : l.startsWith('es') ? 'es' : 'en') : getLocale();
-    const months =
+    const loc = getLocale(lang);
+    const mName = (
       loc === 'pt'
         ? 'jan fev mar abr mai jun jul ago set out nov dez'
         : loc === 'es'
           ? 'ene feb mar abr may jun jul ago sep oct nov dic'
-          : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec';
-    const mName = months.split(' ')[mo - 1];
+          : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
+    ).split(' ')[mo - 1];
     return loc === 'en' ? `${mName} ${d}, ${y}` : `${d} ${mName} ${y}`;
   }
 
@@ -31825,11 +31799,7 @@
 
   function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-    const lang = getLocale();
-    const label = _tKey(
-      'oc_title',
-      lang === 'pt' ? 'Desafio Aberto' : lang === 'es' ? 'Reto Abierto' : 'Open Challenge'
-    );
+    const label = _tKey('oc_title', 'Open Challenge');
     for (const [anchor, id, cls, aria] of [
       [
         document.querySelector?.('header') && $id('how-to-play-btn'),

@@ -13,6 +13,7 @@ import {
   trackEvent,
   flushAnalyticsBatch,
   safeTry,
+  trimLow,
 } from './analytics.js';
 import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
@@ -486,16 +487,11 @@ export function upsertOverridePlayer(pool, ov, defaults) {
 }
 
 // ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
-const trimLowOverride = (v) =>
-  String(v || '')
-    .trim()
-    .toLowerCase();
-
 const toInt = (v) => parseInt(v, 10) || 0;
 
 export function resolveOverrideSteps(steps, ov, opts) {
   if (!isArr(steps) || !isAObj(ov)) return [];
-  const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
+  const nat = opts?.matchNationality && trimLow(ov.nationality);
   const num =
     toInt(ov.step_number) ||
     +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
@@ -507,7 +503,7 @@ export function resolveOverrideSteps(steps, ov, opts) {
         : [];
   return nat
     ? list.filter((s) => {
-        const sn = trimLowOverride(s.nationality);
+        const sn = trimLow(s.nationality);
         return sn === nat || (num > 0 && !sn);
       })
     : list;
@@ -527,7 +523,6 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
 
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
   const lang = getLocale();
-  const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
   const win = W();
   const pathname = win?.location?.pathname || '';
   const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
@@ -567,7 +562,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
   const links = isArchive
     ? [
         {
-          label: pick("Today's Puzzle", 'Puzzle de Hoy', 'Desafio de Hoje'),
+          label: _tKey('bit_today', "Today's Puzzle"),
           href: `${gameId}.html`,
           gameId,
           daysAgo: 0,
@@ -589,8 +584,8 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     links.push({
       label: isDay
         ? d === 1
-          ? pick('Yesterday', 'Ayer', 'Ontem')
-          : pick(`${d} days ago`, `Hace ${d} días`, `Há ${d} dias`)
+          ? _tKey('bit_yest', 'Yesterday')
+          : _tKey('bit_days', `${d} days ago`, { d })
         : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
       href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
       gameId,
@@ -603,11 +598,9 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
 }
 
 export function formatFee(val, transferType) {
-  const lang = getLocale();
-  const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
   const fee = parseFloat(val);
-  const t = trimLowOverride(transferType);
-  const loan = pick('Loan', 'Cesión', 'Empréstimo');
+  const t = trimLow(transferType);
+  const loan = _tKey('fee_loan', 'Loan');
   if (fee > 0) {
     const f =
       '€' +
@@ -617,16 +610,16 @@ export function formatFee(val, transferType) {
   return t === 'loan'
     ? loan
     : t === 'return from loan' || t === 'loan return'
-      ? pick('Loan Return', 'Fin de Cesión', 'Fim de Empréstimo')
+      ? _tKey('fee_ret', 'Loan Return')
       : t === 'transfer' || t === 'free' || t === 'free transfer'
-        ? pick('Free Transfer', 'Traspaso Libre', 'Transferência Livre')
+        ? _tKey('fee_free', 'Free Transfer')
         : t === 'draft'
           ? 'Draft'
-          : pick('Free / Loan', 'Libre / Cesión', 'Livre / Empréstimo');
+          : _tKey('fee_fl', 'Free / Loan');
 }
 
 export function renderOutcomeBadge(status, opts = {}) {
-  const key = typeof status === 'string' ? trimLowOverride(status) : '';
+  const key = typeof status === 'string' ? trimLow(status) : '';
   const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
   if (!outcomeIcon) return '';
   const p = 'fa-outcome-badge';
@@ -647,7 +640,7 @@ const COMPETITION_LABELS = {
 };
 
 export function formatCompetition(slug) {
-  const raw = trimLowOverride(slug);
+  const raw = trimLow(slug);
   const hit = raw && COMPETITION_LABELS[raw];
   return typeof hit === 'string'
     ? hit
@@ -663,15 +656,14 @@ export function formatMatchDate(isoDate, lang) {
   if (!m) return raw;
   const [, y, mo, d] = m.map(Number);
   if (new Date(Date.UTC(y, mo - 1, d)).toISOString().slice(0, 10) !== raw) return raw;
-  const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
-  const loc = l ? (l.startsWith('pt') ? 'pt' : l.startsWith('es') ? 'es' : 'en') : getLocale();
-  const months =
+  const loc = getLocale(lang);
+  const mName = (
     loc === 'pt'
       ? 'jan fev mar abr mai jun jul ago set out nov dez'
       : loc === 'es'
         ? 'ene feb mar abr may jun jul ago sep oct nov dic'
-        : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec';
-  const mName = months.split(' ')[mo - 1];
+        : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
+  ).split(' ')[mo - 1];
   return loc === 'en' ? `${mName} ${d}, ${y}` : `${d} ${mName} ${y}`;
 }
 
