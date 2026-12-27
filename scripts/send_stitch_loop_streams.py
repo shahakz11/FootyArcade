@@ -585,7 +585,7 @@ def _collect_ga4_window(
                             "filter": {
                                 "fieldName": "eventName",
                                 "inListFilter": {
-                                    "values": ["game_start", "guess"],
+                                    "values": ["guess"],
                                 },
                             }
                         },
@@ -997,7 +997,7 @@ def collect_gsc_and_ga4_performance() -> dict:
     }
 
 
-DEFAULT_GA4_PROPERTY_ID = "400986784"
+DEFAULT_GA4_PROPERTY_ID = "545336808"
 
 
 def run_stitch_create(payload: dict, dry_run: bool = False) -> tuple[int, str]:

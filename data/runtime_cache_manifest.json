@@ -1,5 +1,5 @@
 {
-  "assetVersion": "130",
+  "assetVersion": "131",
   "chunks": [
     "challenge-CUBTXHMF.js",
     "chunk-2RF7WHXI.js",
@@ -22,22 +22,22 @@
     "feedback-UWV4PBAA.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-EAY7NM55.js",
-    "leaderboard-3ZCEVLEU.js",
+    "leaderboard-O2JWNM2T.js",
     "modal-EGNMMAGO.js",
     "onboarding-DIGSZDH2.js",
     "pwa-TVH4TZ5J.js",
     "scorecard-image-PWMFTZDC.js",
-    "settings-CLOCKWVI.js",
+    "settings-TQFAYOTA.js",
     "share-A6LB2KFY.js",
-    "stats-NL2UR43M.js",
+    "stats-KTC6LE3U.js",
     "var-OCK63IZR.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "db08c0aee2357a0f",
-    "games/footy-shell.min.js": "f19cac300d6e71c8",
-    "games/footy-ui.min.css": "135fc2ea44485b21",
-    "games/footy-ui-deferred.min.css": "de0a533eb5bd0658",
-    "games/footy-lobby-deferred.min.css": "93fe88aa5965b1b5",
+    "games/footy-ui.min.js": "0904f38d0386daef",
+    "games/footy-shell.min.js": "00529146143cd03e",
+    "games/footy-ui.min.css": "d33764846389d3c2",
+    "games/footy-ui-deferred.min.css": "2afdca9a4733a903",
+    "games/footy-lobby-deferred.min.css": "5dbb3c89306b36e7",
     "games/footy-gameplay-deferred.min.css": "937494f037302848",
     "games/footy-i18n.en.min.js": "398e01067e46d892",
     "games/footy-i18n.es.min.js": "81aac0404febf739",
@@ -45,7 +45,7 @@
     "games/footy-i18n-shell.en.min.js": "17dc839168fb310b",
     "games/footy-i18n-shell.es.min.js": "c5076cc355dd4826",
     "games/footy-i18n-shell.pt.min.js": "45dff038bc0908e7",
-    "games/footy-lobby.min.js": "b92f8931afcb84bb",
+    "games/footy-lobby.min.js": "5c1e95a6ebc0341c",
     "games/footy-permalink.min.js": "3f0f1055486512f5",
     "games/footy-league-mode.min.js": "f65b65a2451aa7da",
     "games/footy-league-hub.min.js": "66fe14e647302bf6",
@@ -55,5 +55,5 @@
     "games/footy-pass-and-play.min.js": "182fb4913dd74af1",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "ebd916a20c57aaba"
+  "runtimeFingerprint": "d65a7376a403156b"
 }

@@ -7,6 +7,9 @@
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
   --fa-toast-info-color: #92400e;
+  --fa-z-consent: 90;
+  --fa-z-modal: 100;
+  --fa-z-modal-top: 120;
 }
 :root[data-theme=dark] {
   --fa-surface-hover-bg: #334155;
