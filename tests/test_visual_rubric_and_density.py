@@ -22,7 +22,7 @@ import re
 import tempfile
 import time
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1412,9 +1412,23 @@ def _capture_route_screenshots(
     }
 
 
-def _seed_all_done_and_milestone_storage(page: Page) -> None:
+def _resolve_baked_puzzle_utc_date(game_id: str, html_rel_path: str) -> str:
+    """Return the UTC YYYY-MM-DD date matching the baked PUZZLE_NUMBER in a daily game HTML."""
+    html_text = (REPO_ROOT / html_rel_path).read_text(encoding="utf-8")
+    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+    if not match:
+        return datetime.now(UTC).strftime("%Y-%m-%d")
+    puzzle_num = int(match.group(1))
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    entry = next((g for g in games if g.get("id") == game_id), None)
+    if not entry or not entry.get("launchDate"):
+        return datetime.now(UTC).strftime("%Y-%m-%d")
+    return (date.fromisoformat(entry["launchDate"]) + timedelta(days=puzzle_num - 1)).isoformat()
+
+
+def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
     """Seed localStorage with the other 11 daily games won today so winning played_with triggers both milestone and all-done CTA."""
-    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    today = today or datetime.now(UTC).strftime("%Y-%m-%d")
     entries: dict[str, str] = {
         "playmaker_cookie_consent": "granted",
         "footy_consent": "accepted",
@@ -1707,40 +1721,47 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
 
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                    guard.clear()
-                    page.set_viewport_size(MOBILE_VIEWPORT)
-                    _seed_all_done_and_milestone_storage(page)
-                    page.goto(
-                        f"{server.base_url}/games/played_with.html",
-                        wait_until="domcontentloaded",
+                    played_with_date = _resolve_baked_puzzle_utc_date(
+                        "played_with", "games/played_with.html"
                     )
-                    page.wait_for_load_state("networkidle")
-                    _win_played_with_clue_one(page)
-                    page.wait_for_selector("#fa-modal-milestone-banner", timeout=5000)
-                    page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
-                    for vp_label, vp in (
-                        ("390x844", MOBILE_VIEWPORT),
-                        ("320x568", NARROW_VIEWPORT),
-                    ):
-                        page.set_viewport_size(vp)
-                        result_metrics = page.evaluate(
-                            _MEASURE_OVERLAY_JS,
-                            {
-                                "containerSelector": "#result-modal",
-                                "extraSelectors": [],
-                                "minTouchPx": overlay_min_px,
-                            },
+                    _seed_all_done_and_milestone_storage(page, today=played_with_date)
+                    result_page, result_guard = open_guarded_page(ctx)
+                    try:
+                        result_page.clock.install(time=f"{played_with_date}T12:00:00Z")
+                        result_page.set_viewport_size(MOBILE_VIEWPORT)
+                        result_page.goto(
+                            f"{server.base_url}/games/played_with.html",
+                            wait_until="domcontentloaded",
                         )
-                        result_metrics["hasMilestoneBanner"] = page.locator(
-                            "#fa-modal-milestone-banner"
-                        ).is_visible()
-                        result_metrics["hasAllDoneCta"] = page.locator(
-                            "#fa-modal-all-done-cta"
-                        ).is_visible()
-                        overlays_data["result_modal:/games/played_with.html"][vp_label] = (
-                            result_metrics
-                        )
-                    guard.assert_no_errors("overlay:result_modal")
+                        result_page.wait_for_load_state("networkidle")
+                        _win_played_with_clue_one(result_page)
+                        result_page.wait_for_selector("#fa-modal-milestone-banner", timeout=5000)
+                        result_page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
+                        for vp_label, vp in (
+                            ("390x844", MOBILE_VIEWPORT),
+                            ("320x568", NARROW_VIEWPORT),
+                        ):
+                            result_page.set_viewport_size(vp)
+                            result_metrics = result_page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#result-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            result_metrics["hasMilestoneBanner"] = result_page.locator(
+                                "#fa-modal-milestone-banner"
+                            ).is_visible()
+                            result_metrics["hasAllDoneCta"] = result_page.locator(
+                                "#fa-modal-all-done-cta"
+                            ).is_visible()
+                            overlays_data["result_modal:/games/played_with.html"][vp_label] = (
+                                result_metrics
+                            )
+                        result_guard.assert_no_errors("overlay:result_modal")
+                    finally:
+                        result_page.close()
 
                     # 6. Pass & Play result modal (#fa-pnp-result-modal)
                     guard.clear()
