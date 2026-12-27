@@ -1080,7 +1080,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
     def test_semantic_accent_classes_and_no_inline_hex_styles_across_all_18_pages(self):
         """All 18 generated pages use hub-cards.min.css and semantic .fa-accent-* classes without inline hex colors."""
         hues = {
-            build_trivia_and_answers.resolve_accent_hue(g.get("accentHex")) for g in self.live_games
+            build_trivia_and_answers.accent_hue_from_hex(g.get("accentHex"))
+            for g in self.live_games
         }
         self.assertEqual(
             len(hues),
