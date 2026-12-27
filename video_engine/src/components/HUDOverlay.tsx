@@ -11,6 +11,8 @@ interface HUDOverlayProps {
   currentRoundIndex: number;
   totalRounds?: number;
   currentRoundLabel?: string;
+  homeWins?: number;
+  awayWins?: number;
 }
 
 export const HUDOverlay: React.FC<HUDOverlayProps> = ({
@@ -19,8 +21,10 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
   homeClub,
   awayClub,
   currentRoundIndex,
-  totalRounds = 11,
+  totalRounds = 8,
   currentRoundLabel,
+  homeWins = 0,
+  awayWins = 0,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -42,7 +46,7 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         width: SAFE_ZONE.FRAME_WIDTH,
         paddingTop: SAFE_ZONE.SAFE_TOP,
         paddingRight: SAFE_ZONE.SAFE_LEFT,
-        paddingBottom: 20,
+        paddingBottom: 12,
         paddingLeft: SAFE_ZONE.SAFE_LEFT,
         display: 'flex',
         flexDirection: 'column',
@@ -53,32 +57,107 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         boxSizing: 'border-box',
       }}
     >
-      {/* Category Pill */}
+      {/* Top Row: Category Pill + Live H2H Scoreboard */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
-          background: 'rgba(19, 19, 19, 0.92)',
-          border: '1px solid rgba(57, 255, 20, 0.45)',
-          borderRadius: 24,
-          padding: '6px 20px',
-          marginBottom: 12,
+          justifyContent: 'center',
+          gap: 14,
+          marginBottom: 8,
         }}
       >
-        <span style={{ fontSize: 14, color: BRAND_COLORS.PITCH_NEON }}>●</span>
-        <span
+        <div
           style={{
-            color: BRAND_COLORS.TEXT_CRISP,
-            fontFamily: BRAND_FONTS.UI,
-            fontSize: 15,
-            fontWeight: 700,
-            letterSpacing: '0.14em',
-            textTransform: 'uppercase',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'rgba(19, 19, 19, 0.92)',
+            border: '1px solid rgba(57, 255, 20, 0.45)',
+            borderRadius: 24,
+            padding: '5px 16px',
           }}
         >
-          PLAYMAKER
-        </span>
+          <span style={{ fontSize: 12, color: BRAND_COLORS.PITCH_NEON }}>●</span>
+          <span
+            style={{
+              color: BRAND_COLORS.TEXT_CRISP,
+              fontFamily: BRAND_FONTS.UI,
+              fontSize: 14,
+              fontWeight: 700,
+              letterSpacing: '0.14em',
+              textTransform: 'uppercase',
+            }}
+          >
+            PLAYMAKER
+          </span>
+        </div>
+
+        {/* Live Running H2H Scoreboard */}
+        <div
+          data-testid="hud-h2h-scoreboard"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            background: 'rgba(19, 19, 19, 0.95)',
+            border: '1.5px solid rgba(57, 255, 20, 0.55)',
+            borderRadius: 24,
+            padding: '4px 16px',
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.55)',
+          }}
+        >
+          <Img
+            src={homeCrestSrc}
+            style={{
+              width: 28,
+              height: 28,
+              objectFit: 'contain',
+            }}
+          />
+          <span
+            style={{
+              color: homeWins > awayWins ? BRAND_COLORS.PITCH_NEON : BRAND_COLORS.TEXT_CRISP,
+              fontFamily: BRAND_FONTS.DATA,
+              fontSize: 22,
+              fontWeight: 700,
+              minWidth: 16,
+              textAlign: 'center',
+            }}
+          >
+            {homeWins}
+          </span>
+          <span
+            style={{
+              color: BRAND_COLORS.MUTED_SLATE,
+              fontFamily: BRAND_FONTS.DATA,
+              fontSize: 18,
+              fontWeight: 700,
+            }}
+          >
+            -
+          </span>
+          <span
+            style={{
+              color: awayWins > homeWins ? BRAND_COLORS.PITCH_NEON : BRAND_COLORS.TEXT_CRISP,
+              fontFamily: BRAND_FONTS.DATA,
+              fontSize: 22,
+              fontWeight: 700,
+              minWidth: 16,
+              textAlign: 'center',
+            }}
+          >
+            {awayWins}
+          </span>
+          <Img
+            src={awayCrestSrc}
+            style={{
+              width: 28,
+              height: 28,
+              objectFit: 'contain',
+            }}
+          />
+        </div>
       </div>
 
       {/* Matchup Header with Crests */}
@@ -88,15 +167,15 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 20,
-          marginBottom: 8,
+          gap: 16,
+          marginBottom: 6,
         }}
       >
         <Img
           src={homeCrestSrc}
           style={{
-            width: 58,
-            height: 58,
+            width: 48,
+            height: 48,
             objectFit: 'contain',
             filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.6))',
           }}
@@ -115,13 +194,13 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
               color: BRAND_COLORS.TEXT_CRISP,
               fontFamily: BRAND_FONTS.HEADLINE,
               fontStyle: 'italic',
-              fontSize: 38,
+              fontSize: 34,
               fontWeight: 400,
               letterSpacing: '0.04em',
               textAlign: 'center',
               textTransform: 'uppercase',
               textShadow: '0 4px 16px rgba(0, 0, 0, 0.9)',
-              lineHeight: 1.15,
+              lineHeight: 1.12,
             }}
           >
             {title}
@@ -132,11 +211,11 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
               style={{
                 color: BRAND_COLORS.MUTED_SLATE,
                 fontFamily: BRAND_FONTS.DATA,
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                marginTop: 4,
+                marginTop: 2,
               }}
             >
               {subtitle}
@@ -147,22 +226,22 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         <Img
           src={awayCrestSrc}
           style={{
-            width: 58,
-            height: 58,
+            width: 48,
+            height: 48,
             objectFit: 'contain',
             filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.6))',
           }}
         />
       </div>
 
-      {/* 11-Round Progress Tracker Dots */}
+      {/* Round Progress Tracker Dots */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
-          marginTop: 10,
-          marginBottom: 10,
+          gap: 10,
+          marginTop: 4,
+          marginBottom: 6,
         }}
       >
         {Array.from({ length: totalRounds }).map((_, idx) => {
@@ -174,15 +253,15 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
             <div
               key={idx}
               style={{
-                width: isActive ? 28 : 16,
-                height: 16,
-                borderRadius: 8,
+                width: isActive ? 24 : 13,
+                height: 13,
+                borderRadius: 7,
                 background: isActive
                   ? BRAND_COLORS.PITCH_NEON
                   : isCompleted
                     ? 'rgba(57, 255, 20, 0.6)'
                     : 'rgba(229, 226, 225, 0.22)',
-                boxShadow: isActive ? `0 0 16px rgba(57, 255, 20, 0.9)` : 'none',
+                boxShadow: isActive ? `0 0 14px rgba(57, 255, 20, 0.9)` : 'none',
                 transform: isActive ? `scale(${pulse})` : 'scale(1)',
               }}
             />
@@ -196,11 +275,11 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           style={{
             background: 'rgba(19, 19, 19, 0.9)',
             border: '1px solid rgba(57, 255, 20, 0.45)',
-            borderRadius: 16,
-            padding: '6px 20px',
+            borderRadius: 14,
+            padding: '4px 18px',
             color: BRAND_COLORS.PITCH_NEON,
             fontFamily: BRAND_FONTS.UI,
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: 700,
             letterSpacing: '0.08em',
             textTransform: 'uppercase',

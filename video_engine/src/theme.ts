@@ -24,6 +24,15 @@ export const SAFE_ZONE = {
   RIGHT_RAIL_Y_MAX: 1650,
 } as const;
 
+export const LAYOUT_ZONES = {
+  HUD_TOP: SAFE_ZONE.SAFE_TOP,
+  CARD_BAND_TOP: 472,
+  CARD_HEIGHT: 440,
+  MODAL_BAND_TOP: 476,
+  PRESENTER_SCALE: 0.82,
+  PRESENTER_BOTTOM_OFFSET: -30,
+} as const;
+
 export const BRAND_FONTS = {
   HEADLINE: "'Anton', sans-serif",
   UI: "'Space Grotesk', sans-serif",
