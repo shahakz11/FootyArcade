@@ -32,6 +32,10 @@ Allow: /clubs/*/$
 Allow: /nations/*/$
 Allow: /es/clubes/*/$
 Allow: /es/selecciones/*/$
+Allow: /awards/*/$
+Allow: /es/premios/*/$
+Allow: /play/*/$
+Allow: /es/jugar/*/$
 
 # Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget
 Disallow: /*?c=
@@ -90,6 +94,10 @@ Allow: /clubs/*/$
 Allow: /nations/*/$
 Allow: /es/clubes/*/$
 Allow: /es/selecciones/*/$
+Allow: /awards/*/$
+Allow: /es/premios/*/$
+Allow: /play/*/$
+Allow: /es/jugar/*/$
 Disallow: /*?c=
 Disallow: /*&c=
 Disallow: /*?challenge=

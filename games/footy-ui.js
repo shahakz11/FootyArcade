@@ -8762,12 +8762,14 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
     PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-    /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league|daily_reminder)_/.test(e);
+    /^(?:open_challenge|pass_and_play|private_league|backup|var|streak_freeze|daily_(?:leaderboard|reminder))_/.test(
+      e
+    );
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -8948,16 +8950,16 @@
       flushWithBeacon(pendingBatchUseBeacon);
     }
     outboundBatchQueue.push(payload);
-    const limit = batchHoldDepth > 0 ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
+    const limit = batchHoldDepth ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
     if (
-      (batchHoldDepth <= 0 && forceFlush) ||
+      (!batchHoldDepth && forceFlush) ||
       outboundBatchQueue.length >= limit ||
       batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
     ) {
       flushWithBeacon(useBeacon || pendingBatchUseBeacon);
       return;
     }
-    if (batchHoldDepth <= 0 && batchFlushTimer === null && typeof setTimeout === 'function') {
+    if (!batchHoldDepth && batchFlushTimer === null && typeof setTimeout === 'function') {
       batchFlushTimer = setTimeout(() => {
         batchFlushTimer = null;
         flushAnalyticsBatch();
@@ -8974,7 +8976,7 @@
     }
     withBatchHold(() => {
       beforeFlush?.();
-      for (const e of q) trackEvent(e[0], e[1], e[2]);
+      for (const e of q) trackEvent(...e);
     });
   }
 
@@ -8984,8 +8986,7 @@
     if (c !== 'granted' || isOffLine()) return 0;
     const valid = readOfflineQ();
     if (!valid?.length) return (valid && rmOfflineQ(), 0);
-    const deliveries = [];
-    activeReplayPromises = deliveries;
+    const deliveries = (activeReplayPromises = []);
     try {
       withBatchHold(() => {
         const origin = W()?.location?.origin || '';
@@ -9303,9 +9304,7 @@
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
     const cur = getActiveLocale();
-    container.innerHTML = (
-      FootyI18n.hasPortugueseCounterpart?.() ? ['en', 'es', 'pt'] : ['en', 'es']
-    )
+    container.innerHTML = csv(`en,es${FootyI18n.hasPortugueseCounterpart?.() ? ',pt' : ''}`)
       .map((c) => {
         const up = c.toUpperCase();
         return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;
@@ -11963,29 +11962,22 @@
     locale,
     extra
   ) {
-    const spy = _ui()?.trackEvent;
-    if (spy && spy !== trackEvent) {
-      return spy('daily_scorecard_share', {
-        method,
-        shareChannel,
-        share_surface: shareSurface,
-        shareUrl,
-        daily_completed: snapshot.completed,
-        streak,
-        locale,
-        ...extra,
-      });
-    }
-    return trackEvent('daily_scorecard_share', {
+    const payload = {
       method,
       shareChannel,
       share_surface: shareSurface,
       shareUrl,
       daily_completed: snapshot.completed,
       streak,
+      arcade_streak: streak,
       locale,
       ...extra,
-    });
+    };
+    const spy = _ui()?.trackEvent;
+    if (spy && spy !== trackEvent) {
+      return spy('daily_scorecard_share', payload);
+    }
+    return trackEvent('daily_scorecard_share', payload);
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
@@ -12054,8 +12046,8 @@
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
     const isEs = lang === 'es';
     const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard';
-    const trackShare = (method, ch, url) =>
-      _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang);
+    const trackShare = (method, ch, url, extra) =>
+      _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang, extra);
     const copiedMsg = _scTr(
       'daily_scorecard_copied',
       isEs
@@ -12113,9 +12105,15 @@
         return { method: 'clipboard', copied: true, text: res.text };
       }
       (_ui()?.toast || toast)?.(failedMsg, 'error');
+      trackShare('clipboard_failed', 'clipboard', res.url, {
+        outcome_reason: 'clipboard_write_failed',
+      });
       return { method: 'clipboard', copied: false, text: res.text };
     } catch (_) {
       (_ui()?.toast || toast)?.(failedMsg, 'error');
+      trackShare('clipboard_failed', 'clipboard', clipboardUrl, {
+        outcome_reason: 'clipboard_write_failed',
+      });
       return { method: 'clipboard', copied: false, text: clipboardText };
     }
   }
@@ -27769,8 +27767,15 @@
     };
 
     toggleBtn.addEventListener('click', () => {
-      const cur = toggleBtn.getAttribute('aria-expanded') === 'true';
-      setExpanded(!cur);
+      const nextExpanded = toggleBtn.getAttribute('aria-expanded') !== 'true';
+      setExpanded(nextExpanded);
+      trackEvent('guess_timeline_toggle', {
+        gameId: opts.gameId,
+        value: nextExpanded ? 'expand' : 'collapse',
+        total_count: summary.steps.length,
+        won: opts.won,
+        outcome: opts.outcome,
+      });
     });
   }
 
@@ -28012,9 +28017,23 @@
     let stopDailyCountdown = null;
     let benchmarkSeq = 0;
     let challengeRenderSeq = 0;
+    let pngPreviewSeq = 0;
+    let pngPreviewOpenedAt = 0;
+    let pngPreviewEntrySource = '';
     let currentRefreshCallback = null;
     let confettiHandle = null;
     let countUpRaf = null;
+
+    function trackPngPreviewClose(reason, fallbackEntrySource) {
+      if (pngPreviewOpenedAt <= 0) return;
+      const durationMs = Math.max(0, Date.now() - pngPreviewOpenedAt);
+      trackEvent('png_preview_close', {
+        entry_source: pngPreviewEntrySource || fallbackEntrySource || '',
+        reason,
+        duration_ms: durationMs,
+      });
+      pngPreviewOpenedAt = 0;
+    }
 
     function clearCelebrationEffects() {
       if (confettiHandle) {
@@ -28549,6 +28568,12 @@
     this.hide = () => {
       benchmarkSeq += 1;
       challengeRenderSeq += 1;
+      const openPngSheet = $id('fa-png-preview-sheet');
+      if (openPngSheet && !openPngSheet.classList?.contains?.('hidden') && pngPreviewOpenedAt > 0) {
+        openPngSheet.classList?.add?.('hidden');
+        pngPreviewSeq += 1;
+        trackPngPreviewClose('modal_close');
+      }
       if (
         currentRefreshCallback &&
         runtimeState.refreshModalChallengeCards === currentRefreshCallback
@@ -29676,6 +29701,9 @@
       // Hide any stale inline PNG preview sheet on modal show
       const stalePngSheet = $id('fa-png-preview-sheet');
       if (stalePngSheet) stalePngSheet.classList?.add?.('hidden');
+      pngPreviewSeq += 1;
+      pngPreviewOpenedAt = 0;
+      pngPreviewEntrySource = '';
 
       // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
       const shareBtn = $id('modal-share-btn');
@@ -30725,9 +30753,6 @@
           };
       };
 
-      let pngPreviewSeq = 0;
-      let pngPreviewOpenedAt = 0;
-      let pngPreviewEntrySource = '';
       const openPngPreviewSheet = (triggerEl, openOpts) => {
         const refresh = Boolean(openOpts && typeof openOpts === 'object' && openOpts.refresh);
         const explicitEntrySource =
@@ -30764,21 +30789,11 @@
         );
         const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
-        const trackPngPreviewClose = (reason) => {
-          const durationMs =
-            pngPreviewOpenedAt > 0 ? Math.max(0, Date.now() - pngPreviewOpenedAt) : 0;
-          trackEvent('png_preview_close', {
-            entry_source: pngPreviewEntrySource || resolvedEntrySource,
-            reason,
-            duration_ms: durationMs,
-          });
-          pngPreviewOpenedAt = 0;
-        };
-
         let sheet = $id('fa-png-preview-sheet');
         if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
           sheet.classList?.add?.('hidden');
-          trackPngPreviewClose('toggle_btn');
+          pngPreviewSeq += 1;
+          trackPngPreviewClose('toggle_btn', resolvedEntrySource);
           triggerEl?.focus?.();
           return;
         }
@@ -30830,7 +30845,8 @@
           closeBtn.onclick = (e) => {
             e?.preventDefault?.();
             sheet.classList?.add?.('hidden');
-            trackPngPreviewClose('close_btn');
+            pngPreviewSeq += 1;
+            trackPngPreviewClose('close_btn', resolvedEntrySource);
             triggerEl?.focus?.();
           };
         }

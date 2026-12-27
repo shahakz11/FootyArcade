@@ -2684,6 +2684,258 @@ function runTests() {
     );
   }
 
+  // 16. handleCreatePrivateLeague_ & handleJoinPrivateLeague_ reuse post-write rows and mark touched cache:
+  //     - With entries + includeSnapshotPeriod: 0 post-lock batchGet, 0 post-lock Private_Leagues reads, 1 DocumentLock total
+  //     - With empty entries + includeSnapshotPeriod: 0 post-lock batchGet, 1 post-lock Daily_Leaderboard_Entries Values.get
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const leagueHeaders = [
+      'League Code',
+      'League Name',
+      'Created By',
+      'Created At',
+      'Last Active At',
+    ];
+    const memberHeaders = ['League Code', 'Participant ID', 'Player Name', 'Joined At', 'Status'];
+    const lbHeaders = [
+      'UTC Date',
+      'Participant ID',
+      'Player Name',
+      'Game ID',
+      'Raw Score',
+      'Max Score',
+      'Normalized Points',
+      'Updated At',
+    ];
+
+    const leaguesSheet = createMockSheet([leagueHeaders]);
+    const membersSheet = createMockSheet([memberHeaders]);
+    const lbSheet = createMockSheet([lbHeaders]);
+
+    const sheetsMap = {
+      Private_Leagues: leaguesSheet,
+      Private_League_Members: membersSheet,
+      Daily_Leaderboard_Entries: lbSheet,
+    };
+
+    const parseRange = (a1) => {
+      const bang = String(a1).indexOf('!');
+      const sheetName = String(a1)
+        .slice(0, bang)
+        .replace(/^'+|'+$/g, '');
+      const cellPart = String(a1).slice(bang + 1);
+      const [startRef, endRef] = cellPart.split(':');
+      const colToIdx = (letters) => {
+        let n = 0;
+        for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+        return n - 1;
+      };
+      const parseRef = (ref) => {
+        const m = /^([A-Z]+)(\d+)?$/i.exec(ref);
+        return { col: colToIdx(m[1].toUpperCase()), row: m[2] ? parseInt(m[2], 10) : null };
+      };
+      const s = parseRef(startRef);
+      const e = endRef ? parseRef(endRef) : s;
+      return { sheetName, startRow: s.row || 1, endRow: e.row, startCol: s.col, endCol: e.col };
+    };
+    const readRange = (a1) => {
+      const p = parseRange(a1);
+      const sheet = sheetsMap[p.sheetName];
+      const maxRow = p.endRow ? Math.min(p.endRow, sheet._rows.length) : sheet._rows.length;
+      const out = [];
+      for (let r = p.startRow - 1; r < maxRow; r++) {
+        const row = sheet._rows[r] || [];
+        const slice = [];
+        for (let c = p.startCol; c <= p.endCol; c++) {
+          slice.push(row[c] !== undefined ? row[c] : '');
+        }
+        out.push(slice);
+      }
+      return out;
+    };
+    const writeRange = (a1, values) => {
+      const p = parseRange(a1);
+      const sheet = sheetsMap[p.sheetName];
+      for (let r = 0; r < values.length; r++) {
+        const rowIdx = p.startRow - 1 + r;
+        while (sheet._rows.length <= rowIdx) sheet._rows.push([]);
+        for (let c = 0; c < values[r].length; c++) {
+          sheet._rows[rowIdx][p.startCol + c] = values[r][c];
+        }
+      }
+    };
+
+    const v4ReadEvents = [];
+    const sheetsApi = {
+      Spreadsheets: {
+        Values: {
+          get(spreadsheetId, range) {
+            v4ReadEvents.push({
+              method: 'get',
+              range,
+              docLockHeld: env.isDocLockHeld(),
+            });
+            const values = readRange(range);
+            return values.length > 0 ? { range, values } : { range };
+          },
+          batchGet(spreadsheetId, params) {
+            const ranges = Array.from((params && params.ranges) || []);
+            v4ReadEvents.push({
+              method: 'batchGet',
+              ranges,
+              docLockHeld: env.isDocLockHeld(),
+            });
+            return {
+              spreadsheetId,
+              valueRanges: ranges.map((range) => {
+                const values = readRange(range);
+                return values.length > 0 ? { range, values } : { range };
+              }),
+            };
+          },
+          append(resource, spreadsheetId, range) {
+            const p = parseRange(range);
+            const sheet = sheetsMap[p.sheetName];
+            for (const row of resource.values || []) sheet._rows.push([...row]);
+            return { spreadsheetId };
+          },
+          batchUpdate(resource, spreadsheetId) {
+            for (const item of resource.data || []) writeRange(item.range, item.values || []);
+            return { spreadsheetId };
+          },
+        },
+      },
+    };
+
+    const env = createInstrumentedEnv({
+      sheets: sheetsMap,
+      sheetsApi,
+      extraProps: { SPREADSHEET_ID: 'sheet-id-123' },
+    });
+
+    // Warm init & header caches so handlers execute on Sheets v4 fast path
+    env.cacheStore.set(env.sandbox.SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUES, 'true');
+    env.cacheStore.set(env.sandbox.SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS, 'true');
+    env.cacheStore.set(env.sandbox.SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD, 'true');
+    env.cacheStore.set(
+      env.sandbox.SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUES,
+      JSON.stringify(leagueHeaders)
+    );
+    env.cacheStore.set(
+      env.sandbox.SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+      JSON.stringify(memberHeaders)
+    );
+    env.cacheStore.set(
+      env.sandbox.SHEET_HEADERS_CACHE_KEY_DAILY_LEADERBOARD,
+      JSON.stringify(lbHeaders)
+    );
+
+    const callPost = (payload) =>
+      JSON.parse(
+        env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()
+      );
+
+    // 16a. Create with entries + includeSnapshotPeriod -> 0 post-lock batchGet, 0 post-lock get, 1 docLock
+    v4ReadEvents.length = 0;
+    const docLocksBeforeCreate = env.lockStats.docLockAcquires;
+    const created = callPost({
+      type: 'create_private_league',
+      participantId: 'p_v4_creator_1',
+      nickname: 'CreatorV4',
+      leagueName: 'V4 FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.snapshot.me.totalPoints, 90);
+    assert.strictEqual(env.lockStats.docLockAcquires - docLocksBeforeCreate, 1);
+    const createPostLock = v4ReadEvents.filter((e) => !e.docLockHeld);
+    assert.strictEqual(
+      createPostLock.filter((e) => e.method === 'batchGet').length,
+      0,
+      'Create with entries must perform 0 post-lock batchGet calls'
+    );
+    assert.strictEqual(
+      createPostLock.filter((e) => e.method === 'get').length,
+      0,
+      'Create with entries must perform 0 post-lock Values.get calls'
+    );
+
+    // 16b. Join with entries + includeSnapshotPeriod -> 0 post-lock batchGet, 0 post-lock get, 1 docLock
+    v4ReadEvents.length = 0;
+    const docLocksBeforeJoin = env.lockStats.docLockAcquires;
+    const joined = callPost({
+      type: 'join_private_league',
+      participantId: 'p_v4_joiner_1',
+      nickname: 'JoinerV4',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_scorers', score: 8, maxScore: 10 }],
+    });
+    assert.strictEqual(joined.status, 'success');
+    assert.strictEqual(joined.snapshot.league.memberCount, 2);
+    assert.strictEqual(joined.snapshot.me.totalPoints, 80);
+    assert.strictEqual(env.lockStats.docLockAcquires - docLocksBeforeJoin, 1);
+    const joinPostLock = v4ReadEvents.filter((e) => !e.docLockHeld);
+    assert.strictEqual(
+      joinPostLock.filter((e) => e.method === 'batchGet').length,
+      0,
+      'Join with entries must perform 0 post-lock batchGet calls'
+    );
+    assert.strictEqual(
+      joinPostLock.filter((e) => e.method === 'get').length,
+      0,
+      'Join with entries must perform 0 post-lock Values.get calls'
+    );
+
+    // 16c. Create with empty entries + includeSnapshotPeriod -> 0 post-lock batchGet, 1 post-lock Daily_Leaderboard_Entries get
+    v4ReadEvents.length = 0;
+    const createdEmpty = callPost({
+      type: 'create_private_league',
+      participantId: 'p_v4_creator_2',
+      nickname: 'EmptyCreateV4',
+      leagueName: 'Empty V4 FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [],
+    });
+    assert.strictEqual(createdEmpty.status, 'success');
+    const createEmptyPostLock = v4ReadEvents.filter((e) => !e.docLockHeld);
+    assert.strictEqual(createEmptyPostLock.filter((e) => e.method === 'batchGet').length, 0);
+    assert.strictEqual(createEmptyPostLock.filter((e) => e.method === 'get').length, 1);
+    assert.ok(
+      createEmptyPostLock[0].range.startsWith("'Daily_Leaderboard_Entries'!A2:"),
+      `Expected Daily_Leaderboard_Entries read, got ${createEmptyPostLock[0].range}`
+    );
+
+    // 16d. Join with empty entries + includeSnapshotPeriod -> 0 post-lock batchGet, 1 post-lock Daily_Leaderboard_Entries get
+    v4ReadEvents.length = 0;
+    const joinedEmpty = callPost({
+      type: 'join_private_league',
+      participantId: 'p_v4_joiner_2',
+      nickname: 'EmptyJoinV4',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'weekly',
+      entries: [],
+    });
+    assert.strictEqual(joinedEmpty.status, 'success');
+    assert.strictEqual(joinedEmpty.snapshot.league.memberCount, 3);
+    const joinEmptyPostLock = v4ReadEvents.filter((e) => !e.docLockHeld);
+    assert.strictEqual(joinEmptyPostLock.filter((e) => e.method === 'batchGet').length, 0);
+    assert.strictEqual(joinEmptyPostLock.filter((e) => e.method === 'get').length, 1);
+    assert.ok(
+      joinEmptyPostLock[0].range.startsWith("'Daily_Leaderboard_Entries'!A2:"),
+      `Expected Daily_Leaderboard_Entries read, got ${joinEmptyPostLock[0].range}`
+    );
+
+    console.log(
+      '  ✓ Private league create/join reuse post-write rows & touched cache (0 post-lock v4 reads with entries; 1 Daily_Leaderboard_Entries read without entries)'
+    );
+  }
+
   console.log('\n✅ All GAS lock isolation & batched rate-limit RPC tests passed!');
 }
 

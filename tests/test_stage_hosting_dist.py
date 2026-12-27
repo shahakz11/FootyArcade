@@ -13,8 +13,12 @@ from scripts.stage_hosting_dist import (
     ALLOWED_RUNTIME_GAMES_JSON_KEYS,
     EXPECTED_LEAGUE_PACK_COUNT,
     FORBIDDEN_EXTENSIONS,
+    HIGH_DIST_RATIO,
     MAX_DIST_BYTES,
     MAX_STAGED_GAMES_JSON_BYTES,
+    WARN_DIST_RATIO,
+    _compact_html_whitespace,
+    evaluate_dist_utilization,
     main,
     stage_hosting_dist,
     verify_staged_dist,
@@ -2060,6 +2064,269 @@ class TestStageHostingDist(unittest.TestCase):
             expected_dirs,
             f"deploy.yml cleanup dirs {cleaned_dirs} must match ALLOWED_PUBLIC_DIRS - {{'assets'}} ({sorted(expected_dirs)})",
         )
+
+    def test_compact_html_whitespace_strips_indentation_and_preserves_protected_blocks(self):
+        """_compact_html_whitespace strips indentation/blank lines outside protected tags while preserving script/style/pre/textarea verbatim."""
+        sample = (
+            "<!DOCTYPE html>\n"
+            "<html>\n"
+            "  <head>\n"
+            "\n"
+            "    <style>\n"
+            "      .card {\n"
+            "        color: #0f172a;\n"
+            "      }\n"
+            "    </style>\n"
+            '    <script type="application/ld+json">\n'
+            '      {"@context": "https://schema.org", "name": "Playmaker"}\n'
+            "    </script>\n"
+            "  </head>\n"
+            "  <body>\n"
+            "    \n"
+            "    <main>\n"
+            "      <h1>Hello</h1>\n"
+            "      <pre>\n"
+            "        line 1\n"
+            "\n"
+            "        line 2\n"
+            "      </pre>\n"
+            "      <textarea>\n"
+            "        keep   spaces\n"
+            "      </textarea>\n"
+            "    </main>\n"
+            '    <script id="daily-game-data">\n'
+            '      const DAILY_GAME = {"id": 1, "note": "  spaced  "};\n'
+            "    </script>\n"
+            "  </body>\n"
+            "</html>\n"
+        )
+        compacted = _compact_html_whitespace(sample)
+        self.assertLess(len(compacted), len(sample))
+        # Outside protected tags: leading indentation and blank lines removed
+        self.assertIn("<h1>Hello</h1>\n<pre>", compacted)
+        self.assertNotIn("    <main>", compacted)
+        self.assertNotIn("\n\n    <main>", compacted)
+        # Protected tags preserved verbatim
+        self.assertIn(
+            "<style>\n      .card {\n        color: #0f172a;\n      }\n    </style>",
+            compacted,
+        )
+        self.assertIn(
+            '<script type="application/ld+json">\n      {"@context": "https://schema.org", "name": "Playmaker"}\n    </script>',
+            compacted,
+        )
+        self.assertIn("<pre>\n        line 1\n\n        line 2\n      </pre>", compacted)
+        self.assertIn("<textarea>\n        keep   spaces\n      </textarea>", compacted)
+        self.assertIn(
+            '<script id="daily-game-data">\n      const DAILY_GAME = {"id": 1, "note": "  spaced  "};\n    </script>',
+            compacted,
+        )
+
+    def test_stage_hosting_dist_prunes_orphan_name_pools_and_verifies_references(self):
+        """stage_hosting_dist copies only referenced pc_names_*.json pools and verify_staged_dist rejects orphans and missing pools."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp) / "repo"
+            # Reuse _build_synthetic_staged_dist to scaffold a valid source tree, then rename to fake_root
+            scaffold = _build_synthetic_staged_dist(Path(tmp), include_league_pack=True)
+            scaffold.rename(fake_root)
+
+            # Add references from puzzle archive, league pool, and compiled game HTML
+            puzzle_dir = fake_root / "games" / "puzzles" / "top_transfers"
+            puzzle_dir.mkdir(parents=True, exist_ok=True)
+            (puzzle_dir / "p1.json").write_text(
+                json.dumps(
+                    {
+                        "puzzleNum": 1,
+                        "data": {"steps": [{"valid_names_pool": {"id": "pc_names_a11111111111"}}]},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            league_pool_path = (
+                fake_root / "games" / "league-packs" / "_pools" / "premier_league_pool.json"
+            )
+            league_pool_path.write_text(
+                json.dumps(
+                    {
+                        "valid_id_deltas": [1, 2, 3],
+                        "valid_names_pool": {"id": "pc_names_b22222222222"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            game_html = fake_root / "games" / "top_transfers.html"
+            game_html.write_text(
+                game_html.read_text(encoding="utf-8").replace(
+                    "</body>",
+                    '<script>const DAILY_GAME = {"valid_names_pool":{"id":"pc_names_c33333333333"}};</script></body>',
+                ),
+                encoding="utf-8",
+            )
+
+            # Populate source games/pools/ with the 3 referenced pools + 1 unreferenced orphan
+            src_pools = fake_root / "games" / "pools"
+            src_pools.mkdir(parents=True, exist_ok=True)
+            for pid in (
+                "pc_names_a11111111111",
+                "pc_names_b22222222222",
+                "pc_names_c33333333333",
+                "pc_names_orphan999999",
+            ):
+                (src_pools / f"{pid}.json").write_text('["Player A"]', encoding="utf-8")
+
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=fake_root, dist_dir=dist_dir)
+
+            staged_pools = {p.name for p in (dist_dir / "games" / "pools").glob("pc_names_*.json")}
+            self.assertEqual(
+                staged_pools,
+                {
+                    "pc_names_a11111111111.json",
+                    "pc_names_b22222222222.json",
+                    "pc_names_c33333333333.json",
+                },
+            )
+            self.assertFalse((dist_dir / "games" / "pools" / "pc_names_orphan999999.json").exists())
+
+            from datetime import date
+
+            errors, stats = verify_staged_dist(
+                dist_dir,
+                expected_league_pack_count=1,
+                today_date=date(2026, 7, 27),
+                require_puzzle_archive=False,
+            )
+            pool_errors = [e for e in errors if "name pool" in e.lower()]
+            self.assertEqual(pool_errors, [], f"Unexpected pool errors: {pool_errors}")
+            self.assertEqual(stats["name_pool_files"], 3)
+
+            # Inject an orphan into dist/games/pools/ -> verify_staged_dist must fail
+            (dist_dir / "games" / "pools" / "pc_names_leaked000000.json").write_text(
+                '["Orphan"]', encoding="utf-8"
+            )
+            errors_orphan, _ = verify_staged_dist(
+                dist_dir,
+                expected_league_pack_count=1,
+                today_date=date(2026, 7, 27),
+                require_puzzle_archive=False,
+            )
+            self.assertTrue(
+                any(
+                    "Unreferenced orphan name pool" in e and "pc_names_leaked000000.json" in e
+                    for e in errors_orphan
+                ),
+                f"Expected orphan pool error, got: {errors_orphan}",
+            )
+
+            # Remove a referenced pool -> verify_staged_dist must report missing referenced pool
+            (dist_dir / "games" / "pools" / "pc_names_leaked000000.json").unlink()
+            (dist_dir / "games" / "pools" / "pc_names_a11111111111.json").unlink()
+            errors_missing, _ = verify_staged_dist(
+                dist_dir,
+                expected_league_pack_count=1,
+                today_date=date(2026, 7, 27),
+                require_puzzle_archive=False,
+            )
+            self.assertTrue(
+                any(
+                    "Missing referenced name pool" in e and "pc_names_a11111111111.json" in e
+                    for e in errors_missing
+                ),
+                f"Expected missing pool error, got: {errors_missing}",
+            )
+
+    def test_dist_utilization_warning_thresholds_and_directory_breakdown(self):
+        """Non-blocking warnings trigger at 85% and 90% while >100% remains a hard failure, and CLI prints directory breakdown."""
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        self.assertAlmostEqual(WARN_DIST_RATIO, 0.85)
+        self.assertAlmostEqual(HIGH_DIST_RATIO, 0.90)
+
+        level_ok, msg_ok = evaluate_dist_utilization(800, 1000)
+        self.assertIsNone(level_ok)
+        self.assertIsNone(msg_ok)
+
+        level_warn, msg_warn = evaluate_dist_utilization(850, 1000)
+        self.assertEqual(level_warn, "WARN")
+        self.assertIn("WARNING (>= 85%)", msg_warn)
+
+        level_high, msg_high = evaluate_dist_utilization(900, 1000)
+        self.assertEqual(level_high, "HIGH")
+        self.assertIn("WARNING (HIGH >= 90%)", msg_high)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp), include_league_pack=False)
+            errors, stats = verify_staged_dist(dist_dir, expected_league_pack_count=None)
+            self.assertEqual(errors, [])
+            total_bytes = stats["bytes"]
+            self.assertGreater(total_bytes, 0)
+            self.assertIn("games/", stats["dir_bytes"])
+
+            # 1) Below 85% -> exit 0, directory breakdown printed, no WARNING
+            buf_out = io.StringIO()
+            with redirect_stdout(buf_out):
+                rc_ok = main(
+                    [
+                        "--output",
+                        str(dist_dir),
+                        "--verify-only",
+                        "--max-bytes",
+                        str(int(total_bytes / 0.50)),
+                    ]
+                )
+            self.assertEqual(rc_ok, 0)
+            self.assertIn("Directory breakdown", buf_out.getvalue())
+            self.assertNotIn("WARNING", buf_out.getvalue())
+
+            # 2) Between 85% and 90% -> exit 0 (non-blocking), prints >= 85% warning
+            buf_warn = io.StringIO()
+            with redirect_stdout(buf_warn):
+                rc_warn = main(
+                    [
+                        "--output",
+                        str(dist_dir),
+                        "--verify-only",
+                        "--max-bytes",
+                        str(int(total_bytes / 0.87)),
+                    ]
+                )
+            self.assertEqual(rc_warn, 0)
+            self.assertIn("Directory breakdown", buf_warn.getvalue())
+            self.assertIn("WARNING (>= 85%)", buf_warn.getvalue())
+
+            # 3) Between 90% and 100% -> exit 0 (non-blocking), prints HIGH >= 90% warning
+            buf_high = io.StringIO()
+            with redirect_stdout(buf_high):
+                rc_high = main(
+                    [
+                        "--output",
+                        str(dist_dir),
+                        "--verify-only",
+                        "--max-bytes",
+                        str(int(total_bytes / 0.95)),
+                    ]
+                )
+            self.assertEqual(rc_high, 0)
+            self.assertIn("Directory breakdown", buf_high.getvalue())
+            self.assertIn("WARNING (HIGH >= 90%)", buf_high.getvalue())
+
+            # 4) Above 100% -> exit 1 (hard blocking gate)
+            buf_fail_out = io.StringIO()
+            buf_fail_err = io.StringIO()
+            with redirect_stdout(buf_fail_out), redirect_stderr(buf_fail_err):
+                rc_fail = main(
+                    [
+                        "--output",
+                        str(dist_dir),
+                        "--verify-only",
+                        "--max-bytes",
+                        str(max(1, total_bytes - 10)),
+                    ]
+                )
+            self.assertEqual(rc_fail, 1)
+            self.assertIn("Directory breakdown", buf_fail_out.getvalue())
+            self.assertIn("exceeds ceiling", buf_fail_err.getvalue())
 
 
 if __name__ == "__main__":

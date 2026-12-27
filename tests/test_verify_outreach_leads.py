@@ -749,8 +749,11 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             "<html>OK</html>", status=200, url="https://planetsport.example/contact"
         )
 
+        opener_502 = mock.MagicMock()
+        opener_502.open.side_effect = [err_502, ok_resp]
         with (
-            mock.patch("urllib.request.urlopen", side_effect=[err_502, ok_resp]) as m_open,
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=opener_502),
             mock.patch("time.sleep") as m_sleep,
         ):
             status, final_url, body, err, headers = verifier.fetch_http_status(
@@ -761,14 +764,17 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             self.assertEqual(body, "<html>OK</html>")
             self.assertIsNone(err)
             self.assertEqual(headers, {})
-            self.assertEqual(m_open.call_count, 2)
+            self.assertEqual(opener_502.open.call_count, 2)
             m_sleep.assert_called_once_with(0.1)
 
+        opener_timeout = mock.MagicMock()
+        opener_timeout.open.side_effect = [
+            urllib.error.URLError(TimeoutError("timed out")),
+            ok_resp,
+        ]
         with (
-            mock.patch(
-                "urllib.request.urlopen",
-                side_effect=[urllib.error.URLError(TimeoutError("timed out")), ok_resp],
-            ) as m_open,
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=opener_timeout),
             mock.patch("time.sleep") as m_sleep,
         ):
             status, _final, _body, err, _headers = verifier.fetch_http_status(
@@ -776,14 +782,17 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             self.assertIsNone(err)
-            self.assertEqual(m_open.call_count, 2)
+            self.assertEqual(opener_timeout.open.call_count, 2)
             m_sleep.assert_called_once_with(0.2)
 
         err_404 = urllib.error.HTTPError(
             "https://planetsport.example/missing", 404, "Not Found", hdrs={}, fp=None
         )
+        opener_404 = mock.MagicMock()
+        opener_404.open.side_effect = [err_404]
         with (
-            mock.patch("urllib.request.urlopen", side_effect=[err_404]) as m_open,
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=opener_404),
             mock.patch("time.sleep") as m_sleep,
         ):
             status, _final, _body, err, _headers = verifier.fetch_http_status(
@@ -791,7 +800,7 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             )
             self.assertEqual(status, 404)
             self.assertEqual(err, "HTTP 404")
-            self.assertEqual(m_open.call_count, 1)
+            self.assertEqual(opener_404.open.call_count, 1)
             m_sleep.assert_not_called()
 
     def test_is_football_trivia_directory_excludes_podcast_rows(self):
@@ -901,7 +910,12 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             hdrs={},
             fp=fp_429,
         )
-        with mock.patch("urllib.request.urlopen", side_effect=[err_429]):
+        opener_429 = mock.MagicMock()
+        opener_429.open.side_effect = [err_429]
+        with (
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=opener_429),
+        ):
             status, final_url, body, err, headers = verifier.fetch_http_status(
                 "https://waf-target.example/contact", max_bytes=24, retries=2
             )
@@ -928,8 +942,11 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             hdrs={},
             fp=fp_503_final,
         )
+        opener_503 = mock.MagicMock()
+        opener_503.open.side_effect = [err_503_retry, err_503_final]
         with (
-            mock.patch("urllib.request.urlopen", side_effect=[err_503_retry, err_503_final]),
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=opener_503),
             mock.patch("time.sleep") as m_sleep,
         ):
             status, _final, body, err, _headers = verifier.fetch_http_status(
@@ -999,11 +1016,14 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
                 )
             return FakeResponse("<html>OK</html>", status=200, url=url)
 
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_urlopen
         with (
             mock.patch.object(
                 verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
             ),
-            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
             mock.patch("time.sleep"),
         ):
             verifier.run_live_checks(en, es, report, max_workers=2)
@@ -1217,7 +1237,12 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         ok_resp = HeaderResponse(
             "<html>OK</html>", 200, "https://headers.example/contact", {"Server": "Nginx"}
         )
-        with mock.patch("urllib.request.urlopen", return_value=ok_resp):
+        ok_opener = mock.MagicMock()
+        ok_opener.open.return_value = ok_resp
+        with (
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=ok_opener),
+        ):
             status, _final, _body, err, headers = verifier.fetch_http_status(
                 "https://headers.example/contact"
             )
@@ -1264,11 +1289,14 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
                 )
             return FakeResponse("<html>OK</html>", status=200, url=url)
 
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_urlopen
         with (
             mock.patch.object(
                 verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
             ),
-            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
         ):
             verifier.run_live_checks(en, es, report, max_workers=2)
 
@@ -1896,6 +1924,360 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertIn("2026-06-05", stale_warnings[0])
         self.assertNotIn("Football Whispers Clone", "\n".join(stale_warnings))
         self.assertNotIn("Multi Feed ES", "\n".join(stale_warnings))
+
+
+class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
+    def test_fetch_http_status_rejects_unsafe_schemes_ip_literals_ports_and_credentials(self):
+        unsafe_urls = (
+            "file:///etc/passwd",
+            "ftp://public.example/feed.xml",
+            "http://127.0.0.1/secret",
+            "http://127.0.0.1:8080/secret",
+            "http://[::1]/secret",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://user:pass@public.example/contact",
+            "https://public.example:8443/contact",
+            "http://localhost/admin",
+            "http://metadata.internal/computeMetadata/v1/",
+            "http://printer.local/status",
+            "https://public.example/path\r\nX-Injected: 1",
+        )
+        for bad_url in unsafe_urls:
+            with self.subTest(url=bad_url):
+                with (
+                    mock.patch("urllib.request.build_opener") as m_opener,
+                    mock.patch("socket.getaddrinfo") as m_dns,
+                    mock.patch("time.sleep") as m_sleep,
+                ):
+                    status, final_url, body, err, headers = verifier.fetch_http_status(
+                        bad_url, retries=2, backoff_seconds=0.1
+                    )
+                self.assertIsNone(status)
+                self.assertEqual(final_url, bad_url)
+                self.assertEqual(body, "")
+                self.assertIsNotNone(err)
+                self.assertIn("Blocked", err)
+                self.assertEqual(headers, {})
+                m_opener.assert_not_called()
+                m_dns.assert_not_called()
+                m_sleep.assert_not_called()
+
+    def test_fetch_http_status_rejects_private_loopback_mapped_ipv6_and_dns_failures(self):
+        import socket
+
+        blocked_ip_sets = (
+            [("127.0.0.1",)],
+            [("::1",)],
+            [("10.0.0.5",)],
+            [("192.168.1.10",)],
+            [("169.254.169.254",)],
+            [("::ffff:127.0.0.1",)],
+            [("::ffff:169.254.169.254",)],
+            [("93.184.216.34",), ("127.0.0.1",)],
+        )
+        for ip_tuples in blocked_ip_sets:
+            addrinfo_rows = [
+                (
+                    socket.AF_INET6 if ":" in ip else socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    (ip, 0),
+                )
+                for (ip,) in ip_tuples
+            ]
+            with self.subTest(ips=ip_tuples):
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=addrinfo_rows),
+                    mock.patch("urllib.request.build_opener") as m_build,
+                    mock.patch("time.sleep") as m_sleep,
+                ):
+                    fake_opener = mock.MagicMock()
+                    m_build.return_value = fake_opener
+                    status, final_url, body, err, headers = verifier.fetch_http_status(
+                        "https://evil-dns.example/contact", retries=2, backoff_seconds=0.1
+                    )
+                self.assertIsNone(status)
+                self.assertEqual(final_url, "https://evil-dns.example/contact")
+                self.assertEqual(body, "")
+                self.assertIn("Blocked non-public or unresolvable host", err or "")
+                self.assertEqual(headers, {})
+                fake_opener.open.assert_not_called()
+                m_sleep.assert_not_called()
+
+        # DNS lookup failure must fail closed without retrying or opening connections
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("NXDOMAIN")),
+            mock.patch("urllib.request.build_opener") as m_build,
+            mock.patch("time.sleep") as m_sleep,
+        ):
+            fake_opener = mock.MagicMock()
+            m_build.return_value = fake_opener
+            status, _final, _body, err, _headers = verifier.fetch_http_status(
+                "https://unresolvable.example/contact", retries=2, backoff_seconds=0.1
+            )
+        self.assertIsNone(status)
+        self.assertIn("Blocked non-public or unresolvable host", err or "")
+        fake_opener.open.assert_not_called()
+        m_sleep.assert_not_called()
+
+    def test_fetch_http_status_blocks_unsafe_redirects_and_allows_public_cross_domain_redirects(
+        self,
+    ):
+        import socket
+
+        # 1. Redirects to loopback, metadata, file://, non-standard port, or private-DNS host must be blocked
+        blocked_targets = (
+            "http://127.0.0.1/redirect-canary",
+            "http://[::1]/redirect-canary",
+            "http://169.254.169.254/latest/meta-data/",
+            "file:///etc/passwd",
+            "https://public-next.example:8080/internal",
+            "//127.0.0.1/protocol-relative",
+        )
+        for loc in blocked_targets:
+            with self.subTest(location=loc):
+                redir_err = urllib.error.HTTPError(
+                    "https://lead.example/contact",
+                    302,
+                    "Found",
+                    hdrs={"Location": loc},
+                    fp=None,
+                )
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = [redir_err]
+                with (
+                    mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    status, final_url, body, err, headers = verifier.fetch_http_status(
+                        "https://lead.example/contact"
+                    )
+                self.assertIsNone(status)
+                self.assertEqual(final_url, "https://lead.example/contact")
+                self.assertEqual(body, "")
+                self.assertIn("Blocked unsafe redirect target", err or "")
+                self.assertEqual(headers, {})
+                self.assertEqual(fake_opener.open.call_count, 1)
+
+        # 2. Redirect to a public FQDN whose DNS resolves to a private IP must be blocked before hop 2 opens
+        redir_private_dns = urllib.error.HTTPError(
+            "https://lead.example/contact",
+            302,
+            "Found",
+            hdrs={"Location": "https://rebind.example/secret"},
+            fp=None,
+        )
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = [redir_private_dns]
+
+        def fake_getaddrinfo(host, port, type=0):
+            ip = "93.184.216.34" if host == "lead.example" else "::ffff:127.0.0.1"
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            return [(family, socket.SOCK_STREAM, 6, "", (ip, 0))]
+
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            status, final_url, _body, err, _headers = verifier.fetch_http_status(
+                "https://lead.example/contact"
+            )
+        self.assertIsNone(status)
+        self.assertEqual(final_url, "https://rebind.example/secret")
+        self.assertIn("Blocked non-public or unresolvable host", err or "")
+        self.assertEqual(fake_opener.open.call_count, 1)
+
+        # 3. Redirect loop exceeding max_hops must be blocked
+        loop_opener = mock.MagicMock()
+        loop_opener.open.side_effect = lambda req, timeout=10: (_ for _ in ()).throw(
+            urllib.error.HTTPError(
+                req.full_url,
+                302,
+                "Found",
+                hdrs={"Location": "/loop"},
+                fp=None,
+            )
+        )
+        with (
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=loop_opener),
+        ):
+            status, _final, _body, err, _headers = verifier.fetch_http_status(
+                "https://loop.example/start", max_hops=3
+            )
+        self.assertIsNone(status)
+        self.assertIn("exceeded max hops (3)", err or "")
+        self.assertEqual(loop_opener.open.call_count, 4)
+
+        # 4. Relative redirect followed by public cross-domain redirect must succeed
+        hop1 = urllib.error.HTTPError(
+            "https://oldbrand.example/",
+            301,
+            "Moved Permanently",
+            hdrs={"Location": "/moved"},
+            fp=None,
+        )
+        hop2 = urllib.error.HTTPError(
+            "https://oldbrand.example/moved",
+            302,
+            "Found",
+            hdrs={"Location": "https://newowner.example/home"},
+            fp=None,
+        )
+        hop3 = FakeResponse(
+            "<html>Welcome to NewOwner</html>",
+            status=200,
+            url="https://newowner.example/home",
+        )
+        ok_opener = mock.MagicMock()
+        ok_opener.open.side_effect = [hop1, hop2, hop3]
+        with (
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=ok_opener),
+        ):
+            status, final_url, body, err, _headers = verifier.fetch_http_status(
+                "https://oldbrand.example/"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(final_url, "https://newowner.example/home")
+        self.assertIn("NewOwner", body)
+        self.assertIsNone(err)
+        self.assertTrue(verifier.is_cross_domain_redirect("oldbrand.example", final_url))
+        self.assertEqual(ok_opener.open.call_count, 3)
+
+    def test_extract_feed_urls_and_apple_podcast_feed_filter_untrusted_urls(self):
+        html = (
+            "<html><head>"
+            '<link rel="alternate" type="application/rss+xml" href="http://127.0.0.1:9999/feed-canary.xml">'
+            '<link rel="alternate" type="application/rss+xml" href="http://[::1]/feed.xml">'
+            '<link rel="alternate" type="application/rss+xml" href="http://169.254.169.254/latest/meta-data/">'
+            '<link rel="alternate" type="application/rss+xml" href="file:///etc/passwd">'
+            '<link rel="alternate" type="application/rss+xml" href="https://user:pass@blog.example/feed.xml">'
+            '<link rel="alternate" type="application/rss+xml" href="https://blog.example:8443/feed.xml">'
+            '<link rel="alternate" type="application/rss+xml" href="http://localhost/feed.xml">'
+            '<link rel="alternate" type="application/rss+xml" href="/feed/">'
+            '<link rel="alternate" type="application/atom+xml" href="https://feeds.megaphone.fm/footy">'
+            "</head></html>"
+        )
+        extracted = verifier.extract_feed_urls_from_html("https://blog.example/contact", html)
+        self.assertEqual(
+            extracted,
+            [
+                "https://blog.example/feed/",
+                "https://feeds.megaphone.fm/footy",
+            ],
+        )
+
+        # Unsafe iTunes feedUrl must be rejected before calling fetch_http_status for the RSS feed
+        for bad_feed in (
+            "file:///etc/passwd",
+            "http://127.0.0.1/feed.xml",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://feeds.example:8443/rss.xml",
+        ):
+            with self.subTest(feed_url=bad_feed):
+                with mock.patch.object(
+                    verifier,
+                    "fetch_http_status",
+                    return_value=(
+                        200,
+                        "https://itunes.apple.com/lookup?id=12345",
+                        json.dumps({"results": [{"feedUrl": bad_feed}]}),
+                        None,
+                        {},
+                    ),
+                ) as m_fetch:
+                    emails, latest_dt, feed_url = verifier.fetch_apple_podcast_feed_info("12345")
+                self.assertEqual(emails, set())
+                self.assertIsNone(latest_dt)
+                self.assertIsNone(feed_url)
+                self.assertEqual(m_fetch.call_count, 1)
+
+    def test_local_loopback_canary_receives_zero_hits_during_live_checks(self):
+        import http.server
+        import threading
+
+        canary_hits: list[str] = []
+
+        class CanaryHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                canary_hits.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"CANARY HIT")
+
+            def log_message(self, format, *args):
+                return
+
+        canary_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), CanaryHandler)
+        canary_port = canary_server.server_address[1]
+        canary_thread = threading.Thread(target=canary_server.serve_forever, daemon=True)
+        canary_thread.start()
+
+        try:
+            # 1. Direct loopback fetch is blocked
+            st, _fin, _body, err, _hdrs = verifier.fetch_http_status(
+                f"http://127.0.0.1:{canary_port}/direct-canary", timeout=2, retries=0
+            )
+            self.assertIsNone(st)
+            self.assertIn("Blocked", err or "")
+
+            # 2. Lead HTML containing loopback RSS link + 302 redirect to loopback canary
+            #    during run_live_checks triggers zero canary hits
+            lead_row_en = _make_valid_row(
+                "Canary Redirect Co",
+                "editor@canarylead.example",
+                fallback_url=f"http://127.0.0.1:{canary_port}/fallback-canary",
+            )
+            lead_row_es = _make_valid_row(
+                "Canary Feed ES",
+                "hola@canaryfeed.example",
+                fallback_url="https://canaryfeed.example/contacto",
+                is_spanish=True,
+            )
+            report = verifier.validate_offline_rows(
+                [lead_row_en], [lead_row_es], min_en=1, min_es=1
+            )
+
+            def fake_opener_open(req, timeout=10):
+                url = req.full_url
+                if url == "https://canarylead.example":
+                    raise urllib.error.HTTPError(
+                        url,
+                        302,
+                        "Found",
+                        hdrs={"Location": f"http://127.0.0.1:{canary_port}/redirect-canary"},
+                        fp=None,
+                    )
+                if url == "https://canaryfeed.example/contacto":
+                    html = (
+                        '<html><head><link rel="alternate" type="application/rss+xml" '
+                        f'href="http://127.0.0.1:{canary_port}/feed-canary.xml">'
+                        "</head><body>hola@canaryfeed.example</body></html>"
+                    )
+                    return FakeResponse(html, status=200, url=url)
+                return FakeResponse("<html>OK</html>", status=200, url=url)
+
+            fake_opener = mock.MagicMock()
+            fake_opener.open.side_effect = fake_opener_open
+
+            with (
+                mock.patch.object(
+                    verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+                ),
+                mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+                mock.patch("urllib.request.build_opener", return_value=fake_opener),
+            ):
+                verifier.run_live_checks(
+                    [lead_row_en], [lead_row_es], report, timeout=2, max_workers=2
+                )
+
+            self.assertTrue(report.live_checked)
+            self.assertEqual(canary_hits, [])
+        finally:
+            canary_server.shutdown()
+            canary_server.server_close()
 
 
 if __name__ == "__main__":

@@ -1225,7 +1225,7 @@ async function runTests() {
     );
   }
 
-  // 17. daily_scorecard_share emits share_surface, shareChannel, shareUrl, streak (no arcade_streak), and logs AbortError
+  // 17. daily_scorecard_share emits share_surface, shareChannel, shareUrl, streak + arcade_streak, logs AbortError & clipboard_failed
   {
     const env = createLobbySandbox({ lang: 'en' });
     const trackedEvents = [];
@@ -1268,14 +1268,27 @@ async function runTests() {
       dateStr: '2026-12-21',
     });
 
+    // 17d. Clipboard failure (writeText rejects and execCommand fails)
+    env.sandbox.navigator.clipboard = {
+      writeText: () => Promise.reject(new Error('NotAllowedError')),
+    };
+    env.sandbox.document.execCommand = () => false;
+    const failRes = await env.sandbox.FootyLobby.shareDailyScorecard({
+      snapshot,
+      arcadeStreak: 5,
+      lang: 'en',
+      dateStr: '2026-12-21',
+    });
+    assert.strictEqual(failRes.copied, false);
+
     const shareEvents = trackedEvents.filter((e) => e.name === 'daily_scorecard_share');
-    assert.strictEqual(shareEvents.length, 3, 'Expected 3 daily_scorecard_share events');
+    assert.strictEqual(shareEvents.length, 4, 'Expected 4 daily_scorecard_share events');
 
     for (const ev of shareEvents) {
       assert.strictEqual(
-        Object.prototype.hasOwnProperty.call(ev.params, 'arcade_streak'),
-        false,
-        'daily_scorecard_share must not emit stripped arcade_streak key'
+        ev.params.arcade_streak,
+        5,
+        'daily_scorecard_share must emit arcade_streak alongside streak'
       );
       assert.strictEqual(ev.params.share_surface, 'lobby_daily_scorecard');
       assert.strictEqual(ev.params.daily_completed, 4);
@@ -1303,8 +1316,17 @@ async function runTests() {
       shareEvents[2].params.shareUrl,
       'https://playmaker.best/es/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
     );
+
+    assert.strictEqual(shareEvents[3].params.method, 'clipboard_failed');
+    assert.strictEqual(shareEvents[3].params.shareChannel, 'clipboard');
+    assert.strictEqual(shareEvents[3].params.outcome_reason, 'clipboard_write_failed');
+    assert.strictEqual(shareEvents[3].params.locale, 'en');
+    assert.strictEqual(
+      shareEvents[3].params.shareUrl,
+      'https://playmaker.best/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     console.log(
-      '✓ 17. daily_scorecard_share includes share_surface, shareChannel, shareUrl, streak (no arcade_streak), and tracks AbortError'
+      '✓ 17. daily_scorecard_share includes share_surface, shareChannel, shareUrl, streak + arcade_streak, and tracks AbortError & clipboard_failed'
     );
   }
 
