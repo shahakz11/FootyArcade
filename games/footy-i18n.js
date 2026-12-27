@@ -342,6 +342,7 @@
       challenge_friend: 'Friend',
       challenge_back_btn: 'Challenge Back',
       challenge_h2h_image_btn: 'Share Image',
+      oc_title: 'Open Challenge',
       oc_share_image: 'Share Image',
       oc_rematch_coalesced_same_puzzle:
         'A friend already started Round 2 — joined their leaderboard!',
@@ -737,7 +738,6 @@
       ho_data: 'Data info',
       ho_puz: 'Puzzle',
       ho_past: 'Past',
-      oc_title: 'Open Challenge',
     },
     es: {
       switch_to: 'English',
@@ -1073,6 +1073,7 @@
       challenge_friend: 'Amigo',
       challenge_back_btn: 'Retar de Vuelta',
       challenge_h2h_image_btn: 'Compartir Imagen',
+      oc_title: 'Reto Abierto',
       oc_share_image: 'Compartir Imagen',
       oc_rematch_coalesced_same_puzzle: 'Ronda 2 ya iniciada — ¡te uniste a su tabla!',
       oc_rematch_coalesced_other_puzzle: 'Ronda 2 en otro reto — ¡abriéndolo!',
@@ -1476,7 +1477,6 @@
       ho_data: 'Info de datos',
       ho_puz: 'Reto',
       ho_past: 'Anterior',
-      oc_title: 'Reto Abierto',
     },
     pt: {
       switch_to: 'English',
@@ -1814,6 +1814,7 @@
       challenge_friend: 'Amigo',
       challenge_back_btn: 'Desafiar de Volta',
       challenge_h2h_image_btn: 'Compartilhar Imagem',
+      oc_title: 'Desafio Aberto',
       oc_share_image: 'Compartilhar Imagem',
       oc_rematch_coalesced_same_puzzle: 'Rodada 2 já iniciada — você entrou no placar!',
       oc_rematch_coalesced_other_puzzle: 'Rodada 2 em outro desafio — abrindo!',
@@ -2203,7 +2204,6 @@
       ho_data: 'Info de dados',
       ho_puz: 'Desafio',
       ho_past: 'Anterior',
-      oc_title: 'Desafio Aberto',
     },
   };
 
