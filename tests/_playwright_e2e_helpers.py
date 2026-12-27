@@ -46,6 +46,59 @@ _TRANSPARENT_GIF_1X1 = (
     b"\x00\x02\x02D\x01\x00;"
 )
 
+# Valid JSON stub for blocked get_daily_benchmarks requests so E2E pages do not
+# emit synthetic community_benchmark_fetch_error events on HTTP 204 responses.
+_DAILY_BENCHMARKS_STUB_BODY = '{"status":"success","ready":false}'
+
+# Context-level init script overriding navigator.sendBeacon for non-local URLs.
+# Local loopback URLs (127.0.0.1, localhost, ::1) continue to dispatch normally,
+# while external URLs are recorded on window.__FA_E2E_BLOCKED_BEACONS__ and
+# return true without network dispatch (preventing pagehide/unload leaks).
+_BLOCK_EXTERNAL_SEND_BEACON_INIT_SCRIPT = """
+(() => {
+  if (window.__FA_E2E_BEACON_GUARD_INSTALLED__) return;
+  window.__FA_E2E_BEACON_GUARD_INSTALLED__ = true;
+  const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  const blocked = (window.__FA_E2E_BLOCKED_BEACONS__ = Array.isArray(
+    window.__FA_E2E_BLOCKED_BEACONS__
+  )
+    ? window.__FA_E2E_BLOCKED_BEACONS__
+    : []);
+  const isLocalBeaconUrl = (rawUrl) => {
+    try {
+      const parsed = new URL(String(rawUrl), window.location.href);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return true;
+      return LOCAL_HOSTS.has((parsed.hostname || '').toLowerCase());
+    } catch (_) {
+      return false;
+    }
+  };
+  const origSendBeacon =
+    typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function'
+      ? navigator.sendBeacon.bind(navigator)
+      : null;
+  const guardedSendBeacon = function (url, data) {
+    const urlStr = String(url ?? '');
+    if (!isLocalBeaconUrl(urlStr)) {
+      blocked.push(urlStr);
+      return true;
+    }
+    return origSendBeacon ? origSendBeacon(url, data) : false;
+  };
+  try {
+    Object.defineProperty(navigator, 'sendBeacon', {
+      configurable: true,
+      writable: true,
+      value: guardedSendBeacon,
+    });
+  } catch (_) {
+    try {
+      navigator.sendBeacon = guardedSendBeacon;
+    } catch (_) {}
+  }
+})();
+"""
+
 
 class _QuietStaticHandler(SimpleHTTPRequestHandler):
     """Static file handler that suppresses request logs and client-abort tracebacks."""
@@ -251,6 +304,15 @@ def install_external_route_blocker(
         if blocked_requests is not None:
             blocked_requests.append(url)
 
+        if "action=get_daily_benchmarks" in url:
+            route.fulfill(
+                status=200,
+                content_type="application/json; charset=utf-8",
+                headers={"Access-Control-Allow-Origin": "*"},
+                body=_DAILY_BENCHMARKS_STUB_BODY,
+            )
+            return
+
         resource_type = request.resource_type
         if resource_type == "image":
             route.fulfill(
@@ -274,6 +336,7 @@ def install_external_route_blocker(
             route.fulfill(status=204, body="")
 
     target.route(lambda url: not is_local_url(url), _handle_route)
+    target.add_init_script(_BLOCK_EXTERNAL_SEND_BEACON_INIT_SCRIPT)
 
 
 def open_guarded_page(
@@ -346,13 +409,15 @@ def create_isolated_page(
 
     context = browser.new_context(**kwargs)
     try:
+        blocked_external_requests: list[str] = []
+        install_external_route_blocker(context, blocked_external_requests)
         page, guard = open_guarded_page(
             context,
             allowed_http_errors=allowed_http_errors,
             allowed_console_errors=allowed_console_errors,
             allowed_page_errors=allowed_page_errors,
         )
-        install_external_route_blocker(page, guard.blocked_external_requests)
+        guard.blocked_external_requests = blocked_external_requests
     except Exception:
         context.close()
         raise
