@@ -1,6 +1,7 @@
 import os
 import sys
 import csv
+import html
 import json
 import re
 
@@ -81,7 +82,7 @@ def _build_club_id_crosswalk(base_dir):
 
     def _observe(raw_cid, raw_name, source_priority, authoritative=True):
         cid = normalize_entity_id(raw_cid)
-        name = str(raw_name or "").strip()
+        name = html.unescape(str(raw_name or "")).strip()
         if not is_numeric_entity_id(cid) or not name or name.lower() == "nan":
             return
         if is_youth_or_reserve_club_name(name):
@@ -427,15 +428,17 @@ def main():
     # Attach Transfermarkt club_ids and valuations before canonical merging
     raw_with_ids = []
     for item in existing_clubs:
-        name = item["name"]
+        name = html.unescape(str(item["name"])).strip()
         norm_name = normalize_search_text(name)
         ckey = canonicalize_club_key(name)
         orig_cid = item.get("club_id")
         cid = orig_cid
         item_aliases = [
-            a
+            html.unescape(str(a)).strip()
             for a in (item.get("aliases") or [])
-            if not is_cross_club_alias_leak(name, a, orig_cid)
+            if a
+            and str(a).strip()
+            and not is_cross_club_alias_leak(name, html.unescape(str(a)).strip(), orig_cid)
         ]
         is_auth_senior = False
         matched_crosswalk = crosswalk_by_norm.get(norm_name) or local_club_ids.get(ckey)
@@ -471,6 +474,24 @@ def main():
                 "market_value": int(bench_val),
                 "aliases": [],
                 "authoritative_senior_id": cid is not None,
+            }
+        )
+
+    # Ensure valid historic senior clubs referenced in World Cup top scorers packs exist in catalog
+    for historic_club in (
+        "Fall River Marksmen",
+        "Sportivo Buenos Aires",
+        "Racing de Montevideo",
+        "Dukla Pardubice",
+        "ČH Bratislava",
+    ):
+        raw_with_ids.append(
+            {
+                "club_id": None,
+                "name": historic_club,
+                "market_value": 0,
+                "aliases": [],
+                "authoritative_senior_id": False,
             }
         )
 

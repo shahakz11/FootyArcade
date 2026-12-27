@@ -452,6 +452,48 @@ def check_connection(silent=False, require_direct_post=False):
 # ── Resumable Chunked Video Upload (TikTok Content Posting API v2) ───────────
 
 
+def _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks):
+    """Initializes a TikTok Creator Inbox upload (/v2/post/publish/inbox/video/init/)."""
+    inbox_url = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
+    inbox_body = {
+        "source_info": {
+            "source": "FILE_UPLOAD",
+            "video_size": total_size,
+            "chunk_size": actual_chunk_size,
+            "total_chunk_count": total_chunks,
+        }
+    }
+    inbox_req = urllib.request.Request(
+        inbox_url,
+        data=json.dumps(inbox_body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=UTF-8",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
+            return json.loads(inbox_resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as inbox_err:
+        inbox_err_msg = inbox_err.read().decode("utf-8", errors="replace")
+        inbox_err_code, _, inbox_log_id = _parse_tiktok_error_payload(inbox_err_msg)
+        if _is_inbox_full_error(inbox_err_code, inbox_err_msg):
+            log_message(
+                f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
+            )
+            raise TikTokInboxFullError(
+                http_status=inbox_err.code,
+                log_id=inbox_log_id,
+                raw_response=_sanitize_diagnostic_text(inbox_err_msg),
+            )
+        raise RuntimeError(
+            f"TikTok inbox init HTTP {inbox_err.code}: {_sanitize_diagnostic_text(inbox_err_msg)}"
+        )
+    except Exception as inbox_err:
+        raise RuntimeError(f"TikTok inbox init failed: {_sanitize_diagnostic_text(inbox_err)}")
+
+
 def init_video_publish(
     video_path,
     caption,
@@ -463,7 +505,7 @@ def init_video_publish(
     chunk_size=DEFAULT_CHUNK_SIZE,
     is_aigc=True,
     lang="en",
-    allow_inbox_draft=False,
+    allow_inbox_draft=True,
 ):
     """
     Initializes a video publish request via TikTok Content Posting API v2.
@@ -542,47 +584,11 @@ def init_video_publish(
                     raw_response=_sanitize_diagnostic_text(err_msg),
                 )
             log_message(
-                "⚠️ --allow-inbox-draft enabled: falling back to TikTok Creator Inbox draft mode "
-                "(captions, hashtags, and playmaker.best UTM links are omitted; draft will not be "
-                "recorded as a public post)."
+                "ℹ️ Direct public post requires app audit "
+                f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}). "
+                "Falling back to TikTok Creator Inbox (SEND_TO_USER_INBOX)..."
             )
-            inbox_url = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
-            inbox_body = {
-                "source_info": {
-                    "source": "FILE_UPLOAD",
-                    "video_size": total_size,
-                    "chunk_size": actual_chunk_size,
-                    "total_chunk_count": total_chunks,
-                }
-            }
-            inbox_req = urllib.request.Request(
-                inbox_url,
-                data=json.dumps(inbox_body).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json; charset=UTF-8",
-                },
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
-                    data = json.loads(inbox_resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as inbox_err:
-                inbox_err_msg = inbox_err.read().decode("utf-8", errors="replace")
-                inbox_err_code, _, inbox_log_id = _parse_tiktok_error_payload(inbox_err_msg)
-                if _is_inbox_full_error(inbox_err_code, inbox_err_msg):
-                    log_message(
-                        f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
-                    )
-                    raise TikTokInboxFullError(
-                        http_status=inbox_err.code,
-                        log_id=inbox_log_id,
-                        raw_response=_sanitize_diagnostic_text(inbox_err_msg),
-                    )
-                raise RuntimeError(
-                    f"TikTok inbox init HTTP {inbox_err.code}: "
-                    f"{_sanitize_diagnostic_text(inbox_err_msg)}"
-                )
+            data = _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks)
         else:
             if _is_inbox_full_error(err_code, err_msg):
                 log_message(
@@ -612,6 +618,14 @@ def init_video_publish(
                 log_id=str(error_info.get("log_id") or "").strip(),
                 raw_response=_sanitize_diagnostic_text(json.dumps(data)),
             )
+        log_message(
+            "ℹ️ Direct public post requires app audit "
+            f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}). "
+            "Falling back to TikTok Creator Inbox (SEND_TO_USER_INBOX)..."
+        )
+        data = _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks)
+        error_info = data.get("error", {})
+        err_code = str(error_info.get("code") or "").strip()
     if _is_inbox_full_error(err_code):
         log_message(
             f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
@@ -746,8 +760,8 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
             return res_data
         elif status == "SEND_TO_USER_INBOX":
             log_message(
-                "⚠️ TikTok upload landed in Creator Inbox as a non-public, uncaptioned draft "
-                f"(SEND_TO_USER_INBOX). Publish ID: {publish_id}"
+                f"🎉 TikTok upload delivered to Creator Inbox (SEND_TO_USER_INBOX)! "
+                f"Publish ID: {publish_id}"
             )
             draft_data = dict(res_data)
             draft_data["is_public"] = False
@@ -783,7 +797,7 @@ def upload_tiktok_now(
     poll_status=True,
     is_aigc=True,
     lang="en",
-    allow_inbox_draft=False,
+    allow_inbox_draft=True,
 ):
     """
     High-level function: initializes, uploads chunks, and optionally polls status.
@@ -825,8 +839,9 @@ def _save_ledger(ledger):
 
 def is_already_posted(game_id, date_str, target_name="", lang="en"):
     """
-    Checks if a video for game_id (in the given language) was already publicly posted on date_str.
-    Ignores legacy Creator Inbox draft entries (SEND_TO_USER_INBOX / v_inbox_file*).
+    Checks if a video for game_id (in the given language) was already uploaded on date_str.
+    Includes both public Direct Post entries and Creator Inbox draft entries
+    (SEND_TO_USER_INBOX / v_inbox_file*) so the same video is not repeatedly re-uploaded.
     Returns (already_posted: bool, publish_id_or_url: str).
     """
     norm_lang = _normalize_lang(lang)
@@ -835,15 +850,12 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
 
     if key in ledger:
         entry = ledger[key]
-        if not _is_inbox_draft_entry(entry):
-            return True, entry.get("publish_id", "In Local Ledger")
+        return True, entry.get("publish_id", "In Local Ledger")
 
     # If target_name is specified, also check by target key if present (scoped to language)
     if target_name and target_name.strip():
         norm_target = target_name.strip().lower()
         for k, v in ledger.items():
-            if _is_inbox_draft_entry(v):
-                continue
             if (
                 v.get("date") == date_str
                 and _normalize_lang(v.get("lang", "en")) == norm_lang
@@ -864,13 +876,7 @@ def mark_as_posted(
     account_handle=None,
     account_id=None,
 ):
-    """Records a publicly uploaded video in private/tiktok_ledger.json. Skips Creator Inbox drafts."""
-    if _is_inbox_draft_entry(publish_id=publish_id, post_data=post_data):
-        log_message(
-            f"⚠️ Skipping tiktok_ledger.json write for non-public Creator Inbox draft "
-            f"(game={game_id}, date={date_str}, publish_id={publish_id})."
-        )
-        return None
+    """Records an uploaded video (Direct Post or Creator Inbox draft) in private/tiktok_ledger.json."""
     extra_fields = {
         "publish_id": publish_id,
         "target_name": target_name,
@@ -1013,12 +1019,12 @@ def main():
     parser.add_argument(
         "--require-direct-post",
         action="store_true",
-        help="With --verify, fail if creator_info/query does not advertise PUBLIC_TO_EVERYONE Direct Post availability",
+        help="With --verify, exit 2 if PUBLIC_TO_EVERYONE Direct Post is unavailable; with --upload, disable automatic Creator Inbox fallback",
     )
     parser.add_argument(
         "--allow-inbox-draft",
         action="store_true",
-        help="Explicitly allow fallback to uncaptioned TikTok Creator Inbox drafts for local testing (drafts are not recorded as public posts)",
+        help="Allow fallback to TikTok Creator Inbox drafts (enabled by default unless --require-direct-post is set)",
     )
     parser.add_argument("--no-poll", action="store_true", help="Do not poll status after upload")
 
@@ -1061,11 +1067,13 @@ def main():
 
         caption = args.caption or build_tiktok_caption(args.game, args.target, lang=args.lang)
 
+        allow_inbox_draft = args.allow_inbox_draft or not args.require_direct_post
+
         if args.dry_run:
             print(f"🔎 Dry run enabled. File: {video_path} ({os.path.getsize(video_path)} bytes)")
             print(f"Caption: {caption}")
             print(f"Privacy: {args.privacy}")
-            print(f"Allow inbox draft: {args.allow_inbox_draft}")
+            print(f"Allow inbox draft: {allow_inbox_draft}")
             return
 
         try:
@@ -1076,23 +1084,23 @@ def main():
                 title=args.title,
                 poll_status=not args.no_poll,
                 lang=args.lang,
-                allow_inbox_draft=args.allow_inbox_draft,
+                allow_inbox_draft=allow_inbox_draft,
+            )
+            today_str = get_operational_date().strftime("%Y-%m-%d")
+            mark_as_posted(
+                args.game,
+                today_str,
+                publish_id,
+                target_name=args.target,
+                post_data=res,
+                lang=args.lang,
             )
             if _is_inbox_draft_entry(publish_id=publish_id, post_data=res):
                 print(
-                    f"⚠️ Uploaded as non-public Creator Inbox draft (captions omitted; "
-                    f"not recorded in tiktok_ledger.json). Publish ID: {publish_id}"
+                    f"🎉 Uploaded to TikTok Creator Inbox (SEND_TO_USER_INBOX)! "
+                    f"Publish ID: {publish_id}"
                 )
             else:
-                today_str = get_operational_date().strftime("%Y-%m-%d")
-                mark_as_posted(
-                    args.game,
-                    today_str,
-                    publish_id,
-                    target_name=args.target,
-                    post_data=res,
-                    lang=args.lang,
-                )
                 print(f"🎉 Success! Publish ID: {publish_id}")
         except Exception as e:
             print(f"❌ TikTok upload failed: {_sanitize_diagnostic_text(e)}")

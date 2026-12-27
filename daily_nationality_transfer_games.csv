@@ -154,9 +154,9 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,16,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,16,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,16,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,16,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,16,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,16,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,16,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,16,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,16,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,16,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,16,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,17,Scotland
@@ -654,9 +654,9 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,66,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,66,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,66,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,66,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,66,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,66,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,66,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,66,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,66,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,66,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,66,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,67,Scotland
@@ -1154,9 +1154,9 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,116,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,116,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,116,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,116,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,116,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,116,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,116,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,116,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,116,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,116,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,116,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,117,Scotland
@@ -1644,9 +1644,9 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,165,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,165,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,165,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,165,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,165,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,165,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,165,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,165,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,165,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,165,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,165,Romania
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,166,Czech Republic
@@ -2154,8 +2154,8 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,216,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,216,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,216,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,216,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,216,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,216,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,216,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,216,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,216,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,216,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,216,Romania
@@ -2644,8 +2644,8 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,265,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,265,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,265,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,265,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,265,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,265,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,265,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,265,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,265,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,265,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,265,Romania
@@ -3154,8 +3154,8 @@ Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,316,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,316,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,316,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,316,Romania
-Nicolae Stanciu,148372,Romania,Steaua Bucharest,Anderlecht,11000000.0,2016-08-29,316,Romania
-Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,316,Romania
+Nicolae Stanciu,148372,Romania,FCSB,Anderlecht,11000000.0,2016-08-29,316,Romania
+Vlad Chiricheș,123261,Romania,FCSB,Tottenham,9500000.0,2013-08-30,316,Romania
 Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,316,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,316,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,316,Romania

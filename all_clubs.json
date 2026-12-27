@@ -126,20 +126,20 @@
     "market_value": 714500000
   },
   {
-    "club_id": 16,
-    "name": "Borussia Dortmund",
-    "aliases": [
-      "Dortmund",
-      "Bor. Dortmund"
-    ],
-    "market_value": 700000000
-  },
-  {
     "club_id": 5,
     "name": "AC Milan",
     "aliases": [
       "Associazione Calcio Milan",
       "Milan"
+    ],
+    "market_value": 700000000
+  },
+  {
+    "club_id": 16,
+    "name": "Borussia Dortmund",
+    "aliases": [
+      "Dortmund",
+      "Bor. Dortmund"
     ],
     "market_value": 700000000
   },
@@ -482,7 +482,8 @@
     "club_id": 614,
     "name": "Flamengo",
     "aliases": [
-      "Clube de Regatas do Flamengo"
+      "Clube de Regatas do Flamengo",
+      "CR Flamengo"
     ],
     "market_value": 300000000
   },
@@ -525,6 +526,9 @@
   {
     "club_id": 189,
     "name": "Boca Juniors",
+    "aliases": [
+      "Atlético Boca Juniors"
+    ],
     "market_value": 250000000
   },
   {
@@ -564,17 +568,18 @@
   {
     "club_id": 58,
     "name": "Anderlecht",
-    "market_value": 220905000,
     "aliases": [
       "RSC Anderlecht"
-    ]
+    ],
+    "market_value": 220905000
   },
   {
     "club_id": 3,
     "name": "Köln",
     "aliases": [
       "Fußball-Club Köln",
-      "1.FC Köln"
+      "1.FC Köln",
+      "1. FC Köln"
     ],
     "market_value": 204015500
   },
@@ -614,6 +619,14 @@
   {
     "club_id": 6600,
     "name": "Internacional",
+    "market_value": 200000000
+  },
+  {
+    "club_id": 1061,
+    "name": "LA Galaxy",
+    "aliases": [
+      "Los Angeles Galaxy"
+    ],
     "market_value": 200000000
   },
   {
@@ -736,10 +749,10 @@
   {
     "club_id": 276,
     "name": "Verona",
-    "market_value": 155657300,
     "aliases": [
       "Hellas Verona"
-    ]
+    ],
+    "market_value": 155657300
   },
   {
     "club_id": 273,
@@ -822,10 +835,11 @@
     "market_value": 124837000
   },
   {
-    "club_id": "custom:club:esporte-clube-bahia",
-    "name": "Esporte Clube Bahia",
+    "club_id": "custom:club:ec-bahia",
+    "name": "EC Bahia",
     "aliases": [
-      "Bahia"
+      "Bahia",
+      "Esporte Clube Bahia"
     ],
     "market_value": 123400000
   },
@@ -895,13 +909,20 @@
     "club_id": 159,
     "name": "Red Star",
     "aliases": [
-      "Red Star Belgrade"
+      "Red Star Belgrade",
+      "Fudbalski klub Crvena zvezda Beograd",
+      "Crvena zvezda"
     ],
     "market_value": 105750000
   },
   {
-    "club_id": "custom:club:panthessalonikios-athlitikos-omilos-konstantinoupoliton",
-    "name": "Panthessalonikios Athlitikos Omilos Konstantinoupoliton",
+    "club_id": 1091,
+    "name": "PAOK",
+    "aliases": [
+      "Panthessalonikios Athlitikos Omilos Konstantinoupoliton",
+      "PAOK Salonika",
+      "PAOK Saloniki"
+    ],
     "market_value": 104725000
   },
   {
@@ -918,8 +939,13 @@
     "market_value": 103438000
   },
   {
-    "club_id": "custom:club:athlitiki-enosi-konstantinoupoleos",
-    "name": "Athlitiki Enosi Konstantinoupoleos",
+    "club_id": 2441,
+    "name": "AEK Athens",
+    "aliases": [
+      "Athlitiki Enosi Konstantinoupoleos",
+      "PAE AEK",
+      "AEK"
+    ],
     "market_value": 101600000
   },
   {
@@ -933,10 +959,11 @@
     "market_value": 98975000
   },
   {
-    "club_id": "custom:club:deportivo-guadalajara",
-    "name": "Deportivo Guadalajara",
+    "club_id": "custom:club:chivas",
+    "name": "Chivas",
     "aliases": [
-      "Deportivo Guadalajara S. A. de C. V"
+      "Deportivo Guadalajara S. A. de C. V",
+      "Deportivo Guadalajara"
     ],
     "market_value": 98125000
   },
@@ -984,7 +1011,7 @@
     "club_id": "custom:club:kv-mechelen",
     "name": "KV Mechelen",
     "aliases": [
-      "KRC Mechelen"
+      "Yellow-Red Koninklijke Voetbalclub Mechelen"
     ],
     "market_value": 92403500
   },
@@ -1127,6 +1154,9 @@
   {
     "club_id": "custom:club:cercle-brugge",
     "name": "Cercle Brugge",
+    "aliases": [
+      "Cercle Brugge Koninklijke Sportvereniging"
+    ],
     "market_value": 76067000
   },
   {
@@ -1136,7 +1166,8 @@
       "Bruges",
       "Brugge",
       "Club Brugge KV",
-      "Brugge KV"
+      "Brugge KV",
+      "Brugge Koninklijke Voetbalvereniging"
     ],
     "market_value": 75602400
   },
@@ -1194,7 +1225,8 @@
     "aliases": [
       "TSG Hoffenheim",
       "TSG 1899 Hoffenheim",
-      "Turn- und Sportgemeinschaft 1899 Hoffenheim Fußball-Spielbetriebs"
+      "Turn- und Sportgemeinschaft 1899 Hoffenheim Fußball-Spielbetriebs",
+      "1899 Hoffenheim"
     ],
     "market_value": 66968800
   },
@@ -1252,7 +1284,8 @@
     "club_id": 33,
     "name": "Schalke",
     "aliases": [
-      "FC Schalke 04"
+      "FC Schalke 04",
+      "Schalke 04"
     ],
     "market_value": 63743000
   },
@@ -1277,6 +1310,9 @@
   {
     "club_id": 234,
     "name": "Feyenoord",
+    "aliases": [
+      "Feyenoord Rotterdam"
+    ],
     "market_value": 61214000
   },
   {
@@ -1329,6 +1365,11 @@
   {
     "club_id": 7633,
     "name": "UNAM Pumas",
+    "aliases": [
+      "Pumas UNAM",
+      "Pumas",
+      "UNAM"
+    ],
     "market_value": 55433400
   },
   {
@@ -1339,10 +1380,10 @@
   {
     "club_id": "custom:club:tijuana",
     "name": "Tijuana",
-    "market_value": 54930700,
     "aliases": [
       "Club Tijuana"
-    ]
+    ],
+    "market_value": 54930700
   },
   {
     "club_id": "custom:club:sparta-rotterdam",
@@ -1410,14 +1451,6 @@
     "market_value": 52003500
   },
   {
-    "club_id": 1061,
-    "name": "LA Galaxy",
-    "market_value": 200000000,
-    "aliases": [
-      "Los Angeles Galaxy"
-    ]
-  },
-  {
     "club_id": "custom:club:zulte-waregem",
     "name": "Zulte Waregem",
     "market_value": 50698000
@@ -1425,10 +1458,10 @@
   {
     "club_id": "custom:club:krylya-sovetov-samara",
     "name": "Krylya Sovetov Samara",
-    "market_value": 50610000,
     "aliases": [
       "PFK Krylya Sovetov Samara"
-    ]
+    ],
+    "market_value": 50610000
   },
   {
     "club_id": 4291,
@@ -1438,6 +1471,10 @@
   {
     "club_id": 255,
     "name": "Legia Warszawa",
+    "aliases": [
+      "Legia Warsaw",
+      "Legia Warszawa Spółka Akcyjna"
+    ],
     "market_value": 49565500
   },
   {
@@ -1628,6 +1665,12 @@
   {
     "club_id": 301,
     "name": "FCSB",
+    "aliases": [
+      "Fotbal FCSB SA",
+      "Steaua Bucharest",
+      "Steaua București",
+      "Steaua"
+    ],
     "market_value": 40446000
   },
   {
@@ -1699,11 +1742,18 @@
   {
     "club_id": "custom:club:widzew-lodz",
     "name": "Widzew Lodz",
+    "aliases": [
+      "Widzew Łódź"
+    ],
     "market_value": 36695400
   },
   {
-    "club_id": "custom:club:genclerbirligi-spor-kulubu",
-    "name": "Gençlerbirliği Spor Kulübü",
+    "club_id": "custom:club:genclerbirligi",
+    "name": "Genclerbirligi",
+    "aliases": [
+      "Gençlerbirliği Spor Kulübü",
+      "Gençlerbirliği"
+    ],
     "market_value": 36655000
   },
   {
@@ -1814,8 +1864,11 @@
     "market_value": 31675000
   },
   {
-    "club_id": "custom:club:athlitiki-enosi-larisas",
-    "name": "Athlitiki Enosi Larisas",
+    "club_id": "custom:club:ae-larisa",
+    "name": "AE Larisa",
+    "aliases": [
+      "Athlitiki Enosi Larisas"
+    ],
     "market_value": 31050000
   },
   {
@@ -1875,10 +1928,10 @@
   {
     "club_id": 3522,
     "name": "Spezia",
-    "market_value": 30166200,
     "aliases": [
       "Spezia Calcio"
-    ]
+    ],
+    "market_value": 30166200
   },
   {
     "club_id": 428,
@@ -1968,6 +2021,15 @@
     "club_id": "custom:club:lechia-gdansk",
     "name": "Lechia Gdansk",
     "market_value": 27923000
+  },
+  {
+    "club_id": 62,
+    "name": "Slavia Prague",
+    "aliases": [
+      "SK Slavia Prague",
+      "Slavia Praha"
+    ],
+    "market_value": 27406500
   },
   {
     "club_id": "custom:club:zorya-lugansk",
@@ -2267,7 +2329,8 @@
     "club_id": 11854,
     "name": "Junior",
     "aliases": [
-      "Junior FC"
+      "Junior FC",
+      "Atlético Junior"
     ],
     "market_value": 20295500
   },
@@ -2348,8 +2411,11 @@
     "market_value": 19200000
   },
   {
-    "club_id": "custom:club:associacao-chapecoense-de-futebol",
-    "name": "Associação Chapecoense de Futebol",
+    "club_id": "custom:club:chapecoense",
+    "name": "Chapecoense",
+    "aliases": [
+      "Associação Chapecoense de Futebol"
+    ],
     "market_value": 18975000
   },
   {
@@ -2381,8 +2447,12 @@
     "market_value": 18625000
   },
   {
-    "club_id": "custom:club:athlitiki-enosi-kifisias",
-    "name": "Athlitiki Enosi Kifisias",
+    "club_id": "custom:club:ae-kifisias",
+    "name": "AE Kifisias",
+    "aliases": [
+      "Athlitiki Enosi Kifisias",
+      "Kifisia"
+    ],
     "market_value": 18425000
   },
   {
@@ -2414,11 +2484,6 @@
     "club_id": 9961,
     "name": "Deportivo Cali",
     "market_value": 17775400
-  },
-  {
-    "club_id": "custom:club:chivas",
-    "name": "Chivas",
-    "market_value": 17714500
   },
   {
     "club_id": 458,
@@ -2537,10 +2602,10 @@
   {
     "club_id": "custom:club:xanthi",
     "name": "Xanthi",
-    "market_value": 15975000,
     "aliases": [
       "AO Xanthi"
-    ]
+    ],
+    "market_value": 15975000
   },
   {
     "club_id": "custom:club:vorskla-poltava",
@@ -2563,11 +2628,6 @@
     "market_value": 15925000
   },
   {
-    "club_id": 1091,
-    "name": "PAOK",
-    "market_value": 15891000
-  },
-  {
     "club_id": "custom:club:rakuten-vissel-kobe",
     "name": "Rakuten Vissel Kobe",
     "market_value": 15875000
@@ -2575,6 +2635,9 @@
   {
     "club_id": "custom:club:uta-arad",
     "name": "UTA Arad",
+    "aliases": [
+      "Asociația Fotbal UTA Arad"
+    ],
     "market_value": 15871000
   },
   {
@@ -2727,11 +2790,6 @@
     "club_id": "custom:club:jef-united",
     "name": "JEF United",
     "market_value": 14350000
-  },
-  {
-    "club_id": "custom:club:ec-bahia",
-    "name": "EC Bahia",
-    "market_value": 14296300
   },
   {
     "club_id": "custom:club:vvv-venlo",
@@ -2970,14 +3028,6 @@
     "market_value": 11600000
   },
   {
-    "club_id": 2441,
-    "name": "AEK Athens",
-    "aliases": [
-      "PAE AEK"
-    ],
-    "market_value": 11590000
-  },
-  {
     "club_id": 6890,
     "name": "Basaksehir",
     "market_value": 11560600
@@ -3072,10 +3122,10 @@
   {
     "club_id": "custom:club:platanias",
     "name": "Platanias",
-    "market_value": 10645000,
     "aliases": [
       "AO Platanias"
-    ]
+    ],
+    "market_value": 10645000
   },
   {
     "club_id": "custom:club:melbourne-victory",
@@ -3085,10 +3135,10 @@
   {
     "club_id": "custom:club:lviv",
     "name": "Lviv",
-    "market_value": 10535000,
     "aliases": [
       "PFK Lviv"
-    ]
+    ],
+    "market_value": 10535000
   },
   {
     "club_id": "custom:club:independiente-medellin",
@@ -3281,10 +3331,10 @@
   {
     "club_id": "custom:club:newcastle-jets",
     "name": "Newcastle Jets",
-    "market_value": 8400000,
     "aliases": [
       "Newcastle United Jets"
-    ]
+    ],
+    "market_value": 8400000
   },
   {
     "club_id": "custom:club:goverla-uzhgorod-2016",
@@ -3431,6 +3481,9 @@
   {
     "club_id": 2448,
     "name": "Sporting Gijón",
+    "aliases": [
+      "Sporting de Gijón"
+    ],
     "market_value": 7433000
   },
   {
@@ -3460,11 +3513,11 @@
   {
     "club_id": "custom:club:tambov-2021",
     "name": "Tambov (-2021)",
-    "market_value": 7375000,
     "aliases": [
       "PFK Tambov (-2021)",
       "Tambov"
-    ]
+    ],
+    "market_value": 7375000
   },
   {
     "club_id": 4941,
@@ -3854,20 +3907,20 @@
   {
     "club_id": "custom:club:stal-kamyanske-2018",
     "name": "Stal Kamyanske (-2018)",
-    "market_value": 4880000,
     "aliases": [
       "PFK Stal Kamyanske (-2018)",
       "Stal Kamyanske"
-    ]
+    ],
+    "market_value": 4880000
   },
   {
     "club_id": "custom:club:u-craiova",
     "name": "U Craiova",
-    "market_value": 4800000,
     "aliases": [
       "Univ. Craiova",
       "U. Craiova"
-    ]
+    ],
+    "market_value": 4800000
   },
   {
     "club_id": 2503,
@@ -3928,6 +3981,11 @@
   {
     "club_id": 527,
     "name": "Lausanne-Sport",
+    "aliases": [
+      "Football Club Lausanne-Sport",
+      "Sport Lausanne",
+      "Lausanne"
+    ],
     "market_value": 4398000
   },
   {
@@ -3989,17 +4047,12 @@
     "market_value": 4150000
   },
   {
-    "club_id": "custom:club:steaua-bucharest",
-    "name": "Steaua Bucharest",
-    "market_value": 4139000
-  },
-  {
     "club_id": "custom:club:lommel",
     "name": "Lommel",
-    "market_value": 4106000,
     "aliases": [
       "Lommel SK"
-    ]
+    ],
+    "market_value": 4106000
   },
   {
     "club_id": "custom:club:kansas-city",
@@ -4038,7 +4091,8 @@
     "club_id": "custom:club:banik-ostrava",
     "name": "Banik Ostrava",
     "aliases": [
-      "Baník Ostrava"
+      "Baník Ostrava",
+      "Baník Ostrava a.s"
     ],
     "market_value": 3817700
   },
@@ -4743,23 +4797,15 @@
   {
     "club_id": "custom:club:arsenal-de-sarandi",
     "name": "Arsenal de Sarandí",
-    "market_value": 1644200,
     "aliases": [
       "Arsenal Sarandí"
-    ]
+    ],
+    "market_value": 1644200
   },
   {
     "club_id": 3958,
     "name": "Vissel Kobe",
     "market_value": 1601000
-  },
-  {
-    "club_id": "custom:club:genclerbirligi",
-    "name": "Genclerbirligi",
-    "aliases": [
-      "Gençlerbirliği"
-    ],
-    "market_value": 1587300
   },
   {
     "club_id": "custom:club:kalmar-ff",
@@ -4821,11 +4867,6 @@
     "club_id": "custom:club:shimizu-s-pulse",
     "name": "Shimizu S-Pulse",
     "market_value": 1469300
-  },
-  {
-    "club_id": "custom:club:paok-salonika",
-    "name": "PAOK Salonika",
-    "market_value": 1455000
   },
   {
     "club_id": "custom:club:usl-dunkerque",
@@ -5620,15 +5661,6 @@
     "market_value": 545000
   },
   {
-    "club_id": 62,
-    "name": "Slavia Prague",
-    "market_value": 27406500,
-    "aliases": [
-      "SK Slavia Prague",
-      "Slavia Praha"
-    ]
-  },
-  {
     "club_id": "custom:club:zenit-2-s-pb",
     "name": "Zenit 2 S-Pb",
     "market_value": 535900
@@ -5961,16 +5993,16 @@
     "market_value": 380200
   },
   {
-    "club_id": "custom:club:el-ahly",
-    "name": "El Ahly",
-    "market_value": 380000
-  },
-  {
     "club_id": 16676,
     "name": "Boulogne",
     "aliases": [
       "US Boulogne"
     ],
+    "market_value": 380000
+  },
+  {
+    "club_id": "custom:club:el-ahly",
+    "name": "El Ahly",
     "market_value": 380000
   },
   {
@@ -6094,6 +6126,9 @@
   {
     "club_id": "custom:club:ruch-chorzow",
     "name": "Ruch Chorzow",
+    "aliases": [
+      "Ruch Chorzów"
+    ],
     "market_value": 333300
   },
   {
@@ -6112,11 +6147,6 @@
     "market_value": 331000
   },
   {
-    "club_id": "custom:club:kifisia",
-    "name": "Kifisia",
-    "market_value": 328000
-  },
-  {
     "club_id": "custom:club:rfs",
     "name": "RFS",
     "market_value": 325000
@@ -6129,10 +6159,10 @@
   {
     "club_id": 2655,
     "name": "Vicenza",
-    "market_value": 325000,
     "aliases": [
       "LR Vicenza"
-    ]
+    ],
+    "market_value": 325000
   },
   {
     "club_id": "custom:club:1-de-agosto",
@@ -6221,16 +6251,16 @@
     "market_value": 300000
   },
   {
+    "club_id": "custom:club:gks-katowice",
+    "name": "GKS Katowice",
+    "market_value": 300000
+  },
+  {
     "club_id": 2580,
     "name": "Istres",
     "aliases": [
       "FC Istres"
     ],
-    "market_value": 300000
-  },
-  {
-    "club_id": "custom:club:gks-katowice",
-    "name": "GKS Katowice",
     "market_value": 300000
   },
   {
@@ -6377,11 +6407,6 @@
     "market_value": 260000
   },
   {
-    "club_id": "custom:club:chapecoense",
-    "name": "Chapecoense",
-    "market_value": 260000
-  },
-  {
     "club_id": "custom:club:esp-guediawaye",
     "name": "Esp. Guédiawaye",
     "market_value": 260000
@@ -6488,6 +6513,10 @@
   {
     "club_id": 715,
     "name": "Bohemians 1905",
+    "aliases": [
+      "Bohemians Praha 1905, a.s",
+      "Bohemians Praha"
+    ],
     "market_value": 239000
   },
   {
@@ -6978,11 +7007,6 @@
     "market_value": 156000
   },
   {
-    "club_id": "custom:club:ae-larisa",
-    "name": "AE Larisa",
-    "market_value": 155500
-  },
-  {
     "club_id": "custom:club:bunyodkor",
     "name": "Bunyodkor",
     "market_value": 155100
@@ -7142,6 +7166,9 @@
   {
     "club_id": "custom:club:bucaspor-1928",
     "name": "Bucaspor 1928",
+    "aliases": [
+      "1928 Bucaspor"
+    ],
     "market_value": 135400
   },
   {
@@ -8281,16 +8308,16 @@
     "market_value": 49200
   },
   {
+    "club_id": "custom:club:gif-sundsvall",
+    "name": "GIF Sundsvall",
+    "market_value": 48000
+  },
+  {
     "club_id": 37024,
     "name": "Liefering",
     "aliases": [
       "FC Liefering"
     ],
-    "market_value": 48000
-  },
-  {
-    "club_id": "custom:club:gif-sundsvall",
-    "name": "GIF Sundsvall",
     "market_value": 48000
   },
   {
@@ -9128,10 +9155,10 @@
   {
     "club_id": "custom:club:al-ittihad-alexandria",
     "name": "Al-Ittihad Alexandria",
-    "market_value": 24000,
     "aliases": [
       "Ittihad Alex"
-    ]
+    ],
+    "market_value": 24000
   },
   {
     "club_id": "custom:club:estudiantes-sl",
@@ -9264,14 +9291,6 @@
     "market_value": 20000
   },
   {
-    "club_id": "custom:club:kerkyra",
-    "name": "Kerkyra",
-    "market_value": 20000,
-    "aliases": [
-      "AO Kerkyra"
-    ]
-  },
-  {
     "club_id": "custom:club:bayelsa",
     "name": "Bayelsa",
     "market_value": 20000
@@ -9343,6 +9362,14 @@
   {
     "club_id": "custom:club:iskra-stali",
     "name": "Iskra-Stali",
+    "market_value": 20000
+  },
+  {
+    "club_id": "custom:club:kerkyra",
+    "name": "Kerkyra",
+    "aliases": [
+      "AO Kerkyra"
+    ],
     "market_value": 20000
   },
   {
@@ -9759,10 +9786,10 @@
   {
     "club_id": "custom:club:emirates",
     "name": "Emirates",
-    "market_value": 13300,
     "aliases": [
       "Emirates Club"
-    ]
+    ],
+    "market_value": 13300
   },
   {
     "club_id": "custom:club:real-santa-cruz",
@@ -10000,10 +10027,10 @@
   {
     "club_id": "custom:club:egaleo",
     "name": "Egaleo",
-    "market_value": 10000,
     "aliases": [
       "AO Egaleo"
-    ]
+    ],
+    "market_value": 10000
   },
   {
     "club_id": "custom:club:esportivo",
@@ -10321,6 +10348,9 @@
   {
     "club_id": "custom:club:bangu-rj",
     "name": "Bangu-RJ",
+    "aliases": [
+      "Bangu"
+    ],
     "market_value": 7000
   },
   {
@@ -10544,11 +10574,6 @@
   {
     "club_id": "custom:club:ad-bahia-ba",
     "name": "AD Bahia-BA",
-    "market_value": 5000
-  },
-  {
-    "club_id": "custom:club:ae-kifisias",
-    "name": "AE Kifisias",
     "market_value": 5000
   },
   {
@@ -10794,10 +10819,10 @@
   {
     "club_id": "custom:club:trikala",
     "name": "Trikala",
-    "market_value": 4500,
     "aliases": [
       "AO Trikala"
-    ]
+    ],
+    "market_value": 4500
   },
   {
     "club_id": "custom:club:real-tomayapo",
@@ -11502,14 +11527,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:saarbrucken",
-    "name": "Saarbrücken",
-    "aliases": [
-      "1. FC Saarbrücken"
-    ],
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:1-cfr-pforzheim",
     "name": "1.CfR Pforzheim",
     "market_value": 0
@@ -11855,23 +11872,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:1926-polatli",
-    "name": "1926 Polatli",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:1926-rheidt",
     "name": "1926 Rheidt",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:1928-buca",
-    "name": "1928 Buca",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:1928-bucaspor",
-    "name": "1928 Bucaspor",
     "market_value": 0
   },
   {
@@ -12507,6 +12509,9 @@
   {
     "club_id": "custom:club:a-salzburg",
     "name": "A. Salzburg",
+    "aliases": [
+      "Salzburg A"
+    ],
     "market_value": 0
   },
   {
@@ -13584,8 +13589,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:acqua-and-amp-sapone",
-    "name": "Acqua&amp;Sapone",
+    "club_id": "custom:club:acqua-and-sapone",
+    "name": "Acqua&Sapone",
     "market_value": 0
   },
   {
@@ -14622,11 +14627,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:aek",
-    "name": "AEK",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:aek-chalkidas",
     "name": "AEK Chalkidas",
     "market_value": 0
@@ -15084,6 +15084,14 @@
   {
     "club_id": "custom:club:agerola",
     "name": "Agerola",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:agersani",
+    "name": "Agersani",
+    "aliases": [
+      "AO Agersani"
+    ],
     "market_value": 0
   },
   {
@@ -19408,6 +19416,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:analipsis",
+    "name": "Analipsis",
+    "aliases": [
+      "AO Analipsis"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:anamur-belediye",
     "name": "Anamur Belediye",
     "market_value": 0
@@ -19425,6 +19441,14 @@
   {
     "club_id": "custom:club:anapa",
     "name": "Anapa",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:anatolis",
+    "name": "Anatolis",
+    "aliases": [
+      "AO Anatolis"
+    ],
     "market_value": 0
   },
   {
@@ -19803,6 +19827,9 @@
   {
     "club_id": "custom:club:ankara-bb",
     "name": "Ankara BB",
+    "aliases": [
+      "BB Ankara"
+    ],
     "market_value": 0
   },
   {
@@ -20236,606 +20263,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:agersani",
-    "name": "Agersani",
-    "market_value": 0,
-    "aliases": [
-      "AO Agersani"
-    ]
-  },
-  {
-    "club_id": "custom:club:analipsis",
-    "name": "Analipsis",
-    "market_value": 0,
-    "aliases": [
-      "AO Analipsis"
-    ]
-  },
-  {
-    "club_id": "custom:club:anatolis",
-    "name": "Anatolis",
-    "market_value": 0,
-    "aliases": [
-      "AO Anatolis"
-    ]
-  },
-  {
-    "club_id": "custom:club:athinais",
-    "name": "Athinais",
-    "market_value": 0,
-    "aliases": [
-      "AO Athinais"
-    ]
-  },
-  {
-    "club_id": "custom:club:atlantis",
-    "name": "Atlantis",
-    "market_value": 0,
-    "aliases": [
-      "AO Atlantis"
-    ]
-  },
-  {
-    "club_id": "custom:club:avlonariou",
-    "name": "Avlonariou",
-    "market_value": 0,
-    "aliases": [
-      "AO Avlonariou"
-    ]
-  },
-  {
-    "club_id": "custom:club:bujumbura",
-    "name": "Bujumbura",
-    "market_value": 0,
-    "aliases": [
-      "AO Bujumbura"
-    ]
-  },
-  {
-    "club_id": "custom:club:chaidar",
-    "name": "Chaidar",
-    "market_value": 0,
-    "aliases": [
-      "AO Chaidar"
-    ]
-  },
-  {
-    "club_id": "custom:club:chaidariou",
-    "name": "Chaidariou",
-    "market_value": 0,
-    "aliases": [
-      "AO Chaidariou"
-    ]
-  },
-  {
-    "club_id": "custom:club:chalkis",
-    "name": "Chalkis",
-    "market_value": 0,
-    "aliases": [
-      "AO Chalkis"
-    ]
-  },
-  {
-    "club_id": "custom:club:chania",
-    "name": "Chania",
-    "market_value": 0,
-    "aliases": [
-      "AO Chania"
-    ]
-  },
-  {
-    "club_id": "custom:club:chaniotis",
-    "name": "Chaniotis",
-    "market_value": 0,
-    "aliases": [
-      "AO Chaniotis"
-    ]
-  },
-  {
-    "club_id": "custom:club:dafni",
-    "name": "Dafni",
-    "market_value": 0,
-    "aliases": [
-      "AO Dafni"
-    ]
-  },
-  {
-    "club_id": "custom:club:damastas",
-    "name": "Damastas",
-    "market_value": 0,
-    "aliases": [
-      "AO Damastas"
-    ]
-  },
-  {
-    "club_id": "custom:club:diana",
-    "name": "Diana",
-    "market_value": 0,
-    "aliases": [
-      "AO Diana"
-    ]
-  },
-  {
-    "club_id": "custom:club:diavolitsiou",
-    "name": "Diavolitsiou",
-    "market_value": 0,
-    "aliases": [
-      "AO Diavolitsiou"
-    ]
-  },
-  {
-    "club_id": "custom:club:dikeou",
-    "name": "Dikeou",
-    "market_value": 0,
-    "aliases": [
-      "AO Dikeou"
-    ]
-  },
-  {
-    "club_id": "custom:club:dimitra",
-    "name": "Dimitra",
-    "market_value": 0,
-    "aliases": [
-      "AO Dimitra"
-    ]
-  },
-  {
-    "club_id": "custom:club:elefthere",
-    "name": "Elefthere",
-    "market_value": 0,
-    "aliases": [
-      "AO Elefthere"
-    ]
-  },
-  {
-    "club_id": "custom:club:eleofytou",
-    "name": "Eleofytou",
-    "market_value": 0,
-    "aliases": [
-      "AO Eleofytou"
-    ]
-  },
-  {
-    "club_id": "custom:club:episkopi",
-    "name": "Episkopi",
-    "market_value": 0,
-    "aliases": [
-      "AO Episkopi"
-    ]
-  },
-  {
-    "club_id": "custom:club:falesias",
-    "name": "Falesias",
-    "market_value": 0,
-    "aliases": [
-      "AO Falesias"
-    ]
-  },
-  {
-    "club_id": "custom:club:filotheis",
-    "name": "Filotheis",
-    "market_value": 0,
-    "aliases": [
-      "AO Filotheis"
-    ]
-  },
-  {
-    "club_id": "custom:club:giouchtas",
-    "name": "Giouchtas",
-    "market_value": 0,
-    "aliases": [
-      "AO Giouchtas"
-    ]
-  },
-  {
-    "club_id": "custom:club:glyfadas",
-    "name": "Glyfadas",
-    "market_value": 0,
-    "aliases": [
-      "AO Glyfadas"
-    ]
-  },
-  {
-    "club_id": "custom:club:glykon-neron",
-    "name": "Glykon Neron",
-    "market_value": 0,
-    "aliases": [
-      "AO Glykon Neron"
-    ]
-  },
-  {
-    "club_id": "custom:club:iason",
-    "name": "Iason",
-    "market_value": 0,
-    "aliases": [
-      "AO Iason"
-    ]
-  },
-  {
-    "club_id": "custom:club:ippokratis",
-    "name": "Ippokratis",
-    "market_value": 0,
-    "aliases": [
-      "AO Ippokratis"
-    ]
-  },
-  {
-    "club_id": "custom:club:kalamakiou",
-    "name": "Kalamakiou",
-    "market_value": 0,
-    "aliases": [
-      "AO Kalamakiou"
-    ]
-  },
-  {
-    "club_id": "custom:club:kaminion",
-    "name": "Kaminion",
-    "market_value": 0,
-    "aliases": [
-      "AO Kaminion"
-    ]
-  },
-  {
-    "club_id": "custom:club:karavas",
-    "name": "Karavas",
-    "market_value": 0,
-    "aliases": [
-      "AO Karavas"
-    ]
-  },
-  {
-    "club_id": "custom:club:kardias",
-    "name": "Kardias",
-    "market_value": 0,
-    "aliases": [
-      "AO Kardias"
-    ]
-  },
-  {
-    "club_id": "custom:club:karditsa",
-    "name": "Karditsa",
-    "market_value": 0,
-    "aliases": [
-      "AO Karditsa"
-    ]
-  },
-  {
-    "club_id": "custom:club:karystou",
-    "name": "Karystou",
-    "market_value": 0,
-    "aliases": [
-      "AO Karystou"
-    ]
-  },
-  {
-    "club_id": "custom:club:kassiopi",
-    "name": "Kassiopi",
-    "market_value": 0,
-    "aliases": [
-      "AO Kassiopi"
-    ]
-  },
-  {
-    "club_id": "custom:club:katastariou",
-    "name": "Katastariou",
-    "market_value": 0,
-    "aliases": [
-      "AO Katastariou"
-    ]
-  },
-  {
-    "club_id": "custom:club:kavala",
-    "name": "Kavala",
-    "market_value": 0,
-    "aliases": [
-      "AO Kavala"
-    ]
-  },
-  {
-    "club_id": "custom:club:keramotis",
-    "name": "Keramotis",
-    "market_value": 0,
-    "aliases": [
-      "AO Keramotis"
-    ]
-  },
-  {
-    "club_id": "custom:club:kerateas",
-    "name": "Kerateas",
-    "market_value": 0,
-    "aliases": [
-      "AO Kerateas"
-    ]
-  },
-  {
-    "club_id": "custom:club:koropi",
-    "name": "Koropi",
-    "market_value": 0,
-    "aliases": [
-      "AO Koropi"
-    ]
-  },
-  {
-    "club_id": "custom:club:kymis",
-    "name": "Kymis",
-    "market_value": 0,
-    "aliases": [
-      "AO Kymis"
-    ]
-  },
-  {
-    "club_id": "custom:club:kyparissias",
-    "name": "Kyparissias",
-    "market_value": 0,
-    "aliases": [
-      "AO Kyparissias"
-    ]
-  },
-  {
-    "club_id": "custom:club:loukisia",
-    "name": "Loukisia",
-    "market_value": 0,
-    "aliases": [
-      "AO Loukisia"
-    ]
-  },
-  {
-    "club_id": "custom:club:loutraki",
-    "name": "Loutraki",
-    "market_value": 0,
-    "aliases": [
-      "AO Loutraki"
-    ]
-  },
-  {
-    "club_id": "custom:club:manis",
-    "name": "Manis",
-    "market_value": 0,
-    "aliases": [
-      "AO Manis"
-    ]
-  },
-  {
-    "club_id": "custom:club:mavrovouniou",
-    "name": "Mavrovouniou",
-    "market_value": 0,
-    "aliases": [
-      "AO Mavrovouniou"
-    ]
-  },
-  {
-    "club_id": "custom:club:melission",
-    "name": "Melission",
-    "market_value": 0,
-    "aliases": [
-      "AO Melission"
-    ]
-  },
-  {
-    "club_id": "custom:club:miltiadis",
-    "name": "Miltiadis",
-    "market_value": 0,
-    "aliases": [
-      "AO Miltiadis"
-    ]
-  },
-  {
-    "club_id": "custom:club:mykonos",
-    "name": "Mykonos",
-    "market_value": 0,
-    "aliases": [
-      "AO Mykonos"
-    ]
-  },
-  {
-    "club_id": "custom:club:neas-ionias",
-    "name": "Neas Ionias",
-    "market_value": 0,
-    "aliases": [
-      "AO Neas Ionias"
-    ]
-  },
-  {
-    "club_id": "custom:club:neos-asteras",
-    "name": "Neos Asteras",
-    "market_value": 0,
-    "aliases": [
-      "AO Neos Asteras"
-    ]
-  },
-  {
-    "club_id": "custom:club:paleochoras",
-    "name": "Paleochoras",
-    "market_value": 0,
-    "aliases": [
-      "AO Paleochoras"
-    ]
-  },
-  {
-    "club_id": "custom:club:panorama",
-    "name": "Panorama",
-    "market_value": 0,
-    "aliases": [
-      "AO Panorama"
-    ]
-  },
-  {
-    "club_id": "custom:club:pefkis",
-    "name": "Pefkis",
-    "market_value": 0,
-    "aliases": [
-      "AO Pefkis"
-    ]
-  },
-  {
-    "club_id": "custom:club:peristeriou",
-    "name": "Peristeriou",
-    "market_value": 0,
-    "aliases": [
-      "AO Peristeriou"
-    ]
-  },
-  {
-    "club_id": "custom:club:porou",
-    "name": "Porou",
-    "market_value": 0,
-    "aliases": [
-      "AO Porou"
-    ]
-  },
-  {
-    "club_id": "custom:club:potamias",
-    "name": "Potamias",
-    "market_value": 0,
-    "aliases": [
-      "AO Potamias"
-    ]
-  },
-  {
-    "club_id": "custom:club:pyliou",
-    "name": "Pyliou",
-    "market_value": 0,
-    "aliases": [
-      "AO Pyliou"
-    ]
-  },
-  {
-    "club_id": "custom:club:pyrgos",
-    "name": "Pyrgos",
-    "market_value": 0,
-    "aliases": [
-      "AO Pyrgos"
-    ]
-  },
-  {
-    "club_id": "custom:club:romanos",
-    "name": "Romanos",
-    "market_value": 0,
-    "aliases": [
-      "AO Romanos"
-    ]
-  },
-  {
-    "club_id": "custom:club:sellanon",
-    "name": "Sellanon",
-    "market_value": 0,
-    "aliases": [
-      "AO Sellanon"
-    ]
-  },
-  {
-    "club_id": "custom:club:sinaradon",
-    "name": "Sinaradon",
-    "market_value": 0,
-    "aliases": [
-      "AO Sinaradon"
-    ]
-  },
-  {
-    "club_id": "custom:club:stylidas",
-    "name": "Stylidas",
-    "market_value": 0,
-    "aliases": [
-      "AO Stylidas"
-    ]
-  },
-  {
-    "club_id": "custom:club:symis",
-    "name": "Symis",
-    "market_value": 0,
-    "aliases": [
-      "AO Symis"
-    ]
-  },
-  {
-    "club_id": "custom:club:syrou",
-    "name": "Syrou",
-    "market_value": 0,
-    "aliases": [
-      "AO Syrou"
-    ]
-  },
-  {
-    "club_id": "custom:club:terpsithea",
-    "name": "Terpsithea",
-    "market_value": 0,
-    "aliases": [
-      "AO Terpsithea"
-    ]
-  },
-  {
-    "club_id": "custom:club:thiva",
-    "name": "Thiva",
-    "market_value": 0,
-    "aliases": [
-      "AO Thiva"
-    ]
-  },
-  {
-    "club_id": "custom:club:tsilivi",
-    "name": "Tsilivi",
-    "market_value": 0,
-    "aliases": [
-      "AO Tsilivi"
-    ]
-  },
-  {
-    "club_id": "custom:club:tympakiou",
-    "name": "Tympakiou",
-    "market_value": 0,
-    "aliases": [
-      "AO Tympakiou"
-    ]
-  },
-  {
-    "club_id": "custom:club:velissariou",
-    "name": "Velissariou",
-    "market_value": 0,
-    "aliases": [
-      "AO Velissariou"
-    ]
-  },
-  {
-    "club_id": "custom:club:xenofon",
-    "name": "Xenofon",
-    "market_value": 0,
-    "aliases": [
-      "AO Xenofon"
-    ]
-  },
-  {
-    "club_id": "custom:club:ypatou",
-    "name": "Ypatou",
-    "market_value": 0,
-    "aliases": [
-      "AO Ypatou"
-    ]
-  },
-  {
-    "club_id": "custom:club:zarou",
-    "name": "Zarou",
-    "market_value": 0,
-    "aliases": [
-      "AO Zarou"
-    ]
-  },
-  {
-    "club_id": "custom:club:zevgolatiou",
-    "name": "Zevgolatiou",
-    "market_value": 0,
-    "aliases": [
-      "AO Zevgolatiou"
-    ]
-  },
-  {
-    "club_id": "custom:club:zoodochos",
-    "name": "Zoodochos",
-    "market_value": 0,
-    "aliases": [
-      "AO Zoodochos"
-    ]
-  },
-  {
     "club_id": "custom:club:aoan",
     "name": "AOAN",
     "market_value": 0
@@ -21264,30 +20691,6 @@
     "club_id": "custom:club:aprilia",
     "name": "Aprilia",
     "market_value": 0
-  },
-  {
-    "club_id": "custom:club:patrai",
-    "name": "Patrai",
-    "market_value": 0,
-    "aliases": [
-      "APS Patrai"
-    ]
-  },
-  {
-    "club_id": "custom:club:zakynthos",
-    "name": "Zakynthos",
-    "market_value": 0,
-    "aliases": [
-      "APS Zakynthos"
-    ]
-  },
-  {
-    "club_id": "custom:club:zavlani",
-    "name": "Zavlani",
-    "market_value": 0,
-    "aliases": [
-      "APS Zavlani"
-    ]
   },
   {
     "club_id": "custom:club:apt",
@@ -23640,11 +23043,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:asociatia-fotbal-uta-arad",
-    "name": "Asociația Fotbal UTA Arad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:asociatia-futball-klub-csikszereda-miercurea-ciuc",
     "name": "Asociația Futball Klub Csíkszereda Miercurea Ciuc",
     "market_value": 0
@@ -24618,6 +24016,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:athinais",
+    "name": "Athinais",
+    "aliases": [
+      "AO Athinais"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:athl-palermo",
     "name": "Athl Palermo",
     "market_value": 0
@@ -25191,6 +24597,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:atlantis",
+    "name": "Atlantis",
+    "aliases": [
+      "AO Atlantis"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:atlas-aglantzia",
     "name": "Atlas Aglantzia",
     "market_value": 0
@@ -25456,11 +24870,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:atletico-boca-juniors",
-    "name": "Atlético Boca Juniors",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:atletico-celaya",
     "name": "Atlético Celaya",
     "market_value": 0
@@ -25518,11 +24927,6 @@
   {
     "club_id": "custom:club:atletico-independiente-de-avellaneda",
     "name": "Atlético Independiente de Avellaneda",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:atletico-junior",
-    "name": "Atlético Junior",
     "market_value": 0
   },
   {
@@ -26683,6 +26087,14 @@
   {
     "club_id": "custom:club:avispones",
     "name": "Avispones",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:avlonariou",
+    "name": "Avlonariou",
+    "aliases": [
+      "AO Avlonariou"
+    ],
     "market_value": 0
   },
   {
@@ -29176,11 +28588,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:banik-ostrava-a-s",
-    "name": "Baník Ostrava a.s",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:baokang",
     "name": "Baokang",
     "market_value": 0
@@ -29326,6 +28733,16 @@
   {
     "club_id": "custom:club:barcelona-ec",
     "name": "Barcelona EC",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:barcelona-guayaquil",
+    "name": "Barcelona Guayaquil",
+    "aliases": [
+      "Guayaquil",
+      "Guayaquil City",
+      "LDU Guayaquil"
+    ],
     "market_value": 0
   },
   {
@@ -30022,6 +29439,9 @@
   {
     "club_id": "custom:club:batman-belediye",
     "name": "Batman Belediye",
+    "aliases": [
+      "Belediye Batman"
+    ],
     "market_value": 0
   },
   {
@@ -30370,11 +29790,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:bb-ankara",
-    "name": "BB Ankara",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:bb-ankaraspor",
     "name": "BB Ankaraspor",
     "market_value": 0
@@ -30397,11 +29812,6 @@
   {
     "club_id": "custom:club:bb-erciyesspor",
     "name": "BB Erciyesspor",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:bb-erzurum",
-    "name": "BB Erzurum",
     "market_value": 0
   },
   {
@@ -30922,16 +30332,6 @@
   {
     "club_id": "custom:club:bele-barkarby",
     "name": "Bele Barkarby",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:belediye-batman",
-    "name": "Belediye Batman",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:belediye-bingol",
-    "name": "Belediye Bingöl",
     "market_value": 0
   },
   {
@@ -32882,6 +32282,9 @@
   {
     "club_id": "custom:club:bingol-belediye",
     "name": "Bingöl Belediye",
+    "aliases": [
+      "Belediye Bingöl"
+    ],
     "market_value": 0
   },
   {
@@ -33708,11 +33111,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:bld-derince",
-    "name": "Bld Derince",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:bld-kutahya",
     "name": "Bld Kütahya",
     "market_value": 0
@@ -34265,16 +33663,6 @@
   {
     "club_id": "custom:club:bohemians-ckd",
     "name": "Bohemians CKD",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:bohemians-praha",
-    "name": "Bohemians Praha",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:bohemians-praha-1905-a-s",
-    "name": "Bohemians Praha 1905, a.s",
     "market_value": 0
   },
   {
@@ -36013,11 +35401,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:brasov-sr",
-    "name": "Brasov-SR",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:brasseries",
     "name": "Brasseries",
     "market_value": 0
@@ -36916,11 +36299,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:brugge-koninklijke-voetbalvereniging",
-    "name": "Brugge Koninklijke Voetbalvereniging",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:brugherio",
     "name": "Brugherio",
     "market_value": 0
@@ -37431,6 +36809,9 @@
   {
     "club_id": "custom:club:buca-1928",
     "name": "Buca 1928",
+    "aliases": [
+      "1928 Buca"
+    ],
     "market_value": 0
   },
   {
@@ -37831,6 +37212,14 @@
   {
     "club_id": "custom:club:bujoc",
     "name": "Bujoc",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:bujumbura",
+    "name": "Bujumbura",
+    "aliases": [
+      "AO Bujumbura"
+    ],
     "market_value": 0
   },
   {
@@ -43071,14 +42460,6 @@
     "market_value": 0
   },
   {
-    "club_id": 6987,
-    "name": "Fátima",
-    "aliases": [
-      "CD Fátima"
-    ],
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:cdc-viatodos",
     "name": "CDC Viatodos",
     "market_value": 0
@@ -43616,11 +42997,6 @@
   {
     "club_id": "custom:club:cercle",
     "name": "Cercle",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:cercle-brugge-koninklijke-sportvereniging",
-    "name": "Cercle Brugge Koninklijke Sportvereniging",
     "market_value": 0
   },
   {
@@ -44250,6 +43626,22 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:chaidar",
+    "name": "Chaidar",
+    "aliases": [
+      "AO Chaidar"
+    ],
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:chaidariou",
+    "name": "Chaidariou",
+    "aliases": [
+      "AO Chaidariou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:chaika-pes",
     "name": "Chaika Pes",
     "market_value": 0
@@ -44292,6 +43684,14 @@
   {
     "club_id": "custom:club:chalkineos",
     "name": "Chalkineos",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:chalkis",
+    "name": "Chalkis",
+    "aliases": [
+      "AO Chalkis"
+    ],
     "market_value": 0
   },
   {
@@ -44457,6 +43857,22 @@
   {
     "club_id": "custom:club:changeenne",
     "name": "Changéenne",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:chania",
+    "name": "Chania",
+    "aliases": [
+      "AO Chania"
+    ],
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:chaniotis",
+    "name": "Chaniotis",
+    "aliases": [
+      "AO Chaniotis"
+    ],
     "market_value": 0
   },
   {
@@ -44662,10 +44078,10 @@
   {
     "club_id": "custom:club:chatelet",
     "name": "Chatelet",
-    "market_value": 0,
     "aliases": [
       "RSC Chatelet"
-    ]
+    ],
+    "market_value": 0
   },
   {
     "club_id": "custom:club:chatham",
@@ -46395,6 +45811,9 @@
   {
     "club_id": "custom:club:ciudad-nueva",
     "name": "Ciudad Nueva",
+    "aliases": [
+      "Nueva Ciudad"
+    ],
     "market_value": 0
   },
   {
@@ -50944,6 +50363,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:dafni",
+    "name": "Dafni",
+    "aliases": [
+      "AO Dafni"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:dafni-glafkis",
     "name": "Dafni Glafkis",
     "market_value": 0
@@ -51199,6 +50626,14 @@
   {
     "club_id": "custom:club:damaso",
     "name": "Damaso",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:damastas",
+    "name": "Damastas",
+    "aliases": [
+      "AO Damastas"
+    ],
     "market_value": 0
   },
   {
@@ -52692,6 +52127,9 @@
   {
     "club_id": "custom:club:derince-bld",
     "name": "Derince Bld",
+    "aliases": [
+      "Bld Derince"
+    ],
     "market_value": 0
   },
   {
@@ -53225,6 +52663,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:diana",
+    "name": "Diana",
+    "aliases": [
+      "AO Diana"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:diana-nemi",
     "name": "Diana Nemi",
     "market_value": 0
@@ -53257,6 +52703,14 @@
   {
     "club_id": "custom:club:diaspora-2014",
     "name": "Diaspora 2014",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:diavolitsiou",
+    "name": "Diavolitsiou",
+    "aliases": [
+      "AO Diavolitsiou"
+    ],
     "market_value": 0
   },
   {
@@ -53475,6 +52929,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:dikeou",
+    "name": "Dikeou",
+    "aliases": [
+      "AO Dikeou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:dikilitas",
     "name": "Dikilitas",
     "market_value": 0
@@ -53517,6 +52979,14 @@
   {
     "club_id": "custom:club:dimensao-saude",
     "name": "Dimensão Saúde",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:dimitra",
+    "name": "Dimitra",
+    "aliases": [
+      "AO Dimitra"
+    ],
     "market_value": 0
   },
   {
@@ -56328,6 +55798,11 @@
   {
     "club_id": "custom:club:dukla-jm",
     "name": "Dukla JM",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:dukla-pardubice",
+    "name": "Dukla Pardubice",
     "market_value": 0
   },
   {
@@ -59148,6 +58623,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:elefthere",
+    "name": "Elefthere",
+    "aliases": [
+      "AO Elefthere"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:elektr-nn",
     "name": "Elektr. NN",
     "market_value": 0
@@ -59175,6 +58658,14 @@
   {
     "club_id": "custom:club:elene-grotenb",
     "name": "Elene-Grotenb",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:eleofytou",
+    "name": "Eleofytou",
+    "aliases": [
+      "AO Eleofytou"
+    ],
     "market_value": 0
   },
   {
@@ -60029,6 +59520,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:episkopi",
+    "name": "Episkopi",
+    "aliases": [
+      "AO Episkopi"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:epone-usb",
     "name": "Epone USB",
     "market_value": 0
@@ -60546,6 +60045,9 @@
   {
     "club_id": "custom:club:erzurum-bb",
     "name": "Erzurum BB",
+    "aliases": [
+      "BB Erzurum"
+    ],
     "market_value": 0
   },
   {
@@ -62714,6 +62216,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:falesias",
+    "name": "Falesias",
+    "aliases": [
+      "AO Falesias"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:falesti",
     "name": "Falesti",
     "market_value": 0
@@ -62756,6 +62266,11 @@
   {
     "club_id": "custom:club:falkirk-football-and",
     "name": "Falkirk Football &",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:fall-river-marksmen",
+    "name": "Fall River Marksmen",
     "market_value": 0
   },
   {
@@ -63203,14 +62718,6 @@
     "club_id": "custom:club:fbk-voss",
     "name": "FBK Voss",
     "market_value": 0
-  },
-  {
-    "club_id": 2481,
-    "name": "Sheriff Tiraspol",
-    "market_value": 0,
-    "aliases": [
-      "FC Sheriff Tiraspol"
-    ]
   },
   {
     "club_id": "custom:club:fca-eggenstein",
@@ -64358,6 +63865,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:filotheis",
+    "name": "Filotheis",
+    "aliases": [
+      "AO Filotheis"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:filottranese",
     "name": "Filottranese",
     "market_value": 0
@@ -65384,11 +64899,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-club-lausanne-sport",
-    "name": "Football Club Lausanne-Sport",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:football-club-lorient-bretagne-sud",
     "name": "Football Club Lorient-Bretagne Sud",
     "market_value": 0
@@ -65961,11 +65471,6 @@
   {
     "club_id": "custom:club:fotbal-cfr-1907-cluj-sa",
     "name": "Fotbal CFR 1907 Cluj SA",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fotbal-fcsb-sa",
-    "name": "Fotbal FCSB SA",
     "market_value": 0
   },
   {
@@ -67004,11 +66509,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:fudbalski-klub-crvena-zvezda-beograd",
-    "name": "Fudbalski klub Crvena zvezda Beograd",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:fudbalski-klub-imt-novi-beograd",
     "name": "Fudbalski Klub IMT Novi Beograd",
     "market_value": 0
@@ -67374,14 +66874,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:heidenheim-1846",
-    "name": "Heidenheim 1846",
-    "market_value": 0,
-    "aliases": [
-      "Fußballclub Heidenheim 1846"
-    ]
-  },
-  {
     "club_id": "custom:club:fussballklub-austria-wien",
     "name": "Fußballklub Austria Wien",
     "market_value": 0
@@ -67719,6 +67211,14 @@
   {
     "club_id": "custom:club:facil",
     "name": "Fácil",
+    "market_value": 0
+  },
+  {
+    "club_id": 6987,
+    "name": "Fátima",
+    "aliases": [
+      "CD Fátima"
+    ],
     "market_value": 0
   },
   {
@@ -70613,6 +70113,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:giouchtas",
+    "name": "Giouchtas",
+    "aliases": [
+      "AO Giouchtas"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:giovane-an",
     "name": "Giovane AN",
     "market_value": 0
@@ -71130,6 +70638,22 @@
   {
     "club_id": "custom:club:glumslovs-ff",
     "name": "Glumslövs FF",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:glyfadas",
+    "name": "Glyfadas",
+    "aliases": [
+      "AO Glyfadas"
+    ],
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:glykon-neron",
+    "name": "Glykon Neron",
+    "aliases": [
+      "AO Glykon Neron"
+    ],
     "market_value": 0
   },
   {
@@ -72228,11 +71752,6 @@
   {
     "club_id": "custom:club:grand-saconnex",
     "name": "Grand-Saconnex",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:grande-rio",
-    "name": "Grande Rio",
     "market_value": 0
   },
   {
@@ -73784,16 +73303,6 @@
     "club_id": "custom:club:guaya-united",
     "name": "Guaya United",
     "market_value": 0
-  },
-  {
-    "club_id": "custom:club:barcelona-guayaquil",
-    "name": "Barcelona Guayaquil",
-    "market_value": 0,
-    "aliases": [
-      "Guayaquil",
-      "Guayaquil City",
-      "LDU Guayaquil"
-    ]
   },
   {
     "club_id": "custom:club:guayas",
@@ -76280,8 +75789,11 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:hanoi-t-and-amp-t",
-    "name": "Hanoi T&amp;T",
+    "club_id": "custom:club:hanoi-t-and-t",
+    "name": "Hanoi T&T",
+    "aliases": [
+      "T&T Hanoi"
+    ],
     "market_value": 0
   },
   {
@@ -77428,6 +76940,14 @@
   {
     "club_id": "custom:club:heidenauer",
     "name": "Heidenauer",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:heidenheim-1846",
+    "name": "Heidenheim 1846",
+    "aliases": [
+      "Fußballclub Heidenheim 1846"
+    ],
     "market_value": 0
   },
   {
@@ -81345,6 +80865,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:iason",
+    "name": "Iason",
+    "aliases": [
+      "AO Iason"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:ibach",
     "name": "Ibach",
     "market_value": 0
@@ -83347,6 +82875,14 @@
   {
     "club_id": "custom:club:ipora-ec",
     "name": "Iporá EC",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:ippokratis",
+    "name": "Ippokratis",
+    "aliases": [
+      "AO Ippokratis"
+    ],
     "market_value": 0
   },
   {
@@ -87108,8 +86644,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:k-and-amp-e-borough",
-    "name": "K&amp;E Borough",
+    "club_id": "custom:club:k-and-e-borough",
+    "name": "K&E Borough",
     "market_value": 0
   },
   {
@@ -87645,6 +87181,9 @@
   {
     "club_id": 2,
     "name": "Kaiserslautern",
+    "aliases": [
+      "1. FC Kaiserslautern"
+    ],
     "market_value": 0
   },
   {
@@ -87690,6 +87229,14 @@
   {
     "club_id": "custom:club:kakucs",
     "name": "Kakucs",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kalamakiou",
+    "name": "Kalamakiou",
+    "aliases": [
+      "AO Kalamakiou"
+    ],
     "market_value": 0
   },
   {
@@ -87925,6 +87472,14 @@
   {
     "club_id": "custom:club:kamienna-brody",
     "name": "Kamienna Brody",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kaminion",
+    "name": "Kaminion",
+    "aliases": [
+      "AO Kaminion"
+    ],
     "market_value": 0
   },
   {
@@ -88316,6 +87871,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:karavas",
+    "name": "Karavas",
+    "aliases": [
+      "AO Karavas"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:karayilan-bld",
     "name": "Karayilan Bld",
     "market_value": 0
@@ -88373,6 +87936,22 @@
   {
     "club_id": "custom:club:kardemir-karabuk",
     "name": "Kardemir Karabük",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kardias",
+    "name": "Kardias",
+    "aliases": [
+      "AO Kardias"
+    ],
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:karditsa",
+    "name": "Karditsa",
+    "aliases": [
+      "AO Karditsa"
+    ],
     "market_value": 0
   },
   {
@@ -88666,6 +88245,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:karystou",
+    "name": "Karystou",
+    "aliases": [
+      "AO Karystou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:karad",
     "name": "Karád",
     "market_value": 0
@@ -88718,6 +88305,14 @@
   {
     "club_id": "custom:club:kasserine",
     "name": "Kasserine",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kassiopi",
+    "name": "Kassiopi",
+    "aliases": [
+      "AO Kassiopi"
+    ],
     "market_value": 0
   },
   {
@@ -88803,6 +88398,14 @@
   {
     "club_id": "custom:club:katane",
     "name": "Katane",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:katastariou",
+    "name": "Katastariou",
+    "aliases": [
+      "AO Katastariou"
+    ],
     "market_value": 0
   },
   {
@@ -88928,6 +88531,14 @@
   {
     "club_id": "custom:club:kavaklispor",
     "name": "Kavaklispor",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kavala",
+    "name": "Kavala",
+    "aliases": [
+      "AO Kavala"
+    ],
     "market_value": 0
   },
   {
@@ -89518,6 +89129,22 @@
   {
     "club_id": "custom:club:kerala-seb",
     "name": "Kerala SEB",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:keramotis",
+    "name": "Keramotis",
+    "aliases": [
+      "AO Keramotis"
+    ],
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kerateas",
+    "name": "Kerateas",
+    "aliases": [
+      "AO Kerateas"
+    ],
     "market_value": 0
   },
   {
@@ -92551,6 +92178,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:koropi",
+    "name": "Koropi",
+    "aliases": [
+      "AO Koropi"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:korosten",
     "name": "Korosten",
     "market_value": 0
@@ -94959,6 +94594,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:kymis",
+    "name": "Kymis",
+    "aliases": [
+      "AO Kymis"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:kyonggongo",
     "name": "Kyonggongo",
     "market_value": 0
@@ -94981,6 +94624,14 @@
   {
     "club_id": "custom:club:kyp-korydallou",
     "name": "Kyp. Korydallou",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:kyparissias",
+    "name": "Kyparissias",
+    "aliases": [
+      "AO Kyparissias"
+    ],
     "market_value": 0
   },
   {
@@ -97170,11 +96821,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:lausanne",
-    "name": "Lausanne",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:lausitz-forst",
     "name": "Lausitz Forst",
     "market_value": 0
@@ -97712,11 +97358,6 @@
   {
     "club_id": "custom:club:legia-chelmza",
     "name": "Legia Chelmza",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:legia-warszawa-spolka-akcyjna",
-    "name": "Legia Warszawa Spółka Akcyjna",
     "market_value": 0
   },
   {
@@ -100528,6 +100169,9 @@
   {
     "club_id": "custom:club:logrones",
     "name": "Logroñés",
+    "aliases": [
+      "CD Logroñés"
+    ],
     "market_value": 0
   },
   {
@@ -101356,6 +101000,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:loukisia",
+    "name": "Loukisia",
+    "aliases": [
+      "AO Loukisia"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:loukov",
     "name": "Loukov",
     "market_value": 0
@@ -101443,6 +101095,14 @@
   {
     "club_id": "custom:club:louth-town",
     "name": "Louth Town",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:loutraki",
+    "name": "Loutraki",
+    "aliases": [
+      "AO Loutraki"
+    ],
     "market_value": 0
   },
   {
@@ -103021,11 +102681,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:m-st-martin",
-    "name": "M. St. Martin",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:m-swallows",
     "name": "M. Swallows",
     "market_value": 0
@@ -104358,6 +104013,14 @@
   {
     "club_id": "custom:club:manila-digger",
     "name": "Manila Digger",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:manis",
+    "name": "Manis",
+    "aliases": [
+      "AO Manis"
+    ],
     "market_value": 0
   },
   {
@@ -106221,6 +105884,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:mavrovouniou",
+    "name": "Mavrovouniou",
+    "aliases": [
+      "AO Mavrovouniou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:maxaquene",
     "name": "Maxaquene",
     "market_value": 0
@@ -106994,6 +106665,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:melission",
+    "name": "Melission",
+    "aliases": [
+      "AO Melission"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:melita",
     "name": "Melita",
     "market_value": 0
@@ -107702,6 +107381,9 @@
   {
     "club_id": "custom:club:metallurg-mtsop",
     "name": "Metallurg-MTsOP",
+    "aliases": [
+      "MTsOP-Metallurg"
+    ],
     "market_value": 0
   },
   {
@@ -108647,6 +108329,14 @@
   {
     "club_id": "custom:club:miltach",
     "name": "Miltach",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:miltiadis",
+    "name": "Miltiadis",
+    "aliases": [
+      "AO Miltiadis"
+    ],
     "market_value": 0
   },
   {
@@ -111985,11 +111675,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:mtsop-metallurg",
-    "name": "MTsOP-Metallurg",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:mtv-ahrensbok",
     "name": "MTV Ahrensbök",
     "market_value": 0
@@ -112782,6 +112467,14 @@
   {
     "club_id": "custom:club:mykolaiv-2",
     "name": "Mykolaiv-2",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:mykonos",
+    "name": "Mykonos",
+    "aliases": [
+      "AO Mykonos"
+    ],
     "market_value": 0
   },
   {
@@ -114408,6 +114101,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:neas-ionias",
+    "name": "Neas Ionias",
+    "aliases": [
+      "AO Neas Ionias"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:neath",
     "name": "Neath",
     "market_value": 0
@@ -114700,6 +114401,14 @@
   {
     "club_id": "custom:club:neos-amfilochos",
     "name": "Neos Amfilochos",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:neos-asteras",
+    "name": "Neos Asteras",
+    "aliases": [
+      "AO Neos Asteras"
+    ],
     "market_value": 0
   },
   {
@@ -117630,6 +117339,9 @@
   {
     "club_id": "custom:club:nk-slavonac",
     "name": "NK Slavonac",
+    "aliases": [
+      "Slavonac NK"
+    ],
     "market_value": 0
   },
   {
@@ -118954,6 +118666,9 @@
   {
     "club_id": "custom:club:novi-grad-s",
     "name": "Novi Grad S",
+    "aliases": [
+      "S. Novi Grad"
+    ],
     "market_value": 0
   },
   {
@@ -119244,11 +118959,6 @@
   {
     "club_id": "custom:club:nueva-chic",
     "name": "Nueva Chic",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:nueva-ciudad",
-    "name": "Nueva Ciudad",
     "market_value": 0
   },
   {
@@ -121732,10 +121442,10 @@
   {
     "club_id": "custom:club:oleksandria",
     "name": "Oleksandria",
-    "market_value": 0,
     "aliases": [
       "PFK Oleksandria"
-    ]
+    ],
+    "market_value": 0
   },
   {
     "club_id": "custom:club:oleksandriya",
@@ -125283,6 +124993,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:paleochoras",
+    "name": "Paleochoras",
+    "aliases": [
+      "AO Paleochoras"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:palese",
     "name": "Palese",
     "market_value": 0
@@ -125638,6 +125356,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:panorama",
+    "name": "Panorama",
+    "aliases": [
+      "AO Panorama"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:panormus",
     "name": "Panormus",
     "market_value": 0
@@ -125765,11 +125491,6 @@
   {
     "club_id": "custom:club:paok-kristonis",
     "name": "PAOK Kristonis",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:paok-saloniki",
-    "name": "PAOK Saloniki",
     "market_value": 0
   },
   {
@@ -126508,6 +126229,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:patrai",
+    "name": "Patrai",
+    "aliases": [
+      "APS Patrai"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:patria",
     "name": "Patria",
     "market_value": 0
@@ -126955,6 +126684,14 @@
   {
     "club_id": "custom:club:peer",
     "name": "Peer",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:pefkis",
+    "name": "Pefkis",
+    "aliases": [
+      "AO Pefkis"
+    ],
     "market_value": 0
   },
   {
@@ -127510,6 +127247,14 @@
   {
     "club_id": "custom:club:periso",
     "name": "Periso",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:peristeriou",
+    "name": "Peristeriou",
+    "aliases": [
+      "AO Peristeriou"
+    ],
     "market_value": 0
   },
   {
@@ -128246,38 +127991,6 @@
     "club_id": "custom:club:pff-nt",
     "name": "PFF NT",
     "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sumy",
-    "name": "Sumy",
-    "market_value": 0,
-    "aliases": [
-      "PFK Sumy"
-    ]
-  },
-  {
-    "club_id": "custom:club:yalta",
-    "name": "Yalta",
-    "market_value": 0,
-    "aliases": [
-      "PFK Yalta"
-    ]
-  },
-  {
-    "club_id": "custom:club:zaqatala",
-    "name": "Zaqatala",
-    "market_value": 0,
-    "aliases": [
-      "PFK Zaqatala"
-    ]
-  },
-  {
-    "club_id": "custom:club:zvyagel",
-    "name": "Zvyagel",
-    "market_value": 0,
-    "aliases": [
-      "PFK Zvyagel"
-    ]
   },
   {
     "club_id": "custom:club:pfo-panopoulos",
@@ -130187,6 +129900,9 @@
   {
     "club_id": "custom:club:polatli-1926",
     "name": "Polatli 1926",
+    "aliases": [
+      "1926 Polatli"
+    ],
     "market_value": 0
   },
   {
@@ -131055,6 +130771,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:porou",
+    "name": "Porou",
+    "aliases": [
+      "AO Porou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:porrentruy",
     "name": "Porrentruy",
     "market_value": 0
@@ -131557,6 +131281,14 @@
   {
     "club_id": "custom:club:posusje",
     "name": "Posusje",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:potamias",
+    "name": "Potamias",
+    "aliases": [
+      "AO Potamias"
+    ],
     "market_value": 0
   },
   {
@@ -133410,11 +133142,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:pumas",
-    "name": "Pumas",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:pumas-morelos",
     "name": "Pumas Morelos",
     "market_value": 0
@@ -133427,11 +133154,6 @@
   {
     "club_id": "custom:club:pumas-tabasco",
     "name": "Pumas Tabasco",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:pumas-unam",
-    "name": "Pumas UNAM",
     "market_value": 0
   },
   {
@@ -133690,6 +133412,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:pyliou",
+    "name": "Pyliou",
+    "aliases": [
+      "AO Pyliou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:pyongyang",
     "name": "Pyongyang",
     "market_value": 0
@@ -133707,6 +133437,14 @@
   {
     "club_id": "custom:club:pyrgetos",
     "name": "Pyrgetos",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:pyrgos",
+    "name": "Pyrgos",
+    "aliases": [
+      "AO Pyrgos"
+    ],
     "market_value": 0
   },
   {
@@ -134818,6 +134556,11 @@
   {
     "club_id": "custom:club:racing-de-lens",
     "name": "Racing de Lens",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:racing-de-montevideo",
+    "name": "Racing de Montevideo",
     "market_value": 0
   },
   {
@@ -138695,6 +138438,9 @@
   {
     "club_id": "custom:club:rio-grande",
     "name": "Rio Grande",
+    "aliases": [
+      "Grande Rio"
+    ],
     "market_value": 0
   },
   {
@@ -139945,6 +139691,14 @@
   {
     "club_id": "custom:club:romano-calcio",
     "name": "Romano Calcio",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:romanos",
+    "name": "Romanos",
+    "aliases": [
+      "AO Romanos"
+    ],
     "market_value": 0
   },
   {
@@ -142605,11 +142359,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:s-novi-grad",
-    "name": "S. Novi Grad",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:s-oksu-es",
     "name": "S. Oksu ES",
     "market_value": 0
@@ -143062,6 +142811,15 @@
   {
     "club_id": "custom:club:saarbruck",
     "name": "Saarbrück",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:saarbrucken",
+    "name": "Saarbrücken",
+    "aliases": [
+      "1. FC Saarbrücken",
+      "FV Saarbrücken"
+    ],
     "market_value": 0
   },
   {
@@ -143730,6 +143488,9 @@
   {
     "club_id": "custom:club:saint-pierroise",
     "name": "Saint-Pierroise",
+    "aliases": [
+      "JS Saint-Pierroise"
+    ],
     "market_value": 0
   },
   {
@@ -144175,11 +143936,6 @@
   {
     "club_id": "custom:club:salyut-saratov",
     "name": "Salyut Saratov",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:salzburg-a",
-    "name": "Salzburg A",
     "market_value": 0
   },
   {
@@ -148342,6 +148098,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:sellanon",
+    "name": "Sellanon",
+    "aliases": [
+      "AO Sellanon"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:selongey",
     "name": "Selongey",
     "market_value": 0
@@ -150833,6 +150597,14 @@
     "market_value": 0
   },
   {
+    "club_id": 2481,
+    "name": "Sheriff Tiraspol",
+    "aliases": [
+      "FC Sheriff Tiraspol"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:sheriff-2",
     "name": "Sheriff-2",
     "market_value": 0
@@ -151753,6 +151525,14 @@
   {
     "club_id": "custom:club:sinalunghese",
     "name": "Sinalunghese",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:sinaradon",
+    "name": "Sinaradon",
+    "aliases": [
+      "AO Sinaradon"
+    ],
     "market_value": 0
   },
   {
@@ -153146,11 +152926,6 @@
   {
     "club_id": "custom:club:slavonac-k",
     "name": "Slavonac (K)",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:slavonac-nk",
-    "name": "Slavonac NK",
     "market_value": 0
   },
   {
@@ -156744,11 +156519,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sport-lausanne",
-    "name": "Sport Lausanne",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:sport-lisboa-e-benfica",
     "name": "Sport Lisboa e Benfica",
     "market_value": 0
@@ -157016,6 +156786,11 @@
   {
     "club_id": "custom:club:sportiva-ome",
     "name": "Sportiva Ome",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:sportivo-buenos-aires",
+    "name": "Sportivo Buenos Aires",
     "market_value": 0
   },
   {
@@ -157296,6 +157071,9 @@
   {
     "club_id": "custom:club:sr-brasov",
     "name": "SR Brasov",
+    "aliases": [
+      "Brasov-SR"
+    ],
     "market_value": 0
   },
   {
@@ -158221,6 +157999,9 @@
   {
     "club_id": "custom:club:st-martin-m",
     "name": "St. Martin/M",
+    "aliases": [
+      "M. St. Martin"
+    ],
     "market_value": 0
   },
   {
@@ -159323,16 +159104,6 @@
   {
     "club_id": "custom:club:steadfast",
     "name": "Steadfast",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:steaua",
-    "name": "Steaua",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:steaua-bucuresti",
-    "name": "Steaua București",
     "market_value": 0
   },
   {
@@ -160462,6 +160233,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:stylidas",
+    "name": "Stylidas",
+    "aliases": [
+      "AO Stylidas"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:styna-godz",
     "name": "Styna Godz",
     "market_value": 0
@@ -160874,6 +160653,14 @@
   {
     "club_id": "custom:club:sumsel-united",
     "name": "Sumsel United",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:sumy",
+    "name": "Sumy",
+    "aliases": [
+      "PFK Sumy"
+    ],
     "market_value": 0
   },
   {
@@ -162067,6 +161854,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:symis",
+    "name": "Symis",
+    "aliases": [
+      "AO Symis"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:symphorinois",
     "name": "Symphorinois",
     "market_value": 0
@@ -162124,6 +161919,14 @@
   {
     "club_id": "custom:club:syrianska-if",
     "name": "Syrianska IF",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:syrou",
+    "name": "Syrou",
+    "aliases": [
+      "AO Syrou"
+    ],
     "market_value": 0
   },
   {
@@ -162994,11 +162797,6 @@
   {
     "club_id": "custom:club:t-zand",
     "name": "t Zand",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:t-and-amp-t-hanoi",
-    "name": "T&amp;T Hanoi",
     "market_value": 0
   },
   {
@@ -164502,6 +164300,9 @@
   {
     "club_id": "custom:club:tecos-uag",
     "name": "Tecos UAG",
+    "aliases": [
+      "UAG Tecos"
+    ],
     "market_value": 0
   },
   {
@@ -165047,6 +164848,14 @@
   {
     "club_id": "custom:club:tero-sasana",
     "name": "Tero Sasana",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:terpsithea",
+    "name": "Terpsithea",
+    "aliases": [
+      "AO Terpsithea"
+    ],
     "market_value": 0
   },
   {
@@ -165697,6 +165506,14 @@
   {
     "club_id": "custom:club:thistle-wya",
     "name": "Thistle WYA",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:thiva",
+    "name": "Thiva",
+    "aliases": [
+      "AO Thiva"
+    ],
     "market_value": 0
   },
   {
@@ -168834,8 +168651,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:trevis-and-amp-vvk",
-    "name": "Trevis &amp; VVK",
+    "club_id": "custom:club:trevis-and-vvk",
+    "name": "Trevis & VVK",
     "market_value": 0
   },
   {
@@ -169526,6 +169343,14 @@
   {
     "club_id": "custom:club:tsiklitiras",
     "name": "Tsiklitiras",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:tsilivi",
+    "name": "Tsilivi",
+    "aliases": [
+      "AO Tsilivi"
+    ],
     "market_value": 0
   },
   {
@@ -172002,6 +171827,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:tympakiou",
+    "name": "Tympakiou",
+    "aliases": [
+      "AO Tympakiou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:tynecastle",
     "name": "Tynecastle",
     "market_value": 0
@@ -172674,11 +172507,6 @@
   {
     "club_id": "custom:club:uaem",
     "name": "UAEM",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:uag-tecos",
-    "name": "UAG Tecos",
     "market_value": 0
   },
   {
@@ -173692,11 +173520,6 @@
   {
     "club_id": "custom:club:unach",
     "name": "UNACH",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unam",
-    "name": "UNAM",
     "market_value": 0
   },
   {
@@ -177109,6 +176932,9 @@
   {
     "club_id": "custom:club:vasas",
     "name": "Vasas",
+    "aliases": [
+      "Vasas SC"
+    ],
     "market_value": 0
   },
   {
@@ -177654,6 +177480,14 @@
   {
     "club_id": "custom:club:velimese-bld",
     "name": "Velimese Bld",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:velissariou",
+    "name": "Velissariou",
+    "aliases": [
+      "AO Velissariou"
+    ],
     "market_value": 0
   },
   {
@@ -186422,6 +186256,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:xenofon",
+    "name": "Xenofon",
+    "aliases": [
+      "AO Xenofon"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:xerez-cd",
     "name": "Xerez CD",
     "market_value": 0
@@ -186539,10 +186381,10 @@
   {
     "club_id": "custom:club:xorazm",
     "name": "Xorazm",
-    "market_value": 0,
     "aliases": [
       "Xorazm FC"
-    ]
+    ],
+    "market_value": 0
   },
   {
     "club_id": "custom:club:xskt-can-tho",
@@ -186765,6 +186607,14 @@
   {
     "club_id": "custom:club:yalovaspor",
     "name": "Yalovaspor",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:yalta",
+    "name": "Yalta",
+    "aliases": [
+      "PFK Yalta"
+    ],
     "market_value": 0
   },
   {
@@ -187065,11 +186915,6 @@
   {
     "club_id": "custom:club:yellow-jackets",
     "name": "Yellow Jackets",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:yellow-red-koninklijke-voetbalclub-mechelen",
-    "name": "Yellow-Red Koninklijke Voetbalclub Mechelen",
     "market_value": 0
   },
   {
@@ -187663,6 +187508,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:ypatou",
+    "name": "Ypatou",
+    "aliases": [
+      "AO Ypatou"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:ypiranga",
     "name": "Ypiranga",
     "market_value": 0
@@ -188111,6 +187964,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:zakynthos",
+    "name": "Zakynthos",
+    "aliases": [
+      "APS Zakynthos"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:zalaapati",
     "name": "Zalaapáti",
     "market_value": 0
@@ -188271,6 +188132,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:zaqatala",
+    "name": "Zaqatala",
+    "aliases": [
+      "PFK Zaqatala"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:zara-belediye",
     "name": "Zara Belediye",
     "market_value": 0
@@ -188308,6 +188177,14 @@
   {
     "club_id": "custom:club:zarnovica",
     "name": "Zarnovica",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:zarou",
+    "name": "Zarou",
+    "aliases": [
+      "AO Zarou"
+    ],
     "market_value": 0
   },
   {
@@ -188373,6 +188250,14 @@
   {
     "club_id": "custom:club:zaventem",
     "name": "Zaventem",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:zavlani",
+    "name": "Zavlani",
+    "aliases": [
+      "APS Zavlani"
+    ],
     "market_value": 0
   },
   {
@@ -188816,6 +188701,14 @@
   {
     "club_id": "custom:club:zeulenroda",
     "name": "Zeulenroda",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:zevgolatiou",
+    "name": "Zevgolatiou",
+    "aliases": [
+      "AO Zevgolatiou"
+    ],
     "market_value": 0
   },
   {
@@ -189307,6 +189200,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:zoodochos",
+    "name": "Zoodochos",
+    "aliases": [
+      "AO Zoodochos"
+    ],
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:zooveti",
     "name": "Zooveti",
     "market_value": 0
@@ -189689,6 +189590,14 @@
   {
     "club_id": "custom:club:zvvz-milevsko",
     "name": "ZVVZ Milevsko",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:zvyagel",
+    "name": "Zvyagel",
+    "aliases": [
+      "PFK Zvyagel"
+    ],
     "market_value": 0
   },
   {
@@ -190574,6 +190483,11 @@
   {
     "club_id": "custom:club:ymir",
     "name": "Ýmir",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:ch-bratislava",
+    "name": "ČH Bratislava",
     "market_value": 0
   },
   {
