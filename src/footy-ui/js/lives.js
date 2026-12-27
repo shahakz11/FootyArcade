@@ -539,8 +539,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       : getActiveGameMetadata().puzzleNum;
   const bit = win?.IS_BACK_IN_TIME;
   const isArchive = !!(
-    m?.[1] ||
-    (typeof bit === 'boolean' ? bit : m ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+    m?.[1] || (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
   );
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {

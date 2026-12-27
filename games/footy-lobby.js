@@ -474,24 +474,24 @@
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-2RF7WHXI.js',
-    'chunk-3HQJYHB2.js',
-    'chunk-57D2XE2X.js',
-    'chunk-7FRQCGBM.js',
+    'chunk-35VEGLSC.js',
+    'chunk-6BS6KQRY.js',
+    'chunk-BCUQFAQA.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
+    'chunk-JLK6TRIU.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-YEJPWKXO.js',
+    'chunk-UGSK46SZ.js',
     'chunk-Z7H34UFK.js',
-    'chunk-ZOY3ONO3.js',
-    'daily-scorecard-share-URKMXOXI.js',
-    'modal-XJDGLKDG.js',
-    'onboarding-UBQU2FW6.js',
-    'settings-KNPZ6FIQ.js',
-    'share-2ZBIKYLI.js',
-    'stats-VNWOVMAA.js',
-    'var-KIH6M5BO.js',
+    'daily-scorecard-share-NRQSOIPY.js',
+    'modal-TPSC55NE.js',
+    'onboarding-734NDDMM.js',
+    'settings-M656CCPX.js',
+    'share-FERCUAYA.js',
+    'stats-BAHRBOSY.js',
+    'var-IQPDAB35.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -503,6 +503,7 @@
     const seen = new Set();
     const add = (u) => u && !seen.has(u) && (seen.add(u), urls.push(u));
     add(l === 'es' ? '/es/' : '/');
+    add('/games.json');
     (Array.isArray(games) && games.length ? games : FALLBACK_GAMES).forEach((g) => {
       if (!g?.id || g.status === 'coming_soon') return;
       add(`${l === 'es' ? '/es' : ''}/games/${g.id}.html`);
