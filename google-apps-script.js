@@ -191,6 +191,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Lang',
   'Match ID',
   'Next Challenge ID',
+  'Max Score',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -11374,6 +11375,7 @@ const OPEN_CHALLENGES_SHEET_HEADER_CONFIG_ = {
     { name: 'Lang', exact: ['lang'] },
     { name: 'Match ID', exact: ['match id'] },
     { name: 'Next Challenge ID', exact: ['next challenge id'] },
+    { name: 'Max Score', exact: ['max score'] },
   ],
 };
 
@@ -11478,6 +11480,7 @@ function buildOpenChallengeRow_(headers, fields) {
     lang: fields.lang,
     'match id': fields.matchId,
     'next challenge id': fields.nextChallengeId !== undefined ? fields.nextChallengeId : '',
+    'max score': fields.maxScore !== undefined && fields.maxScore !== null ? fields.maxScore : '',
   });
 }
 
@@ -11807,11 +11810,16 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const langIdx = resolveHeaderIdx_(headerMap, 'lang', 8);
   const matchIdIdx = resolveHeaderIdx_(headerMap, 'match id', 9);
   const nextIdIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
+  const maxScoreIdx = resolveHeaderIdx_(headerMap, 'max score', 11);
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
     return null;
   }
+  const rawMaxScore = row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
+  const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
+  const maxScore =
+    Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
   return {
     id: rowId,
     createdAt: unquoteSheetCell_(row[createdAtIdx]),
@@ -11830,6 +11838,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
         : '',
     nextChallengeId:
       row.length > nextIdIdx ? normalizeOpenChallengeId_(unquoteSheetCell_(row[nextIdIdx])) : '',
+    maxScore: maxScore,
     entries: [],
   };
 }
@@ -12283,6 +12292,8 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
       sanitizedEntries.push(sanitized);
     }
   }
+  const maxScoreNum = Number(challenge.maxScore);
+  const maxScore = Number.isInteger(maxScoreNum) && maxScoreNum >= 1 ? maxScoreNum : null;
   return {
     id: challenge.id,
     createdAt: challenge.createdAt,
@@ -12294,6 +12305,7 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
     lang: challenge.lang,
     matchId: challenge.matchId || '',
     nextChallengeId: normalizeOpenChallengeId_(challenge.nextChallengeId),
+    maxScore: maxScore,
     isCreator: Boolean(callerPid && creatorPid && callerPid === creatorPid),
     entries: sanitizedEntries,
   };
@@ -12358,8 +12370,22 @@ function handleCreateOpenChallenge_(payload) {
   const gameId = String(payload.gameId || '')
     .trim()
     .toLowerCase();
-  if (!getOpenChallengeGameRules_(gameId)) {
+  const gameRules = getOpenChallengeGameRules_(gameId);
+  if (!gameRules) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
+  }
+  const hasSuppliedMaxScore =
+    payload.maxScore !== undefined &&
+    payload.maxScore !== null &&
+    String(payload.maxScore).trim() !== '';
+  const suppliedMaxScore = hasSuppliedMaxScore ? Number(payload.maxScore) : NaN;
+  if (
+    hasSuppliedMaxScore &&
+    (!Number.isInteger(suppliedMaxScore) ||
+      suppliedMaxScore < 1 ||
+      suppliedMaxScore > gameRules.maxScore)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid maxScore' });
   }
   const puzzleNum = Number(payload.puzzleNum) || 0;
   if (!Number.isInteger(puzzleNum) || puzzleNum < 0 || puzzleNum > 100000) {
@@ -12414,7 +12440,15 @@ function handleCreateOpenChallenge_(payload) {
     if (!initialEntry) {
       return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
     }
+    if (hasSuppliedMaxScore && initialEntry.maxScore !== suppliedMaxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
+    }
   }
+  const challengeMaxScore = hasSuppliedMaxScore
+    ? suppliedMaxScore
+    : initialEntry
+      ? initialEntry.maxScore
+      : gameRules.maxScore;
 
   const createdAt = new Date().toISOString();
   const buildOpenChallengeRowBuilders = (id) => ({
@@ -12432,6 +12466,7 @@ function handleCreateOpenChallenge_(payload) {
           lang: lang,
           matchId: matchId,
           nextChallengeId: '',
+          maxScore: challengeMaxScore,
         })
       ),
     initialEntryRowBuilder: initialEntry
@@ -12519,25 +12554,40 @@ function handleCreateOpenChallenge_(payload) {
                   existingNextChallenge.entries.length < OPEN_CHALLENGE_MAX_ENTRIES
                 ) {
                   const gameRules = getOpenChallengeGameRules_(existingNextChallenge.gameId);
-                  const firstMaxScore =
+                  const storedNextMaxScore = Number(existingNextChallenge.maxScore);
+                  const firstNextEntry =
                     existingNextChallenge.entries.length > 0
-                      ? Number(existingNextChallenge.entries[0].maxScore)
-                      : NaN;
+                      ? existingNextChallenge.entries[0]
+                      : null;
+                  const isCreatorFirstNextEntry = Boolean(
+                    firstNextEntry &&
+                    firstNextEntry.participantId &&
+                    existingNextChallenge.creatorParticipantId &&
+                    firstNextEntry.participantId === existingNextChallenge.creatorParticipantId
+                  );
+                  const creatorFirstNextMaxScore = isCreatorFirstNextEntry
+                    ? Number(firstNextEntry.maxScore)
+                    : NaN;
                   const candidateMaxScore = Number(initialEntry.maxScore);
                   const pinnedMaxScore =
                     gameRules &&
-                    Number.isInteger(firstMaxScore) &&
-                    firstMaxScore >= 1 &&
-                    firstMaxScore <= gameRules.maxScore
-                      ? firstMaxScore
+                    Number.isInteger(storedNextMaxScore) &&
+                    storedNextMaxScore >= 1 &&
+                    storedNextMaxScore <= gameRules.maxScore
+                      ? storedNextMaxScore
                       : gameRules &&
-                          Number.isInteger(candidateMaxScore) &&
-                          candidateMaxScore >= 1 &&
-                          candidateMaxScore <= gameRules.maxScore
-                        ? candidateMaxScore
-                        : gameRules
-                          ? gameRules.maxScore
-                          : initialEntry.maxScore;
+                          Number.isInteger(creatorFirstNextMaxScore) &&
+                          creatorFirstNextMaxScore >= 1 &&
+                          creatorFirstNextMaxScore <= gameRules.maxScore
+                        ? creatorFirstNextMaxScore
+                        : gameRules &&
+                            Number.isInteger(candidateMaxScore) &&
+                            candidateMaxScore >= 1 &&
+                            candidateMaxScore <= gameRules.maxScore
+                          ? candidateMaxScore
+                          : gameRules
+                            ? gameRules.maxScore
+                            : initialEntry.maxScore;
                   if (initialEntry.score <= pinnedMaxScore) {
                     initialEntry.maxScore = pinnedMaxScore;
                     doc = appendOpenChallengeRow_(
@@ -12626,6 +12676,7 @@ function handleCreateOpenChallenge_(payload) {
         lang: lang,
         matchId: matchId,
         nextChallengeId: '',
+        maxScore: challengeMaxScore,
         entries: entries,
       };
 
@@ -12787,27 +12838,42 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
 
     const gameRules = getOpenChallengeGameRules_(challenge.gameId);
-    const initialMaxScore =
+    const storedChallengeMaxScore = Number(challenge.maxScore);
+    const firstEntry =
       Array.isArray(challenge.entries) && challenge.entries.length > 0
-        ? Number(challenge.entries[0].maxScore)
-        : NaN;
-    const candidateEntryMaxScore = Number(entry.maxScore);
-    const pinnedMaxScore =
-      Number.isInteger(initialMaxScore) &&
-      initialMaxScore >= 1 &&
-      initialMaxScore <= gameRules.maxScore
-        ? initialMaxScore
-        : Number.isInteger(candidateEntryMaxScore) &&
-            candidateEntryMaxScore >= 1 &&
-            candidateEntryMaxScore <= gameRules.maxScore
-          ? candidateEntryMaxScore
-          : gameRules.maxScore;
-    if (entry.score > pinnedMaxScore) {
-      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+        ? challenge.entries[0]
+        : null;
+    const isCreatorFirstEntry = Boolean(
+      firstEntry &&
+      firstEntry.participantId &&
+      challenge.creatorParticipantId &&
+      firstEntry.participantId === challenge.creatorParticipantId
+    );
+    const creatorFirstEntryMaxScore = isCreatorFirstEntry ? Number(firstEntry.maxScore) : NaN;
+    let pinnedMaxScore = null;
+    if (
+      Number.isInteger(storedChallengeMaxScore) &&
+      storedChallengeMaxScore >= 1 &&
+      storedChallengeMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = storedChallengeMaxScore;
+    } else if (
+      Number.isInteger(creatorFirstEntryMaxScore) &&
+      creatorFirstEntryMaxScore >= 1 &&
+      creatorFirstEntryMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = creatorFirstEntryMaxScore;
     }
-    const maxScoreChanged = entry.maxScore !== pinnedMaxScore;
-    if (maxScoreChanged) {
-      entry.maxScore = pinnedMaxScore;
+
+    if (pinnedMaxScore !== null) {
+      if (entry.score > pinnedMaxScore) {
+        return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+      }
+      if (entry.maxScore !== pinnedMaxScore) {
+        entry.maxScore = pinnedMaxScore;
+      }
+    } else if (entry.score > gameRules.maxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
 
     // Idempotent check: if this participant already submitted, preserve their original entry
@@ -12931,9 +12997,14 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
               remainingChallenges = cData.length - 1;
             } else {
               if (keptRows.length > 0) {
+                const normalizedKeptRows = keptRows.map((r) => {
+                  const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+                  while (copy.length < numCols) copy.push('');
+                  return sanitizeRow(copy);
+                });
                 challengesSheet
-                  .getRange(2, 1, keptRows.length, numCols)
-                  .setValues(keptRows.map(sanitizeRow));
+                  .getRange(2, 1, normalizedKeptRows.length, numCols)
+                  .setValues(normalizedKeptRows);
               }
               challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
             }
@@ -13620,6 +13691,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   let postWriteRows;
   let postWriteHeaders;
   let postWriteSheetTz;
+  let discoveredActiveLeagueCodes = null;
   try {
     const upsertResult = upsertDailyLeaderboardEntriesInLock_({
       doc: doc,
@@ -13636,6 +13708,17 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     postWriteRows = upsertResult.postWriteRows;
     postWriteHeaders = upsertResult.postWriteHeaders;
     postWriteSheetTz = upsertResult.postWriteSheetTz;
+
+    if (updateNicknameOnly) {
+      const memberNickSync = syncPrivateLeagueMemberNicknameInLock_({
+        doc: doc,
+        persistedSpreadsheetId: persistedSpreadsheetId,
+        participantId: participantId,
+        nickname: nickname,
+      });
+      doc = memberNickSync.doc;
+      discoveredActiveLeagueCodes = memberNickSync.activeLeagueCodes;
+    }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
   }
@@ -13654,7 +13737,11 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
-  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  invalidatePrivateLeagueCachesForParticipant_(
+    participantId,
+    todayUtc,
+    discoveredActiveLeagueCodes
+  );
 
   const rawSnapshotPeriod =
     payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
@@ -14441,15 +14528,211 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   ]);
 }
 
-function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+function syncPrivateLeagueMemberNicknameInLock_(params) {
+  let doc = params.doc || null;
+  const persistedSpreadsheetId = params.persistedSpreadsheetId || getPersistedSpreadsheetId_();
+  const participantId = String(params.participantId || '').trim();
+  const nickname = String(params.nickname || '').trim();
+  if (!participantId || !nickname) {
+    return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+  }
+
+  // Fast exit when per-participant membership cache explicitly confirms zero active leagues
+  const cachedMemberCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
+  if (Array.isArray(cachedMemberCodes) && cachedMemberCodes.length === 0) {
+    return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+  }
+
+  let membersSheet = null;
+  let memberRows = null;
+  let memberHeaders = null;
+
+  if (!doc && persistedSpreadsheetId) {
+    const cachedMemberHeaders = getCachedSheetHeadersForV4_(
+      PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_,
+      SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS
+    );
+    if (cachedMemberHeaders) {
+      const memberEndCol = colIndexToLetter_(cachedMemberHeaders.length - 1);
+      const v4Read = readPrivateLeagueRangesViaSheetsV4_(
+        persistedSpreadsheetId,
+        ["'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol],
+        [SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS],
+        [SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS]
+      );
+      if (v4Read.ok) {
+        memberRows = v4Read.valueRanges[0];
+        memberHeaders = cachedMemberHeaders;
+      }
+    } else if (hasSheetsValuesMethod_('get')) {
+      try {
+        const cachedRawHeaders = safeCacheGetJson_(
+          PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_.cacheKey
+        );
+        const resolvedHeaders = hasValidSheetHeaders_(
+          cachedRawHeaders,
+          PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_
+        )
+          ? cachedRawHeaders
+          : PRIVATE_LEAGUE_MEMBERS_HEADERS;
+        const memberEndCol = colIndexToLetter_(resolvedHeaders.length - 1);
+        const resp = Sheets.Spreadsheets.Values.get(
+          persistedSpreadsheetId,
+          "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol
+        );
+        memberRows = resp && Array.isArray(resp.values) ? resp.values : [];
+        memberHeaders = resolvedHeaders;
+      } catch (_) {
+        // Private_League_Members sheet not initialized yet on warm Sheets v4 path
+        return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+      }
+    }
+  }
+
+  if (memberRows === null) {
+    doc = doc || getActiveSpreadsheetAndPersistId_();
+    membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    if (!membersSheet || membersSheet.getLastRow() < 2) {
+      return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+    }
+    memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
+    memberRows = membersSheet
+      .getRange(2, 1, membersSheet.getLastRow() - 1, memberHeaders.length)
+      .getValues();
+  }
+
+  const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
+  const nickColLetter = colIndexToLetter_(mCols.playerNameIdx);
+  const activeLeagueCodes = [];
+  const rowNumbersToUpdate = [];
+
+  for (let i = 0; i < memberRows.length; i++) {
+    const row = memberRows[i];
+    if (!Array.isArray(row) || row.length === 0) continue;
+    const rPid = String(unquoteSheetCell_(row[mCols.participantIdIdx]) || '').trim();
+    if (rPid !== participantId) continue;
+    const rStatus = String(unquoteSheetCell_(row[mCols.statusIdx]) || '')
+      .trim()
+      .toLowerCase();
+    if (rStatus !== 'active') continue;
+    const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
+    if (rCode && activeLeagueCodes.indexOf(rCode) === -1) {
+      activeLeagueCodes.push(rCode);
+    }
+    const prevNick = String(unquoteSheetCell_(row[mCols.playerNameIdx]) || '').trim();
+    if (prevNick !== nickname) {
+      rowNumbersToUpdate.push(i + 2);
+    }
+  }
+
+  if (rowNumbersToUpdate.length > 0) {
+    const sanitizedNickname = sanitizeCellValue(nickname);
+    const contiguousRanges = groupContiguousRowNumbers_(rowNumbersToUpdate);
+    const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
+    let wroteV4 = false;
+
+    if (
+      activeSpreadsheetId &&
+      hasSheetsValuesMethod_('batchUpdate') &&
+      safeCacheGetJson_(SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS)
+    ) {
+      try {
+        const batchData = [];
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const values = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            values.push([sanitizedNickname]);
+          }
+          batchData.push({
+            range:
+              "'" +
+              PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
+              "'!" +
+              nickColLetter +
+              seg.start +
+              ':' +
+              nickColLetter +
+              seg.end,
+            values: values,
+          });
+        }
+        Sheets.Spreadsheets.Values.batchUpdate(
+          {
+            valueInputOption: 'RAW',
+            data: batchData,
+          },
+          activeSpreadsheetId
+        );
+        wroteV4 = true;
+      } catch (v4NickErr) {
+        console.warn(
+          'Sheets v4 batchUpdate failed on Private_League_Members nickname sync; falling back to SpreadsheetApp:',
+          v4NickErr
+        );
+        safeCacheRemoveKeys_([
+          SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+          SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+        ]);
+      }
+    }
+
+    if (!wroteV4) {
+      doc = doc || getActiveSpreadsheetAndPersistId_();
+      membersSheet = membersSheet || doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (membersSheet) {
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const count = seg.end - seg.start + 1;
+          const values = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            values.push([sanitizedNickname]);
+          }
+          membersSheet.getRange(seg.start, mCols.playerNameIdx + 1, count, 1).setValues(values);
+        }
+      }
+    }
+  }
+
+  const allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
+  updatePrivateLeagueParticipantMembershipCache_(
+    participantId,
+    activeLeagueCodes,
+    allActiveMembers
+  );
+
+  return {
+    doc: doc,
+    updatedCount: rowNumbersToUpdate.length,
+    activeLeagueCodes: activeLeagueCodes,
+  };
+}
+
+function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, knownActiveCodes) {
   if (!participantId) return;
-  const cachedCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
-  if (!Array.isArray(cachedCodes) || cachedCodes.length === 0) return;
+  let codes = Array.isArray(knownActiveCodes) ? knownActiveCodes : null;
+  if (!codes) {
+    const cachedCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
+    if (Array.isArray(cachedCodes)) {
+      codes = cachedCodes;
+    } else {
+      const allActiveMembers = safeCacheGetJson_(PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY);
+      if (
+        allActiveMembers &&
+        typeof allActiveMembers === 'object' &&
+        !Array.isArray(allActiveMembers) &&
+        Array.isArray(allActiveMembers[participantId])
+      ) {
+        codes = allActiveMembers[participantId];
+      }
+    }
+  }
+  if (!Array.isArray(codes) || codes.length === 0) return;
   const dateStr = todayUtc || formatDailyLeaderboardUtcDate_(new Date());
   const keys = [];
   const seen = new Set();
-  for (let i = 0; i < cachedCodes.length; i++) {
-    const code = normalizePrivateLeagueCode_(cachedCodes[i]);
+  for (let i = 0; i < codes.length; i++) {
+    const code = normalizePrivateLeagueCode_(codes[i]);
     if (code && !seen.has(code)) {
       seen.add(code);
       keys.push(getPrivateLeagueCacheKey_(code, 'daily', dateStr));

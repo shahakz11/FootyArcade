@@ -7269,16 +7269,20 @@
       : a.originalIndex - b.originalIndex;
   }
 
+  const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
+
   // ────────────────────────────────────────────────────────
   // Shared Daily Progress & UTC Midnight Countdown Helper
   // ────────────────────────────────────────────────────────
   const FootyDailyProgress = (() => {
+    const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+
     function getMsUntilUtcMidnight(nowInput) {
       const now =
         nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
       return Math.max(
         0,
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now
       );
     }
 
@@ -7291,8 +7295,7 @@
 
     function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
       const rawMs = opts?.intervalMs ?? opts;
-      const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
-      const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
+      const rolloverCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
 
       let lastDateStr = todayStr();
       onTick?.(formatUtcCountdown());
@@ -7300,12 +7303,12 @@
       const timerId = setInterval(
         () => {
           const now = new Date();
-          const currentDateStr = now.toISOString().slice(0, 10);
+          const cur = utcDay(now);
           onTick?.(formatUtcCountdown(now));
-          if (currentDateStr !== lastDateStr) {
-            const prevDateStr = lastDateStr;
-            lastDateStr = currentDateStr;
-            rolloverCb?.(currentDateStr, prevDateStr);
+          if (cur !== lastDateStr) {
+            const prev = lastDateStr;
+            lastDateStr = cur;
+            if (typeof rolloverCb === 'function') rolloverCb(cur, prev);
           }
         },
         typeof rawMs === 'number' ? rawMs : 1000
@@ -7331,11 +7334,12 @@
           : 'root';
     }
 
-    function extractGameFile(g) {
-      if (!g) return '';
-      const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
-      return raw ? String(raw).replace(/^.*\//, '') : '';
-    }
+    const extractGameFile = (g) =>
+      g
+        ? String(
+            typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '')
+          ).replace(/^.*\//, '')
+        : '';
 
     function resolveGameUrl(gameOrFile, opts = {}) {
       const file = extractGameFile(gameOrFile);
@@ -7349,16 +7353,16 @@
       if (context === 'game') {
         return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      if (context === 'hub') return `games/${file}${suffix}`;
-      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
+      return `${context === 'hub' ? 'games/' : `${lang === 'es' ? '/es' : '..'}/games/`}${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
       const lang = resolveLocale(opts);
-      if (inferContext(opts) === 'game') {
-        return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
-      }
-      return lang === 'es' ? '/es/' : '/';
+      return inferContext(opts) === 'game'
+        ? getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/')
+        : lang === 'es'
+          ? '/es/'
+          : '/';
     }
 
     function getSnapshot(opts = {}) {
@@ -7366,14 +7370,15 @@
       const context = inferContext(opts);
       const excludeGameId = opts.excludeGameId || '';
       const leagueCtx = context === 'game' ? getActiveLeagueContext() : null;
-      const sourceList =
-        Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
-      const liveGames = sourceList.filter(
+      const liveGames = (
+        Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY
+      ).filter(
         (g) =>
           g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
       const statusByGameId = opts.statusByGameId;
       const targetDate = opts.targetDate;
+      const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus =
@@ -7383,10 +7388,7 @@
             : null);
         if (!todayStatus) {
           try {
-            todayStatus = new FootyStorage(
-              game.id,
-              leagueCtx ? undefined : { dailyOnly: true }
-            ).getTodayStatus();
+            todayStatus = new FootyStorage(game.id, storageOpts).getTodayStatus();
           } catch (_) {}
         }
         const status = todayStatus?.status || 'unplayed';
@@ -7406,7 +7408,7 @@
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
           todayStatus: todayStatus || { status },
-          isCompleted: status === 'won' || status === 'partial' || status === 'loss',
+          isCompleted: (STATUS_PRIORITY[status] || 0) > 2,
           isNew: isNewGame(game, targetDate),
           isNewBoost: isNewGame(game, targetDate, 7),
           puzzleNum: getGamePuzzleNum(game, targetDate),
@@ -7449,8 +7451,11 @@
     };
   })();
 
+  let stopSuggestionsRollover = null;
+
   function initGameSuggestions(opts = {}) {
-    const container = $id(opts.containerId || 'fa-game-suggestions');
+    const containerId = opts.containerId || 'fa-game-suggestions';
+    const container = $id(containerId);
     if (!container) return;
 
     const currentGame =
@@ -7459,10 +7464,9 @@
       (typeof window < 'u' ? window.GAME_ID : '') ||
       '';
     const lang = isSpanishLocale() ? 'es' : 'en';
-    const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
-    const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-    const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
-    const backText = uiT('back_to_playmaker', '← Back to Playmaker');
+    const ctxOpts = { context: 'game', lang };
+    const snap = opts.snapshot || FootyDailyProgress.getSnapshot(ctxOpts);
+    const homeUrl = FootyDailyProgress.resolveHubUrl(ctxOpts);
     const newText = uiT('badge_new', 'NEW ✨');
     const statusBadges = {
       won: ['solved', uiT('badge_solved', 'SOLVED ✅')],
@@ -7470,7 +7474,6 @@
       loss: ['failed', uiT('badge_failed', 'MISSED ❌')],
       in_progress: ['inprogress', uiT('badge_in_progress', 'IN PROGRESS ⏳')],
     };
-    const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
 
     const otherGames = snap.games
       .filter((g) => g.id !== currentGame)
@@ -7482,18 +7485,12 @@
 
     const cardsHtml = otherGames
       .map((game) => {
-        const gameTitle = uiT(game.nameKey, game.defaultName);
-        const gameTagline = uiT(game.taglineKey, game.defaultTagline);
         const sb = statusBadges[game.status];
-        const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
-        const newBadge = game.isNew
-          ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
-          : '';
         return (
           `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
           `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
-          `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`
+          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
+          `<div class="fa-suggestion-badges">${game.isNew ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>` : ''}${sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : ''}</div></div><p class="fa-suggestion-tagline">${uiT(game.taglineKey, game.defaultTagline)}</p></div></a>`
         );
       })
       .join('');
@@ -7501,8 +7498,8 @@
     const leaguesStripHtml = container.querySelector?.('.fa-suggestions-leagues')?.outerHTML || '';
 
     container.innerHTML =
-      `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${backText}</a></div></section>`;
+      `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${uiT('more_daily_challenges', 'MORE DAILY CHALLENGES')}</h3></div>` +
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${uiT('back_to_playmaker', '← Back to Playmaker')}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
@@ -7515,6 +7512,11 @@
         });
       });
     });
+
+    stopSuggestionsRollover?.();
+    stopSuggestionsRollover = FootyDailyProgress.startUtcCountdown(null, 60000, () =>
+      initGameSuggestions({ containerId, currentGame })
+    );
   }
 
   const autoInitSuggestions = () => initGameSuggestions();
@@ -8060,6 +8062,7 @@
     lobbyOpts: null,
     searchTimer: null,
     searchTracked: false,
+    editingNickname: false,
   };
 
   function _isSnapshotFresh(key) {
@@ -8161,28 +8164,6 @@
     } catch (_) {
       return String(num);
     }
-  }
-
-  let _lbScorecardPromise = null;
-
-  function _resolveLbScorecardImageUrl() {
-    if (typeof window !== 'undefined' && window.location?.pathname) {
-      const p = String(window.location.pathname);
-      if (p.startsWith('/es/')) return '../games/footy-scorecard-image.min.js';
-    }
-    return '/games/footy-scorecard-image.min.js';
-  }
-
-  function _loadLbScorecardImage(customLoader) {
-    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
-    if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
-      return Promise.resolve(globalThis.FootyScorecardImage);
-    }
-    const url = _resolveLbScorecardImageUrl();
-    return (_lbScorecardPromise ??= import(url).catch((err) => {
-      _lbScorecardPromise = null;
-      throw err;
-    }));
   }
 
   function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
@@ -8636,7 +8617,7 @@
       );
 
     try {
-      const renderer = await _loadLbScorecardImage(opts.loadRenderer);
+      const renderer = await loadScorecardImageModule(opts.loadRenderer);
       const result = await renderer.renderAndShareGlobalLeaderboardScorecard(payload, {
         filename,
         title,
@@ -9961,6 +9942,7 @@
     const resolved = setSelectedLeaderboardScope(nextScope);
     _clearInviteFeedbackTimer();
     _state.modalView = 'standings';
+    _state.editingNickname = false;
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
     _state.inviteFeedbackError = false;
@@ -10125,6 +10107,7 @@
       }
       if (action === 'open-league-manage') {
         _state.modalView = _state.modalView === 'manage' ? 'standings' : 'manage';
+        _state.editingNickname = false;
         _state.confirmLeaveCode = '';
         _renderFullModalContent(curLang);
         if (_state.modalView === 'manage') {
@@ -10264,8 +10247,7 @@
             reason: _classifyLeaderboardError(res),
             locale: curLang,
           });
-          _state.inviteFeedback = _formatErrorMessage(res, curLang);
-          _renderFullModalContent(curLang);
+          _setInviteFeedback(_formatErrorMessage(res, curLang), true, curLang);
         }
         return;
       }
@@ -10399,6 +10381,7 @@
       }
 
       if (res?.status === 'success') {
+        _state.editingNickname = false;
         setFieldInvalid(input, 'fa-lb-nickname-feedback', false);
         if (input) input.value = res.nickname || clean;
         if (fb) {
@@ -11086,8 +11069,8 @@
     }
     if (nickForm) {
       // Keep nickname form visible on Global standings (preserves existing UX & E2E tests),
-      // and hide during private league standings (matching mockup) or create/join views.
-      _setHidden(nickForm, !isStandings || isPrivate);
+      // and show it on Private League standings only while explicitly editing nickname.
+      _setHidden(nickForm, !isStandings || (isPrivate && !_state.editingNickname));
     }
 
     if (heading) {
@@ -11402,6 +11385,7 @@
     _state.confirmLeaveCode = '';
     _state.modalView =
       opts.view === 'manage' || opts.view === 'deep-link-join' ? opts.view : 'standings';
+    _state.editingNickname = Boolean(opts.focusNickname && _state.modalView === 'standings');
     const modal = _ensureFullModalEl(lang);
     const searchInput = $id('fa-lb-search-input');
     if (searchInput) searchInput.value = '';
@@ -11421,7 +11405,7 @@
     _renderFullModalContent(lang);
 
     let initialFocus = $id('fa-lb-modal-close') || modal.querySelector?.('.fa-lb-modal-panel');
-    if (opts.focusNickname && _state.modalView === 'standings' && _state.scope === 'global') {
+    if (opts.focusNickname && _state.modalView === 'standings') {
       initialFocus = nickInput || initialFocus;
     } else if (_state.modalView === 'manage') {
       initialFocus = $id('fa-lb-create-name') || initialFocus;
@@ -11435,6 +11419,7 @@
       onClose: () => {
         const wasOpen = !modal.classList.contains('hidden');
         modal.classList.add('hidden');
+        _state.editingNickname = false;
         _clearSearchTimer();
         if (wasOpen) {
           trackEvent('daily_leaderboard_modal_close', {
@@ -11599,7 +11584,6 @@
         } else if (action === 'edit-nickname') {
           openDailyLeaderboardModal({
             triggerEl: target,
-            scope: 'global',
             focusNickname: true,
             lang: curLang,
             entrySource: 'lobby_edit_nickname',
@@ -11874,6 +11858,7 @@
     _state.lastLang = null;
     _state.lobbyOpts = null;
     _state.searchTracked = false;
+    _state.editingNickname = false;
   }
 
   // ── Module: src/footy-ui/js/stats.js ──

@@ -2873,6 +2873,40 @@ async function runTests() {
     assert.ok(privateEsCanvas._texts.includes('TÚ'));
     assert.ok(privateEsCanvas._texts.some((t) => t.includes('Código K7P9M2')));
     assert.ok(!privateEsCanvas._texts.includes('TOP SEMANAL GLOBAL'));
+
+    // 6. Tied players past index 4 (6+ entries tied at rank 1, isMe at index 5) must still pin meRow
+    const tiedEntries = [
+      { rank: 1, nickname: 'Alice', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Bruno', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Carla', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Diego', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'Elena', gamesCompleted: 0, totalPoints: 0, isMe: false },
+      { rank: 1, nickname: 'ZizouZero', gamesCompleted: 0, totalPoints: 0, isMe: true },
+    ];
+    for (const tiedLang of ['en', 'es']) {
+      const tiedCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+        {
+          period: 'daily',
+          utcDate: '2026-12-26',
+          lang: tiedLang,
+          totalPlayers: 6,
+          maxGames: 12,
+          league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+          entries: tiedEntries,
+          me: tiedEntries[5],
+          theme: 'dark',
+        },
+        factory
+      );
+      assert.ok(
+        tiedCanvas._texts.includes('ZizouZero'),
+        `Expected tied rank-1 player at index 5 to be pinned in ${tiedLang} Rank PNG`
+      );
+      assert.ok(
+        tiedCanvas._texts.includes(tiedLang === 'es' ? 'TÚ' : 'YOU'),
+        `Expected ${tiedLang === 'es' ? 'TÚ' : 'YOU'} badge on pinned tied player row`
+      );
+    }
   }
 
   // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
@@ -3467,6 +3501,115 @@ async function runTests() {
       timeItem && timeItem.y < 934,
       `Stats row must stay above footer divider (y=934), got y=${timeItem?.y}`
     );
+  }
+
+  // ── H2H PNG double-loss cards omit Lives/Vidas in EN and ES ──
+  {
+    for (const cfg of [
+      {
+        lang: 'en',
+        tieBanner: "IT'S A TIE!",
+        tieTag: 'TIE',
+        missed: 'Missed',
+        livesPrefix: 'Lives:',
+      },
+      {
+        lang: 'es',
+        tieBanner: '¡EMPATE!',
+        tieTag: 'EMPATE',
+        missed: 'Fallado',
+        livesPrefix: 'Vidas:',
+      },
+    ]) {
+      const payload = scorecardMod.buildH2HScorecardPayload({
+        opts: {
+          h2h: {
+            comparison: {
+              verdict: 'tie',
+              gameId: 'club_connect',
+              playerScore: 1,
+              playerLives: 3,
+              playerOutcome: 'loss',
+              playerTimeSec: 12,
+              challengerScore: 5,
+              challengerLives: 0,
+              challengerOutcome: 'loss',
+              challengerTimeSec: 95,
+              maxScore: 5,
+              challengerName: 'Alex',
+            },
+          },
+        },
+        resolvedGameId: 'club_connect',
+        resolvedPuzzleNum: 142,
+        lang: cfg.lang,
+        gameName: 'Club Connect',
+      });
+      // Override scoreText to match Club Connect Missed/Fallado when challengeApi isn't injected
+      payload.you.scoreText = cfg.missed;
+      payload.challenger.scoreText = cfg.missed;
+
+      assert.strictEqual(
+        payload.you.showLives,
+        false,
+        `${cfg.lang}: buildH2HScorecardPayload must set showLives=false on player loss`
+      );
+      assert.strictEqual(
+        payload.challenger.showLives,
+        false,
+        `${cfg.lang}: buildH2HScorecardPayload must set showLives=false on challenger loss`
+      );
+
+      const { factory } = createMockCanvasFactory();
+      const canvas = scorecardMod.renderH2HScorecardCanvas(payload, factory);
+      assert.ok(
+        canvas._texts.includes(cfg.tieBanner),
+        `${cfg.lang}: H2H PNG must display tie banner (${cfg.tieBanner})`
+      );
+      assert.ok(
+        canvas._texts.includes(cfg.tieTag),
+        `${cfg.lang}: H2H PNG must display tie card tag (${cfg.tieTag})`
+      );
+      assert.ok(
+        !canvas._texts.some((t) => String(t).startsWith(cfg.livesPrefix)),
+        `${cfg.lang}: H2H PNG must omit ${cfg.livesPrefix} on loss cards, got: ${JSON.stringify(canvas._texts)}`
+      );
+
+      // Direct renderH2HScorecardCanvas call with outcome:'loss' and showLives:true must also omit lives
+      const { factory: directFactory } = createMockCanvasFactory();
+      const directCanvas = scorecardMod.renderH2HScorecardCanvas(
+        {
+          gameId: 'club_connect',
+          gameName: 'Club Connect',
+          puzzleNum: 142,
+          verdict: 'tie',
+          lang: cfg.lang,
+          you: {
+            name: 'You',
+            score: 1,
+            maxScore: 5,
+            scoreText: cfg.missed,
+            lives: 3,
+            outcome: 'loss',
+            showLives: true,
+          },
+          challenger: {
+            name: 'Alex',
+            score: 5,
+            maxScore: 5,
+            scoreText: cfg.missed,
+            lives: 0,
+            outcome: 'loss',
+            showLives: true,
+          },
+        },
+        directFactory
+      );
+      assert.ok(
+        !directCanvas._texts.some((t) => String(t).startsWith(cfg.livesPrefix)),
+        `${cfg.lang}: direct renderH2HScorecardCanvas must omit ${cfg.livesPrefix} on loss cards`
+      );
+    }
   }
 
   console.log('✓ All scorecard image generator tests passed!');

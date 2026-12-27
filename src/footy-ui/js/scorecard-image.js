@@ -1344,8 +1344,12 @@ export function renderH2HScorecardCanvas(data, canvasFactory) {
     const maxScore = Number.isFinite(Number(raw.maxScore)) ? Number(raw.maxScore) : 10;
     const scoreText =
       String(raw.scoreText || '').trim() || (maxScore > 0 ? `${score}/${maxScore}` : String(score));
+    const normOutcome = String(raw.outcome || '')
+      .trim()
+      .toLowerCase();
+    const isLoss = normOutcome === 'loss' || normOutcome === 'l';
     const showLives =
-      raw.showLives !== false && raw.lives != null && Number.isFinite(Number(raw.lives));
+      !isLoss && raw.showLives !== false && raw.lives != null && Number.isFinite(Number(raw.lives));
     const rarityScore =
       raw.rarityScore != null && Number.isFinite(Number(raw.rarityScore))
         ? Math.round(Number(raw.rarityScore))
@@ -1990,7 +1994,7 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
       : normalized.find((r) => r.isMe) || null;
 
   let pinnedRow = null;
-  if (meRow && meRow.rank > 5 && !topRows.some((r) => r.isMe)) {
+  if (meRow && !topRows.some((r) => r.isMe)) {
     pinnedRow = meRow;
   }
 
@@ -2389,9 +2393,13 @@ export function buildH2HScorecardPayload({
     }
     const maxVal =
       Number.isFinite(Number(maxScore)) && Number(maxScore) > 0 ? Number(maxScore) : 10;
+    const normOutcome = String(outcome || '')
+      .trim()
+      .toLowerCase();
+    const isLoss = normOutcome === 'loss' || normOutcome === 'l';
     return {
       scoreText: `${Number(score) || 0}/${maxVal}`,
-      showLives: lives != null && Number.isFinite(Number(lives)),
+      showLives: !isLoss && lives != null && Number.isFinite(Number(lives)),
     };
   };
 

@@ -428,6 +428,34 @@
     return url;
   }
 
+  function derivePuzzleMaxScore(gameId, data) {
+    if (gameId === 'anyone_but' && Array.isArray(data?.tables)) {
+      let total = 0;
+      for (let i = 0; i < data.tables.length; i++) {
+        if (Array.isArray(data.tables[i]?.answers)) total += data.tables[i].answers.length;
+      }
+      if (total > 0) return total;
+    }
+    if (gameId === 'linem_up') {
+      const m = Number(data?.total_missing);
+      return Number.isInteger(m) && m >= 1 ? m : 6;
+    }
+    if (gameId === 'club_connect') return 5;
+    if (gameId === 'played_with') return 5;
+    if (gameId === 'passport_fc') return 6;
+    if (gameId === 'player_chain') return 8;
+    if (gameId === 'this_and_that') return 12;
+    return 10;
+  }
+
+  function syncWindowPuzzleMaxScore(gameId, data) {
+    if (typeof window === 'undefined' || !gameId) return;
+    const maxScore = derivePuzzleMaxScore(gameId, data);
+    if (Number.isInteger(maxScore) && maxScore >= 1) {
+      window.PUZZLE_MAX_SCORE = maxScore;
+    }
+  }
+
   function bootGamePermalinkCore(opts, startFn) {
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
@@ -442,6 +470,7 @@
 
     const route = parsePermalinkRoute(opts.pathname);
     if (!route || (gameId && route.gameId !== gameId)) {
+      syncWindowPuzzleMaxScore(gameId, embeddedData);
       return startFn({
         gameData: embeddedData,
         puzzleNum: embeddedPuzzleNum,
@@ -482,6 +511,7 @@
 
     const launch = (data, puzzleId, isSameDay, dayOffset) => {
       setPermalinkHead(requestedNum);
+      syncWindowPuzzleMaxScore(gameId, data);
       if (typeof window !== 'undefined') {
         window.PUZZLE_NUMBER = requestedNum;
         window.PUZZLE_ID = puzzleId;
