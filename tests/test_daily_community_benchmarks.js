@@ -63,6 +63,13 @@ function createMockSheet(name, initialRows = []) {
       failNextSetValues = err;
     },
     getRows: () => rows.map((r) => r.slice()),
+    appendRawRow(row) {
+      rows.push(row.slice());
+    },
+    setCellValue(row1Based, col0Based, val) {
+      if (!rows[row1Based - 1]) rows[row1Based - 1] = [];
+      rows[row1Based - 1][col0Based] = val;
+    },
     clearContents() {
       clearContentsCalls += 1;
       rows.length = 0;
@@ -171,15 +178,27 @@ function makeMockSheetsV4(
     getBenchmarksRows = null,
     failBenchmarksBatchGet = false,
     failBenchmarksGet = false,
+    enableWrites = false,
   } = {}
 ) {
   const batchGetCalls = [];
   const getCalls = [];
   const benchBatchGetCalls = [];
   const benchGetCalls = [];
+  const batchUpdateCalls = [];
+  const appendCalls = [];
   let batchGetCellsRead = 0;
   let benchCellsRead = 0;
   let boundSheets = null;
+  let failNextBatchUpdate = null;
+  let failNextAppend = null;
+
+  const resolveEventsRows = () => {
+    if (boundSheets && boundSheets.has('Events')) {
+      return boundSheets.get('Events').getRows();
+    }
+    return eventsRows;
+  };
 
   const resolveBenchRows = () => {
     if (typeof getBenchmarksRows === 'function') {
@@ -194,107 +213,197 @@ function makeMockSheetsV4(
     return null;
   };
 
-  const api = {
-    Spreadsheets: {
-      Values: {
-        get: (spreadsheetId, range) => {
-          getCalls.push({ spreadsheetId, range });
-          if (range === "'Events'!1:1") {
-            return { range, values: [eventsRows[0] ? eventsRows[0].slice() : []] };
+  const valuesApi = {
+    get: (spreadsheetId, range) => {
+      getCalls.push({ spreadsheetId, range });
+      if (range === "'Events'!1:1") {
+        const liveEv = resolveEventsRows();
+        return { range, values: [liveEv[0] ? liveEv[0].slice() : []] };
+      }
+      if (enableWrites && String(range).startsWith("'Events'!")) {
+        const liveEv = resolveEventsRows();
+        const cellMatch = String(range).match(/^'Events'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+        if (cellMatch) {
+          const sCol = a1LettersToColIndex(cellMatch[1]);
+          const sRow = parseInt(cellMatch[2], 10);
+          const eCol = a1LettersToColIndex(cellMatch[3]);
+          const eRow = parseInt(cellMatch[4], 10);
+          const values = [];
+          for (let r = sRow - 1; r <= eRow - 1; r++) {
+            const src = liveEv[r] || [];
+            const rowOut = [];
+            for (let c = sCol; c <= eCol; c++) {
+              rowOut.push(src[c] !== undefined ? src[c] : '');
+            }
+            values.push(rowOut);
           }
-          if (String(range).startsWith("'Daily_Puzzle_Benchmarks'!")) {
-            benchGetCalls.push({ spreadsheetId, range });
-            if (failBenchmarksGet) {
-              throw new Error('Simulated Sheets v4 Values.get error for Daily_Puzzle_Benchmarks');
+          return { range, values };
+        }
+      }
+      if (String(range).startsWith("'Daily_Puzzle_Benchmarks'!")) {
+        benchGetCalls.push({ spreadsheetId, range });
+        if (failBenchmarksGet) {
+          throw new Error('Simulated Sheets v4 Values.get error for Daily_Puzzle_Benchmarks');
+        }
+        const benchRows = resolveBenchRows();
+        if (!benchRows) {
+          throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!");
+        }
+        if (range === "'Daily_Puzzle_Benchmarks'!1:1") {
+          const header = benchRows[0] ? benchRows[0].slice() : [];
+          benchCellsRead += header.length;
+          return { range, values: header.length > 0 ? [header] : [] };
+        }
+        const rowMatch = String(range).match(
+          /^'Daily_Puzzle_Benchmarks'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/
+        );
+        assert.ok(rowMatch, `Unexpected Daily_Puzzle_Benchmarks get range: ${range}`);
+        const startCol = a1LettersToColIndex(rowMatch[1]);
+        const startRow = parseInt(rowMatch[2], 10);
+        const endCol = a1LettersToColIndex(rowMatch[3]);
+        const endRow = parseInt(rowMatch[4], 10);
+        const values = [];
+        for (let r = startRow - 1; r <= endRow - 1; r++) {
+          const src = benchRows[r] || [];
+          const slice = [];
+          for (let c = startCol; c <= endCol; c++) {
+            if (c < src.length) {
+              slice.push(src[c]);
             }
-            const benchRows = resolveBenchRows();
-            if (!benchRows) {
-              throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!");
+          }
+          benchCellsRead += slice.length;
+          if (slice.length > 0) {
+            values.push(slice);
+          }
+        }
+        return { range, values };
+      }
+      return { range, values: [] };
+    },
+    batchGet: (spreadsheetId, opts) => {
+      batchGetCalls.push({ spreadsheetId, opts });
+      const ranges = (opts && opts.ranges) || [];
+      const isBenchBatch =
+        ranges.length > 0 &&
+        ranges.every((r) => String(r).startsWith("'Daily_Puzzle_Benchmarks'!"));
+      if (isBenchBatch) {
+        benchBatchGetCalls.push({ spreadsheetId, opts });
+        if (failBenchmarksBatchGet) {
+          throw new Error('Simulated Sheets v4 batchGet error for Daily_Puzzle_Benchmarks');
+        }
+        const benchRows = resolveBenchRows();
+        if (!benchRows) {
+          throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!1:1");
+        }
+        const valueRanges = ranges.map((range) => {
+          if (range === "'Daily_Puzzle_Benchmarks'!1:1") {
+            const header = benchRows[0] ? benchRows[0].slice() : [];
+            benchCellsRead += header.length;
+            return { range, values: header.length > 0 ? [header] : [] };
+          }
+          if (range === "'Daily_Puzzle_Benchmarks'!A2:B") {
+            const keyRows = [];
+            for (let r = 1; r < benchRows.length; r++) {
+              const row = benchRows[r] || [];
+              const pair = [row[0] !== undefined ? row[0] : '', row[1] !== undefined ? row[1] : ''];
+              benchCellsRead += 2;
+              keyRows.push(pair);
             }
-            const rowMatch = String(range).match(
-              /^'Daily_Puzzle_Benchmarks'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/
-            );
-            assert.ok(rowMatch, `Unexpected Daily_Puzzle_Benchmarks get range: ${range}`);
-            const startCol = a1LettersToColIndex(rowMatch[1]);
-            const startRow = parseInt(rowMatch[2], 10);
-            const endCol = a1LettersToColIndex(rowMatch[3]);
-            const endRow = parseInt(rowMatch[4], 10);
+            return { range, values: keyRows };
+          }
+          const targetedMatch = String(range).match(
+            /^'Daily_Puzzle_Benchmarks'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/
+          );
+          if (targetedMatch) {
+            const sCol = a1LettersToColIndex(targetedMatch[1]);
+            const sRow = parseInt(targetedMatch[2], 10);
+            const eCol = a1LettersToColIndex(targetedMatch[3]);
+            const eRow = parseInt(targetedMatch[4], 10);
             const values = [];
-            for (let r = startRow - 1; r <= endRow - 1; r++) {
+            for (let r = sRow - 1; r <= eRow - 1; r++) {
               const src = benchRows[r] || [];
-              const slice = [];
-              for (let c = startCol; c <= endCol; c++) {
-                if (c < src.length) {
-                  slice.push(src[c]);
-                }
+              const rowOut = [];
+              for (let c = sCol; c <= eCol; c++) {
+                rowOut.push(src[c] !== undefined ? src[c] : '');
               }
-              benchCellsRead += slice.length;
-              if (slice.length > 0) {
-                values.push(slice);
-              }
+              benchCellsRead += rowOut.length;
+              values.push(rowOut);
             }
             return { range, values };
           }
-          return { range, values: [] };
-        },
-        batchGet: (spreadsheetId, opts) => {
-          batchGetCalls.push({ spreadsheetId, opts });
-          const ranges = (opts && opts.ranges) || [];
-          const isBenchBatch =
-            ranges.length > 0 &&
-            ranges.every((r) => String(r).startsWith("'Daily_Puzzle_Benchmarks'!"));
-          if (isBenchBatch) {
-            benchBatchGetCalls.push({ spreadsheetId, opts });
-            if (failBenchmarksBatchGet) {
-              throw new Error('Simulated Sheets v4 batchGet error for Daily_Puzzle_Benchmarks');
-            }
-            const benchRows = resolveBenchRows();
-            if (!benchRows) {
-              throw new Error("Unable to parse range: 'Daily_Puzzle_Benchmarks'!1:1");
-            }
-            const valueRanges = ranges.map((range) => {
-              if (range === "'Daily_Puzzle_Benchmarks'!1:1") {
-                const header = benchRows[0] ? benchRows[0].slice() : [];
-                benchCellsRead += header.length;
-                return { range, values: header.length > 0 ? [header] : [] };
-              }
-              if (range === "'Daily_Puzzle_Benchmarks'!A2:B") {
-                const keyRows = [];
-                for (let r = 1; r < benchRows.length; r++) {
-                  const row = benchRows[r] || [];
-                  const pair = [
-                    row[0] !== undefined ? row[0] : '',
-                    row[1] !== undefined ? row[1] : '',
-                  ];
-                  benchCellsRead += 2;
-                  keyRows.push(pair);
-                }
-                return { range, values: keyRows };
-              }
-              assert.fail(`Unexpected Daily_Puzzle_Benchmarks batchGet range: ${range}`);
-            });
-            return { spreadsheetId, valueRanges };
-          }
-          if (failBatchGet) {
-            throw new Error('Simulated Sheets v4 batchGet transient error');
-          }
-          if (typeof onBatchGet === 'function') {
-            return onBatchGet(spreadsheetId, opts);
-          }
-          const valueRanges = ranges.map((range) => {
-            const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
-            assert.ok(match, `Unexpected A1 range format: ${range}`);
-            const colIdx = a1LettersToColIndex(match[1]);
-            const col = [];
-            for (let r = 1; r < eventsRows.length; r++) {
-              col.push(eventsRows[r][colIdx] !== undefined ? eventsRows[r][colIdx] : '');
-            }
-            batchGetCellsRead += col.length;
-            return { range, majorDimension: 'COLUMNS', values: [col] };
-          });
-          return { spreadsheetId, valueRanges };
-        },
-      },
+          assert.fail(`Unexpected Daily_Puzzle_Benchmarks batchGet range: ${range}`);
+        });
+        return { spreadsheetId, valueRanges };
+      }
+      if (failBatchGet) {
+        throw new Error('Simulated Sheets v4 batchGet transient error');
+      }
+      if (typeof onBatchGet === 'function') {
+        return onBatchGet(spreadsheetId, opts);
+      }
+      const liveEv = resolveEventsRows();
+      const valueRanges = ranges.map((range) => {
+        const match = range.match(/!([A-Z]+)(\d+):[A-Z]+(\d*)$/);
+        assert.ok(match, `Unexpected A1 range format: ${range}`);
+        const colIdx = a1LettersToColIndex(match[1]);
+        const startRow1Based = parseInt(match[2], 10);
+        const endRow1Based = match[3] ? parseInt(match[3], 10) : liveEv.length;
+        const col = [];
+        for (let r = startRow1Based - 1; r < Math.min(endRow1Based, liveEv.length); r++) {
+          col.push(liveEv[r][colIdx] !== undefined ? liveEv[r][colIdx] : '');
+        }
+        batchGetCellsRead += col.length;
+        return { range, majorDimension: 'COLUMNS', values: [col] };
+      });
+      return { spreadsheetId, valueRanges };
+    },
+  };
+
+  if (enableWrites) {
+    valuesApi.batchUpdate = (requestBody, spreadsheetId) => {
+      batchUpdateCalls.push({ spreadsheetId, requestBody });
+      if (failNextBatchUpdate) {
+        const err = failNextBatchUpdate;
+        failNextBatchUpdate = null;
+        throw err;
+      }
+      const benchSheet = boundSheets && boundSheets.get('Daily_Puzzle_Benchmarks');
+      assert.ok(benchSheet, 'Daily_Puzzle_Benchmarks must exist for batchUpdate');
+      const dataList = (requestBody && requestBody.data) || [];
+      for (const item of dataList) {
+        const m = String(item.range).match(
+          /^'Daily_Puzzle_Benchmarks'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/
+        );
+        assert.ok(m, `Unexpected batchUpdate range: ${item.range}`);
+        const startCol = a1LettersToColIndex(m[1]) + 1;
+        const startRow = parseInt(m[2], 10);
+        const vals = item.values || [];
+        if (vals.length > 0) {
+          benchSheet.getRange(startRow, startCol, vals.length, vals[0].length).setValues(vals);
+        }
+      }
+      return { spreadsheetId, totalUpdatedRows: dataList.length };
+    };
+    valuesApi.append = (requestBody, spreadsheetId, range, opts) => {
+      appendCalls.push({ spreadsheetId, range, requestBody, opts });
+      if (failNextAppend) {
+        const err = failNextAppend;
+        failNextAppend = null;
+        throw err;
+      }
+      const benchSheet = boundSheets && boundSheets.get('Daily_Puzzle_Benchmarks');
+      assert.ok(benchSheet, 'Daily_Puzzle_Benchmarks must exist for append');
+      const vals = (requestBody && requestBody.values) || [];
+      for (const row of vals) {
+        benchSheet.appendRawRow(row);
+      }
+      return { spreadsheetId, updates: { updatedRows: vals.length } };
+    };
+  }
+
+  const api = {
+    Spreadsheets: {
+      Values: valuesApi,
     },
   };
   return {
@@ -303,6 +412,14 @@ function makeMockSheetsV4(
     getCalls,
     benchBatchGetCalls,
     benchGetCalls,
+    batchUpdateCalls,
+    appendCalls,
+    setFailNextBatchUpdate: (err) => {
+      failNextBatchUpdate = err;
+    },
+    setFailNextAppend: (err) => {
+      failNextAppend = err;
+    },
     bindSheets: (sheetsMap) => {
       boundSheets = sheetsMap;
     },
@@ -350,7 +467,10 @@ function createGasHarness(eventsRows = [], opts = {}) {
   const cachePutCalls = [];
   const cachePutAllCalls = [];
   const triggers = [];
+  const menuItems = [];
   let spreadsheetAppCalls = 0;
+  let documentLockCalls = 0;
+  let lockShouldAcquire = true;
 
   const doc = {
     getId: () => spreadsheetId,
@@ -426,6 +546,19 @@ function createGasHarness(eventsRows = [], opts = {}) {
         spreadsheetAppCalls += 1;
         return doc;
       },
+      getUi: () => ({
+        createMenu: (title) => {
+          const menuObj = {
+            title,
+            addItem(label, fnName) {
+              menuItems.push({ menu: title, label, fnName });
+              return menuObj;
+            },
+            addToUi() {},
+          };
+          return menuObj;
+        },
+      }),
     },
     CacheService: {
       getScriptCache: () => scriptCache,
@@ -440,11 +573,14 @@ function createGasHarness(eventsRows = [], opts = {}) {
     },
     LockService: {
       getDocumentLock: () => ({
-        tryLock: () => true,
+        tryLock: () => {
+          documentLockCalls += 1;
+          return lockShouldAcquire;
+        },
         releaseLock: () => {},
       }),
       getScriptLock: () => ({
-        tryLock: () => true,
+        tryLock: () => lockShouldAcquire,
         releaseLock: () => {},
       }),
     },
@@ -489,6 +625,11 @@ function createGasHarness(eventsRows = [], opts = {}) {
     cachePutCalls,
     cachePutAllCalls,
     triggers,
+    menuItems,
+    getDocumentLockCalls: () => documentLockCalls,
+    setLockShouldAcquire: (val) => {
+      lockShouldAcquire = Boolean(val);
+    },
     getSpreadsheetAppCalls: () => spreadsheetAppCalls,
     resetSpreadsheetAppCalls: () => {
       spreadsheetAppCalls = 0;
@@ -2504,12 +2645,22 @@ async function runTests() {
       0,
       'Fallback must NEVER call Events.getDataRange()'
     );
+    const fbCalls = fbH.sheets.get('Events').getRangeReadCalls();
+    const fbProjectionCalls = fbCalls.filter((c) => c.row === 2 && c.numRows === numDataRows);
+    const fbBoundaryCalls = fbCalls.filter(
+      (c) => c.row === eventsRows.length && c.numRows === 1 && c.numCols === 1
+    );
     assert.strictEqual(
-      fbH.sheets.get('Events').getRangeReadCalls().length,
+      fbProjectionCalls.length,
       12,
       'Fallback must issue exactly 12 column-scoped getRange calls'
     );
-    for (const call of fbH.sheets.get('Events').getRangeReadCalls()) {
+    assert.strictEqual(
+      fbProjectionCalls.length + fbBoundaryCalls.length,
+      fbCalls.length,
+      'Only the 12 column-scoped projection reads plus at most 1 boundary timestamp cell read are allowed'
+    );
+    for (const call of fbProjectionCalls) {
       assert.strictEqual(call.row, 2);
       assert.strictEqual(call.numRows, numDataRows);
       assert.strictEqual(call.numCols, 1);
@@ -3982,6 +4133,492 @@ async function runTests() {
   console.log(
     '✓ 12. In-place overwrite-then-trim, mid-write failure retention, and empty-sheet cache guard passed'
   );
+
+  // ── Test 13: Watermarked incremental rollup, targeted upserts, no-op, invalidation & recovery ──
+  {
+    const eventHeaders = [
+      'Timestamp',
+      'Event',
+      'Game',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time Sec',
+      'Back in Time',
+      'Is Replay',
+      'League ID',
+      'Slot Picks',
+    ];
+    const makeRow = ({
+      ts = '2026-12-26T10:00:00.000Z',
+      event = 'game_end',
+      game = 'passport_fc',
+      puzzle = 101,
+      score = 6,
+      maxScore = 6,
+      won = true,
+      outcome = 'win',
+      solveTime = 45,
+      backInTime = false,
+      replay = false,
+      league = '',
+      slotPicks = '',
+    } = {}) => [
+      ts,
+      event,
+      game,
+      puzzle,
+      score,
+      maxScore,
+      won,
+      outcome,
+      solveTime,
+      backInTime,
+      replay,
+      league,
+      slotPicks,
+    ];
+
+    const initialEvents = [
+      eventHeaders,
+      makeRow({
+        ts: '2026-12-26T09:00:00.000Z',
+        game: 'passport_fc',
+        puzzle: 101,
+        score: 6,
+        solveTime: 30,
+        slotPicks: JSON.stringify({ s1: ['Messi'] }),
+      }),
+      makeRow({
+        ts: '2026-12-26T09:05:00.000Z',
+        game: 'passport_fc',
+        puzzle: 101,
+        score: 4,
+        won: false,
+        outcome: 'partial',
+        solveTime: 60,
+        slotPicks: JSON.stringify({ s1: ['Ronaldo'] }),
+      }),
+      makeRow({
+        ts: '2026-12-26T09:10:00.000Z',
+        game: 'club_connect',
+        puzzle: 50,
+        score: 3,
+        maxScore: 5,
+        won: false,
+        outcome: 'loss',
+        solveTime: 90,
+      }),
+    ];
+
+    // 13a. Incremental two-step parity in Sheets v4 (batchGet / batchUpdate / append) AND SpreadsheetApp fallback
+    for (const mode of ['v4', 'fallback']) {
+      const mockV4 = mode === 'v4' ? makeMockSheetsV4(initialEvents, { enableWrites: true }) : null;
+      const h = createGasHarness(initialEvents, {
+        sheetsApi: mockV4 ? mockV4.api : null,
+        spreadsheetId: `sheet-inc-${mode}`,
+      });
+      if (mockV4) mockV4.bindSheets(h.sheets);
+
+      const run1 = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(run1.partial, false);
+      assert.strictEqual(run1.incremental, false);
+      assert.strictEqual(run1.watermark, 4);
+      assert.strictEqual(h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'), '4');
+      const meta1 = JSON.parse(h.propsStore.get('DAILY_BENCHMARK_ROLLUP_WATERMARK_V1'));
+      assert.strictEqual(meta1.lastProcessedRow, 4);
+      assert.strictEqual(meta1.boundaryTimestamp, '2026-12-26T09:10:00.000Z');
+      assert.strictEqual(meta1.boundaryEventName, 'game_end');
+      assert.strictEqual(meta1.schemaVersion, 1);
+      assert.ok(meta1.updatedAt);
+
+      // 13b. Quiet window no-op: zero Events data reads, zero Daily_Puzzle_Benchmarks writes, zero locks, zero clearContents
+      const evSheet = h.sheets.get('Events');
+      const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
+      const evReadsBeforeNoOp = evSheet.getReadCount();
+      const v4BatchGetsBeforeNoOp = mockV4 ? mockV4.batchGetCalls.length : 0;
+      const v4UpdatesBeforeNoOp = mockV4 ? mockV4.batchUpdateCalls.length : 0;
+      const v4AppendsBeforeNoOp = mockV4 ? mockV4.appendCalls.length : 0;
+      const setValsBeforeNoOp = benchSheet.getSetValuesCalls().length;
+      const locksBeforeNoOp = h.getDocumentLockCalls();
+
+      const noOpRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(noOpRes.noOp, true, `${mode}: quiet window must return noOp: true`);
+      assert.strictEqual(noOpRes.puzzleCount, 2);
+      assert.strictEqual(
+        evSheet.getReadCount(),
+        evReadsBeforeNoOp,
+        `${mode}: quiet window must issue 0 Events reads`
+      );
+      if (mockV4) {
+        assert.strictEqual(
+          mockV4.batchGetCalls.length,
+          v4BatchGetsBeforeNoOp,
+          'v4 quiet window must issue 0 batchGet calls'
+        );
+        assert.strictEqual(mockV4.batchUpdateCalls.length, v4UpdatesBeforeNoOp);
+        assert.strictEqual(mockV4.appendCalls.length, v4AppendsBeforeNoOp);
+      }
+      assert.strictEqual(
+        benchSheet.getSetValuesCalls().length,
+        setValsBeforeNoOp,
+        `${mode}: quiet window must issue 0 Daily_Puzzle_Benchmarks writes`
+      );
+      assert.strictEqual(
+        h.getDocumentLockCalls(),
+        locksBeforeNoOp,
+        `${mode}: quiet window must not acquire DocumentLock`
+      );
+      assert.strictEqual(benchSheet.getClearContentsCalls(), 0);
+
+      // Append 2 new Events rows (1 touching existing passport_fc #101, 1 new top_scorers #77)
+      evSheet.appendRawRow(
+        makeRow({
+          ts: '2026-12-26T10:15:00.000Z',
+          game: 'passport_fc',
+          puzzle: 101,
+          score: 6,
+          solveTime: 40,
+          slotPicks: JSON.stringify({ s1: ['Messi'] }),
+        })
+      );
+      evSheet.appendRawRow(
+        makeRow({
+          ts: '2026-12-26T10:20:00.000Z',
+          game: 'top_scorers',
+          puzzle: 77,
+          score: 9,
+          maxScore: 10,
+          won: false,
+          outcome: 'partial',
+          solveTime: 55,
+        })
+      );
+
+      const evRangeCallsBeforeRun2 = evSheet.getRangeReadCalls().length;
+      const v4BatchGetsBeforeRun2 = mockV4 ? mockV4.batchGetCalls.length : 0;
+      const setValsBeforeRun2 = benchSheet.getSetValuesCalls().length;
+
+      const run2 = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(run2.incremental, true, `${mode}: run 2 must be incremental`);
+      assert.strictEqual(run2.noOp, false);
+      assert.strictEqual(run2.watermark, 6);
+      assert.strictEqual(run2.updatedRows, 1);
+      assert.strictEqual(run2.appendedRows, 1);
+      assert.strictEqual(run2.puzzleCount, 3);
+      assert.strictEqual(evSheet.getDataRangeCalls(), 0, `${mode}: never call Events.getDataRange`);
+      assert.strictEqual(
+        benchSheet.getDataRangeCalls(),
+        0,
+        `${mode}: never call Daily_Puzzle_Benchmarks.getDataRange`
+      );
+      assert.strictEqual(
+        benchSheet.getClearContentsCalls(),
+        0,
+        `${mode}: never call clearContents during incremental update`
+      );
+
+      // Regression guard: row 2 MUST NOT be rescanned on incremental run
+      if (mockV4) {
+        const evDeltaCall = mockV4.batchGetCalls[v4BatchGetsBeforeRun2];
+        assert.ok(evDeltaCall, 'v4 incremental run must issue Events batchGet');
+        for (const r of evDeltaCall.opts.ranges) {
+          assert.ok(
+            /![A-Z]+5:[A-Z]+6$/.test(r),
+            `v4 incremental run must read rows 5..6 only, got ${r}`
+          );
+          assert.ok(!/![A-Z]+2:/.test(r), `v4 incremental run must never rescan row 2, got ${r}`);
+        }
+        assert.strictEqual(
+          mockV4.batchUpdateCalls.length,
+          1,
+          'v4 incremental run must update touched row via Values.batchUpdate'
+        );
+        assert.strictEqual(
+          mockV4.appendCalls.length,
+          1,
+          'v4 incremental run must append new puzzle row via Values.append'
+        );
+      } else {
+        const newEvRangeCalls = evSheet.getRangeReadCalls().slice(evRangeCallsBeforeRun2);
+        const multiRowCalls = newEvRangeCalls.filter((c) => c.numRows > 1);
+        assert.ok(multiRowCalls.length > 0);
+        for (const c of multiRowCalls) {
+          assert.strictEqual(c.row, 5, 'Fallback incremental run must start at row 5, never row 2');
+          assert.strictEqual(c.numRows, 2);
+        }
+        const newSetValCalls = benchSheet.getSetValuesCalls().slice(setValsBeforeRun2);
+        assert.strictEqual(
+          newSetValCalls.length,
+          2,
+          'Fallback incremental run must only write 1 updated row + 1 appended row'
+        );
+        assert.strictEqual(newSetValCalls[0].numRows, 1);
+        assert.strictEqual(newSetValCalls[1].numRows, 1);
+      }
+
+      // Exact parity comparison against a fresh full rebuild
+      const fullH = createGasHarness(evSheet.getRows());
+      fullH.sandbox.runDailyBenchmarkRollup();
+      const sortByKey = (rows) =>
+        rows
+          .slice(1)
+          .map((r) => r.slice(0, 12))
+          .sort((a, b) => (a[0] !== b[0] ? (a[0] < b[0] ? -1 : 1) : Number(a[1]) - Number(b[1])));
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(sortByKey(benchSheet.getRows()))),
+        JSON.parse(
+          JSON.stringify(sortByKey(fullH.sheets.get('Daily_Puzzle_Benchmarks').getRows()))
+        ),
+        `${mode}: incremental totals, histograms, and slotPicks must match full rebuild identically`
+      );
+    }
+
+    // 13c. Watermark invalidation & automatic full rebuild (truncation, boundary mutation, cleared summary)
+    {
+      const h = createGasHarness(initialEvents);
+      h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'), '4');
+
+      // (i) Mutating boundary row timestamp + appending a new row triggers full rebuild
+      const evSheet = h.sheets.get('Events');
+      evSheet.setCellValue(4, 0, '2026-12-26T09:10:01.000Z');
+      evSheet.appendRawRow(
+        makeRow({ ts: '2026-12-26T11:00:00.000Z', game: 'passport_fc', puzzle: 101, score: 5 })
+      );
+      const mutTsRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(
+        mutTsRes.incremental,
+        false,
+        'Mutating boundary timestamp must automatically trigger a full rebuild'
+      );
+      assert.strictEqual(mutTsRes.watermark, 5);
+
+      // (ii) Mutating boundary row event name + appending a new row triggers full rebuild
+      evSheet.setCellValue(5, 1, 'page_view');
+      evSheet.appendRawRow(
+        makeRow({ ts: '2026-12-26T11:05:00.000Z', game: 'passport_fc', puzzle: 101, score: 6 })
+      );
+      const mutEvRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(
+        mutEvRes.incremental,
+        false,
+        'Mutating boundary event name must automatically trigger a full rebuild'
+      );
+      assert.strictEqual(mutEvRes.watermark, 6);
+
+      // (iii) Clearing Daily_Puzzle_Benchmarks triggers full rebuild
+      const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
+      benchSheet.clearContents();
+      const clearedRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(
+        clearedRes.incremental,
+        false,
+        'Clearing Daily_Puzzle_Benchmarks must automatically trigger a full rebuild'
+      );
+      assert.strictEqual(clearedRes.watermark, 6);
+
+      // (iv) Truncating Events below lastProcessedRow triggers full rebuild and resets watermark
+      h.sheets.set('Events', createMockSheet('Events', initialEvents.slice(0, 3)));
+      const truncRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(
+        truncRes.incremental,
+        false,
+        'Truncating Events below watermark must automatically trigger a full rebuild'
+      );
+      assert.strictEqual(truncRes.watermark, 3);
+      assert.strictEqual(h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'), '3');
+    }
+
+    // 13d. Failure safety: lock timeout & mid-write batchUpdate error must NOT advance watermark
+    {
+      const mockV4 = makeMockSheetsV4(initialEvents, { enableWrites: true });
+      const h = createGasHarness(initialEvents, {
+        sheetsApi: mockV4.api,
+        spreadsheetId: 'sheet-fail-safe',
+      });
+      mockV4.bindSheets(h.sheets);
+      h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'), '4');
+
+      h.sheets
+        .get('Events')
+        .appendRawRow(
+          makeRow({ ts: '2026-12-26T12:00:00.000Z', game: 'passport_fc', puzzle: 101, score: 6 })
+        );
+
+      // Lock timeout must not advance watermark
+      h.setLockShouldAcquire(false);
+      const lockFail = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(lockFail.skipped, true);
+      assert.strictEqual(lockFail.reason, 'lock_timeout');
+      assert.strictEqual(
+        h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'),
+        '4',
+        'Lock timeout must not advance watermark'
+      );
+
+      // Mid-write batchUpdate error must not advance watermark
+      h.setLockShouldAcquire(true);
+      mockV4.setFailNextBatchUpdate(new Error('Simulated v4 batchUpdate failure'));
+      assert.throws(() => h.sandbox.runDailyBenchmarkRollup(), /Simulated v4 batchUpdate failure/);
+      assert.strictEqual(
+        h.propsStore.get('BENCHMARK_ROLLUP_EVENTS_WATERMARK'),
+        '4',
+        'Failed sheet write must not advance watermark'
+      );
+
+      // Retry succeeds cleanly without skipping row 5
+      const retryRes = h.sandbox.runDailyBenchmarkRollup();
+      assert.strictEqual(retryRes.incremental, true);
+      assert.strictEqual(retryRes.watermark, 5);
+      const p101Row = h.sheets
+        .get('Daily_Puzzle_Benchmarks')
+        .getRows()
+        .find((r) => r[0] === 'passport_fc' && Number(r[1]) === 101);
+      assert.strictEqual(Number(p101Row[2]), 3, 'Retry must include row 5 cleanly');
+    }
+
+    // 13e. onOpen menu registration & rebuildDailyBenchmarksFull() operator recovery
+    {
+      const h = createGasHarness(initialEvents);
+      h.sandbox.onOpen();
+      assert.ok(
+        h.menuItems.some(
+          (item) =>
+            item.menu === 'Playmaker Analytics' &&
+            item.label === 'Rebuild Daily Benchmarks (Full)' &&
+            item.fnName === 'rebuildDailyBenchmarksFull'
+        ),
+        'onOpen() must register Rebuild Daily Benchmarks (Full) in Playmaker Analytics menu'
+      );
+
+      h.sandbox.runDailyBenchmarkRollup();
+      const rebuildRes = h.sandbox.rebuildDailyBenchmarksFull();
+      assert.strictEqual(
+        rebuildRes.incremental,
+        false,
+        'rebuildDailyBenchmarksFull() must force a full rebuild even when watermark is current'
+      );
+      assert.strictEqual(rebuildRes.watermark, 4);
+    }
+  }
+  console.log(
+    '✓ 13. Incremental watermarked scan, targeted v4/fallback upserts, no-op, invalidation, failure safety, and full rebuild menu passed'
+  );
+
+  // ── Test 14: Before-and-after synthetic benchmark (50,000+ Events rows + 20 delta rows) ──
+  {
+    const eventHeaders = [
+      'Timestamp',
+      'Event',
+      'Game',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time Sec',
+      'Back in Time',
+      'Is Replay',
+      'League ID',
+      'Slot Picks',
+    ];
+    const HISTORICAL_ROWS = 50000;
+    const DELTA_ROWS = 20;
+    const rows = new Array(HISTORICAL_ROWS + 1);
+    rows[0] = eventHeaders;
+    for (let i = 0; i < HISTORICAL_ROWS; i++) {
+      const game = ALL_12_MODES[i % ALL_12_MODES.length];
+      const puzzle = 1 + (i % 500);
+      const score = 4 + (i % 3);
+      rows[i + 1] = [
+        '2026-12-20T00:00:00.000Z',
+        'game_end',
+        game,
+        puzzle,
+        score,
+        6,
+        score === 6,
+        score === 6 ? 'win' : 'partial',
+        30 + (i % 40),
+        false,
+        false,
+        '',
+        '',
+      ];
+    }
+
+    const mockV4 = makeMockSheetsV4(rows, { enableWrites: true });
+    const h = createGasHarness(rows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v17_events: JSON.stringify(eventHeaders) },
+      spreadsheetId: 'sheet-bench-50k',
+    });
+    mockV4.bindSheets(h.sheets);
+
+    // Baseline: full-history rebuild over 50,000 Events rows
+    const t0Full = Date.now();
+    const fullRes = h.sandbox.runDailyBenchmarkRollup();
+    const fullMs = Date.now() - t0Full;
+    const fullEventsCellsRead = mockV4.getBatchGetCellsRead();
+    const fullEventsRowsRead = Math.round(fullEventsCellsRead / 12);
+    const fullWriteRows = fullRes.puzzleCount;
+
+    // Append 20 new delta rows touching 2 existing puzzles + 1 new puzzle
+    const evSheet = h.sheets.get('Events');
+    for (let d = 0; d < DELTA_ROWS; d++) {
+      const puzzle = d < 10 ? 1 : d < 18 ? 2 : 999;
+      evSheet.appendRawRow([
+        `2026-12-27T00:${String(d).padStart(2, '0')}:00.000Z`,
+        'game_end',
+        'top_transfers',
+        puzzle,
+        6,
+        6,
+        true,
+        'win',
+        35,
+        false,
+        false,
+        '',
+        '',
+      ]);
+    }
+
+    const cellsBeforeDelta = mockV4.getBatchGetCellsRead();
+    const t0Inc = Date.now();
+    const incRes = h.sandbox.runDailyBenchmarkRollup();
+    const incMs = Date.now() - t0Inc;
+    const incEventsCellsRead = mockV4.getBatchGetCellsRead() - cellsBeforeDelta;
+    const incEventsRowsRead = Math.round(incEventsCellsRead / 12);
+    const incWriteRows = incRes.updatedRows + incRes.appendedRows;
+
+    assert.strictEqual(incRes.incremental, true);
+    assert.strictEqual(fullEventsRowsRead, HISTORICAL_ROWS);
+    assert.strictEqual(
+      incEventsRowsRead,
+      DELTA_ROWS,
+      'Incremental run must read only the 20 newly appended Events rows'
+    );
+    assert.ok(
+      incWriteRows <= 3,
+      `Incremental run must write only touched puzzles (<= 3), got ${incWriteRows}`
+    );
+    assert.ok(
+      fullWriteRows >= 500,
+      `Full rebuild wrote ${fullWriteRows} puzzle rows vs incremental ${incWriteRows}`
+    );
+    assert.strictEqual(h.sheets.get('Events').getDataRangeCalls(), 0);
+    assert.strictEqual(h.sheets.get('Daily_Puzzle_Benchmarks').getDataRangeCalls(), 0);
+    assert.strictEqual(h.sheets.get('Daily_Puzzle_Benchmarks').getClearContentsCalls(), 0);
+
+    console.log(
+      `✓ 14. 50,000-row benchmark passed — Full: read=${fullEventsRowsRead} rows, write=${fullWriteRows} rows, time=${fullMs}ms | Incremental (+${DELTA_ROWS} delta): read=${incEventsRowsRead} rows, write=${incWriteRows} rows, time=${incMs}ms`
+    );
+  }
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 
