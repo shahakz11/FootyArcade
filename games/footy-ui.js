@@ -19202,7 +19202,12 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body),
       });
-      return res?.ok ? await res.json() : null;
+      if (!res?.ok && res?.status !== 429) return null;
+      const data = await res.json();
+      if (res.status === 429 && data && typeof data === 'object' && !data.status) {
+        return Object.assign({ status: 'rate_limited' }, data);
+      }
+      return data;
     } catch (_) {
       return null;
     }
@@ -19389,24 +19394,24 @@
         const res = await fetch(
           `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`
         );
-        if (res?.ok) {
+        if (res?.ok || res?.status === 429) {
           const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
+          if (res.ok && data?.status === 'success' && data.challenge?.id) {
             _writeOpenChallengeCache(data.challenge);
             if (runtimeState.activeOpenChallenge?.id === id) {
               runtimeState.activeOpenChallenge = data.challenge;
             }
             return { status: 'success', challenge: data.challenge };
           }
-          if (data?.status === 'rate_limited') {
-            const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+          if (data?.status === 'rate_limited' || res.status === 429) {
+            const retryAfterSec = _ocNormalizeRetryAfterSec(data?.retryAfterSec) || 60;
             return {
               status: 'rate_limited',
               retryAfterSec,
               message: _ocRateLimitMsg(retryAfterSec, 'load'),
             };
           }
-          if (data?.status === 'not_found') {
+          if (res.ok && data?.status === 'not_found') {
             return { status: 'not_found', message: data.message || 'Challenge not found' };
           }
         }

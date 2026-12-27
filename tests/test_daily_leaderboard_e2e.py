@@ -156,6 +156,8 @@ class _MockLeaderboardBackend:
         self.get_failures_remaining: int = 0
         self.post_status: int = 200
         self.include_submit_snapshot: bool = True
+        self.include_league_snapshot: bool = True
+        self.override_league_snapshot_period: str | None = None
         self.requests: list[dict[str, Any]] = []
         self.leagues: dict[str, dict[str, Any]] = {}
         self.next_created_code: str = "F9M4X2"
@@ -215,6 +217,24 @@ class _MockLeaderboardBackend:
             ),
             "me_daily": me_daily,
             "me_weekly": me_weekly,
+        }
+
+    def _build_league_snapshot(self, league: dict[str, Any], period: str) -> dict[str, Any]:
+        is_weekly = period == "weekly"
+        entries = league["weekly_entries"] if is_weekly else league["daily_entries"]
+        me_row = league["me_weekly"] if is_weekly else league["me_daily"]
+        return {
+            "status": "success",
+            "period": "weekly" if is_weekly else "daily",
+            "maxGames": 84 if is_weekly else 12,
+            "totalPlayers": len(entries),
+            "league": {
+                "code": league["code"],
+                "name": league["name"],
+                "memberCount": league["memberCount"],
+            },
+            "entries": entries,
+            "me": me_row,
         }
 
     def flush_held_gets(self) -> int:
@@ -399,11 +419,25 @@ class _MockLeaderboardBackend:
                 code = self.next_created_code.strip().upper()
                 league_name = str(payload.get("leagueName") or "Friends League")
                 nickname = str(payload.get("nickname") or "Player")
+                piggybacked = payload.get("entries") or []
+                if piggybacked:
+                    games_completed = len(piggybacked)
+                    total_pts = sum(
+                        int(
+                            e.get("normalizedPoints")
+                            if e.get("normalizedPoints") is not None
+                            else int(e.get("score", 0)) * 10
+                        )
+                        for e in piggybacked
+                    )
+                else:
+                    games_completed = 6
+                    total_pts = 540
                 me_row = {
                     "rank": 1,
                     "nickname": nickname,
-                    "gamesCompleted": 6,
-                    "totalPoints": 540,
+                    "gamesCompleted": games_completed,
+                    "totalPoints": total_pts,
                     "isMe": True,
                 }
                 self.add_league(
@@ -415,8 +449,8 @@ class _MockLeaderboardBackend:
                         {
                             "rank": 1,
                             "nickname": nickname,
-                            "gamesCompleted": 20,
-                            "totalPoints": 1820,
+                            "gamesCompleted": max(games_completed, 20),
+                            "totalPoints": max(total_pts, 1820),
                             "isMe": True,
                         }
                     ],
@@ -424,22 +458,31 @@ class _MockLeaderboardBackend:
                     me_weekly={
                         "rank": 1,
                         "nickname": nickname,
-                        "gamesCompleted": 20,
-                        "totalPoints": 1820,
+                        "gamesCompleted": max(games_completed, 20),
+                        "totalPoints": max(total_pts, 1820),
                     },
                 )
-                self._fulfill_json(
-                    route,
-                    {
-                        "status": "success",
-                        "nickname": nickname,
-                        "league": {
-                            "code": code,
-                            "name": league_name,
-                            "memberCount": 1,
-                        },
+                response_body = {
+                    "status": "success",
+                    "nickname": nickname,
+                    "upserted": len(piggybacked),
+                    "league": {
+                        "code": code,
+                        "name": league_name,
+                        "memberCount": 1,
                     },
-                )
+                }
+                snap_period = payload.get("includeSnapshotPeriod")
+                if (
+                    self.include_league_snapshot
+                    and not self.abort_next_get
+                    and snap_period in ("daily", "weekly")
+                ):
+                    effective_period = self.override_league_snapshot_period or snap_period
+                    response_body["snapshot"] = self._build_league_snapshot(
+                        self.leagues[code], effective_period
+                    )
+                self._fulfill_json(route, response_body)
                 return
 
             if req_type == "join_private_league":
@@ -453,6 +496,7 @@ class _MockLeaderboardBackend:
 
                 code = str(payload.get("leagueCode") or "").strip().upper()
                 nickname = str(payload.get("nickname") or "Player")
+                piggybacked = payload.get("entries") or []
                 league = self.leagues.get(code)
                 if not league:
                     self._fulfill_json(
@@ -465,6 +509,20 @@ class _MockLeaderboardBackend:
                     )
                     return
 
+                if piggybacked:
+                    games_completed = len(piggybacked)
+                    total_pts = sum(
+                        int(
+                            e.get("normalizedPoints")
+                            if e.get("normalizedPoints") is not None
+                            else int(e.get("score", 0)) * 10
+                        )
+                        for e in piggybacked
+                    )
+                else:
+                    games_completed = 5
+                    total_pts = 450
+
                 if not any(r.get("isMe") for r in league["daily_entries"]):
                     league["memberCount"] += 1
                     next_rank = len(league["daily_entries"]) + 1
@@ -472,29 +530,55 @@ class _MockLeaderboardBackend:
                         {
                             "rank": next_rank,
                             "nickname": nickname,
-                            "gamesCompleted": 5,
-                            "totalPoints": 450,
+                            "gamesCompleted": games_completed,
+                            "totalPoints": total_pts,
                             "isMe": True,
                         }
                     )
                     league["me_daily"] = {
                         "rank": next_rank,
                         "nickname": nickname,
-                        "gamesCompleted": 5,
-                        "totalPoints": 450,
+                        "gamesCompleted": games_completed,
+                        "totalPoints": total_pts,
                     }
-                self._fulfill_json(
-                    route,
-                    {
-                        "status": "success",
+                if not any(r.get("isMe") for r in league["weekly_entries"]):
+                    next_w_rank = len(league["weekly_entries"]) + 1
+                    league["weekly_entries"].append(
+                        {
+                            "rank": next_w_rank,
+                            "nickname": nickname,
+                            "gamesCompleted": games_completed,
+                            "totalPoints": total_pts,
+                            "isMe": True,
+                        }
+                    )
+                    league["me_weekly"] = {
+                        "rank": next_w_rank,
                         "nickname": nickname,
-                        "league": {
-                            "code": league["code"],
-                            "name": league["name"],
-                            "memberCount": league["memberCount"],
-                        },
+                        "gamesCompleted": games_completed,
+                        "totalPoints": total_pts,
+                    }
+                response_body = {
+                    "status": "success",
+                    "nickname": nickname,
+                    "upserted": len(piggybacked),
+                    "league": {
+                        "code": league["code"],
+                        "name": league["name"],
+                        "memberCount": league["memberCount"],
                     },
-                )
+                }
+                snap_period = payload.get("includeSnapshotPeriod")
+                if (
+                    self.include_league_snapshot
+                    and not self.abort_next_get
+                    and snap_period in ("daily", "weekly")
+                ):
+                    effective_period = self.override_league_snapshot_period or snap_period
+                    response_body["snapshot"] = self._build_league_snapshot(
+                        league, effective_period
+                    )
+                self._fulfill_json(route, response_body)
                 return
 
             if req_type == "leave_private_league":
@@ -2187,6 +2271,264 @@ Object.defineProperty(navigator, 'clipboard', {
                 ):
                     assert_hidden(dl_info, hidden_id, f"{case['label']} deep-link")
                 self.assert_no_page_errors(dl_guard, context=f"{case['label']} deep-link join")
+
+    def test_atomic_1rtt_private_league_create_and_join_zero_extra_requests(self) -> None:
+        """Create and join send piggybacked today entries + includeSnapshotPeriod and hydrate in 1 RTT."""
+        seed_today_scores = """
+        const d = new Date();
+        const today = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        localStorage.setItem(
+          'footy_v2_played_with',
+          JSON.stringify({
+            played: 1,
+            won: 1,
+            streak: 1,
+            bestStreak: 1,
+            lastPlayedDate: today,
+            lastPuzzleNum: 91,
+            history: { '91': { date: today, won: true, score: 5, maxScore: 5, lives: 4, outcome: 'win' } },
+          })
+        );
+        localStorage.setItem(
+          'footy_v2_top_transfers',
+          JSON.stringify({
+            played: 1,
+            won: 1,
+            streak: 1,
+            bestStreak: 1,
+            lastPlayedDate: today,
+            lastPuzzleNum: 153,
+            history: { '153': { date: today, won: true, score: 8, maxScore: 10, lives: 3, outcome: 'win' } },
+          })
+        );
+        """
+        backend = _MockLeaderboardBackend()
+        backend.next_created_code = "ATM101"
+        backend.add_league("K7P9M2", "Sunday 5-a-Side", member_count=3)
+
+        page, guard = self._open_page_with_backend(backend, extra_init_script=seed_today_scores)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+        # 1. Atomic 1-RTT Create Private League
+        req_idx = len(backend.requests)
+        page.locator('#fa-lb-scope-bar [data-lb-action="open-league-manage"]').click()
+        page.locator("#fa-lb-create-name").wait_for(state="visible", timeout=5000)
+        page.locator("#fa-lb-create-name").fill("Atomic FC")
+        page.locator("#fa-lb-create-nick").fill("OneRttPro")
+        page.locator('#fa-lb-create-league-form button[type="submit"]').click()
+
+        page.locator("#fa-lb-invite-code-val").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.locator("#fa-lb-invite-code-val").inner_text().strip(), "ATM101")
+        self.assertIn("OneRttPro", page.locator("#fa-lb-modal-body").inner_text())
+
+        create_reqs = backend.requests[req_idx:]
+        self.assertEqual(
+            len(create_reqs),
+            1,
+            f"Expected exactly 1 network call for atomic create, got: {create_reqs}",
+        )
+        self.assertEqual(create_reqs[0]["method"], "POST")
+        create_payload = create_reqs[0]["payload"]
+        self.assertEqual(create_payload["type"], "create_private_league")
+        self.assertEqual(create_payload["includeSnapshotPeriod"], "daily")
+        self.assertTrue(create_payload.get("utcDate"))
+        self.assertEqual(len(create_payload.get("entries") or []), 2)
+
+        # 2. Atomic 1-RTT Join Private League
+        req_idx = len(backend.requests)
+        page.locator('#fa-lb-modal-scope-bar [data-lb-action="open-league-manage"]').click()
+        page.locator("#fa-lb-join-code").wait_for(state="visible", timeout=5000)
+        page.locator("#fa-lb-join-code").fill("K7P9M2")
+        page.locator('#fa-lb-join-league-form button[type="submit"]').click()
+
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-invite-code-val')?.textContent?.trim() === 'K7P9M2'",
+            timeout=5000,
+        )
+        modal_text = page.locator("#fa-lb-modal-body").inner_text()
+        self.assertIn("CaptainClub", modal_text)
+        self.assertIn("OneRttPro", modal_text)
+
+        join_reqs = backend.requests[req_idx:]
+        self.assertEqual(
+            len(join_reqs),
+            1,
+            f"Expected exactly 1 network call for atomic join, got: {join_reqs}",
+        )
+        self.assertEqual(join_reqs[0]["method"], "POST")
+        join_payload = join_reqs[0]["payload"]
+        self.assertEqual(join_payload["type"], "join_private_league")
+        self.assertEqual(join_payload["includeSnapshotPeriod"], "daily")
+        self.assertTrue(join_payload.get("utcDate"))
+        self.assertEqual(len(join_payload.get("entries") or []), 2)
+
+        self.assert_no_page_errors(guard, context="atomic 1-RTT private league create and join")
+
+    def test_private_league_cross_period_snapshot_mismatch_triggers_reload(self) -> None:
+        """If inline snapshot period mismatches active modal period, client forces a reload for the active period."""
+        backend = _MockLeaderboardBackend()
+        backend.override_league_snapshot_period = "daily"
+        backend.add_league(
+            "MIS777",
+            "Weekly Mismatch FC",
+            member_count=2,
+            weekly_entries=[
+                {
+                    "rank": 1,
+                    "nickname": "WeeklyMismatchAce",
+                    "gamesCompleted": 40,
+                    "totalPoints": 3800,
+                    "isMe": False,
+                }
+            ],
+        )
+
+        page, guard = self._open_page_with_backend(backend)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+        # Open modal and switch to Weekly period
+        page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+        page.locator("#fa-daily-leaderboard-modal").wait_for(state="visible", timeout=5000)
+        page.locator('#fa-lb-modal-toolbar [data-lb-period="weekly"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('#fa-lb-modal-toolbar [data-lb-period=\"weekly\"]')?.getAttribute('aria-selected') === 'true'",
+            timeout=5000,
+        )
+
+        # Join MIS777 while on Weekly -> mock returns daily snapshot -> client forces weekly GET reload
+        req_idx = len(backend.requests)
+        page.locator('#fa-lb-modal-scope-bar [data-lb-action="open-league-manage"]').click()
+        page.locator("#fa-lb-join-code").wait_for(state="visible", timeout=5000)
+        page.locator("#fa-lb-join-code").fill("MIS777")
+        page.locator("#fa-lb-join-nick").fill("WeeklyJoiner")
+        page.locator('#fa-lb-join-league-form button[type="submit"]').click()
+
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-modal-body')?.textContent?.includes('WeeklyMismatchAce')",
+            timeout=5000,
+        )
+        after_reqs = backend.requests[req_idx:]
+        post_reqs = [
+            r
+            for r in after_reqs
+            if r["method"] == "POST" and r["payload"].get("type") == "join_private_league"
+        ]
+        weekly_gets = [
+            r
+            for r in after_reqs
+            if r["method"] == "GET"
+            and r["action"] == "get_daily_leaderboard"
+            and r["period"] == "weekly"
+            and r["leagueCode"] == "MIS777"
+        ]
+        self.assertEqual(len(post_reqs), 1)
+        self.assertEqual(post_reqs[0]["payload"]["includeSnapshotPeriod"], "weekly")
+        self.assertEqual(
+            len(weekly_gets),
+            1,
+            f"Expected forced weekly GET reload on snapshot period mismatch, got: {after_reqs}",
+        )
+        self.assert_no_page_errors(guard, context="cross-period snapshot mismatch reload")
+
+    def test_private_league_deeplink_deferred_lobby_load_join_vs_dismiss(self) -> None:
+        """?league=CODE defers global lobby GET while modal is open; join cancels it, dismiss flushes it."""
+        # Sub-case A: Joining via deep-link clears deferredLobbyLoad (zero global GETs even after closing)
+        with self.subTest(action="join_cancels_deferred_load"):
+            backend = _MockLeaderboardBackend()
+            backend.add_league("K7P9M2", "Sunday 5-a-Side", member_count=4)
+            page, guard = self._open_page_with_backend(backend)
+            page.goto(self.url_for("/?league=K7P9M2"), wait_until="domcontentloaded")
+            page.locator("#fa-lb-deeplink-nick").wait_for(state="visible", timeout=10000)
+            page.wait_for_function(
+                """() => {
+                    const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                    return Boolean(h && h.textContent.includes('Sunday 5-a-Side'));
+                }""",
+                timeout=5000,
+            )
+
+            global_gets_open = [
+                r
+                for r in backend.requests
+                if r["method"] == "GET"
+                and r["action"] == "get_daily_leaderboard"
+                and not r["leagueCode"]
+            ]
+            self.assertEqual(
+                len(global_gets_open),
+                0,
+                f"Global lobby GET must be deferred while deep-link modal is open: {backend.requests}",
+            )
+
+            req_idx = len(backend.requests)
+            page.locator("#fa-lb-deeplink-nick").fill("DeepLinkAce")
+            page.locator('#fa-lb-deeplink-join-form button[type="submit"]').click()
+            page.locator("#fa-lb-invite-code-val").wait_for(state="visible", timeout=5000)
+
+            # Atomic 1-RTT join: only 1 POST, zero extra GETs
+            join_reqs = backend.requests[req_idx:]
+            self.assertEqual(len(join_reqs), 1)
+            self.assertEqual(join_reqs[0]["payload"]["type"], "join_private_league")
+
+            # Close modal -> deferredLobbyLoad was cleared, so still zero global GETs
+            page.locator("#fa-lb-modal-close").click()
+            page.locator("#fa-daily-leaderboard-modal").wait_for(state="hidden", timeout=5000)
+            global_gets_after = [
+                r
+                for r in backend.requests
+                if r["method"] == "GET"
+                and r["action"] == "get_daily_leaderboard"
+                and not r["leagueCode"]
+            ]
+            self.assertEqual(len(global_gets_after), 0)
+            self.assert_no_page_errors(guard, context="deeplink deferredLobbyLoad join")
+
+        # Sub-case B: Dismissing deep-link modal without joining flushes deferredLobbyLoad once
+        with self.subTest(action="dismiss_flushes_deferred_load"):
+            backend2 = _MockLeaderboardBackend()
+            backend2.add_league("K7P9M2", "Sunday 5-a-Side", member_count=4)
+            page2, guard2 = self._open_page_with_backend(backend2)
+            page2.goto(self.url_for("/?league=K7P9M2"), wait_until="domcontentloaded")
+            page2.locator("#fa-lb-deeplink-nick").wait_for(state="visible", timeout=10000)
+            page2.wait_for_function(
+                """() => {
+                    const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                    return Boolean(h && h.textContent.includes('Sunday 5-a-Side'));
+                }""",
+                timeout=5000,
+            )
+
+            global_gets_before = [
+                r
+                for r in backend2.requests
+                if r["method"] == "GET"
+                and r["action"] == "get_daily_leaderboard"
+                and not r["leagueCode"]
+            ]
+            self.assertEqual(len(global_gets_before), 0)
+
+            # Dismiss without joining -> deferred global lobby load flushes and hydrates preview table
+            page2.locator("#fa-lb-modal-close").click()
+            page2.locator("#fa-daily-leaderboard-modal").wait_for(state="hidden", timeout=5000)
+            page2.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=5000)
+
+            global_gets_after = [
+                r
+                for r in backend2.requests
+                if r["method"] == "GET"
+                and r["action"] == "get_daily_leaderboard"
+                and not r["leagueCode"]
+            ]
+            self.assertEqual(
+                len(global_gets_after),
+                1,
+                f"Expected exactly 1 deferred global GET on dismiss, got: {backend2.requests}",
+            )
+            self.assert_no_page_errors(guard2, context="deeplink deferredLobbyLoad dismiss")
 
 
 if __name__ == "__main__":
