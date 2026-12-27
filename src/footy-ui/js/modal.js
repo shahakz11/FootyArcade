@@ -1993,6 +1993,10 @@ export function FootyModal(cfg, facade) {
               ? ` (${v === 'win' ? (isEs ? 'Ganado' : 'Won') : isEs ? 'Perdido' : 'Lost'} ${isEs ? 'por' : 'on'} ${tb === 'rarity' ? h2hRarityLabel : isEs ? 'Tiempo' : 'Time'})`
               : '';
           const h2hCol = (lbl, sc, lv, out, r, tSec) => {
+            const normOut = String(out || '')
+              .trim()
+              .toLowerCase();
+            const isLoss = normOut === 'loss' || normOut === 'l';
             const fmt = challengeApi.formatChallengeStats({
               gameId: comparison.gameId || activeGameId,
               score: sc,
@@ -2004,7 +2008,7 @@ export function FootyModal(cfg, facade) {
             return (
               `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
               `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
-              `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
+              `${fmt.showLives && !isLoss ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
               `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
               `${posSec(tSec) ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
             );

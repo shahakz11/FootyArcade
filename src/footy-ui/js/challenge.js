@@ -76,8 +76,12 @@ export function formatChallengeStats({ gameId, score, maxScore, lives, outcome, 
   const isEs = lang ? lang === 'es' : isSpanishLocale();
   const resolvedLang = isEs ? 'es' : 'en';
   const mode = getChallengeModeMeta(gameId);
-  const showLives = mode.hasLives;
-  const isLowerLoss = mode.lowerIsBetter && (outcome === 'loss' || outcome === 'l');
+  const normOutcome = String(outcome || '')
+    .trim()
+    .toLowerCase();
+  const isLoss = normOutcome === 'loss' || normOutcome === 'l';
+  const showLives = mode.hasLives && !isLoss;
+  const isLowerLoss = mode.lowerIsBetter && isLoss;
   const scoreRatio = `${score}/${maxScore}`;
 
   let scoreText;
@@ -160,13 +164,19 @@ function _compareChallengeTuples(a, b) {
     if (a.outcomeRank !== b.outcomeRank) {
       return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
     }
-    if (!(a.outcomeRank === 0 && b.outcomeRank === 0) && a.score !== b.score) {
+    if (a.outcomeRank === 0 && b.outcomeRank === 0) {
+      return { diff: 0, tieBreaker: null };
+    }
+    if (a.score !== b.score) {
       return { diff: a.score - b.score, tieBreaker: null };
     }
   } else {
     if (a.score !== b.score) return { diff: b.score - a.score, tieBreaker: null };
     if (a.outcomeRank !== b.outcomeRank) {
       return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
+    }
+    if (a.outcomeRank === 0 && b.outcomeRank === 0) {
+      return { diff: 0, tieBreaker: null };
     }
   }
   if (a.lives !== b.lives) return { diff: b.lives - a.lives, tieBreaker: null };
@@ -993,6 +1003,44 @@ async function _ocPost(body) {
   return null;
 }
 
+// Keep in sync with OPEN_CHALLENGE_GAME_RULES in google-apps-script.js
+const OPEN_CHALLENGE_DEFAULT_MAX_SCORES = {
+  top_transfers: 10,
+  transfer_destination: 10,
+  top_scorers: 10,
+  club_connect: 5,
+  player_chain: 8,
+  played_with: 5,
+  passport_fc: 6,
+  this_and_that: 12,
+  anyone_but: 60,
+  linem_up: 6,
+  teammates: 10,
+  more_or_less: 10,
+};
+
+function _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta) {
+  const toPosInt = (v) => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 ? n : null;
+  };
+  const fromInitial = toPosInt(initialEntry?.maxScore);
+  if (fromInitial !== null) return fromInitial;
+  const fromOpts = toPosInt(opts?.maxScore);
+  if (fromOpts !== null) return fromOpts;
+  const fromMeta = toPosInt(meta?.maxScore);
+  if (fromMeta !== null) return fromMeta;
+  if (typeof window !== 'undefined') {
+    const fromWin = toPosInt(window.PUZZLE_MAX_SCORE);
+    if (fromWin !== null) return fromWin;
+    if (gameId === 'anyone_but') {
+      const domTarget = toPosInt($id('total-target-count')?.textContent?.trim());
+      if (domTarget !== null) return domTarget;
+    }
+  }
+  return toPosInt(OPEN_CHALLENGE_DEFAULT_MAX_SCORES[gameId]) || null;
+}
+
 export async function createOpenChallenge(opts = {}) {
   const creatorName = sanitizeChallengeName(opts.creatorName || opts.name || getChallengeName());
   if (!creatorName) {
@@ -1012,6 +1060,7 @@ export async function createOpenChallenge(opts = {}) {
   const initialEntry = opts.initialEntry
     ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
     : null;
+  const maxScore = _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta);
 
   const requestBody = {
     type: 'create_open_challenge',
@@ -1020,6 +1069,7 @@ export async function createOpenChallenge(opts = {}) {
     gameId,
     puzzleNum,
     leagueSlug,
+    ...(maxScore !== null ? { maxScore } : {}),
     ...(matchId ? { matchId } : {}),
     ...(parentChallengeId ? { parentChallengeId } : {}),
     lang,
@@ -2156,7 +2206,8 @@ function _renderDashboardView(card, challenge, opts = {}) {
         const medal = ['🥇', '🥈', '🥉'][row.rank - 1] || `#${row.rank}`;
         const outcomeCls =
           row.outcome === 'win' ? 'is-win' : row.outcome === 'partial' ? 'is-partial' : 'is-loss';
-        const livesText = Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
+        const livesText =
+          fmt.showLives && Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
         const timeText = num(row.solveTimeSec) > 0 ? formatSolveTime(row.solveTimeSec) : '—';
         const raritySub =
           row.rarityScore != null && Number.isFinite(Number(row.rarityScore))
