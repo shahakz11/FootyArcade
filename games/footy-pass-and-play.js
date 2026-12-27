@@ -2877,7 +2877,6 @@
 
   const PACK_EXCLUDED_MODES = {
     'world-cup': ['club_connect'],
-    'europa-league': ['linem_up'],
   };
 
   function getAvailableLeaguePacks(gameId) {

@@ -78,7 +78,6 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
     for l_slug, l_name, l_es_slug in _CURATED_LEAGUE_LABELS
     for gid, m_en, m_es, slug_en, slug_es in _CURATED_MODE_SPECS
     if not (l_slug == "world-cup" and gid == "club_connect")
-    and not (l_slug == "europa-league" and gid == "linem_up")
 )
 
 # All 360 non-daily canonical routes tracked via content-hash manifest

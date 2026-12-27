@@ -1283,6 +1283,15 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/top-scorers/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/leagues/europa-league/linem-up/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/once-inicial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/leagues/europa-league/this-and-that/</loc>
     <lastmod>2026-12-27</lastmod>
     <changefreq>weekly</changefreq>
@@ -3076,6 +3085,15 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/top-scorers/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/maximos-goleadores/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/top-scorers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/europa-league/once-inicial/</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/once-inicial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/esto-y-aquello/</loc>
