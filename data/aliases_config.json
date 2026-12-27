@@ -2562,8 +2562,13 @@
       {
         "display_name": "KV Mechelen",
         "aliases": [
+          "Mechelen",
           "Yellow-Red Koninklijke Voetbalclub Mechelen"
         ]
+      },
+      {
+        "display_name": "KRC Mechelen",
+        "aliases": []
       },
       {
         "display_name": "Boca Juniors",
@@ -2599,7 +2604,7 @@
       {
         "display_name": "Bohemians 1905",
         "aliases": [
-          "Bohemians Praha 1905, a.s",
+          "Bohemians Praha 1905 a.s",
           "Bohemians Praha"
         ]
       },
