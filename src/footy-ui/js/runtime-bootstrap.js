@@ -127,6 +127,20 @@ export function bootstrapFootyRuntime(
       onOutreach?.();
     }
     if (daily) trackEvent('page_view');
+    try {
+      const sp = new URLSearchParams(global.location?.search || '');
+      if (
+        sp.get('utm_source') === 'web_push' &&
+        sp.get('utm_campaign') === 'daily_reminder' &&
+        !global.sessionStorage?.getItem('fa_push_click_tracked')
+      ) {
+        global.sessionStorage?.setItem('fa_push_click_tracked', '1');
+        trackEvent('daily_reminder_push_click', {
+          method: 'web_push',
+          entry_source: 'push_notification',
+        });
+      }
+    } catch (_) {}
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
     const sw = typeof navigator < 'u' && navigator.serviceWorker;

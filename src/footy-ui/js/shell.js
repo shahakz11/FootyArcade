@@ -95,7 +95,10 @@ bootstrapFootyRuntime(
       loadStats,
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [
+      loadSettings,
+      'openSettingsModal,closeSettingsModal,getPushSupportState,enablePushReminders,updatePushReminderSchedule,disablePushReminders',
+    ],
     [
       loadPwa,
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',

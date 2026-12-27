@@ -39,7 +39,15 @@ import {
   getTrophyShelfData,
   shareMilestoneCard,
 } from './stats.js';
-import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
+import {
+  closeSettingsModal,
+  openSettingsModal,
+  initDisplaySettings,
+  getPushSupportState,
+  enablePushReminders,
+  updatePushReminderSchedule,
+  disablePushReminders,
+} from './settings.js';
 import {
   getLeaderboardApiUrl,
   sanitizeLeaderboardNickname,
@@ -105,6 +113,10 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      getPushSupportState,
+      enablePushReminders,
+      updatePushReminderSchedule,
+      disablePushReminders,
       buildDailyScorecardUrl,
       buildDailyScorecardText,
       copyScorecardText,

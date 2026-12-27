@@ -277,6 +277,27 @@ export default [
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
     },
   },
+  {
+    name: 'cloudflare-workers',
+    files: ['workers/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.serviceworker,
+        atob: 'readonly',
+        btoa: 'readonly',
+        crypto: 'readonly',
+        TextEncoder: 'readonly',
+        URL: 'readonly',
+        Intl: 'readonly',
+      },
+    },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
   ...tseslint.configs.recommended.map((config) => ({
     ...config,
     files: ['video_engine/src/**/*.{ts,tsx}', 'video_engine/remotion.config.ts'],

@@ -88,7 +88,15 @@ import {
   openStatsModal,
   initStatsModal,
 } from './stats.js';
-import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
+import {
+  closeSettingsModal,
+  openSettingsModal,
+  initDisplaySettings,
+  getPushSupportState,
+  enablePushReminders,
+  updatePushReminderSchedule,
+  disablePushReminders,
+} from './settings.js';
 import {
   syncOptedInDailyScores,
   openDailyLeaderboardModal,
@@ -306,6 +314,10 @@ function initFootyUIRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      getPushSupportState,
+      enablePushReminders,
+      updatePushReminderSchedule,
+      disablePushReminders,
       CHALLENGE_SCHEMA_VERSION,
       CHALLENGE_NAME_STORAGE_KEY,
       getChallengeModeMeta,

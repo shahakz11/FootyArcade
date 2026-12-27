@@ -1,10 +1,16 @@
-// Client-side recurring daily calendar reminders (.ics RFC 5545 + Google Calendar deep link)
-import { isSpanishLocale } from './core.js';
+// Client-side recurring daily reminders: VAPID Web Push + calendar fallbacks (.ics RFC 5545 & Google Calendar)
+import { isSpanishLocale, getDisplayMode } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { trackEvent } from './analytics.js';
+import { runtimeState } from './state.js';
 
 export const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
 export const DEFAULT_REMINDER_TIME = '09:00';
+export const PUSH_API_ORIGIN = 'https://push.playmaker.best';
+// Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
+// Override at runtime via window.__FA_VAPID_PUBLIC_KEY__ when deploying a custom push worker.
+export const PUSH_VAPID_PUBLIC_KEY =
+  'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const REMINDER_DURATION_MINUTES = 15;
 const ICS_FILENAME = 'playmaker-daily-reminder.ics';
@@ -16,10 +22,18 @@ export function normalizeReminderTime(raw) {
 }
 
 function _normalizeReminderPrefs(raw) {
-  return {
+  const out = {
     time: normalizeReminderTime(raw?.time),
     addedAt: typeof raw?.addedAt === 'string' && raw.addedAt ? raw.addedAt : null,
   };
+  if (raw?.pushEnabled) out.pushEnabled = true;
+  if (typeof raw?.pushEndpoint === 'string' && raw.pushEndpoint) {
+    out.pushEndpoint = raw.pushEndpoint;
+  }
+  if (typeof raw?.timeZone === 'string' && raw.timeZone) {
+    out.timeZone = raw.timeZone;
+  }
+  return out;
 }
 
 export function getReminderPrefs() {
@@ -282,4 +296,360 @@ export function openGoogleCalendarReminder(opts = {}) {
   if (entrySource) eventParams.entry_source = entrySource;
   trackEvent('daily_reminder_gcal_click', eventParams);
   return gcalUrl;
+}
+
+// ── Web Push Daily Reminders (VAPID, zero-account) ────────────────────────────
+
+export function formatReminderDisplayTime(hhmm, isEs = isSpanishLocale()) {
+  const normalized = normalizeReminderTime(hhmm);
+  const [h, m] = normalized.split(':').map(Number);
+  if (isEs) return `${_p2(h)}:${_p2(m)}`;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${_p2(h12)}:${_p2(m)} ${suffix}`;
+}
+
+export function urlBase64ToUint8Array(base64String) {
+  const clean = String(base64String || '').trim();
+  const padding = '='.repeat((4 - (clean.length % 4)) % 4);
+  const base64 = (clean + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw =
+    typeof atob === 'function'
+      ? atob(base64)
+      : typeof globalThis !== 'undefined' && typeof globalThis.Buffer !== 'undefined'
+        ? globalThis.Buffer.from(base64, 'base64').toString('binary')
+        : '';
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    out[i] = raw.charCodeAt(i);
+  }
+  return out;
+}
+
+function _remGetUA() {
+  return typeof navigator !== 'undefined' ? String(navigator.userAgent || '').toLowerCase() : '';
+}
+
+export function isIOSNonStandalone() {
+  const ua = _remGetUA();
+  const maxTouch = typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0;
+  const isIOS = /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && maxTouch > 1);
+  if (!isIOS) return false;
+  const standalone =
+    getDisplayMode() === 'standalone' ||
+    Boolean(typeof runtimeState !== 'undefined' && runtimeState?._pi);
+  return !standalone;
+}
+
+function _resolvePushApiOrigin(explicitOrigin) {
+  if (typeof explicitOrigin === 'string' && explicitOrigin.trim()) {
+    return explicitOrigin.trim().replace(/\/+$/, '');
+  }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.__FA_PUSH_API_URL__ === 'string' &&
+    window.__FA_PUSH_API_URL__.trim()
+  ) {
+    return window.__FA_PUSH_API_URL__.trim().replace(/\/+$/, '');
+  }
+  return PUSH_API_ORIGIN;
+}
+
+function _resolveVapidPublicKey(explicitKey) {
+  if (typeof explicitKey === 'string' && explicitKey.trim()) return explicitKey.trim();
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.__FA_VAPID_PUBLIC_KEY__ === 'string' &&
+    window.__FA_VAPID_PUBLIC_KEY__.trim()
+  ) {
+    return window.__FA_VAPID_PUBLIC_KEY__.trim();
+  }
+  return PUSH_VAPID_PUBLIC_KEY;
+}
+
+export function getPushSupportState() {
+  if (isIOSNonStandalone()) {
+    return {
+      supported: false,
+      permission: 'default',
+      isIOSNonStandalone: true,
+      reason: 'ios_not_standalone',
+    };
+  }
+  const hasNotif = typeof Notification !== 'undefined';
+  const hasSw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+  const hasPush =
+    typeof PushManager !== 'undefined' ||
+    (typeof window !== 'undefined' && typeof window.PushManager !== 'undefined');
+  if (!hasNotif || !hasSw || !hasPush) {
+    return {
+      supported: false,
+      permission: hasNotif ? Notification.permission || 'default' : 'unsupported',
+      isIOSNonStandalone: false,
+      reason: 'unsupported',
+    };
+  }
+  const permission = Notification.permission || 'default';
+  return {
+    supported: true,
+    permission,
+    isIOSNonStandalone: false,
+    reason: permission === 'denied' ? 'permission_denied' : 'ready',
+  };
+}
+
+async function _getPushRegistration() {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return null;
+  if (typeof navigator.serviceWorker.getRegistration === 'function') {
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (existing) return existing;
+  }
+  if (navigator.serviceWorker.ready) {
+    return await navigator.serviceWorker.ready;
+  }
+  return null;
+}
+
+function _serializeSubscriptionKeys(subscription) {
+  const json = typeof subscription?.toJSON === 'function' ? subscription.toJSON() : null;
+  const endpoint = String(json?.endpoint || subscription?.endpoint || '').trim();
+  const p256dh = String(json?.keys?.p256dh || '').trim();
+  const auth = String(json?.keys?.auth || '').trim();
+  return { endpoint, keys: { p256dh, auth } };
+}
+
+export function enablePushReminders(opts = {}) {
+  return (async () => {
+    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
+    const entrySource = _resolveEntrySource(opts);
+    const support = getPushSupportState();
+
+    if (support.isIOSNonStandalone) {
+      const evParams = { method: 'web_push', reason: 'ios_not_standalone' };
+      if (entrySource) evParams.entry_source = entrySource;
+      trackEvent('daily_reminder_push_denied', evParams);
+      return { ok: false, reason: 'ios_not_standalone' };
+    }
+
+    if (!support.supported) {
+      const evParams = { method: 'web_push', reason: 'unsupported' };
+      if (entrySource) evParams.entry_source = entrySource;
+      trackEvent('daily_reminder_push_denied', evParams);
+      return { ok: false, reason: 'unsupported' };
+    }
+
+    if (support.permission === 'denied') {
+      const evParams = { method: 'web_push', reason: 'permission_denied' };
+      if (entrySource) evParams.entry_source = entrySource;
+      trackEvent('daily_reminder_push_denied', evParams);
+      return { ok: false, reason: 'permission_denied' };
+    }
+
+    let permission = support.permission;
+    if (permission !== 'granted') {
+      try {
+        permission = await Notification.requestPermission();
+      } catch (_) {
+        permission = 'denied';
+      }
+    }
+
+    if (permission !== 'granted') {
+      const reason = permission === 'denied' ? 'permission_denied' : 'permission_dismissed';
+      const evParams = { method: 'web_push', reason };
+      if (entrySource) evParams.entry_source = entrySource;
+      trackEvent('daily_reminder_push_denied', evParams);
+      return { ok: false, reason, permission };
+    }
+
+    try {
+      const reg = await _getPushRegistration();
+      if (!reg || !reg.pushManager) {
+        return { ok: false, reason: 'sw_unavailable' };
+      }
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const vapidKey = _resolveVapidPublicKey(opts.vapidPublicKey);
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey),
+        });
+      }
+
+      const serialized = _serializeSubscriptionKeys(sub);
+      if (!serialized.endpoint) {
+        return { ok: false, reason: 'subscription_invalid' };
+      }
+
+      const timeZone = resolveLocalTimeZone(opts.timeZone) || 'UTC';
+      const locale = isEs ? 'es' : 'en';
+      const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
+      const fetchFn =
+        typeof opts.fetchImpl === 'function'
+          ? opts.fetchImpl
+          : typeof fetch === 'function'
+            ? fetch
+            : null;
+
+      if (fetchFn && !opts.skipNetwork) {
+        const res = await fetchFn(`${apiOrigin}/api/push/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            endpoint: serialized.endpoint,
+            keys: serialized.keys,
+            time,
+            timeZone,
+            locale,
+          }),
+        });
+        if (!res || !res.ok) {
+          return { ok: false, reason: 'api_error', status: res?.status || 0 };
+        }
+      }
+
+      const prefs = setReminderPrefs({
+        time,
+        addedAt: new Date().toISOString(),
+        pushEnabled: true,
+        pushEndpoint: serialized.endpoint,
+        timeZone,
+      });
+
+      const displayTime = formatReminderDisplayTime(time, isEs);
+      FootyAnnouncer.announce(
+        isEs
+          ? `Notificaciones push diarias activadas para las ${displayTime}.`
+          : `Daily push notifications enabled for ${displayTime}.`,
+        'polite'
+      );
+
+      const evParams = { method: 'web_push', value: time };
+      if (entrySource) evParams.entry_source = entrySource;
+      trackEvent('daily_reminder_push_enabled', evParams);
+
+      return { ok: true, time, timeZone, locale, endpoint: serialized.endpoint, prefs };
+    } catch (err) {
+      return { ok: false, reason: 'subscribe_failed', error: err?.message || String(err) };
+    }
+  })();
+}
+
+export function updatePushReminderSchedule(opts = {}) {
+  return (async () => {
+    const current = getReminderPrefs();
+    if (!current.pushEnabled) return { ok: false, reason: 'not_enabled' };
+
+    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const time = normalizeReminderTime(opts.time ?? current.time);
+    const timeZone = resolveLocalTimeZone(opts.timeZone) || current.timeZone || 'UTC';
+    const locale = isEs ? 'es' : 'en';
+    const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
+    const fetchFn =
+      typeof opts.fetchImpl === 'function'
+        ? opts.fetchImpl
+        : typeof fetch === 'function'
+          ? fetch
+          : null;
+
+    let serialized = {
+      endpoint: current.pushEndpoint || '',
+      keys: { p256dh: '', auth: '' },
+    };
+    try {
+      const reg = await _getPushRegistration();
+      const sub = await reg?.pushManager?.getSubscription?.();
+      if (sub) serialized = _serializeSubscriptionKeys(sub);
+    } catch (_) {}
+
+    if (!serialized.endpoint) {
+      setReminderPrefs({ time, timeZone });
+      return { ok: false, reason: 'missing_subscription' };
+    }
+
+    if (fetchFn && !opts.skipNetwork) {
+      try {
+        const res = await fetchFn(`${apiOrigin}/api/push/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            endpoint: serialized.endpoint,
+            keys: serialized.keys,
+            time,
+            timeZone,
+            locale,
+          }),
+        });
+        if (!res || !res.ok) {
+          return { ok: false, reason: 'api_error', status: res?.status || 0 };
+        }
+      } catch (err) {
+        return { ok: false, reason: 'network_error', error: err?.message || String(err) };
+      }
+    }
+
+    const prefs = setReminderPrefs({
+      time,
+      timeZone,
+      pushEnabled: true,
+      pushEndpoint: serialized.endpoint,
+    });
+    return { ok: true, time, timeZone, locale, prefs };
+  })();
+}
+
+export function disablePushReminders(opts = {}) {
+  return (async () => {
+    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const current = getReminderPrefs();
+    const time = normalizeReminderTime(opts.time ?? current.time);
+    const entrySource = _resolveEntrySource(opts);
+    let endpoint = current.pushEndpoint || '';
+
+    try {
+      const reg = await _getPushRegistration();
+      const sub = await reg?.pushManager?.getSubscription?.();
+      if (sub) {
+        if (!endpoint && sub.endpoint) endpoint = sub.endpoint;
+        await sub.unsubscribe();
+      }
+    } catch (_) {}
+
+    const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
+    const fetchFn =
+      typeof opts.fetchImpl === 'function'
+        ? opts.fetchImpl
+        : typeof fetch === 'function'
+          ? fetch
+          : null;
+
+    if (endpoint && fetchFn && !opts.skipNetwork) {
+      try {
+        await fetchFn(`${apiOrigin}/api/push/unsubscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint }),
+        });
+      } catch (_) {}
+    }
+
+    const prefs = setReminderPrefs({
+      pushEnabled: false,
+      pushEndpoint: null,
+      addedAt: null,
+    });
+
+    FootyAnnouncer.announce(
+      isEs ? 'Notificaciones push diarias desactivadas.' : 'Daily push notifications disabled.',
+      'polite'
+    );
+
+    const evParams = { method: 'web_push', value: time };
+    if (entrySource) evParams.entry_source = entrySource;
+    trackEvent('daily_reminder_push_disabled', evParams);
+
+    return { ok: true, prefs };
+  })();
 }
