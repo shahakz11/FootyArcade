@@ -1178,6 +1178,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Streak Freezes Remaining',
     'Backup Source',
     'Is Live Rarity',
+    'Parent Challenge ID',
+    'Retry After Sec',
+    'Retry Count',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
@@ -8617,7 +8620,10 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Slot Picks'));
     assert.ok(fullHeaders.includes('Streak Freezes Remaining'));
     assert.ok(fullHeaders.includes('Backup Source'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Is Live Rarity');
+    assert.ok(fullHeaders.includes('Is Live Rarity'));
+    assert.ok(fullHeaders.includes('Parent Challenge ID'));
+    assert.ok(fullHeaders.includes('Retry After Sec'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Retry Count');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8664,6 +8670,9 @@ async function runSupportFormTests() {
         'Streak Freezes Remaining',
         'Backup Source',
         'Is Live Rarity',
+        'Parent Challenge ID',
+        'Retry After Sec',
+        'Retry Count',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );
