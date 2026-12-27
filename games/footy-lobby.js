@@ -473,25 +473,24 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-2V7SRLVY.js',
-    'chunk-3DBCHPCT.js',
-    'chunk-4NSTIAUU.js',
+    'chunk-CXY6NFQW.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
+    'chunk-MA2K3QSO.js',
     'chunk-NHPB66YN.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-QHYAKQ5Z.js',
+    'chunk-SUU4FKOL.js',
+    'chunk-WJJBNDI7.js',
     'chunk-Z7H34UFK.js',
-    'chunk-ZOVN5AHJ.js',
-    'daily-scorecard-share-N2BLFXEI.js',
-    'modal-UXV4VHM2.js',
-    'onboarding-EBR44M7R.js',
-    'settings-QQKG3MMX.js',
-    'share-K3TZ6VDL.js',
-    'stats-BBL7VYPS.js',
-    'var-GFDZOVU5.js',
+    'daily-scorecard-share-GUZ53H5U.js',
+    'modal-OAZA4MG7.js',
+    'onboarding-B2UGYXPJ.js',
+    'settings-J5RJ6EKF.js',
+    'share-OLTOTTY3.js',
+    'stats-CPKVXYAA.js',
+    'var-OIROABRU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1158,6 +1157,23 @@
     return { gameId: fallbackId, href: `${prefix}${fallbackId}.html`, kind: 'play_today' };
   }
 
+  function hasActiveReminderLocal() {
+    try {
+      if (typeof ui()?.getReminderPrefs === 'function') {
+        const p = ui().getReminderPrefs();
+        if (p && typeof p.addedAt === 'string' && p.addedAt) return true;
+      }
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('footy_v2_reminder_prefs');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Boolean(typeof parsed?.addedAt === 'string' && parsed.addedAt);
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function renderLobbyStreakRiskBanner(strip, opts) {
     if (!strip || typeof document === 'undefined') return;
     const existing = document.getElementById('fa-streak-risk-banner');
@@ -1191,6 +1207,9 @@
       null,
       lang
     );
+
+    const hasActiveReminder = hasActiveReminderLocal();
+    const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
 
     if (isComeback) {
       const isRepair = comebackStatus === 'repair_available';
@@ -1268,11 +1287,16 @@
         ? 'fa-streak-risk-cta fa-streak-risk-cta--repair'
         : 'fa-streak-risk-cta fa-streak-risk-cta--frost';
 
+      const comebackRemindBtnHtml = hasActiveReminder
+        ? ''
+        : `<button type="button" id="fa-streak-comeback-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
+
       banner.innerHTML =
         `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title"><span aria-hidden="true">${iconText}</span> ${titleText}</strong>` +
         `<span class="fa-streak-risk-desc">${descText}</span></div>` +
         `<div class="fa-streak-risk-actions">` +
         `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="${ctaCls}" data-comeback-action="${target?.kind || ''}">${ctaText}</a>` +
+        comebackRemindBtnHtml +
         `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
         `</div>`;
     } else {
@@ -1326,14 +1350,16 @@
         nextGame && nextGame.url
           ? `<a id="fa-streak-risk-play-btn" href="${escAttr(nextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
           : '';
-      const ctaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+      const riskRemindBtnHtml = hasActiveReminder
+        ? ''
+        : `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
 
       banner.innerHTML =
         `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${titleText}</strong>` +
         `<span class="fa-streak-risk-desc">${descText}${freezeText}</span></div>` +
         `<div class="fa-streak-risk-actions">` +
         playBtnHtml +
-        `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${ctaText}</button>` +
+        riskRemindBtnHtml +
         `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
         `</div>`;
     }
@@ -1378,7 +1404,23 @@
         locale: lang || (isEs ? 'es' : 'en'),
         entry_source: 'lobby_streak_risk_banner',
       });
-      ui()?.openSettingsModal?.(remindBtn, { focusSection: 'reminders' });
+      ui()?.openSettingsModal?.(remindBtn, {
+        focusSection: 'reminders',
+        entrySource: 'lobby_streak_risk_banner',
+      });
+    });
+    const comebackRemindBtn = banner.querySelector('#fa-streak-comeback-remind-btn');
+    comebackRemindBtn?.addEventListener('click', () => {
+      ui()?.trackEvent?.('reminder_cta_click', {
+        from_game: 'lobby',
+        daily_completed: completed,
+        locale: lang || (isEs ? 'es' : 'en'),
+        entry_source: 'lobby_comeback_banner',
+      });
+      ui()?.openSettingsModal?.(comebackRemindBtn, {
+        focusSection: 'reminders',
+        entrySource: 'lobby_comeback_banner',
+      });
     });
   }
 
@@ -1639,9 +1681,21 @@
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
+    const bellSvg =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.27 13a2 2 0 0 1-3.46 0"/></svg>';
+    const reminderChipLabel = tr('lobby_reminder_chip', isEs ? 'Aviso' : 'Remind', null, lang);
+    const reminderChipAria = tr(
+      'lobby_reminder_chip_aria',
+      isEs ? 'Aviso diario' : 'Remind me daily',
+      null,
+      lang
+    );
+    const reminderChipHtml = hasActiveReminderLocal()
+      ? ''
+      : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAria}">${bellSvg}<span>${reminderChipLabel}</span></button>`;
 
     strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
-    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}${reminderChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     strip.classList?.remove?.('hidden');
 
@@ -1653,6 +1707,21 @@
       ui()?.openStatsModal?.('lobby', badgesChipEl, {
         view: 'trophies',
         entrySource: 'lobby_badges_chip',
+      });
+    });
+    const reminderChipEl = findEl('fa-hub-reminder-chip');
+    reminderChipEl?.addEventListener?.('click', (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      ui()?.trackEvent?.('reminder_cta_click', {
+        from_game: 'lobby',
+        daily_completed: snapshot.completed,
+        locale: lang || (isEs ? 'es' : 'en'),
+        entry_source: 'lobby_progress_strip',
+      });
+      ui()?.openSettingsModal?.(reminderChipEl, {
+        focusSection: 'reminders',
+        entrySource: 'lobby_progress_strip',
       });
     });
     const offlinePillEl = findEl('fa-hub-offline-pill');

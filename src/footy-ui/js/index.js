@@ -308,7 +308,10 @@ bootstrapFootyRuntime(
     ],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadModal, 'spawnWinConfetti'],
-    [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
+    [
+      loadPwa,
+      'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
+    ],
     [
       _once(() => import('./leaderboard.js')),
       'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores',

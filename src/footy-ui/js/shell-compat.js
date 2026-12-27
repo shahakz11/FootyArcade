@@ -12,7 +12,13 @@ import {
   initReportBugForm,
   initSupportForms,
 } from './feedback.js';
-import { showIOSInstallSheet, renderPWABanner, initPWAInstall } from './pwa.js';
+import {
+  showIOSInstallSheet,
+  renderPWABanner,
+  initPWAInstall,
+  triggerManualPWAInstall,
+  getPWAInstallState,
+} from './pwa.js';
 import { autoInitSuggestions } from './daily-progress.js';
 import {
   buildDailyScorecardUrl,
@@ -87,6 +93,8 @@ function initFootyShellRuntime(global) {
       initPWAInstall,
       showIOSInstallSheet,
       renderPWABanner,
+      triggerManualPWAInstall,
+      getPWAInstallState,
       openStatsModal,
       closeStatsModal,
       computeGameStatsData,

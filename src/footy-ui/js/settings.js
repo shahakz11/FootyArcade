@@ -10,6 +10,7 @@ import {
   _tKey,
   escapeStatsHtml,
   faIconSvg,
+  getDisplayMode,
   ICON_CLOSE,
   getDisplayPrefs,
   setDisplayPrefs,
@@ -17,6 +18,7 @@ import {
 } from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { trackEvent } from './analytics.js';
+import { isPwaInstalledInSession, markPwaInstalledInSession } from './pwa-prompt-buffer.js';
 import {
   getReminderPrefs,
   setReminderPrefs,
@@ -59,6 +61,8 @@ const ICON_EXTERNAL_LINK =
 const _SETTINGS_ICON_COPY = 'M8 8h12v12H8zM4 16V4h12';
 const _SETTINGS_ICON_DOWNLOAD = 'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
 const _SETTINGS_ICON_UPLOAD = 'M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
+const _SETTINGS_ICON_CHECK = 'M20 6 9 17l-5-5';
+let _cleanupSettingsListeners = null;
 
 function _ensureSettingsModal() {
   let modal = $id('fa-settings-modal');
@@ -75,6 +79,10 @@ function _ensureSettingsModal() {
 }
 
 export function closeSettingsModal() {
+  if (typeof _cleanupSettingsListeners === 'function') {
+    _cleanupSettingsListeners();
+    _cleanupSettingsListeners = null;
+  }
   const modal = $id('fa-settings-modal');
   if (!modal) return;
   FootyDialog.close(modal);
@@ -131,6 +139,41 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
   const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
+  const isInstalled =
+    getDisplayMode() === 'standalone' ||
+    (typeof isPwaInstalledInSession === 'function' && isPwaInstalledInSession());
+  const installAppLabel = _sKey(
+    'settings_install_app_label',
+    isEs ? 'Instalar App' : 'Install App'
+  );
+  const installAppDesc = isInstalled
+    ? _sKey(
+        'settings_install_app_installed_desc',
+        isEs ? 'Instalada en tu pantalla de inicio.' : 'Installed on your home screen.'
+      )
+    : _sKey(
+        'settings_install_app_desc',
+        isEs
+          ? 'Añade Playmaker a tu pantalla de inicio para jugar sin conexión.'
+          : 'Add Playmaker to your home screen for instant offline access.'
+      );
+  const installAppBtnLabel = _sKey('pwa_install_btn', isEs ? 'Instalar' : 'Install');
+  const installedBadgeLabel = _sKey(
+    'settings_install_app_installed_badge',
+    isEs ? 'Instalada' : 'Installed'
+  );
+  const renderInstallControl = (installed) =>
+    installed
+      ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
+      : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
+
+  const formatActiveReminderBadge = (time) =>
+    _sKey('rem_active_badge', isEs ? `Activo · ${time}` : `Active · ${time}`, { time });
+  const hasActiveReminder = Boolean(reminderPrefs.addedAt);
+  const activeReminderBadgeText = hasActiveReminder
+    ? formatActiveReminderBadge(reminderPrefs.time)
+    : '';
+
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
     `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
@@ -169,8 +212,15 @@ export function openSettingsModal(triggerEl, opts = {}) {
       _sKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
       _sKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
     ) +
+    `<div id="fa-settings-install-row" class="fa-settings-row fa-settings-install-row" data-install-state="${isInstalled ? 'installed' : 'installable'}"><div class="fa-settings-copy">` +
+    `<span id="fa-setting-install-label" class="fa-settings-row-label">${esc(installAppLabel)}</span>` +
+    `<span id="fa-setting-install-desc" class="fa-settings-row-desc">${esc(installAppDesc)}</span>` +
+    `</div><div id="fa-settings-install-control" class="fa-settings-install-control">${renderInstallControl(isInstalled)}</div></div>` +
     `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
+    `<div class="fa-settings-section-head">` +
     `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+    `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
+    `</div>` +
     `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
     `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
     `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
@@ -202,9 +252,60 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
+  const installRowEl = modal.querySelector('#fa-settings-install-row');
+  const installDescEl = modal.querySelector('#fa-setting-install-desc');
+  const installCtrlEl = modal.querySelector('#fa-settings-install-control');
+  const installBtnEl = modal.querySelector('#fa-settings-install-btn');
+
+  const syncInstallRowToInstalled = (announce) => {
+    if (typeof markPwaInstalledInSession === 'function') markPwaInstalledInSession();
+    installRowEl?.setAttribute?.('data-install-state', 'installed');
+    if (installDescEl) {
+      installDescEl.textContent = _sKey(
+        'settings_install_app_installed_desc',
+        isEs ? 'Instalada en tu pantalla de inicio.' : 'Installed on your home screen.'
+      );
+    }
+    if (installCtrlEl) {
+      installCtrlEl.innerHTML = renderInstallControl(true);
+    }
+    if (announce) {
+      FootyAnnouncer.announce(
+        _tKey(
+          'settings_install_app_installed_announce',
+          isEs ? 'Playmaker instalada en tu dispositivo.' : 'Playmaker installed on your device.'
+        ),
+        'polite'
+      );
+    }
+  };
+
+  installBtnEl?.addEventListener('click', () => {
+    Promise.resolve(
+      window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
+    ).then((res) => {
+      if (res?.status === 'installed') {
+        syncInstallRowToInstalled(false);
+      }
+    });
+  });
+
+  if (typeof _cleanupSettingsListeners === 'function') {
+    _cleanupSettingsListeners();
+    _cleanupSettingsListeners = null;
+  }
+  const onAppInstalledLive = () => syncInstallRowToInstalled(true);
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('appinstalled', onAppInstalledLive);
+    _cleanupSettingsListeners = () => {
+      window.removeEventListener?.('appinstalled', onAppInstalledLive);
+    };
+  }
+
   const timeInput = modal.querySelector('#fa-reminder-time-input');
   const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
   const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
+  const reminderBadgeEl = modal.querySelector('#fa-reminder-status-badge');
 
   const triggerId = triggerEl?.id || '';
   const entry_source =
@@ -214,6 +315,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
     {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
       'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
+      'fa-streak-comeback-remind-btn': 'lobby_comeback_banner',
+      'fa-hub-reminder-chip': 'lobby_progress_strip',
       'fa-settings-btn': 'header_settings_btn',
       'stats-lobby-backup-btn': 'stats_modal_backup_btn',
     }[triggerId] ||
@@ -221,11 +324,38 @@ export function openSettingsModal(triggerEl, opts = {}) {
     'programmatic';
   let lastCommittedTime = reminderPrefs.time;
 
+  const refreshReminderStatus = () => {
+    const latest = getReminderPrefs();
+    const active = Boolean(latest?.addedAt);
+    if (reminderBadgeEl) {
+      if (active) {
+        const badgeText = formatActiveReminderBadge(latest.time);
+        reminderBadgeEl.innerHTML = `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(badgeText)}</span>`;
+        reminderBadgeEl.classList.remove('hidden');
+      } else {
+        reminderBadgeEl.innerHTML = '';
+        reminderBadgeEl.classList.add('hidden');
+      }
+    }
+    if (active) {
+      for (const staleId of [
+        'fa-hub-reminder-chip',
+        'fa-streak-comeback-remind-btn',
+        'fa-streak-risk-remind-btn',
+        'fa-modal-reminder-btn',
+        'stats-streak-risk-remind-btn',
+      ]) {
+        $id(staleId)?.remove?.();
+      }
+    }
+  };
+
   const syncReminderTime = (announce) => {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
     setReminderPrefs({ time: nextTime });
     if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, isEs }));
+    refreshReminderStatus();
     if (announce) {
       FootyAnnouncer.announce(
         isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
@@ -245,11 +375,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
   icsBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
     downloadDailyReminderIcs({ time: selectedTime, isEs, entry_source });
+    refreshReminderStatus();
   });
 
   gcalBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
     openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+    refreshReminderStatus();
   });
 
   // Backup & Restore handlers

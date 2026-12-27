@@ -38,6 +38,7 @@ import {
   renderPostGameLeaderboardSyncedView,
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
+import { getReminderPrefs } from './reminders.js';
 
 const OPEN_ANSWER_RARITY_MODES = new Set([
   'passport_fc',
@@ -3444,7 +3445,10 @@ export function FootyModal(cfg, facade) {
             }
 
             const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
-            const reminderBtnHtml = `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
+            const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+            const reminderBtnHtml = hasActiveReminder
+              ? ''
+              : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
             if (isDailySweep) {
               const segCount = Math.max(1, snapshot.total || 12);

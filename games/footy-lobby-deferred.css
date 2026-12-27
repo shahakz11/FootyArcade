@@ -211,6 +211,16 @@
 .fa-streak-risk-banner--comeback .fa-streak-risk-cta {
   border-color: var(--sr-cb);
 }
+.fa-streak-risk-banner--comeback .fa-streak-risk-remind-cta {
+  background: var(--fa-surface-bg);
+  border-color: var(--sr-cbr);
+  color: var(--sr-t);
+}
+[data-theme=dark] .fa-streak-risk-banner--comeback .fa-streak-risk-remind-cta {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: var(--sr-cbr);
+  color: var(--sr-t);
+}
 .fa-streak-risk-banner--repair {
   border-left: 4px solid #f59e0b;
   --sr-cb: #b45309;
