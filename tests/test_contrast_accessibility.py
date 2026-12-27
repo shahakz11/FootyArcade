@@ -3809,6 +3809,11 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             r"#fa-modal-share-scorecard-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
             "games/chunks/modal-*.js must wire #fa-modal-share-scorecard-btn.is-daily-sweep-primary to CTA tokens",
         )
+        lazy_chunk_parts = []
+        for chunk_path in sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                lazy_chunk_parts.append(cf.read())
+        all_lazy_chunks_js = "\n".join(lazy_chunk_parts)
         for cls_name, token_name in (
             ("won", "--fa-positive-text"),
             ("partial", "--fa-partial-text"),
@@ -3816,9 +3821,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             ("in_progress", "--fa-in-progress-text"),
         ):
             self.assertRegex(
-                lobby_deferred_min_css,
+                all_lazy_chunks_js,
                 rf"\.fa-bit-status--{cls_name}\{{[^}}]*color:var\({token_name}(?:,|\))",
-                f"games/footy-lobby-deferred.min.css .fa-bit-status--{cls_name} must use {token_name}",
+                f"games/chunks/*.js .fa-bit-status--{cls_name} must use {token_name}",
+            )
+            self.assertNotIn(
+                f".fa-bit-status--{cls_name}{{",
+                lobby_deferred_min_css,
+                f"games/footy-lobby-deferred.min.css must not retain .fa-bit-status--{cls_name}",
             )
 
         with open(
