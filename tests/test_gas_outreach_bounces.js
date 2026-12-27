@@ -3430,6 +3430,316 @@ function runTests() {
     );
   }
 
+  // 25. Send-lease separation & concurrent suppression race regressions
+  //     (UNSUBSCRIBED / BOUNCED landed during sleep or during Gmail send)
+  {
+    const FULL_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+
+    // 25a: Suppression landed during pacing sleep (scanRepliesAndOptOuts & detectAndMarkBounces)
+    //      blocks subsequent unsent rows (including cross-row duplicates) and never holds ScriptLock
+    //      across GmailApp or Utilities.sleep.
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'READY',
+          'Row 1 Co',
+          'Media',
+          'row1@example.com',
+          '',
+          '',
+          'Subj 1',
+          'Body 1',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'SENT',
+          'Prior OptOut Row',
+          'Media',
+          'optout@example.com',
+          '',
+          '',
+          'Subj Old',
+          'Body Old',
+          '2026-12-10T10:00:00.000Z',
+          '',
+          'thr_opt',
+          1,
+          '2026-12-17',
+        ],
+        [
+          'READY',
+          'Dup OptOut Row',
+          'Media',
+          'optout@example.com',
+          '',
+          '',
+          'Subj OptOut',
+          'Body OptOut',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Bounced Row',
+          'Media',
+          'bounced@example.com',
+          '',
+          '',
+          'Subj Bounce',
+          'Body Bounce',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+      const optOutThread = {
+        getMessages: () => [
+          {
+            isDraft: () => false,
+            getFrom: () => 'alex@playmaker.best',
+            getTo: () => 'optout@example.com',
+            getSubject: () => 'Subj Old',
+            getPlainBody: () => 'Hi!',
+            getHeader: () => '',
+          },
+          {
+            isDraft: () => false,
+            getFrom: () => 'optout@example.com',
+            getTo: () => 'alex@playmaker.best',
+            getSubject: () => 'Re: Subj Old',
+            getPlainBody: () => 'Please unsubscribe me from your list.',
+            getHeader: () => '',
+          },
+        ],
+      };
+      const bounceThread = {
+        getMessages: () => [
+          {
+            isDraft: () => false,
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getTo: () => 'alex@playmaker.best',
+            getSubject: () => 'Delivery Status Notification (Failure)',
+            getPlainBody: () => '550 5.1.1 User unknown: bounced@example.com',
+            getHeader: (name) => (name === 'Final-Recipient' ? 'rfc822; bounced@example.com' : ''),
+          },
+        ],
+      };
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        activeSheetName: 'Outreach - English',
+      });
+      sandbox.GmailApp.search = (query, start) => {
+        if (start > 0) return [];
+        if (String(query).includes('to:me')) return [optOutThread];
+        return [bounceThread];
+      };
+
+      // Track ScriptLock state dynamically
+      let isLockHeld = false;
+      const lockChecks = [];
+      sandbox.LockService = {
+        getScriptLock: () => ({
+          tryLock: () => {
+            if (isLockHeld) return false;
+            isLockHeld = true;
+            return true;
+          },
+          releaseLock: () => {
+            isLockHeld = false;
+          },
+        }),
+      };
+      const origCreateDraft = sandbox.GmailApp.createDraft;
+      sandbox.GmailApp.createDraft = (recipient, subject, body, opts) => {
+        lockChecks.push({ op: 'createDraft', lockHeld: isLockHeld });
+        const draft = origCreateDraft(recipient, subject, body, opts);
+        return {
+          send: () => {
+            lockChecks.push({ op: 'draft.send', lockHeld: isLockHeld });
+            return draft.send();
+          },
+          deleteDraft: draft.deleteDraft,
+        };
+      };
+      let sleepWebhookFired = false;
+      sandbox.Utilities.sleep = () => {
+        lockChecks.push({ op: 'Utilities.sleep', lockHeld: isLockHeld });
+        if (!sleepWebhookFired) {
+          sleepWebhookFired = true;
+          // Simulate concurrent reply scan & bounce detection running during pacing sleep
+          const replyRes = sandbox.scanRepliesAndOptOuts();
+          assert.strictEqual(replyRes.unsubscribed, 2);
+          const bounceRes = sandbox.detectAndMarkBounces();
+          assert.strictEqual(bounceRes.bounced, 1);
+        }
+      };
+
+      const res = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(res.sent, 1, 'Only row1@example.com should be sent');
+      assert.strictEqual(
+        res.skipped,
+        2,
+        'Both optout@example.com and bounced@example.com must be skipped'
+      );
+      assert.deepStrictEqual(
+        sentEmails.map((m) => m.recipient),
+        ['row1@example.com']
+      );
+      assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED');
+      assert.strictEqual(enSheet._rows[3][0], 'UNSUBSCRIBED');
+      assert.strictEqual(enSheet._rows[4][0], 'BOUNCED');
+      for (const chk of lockChecks) {
+        assert.strictEqual(chk.lockHeld, false, `ScriptLock must not be held during ${chk.op}`);
+      }
+    }
+
+    // 25b: Suppression landed DURING Gmail send (between SENDING and post-send writeback)
+    //      must NEVER be downgraded back to SENT, while still recording Sent Timestamp,
+    //      Thread ID, and merged notes.
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'READY',
+          'Mid-Send Unsub Co',
+          'Media',
+          'midunsub@example.com',
+          '',
+          '',
+          'Subj Unsub',
+          'Body Unsub',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Mid-Send Bounce Co',
+          'Media',
+          'midbounce@example.com',
+          '',
+          '',
+          'Subj Bounce',
+          'Body Bounce',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+      });
+
+      let isLockHeld = false;
+      sandbox.LockService = {
+        getScriptLock: () => ({
+          tryLock: () => {
+            if (isLockHeld) return false;
+            isLockHeld = true;
+            return true;
+          },
+          releaseLock: () => {
+            isLockHeld = false;
+          },
+        }),
+      };
+
+      const origCreateDraft = sandbox.GmailApp.createDraft;
+      sandbox.GmailApp.createDraft = (recipient, subject, body, opts) => {
+        const draft = origCreateDraft(recipient, subject, body, opts);
+        return {
+          send: () => {
+            assert.strictEqual(
+              isLockHeld,
+              false,
+              'ScriptLock must be released during draft.send()'
+            );
+            const msg = draft.send();
+            // Simulate concurrent webhook marking the row UNSUBSCRIBED or BOUNCED before writeback
+            if (recipient === 'midunsub@example.com') {
+              enSheet._rows[1][0] = 'UNSUBSCRIBED';
+              enSheet._rows[1][9] = 'UNSUBSCRIBED: Stop emailing me';
+            } else if (recipient === 'midbounce@example.com') {
+              enSheet._rows[2][0] = 'BOUNCED';
+              enSheet._rows[2][9] = 'BOUNCED: 550 User unknown';
+            }
+            return msg;
+          },
+          deleteDraft: draft.deleteDraft,
+        };
+      };
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(res.sent, 2);
+      assert.strictEqual(sentEmails.length, 2);
+
+      // Row 2: UNSUBSCRIBED preserved, Sent Timestamp + Thread ID + merged notes recorded
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'UNSUBSCRIBED',
+        'Post-send writeback must NEVER downgrade UNSUBSCRIBED to SENT'
+      );
+      assert.ok(String(enSheet._rows[1][8]).includes('T'), 'Sent Timestamp must still be recorded');
+      assert.ok(String(enSheet._rows[1][10]).trim().length > 0, 'Thread ID must still be recorded');
+      assert.ok(
+        String(enSheet._rows[1][9]).includes('UNSUBSCRIBED: Stop emailing me') &&
+          String(enSheet._rows[1][9]).includes('Successfully dispatched via Gmail'),
+        'Post-send writeback must preserve suppression note and append dispatch note'
+      );
+
+      // Row 3: BOUNCED preserved, Sent Timestamp + Thread ID + merged notes recorded
+      assert.strictEqual(
+        enSheet._rows[2][0],
+        'BOUNCED',
+        'Post-send writeback must NEVER downgrade BOUNCED to SENT'
+      );
+      assert.ok(String(enSheet._rows[2][8]).includes('T'), 'Sent Timestamp must still be recorded');
+      assert.ok(String(enSheet._rows[2][10]).trim().length > 0, 'Thread ID must still be recorded');
+      assert.ok(
+        String(enSheet._rows[2][9]).includes('BOUNCED: 550 User unknown') &&
+          String(enSheet._rows[2][9]).includes('Successfully dispatched via Gmail'),
+        'Post-send writeback must preserve bounce note and append dispatch note'
+      );
+    }
+
+    console.log(
+      '  ✓ Send-lease race regressions verified: concurrent UNSUBSCRIBED/BOUNCED skip unsent rows and are never downgraded to SENT on writeback'
+    );
+  }
+
   console.log('\n✅ All GAS outreach reply, opt-out, bounce & trigger tests passed!');
 }
 

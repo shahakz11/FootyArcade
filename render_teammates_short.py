@@ -18,7 +18,6 @@ import math
 import hashlib
 import argparse
 import datetime
-import tempfile
 import urllib.request
 from io import BytesIO
 from typing import Any
@@ -52,16 +51,18 @@ from scripts.brand_tokens import (
     TEXT_CRISP_RGB,
     rgba,
 )
-from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
     draw_text_with_outline_and_shadow,
+    get_dim_overlay,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
+    resolve_short_puzzle_ids,
+    run_rawvideo_audio_render_pipeline,
 )
 
 WIDTH = 1080
@@ -245,14 +246,9 @@ def download_or_cache_portrait(
 
 def get_puzzle_ids_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> tuple[int, int]:
     """Maps calendar date to `(chrono_pnum, content_id)` via schedule_resolver."""
-    chrono_pnum, content_id = resolve_game_puzzle_ids(
-        "teammates",
-        target_date=date_obj,
-        default_cycle_days=max(1, total_puzzles),
+    return resolve_short_puzzle_ids(
+        "teammates", target_date=date_obj, default_cycle_days=max(1, total_puzzles)
     )
-    if content_id is None:
-        return 1, 1
-    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
 
 
 def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> int:
@@ -554,16 +550,6 @@ def _apply_circular_mask(
     return out
 
 
-_DIM_OVERLAY: Image.Image | None = None
-
-
-def _get_dim_overlay() -> Image.Image:
-    global _DIM_OVERLAY
-    if _DIM_OVERLAY is None:
-        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 145))
-    return _DIM_OVERLAY
-
-
 def _get_cached_circular_portrait(
     portrait_img: Image.Image | None,
     border_col: tuple[int, int, int],
@@ -816,7 +802,7 @@ def render_teammates_frame(
     - Phase 3 (0.45 - 0.72): 3-2-1 Countdown Timer
     - Phase 4 (0.72 - 1.00): Reveal (Teammate Name + Peak Market Value) + CTA
     """
-    dim_overlay = _get_dim_overlay()
+    dim_overlay = get_dim_overlay(WIDTH, HEIGHT, rgba(DEEP_SLATE_RGB, 145))
     if bg_image is None:
         if render_cache is not None and "dimmed_fallback_bg" in render_cache:
             base = render_cache["dimmed_fallback_bg"]
@@ -977,72 +963,45 @@ def render_teammates_video(
         if not cap.isOpened():
             cap = None
 
-    out_dir = os.path.dirname(os.path.abspath(output_path))
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    sfx_events = [
+        ("whoosh", 0.05),
+        ("whoosh", duration * 0.15),
+        ("sub_drop", duration * 0.44),
+        ("tick_3", duration * 0.45),
+        ("tick_2", duration * 0.54),
+        ("tick_1", duration * 0.63),
+        ("correct", duration * 0.72),
+    ]
+    music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+    if music_bed is None and select_audio_track is not None:
+        music_bed = select_audio_track(game_id="teammates")
 
-    with tempfile.TemporaryDirectory() as temp_dir:
-        # 3. Build BGM + SFX audio track before opening FFmpeg pipe
-        sfx_events = [
-            ("whoosh", 0.05),
-            ("whoosh", duration * 0.15),
-            ("sub_drop", duration * 0.44),
-            ("tick_3", duration * 0.45),
-            ("tick_2", duration * 0.54),
-            ("tick_1", duration * 0.63),
-            ("correct", duration * 0.72),
-        ]
-        music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
-        if music_bed is None and select_audio_track is not None:
-            music_bed = select_audio_track(game_id="teammates")
-
-        master_wav = os.path.join(temp_dir, "master_audio.wav")
-        build_audio_track(
-            sfx_events,
-            duration,
-            master_wav,
-            music_bed_path=music_bed,
-        )
-
-        # 4. Stream raw RGB frames directly into single-pass H.264/AAC FFmpeg pipe
-        cmd = build_rawvideo_pipe_cmd(
-            output_path,
-            width=WIDTH,
-            height=HEIGHT,
-            fps=fps,
-            audio_input=master_wav,
-            loop_audio=False,
-            faststart=True,
-            ffmpeg_exe=FFMPEG_EXE,
-        )
-        fallback_bg = create_fallback_background(WIDTH, HEIGHT)
-        render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
-        try:
-            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-                for f_idx in range(total_frames):
-                    bg_frame = fallback_bg
-                    if cap is not None:
-                        ret, frame = cap.read()
-                        if not ret:
-                            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                            ret, frame = cap.read()
-                        if ret and frame is not None:
-                            bg_frame = frame
-
-                    pil_frame = render_teammates_frame(
-                        bg_frame,
-                        puzzle_data,
-                        portrait_img=portrait_img,
-                        round_num=round_num,
-                        frame_idx=f_idx,
-                        total_frames=total_frames,
-                        lang=norm_lang,
-                        render_cache=render_cache,
-                    )
-                    pipe_stdin.write(pil_frame.convert("RGB").tobytes())
-        finally:
-            if cap is not None:
-                cap.release()
+    fallback_bg = create_fallback_background(WIDTH, HEIGHT)
+    render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
+    run_rawvideo_audio_render_pipeline(
+        output_path,
+        fps=fps,
+        total_frames=total_frames,
+        duration=duration,
+        sfx_events=sfx_events,
+        render_frame=lambda bg_frame, f_idx: render_teammates_frame(
+            bg_frame,
+            puzzle_data,
+            portrait_img=portrait_img,
+            round_num=round_num,
+            frame_idx=f_idx,
+            total_frames=total_frames,
+            lang=norm_lang,
+            render_cache=render_cache,
+        ),
+        cap=cap,
+        fallback_frame=fallback_bg,
+        music_bed_path=music_bed,
+        ffmpeg_exe=FFMPEG_EXE,
+        audio_builder=build_audio_track,
+        pipe_cmd_builder=build_rawvideo_pipe_cmd,
+        pipe_opener=open_rawvideo_ffmpeg_pipe,
+    )
 
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
         raise RuntimeError(f"Failed to generate MP4 at {output_path}")
