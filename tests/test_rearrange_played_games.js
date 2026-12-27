@@ -733,6 +733,76 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
       }
     }
   });
+
+  it('refreshes #fa-game-suggestions badges and sort order on game completion and UTC midnight rollover', () => {
+    const origSetInterval = global.setInterval;
+    const origClearInterval = global.clearInterval;
+    let scheduledCb = null;
+    global.setInterval = (cb) => {
+      scheduledCb = cb;
+      return { unref() {} };
+    };
+    global.clearInterval = () => {};
+
+    try {
+      global.localStorage.clear();
+      const container = getMockElement('fa-game-suggestions');
+      container.setAttribute('data-current-game', 'club_connect');
+      global.window.location.pathname = '/games/club_connect.html';
+
+      // Day 1: before completing top_transfers
+      withMockUtcDate('2026-12-26T23:59:50Z', () => {
+        FootyUI.initGameSuggestions();
+        const beforeCards = container.querySelectorAll('.fa-suggestion-card');
+        const beforeTransfer = beforeCards.find(
+          (c) => c.getAttribute('data-game-id') === 'top_transfers'
+        );
+        assert.strictEqual(beforeTransfer.getAttribute('data-status'), 'unplayed');
+
+        // Simulate completing top_transfers -> re-calling initGameSuggestions updates badge & moves it below unplayed
+        setupMockGameState('top_transfers', 'won', 10, 10);
+        FootyUI.initGameSuggestions();
+        const afterCards = container.querySelectorAll('.fa-suggestion-card');
+        const afterTransferIdx = afterCards.findIndex(
+          (c) => c.getAttribute('data-game-id') === 'top_transfers'
+        );
+        const maxUnplayedIdx = Math.max(
+          ...afterCards.map((c, idx) => (c.getAttribute('data-status') === 'unplayed' ? idx : -1))
+        );
+        assert.strictEqual(afterCards[afterTransferIdx].getAttribute('data-status'), 'won');
+        assert(
+          afterTransferIdx > maxUnplayedIdx,
+          'Completed game must re-sort below all unplayed games after completion refresh'
+        );
+        assert(
+          afterCards[afterTransferIdx].innerHTML.includes('fa-suggestion-badge-solved'),
+          'Completed game must render SOLVED badge after completion refresh'
+        );
+      });
+
+      // Simulate UTC midnight rollover into Day 2
+      assert.strictEqual(
+        typeof scheduledCb,
+        'function',
+        'UTC midnight rollover watcher must be registered'
+      );
+      withMockUtcDate('2026-12-27T00:00:05Z', () => {
+        scheduledCb();
+        const rolledCards = container.querySelectorAll('.fa-suggestion-card');
+        const rolledTransfer = rolledCards.find(
+          (c) => c.getAttribute('data-game-id') === 'top_transfers'
+        );
+        assert.strictEqual(
+          rolledTransfer.getAttribute('data-status'),
+          'unplayed',
+          'UTC midnight rollover must refresh #fa-game-suggestions back to unplayed'
+        );
+      });
+    } finally {
+      global.setInterval = origSetInterval;
+      global.clearInterval = origClearInterval;
+    }
+  });
 });
 
 if (failed > 0) {
