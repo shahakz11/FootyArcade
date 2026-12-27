@@ -15825,10 +15825,13 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
   };
 }
 
-function handleSubmitDailyLeaderboardScore_(payload) {
+function validateLeaderboardParticipantPayload_(payload, options) {
   const rawParticipantId = payload.participantId;
   if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
-    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+    return {
+      valid: false,
+      response: jsonResponse_({ status: 'error', message: 'Invalid participant ID' }),
+    };
   }
   const participantId = String(rawParticipantId).trim();
 
@@ -15840,11 +15843,39 @@ function handleSubmitDailyLeaderboardScore_(payload) {
         : payload.name
   );
   if (!nickname || nickname.length < 2) {
-    return jsonResponse_({
-      status: 'error',
-      message: 'Nickname must be 2 to 16 characters',
-    });
+    const errorPayload =
+      options && options.includeNicknameErrorCode
+        ? {
+            status: 'error',
+            code: 'invalid_nickname',
+            message: 'Nickname must be 2 to 16 characters',
+          }
+        : {
+            status: 'error',
+            message: 'Nickname must be 2 to 16 characters',
+          };
+    return {
+      valid: false,
+      response: jsonResponse_(errorPayload),
+    };
   }
+
+  return {
+    valid: true,
+    participantId: participantId,
+    nickname: nickname,
+  };
+}
+
+function handleSubmitDailyLeaderboardScore_(payload) {
+  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
+    includeNicknameErrorCode: false,
+  });
+  if (!participantValidation.valid) {
+    return participantValidation.response;
+  }
+  const participantId = participantValidation.participantId;
+  const nickname = participantValidation.nickname;
 
   const now = new Date();
   const todayUtc = formatDailyLeaderboardUtcDate_(now);
@@ -15999,11 +16030,112 @@ function normalizeSheetDateString_(raw, timeZone) {
   return '';
 }
 
+function getLeaderboardWindowDatesForPeriod_(period, todayUtc) {
+  return period === 'weekly'
+    ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
+    : new Set([todayUtc]);
+}
+
+function recordBestLeaderboardGameScore_(gamesMap, rowDate, gameId, rawPoints, safeTs) {
+  const pts = Math.max(0, Math.min(100, Math.round(Number(rawPoints) || 0)));
+  const dedupKey = rowDate + '|' + gameId;
+  const prev = gamesMap.get(dedupKey);
+  if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
+    gamesMap.set(dedupKey, { pts: pts, ts: safeTs });
+  }
+}
+
+function buildRankedLeaderboardSnapshot_(participantsMap, period, todayUtc, leagueMeta) {
+  const aggregated = [];
+  participantsMap.forEach((rec) => {
+    let totalPoints = 0;
+    let lastUpdatedMs = 0;
+    rec.games.forEach((g) => {
+      totalPoints += g.pts;
+      if (g.ts > lastUpdatedMs) lastUpdatedMs = g.ts;
+    });
+    aggregated.push({
+      participantId: rec.participantId,
+      nickname: rec.nickname,
+      totalPoints: totalPoints,
+      gamesCompleted: rec.games.size,
+      lastUpdatedMs: rec.games.size > 0 ? lastUpdatedMs : Number.MAX_SAFE_INTEGER,
+    });
+  });
+
+  aggregated.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.gamesCompleted !== a.gamesCompleted) return b.gamesCompleted - a.gamesCompleted;
+    if (a.lastUpdatedMs !== b.lastUpdatedMs) return a.lastUpdatedMs - b.lastUpdatedMs;
+    return a.nickname.localeCompare(b.nickname);
+  });
+
+  const ranked = [];
+  for (let i = 0; i < aggregated.length; i++) {
+    const item = aggregated[i];
+    const prev = i > 0 ? ranked[i - 1] : null;
+    const rank =
+      prev && prev.totalPoints === item.totalPoints && prev.gamesCompleted === item.gamesCompleted
+        ? prev.rank
+        : i + 1;
+    ranked.push({
+      rank: rank,
+      participantId: item.participantId,
+      nickname: item.nickname,
+      totalPoints: item.totalPoints,
+      gamesCompleted: item.gamesCompleted,
+    });
+  }
+
+  const snapshot = {
+    period: period,
+    utcDate: todayUtc,
+    maxPoints: period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
+    maxGames: period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
+    totalPlayers: ranked.length,
+    updatedAt: new Date().toISOString(),
+  };
+  if (leagueMeta) {
+    snapshot.league = {
+      code: leagueMeta.code,
+      name: leagueMeta.name,
+      memberCount: ranked.length,
+    };
+  }
+  snapshot.ranked = ranked;
+  return snapshot;
+}
+
+function projectLeaderboardEntries_(rows, participantId) {
+  const entries = [];
+  let me = null;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const isMe = Boolean(participantId && row.participantId === participantId);
+    if (isMe) {
+      me = {
+        rank: row.rank,
+        nickname: row.nickname,
+        totalPoints: row.totalPoints,
+        gamesCompleted: row.gamesCompleted,
+      };
+    }
+    entries.push({
+      rank: row.rank,
+      nickname: row.nickname,
+      totalPoints: row.totalPoints,
+      gamesCompleted: row.gamesCompleted,
+      isMe: isMe,
+    });
+  }
+  return {
+    entries: entries,
+    me: me,
+  };
+}
+
 function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
-  const windowDates =
-    period === 'weekly'
-      ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
-      : new Set([todayUtc]);
+  const windowDates = getLeaderboardWindowDatesForPeriod_(period, todayUtc);
 
   let sheetTz = null;
   let dataRows = null;
@@ -16054,7 +16186,6 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
     if (!getOpenChallengeGameRules_(gameId)) continue;
     const nickname =
       sanitizeOpenChallengeName_(unquoteSheetCell_(row[cols.playerNameIdx])) || 'Player';
-    const pts = Math.max(0, Math.min(100, Math.round(Number(row[cols.normalizedPointsIdx]) || 0)));
     const tsMs = parseSheetTimestampMs_(row[cols.updatedAtIdx]);
     const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
 
@@ -16072,63 +16203,16 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
       rec.latestTs = safeTs;
       rec.nickname = nickname;
     }
-    const dedupKey = rowDate + '|' + gameId;
-    const prev = rec.games.get(dedupKey);
-    if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
-      rec.games.set(dedupKey, { pts: pts, ts: safeTs });
-    }
+    recordBestLeaderboardGameScore_(
+      rec.games,
+      rowDate,
+      gameId,
+      row[cols.normalizedPointsIdx],
+      safeTs
+    );
   }
 
-  const aggregated = [];
-  byParticipant.forEach((rec) => {
-    let totalPoints = 0;
-    let lastUpdatedMs = 0;
-    rec.games.forEach((g) => {
-      totalPoints += g.pts;
-      if (g.ts > lastUpdatedMs) lastUpdatedMs = g.ts;
-    });
-    aggregated.push({
-      participantId: rec.participantId,
-      nickname: rec.nickname,
-      totalPoints: totalPoints,
-      gamesCompleted: rec.games.size,
-      lastUpdatedMs: lastUpdatedMs,
-    });
-  });
-
-  aggregated.sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.gamesCompleted !== a.gamesCompleted) return b.gamesCompleted - a.gamesCompleted;
-    if (a.lastUpdatedMs !== b.lastUpdatedMs) return a.lastUpdatedMs - b.lastUpdatedMs;
-    return a.nickname.localeCompare(b.nickname);
-  });
-
-  const ranked = [];
-  for (let i = 0; i < aggregated.length; i++) {
-    const item = aggregated[i];
-    const prev = i > 0 ? ranked[i - 1] : null;
-    const rank =
-      prev && prev.totalPoints === item.totalPoints && prev.gamesCompleted === item.gamesCompleted
-        ? prev.rank
-        : i + 1;
-    ranked.push({
-      rank: rank,
-      participantId: item.participantId,
-      nickname: item.nickname,
-      totalPoints: item.totalPoints,
-      gamesCompleted: item.gamesCompleted,
-    });
-  }
-
-  return {
-    period: period,
-    utcDate: todayUtc,
-    maxPoints: period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
-    maxGames: period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
-    totalPlayers: ranked.length,
-    updatedAt: new Date().toISOString(),
-    ranked: ranked,
-  };
+  return buildRankedLeaderboardSnapshot_(byParticipant, period, todayUtc);
 }
 
 function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
@@ -16194,27 +16278,9 @@ function formatDailyLeaderboardResponse_(
   fromCache,
   fullSnapshot
 ) {
-  const topEntries = [];
-  let me = null;
-  for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
-    const row = cachedSnapshot.topEntries[i];
-    const isMe = Boolean(participantId && row.participantId === participantId);
-    if (isMe) {
-      me = {
-        rank: row.rank,
-        nickname: row.nickname,
-        totalPoints: row.totalPoints,
-        gamesCompleted: row.gamesCompleted,
-      };
-    }
-    topEntries.push({
-      rank: row.rank,
-      nickname: row.nickname,
-      totalPoints: row.totalPoints,
-      gamesCompleted: row.gamesCompleted,
-      isMe: isMe,
-    });
-  }
+  const projected = projectLeaderboardEntries_(cachedSnapshot.topEntries, participantId);
+  const topEntries = projected.entries;
+  let me = projected.me;
 
   if (participantId && !me && cachedSnapshot.totalPlayers > DAILY_LEADERBOARD_MAX_RANKED) {
     if (fullSnapshot && Array.isArray(fullSnapshot.ranked)) {
@@ -17140,26 +17206,14 @@ function touchPrivateLeaguesLastActiveForParticipant_(
 }
 
 function handleCreatePrivateLeague_(payload) {
-  const rawParticipantId = payload.participantId;
-  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
-    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
+    includeNicknameErrorCode: true,
+  });
+  if (!participantValidation.valid) {
+    return participantValidation.response;
   }
-  const participantId = String(rawParticipantId).trim();
-
-  const nickname = sanitizeOpenChallengeName_(
-    payload.nickname !== undefined
-      ? payload.nickname
-      : payload.playerName !== undefined
-        ? payload.playerName
-        : payload.name
-  );
-  if (!nickname || nickname.length < 2) {
-    return jsonResponse_({
-      status: 'error',
-      code: 'invalid_nickname',
-      message: 'Nickname must be 2 to 16 characters',
-    });
-  }
+  const participantId = participantValidation.participantId;
+  const nickname = participantValidation.nickname;
 
   const leagueName = sanitizePrivateLeagueName_(
     payload.leagueName !== undefined ? payload.leagueName : payload.name
@@ -17554,26 +17608,14 @@ function handleCreatePrivateLeague_(payload) {
 }
 
 function handleJoinPrivateLeague_(payload) {
-  const rawParticipantId = payload.participantId;
-  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
-    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
+    includeNicknameErrorCode: true,
+  });
+  if (!participantValidation.valid) {
+    return participantValidation.response;
   }
-  const participantId = String(rawParticipantId).trim();
-
-  const nickname = sanitizeOpenChallengeName_(
-    payload.nickname !== undefined
-      ? payload.nickname
-      : payload.playerName !== undefined
-        ? payload.playerName
-        : payload.name
-  );
-  if (!nickname || nickname.length < 2) {
-    return jsonResponse_({
-      status: 'error',
-      code: 'invalid_nickname',
-      message: 'Nickname must be 2 to 16 characters',
-    });
-  }
+  const participantId = participantValidation.participantId;
+  const nickname = participantValidation.nickname;
 
   const leagueCode = normalizePrivateLeagueCode_(
     payload.leagueCode !== undefined ? payload.leagueCode : payload.code
@@ -18487,10 +18529,7 @@ function buildPrivateLeagueLeaderboardSnapshot_(
     membershipOut.allActiveMembers = allActiveMembers;
   }
 
-  const windowDates =
-    period === 'weekly'
-      ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
-      : new Set([todayUtc]);
+  const windowDates = getLeaderboardWindowDatesForPeriod_(period, todayUtc);
 
   if (lbRows.length > 0 && membersByPid.size > 0) {
     for (let i = 0; i < lbRows.length; i++) {
@@ -18515,97 +18554,21 @@ function buildPrivateLeagueLeaderboardSnapshot_(
         .trim()
         .toLowerCase();
       if (!getOpenChallengeGameRules_(gameId)) continue;
-      const pts = Math.max(
-        0,
-        Math.min(100, Math.round(Number(row[lbCols.normalizedPointsIdx]) || 0))
+      recordBestLeaderboardGameScore_(
+        rec.games,
+        rowDate,
+        gameId,
+        row[lbCols.normalizedPointsIdx],
+        safeTs
       );
-      const dedupKey = rowDate + '|' + gameId;
-      const prev = rec.games.get(dedupKey);
-      if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
-        rec.games.set(dedupKey, { pts: pts, ts: safeTs });
-      }
     }
   }
 
-  const aggregated = [];
-  membersByPid.forEach((rec) => {
-    let totalPoints = 0;
-    let lastUpdatedMs = 0;
-    rec.games.forEach((g) => {
-      totalPoints += g.pts;
-      if (g.ts > lastUpdatedMs) lastUpdatedMs = g.ts;
-    });
-    aggregated.push({
-      participantId: rec.participantId,
-      nickname: rec.nickname,
-      totalPoints: totalPoints,
-      gamesCompleted: rec.games.size,
-      lastUpdatedMs: rec.games.size > 0 ? lastUpdatedMs : Number.MAX_SAFE_INTEGER,
-    });
-  });
-
-  aggregated.sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.gamesCompleted !== a.gamesCompleted) return b.gamesCompleted - a.gamesCompleted;
-    if (a.lastUpdatedMs !== b.lastUpdatedMs) return a.lastUpdatedMs - b.lastUpdatedMs;
-    return a.nickname.localeCompare(b.nickname);
-  });
-
-  const ranked = [];
-  for (let i = 0; i < aggregated.length; i++) {
-    const item = aggregated[i];
-    const prev = i > 0 ? ranked[i - 1] : null;
-    const rank =
-      prev && prev.totalPoints === item.totalPoints && prev.gamesCompleted === item.gamesCompleted
-        ? prev.rank
-        : i + 1;
-    ranked.push({
-      rank: rank,
-      participantId: item.participantId,
-      nickname: item.nickname,
-      totalPoints: item.totalPoints,
-      gamesCompleted: item.gamesCompleted,
-    });
-  }
-
-  return {
-    period: period,
-    utcDate: todayUtc,
-    maxPoints: period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
-    maxGames: period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
-    totalPlayers: ranked.length,
-    updatedAt: new Date().toISOString(),
-    league: {
-      code: leagueMeta.code,
-      name: leagueMeta.name,
-      memberCount: ranked.length,
-    },
-    ranked: ranked,
-  };
+  return buildRankedLeaderboardSnapshot_(membersByPid, period, todayUtc, leagueMeta);
 }
 
 function formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCache) {
-  const entries = [];
-  let me = null;
-  for (let i = 0; i < snapshot.ranked.length; i++) {
-    const row = snapshot.ranked[i];
-    const isMe = Boolean(participantId && row.participantId === participantId);
-    if (isMe) {
-      me = {
-        rank: row.rank,
-        nickname: row.nickname,
-        totalPoints: row.totalPoints,
-        gamesCompleted: row.gamesCompleted,
-      };
-    }
-    entries.push({
-      rank: row.rank,
-      nickname: row.nickname,
-      totalPoints: row.totalPoints,
-      gamesCompleted: row.gamesCompleted,
-      isMe: isMe,
-    });
-  }
+  const projected = projectLeaderboardEntries_(snapshot.ranked, participantId);
 
   return {
     status: 'success',
@@ -18621,8 +18584,8 @@ function formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCa
       name: snapshot.league.name,
       memberCount: snapshot.league.memberCount,
     },
-    entries: entries,
-    me: me,
+    entries: projected.entries,
+    me: projected.me,
   };
 }
 
