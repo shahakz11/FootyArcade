@@ -67,7 +67,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-gameplay-deferred.min.css?v=116"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/europa-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=116",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=5a871fc00b53",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/europa-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=116",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e0cf07385d33",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -287,7 +287,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Qué métricas mide Más o Menos de la UEFA Europa League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Las 30 cadenas de 10 rondas de el torneo continental de los jueves comparan partidos, goles, asistencias y tarjetas de registros contrastados del certamen continental UEFA hasta 2026, arrancando con Ferran Torres (Asistencias de Club: 38) y Lamine Yamal (Goles de Club: 50)."
+            "text": "Las 30 cadenas de 10 rondas de el torneo continental de los jueves comparan partidos, goles, asistencias y tarjetas de registros contrastados del certamen continental UEFA hasta 2026, arrancando con Adama Traoré (Asistencias de Club: 53) y Pio Esposito (Goles de Club: 32)."
           }
         },
         {
@@ -295,7 +295,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Cómo funciona la cadena de 10 duelos en Más o Menos de la UEFA Europa League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Hakim Ziyech ante Thomas Lemar (Partidos Totales: 404)— suma más o menos dentro de tus 5 Vidas."
+            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Jérémie Boga ante James Tarkowski (Goles de Club: 23)— suma más o menos dentro de tus 5 Vidas."
           }
         },
         {
@@ -303,7 +303,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Por qué hay sorpresas en Más o Menos de la UEFA Europa League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sitúa las campañas triunfales de Sevilla, Villarreal, Roma y Eintracht desde 2012: las carreras completas en clubes históricos del segundo torneo UEFA como Sevilla, Villarreal, Roma, Eintracht, Benfica y Ajax (noches eliminatorias, fichajes puentes y campañas europeas) hacen que veteranos como Noah Sadiki (Goles de Club: 2) superen a fichajes recientes."
+            "text": "Sitúa las campañas triunfales de Sevilla, Villarreal, Roma y Eintracht desde 2012: las carreras completas en clubes históricos del segundo torneo UEFA como Sevilla, Villarreal, Roma, Eintracht, Benfica y Ajax (noches eliminatorias, fichajes puentes y campañas europeas) hacen que veteranos como Fred (Goles de Club: 49) superen a fichajes recientes."
           }
         },
         {
@@ -583,124 +583,124 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ferran Torres</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Adama Traoré</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 38</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Seko Fofana (Partidos Internacionales: 22)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 53</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Savinho (Goles Totales: 20)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lamine Yamal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 50</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paulinho (Asistencias de Club: 56)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Pio Esposito</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 32</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Armando Broja (Asistencias de Club: 10)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Hakim Ziyech</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Marruecos · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 144</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Thomas Lemar (Partidos Totales: 404)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jérémie Boga</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Costa de Marfil · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 45</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">James Tarkowski (Goles de Club: 23)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Noah Sadiki</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">RD Congo · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 2</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dani Ceballos (Goles Internacionales: 1)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Fred</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 49</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rafael Leão (Partidos Internacionales: 40)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Emerson Palmieri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 29</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Conor Gallagher (Goles Totales: 34)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lewis Hall</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Arthur Atta (Asistencias de Club: 7)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Danny Rose</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 11</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Milos Kerkez (Asistencias de Club: 20)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kerem Demirbay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 2</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alessandro Buongiorno (Goles de Club: 5)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Weston McKennie</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Estados Unidos · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 404</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Júlio Baptista (Partidos de Club: 486)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Loïc Badé</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 185</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Matías Vecino (Partidos Totales: 523)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alex Telles</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marquinhos</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brasil · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 529</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Diego Godín (Partidos Internacionales: 161)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 107</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Martin Ødegaard (Goles de Club: 68)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alexis Saelemaekers</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bélgica · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 27</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Danilo (Partidos Internacionales: 66)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Konstantinos Koulierakis</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Grecia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 10</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Luiz Henrique (Partidos Internacionales: 8)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Anatoliy Trubin</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Portero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 1</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sami Khedira (Partidos Internacionales: 77)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Evann Guessand</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Costa de Marfil · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 41</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kevin De Bruyne (Partidos Internacionales: 113)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">André Schürrle</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 373</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Javier Mascherano (Partidos Totales: 785)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Hugo Larsson</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suecia · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 12</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Axel Disasi (Goles de Club: 21)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kiernan Dewsbury-Hall</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 37</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Moussa Sissoko (Asistencias de Club: 54)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tammy Abraham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 420</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Richarlison (Partidos de Club: 411)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David de Gea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">España · Portero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 752</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Pierre-Emerick Aubameyang (Partidos de Club: 728)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Abde Ezzalzouli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marruecos · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 201</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Dean Henderson (Partidos Totales: 303)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Eden Hazard</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Santi Mina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 342</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Aleksandar Mitrović (Partidos Internacionales: 106)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wesley Moraes</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 88</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Zirkzee (Partidos de Club: 199)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bryan Gil</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 18</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lamine Camara (Goles de Club: 7)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Martin Baturina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Croacia · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 200</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ángel Correa (Goles Totales: 111)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Facundo Medina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 9</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Andrés Iniesta (Goles Internacionales: 14)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Yevgen Konoplyanka</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 519</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jesús Corona (Partidos de Club: 497)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Christian Benteke</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Bélgica · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 748</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Daniel Podence (Partidos de Club: 325)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 593</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Gianluca Mancini (Partidos de Club: 393)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jan Paul van Hecke</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 216</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Min-jae Kim (Partidos Internacionales: 69)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Julián Alvarez</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 377</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joe Gomez (Partidos de Club: 297)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Conor Bradley</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Irlanda del Norte · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 17</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Julian Ryerson (Goles Totales: 18)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tyler Morton</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 13</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Martin Baturina (Goles Totales: 33)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jeremie Frimpong</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 15</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Thomas Lemar (Goles Totales: 40)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Djed Spence</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 1</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Murillo (Asistencias de Club: 2)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -711,8 +711,8 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete de la UEFA Europa League (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en UEFA Europa League: Goles de Club, Goles Totales, Asistencias de Club a lo largo de 30 cadenas de 10 rondas.</li>
-                        <li class="leading-relaxed">Marca más alta en UEFA Europa League: Ivan Rakitic registra 972 en Partidos Totales.</li>
+                        <li class="leading-relaxed">Métricas líderes en UEFA Europa League: Goles Totales, Goles de Club, Partidos Totales a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Marca más alta en UEFA Europa League: Jesús Navas registra 944 en Partidos Totales.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -794,21 +794,21 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Qué métricas mide Más o Menos de la UEFA Europa League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de el torneo continental de los jueves comparan partidos, goles, asistencias y tarjetas de registros contrastados del certamen continental UEFA hasta 2026, arrancando con Ferran Torres (Asistencias de Club: 38) y Lamine Yamal (Goles de Club: 50).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de el torneo continental de los jueves comparan partidos, goles, asistencias y tarjetas de registros contrastados del certamen continental UEFA hasta 2026, arrancando con Adama Traoré (Asistencias de Club: 53) y Pio Esposito (Goles de Club: 32).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Cómo funciona la cadena de 10 duelos en Más o Menos de la UEFA Europa League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Hakim Ziyech ante Thomas Lemar (Partidos Totales: 404)— suma más o menos dentro de tus 5 Vidas.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Jérémie Boga ante James Tarkowski (Goles de Club: 23)— suma más o menos dentro de tus 5 Vidas.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Por qué hay sorpresas en Más o Menos de la UEFA Europa League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sitúa las campañas triunfales de Sevilla, Villarreal, Roma y Eintracht desde 2012: las carreras completas en clubes históricos del segundo torneo UEFA como Sevilla, Villarreal, Roma, Eintracht, Benfica y Ajax (noches eliminatorias, fichajes puentes y campañas europeas) hacen que veteranos como Noah Sadiki (Goles de Club: 2) superen a fichajes recientes.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sitúa las campañas triunfales de Sevilla, Villarreal, Roma y Eintracht desde 2012: las carreras completas en clubes históricos del segundo torneo UEFA como Sevilla, Villarreal, Roma, Eintracht, Benfica y Ajax (noches eliminatorias, fichajes puentes y campañas europeas) hacen que veteranos como Fred (Goles de Club: 49) superen a fichajes recientes.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
