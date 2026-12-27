@@ -38,7 +38,6 @@ const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
       const d = _doc();
-      if (window?.FootyI18n) return resolve(window.FootyI18n);
       if (!d?.head || typeof HTMLScriptElement > 'u') return reject();
       const s = d.createElement('script');
       let done;
@@ -73,6 +72,7 @@ const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
+const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
 
 bootstrapFootyRuntime(
   window,
@@ -99,7 +99,7 @@ bootstrapFootyRuntime(
     ],
     [
       loadLeaderboard,
-      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,replayPendingDailyLeaderboardSync,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
     ],
   ],
   () => {
@@ -128,9 +128,7 @@ bootstrapFootyRuntime(
               : isLobbyBtn
                 ? 'lobby_stats_btn'
                 : 'lobby_stats_trigger');
-          return _open(loadStats, (m) =>
-            m.openStatsModal('lobby', el, view ? { view, entrySource } : { entrySource })
-          );
+          return _openLobbyStats(el, view ? { view, entrySource } : { entrySource });
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
@@ -150,7 +148,7 @@ bootstrapFootyRuntime(
   () => initPwaBoot(loadPwa),
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
-      _mountStatsTrigger('lobby', (b) => _open(loadStats, (m) => m.openStatsModal('lobby', b)));
+      _mountStatsTrigger('lobby', _openLobbyStats);
     }
     mountSettingsTrigger();
     autoInitSuggestions();

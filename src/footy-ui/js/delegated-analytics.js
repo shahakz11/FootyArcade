@@ -367,6 +367,15 @@ export function initDelegatedAnalyticsTracking() {
     },
     true
   );
+
+  const replayLb = () =>
+    globalThis.navigator?.onLine !== false &&
+    safeTry(() => localStorage.getItem('fa_daily_lb_sync_queue_v1'))?.length > 2 &&
+    window.FootyUI?.replayPendingDailyLeaderboardSync?.()?.catch?.(() => {});
+  if (typeof window < 'u') {
+    window.addEventListener?.('online', replayLb);
+    replayLb();
+  }
 }
 
 runtimeState._initDelegatedAnalytics = initDelegatedAnalyticsTracking;
