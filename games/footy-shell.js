@@ -14381,6 +14381,11 @@
   // Zero-sign-up client-side Backup & Restore (compact URL-safe base64 code + JSON export/import)
 
   const _BACKUP_ARCADE_STREAK_KEY = 'footy_v2_arcade_streak';
+  const _BACKUP_MILESTONES_KEY = 'footy_v2_milestones';
+  const _BACKUP_PRIVATE_LEAGUES_KEY = 'fa_private_leagues_v1';
+  const _BACKUP_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
+  const _BACKUP_PRIVATE_LEAGUE_MAX_JOINED = 10;
+  const _BACKUP_LEAGUE_CODE_RE = /^[A-Z0-9]{6}$/;
 
   const BACKUP_SCHEMA_VERSION = 1;
   const BACKUP_CODE_PREFIX = 'PM1.';
@@ -14393,6 +14398,9 @@
     _BACKUP_ARCADE_STREAK_KEY,
     'footy_v2_display_prefs',
     'footy_v2_reminder_prefs',
+    _BACKUP_MILESTONES_KEY,
+    _BACKUP_PRIVATE_LEAGUES_KEY,
+    _BACKUP_LEADERBOARD_NICKNAME_KEY,
   ]);
   const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   const LEAGUE_KEY_RE = /^footy_v2_([a-z0-9_]+)_league_([a-z0-9_-]{1,32})$/;
@@ -14441,15 +14449,97 @@
   }
 
   function isAllowedBackupKey(key) {
-    if (typeof key !== 'string' || !key.startsWith('footy_v2_') || FORBIDDEN_KEYS.has(key)) {
+    if (typeof key !== 'string' || FORBIDDEN_KEYS.has(key)) {
       return false;
     }
     if (ALLOWED_STATIC_KEYS.has(key)) return true;
+    if (!key.startsWith('footy_v2_')) return false;
     const rawId = key.slice('footy_v2_'.length);
     if (ALLOWED_GAME_IDS.has(rawId)) return true;
     const leagueMatch = LEAGUE_KEY_RE.exec(key);
     if (leagueMatch && ALLOWED_GAME_IDS.has(leagueMatch[1])) return true;
     return false;
+  }
+
+  function sanitizeBackupNickname(raw, { truncate = false } = {}) {
+    if (raw === undefined || raw === null) return '';
+    let clean = String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (truncate) clean = clean.slice(0, 16).trim();
+    return clean;
+  }
+
+  function normalizeBackupLeagueCode(raw) {
+    if (raw === undefined || raw === null) return '';
+    const cleaned = String(raw)
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    return _BACKUP_LEAGUE_CODE_RE.test(cleaned) ? cleaned : '';
+  }
+
+  function sanitizeBackupLeagueName(raw) {
+    if (raw === undefined || raw === null) return '';
+    return (
+      String(raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 24)
+        .trim()
+    );
+  }
+
+  function sanitizePrivateLeaguesList(list, { strict = false } = {}) {
+    if (!Array.isArray(list)) return null;
+    if (strict && list.length > _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) return null;
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!backupIsPlainObj(item)) {
+        if (strict) return null;
+        continue;
+      }
+      if (
+        strict &&
+        item.name !== undefined &&
+        item.name !== null &&
+        typeof item.name !== 'string'
+      ) {
+        return null;
+      }
+      if (
+        strict &&
+        item.joinedAt !== undefined &&
+        item.joinedAt !== null &&
+        typeof item.joinedAt !== 'string'
+      ) {
+        return null;
+      }
+      const code = normalizeBackupLeagueCode(item.code);
+      if (!code) {
+        if (strict) return null;
+        continue;
+      }
+      if (seen.has(code)) continue;
+      seen.add(code);
+      out.push({
+        code,
+        name: sanitizeBackupLeagueName(item.name) || code,
+        joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : '',
+      });
+      if (out.length >= _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) break;
+    }
+    return out;
   }
 
   function stripUnsafeKeys(obj, depth = 0) {
@@ -14483,7 +14573,21 @@
         try {
           const raw = localStorage.getItem(key);
           if (!raw) continue;
+          if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+            const cleanNick = sanitizeBackupNickname(raw, { truncate: true });
+            if (cleanNick.length >= 2 && cleanNick.length <= 16) {
+              keys[key] = cleanNick;
+            }
+            continue;
+          }
           const parsed = JSON.parse(raw);
+          if (key === _BACKUP_PRIVATE_LEAGUES_KEY) {
+            const cleanLeagues = sanitizePrivateLeaguesList(parsed, { strict: false });
+            if (cleanLeagues) {
+              keys[key] = stripUnsafeKeys(cleanLeagues);
+            }
+            continue;
+          }
           if (backupIsPlainObj(parsed)) {
             keys[key] = stripUnsafeKeys(parsed);
           }
@@ -14623,6 +14727,37 @@
         };
       }
       const val = parsed.keys[k];
+      if (k === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+        if (typeof val !== 'string') {
+          return {
+            ok: false,
+            code: 'invalid_value',
+            error: `Invalid data structure for key: ${k}`,
+          };
+        }
+        const cleanNick = sanitizeBackupNickname(val, { truncate: false });
+        if (cleanNick.length < 2 || cleanNick.length > 16) {
+          return {
+            ok: false,
+            code: 'invalid_value',
+            error: `Invalid data structure for key: ${k}`,
+          };
+        }
+        sanitizedKeys[k] = cleanNick;
+        continue;
+      }
+      if (k === _BACKUP_PRIVATE_LEAGUES_KEY) {
+        const cleanLeagues = sanitizePrivateLeaguesList(val, { strict: true });
+        if (!cleanLeagues) {
+          return {
+            ok: false,
+            code: 'invalid_value',
+            error: `Invalid data structure for key: ${k}`,
+          };
+        }
+        sanitizedKeys[k] = stripUnsafeKeys(cleanLeagues);
+        continue;
+      }
       if (!backupIsPlainObj(val)) {
         return {
           ok: false,
@@ -14758,6 +14893,88 @@
     };
   }
 
+  function mergeMilestonesRecord(existing, incoming) {
+    const ex = backupIsPlainObj(existing) ? existing : {};
+    const inc = backupIsPlainObj(incoming) ? incoming : {};
+    const mergedUnlocked = {};
+
+    const addUnlocked = (src) => {
+      if (!backupIsPlainObj(src)) return;
+      for (const [id, entry] of Object.entries(src)) {
+        if (FORBIDDEN_KEYS.has(id) || !backupIsPlainObj(entry)) continue;
+        const entryDate =
+          typeof entry.unlockedAt === 'string' && BACKUP_UTC_DATE_RE.test(entry.unlockedAt)
+            ? entry.unlockedAt
+            : null;
+        const entryBackfilled = Boolean(entry.backfilled);
+        const prev = mergedUnlocked[id];
+        if (!prev) {
+          mergedUnlocked[id] = {
+            unlockedAt: entryDate || todayStr(),
+            ...(entryBackfilled ? { backfilled: true } : {}),
+          };
+        } else {
+          const earliestDate =
+            entryDate && (!prev.unlockedAt || entryDate < prev.unlockedAt)
+              ? entryDate
+              : prev.unlockedAt;
+          const stillBackfilled = Boolean(prev.backfilled) && entryBackfilled;
+          mergedUnlocked[id] = {
+            unlockedAt: earliestDate,
+            ...(stillBackfilled ? { backfilled: true } : {}),
+          };
+        }
+      }
+    };
+
+    addUnlocked(ex.unlocked);
+    addUnlocked(inc.unlocked);
+
+    const sweepSet = new Set();
+    for (const arr of [ex.cleanSweepDates, inc.cleanSweepDates]) {
+      if (!Array.isArray(arr)) continue;
+      for (const d of arr) {
+        if (typeof d === 'string' && BACKUP_UTC_DATE_RE.test(d)) sweepSet.add(d);
+      }
+    }
+
+    const backfilledAt =
+      [ex.backfilledAt, inc.backfilledAt].filter((s) => typeof s === 'string' && s).sort()[0] ||
+      null;
+
+    return {
+      version: 1,
+      backfilledAt,
+      unlocked: mergedUnlocked,
+      cleanSweepDates: Array.from(sweepSet).sort(),
+    };
+  }
+
+  function mergePrivateLeaguesRecord(existing, incoming) {
+    const ex = sanitizePrivateLeaguesList(existing, { strict: false }) || [];
+    const inc = sanitizePrivateLeaguesList(incoming, { strict: false }) || [];
+    const byCode = new Map();
+    for (const item of ex) {
+      byCode.set(item.code, { ...item });
+    }
+    for (const item of inc) {
+      const prev = byCode.get(item.code);
+      if (prev) {
+        const name = prev.name && prev.name !== prev.code ? prev.name : item.name || prev.code;
+        const joinedAt =
+          prev.joinedAt && item.joinedAt
+            ? prev.joinedAt <= item.joinedAt
+              ? prev.joinedAt
+              : item.joinedAt
+            : prev.joinedAt || item.joinedAt || '';
+        byCode.set(item.code, { code: prev.code, name, joinedAt });
+      } else if (byCode.size < _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) {
+        byCode.set(item.code, { ...item });
+      }
+    }
+    return Array.from(byCode.values()).slice(0, _BACKUP_PRIVATE_LEAGUE_MAX_JOINED);
+  }
+
   function restoreBackup(rawInput, opts = {}) {
     const mode = opts.mode === 'replace' ? 'replace' : 'merge';
     const validation = parseAndValidateBackup(rawInput);
@@ -14788,6 +15005,41 @@
 
       for (const [key, incomingVal] of Object.entries(keys)) {
         if (key === _BACKUP_ARCADE_STREAK_KEY) continue;
+        if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+          let existingNick = '';
+          if (mode === 'merge') {
+            try {
+              existingNick = sanitizeBackupNickname(localStorage.getItem(key), { truncate: true });
+            } catch (_) {}
+          }
+          const nextNick =
+            incomingVal && incomingVal.length >= 2
+              ? incomingVal
+              : existingNick.length >= 2
+                ? existingNick
+                : '';
+          if (nextNick) {
+            localStorage.setItem(key, nextNick);
+            restoredKeys.push(key);
+          }
+          continue;
+        }
+        if (key === _BACKUP_PRIVATE_LEAGUES_KEY) {
+          let nextLeagues = incomingVal;
+          if (mode === 'merge') {
+            let existingLeagues = null;
+            try {
+              const raw = localStorage.getItem(key);
+              if (raw) existingLeagues = JSON.parse(raw);
+            } catch (_) {}
+            if (Array.isArray(existingLeagues)) {
+              nextLeagues = mergePrivateLeaguesRecord(existingLeagues, incomingVal);
+            }
+          }
+          localStorage.setItem(key, JSON.stringify(nextLeagues));
+          restoredKeys.push(key);
+          continue;
+        }
         let nextVal = incomingVal;
         if (mode === 'merge') {
           let existingVal = null;
@@ -14796,7 +15048,9 @@
             if (raw) existingVal = JSON.parse(raw);
           } catch (_) {}
           if (existingVal && backupIsPlainObj(existingVal)) {
-            if (key === 'footy_v2_display_prefs' || key === 'footy_v2_reminder_prefs') {
+            if (key === _BACKUP_MILESTONES_KEY) {
+              nextVal = mergeMilestonesRecord(existingVal, incomingVal);
+            } else if (key === 'footy_v2_display_prefs' || key === 'footy_v2_reminder_prefs') {
               nextVal = { ...existingVal, ...incomingVal };
             } else {
               nextVal = mergeGameRecord(existingVal, incomingVal);
@@ -14933,6 +15187,86 @@
 
   const _sKey = (key, fallback, vars) => _tKey(key, fallback, vars) || fallback;
 
+  const _BACKUP_ERROR_FALLBACKS = {
+    empty: {
+      en: 'Paste a backup code or import a JSON file first.',
+      es: 'Pega un código de copia o selecciona un archivo JSON.',
+    },
+    too_large: {
+      en: 'This backup is too large to import. Try copying a fresh code.',
+      es: 'Esta copia es demasiado grande. Intenta copiar un código nuevo.',
+    },
+    invalid_code: {
+      en: 'That backup code looks incomplete or damaged. Copy the full code and try again.',
+      es: 'Ese código parece incompleto o dañado. Copia el código completo e inténtalo de nuevo.',
+    },
+    invalid_json: {
+      en: 'Could not read that backup. Check that you pasted the full code or chose a Playmaker file.',
+      es: 'No pudimos leer esa copia. Comprueba que pegaste el código completo o elegiste un archivo de Playmaker.',
+    },
+    invalid_type: {
+      en: 'Unsupported backup format. Paste a Playmaker code or choose a backup file.',
+      es: 'Este formato de copia no es compatible. Pega un código de Playmaker o elige un archivo de copia.',
+    },
+    invalid_schema: {
+      en: 'This does not look like a Playmaker backup. Copy a fresh code from Settings.',
+      es: 'Esto no parece una copia de Playmaker. Copia un código nuevo desde Ajustes.',
+    },
+    unsupported_version: {
+      en: 'This backup was made with a newer version of Playmaker. Refresh the page and try again.',
+      es: 'Esta copia se creó con una versión más reciente de Playmaker. Recarga la página e inténtalo de nuevo.',
+    },
+    invalid_app: {
+      en: 'This file is not a Playmaker backup. Choose a backup exported from Playmaker.',
+      es: 'Este archivo no es una copia de Playmaker. Elige una copia exportada desde Playmaker.',
+    },
+    invalid_keys: {
+      en: 'This backup is missing your saved progress. Export a fresh backup and try again.',
+      es: 'A esta copia le falta tu progreso guardado. Exporta una copia nueva e inténtalo de nuevo.',
+    },
+    too_many_keys: {
+      en: 'This backup has too many entries to restore. Export a fresh backup and try again.',
+      es: 'Esta copia tiene demasiados registros para restaurar. Exporta una copia nueva e inténtalo de nuevo.',
+    },
+    disallowed_key: {
+      en: 'This backup contains unrecognized data and cannot be restored. Export a fresh backup.',
+      es: 'Esta copia contiene datos no reconocidos y no se puede restaurar. Exporta una copia nueva.',
+    },
+    invalid_value: {
+      en: 'Some saved progress in this backup is damaged. Export a fresh backup and try again.',
+      es: 'Algunos datos guardados en esta copia están dañados. Exporta una copia nueva e inténtalo de nuevo.',
+    },
+    storage_unavailable: {
+      en: 'Browser storage is unavailable. Allow site data or exit private browsing and try again.',
+      es: 'El almacenamiento del navegador no está disponible. Permite datos del sitio o sal del modo privado e inténtalo de nuevo.',
+    },
+    storage_write_failed: {
+      en: 'Could not save restored progress. Free up browser storage space and try again.',
+      es: 'No se pudo guardar el progreso restaurado. Libera espacio en el navegador e inténtalo de nuevo.',
+    },
+    export_code: {
+      en: 'Could not create your backup code right now. Please try again.',
+      es: 'No se pudo crear tu código de copia ahora mismo. Inténtalo de nuevo.',
+    },
+    export_json: {
+      en: 'Could not download your backup file right now. Please try again.',
+      es: 'No se pudo descargar tu archivo de copia ahora mismo. Inténtalo de nuevo.',
+    },
+    file_read: {
+      en: 'Could not read the selected file. Please choose your backup file again.',
+      es: 'No se pudo leer el archivo seleccionado. Vuelve a elegir tu archivo de copia.',
+    },
+  };
+
+  function resolveBackupErrorMessage(code, locale = getLocale()) {
+    const key = Object.prototype.hasOwnProperty.call(_BACKUP_ERROR_FALLBACKS, code)
+      ? code
+      : 'invalid_schema';
+    const entry = _BACKUP_ERROR_FALLBACKS[key];
+    const resolvedLang = locale === true ? 'es' : locale === false ? 'en' : locale;
+    return _sKey(`backup_error_${key}`, resolvedLang === 'es' ? entry.es : entry.en);
+  }
+
   function openSettingsModal(triggerEl, opts = {}) {
     if (typeof document === 'undefined' || !document.body) return;
     const modal = _ensureSettingsModal();
@@ -14958,7 +15292,11 @@
     const backupTitle = _sKey('backup_section_title', 'BACKUP & RESTORE');
     const backupDesc = _sKey(
       'backup_desc',
-      'Save or move your game history and streaks across devices with no account.'
+      pick(
+        'Save or move your history, streaks, milestones, and private leagues across devices with no account.',
+        'Guarda o mueve tu historial, rachas, logros y ligas privadas entre dispositivos sin crear cuenta.',
+        'Salve ou transfira seu histórico, sequências, conquistas e ligas privadas entre dispositivos sem criar conta.'
+      )
     );
     const copyCodeLbl = _sKey(
       'backup_copy_code',
@@ -15438,15 +15776,8 @@
           onCopied();
         }
       } catch (err) {
-        showBackupStatus(
-          err?.message ||
-            pick(
-              'Could not generate backup code.',
-              'Error al generar el código.',
-              'Não foi possível gerar o código de backup.'
-            ),
-          'error'
-        );
+        const code = /maximum size/i.test(String(err?.message || '')) ? 'too_large' : 'export_code';
+        showBackupStatus(resolveBackupErrorMessage(code, lang), 'error');
         trackEvent('backup_export_error', {
           method: 'code',
           reason: 'export_failed',
@@ -15463,16 +15794,8 @@
           'success'
         );
         trackEvent('backup_export', { method: 'json', entry_source });
-      } catch (err) {
-        showBackupStatus(
-          err?.message ||
-            pick(
-              'Could not export JSON backup.',
-              'Error al exportar JSON.',
-              'Não foi possível exportar o backup JSON.'
-            ),
-          'error'
-        );
+      } catch (_) {
+        showBackupStatus(resolveBackupErrorMessage('export_json', lang), 'error');
         trackEvent('backup_export_error', {
           method: 'json',
           reason: 'export_failed',
@@ -15484,10 +15807,7 @@
     const runRestoreFromText = (rawText, backupSource = 'code') => {
       const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
       if (!String(rawText || '').trim()) {
-        showBackupStatus(
-          _tKey('backup_error_empty', 'Paste a backup code or import a JSON file first.'),
-          'error'
-        );
+        showBackupStatus(resolveBackupErrorMessage('empty', lang), 'error');
         trackEvent('backup_restore_error', {
           method: mode,
           backup_source: backupSource,
@@ -15510,11 +15830,7 @@
       replaceConfirmed = false;
       const res = restoreBackup(rawText, { mode });
       if (!res.ok) {
-        showBackupStatus(
-          res.error ||
-            pick('Invalid backup payload.', 'Copia de seguridad no válida.', 'Backup inválido.'),
-          'error'
-        );
+        showBackupStatus(resolveBackupErrorMessage(res.code, lang), 'error');
         trackEvent('backup_restore_error', {
           method: mode,
           backup_source: backupSource,
@@ -15563,14 +15879,7 @@
         };
         reader.onerror = () => {
           const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
-          showBackupStatus(
-            pick(
-              'Could not read the selected JSON file.',
-              'No se pudo leer el archivo JSON.',
-              'Não foi possível ler o arquivo JSON selecionado.'
-            ),
-            'error'
-          );
+          showBackupStatus(resolveBackupErrorMessage('file_read', lang), 'error');
           trackEvent('backup_restore_error', {
             method: mode,
             backup_source: 'file',

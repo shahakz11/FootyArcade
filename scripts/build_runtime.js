@@ -2224,6 +2224,9 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     coreKeys.add(k);
   }
   const rawModalKeys = extractI18nKeysFromFiles(modalPaths, bilingualKeys);
+  for (const k of bilingualKeys) {
+    if (k.startsWith('backup_error_')) rawModalKeys.add(k);
+  }
   const modalKeys = new Set();
   for (const k of rawModalKeys) {
     if (!coreKeys.has(k)) modalKeys.add(k);

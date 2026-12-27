@@ -478,12 +478,12 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 30900, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 36700, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 36700, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 13700, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 16100, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 16100, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 32500, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 38500, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 38500, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 14500, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 17000, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 17000, `PT bundle gz9 size too large: ${ptGz9} B`);
 
   // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
