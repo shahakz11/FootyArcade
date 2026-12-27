@@ -1687,18 +1687,95 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
                                 f"PT-BR pilot og:image exceeds 150 KB ({og_file.stat().st_size} bytes): {og_rel}"
                             )
 
-    # Verify non-pilot pages do NOT emit hreflang="pt-BR".
-    for non_pilot_rel in (
-        "games/anyone_but.html",
-        "es/games/anyone_but.html",
-        "clubs/real-madrid/index.html",
-    ):
-        non_pilot_file = dist_dir / non_pilot_rel
-        if non_pilot_file.is_file():
-            np_text = non_pilot_file.read_text(encoding="utf-8", errors="ignore")
-            if 'hreflang="pt-BR"' in np_text:
+    allowed_pt_pilot_canonicals = {
+        f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
+    }
+    errors.extend(
+        _verify_global_hreflang_reciprocity(
+            dist_dir,
+            site_url=SITE_URL,
+            allowed_pt_pilot_canonicals=allowed_pt_pilot_canonicals,
+        )
+    )
+
+    return errors
+
+
+def _verify_global_hreflang_reciprocity(
+    dist_dir: Path,
+    *,
+    site_url: str = "https://playmaker.best",
+    allowed_pt_pilot_canonicals: set[str] | None = None,
+) -> list[str]:
+    """Scan all staged HTML files under dist/ for global hreflang reciprocity and non-pilot PT-BR isolation."""
+    errors: list[str] = []
+    canon_re = re.compile(r'<link\s+rel="canonical"\s+href="([^"]+)"')
+    hreflang_re = re.compile(r'<link\s+rel="alternate"\s+hreflang="([^"]+)"\s+href="([^"]+)"')
+    switcher_re = re.compile(r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>', re.DOTALL)
+    pt_link_re = re.compile(r'<a\b[^>]*\bhref="/pt/[^"]*"')
+
+    def _dist_file_for_url(url: str) -> Path | None:
+        if not url.startswith(site_url):
+            return None
+        rel = url.removeprefix(site_url)
+        if rel in ("", "/"):
+            return dist_dir / "index.html"
+        if rel.endswith("/"):
+            return dist_dir / rel.lstrip("/") / "index.html"
+        return dist_dir / rel.lstrip("/")
+
+    pages: dict[Path, tuple[str | None, list[tuple[str, str]], str]] = {}
+    for html_file in sorted(dist_dir.rglob("*.html")):
+        if not html_file.is_file():
+            continue
+        html_text = html_file.read_text(encoding="utf-8", errors="ignore")
+        canon_m = canon_re.search(html_text)
+        canon_url = canon_m.group(1) if canon_m else None
+        hreflangs = hreflang_re.findall(html_text)
+        switcher_m = switcher_re.search(html_text)
+        switcher_html = switcher_m.group(1) if switcher_m else ""
+        pages[html_file] = (canon_url, hreflangs, switcher_html)
+
+    for html_file, (canon_url, hreflangs, switcher_html) in pages.items():
+        rel_display = html_file.relative_to(dist_dir).as_posix()
+
+        if allowed_pt_pilot_canonicals is not None and canon_url not in allowed_pt_pilot_canonicals:
+            if any(code == "pt-BR" for code, _ in hreflangs):
+                errors.append(f"Non-pilot page must not advertise hreflang='pt-BR': {rel_display}")
+            if switcher_html and pt_link_re.search(switcher_html):
                 errors.append(
-                    f"Non-pilot page must not advertise hreflang='pt-BR': {non_pilot_rel}"
+                    f"Non-pilot page must not include /pt/ link inside #lang-switcher: {rel_display}"
+                )
+
+        # Skip utility pages with no hreflang tags (e.g. 404.html, offline.html).
+        if not hreflangs:
+            continue
+
+        if not canon_url:
+            errors.append(
+                f"Page declares hreflang alternates without a canonical URL: {rel_display}"
+            )
+            continue
+
+        # Verify language-code self-reciprocity (ignoring x-default).
+        lang_targets = {target_url for code, target_url in hreflangs if code != "x-default"}
+        if canon_url not in lang_targets:
+            errors.append(
+                f"Page missing self-referencing hreflang for canonical {canon_url}: {rel_display}"
+            )
+
+        for code, target_url in hreflangs:
+            target_file = _dist_file_for_url(target_url)
+            if target_file is None or target_file not in pages:
+                errors.append(
+                    f"Hreflang target ({code} -> {target_url}) does not resolve to a staged HTML page: {rel_display}"
+                )
+                continue
+            _, target_hreflangs, _ = pages[target_file]
+            target_urls = {u for _, u in target_hreflangs}
+            if canon_url not in target_urls:
+                errors.append(
+                    f"Non-reciprocal hreflang ({code} -> {target_url} does not link back to {canon_url}): {rel_display}"
                 )
 
     return errors
