@@ -564,6 +564,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/nations/**",
             "/es/clubes/**",
             "/es/selecciones/**",
+            "/play/**",
+            "/es/jugar/**",
+            "/awards/**",
+            "/es/premios/**",
         ):
             self.assertEqual(
                 header_map.get(html_source, {}).get("Cache-Control"),
@@ -676,6 +680,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/jugar",
             "/es/jugar/",
         )
+        parent_hub_routes = (
+            "/awards",
+            "/awards/",
+            "/es/premios",
+            "/es/premios/",
+            "/es/ligas/world-cup",
+            "/es/ligas/world-cup/",
+        )
         game_extless_routes = tuple(
             path for slug in self.live_slugs for path in (f"/games/{slug}", f"/es/games/{slug}")
         )
@@ -700,6 +712,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/play/": "/play/pass-and-play/",
             "/es/jugar": "/es/jugar/pasa-y-juega/",
             "/es/jugar/": "/es/jugar/pasa-y-juega/",
+            "/awards": "/awards/ballon-dor/",
+            "/awards/": "/awards/ballon-dor/",
+            "/es/premios": "/es/premios/balon-de-oro/",
+            "/es/premios/": "/es/premios/balon-de-oro/",
+            "/es/ligas/world-cup": "/es/ligas/mundial/",
+            "/es/ligas/world-cup/": "/es/ligas/mundial/",
             "/templates/played_with_template.html": "/games/played_with.html",
             "/templates/this_and_that_template.html": "/games/this_and_that.html",
             "/templates/linem_up_template.html": "/games/linem_up.html",
@@ -777,6 +795,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 source.startswith("/templates/")
                 or source in trust_extless_routes
                 or source in play_root_routes
+                or source in parent_hub_routes
                 or source in game_extless_routes
             ):
                 self.assertLess(
@@ -785,17 +804,22 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     f"Redirect {source} must appear before /templates/** catch-all",
                 )
 
-        # Ensure /play and /es/jugar root redirects do not intercept child routes
-        for child_route in ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/"):
+        # Ensure /play, /es/jugar, /awards, and /es/premios root redirects do not intercept child routes
+        for child_route in (
+            "/play/pass-and-play/",
+            "/es/jugar/pasa-y-juega/",
+            "/awards/ballon-dor/",
+            "/es/premios/balon-de-oro/",
+        ):
             self.assertNotIn(
                 child_route,
                 redirect_by_source,
-                f"Child route {child_route} must not be redirected by /play or /es/jugar rules",
+                f"Child route {child_route} must not be redirected by parent root rules",
             )
-            for play_src in play_root_routes:
+            for root_src in play_root_routes + parent_hub_routes:
                 self.assertFalse(
-                    fnmatch.fnmatch(child_route, play_src),
-                    f"Redirect source {play_src} must not match child route {child_route}",
+                    fnmatch.fnmatch(child_route, root_src),
+                    f"Redirect source {root_src} must not match child route {child_route}",
                 )
 
         # Ensure zero redirects (exact or regex) intercept any retained dated archive directory on disk
@@ -2977,6 +3001,98 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         f"Pairwise 5-gram overlap >= 40% ({jaccard * 100:.1f}%) for "
                         f"{lang}/{game_id}: {l1} vs {l2}",
                     )
+
+    def test_robots_allows_awards_and_play_hubs(self):
+        """Verify robots.txt explicitly allows /awards/*/, /es/premios/*/, /play/*/, and /es/jugar/*/ for * and AI crawlers."""
+        expected_allow_patterns = (
+            "/awards/*/$",
+            "/es/premios/*/$",
+            "/play/*/$",
+            "/es/jugar/*/$",
+        )
+        for ua in ("*", "GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"):
+            rules = self.parser._rules_for_agent(ua)
+            allowed_patterns = {pat for pat, is_allow in rules if is_allow}
+            for expected_pat in expected_allow_patterns:
+                self.assertIn(
+                    expected_pat,
+                    allowed_patterns,
+                    f"robots.txt must include Allow: {expected_pat} for User-agent: {ua}",
+                )
+            for sample_url in (
+                "/awards/ballon-dor/",
+                "/es/premios/balon-de-oro/",
+                "/play/pass-and-play/",
+                "/play/online-challenge/",
+                "/es/jugar/pasa-y-juega/",
+                "/es/jugar/reto-online/",
+            ):
+                self.assertTrue(
+                    self.parser.can_fetch(sample_url, ua),
+                    f"robots.txt must allow {sample_url} for User-agent: {ua}",
+                )
+
+    def test_no_blocked_query_internal_links_without_nofollow(self):
+        """Scan all allowlisted public HTML pages (excluding noindex offline fallbacks) so any internal link matching a robots.txt Disallow query rule without rel='nofollow' fails CI."""
+        from pathlib import Path
+        from urllib.parse import urljoin, urlparse
+
+        root = Path(self.root_dir)
+        html_files = self._collect_allowlisted_public_html()
+        self.assertGreaterEqual(
+            len(html_files),
+            150,
+            f"Expected at least 150 allowlisted public HTML files, found {len(html_files)}",
+        )
+
+        # Exclude noindex service-worker fallback pages with ?utm_source=offline_fallback links
+        excluded_rel_paths = {"offline.html", "es/offline.html"}
+
+        anchor_re = re.compile(r"<a\b[^>]*>", re.IGNORECASE | re.DOTALL)
+        href_re = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+        rel_re = re.compile(r"""\brel\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+
+        violations = []
+        for html_path in html_files:
+            rel = html_path.relative_to(root).as_posix()
+            if rel in excluded_rel_paths:
+                continue
+            content = html_path.read_text(encoding="utf-8", errors="ignore")
+            base_url = f"https://playmaker.best/{rel}"
+            for match in anchor_re.finditer(content):
+                tag = match.group(0)
+                hm = href_re.search(tag)
+                if not hm:
+                    continue
+                raw_href = (hm.group(1) if hm.group(1) is not None else hm.group(2)).strip()
+                href = html_lib.unescape(raw_href)
+                if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
+                    continue
+                parsed = urlparse(urljoin(base_url, href))
+                if (
+                    parsed.scheme not in ("http", "https")
+                    or parsed.netloc != "playmaker.best"
+                    or not parsed.query
+                ):
+                    continue
+                path_and_query = f"{parsed.path}?{parsed.query}"
+                if not self.parser.can_fetch(path_and_query, "*"):
+                    rm = rel_re.search(tag)
+                    rel_val = (
+                        (rm.group(1) if rm.group(1) is not None else rm.group(2)) if rm else ""
+                    )
+                    rel_tokens = set(rel_val.lower().split())
+                    if "nofollow" not in rel_tokens:
+                        violations.append(
+                            f"{rel}: blocked query link href={href!r} is missing rel='nofollow'"
+                        )
+
+        self.assertEqual(
+            violations,
+            [],
+            f"Found {len(violations)} internal link(s) matching robots.txt Disallow query rules without rel='nofollow':\n"
+            + "\n".join(violations[:30]),
+        )
 
 
 class TestSocialSharePngHelper(unittest.TestCase):

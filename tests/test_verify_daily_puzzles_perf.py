@@ -430,6 +430,79 @@ class TestVerifyDailyPuzzlesPerf(unittest.TestCase):
                 err_msgs,
             )
 
+    def test_unified_player_and_club_snapshots_avoid_redundant_full_catalog_scans(self):
+        import more_or_less_generator as mol
+
+        sample_players = [
+            {
+                "Name": f"Player {i}",
+                "Nationality": "England" if i % 2 == 0 else "Spain",
+                "Position": "Midfield",
+                "MarketValue": 1000000 + i,
+                "player_id": 20000 + i,
+                "Aliases": [f"Alias {i}"],
+            }
+            for i in range(25)
+        ]
+        sample_clubs = [
+            {"name": "Arsenal", "club_id": 11, "aliases": ["The Gunners"]},
+            {"name": "Chelsea", "club_id": 631, "aliases": []},
+        ]
+        empty_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            ac_path = os.path.join(tmp_dir, "all_clubs.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, sample_players)
+            _write_json(ac_path, sample_clubs)
+            _write_json(cfg_path, empty_cfg)
+
+            orig_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_dir)
+                with (
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
+                        wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
+                    ) as mock_player_snap,
+                    mock.patch(
+                        "scripts.player_catalog_cache.filter_and_canonicalize_clubs",
+                        wraps=player_catalog_cache.filter_and_canonicalize_clubs,
+                    ) as mock_club_scan,
+                ):
+                    verifier = vdp.PuzzleVerifier(fix_mode=False, dry_run=True)
+                    canon_idx = player_catalog_cache.load_canonical_player_indexes(
+                        ap_path, root_dir=tmp_dir
+                    )
+                    resolver = player_catalog_cache.load_cached_player_resolver(
+                        path=ap_path, root_dir=tmp_dir
+                    )
+                    mol_pids = mol._load_all_players_pids_by_name(ap_path)
+                    by_norm, _ = fetch_daily._get_club_catalog_index()
+
+                    self.assertEqual(
+                        mock_player_snap.call_count,
+                        1,
+                        f"Expected 1 full scan over all_players.json, got {mock_player_snap.call_count}",
+                    )
+                    self.assertEqual(
+                        mock_club_scan.call_count,
+                        1,
+                        f"Expected 1 full scan over all_clubs.json, got {mock_club_scan.call_count}",
+                    )
+                    self.assertIn("player 0", verifier.player_set)
+                    self.assertIn("Player 0", canon_idx["tat"][0])
+                    self.assertEqual(resolver.canonical_name_for_id(20000), "Player 0")
+                    self.assertEqual(mol_pids["player 0"], frozenset({"20000"}))
+                    self.assertEqual(by_norm["the gunners"]["club_id"], 11)
+            finally:
+                os.chdir(orig_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()
