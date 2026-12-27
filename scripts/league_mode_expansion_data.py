@@ -1144,7 +1144,7 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
 
 def build_expansion_title_and_desc(league_slug, lmeta, mode, pack_total, is_es):
-    """Build SEO-bounded title (<=65 chars) and unique meta description (100-160 chars)."""
+    """Build SEO-bounded title (<=60 chars) and unique meta description (100-160 chars)."""
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     lshort = lmeta["short_es"] if is_es else lmeta["short_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
@@ -1159,7 +1159,7 @@ def build_expansion_title_and_desc(league_slug, lmeta, mode, pack_total, is_es):
             f"{lshort} {mname} | Playmaker",
             f"{lshort} {mshort} | Playmaker",
         ]
-        title = next((c for c in candidates if len(c) <= 65), candidates[-1][:65])
+        title = next((c for c in candidates if len(c) <= 60), candidates[-1][:60])
         desc_map = {
             "transfer_destination": (
                 f"Juega gratis a Destino de Fichaje {prep_es} {lname}: {pack_total} trayectorias "
@@ -1194,7 +1194,7 @@ def build_expansion_title_and_desc(league_slug, lmeta, mode, pack_total, is_es):
             f"{lshort} {mname} | Playmaker",
             f"{lshort} {mshort} | Playmaker",
         ]
-        title = next((c for c in candidates if len(c) <= 65), candidates[-1][:65])
+        title = next((c for c in candidates if len(c) <= 60), candidates[-1][:60])
         desc_map = {
             "transfer_destination": (
                 f"Play {lname} Transfer Destination free: {pack_total} verified Transfermarkt "
