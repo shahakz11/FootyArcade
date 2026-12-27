@@ -727,7 +727,7 @@ details[open] > summary .fa-chev {
 .fa-ahero {
   border-radius: 1.5rem;
   padding: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
 }
 
 .fa-ahero > * + * {
@@ -782,7 +782,7 @@ details[open] > summary .fa-chev {
 .fa-abox-ok {
   border-radius: 1rem;
   padding: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
 }
 
 .fa-abox-ok {
@@ -802,7 +802,7 @@ details[open] > summary .fa-chev {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--fa-text-muted, #adaaaa);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   padding-bottom: 0.5rem;
 }
 
