@@ -11,6 +11,7 @@ Allow: /llms.txt
 Allow: /llms-full.txt
 Allow: /games/*.html$
 Allow: /es/games/*.html$
+Allow: /pt/games/*.html$
 
 # Explicitly allow canonical game endpoints, league hubs, evergreen guides, trivia banks, and answer hubs
 Allow: /games/transfer_destination.html$

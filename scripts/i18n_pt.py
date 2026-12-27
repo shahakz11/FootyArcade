@@ -28,8 +28,14 @@ PT_PILOT_GAME_IDS: tuple[str, ...] = (
     "top_transfers",
     "transfer_destination",
     "top_scorers",
-    "linem_up",
+    "club_connect",
+    "player_chain",
+    "played_with",
     "passport_fc",
+    "this_and_that",
+    "anyone_but",
+    "linem_up",
+    "teammates",
     "more_or_less",
 )
 

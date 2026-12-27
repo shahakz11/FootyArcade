@@ -2319,16 +2319,16 @@
   _each(
     'linem-up;once-inicial;1\n' +
       'top-transfers;top-fichajes;1\n' +
-      'club-connect;conexion-de-clubes\n' +
+      'club-connect;conexion-de-clubes;1\n' +
       'top-scorers;maximos-goleadores;1\n' +
-      'player-chain;cadena-de-jugadores\n' +
-      'this-and-that;esto-y-aquello\n' +
+      'player-chain;cadena-de-jugadores;1\n' +
+      'this-and-that;esto-y-aquello;1\n' +
       'more-or-less;mas-o-menos;1\n' +
       'transfer-destination;destino-de-fichaje;1\n' +
-      'teammates;companeros\n' +
-      'played-with;jugo-con\n' +
+      'teammates;companeros;1\n' +
+      'played-with;jugo-con;1\n' +
       'passport-fc;pasaporte-fc;1\n' +
-      'anyone-but;cualquiera-menos',
+      'anyone-but;cualquiera-menos;1',
     (e, s, pt) => {
       if (pt === '1') {
         const g = e.replaceAll('-', '_') + '.html';
