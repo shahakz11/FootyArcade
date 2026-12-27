@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=118"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=118"/>
-<link rel="modulepreload" href="../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=119"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=119"/>
+<link rel="modulepreload" href="../games/chunks/chunk-JXYRU3MF.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-UEJVSKCQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-W2T7FRRQ.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -783,11 +783,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=118"></script>
-<script type="module" src="../games/footy-ui.min.js?v=118"></script>
-<script defer src="../games/footy-permalink.min.js?v=118"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=118"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=118"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=119"></script>
+<script type="module" src="../games/footy-ui.min.js?v=119"></script>
+<script defer src="../games/footy-permalink.min.js?v=119"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=119"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=119"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Como 1907", "transfers": [{"player_id": 1190411, "player_name": "Jesús Rodríguez", "nationality": "Spain", "from_club_name": "Real Betis", "to_club_name": "Como 1907", "transfer_fee": "22500000.0", "transfer_date": "2025-07-02"}, {"player_id": 336012, "player_name": "Nicolas Kühn", "nationality": "Germany", "from_club_name": "Celtic", "to_club_name": "Como 1907", "transfer_fee": "19000000.0", "transfer_date": "2025-07-11"}, {"player_id": 580451, "player_name": "Martin Baturina", "nationality": "Croatia", "from_club_name": "Dinamo Zagreb", "to_club_name": "Como 1907", "transfer_fee": "18000000.0", "transfer_date": "2025-07-01"}, {"player_id": 395237, "player_name": "Maxence Caqueret", "nationality": "France", "from_club_name": "Lyon", "to_club_name": "Como 1907", "transfer_fee": "15000000.0", "transfer_date": "2025-01-12"}, {"player_id": 747720, "player_name": "Jayden Addai", "nationality": "Netherlands", "from_club_name": "AZ Alkmaar", "to_club_name": "Como 1907", "transfer_fee": "14000000.0", "transfer_date": "2025-07-04"}, {"player_id": 523318, "player_name": "Anastasios Douvikas", "nationality": "Greece", "from_club_name": "Celta Vigo", "to_club_name": "Como 1907", "transfer_fee": "14000000.0", "transfer_date": "2025-02-03"}, {"player_id": 668547, "player_name": "Máximo Perrone", "nationality": "Argentina", "from_club_name": "Manchester City", "to_club_name": "Como 1907", "transfer_fee": "13000000.0", "transfer_date": "2025-07-18"}, {"player_id": 1061282, "player_name": "Assane Diao", "nationality": "Senegal", "from_club_name": "Real Betis", "to_club_name": "Como 1907", "transfer_fee": "12000000.0", "transfer_date": "2025-01-07"}, {"player_id": 1231993, "player_name": "Adrian Lahdo", "nationality": "Sweden", "from_club_name": "Hammarby", "to_club_name": "Como 1907", "transfer_fee": "11940000.0", "transfer_date": "2026-02-02"}, {"player_id": 385394, "player_name": "Alberto Dossena", "nationality": "Italy", "from_club_name": "Cagliari", "to_club_name": "Como 1907", "transfer_fee": "9340000.0", "transfer_date": "2024-07-01"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -798,6 +798,6 @@ CLOSE
         const DAY_OFFSET       = 3;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=118"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=119"></script>
 </body>
 </html>

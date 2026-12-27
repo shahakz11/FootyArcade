@@ -56,19 +56,19 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=118" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=118" />
-<link rel="modulepreload" href="../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=118"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=119" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=119" />
+<link rel="modulepreload" href="../games/chunks/chunk-JXYRU3MF.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-UEJVSKCQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-W2T7FRRQ.js"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=119"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -906,9 +906,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=118"></script>
-<script type="module" src="../games/footy-ui.min.js?v=118"></script>
-<script defer src="../games/footy-permalink.min.js?v=118"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=119"></script>
+<script type="module" src="../games/footy-ui.min.js?v=119"></script>
+<script defer src="../games/footy-permalink.min.js?v=119"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 220, "main_player": {"player_id": 388165, "name": "Yoane Wissa", "nationality": "DR Congo", "position": "Attack", "peak_value_eur": 42000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/388165-1740646948.jpg?lm=1"}, "teammates": [{"player_id": 69633, "name": "Christian Eriksen", "nationality": "Denmark", "position": "Midfield", "peak_value_eur": 100000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69633-1718628122.jpg?lm=1", "shared_clubs": ["Brentford"], "matches_together": 11, "flag": "🇩🇰"}, {"player_id": 503733, "name": "Anthony Gordon", "nationality": "England", "position": "Attack", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/503733-1761080304.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 22, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 503981, "name": "Tino Livramento", "nationality": "England", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/503981-1699383321.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 10, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 427568, "name": "Aaron Ramsdale", "nationality": "England", "position": "Goalkeeper", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/427568-1681828000.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 12, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 95810, "name": "Kieran Trippier", "nationality": "England", "position": "Defender", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/95810-1696454076.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 14, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 633992, "name": "Enzo Le Fée", "nationality": "France", "position": "Midfield", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/633992-1764837815.jpg?lm=1", "shared_clubs": ["Lorient"], "matches_together": 36, "flag": "🇫🇷"}, {"player_id": 222209, "name": "Thomas Strakosha", "nationality": "Albania", "position": "Goalkeeper", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/222209-1754428551.png?lm=1", "shared_clubs": ["Brentford"], "matches_together": 3, "flag": "🇦🇱"}, {"player_id": 192080, "name": "Nick Pope", "nationality": "England", "position": "Goalkeeper", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/192080-1663841362.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 16, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 285323, "name": "Baptiste Santamaria", "nationality": "France", "position": "Midfield", "peak_value_eur": 16000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/285323-1739972064.jpg?lm=1", "shared_clubs": ["Angers SCO"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 134270, "name": "Dan Burn", "nationality": "England", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/134270-1682340860.jpg?lm=1", "shared_clubs": ["Newcastle United"], "matches_together": 16, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}]};
@@ -929,7 +929,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=118"></script>
-<script defer src="../games/engines/teammates.min.js?v=118"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=119"></script>
+<script defer src="../games/engines/teammates.min.js?v=119"></script>
 </body>
 </html>
