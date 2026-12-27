@@ -175,7 +175,7 @@ export const FootyDialog = (() => {
   const FOCUSABLE_SELECTOR =
     'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
-  const SKIP_INERT_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
+  const SKIP_INERT_TAGS = new Set('SCRIPT,STYLE,LINK,META,TEMPLATE,NOSCRIPT'.split(','));
   const stack = [];
   const savedSiblingStates = new Map();
   let titleIdCounter = 0;
@@ -325,6 +325,14 @@ export const FootyDialog = (() => {
     if (labelledBy) el.setAttribute('aria-labelledby', labelledBy);
   }
 
+  const focusDialogEl = (entry) => {
+    if (entry.el.getAttribute?.('tabindex') === null) {
+      entry.el.setAttribute('tabindex', '-1');
+      entry.addedTabIndex = true;
+    }
+    focusSafely(entry.el);
+  };
+
   function handleKeydown(e) {
     if (stack.length === 0) return;
     const top = stack[stack.length - 1];
@@ -342,11 +350,7 @@ export const FootyDialog = (() => {
       const focusables = getFocusableElements(top.el);
       if (focusables.length === 0) {
         e.preventDefault?.();
-        if (top.el.getAttribute?.('tabindex') === null) {
-          top.el.setAttribute('tabindex', '-1');
-          top.addedTabIndex = true;
-        }
-        focusSafely(top.el);
+        focusDialogEl(top);
         return;
       }
 
@@ -355,14 +359,9 @@ export const FootyDialog = (() => {
       const active = typeof document !== 'undefined' ? document.activeElement : null;
       const inside = Boolean(active && top.el.contains?.(active));
 
-      if (e.shiftKey) {
-        if (active === first || !inside) {
-          e.preventDefault?.();
-          focusSafely(last);
-        }
-      } else if (active === last || !inside) {
+      if (active === (e.shiftKey ? first : last) || !inside) {
         e.preventDefault?.();
-        focusSafely(first);
+        focusSafely(e.shiftKey ? last : first);
       }
     }
   }
@@ -439,11 +438,7 @@ export const FootyDialog = (() => {
       focusSafely(target);
       return target;
     }
-    if (el.getAttribute?.('tabindex') === null) {
-      el.setAttribute('tabindex', '-1');
-      entry.addedTabIndex = true;
-    }
-    focusSafely(el);
+    focusDialogEl(entry);
     return el;
   }
 
