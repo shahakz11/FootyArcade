@@ -148,7 +148,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-top_transfers-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-26"
+      "dateModified": "2026-12-27"
     },
     {
       "@type": "BreadcrumbList",
@@ -303,7 +303,7 @@ Fill the transfers table below for the given club or nationality. Use the search
 </p>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-2xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-2xl mx-auto">
 <div class="flex items-center justify-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
 <span class="material-symbols-outlined text-accent shrink-0" style="font-size:16px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
@@ -359,7 +359,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </section>
 
 <section class="relative z-10">
-<div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
+<div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl min-h-[720px]">
 <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse fa-leaderboard-table">
 <thead>
 <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
@@ -372,6 +372,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </tr>
 </thead>
 <tbody id="table-body" class="divide-y divide-white/5">
+<tr><td colspan="6" class="p-3"><div class="fa-skeleton h-12"></div></td></tr>
 </tbody>
 </table>
 </div>

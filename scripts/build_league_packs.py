@@ -601,6 +601,7 @@ def _load_top_scorers_packs(
     root_dir: str,
     league_configs: list[dict],
     alias_map: dict[str, str] | None = None,
+    league_matchers: dict[str, set[str]] | None = None,
 ) -> dict[str, list[dict]]:
     """Build deduplicated Top Scorers puzzles per domestic, continental, and international league."""
     csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
@@ -619,56 +620,88 @@ def _load_top_scorers_packs(
             if isinstance(raw_wc, list):
                 wc_tournaments = raw_wc
 
+    def _build_csv_scorers(rows: list[dict]) -> list[dict]:
+        scorers = []
+        for r in rows:
+            raw_pid = (r.get("player_id") or "").strip()
+            if raw_pid:
+                try:
+                    player_id = int(float(raw_pid))
+                except (ValueError, TypeError):
+                    player_id = raw_pid
+            else:
+                player_id = None
+            raw_club = (r.get("club_name") or "").strip()
+            club_name = (
+                (alias_map.get(raw_club.lower()) or alias_map.get(_norm_text(raw_club)) or raw_club)
+                if alias_map and raw_club
+                else raw_club
+            )
+            scorers.append(
+                {
+                    "player_id": player_id,
+                    "player_name": (r.get("player_name") or "").strip(),
+                    "club_name": club_name,
+                    "goals": int(float(r.get("goals") or 0)),
+                    "appearances": int(float(r.get("appearances") or 0)),
+                    "nationality": (r.get("nationality") or "").strip(),
+                }
+            )
+        return scorers
+
+    all_prefixes = [
+        cfg.get("scorers_prefix", "") for cfg in league_configs if cfg.get("scorers_prefix")
+    ]
+    effective_alias_map = alias_map or {}
+
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
         prefix = cfg.get("scorers_prefix", "")
         if not prefix:
             results[cfg["slug"]] = []
             continue
+        is_intl = cfg.get("hub_type") == "international"
+        matcher = (
+            None
+            if is_intl
+            else (
+                league_matchers[cfg["slug"]]
+                if league_matchers and cfg["slug"] in league_matchers
+                else _build_club_matcher(cfg.get("transfer_clubs", []), effective_alias_map)
+            )
+        )
         seen_targets: dict[str, dict] = {}
+        seen_club_targets: dict[str, dict] = {}
         for day in sorted(by_day.keys()):
             rows = by_day[day]
             target = (rows[0].get("selected_target") or "").strip()
-            if not target.startswith(prefix + " "):
-                continue
-            if target in seen_targets:
-                continue
-            scorers = []
-            for r in rows:
-                raw_pid = (r.get("player_id") or "").strip()
-                if raw_pid:
-                    try:
-                        player_id = int(float(raw_pid))
-                    except (ValueError, TypeError):
-                        player_id = raw_pid
-                else:
-                    player_id = None
-                raw_club = (r.get("club_name") or "").strip()
-                club_name = (
-                    (
-                        alias_map.get(raw_club.lower())
-                        or alias_map.get(_norm_text(raw_club))
-                        or raw_club
-                    )
-                    if alias_map and raw_club
-                    else raw_club
-                )
-                scorers.append(
-                    {
-                        "player_id": player_id,
-                        "player_name": (r.get("player_name") or "").strip(),
-                        "club_name": club_name,
-                        "goals": int(float(r.get("goals") or 0)),
-                        "appearances": int(float(r.get("appearances") or 0)),
-                        "nationality": (r.get("nationality") or "").strip(),
+            if target.startswith(prefix + " "):
+                if target in seen_targets:
+                    continue
+                scorers = _build_csv_scorers(rows)
+                if scorers:
+                    season_str = target[len(prefix) + 1 :].strip()
+                    seen_targets[target] = {
+                        "season": season_str,
+                        "data": {"name": target, "scorers": scorers},
                     }
-                )
-            if scorers:
-                season_str = target[len(prefix) + 1 :].strip()
-                seen_targets[target] = {
-                    "season": season_str,
-                    "data": {"name": target, "scorers": scorers},
-                }
+            elif (
+                not is_intl
+                and matcher
+                and " (" in target
+                and not any(target.startswith(p + " ") for p in all_prefixes)
+            ):
+                if target in seen_club_targets:
+                    continue
+                club_name = target.split(" (", 1)[0].strip()
+                if not club_name or not _club_matches(club_name, matcher, effective_alias_map):
+                    continue
+                scorers = _build_csv_scorers(rows)
+                if scorers:
+                    seen_club_targets[target] = {
+                        "club_name": club_name,
+                        "data": {"name": target, "scorers": scorers},
+                    }
 
         for item in wc_tournaments:
             target = str(item.get("selected_target") or "").strip()
@@ -697,8 +730,26 @@ def _load_top_scorers_packs(
                     "data": {"name": target, "scorers": scorers},
                 }
 
-        # Sort newest season first (e.g., 2024/25 -> 2012/13)
+        # Sort league-season / World Cup puzzles newest season first (e.g., 2025/26 -> 2012/13)
         ordered = sorted(seen_targets.values(), key=lambda x: x["season"], reverse=True)
+
+        # Append matched club-era puzzles in configured transfer_clubs order, then alphabetically
+        if seen_club_targets:
+            used_club_targets: set[str] = set()
+            for target_club in cfg.get("transfer_clubs", []):
+                target_matcher = _build_club_matcher([target_club], effective_alias_map)
+                for t_name in sorted(seen_club_targets.keys()):
+                    c_item = seen_club_targets[t_name]
+                    if t_name not in used_club_targets and _club_matches(
+                        c_item["club_name"], target_matcher, effective_alias_map
+                    ):
+                        used_club_targets.add(t_name)
+                        ordered.append(c_item)
+            for t_name in sorted(seen_club_targets.keys()):
+                if t_name not in used_club_targets:
+                    used_club_targets.add(t_name)
+                    ordered.append(seen_club_targets[t_name])
+
         puzzles = []
         for idx, item in enumerate(ordered, start=1):
             puzzles.append(
@@ -2428,7 +2479,9 @@ def build_all_league_pack_files(
     alias_map = _build_expanded_alias_map(root_dir)
     league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
 
-    scorers_packs = _load_top_scorers_packs(root_dir, league_configs, alias_map=alias_map)
+    scorers_packs = _load_top_scorers_packs(
+        root_dir, league_configs, alias_map=alias_map, league_matchers=league_matchers
+    )
     transfers_packs = _load_top_transfers_packs(
         root_dir, league_configs, alias_map, league_matchers
     )
