@@ -309,17 +309,24 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
-        # 2. Test CLI with --print flag
-        res_print = subprocess.run(
-            [sys.executable, script_path, "--day", "2", "--print"],
-            capture_output=True,
-            text=True,
-            cwd=BASE_DIR,
-        )
-        self.assertEqual(res_print.returncode, 0)
-        data_stdout = json.loads(res_print.stdout)
-        self.assertEqual(data_stdout["game_day"], 2)
-        self.assertEqual(len(data_stdout["rounds"]), 8)
+        # 2. Test CLI with --print flag (use temp --out so tracked data/video_payloads/ is not mutated)
+        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp_print:
+            tmp_print_path = tmp_print.name
+
+        try:
+            res_print = subprocess.run(
+                [sys.executable, script_path, "--day", "2", "--out", tmp_print_path, "--print"],
+                capture_output=True,
+                text=True,
+                cwd=BASE_DIR,
+            )
+            self.assertEqual(res_print.returncode, 0)
+            data_stdout = json.loads(res_print.stdout)
+            self.assertEqual(data_stdout["game_day"], 2)
+            self.assertEqual(len(data_stdout["rounds"]), 8)
+        finally:
+            if os.path.exists(tmp_print_path):
+                os.remove(tmp_print_path)
 
         # 3. Test CLI invalid day error exit
         res_invalid = subprocess.run(
