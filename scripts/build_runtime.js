@@ -461,16 +461,29 @@ const CLUB_AFFIX_PREFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.prefixSource);
 const CLUB_AFFIX_SUFFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.suffixSource);
 const CLUB_AMBIGUOUS_AFFIX_STEMS = new Set(CLUB_AFFIX_RULES.ambiguousStems);
 
+function normalizeClubAliasTerm(str) {
+  let s = String(str || '')
+    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+    .replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => NON_DECOMPOSING_LATIN_MAP[ch] || ch);
+  s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildClubAliasSpecFromConfig(rootDir = ROOT) {
   const cfgPath = path.join(rootDir, 'data', 'aliases_config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   const groups = [];
   const termToGroupIdx = new Map();
 
-  const addGroup = (rawTerms) => {
+  const addGroup = (rawTerms, normalizer = normalizeTaxonomyText) => {
     const terms = [];
     for (const t of rawTerms) {
-      const nt = normalizeTaxonomyText(t);
+      const nt = normalizer(t);
       if (nt && !terms.includes(nt)) terms.push(nt);
     }
     if (terms.length === 0) return;
@@ -544,6 +557,93 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
       }
     }
     addGroup(rawTerms);
+  }
+
+  // Merge catalog club aliases from all_clubs.json deterministically without collapsing
+  // distinct clubs that share homonym stems or overly generic short codes.
+  const allClubsPath = path.join(rootDir, 'all_clubs.json');
+  if (fs.existsSync(allClubsPath)) {
+    const allClubs = JSON.parse(fs.readFileSync(allClubsPath, 'utf8'));
+    if (Array.isArray(allClubs)) {
+      const canonicalOf = (rawTerm) => {
+        const strippedRaw = String(rawTerm || '')
+          .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const norm = normalizeClubAliasTerm(strippedRaw);
+        if (!norm) return '';
+        if (termToGroupIdx.has(norm)) return groups[termToGroupIdx.get(norm)][0] || norm;
+        if (/-[A-Z]{2}$/.test(strippedRaw)) return norm;
+        const stripped =
+          norm.replace(CLUB_AFFIX_PREFIX_RE, '').replace(CLUB_AFFIX_SUFFIX_RE, '').trim() || norm;
+        if (
+          stripped !== norm &&
+          ambiguousAffixStems.has(stripped) &&
+          termToGroupIdx.has(stripped) &&
+          groups[termToGroupIdx.get(stripped)][0] !== stripped
+        ) {
+          return norm;
+        }
+        if (termToGroupIdx.has(stripped))
+          return groups[termToGroupIdx.get(stripped)][0] || stripped;
+        return stripped;
+      };
+
+      const clubTermCounts = new Map();
+      for (const c of allClubs) {
+        if (!c || !c.name || !Array.isArray(c.aliases) || c.aliases.length === 0) continue;
+        const seenInClub = new Set();
+        for (const raw of [c.name, ...c.aliases]) {
+          const nt = normalizeClubAliasTerm(raw);
+          if (nt && !seenInClub.has(nt)) {
+            seenInClub.add(nt);
+            clubTermCounts.set(nt, (clubTermCounts.get(nt) || 0) + 1);
+          }
+        }
+      }
+
+      for (const c of allClubs) {
+        if (!c || !c.name || !Array.isArray(c.aliases) || c.aliases.length === 0) continue;
+        const nameNorm = normalizeClubAliasTerm(c.name);
+        if (!nameNorm) continue;
+        const nameCanon = canonicalOf(c.name);
+        const nameGroupIdx = termToGroupIdx.has(nameNorm)
+          ? termToGroupIdx.get(nameNorm)
+          : termToGroupIdx.has(nameCanon)
+            ? termToGroupIdx.get(nameCanon)
+            : undefined;
+
+        const neededTerms = [nameCanon || nameNorm];
+        if (!neededTerms.includes(nameNorm)) neededTerms.push(nameNorm);
+        let hasUnmatchedAlias = false;
+
+        for (const rawAlias of c.aliases) {
+          const aliasNorm = normalizeClubAliasTerm(rawAlias);
+          if (!aliasNorm || aliasNorm === nameNorm) continue;
+          // Guard short (<= 3 char) tokens against colliding across multiple distinct clubs.
+          if (aliasNorm.length <= 3 && (clubTermCounts.get(aliasNorm) || 0) > 1) continue;
+          const aliasCanon = canonicalOf(rawAlias);
+          if (aliasCanon && nameCanon && aliasCanon === nameCanon) continue;
+          // Do not merge two distinct existing alias groups via a catalog alias.
+          const aliasGroupIdx = termToGroupIdx.get(aliasNorm);
+          if (
+            aliasGroupIdx !== undefined &&
+            nameGroupIdx !== undefined &&
+            aliasGroupIdx !== nameGroupIdx
+          ) {
+            continue;
+          }
+          if (!neededTerms.includes(aliasNorm)) {
+            neededTerms.push(aliasNorm);
+            hasUnmatchedAlias = true;
+          }
+        }
+
+        if (hasUnmatchedAlias) {
+          addGroup(neededTerms, normalizeClubAliasTerm);
+        }
+      }
+    }
   }
 
   // Fail-fast homonym isolation checks

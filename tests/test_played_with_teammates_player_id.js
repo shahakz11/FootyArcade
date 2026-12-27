@@ -873,12 +873,151 @@ async function testTeammatesTypedExactHomonymFallback() {
   console.log('PASS: Teammates typed exact homonym fallback (Fred 191614 vs 31005)');
 }
 
+async function testTeammatesTypedCatalogAliasHydration() {
+  const ronaldo = findPlayerById(3140);
+  assert.ok(
+    Array.isArray(ronaldo.Aliases) && ronaldo.Aliases.includes('Ronaldo Nazário'),
+    'Expected Ronaldo (3140) to have alias "Ronaldo Nazário" in all_players.json'
+  );
+  const wrongRonaldo = allPlayers.find(
+    (p) => p && Number(p.player_id) !== 3140 && p.Name === 'Ronaldo'
+  );
+  const gameData = {
+    game_day: 999,
+    main_player: {
+      player_id: 28003,
+      name: 'Zinedine Zidane',
+      nationality: 'France',
+      position: 'Midfield',
+      peak_value_eur: 77500000,
+      image_url: '',
+    },
+    teammates: [
+      {
+        player_id: 3140,
+        name: 'Ronaldo',
+        nationality: 'Brazil',
+        position: 'Attack',
+        shared_clubs: ['Real Madrid'],
+      },
+      {
+        player_id: 7349,
+        name: 'Raúl',
+        nationality: 'Spain',
+        position: 'Attack',
+        shared_clubs: ['Real Madrid'],
+      },
+    ],
+  };
+
+  const playersList = wrongRonaldo ? [wrongRonaldo, ronaldo] : [ronaldo];
+  const env = createTemplateSandbox({
+    scriptCode: extractMainScript(teammatesTpl),
+    gameDataVar: 'TEAMMATES_DATA',
+    gameData,
+    playersList,
+  });
+
+  // Typing catalog alias "Ronaldo Nazário" without dropdown selection must hydrate player_id=3140
+  env.getEl('guess-input').value = 'Ronaldo Nazário';
+  env.setSelected(null);
+  await env.sandbox.submitGuess();
+  assert.ok(
+    env.toasts.some((t) => t.type === 'success'),
+    'Typing catalog alias "Ronaldo Nazário" in Teammates must resolve to Ronaldo (3140)'
+  );
+  const saved = JSON.parse(env.store.__in_progress__);
+  assert.strictEqual(saved.roundResults.length, 1);
+  assert.strictEqual(saved.roundResults[0].player_id, 3140);
+  console.log('PASS: Teammates typed catalog alias hydration (Ronaldo Nazário -> 3140)');
+}
+
+function testAllClubsAliasParityAndEvidence() {
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    URL,
+    URLSearchParams,
+    window: {
+      location: { hostname: 'localhost', pathname: '/', search: '', hash: '', replace: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    },
+    document: {
+      readyState: 'loading',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeMockElement('el'),
+      head: makeMockElement('head'),
+      body: makeMockElement('body'),
+      documentElement: makeMockElement('html'),
+    },
+    navigator: { language: 'en-US', userAgent: 'node' },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox.window;
+  vm.runInNewContext(footyUiCode, sandbox);
+  const FootyUI = sandbox.window.FootyUI;
+
+  const allClubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'all_clubs.json'), 'utf8'));
+  let totalAliases = 0;
+  const failures = [];
+  for (const club of allClubs) {
+    for (const alias of club.aliases || []) {
+      totalAliases++;
+      if (!FootyUI.isClubMatch(alias, club.name)) {
+        failures.push(`${club.name} <- ${alias}`);
+      }
+    }
+  }
+  assert.ok(
+    totalAliases >= 734,
+    `Expected >= 734 club aliases in all_clubs.json, got ${totalAliases}`
+  );
+  assert.deepStrictEqual(
+    failures,
+    [],
+    `All all_clubs.json aliases must pass FootyUI.isClubMatch (${failures.length} failed)`
+  );
+
+  const evidencePairs = [
+    ['Played for Mönchengladbach in Bundesliga', 'Borussia Mönchengladbach'],
+    ['Started career at Bahia', 'EC Bahia'],
+    ['Won European Cup with Red Star Belgrade', 'Red Star'],
+    ['Scored for Montpellier in Ligue 1', 'Montpellier HSC'],
+    ['Joined Dinamo Moscow in 2020', 'Dynamo Moscow'],
+    ['Played for Torino Calcio', 'Torino'],
+    ['Won the FA Cup with Wigan Athletic', 'Wigan'],
+  ];
+  for (const [evidence, club] of evidencePairs) {
+    assert.strictEqual(
+      FootyUI.evidenceMentionsClub(evidence, club),
+      true,
+      `evidenceMentionsClub must match "${club}" in "${evidence}"`
+    );
+  }
+  console.log(
+    `PASS: all_clubs.json alias parity (${totalAliases}/${totalAliases}) and 7 high-value evidenceMentionsClub checks`
+  );
+}
+
 (async () => {
   await testPlayedWithDay100();
   await testPlayedWithMysteryIdPoolSeeding();
   await testTeammatesDays5_118_195();
   await testTeammatesTypedExactHomonymFallback();
+  await testTeammatesTypedCatalogAliasHydration();
   await testTop10FallbackAliasMatching();
+  testAllClubsAliasParityAndEvidence();
   console.log('ALL played_with_teammates_player_id TESTS PASSED');
 })().catch((err) => {
   console.error(err);
