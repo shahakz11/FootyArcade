@@ -367,9 +367,69 @@ FootyUI.bootGamePermalink(
       document.getElementById('error-message')?.classList.add('hidden');
       document.getElementById('autocomplete-list')?.classList.add('hidden');
       dropdown?.clearSelection?.();
+      clearPnpAnswerBanner();
       initUI();
       renderCards();
       revealCard(0);
+    }
+
+    function getRevealedClubInfo() {
+      const club = String(activeGameData?.club || '').trim();
+      if (!club) return null;
+      const label = didPnpSolve
+        ? FootyI18n.t('cc_mystery_club_label', 'THE MYSTERY CLUB')
+        : FootyI18n.t('cc_mystery_club_was_label', 'THE MYSTERY CLUB WAS');
+      return { label, value: club };
+    }
+
+    function renderPnpAnswerBanner() {
+      if (typeof document === 'undefined') return;
+      const info = getRevealedClubInfo();
+      if (!info) return;
+      let banner = document.getElementById('cc-pnp-answer-banner');
+      if (!banner) {
+        const cardsGrid = document.getElementById('cards-grid');
+        if (!cardsGrid) return;
+        banner = document.createElement('div');
+        banner.id = 'cc-pnp-answer-banner';
+        banner.setAttribute('role', 'status');
+        banner.setAttribute('aria-live', 'polite');
+        banner.className =
+          'bg-black/30 border border-accent/20 rounded-2xl p-4 space-y-1 text-center mt-4';
+        const labelEl = document.createElement('span');
+        labelEl.id = 'cc-pnp-answer-label';
+        labelEl.className =
+          'block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant';
+        const clubEl = document.createElement('strong');
+        clubEl.id = 'cc-pnp-answer-club';
+        clubEl.className =
+          'font-headline text-2xl sm:text-3xl text-accent uppercase italic tracking-wider block mt-1';
+        banner.appendChild(labelEl);
+        banner.appendChild(clubEl);
+        if (cardsGrid.parentNode && typeof cardsGrid.parentNode.insertBefore === 'function') {
+          cardsGrid.parentNode.insertBefore(banner, cardsGrid.nextSibling || null);
+        } else if (typeof cardsGrid.insertAdjacentElement === 'function') {
+          cardsGrid.insertAdjacentElement('afterend', banner);
+        }
+      }
+      banner.classList?.remove?.('hidden');
+      const labelEl = document.getElementById('cc-pnp-answer-label') || banner.children?.[0];
+      const clubEl = document.getElementById('cc-pnp-answer-club') || banner.children?.[1];
+      if (labelEl) labelEl.textContent = info.label;
+      if (clubEl) clubEl.textContent = info.value;
+    }
+
+    function clearPnpAnswerBanner() {
+      if (typeof document === 'undefined') return;
+      const banner = document.getElementById('cc-pnp-answer-banner');
+      if (!banner) return;
+      if (typeof banner.remove === 'function') {
+        banner.remove();
+      } else if (banner.parentNode && typeof banner.parentNode.removeChild === 'function') {
+        banner.parentNode.removeChild(banner);
+      } else {
+        banner.classList?.add?.('hidden');
+      }
     }
 
     function exitToSolo() {
@@ -391,6 +451,7 @@ FootyUI.bootGamePermalink(
         revealCard(i);
       }
       markAnswerCards(didPnpSolve ? 'won' : 'lost');
+      renderPnpAnswerBanner();
     }
 
     const pnpAdapter = {
@@ -400,6 +461,7 @@ FootyUI.bootGamePermalink(
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      getRevealedAnswer: getRevealedClubInfo,
       resetBoardForMatch,
       exitToSolo,
       revealAllRemaining,
