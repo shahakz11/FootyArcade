@@ -2919,6 +2919,205 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
+  // 23b. FootyLeagueHub 2P Pass & Play toggle: link rewriting (preserving p & replay), CTA labels (EN/ES), aria-pressed, and ?mode=pass-and-play init
+  {
+    for (const lang of ['en', 'es']) {
+      const store = {
+        'footy_v2_top_scorers_league_premier-league': JSON.stringify({
+          played: 2,
+          won: 2,
+          history: {
+            1: { won: true, score: 10, maxScore: 10 },
+            2: { won: true, score: 10, maxScore: 10 },
+          },
+        }),
+        'footy_v2_top_transfers_league_premier-league': JSON.stringify({
+          played: 1,
+          won: 1,
+          history: { 1: { won: true, score: 10, maxScore: 10 } },
+        }),
+      };
+
+      function build2pSandbox(searchQuery) {
+        const { sandbox, store: sandboxStore } = createSandbox({
+          pathname: lang === 'es' ? '/es/ligas/premier-league/' : '/leagues/premier-league/',
+          search: searchQuery || '',
+          lang,
+        });
+        Object.assign(sandboxStore, store);
+
+        function makeCard(gameId, slugPath, packTotal, title) {
+          const card = makeElement('a');
+          card.setAttribute('href', slugPath);
+          card.setAttribute('data-league-slug', 'premier-league');
+          card.setAttribute('data-game-id', gameId);
+          card.setAttribute('data-pack-total', String(packTotal));
+          const h3 = makeElement('h3');
+          h3.textContent = title;
+          const ctaSpan = makeElement('span');
+          ctaSpan.setAttribute('data-lm-cta-label', '');
+          ctaSpan.textContent = lang === 'es' ? 'JUGAR RETO' : 'PLAY CHALLENGE';
+          card.querySelector = (sel) => {
+            if (sel === 'h3') return h3;
+            if (sel === '[data-lm-cta-label]') return ctaSpan;
+            return null;
+          };
+          return { card, ctaSpan };
+        }
+
+        const cInProgress = makeCard(
+          'top_scorers',
+          lang === 'es'
+            ? '/es/ligas/premier-league/goleadores/'
+            : '/leagues/premier-league/top-scorers/',
+          14,
+          'TOP SCORERS'
+        );
+        const cCompleted = makeCard(
+          'top_transfers',
+          lang === 'es'
+            ? '/es/ligas/premier-league/fichajes/'
+            : '/leagues/premier-league/top-transfers/',
+          1,
+          'TOP TRANSFERS'
+        );
+        const cFresh = makeCard(
+          'teammates',
+          lang === 'es'
+            ? '/es/ligas/premier-league/companeros/'
+            : '/leagues/premier-league/teammates/',
+          10,
+          'TEAMMATES'
+        );
+
+        const strip = makeElement('section');
+        strip.id = 'fa-league-hub-progress';
+        strip.setAttribute('data-league-slug', 'premier-league');
+        strip.setAttribute('data-league-name', 'Premier League');
+        sandbox.document.body.appendChild(strip);
+
+        const continueCta = makeElement('a');
+        continueCta.id = 'fa-lm-hub-continue-cta';
+        continueCta.setAttribute('href', `${cInProgress.card.getAttribute('href')}?p=3`);
+        sandbox.document.body.appendChild(continueCta);
+
+        const toggleWrap = makeElement('div');
+        toggleWrap.id = 'fa-league-hub-mode-toggle';
+        const soloBtn = makeElement('button');
+        soloBtn.setAttribute('type', 'button');
+        soloBtn.setAttribute('data-lm-mode', 'solo');
+        soloBtn.setAttribute('aria-pressed', 'true');
+        const pnpBtn = makeElement('button');
+        pnpBtn.setAttribute('type', 'button');
+        pnpBtn.setAttribute('data-lm-mode', 'pass-and-play');
+        pnpBtn.setAttribute('aria-pressed', 'false');
+        toggleWrap.appendChild(soloBtn);
+        toggleWrap.appendChild(pnpBtn);
+        toggleWrap.querySelectorAll = (sel) =>
+          sel.includes('data-lm-mode') ? [soloBtn, pnpBtn] : [];
+        sandbox.document.body.appendChild(toggleWrap);
+
+        sandbox.document.querySelectorAll = (sel) => {
+          if (sel.includes('data-league-slug')) {
+            return [cInProgress.card, cCompleted.card, cFresh.card];
+          }
+          if (sel.includes('data-lm-mode')) return [soloBtn, pnpBtn];
+          return [];
+        };
+
+        vm.runInContext(LEAGUE_HUB_CODE, sandbox, { filename: 'games/footy-league-hub.js' });
+        return { sandbox, cInProgress, cCompleted, cFresh, continueCta, soloBtn, pnpBtn };
+      }
+
+      // Default Solo load -> click 2P -> click Solo
+      const s1 = build2pSandbox('');
+      assert.strictEqual(s1.soloBtn.getAttribute('aria-pressed'), 'true');
+      assert.strictEqual(s1.pnpBtn.getAttribute('aria-pressed'), 'false');
+      assert.strictEqual(
+        s1.cInProgress.ctaSpan.textContent,
+        lang === 'es' ? 'CONTINUAR #3' : 'CONTINUE #3'
+      );
+      assert.strictEqual(
+        s1.cCompleted.ctaSpan.textContent,
+        lang === 'es' ? 'REPETIR PACK' : 'REPLAY PACK'
+      );
+      assert.strictEqual(
+        s1.cFresh.ctaSpan.textContent,
+        lang === 'es' ? 'EMPEZAR PACK' : 'START PACK'
+      );
+
+      // Toggle to 2P Pass & Play via click
+      s1.pnpBtn.dispatchEvent('click');
+      assert.strictEqual(s1.soloBtn.getAttribute('aria-pressed'), 'false');
+      assert.strictEqual(s1.pnpBtn.getAttribute('aria-pressed'), 'true');
+      assert.ok(
+        s1.cInProgress.card.getAttribute('href').includes('p=3') &&
+          s1.cInProgress.card.getAttribute('href').includes('mode=pass-and-play'),
+        'In-progress card must keep p=3 and add mode=pass-and-play'
+      );
+      assert.ok(
+        s1.cCompleted.card.getAttribute('href').includes('p=1') &&
+          s1.cCompleted.card.getAttribute('href').includes('replay=1') &&
+          s1.cCompleted.card.getAttribute('href').includes('mode=pass-and-play'),
+        'Completed card must keep p=1&replay=1 and add mode=pass-and-play'
+      );
+      assert.ok(
+        s1.cFresh.card.getAttribute('href').endsWith('?mode=pass-and-play'),
+        'Fresh card must append ?mode=pass-and-play'
+      );
+      assert.ok(
+        s1.continueCta.getAttribute('href').includes('p=3') &&
+          s1.continueCta.getAttribute('href').includes('mode=pass-and-play'),
+        '#fa-lm-hub-continue-cta must preserve p and add mode=pass-and-play'
+      );
+      const expected2pLabel = lang === 'es' ? 'JUGAR 2P PASA Y JUEGA' : 'PLAY 2P PASS & PLAY';
+      assert.strictEqual(s1.cInProgress.ctaSpan.textContent, expected2pLabel);
+      assert.strictEqual(s1.cCompleted.ctaSpan.textContent, expected2pLabel);
+      assert.strictEqual(s1.cFresh.ctaSpan.textContent, expected2pLabel);
+
+      // Toggle back to Solo -> restores hrefs (without mode) and Solo CTA labels
+      s1.soloBtn.dispatchEvent('click');
+      assert.strictEqual(s1.soloBtn.getAttribute('aria-pressed'), 'true');
+      assert.strictEqual(s1.pnpBtn.getAttribute('aria-pressed'), 'false');
+      assert.ok(
+        s1.cInProgress.card.getAttribute('href').endsWith('?p=3') &&
+          !s1.cInProgress.card.getAttribute('href').includes('mode='),
+        'Toggling back to Solo must remove mode param while keeping p=3'
+      );
+      assert.ok(
+        s1.cCompleted.card.getAttribute('href').endsWith('?p=1&replay=1') &&
+          !s1.cCompleted.card.getAttribute('href').includes('mode='),
+        'Toggling back to Solo must remove mode param while keeping p=1&replay=1'
+      );
+      assert.ok(
+        !s1.continueCta.getAttribute('href').includes('mode='),
+        '#fa-lm-hub-continue-cta must remove mode param when toggled back to Solo'
+      );
+      assert.strictEqual(
+        s1.cInProgress.ctaSpan.textContent,
+        lang === 'es' ? 'CONTINUAR #3' : 'CONTINUE #3'
+      );
+      assert.strictEqual(
+        s1.cCompleted.ctaSpan.textContent,
+        lang === 'es' ? 'REPETIR PACK' : 'REPLAY PACK'
+      );
+      assert.strictEqual(
+        s1.cFresh.ctaSpan.textContent,
+        lang === 'es' ? 'EMPEZAR PACK' : 'START PACK'
+      );
+
+      // URL initialization with ?mode=pass-and-play activates 2P immediately on load
+      const s2 = build2pSandbox('?mode=pass-and-play');
+      assert.strictEqual(s2.soloBtn.getAttribute('aria-pressed'), 'false');
+      assert.strictEqual(s2.pnpBtn.getAttribute('aria-pressed'), 'true');
+      assert.ok(
+        s2.cFresh.card.getAttribute('href').includes('mode=pass-and-play'),
+        'URL ?mode=pass-and-play must initialize cards in 2P mode'
+      );
+      assert.strictEqual(s2.cFresh.ctaSpan.textContent, expected2pLabel);
+    }
+  }
+
   // 24. Replay FootyStorage wrapper: pre/post-boot construction, in-memory session, localStorage preservation, dailyOnly bypass
   {
     const mockPack = {
