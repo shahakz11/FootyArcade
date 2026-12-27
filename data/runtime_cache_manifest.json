@@ -1,5 +1,5 @@
 {
-  "assetVersion": "132",
+  "assetVersion": "133",
   "chunks": [
     "challenge-CUBTXHMF.js",
     "chunk-2C3ZNK4U.js",
@@ -22,22 +22,22 @@
     "feedback-UWV4PBAA.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-EAY7NM55.js",
-    "leaderboard-JDXFCSKQ.js",
+    "leaderboard-O2JWNM2T.js",
     "modal-IRRT4GDC.js",
     "onboarding-DIGSZDH2.js",
     "pwa-TVH4TZ5J.js",
     "scorecard-image-PWMFTZDC.js",
-    "settings-2GJQW4ZB.js",
+    "settings-FM6PG3T4.js",
     "share-A6LB2KFY.js",
-    "stats-HO4UY4SQ.js",
+    "stats-BEGBFEXT.js",
     "var-OCK63IZR.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "36a1b82f5719f3ab",
-    "games/footy-shell.min.js": "6603dcf69a6fa30f",
-    "games/footy-ui.min.css": "a4b701f6d77317bc",
-    "games/footy-ui-deferred.min.css": "67da3e00ce4204f1",
-    "games/footy-lobby-deferred.min.css": "5dbb3c89306b36e7",
+    "games/footy-ui.min.js": "8a808a1a830d1980",
+    "games/footy-shell.min.js": "76df90b0e3a66a3a",
+    "games/footy-ui.min.css": "a14883494a3d6fb3",
+    "games/footy-ui-deferred.min.css": "d427a41a038bbd65",
+    "games/footy-lobby-deferred.min.css": "247fbbf391628d47",
     "games/footy-gameplay-deferred.min.css": "937494f037302848",
     "games/footy-i18n.en.min.js": "45fb83f43470848d",
     "games/footy-i18n.es.min.js": "d8a45673990cae1f",
@@ -45,7 +45,7 @@
     "games/footy-i18n-shell.en.min.js": "88ec469a331acb1e",
     "games/footy-i18n-shell.es.min.js": "8e473d18a60077c6",
     "games/footy-i18n-shell.pt.min.js": "1b9578d615774512",
-    "games/footy-lobby.min.js": "0b024c5580c49350",
+    "games/footy-lobby.min.js": "91b581e8cc2d13db",
     "games/footy-permalink.min.js": "3f0f1055486512f5",
     "games/footy-league-mode.min.js": "f65b65a2451aa7da",
     "games/footy-league-hub.min.js": "66fe14e647302bf6",
@@ -55,5 +55,5 @@
     "games/footy-pass-and-play.min.js": "182fb4913dd74af1",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "87885304eb76e1e7"
+  "runtimeFingerprint": "d4923d451a626714"
 }
