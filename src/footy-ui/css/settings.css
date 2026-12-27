@@ -262,6 +262,127 @@
   border-bottom: none;
 }
 
+.fa-push-row {
+  padding: 0.75rem 0 0.45rem;
+  border-bottom: none;
+}
+
+.fa-push-status-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fa-push-status-bar.hidden {
+  display: none !important;
+}
+
+.fa-push-status-bar.is-active {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.4);
+  color: var(--fa-positive-text);
+}
+
+.fa-push-status-bar.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.fa-push-status-bar.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+:root[data-theme='light'] .fa-push-status-bar.is-active {
+  background: var(--fa-badge-solved-bg);
+  border-color: var(--fa-badge-solved-border);
+  color: var(--fa-badge-solved-text);
+}
+
+:root[data-theme='light'] .fa-push-status-bar.is-warn {
+  color: #92400e;
+}
+
+:root[data-theme='light'] .fa-push-status-bar.is-error {
+  color: #b91c1c;
+}
+
+:root[data-contrast='high'] .fa-push-status-bar.is-active {
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-push-status-bar.is-active {
+  color: var(--fa-correct-hex);
+}
+
+.fa-push-status-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.fa-push-ios-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.6rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fa-push-ios-guide-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+
+.fa-reminder-calendar-row {
+  margin-top: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--fa-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fa-reminder-calendar-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--fa-text-muted);
+}
+
+.fa-reminder-calendar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.fa-reminder-btn--compact {
+  min-height: 44px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 0.625rem;
+}
+
 .fa-reminder-time-input {
   flex-shrink: 0;
   min-height: 44px;

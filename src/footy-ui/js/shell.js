@@ -39,27 +39,25 @@ const loadShellI18n = _once(
     new Promise((resolve, reject) => {
       const d = _doc();
       if (window?.FootyI18n) return resolve(window.FootyI18n);
-      if (!d?.head || typeof HTMLScriptElement === 'undefined') {
-        return reject(new Error('i18n_unavailable'));
-      }
+      if (!d?.head || typeof HTMLScriptElement === 'undefined') return reject();
       const s = d.createElement('script');
       let done = false;
-      const finish = (ok, err) => {
+      const finish = (ok) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         s.remove?.();
         if (ok && window?.FootyI18n) resolve(window.FootyI18n);
-        else reject(new Error(err));
+        else reject();
       };
-      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      const timer = setTimeout(() => finish(false), 3000);
       const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
       s.src =
         d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src') ||
         `${m ? m[1] : '/games/'}footy-i18n-shell.${isSpanishLocale() ? 'es' : 'en'}.min.js${m?.[2] || ''}`;
       s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      s.onload = () => finish(true);
+      s.onerror = () => finish(false);
       d.head.appendChild(s);
     })
 );
@@ -95,7 +93,7 @@ bootstrapFootyRuntime(
       loadStats,
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal,trackPushLanding'],
     [
       loadPwa,
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
