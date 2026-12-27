@@ -112,6 +112,12 @@ def _default_sync_status():
             "summary": "",
             "error": "",
         },
+        "build_league_packs": {
+            "status": "idle",
+            "returncode": None,
+            "summary": "",
+            "error": "",
+        },
         "verify_daily_puzzles": {
             "status": "idle",
             "returncode": None,
@@ -162,7 +168,7 @@ VERIFY_DAILY_PUZZLES_CMD_LABEL = "verify_daily_puzzles.py " + " ".join(VERIFY_DA
 
 
 def _execute_sync_and_verify():
-    """Single-flight body running npm run build:runtime, fetch_daily.py, and CI-aligned puzzle verification."""
+    """Single-flight body running npm run build:runtime, fetch_daily.py, build_league_packs.py, and CI-aligned puzzle verification."""
     started = _utc_now_iso()
     with _SYNC_STATUS_LOCK:
         SYNC_STATUS.clear()
@@ -186,10 +192,16 @@ def _execute_sync_and_verify():
                     "summary": "Waiting for npm run build:runtime",
                     "error": "",
                 },
-                "verify_daily_puzzles": {
+                "build_league_packs": {
                     "status": "idle",
                     "returncode": None,
                     "summary": "Waiting for fetch_daily.py",
+                    "error": "",
+                },
+                "verify_daily_puzzles": {
+                    "status": "idle",
+                    "returncode": None,
+                    "summary": "Waiting for scripts/build_league_packs.py",
                     "error": "",
                 },
             }
@@ -222,6 +234,12 @@ def _execute_sync_and_verify():
                     "error": err_msg,
                 }
                 SYNC_STATUS["fetch_daily"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because npm run build:runtime failed",
+                    "error": "",
+                }
+                SYNC_STATUS["build_league_packs"] = {
                     "status": "skipped",
                     "returncode": None,
                     "summary": "Skipped because npm run build:runtime failed",
@@ -273,6 +291,12 @@ def _execute_sync_and_verify():
                     "summary": "fetch_daily.py failed",
                     "error": err_msg,
                 }
+                SYNC_STATUS["build_league_packs"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because fetch_daily.py failed",
+                    "error": "",
+                }
                 SYNC_STATUS["verify_daily_puzzles"] = {
                     "status": "skipped",
                     "returncode": None,
@@ -281,13 +305,63 @@ def _execute_sync_and_verify():
                 }
             return get_sync_status()
 
-        print("[alias_portal] ✅ Daily games synchronized. Running puzzle verification...")
+        print(
+            "[alias_portal] ✅ Daily games synchronized. Rebuilding static league packs (scripts/build_league_packs.py)..."
+        )
         with _SYNC_STATUS_LOCK:
-            SYNC_STATUS["summary"] = f"Running {VERIFY_DAILY_PUZZLES_CMD_LABEL}..."
+            SYNC_STATUS["summary"] = "Running scripts/build_league_packs.py..."
             SYNC_STATUS["fetch_daily"] = {
                 "status": "passed",
                 "returncode": 0,
                 "summary": "fetch_daily.py succeeded",
+                "error": "",
+            }
+            SYNC_STATUS["build_league_packs"] = {
+                "status": "running",
+                "returncode": None,
+                "summary": "Running scripts/build_league_packs.py...",
+                "error": "",
+            }
+
+        league_packs_res = subprocess.run(
+            [sys.executable, "scripts/build_league_packs.py"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if league_packs_res.returncode != 0:
+            err_msg = _summarize_process_error(
+                league_packs_res, "scripts/build_league_packs.py failed"
+            )
+            print(f"[alias_portal] ⚠️ League pack build error: {err_msg}")
+            with _SYNC_STATUS_LOCK:
+                SYNC_STATUS["state"] = "failed"
+                SYNC_STATUS["in_progress"] = False
+                SYNC_STATUS["finished_at"] = _utc_now_iso()
+                SYNC_STATUS["summary"] = "League packs build failed (scripts/build_league_packs.py)"
+                SYNC_STATUS["error"] = err_msg
+                SYNC_STATUS["build_league_packs"] = {
+                    "status": "failed",
+                    "returncode": league_packs_res.returncode,
+                    "summary": "scripts/build_league_packs.py failed",
+                    "error": err_msg,
+                }
+                SYNC_STATUS["verify_daily_puzzles"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because scripts/build_league_packs.py failed",
+                    "error": "",
+                }
+            return get_sync_status()
+
+        print("[alias_portal] ✅ Static league packs rebuilt. Running puzzle verification...")
+        with _SYNC_STATUS_LOCK:
+            SYNC_STATUS["summary"] = f"Running {VERIFY_DAILY_PUZZLES_CMD_LABEL}..."
+            SYNC_STATUS["build_league_packs"] = {
+                "status": "passed",
+                "returncode": 0,
+                "summary": "scripts/build_league_packs.py succeeded",
                 "error": "",
             }
             SYNC_STATUS["verify_daily_puzzles"] = {
@@ -348,10 +422,16 @@ def _execute_sync_and_verify():
                 SYNC_STATUS["build_runtime"]["status"] = "failed"
                 SYNC_STATUS["build_runtime"]["error"] = err_msg
                 SYNC_STATUS["fetch_daily"]["status"] = "skipped"
+                SYNC_STATUS["build_league_packs"]["status"] = "skipped"
                 SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
             elif SYNC_STATUS["fetch_daily"]["status"] == "running":
                 SYNC_STATUS["fetch_daily"]["status"] = "failed"
                 SYNC_STATUS["fetch_daily"]["error"] = err_msg
+                SYNC_STATUS["build_league_packs"]["status"] = "skipped"
+                SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
+            elif SYNC_STATUS["build_league_packs"]["status"] == "running":
+                SYNC_STATUS["build_league_packs"]["status"] = "failed"
+                SYNC_STATUS["build_league_packs"]["error"] = err_msg
                 SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
             elif SYNC_STATUS["verify_daily_puzzles"]["status"] == "running":
                 SYNC_STATUS["verify_daily_puzzles"]["status"] = "failed"
@@ -2495,8 +2575,9 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             const state = syncStatus.state || 'idle';
             const buildStep = syncStatus.build_runtime || {};
             const fetchStep = syncStatus.fetch_daily || {};
+            const leaguePacksStep = syncStatus.build_league_packs || {};
             const verifyStep = syncStatus.verify_daily_puzzles || {};
-            const tooltip = `build:runtime: ${buildStep.status || 'idle'} | fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py (--audit-master-entities --dry-run): ${verifyStep.status || 'idle'}` +
+            const tooltip = `build:runtime: ${buildStep.status || 'idle'} | fetch_daily.py: ${fetchStep.status || 'idle'} | build_league_packs.py: ${leaguePacksStep.status || 'idle'} | verify_daily_puzzles.py (--audit-master-entities --dry-run): ${verifyStep.status || 'idle'}` +
                 (syncStatus.error ? ` | Error: ${syncStatus.error}` : '');
             badge.title = tooltip;
 
