@@ -1143,7 +1143,14 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 "/games/player_chain.html",
                 """() => {
                     const g = typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : window.DAILY_CHAIN_GAME;
-                    return g?.steps?.[0]?.valid_players?.[0] || null;
+                    const step0 = g?.steps?.[0];
+                    if (step0?.valid_players?.length) return step0.valid_players[0];
+                    if (step0?.rarity_benchmarks?.mostPopular?.name) return step0.rarity_benchmarks.mostPopular.name;
+                    if (step0?.rarity_benchmarks?.rarestPossible?.name) return step0.rarity_benchmarks.rarestPossible.name;
+                    for (const step of (g?.steps || []).slice(1)) {
+                        if (step?.valid_players?.length) return step.valid_players[0];
+                    }
+                    return g?.target_player || null;
                 }""",
             ),
             (
