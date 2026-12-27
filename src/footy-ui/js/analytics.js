@@ -445,6 +445,7 @@ function dispatchBatchPayload(serializedPayload, useBeacon) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ac ? setTimeout(() => safeTry(() => ac.abort()), 10000) : null;
     t?.unref?.();
+    const onErr = (err) => (console.error('Track:', err), false);
     try {
       p = fetch(FEEDBACK_WEBHOOK_URL, {
         method: 'POST',
@@ -454,15 +455,11 @@ function dispatchBatchPayload(serializedPayload, useBeacon) {
         body: serializedPayload,
         ...(ac ? { signal: ac.signal } : null),
       })
-        .then(
-          () => true,
-          (err) => (console.error('Track:', err), false)
-        )
+        .then(() => true, onErr)
         .finally(() => t && clearTimeout(t));
     } catch (err) {
       if (t) clearTimeout(t);
-      console.error('Track:', err);
-      p = Promise.resolve(false);
+      p = Promise.resolve(onErr(err));
     }
   }
   activeReplayPromises?.push(p);
@@ -772,27 +769,23 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   safeTry(() => {
     const u = new URL(cleanEventUrl);
     u.searchParams.delete('c');
-    if (u.searchParams.has('league')) {
-      const allLeagues = u.searchParams.getAll('league');
-      const validLeagues = allLeagues.filter((v) => normalizeLeagueId(v));
-      if (validLeagues.length !== allLeagues.length) {
-        u.searchParams.delete('league');
-        for (const v of validLeagues) u.searchParams.append('league', v);
-      }
-    }
+    const pruneLeague = (p) => {
+      if (!p.has('league')) return false;
+      const all = p.getAll('league');
+      const valid = all.filter((v) => normalizeLeagueId(v));
+      if (valid.length === all.length) return false;
+      p.delete('league');
+      for (const v of valid) p.append('league', v);
+      return true;
+    };
+    pruneLeague(u.searchParams);
     if (u.hash) {
       const hp = new URLSearchParams(u.hash.slice(1));
       if (hp.has('c')) {
         u.hash = '';
-      } else if (hp.has('league')) {
-        const allHashLeagues = hp.getAll('league');
-        const validHashLeagues = allHashLeagues.filter((v) => normalizeLeagueId(v));
-        if (validHashLeagues.length !== allHashLeagues.length) {
-          hp.delete('league');
-          for (const v of validHashLeagues) hp.append('league', v);
-          const nextHash = hp.toString();
-          u.hash = nextHash ? `#${nextHash}` : '';
-        }
+      } else if (pruneLeague(hp)) {
+        const nextHash = hp.toString();
+        u.hash = nextHash ? `#${nextHash}` : '';
       }
     }
     cleanEventUrl = u.toString();
@@ -829,10 +822,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     timestamp: queuedTimestamp || nowIso(),
   };
 
-  const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-      ','
-    );
+  const EXTRA_EVENT_KEYS = csv(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+  );
   if (shareChannel) payload.shareChannel = shareChannel;
   if (shareSurface) payload.share_surface = shareSurface;
   if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;

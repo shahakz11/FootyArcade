@@ -49,33 +49,25 @@ const _resolveShellI18nSrc = () => {
 const loadShellI18n = _once(
   () =>
     new Promise((resolve, reject) => {
-      if (typeof window !== 'undefined' && window.FootyI18n) {
-        resolve(window.FootyI18n);
-        return;
-      }
-      if (
-        typeof document === 'undefined' ||
-        !document.head ||
-        typeof HTMLScriptElement === 'undefined'
-      ) {
-        reject(new Error('i18n_unavailable'));
-        return;
+      if (typeof window < 'u' && window.FootyI18n) return resolve(window.FootyI18n);
+      if (typeof document > 'u' || !document.head || typeof HTMLScriptElement > 'u') {
+        return reject();
       }
       const s = document.createElement('script');
       let done = false;
-      const finish = (ok, err) => {
+      const finish = (ok) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         s.remove?.();
         if (ok && window.FootyI18n) resolve(window.FootyI18n);
-        else reject(new Error(err));
+        else reject();
       };
-      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      const timer = setTimeout(finish, 3000);
       s.src = _resolveShellI18nSrc();
       s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      s.onload = () => finish(true);
+      s.onerror = () => finish(false);
       document.head.appendChild(s);
     })
 );
@@ -136,17 +128,14 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const action = el.getAttribute?.('data-action');
-        if (
-          el.id === 'lobby-stats-btn' ||
-          action === 'open-lobby-stats' ||
-          action === 'open-trophy-shelf'
-        ) {
+        const isTrophy = action === 'open-trophy-shelf';
+        if (el.id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy) {
           e.preventDefault?.();
-          const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
+          const view = isTrophy ? 'trophies' : el.dataset?.view || undefined;
           const entrySource =
             el.dataset?.entrySource ||
             el.getAttribute?.('data-entry-source') ||
-            (action === 'open-trophy-shelf'
+            (isTrophy
               ? 'trophy_shelf_trigger'
               : el.id === 'lobby-stats-btn'
                 ? 'lobby_stats_btn'
