@@ -396,8 +396,6 @@ LEAGUES = {
 }
 
 DISALLOWED_PLAYER_CLUBS = {
-    ("Marcus Rashford", "Barcelona"),
-    ("Marcus Rashford", "Aston Villa"),
     ("Paul Pogba", "Monaco"),
     ("Erling Haaland", "Barcelona"),
     ("Erling Haaland", "Real Madrid"),

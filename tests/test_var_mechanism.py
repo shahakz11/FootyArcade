@@ -2152,10 +2152,10 @@ class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase)
                 os.path.join(packs_root, "bundesliga", "player_chain"),
             )
 
-            # 1. Cross-league shared pool: pc_8a82c8059b6f is referenced only once in bundesliga
+            # 1. Cross-league shared pool: pc_5c9223cb0333 is referenced only once in bundesliga
             #    (currently harry-kane-15), so bundesliga's manifest drops it, but premier-league
             #    still references it — the pool file must stay on disk.
-            shared_pool_id = "pc_8a82c8059b6f"
+            shared_pool_id = "pc_5c9223cb0333"
             shared_pool_path = os.path.join(packs_root, "_pools", f"{shared_pool_id}.json")
             self.assertTrue(os.path.isfile(shared_pool_path))
 
@@ -2217,7 +2217,7 @@ class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase)
             )
 
             # 2. Same-league multi-reference pool: premier-league:gylfi-sigurdsson-1 also shares
-            #    pc_8a82c8059b6f with other premier-league puzzles — must still remain on disk.
+            #    pc_5c9223cb0333 with other premier-league puzzles — must still remain on disk.
             ok_same, msg_same = vdp.apply_approved_override_to_league_pack(
                 {
                     "rowIndex": 403,
@@ -2245,7 +2245,7 @@ class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase)
             packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
                 tmpdir, "bundesliga", ["player_chain"]
             )
-            old_pool_id = "pc_4e475c491484"
+            old_pool_id = "pc_b6b8cc5b46d6"
             old_pool_path = os.path.join(packs_root, "_pools", f"{old_pool_id}.json")
             self.assertTrue(os.path.isfile(old_pool_path))
             before_old_pool_bytes = open(old_pool_path, "rb").read()

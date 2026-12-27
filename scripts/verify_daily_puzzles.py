@@ -5283,6 +5283,70 @@ class PuzzleVerifier:
                             )
                         active_seen_canons.add(ac_canon)
 
+            # Tier 1 .player_career_db.pkl club-key and pool-parity audit
+            if self.check_pool_parity:
+                pc_c2e, _pc_ename, pc_eclubs = self._get_career_db_entities()
+                if pc_c2e:
+                    step_club_keys = []
+                    if club and not (club in canonical_countries and club != "Monaco"):
+                        step_club_keys.append(club)
+                    if isinstance(active_clubs, list):
+                        for ac in active_clubs:
+                            if ac and not (ac in canonical_countries and ac != "Monaco"):
+                                if ac not in step_club_keys:
+                                    step_club_keys.append(ac)
+                    for ck in step_club_keys:
+                        if ck not in pc_c2e:
+                            self.log_issue(
+                                "player_chain",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} club key '{ck}' is absent from .player_career_db.pkl",
+                                "club",
+                                ck,
+                            )
+                    if step_club_keys:
+                        norm_tpid = normalize_entity_id(target_player_id)
+                        if norm_tpid is not None:
+                            t_pkl_clubs = pc_eclubs.get(norm_tpid, ())
+                            missing_t_pkl = [ck for ck in step_club_keys if ck not in t_pkl_clubs]
+                            if missing_t_pkl:
+                                self.log_issue(
+                                    "player_chain",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Step {s_num} career-DB parity mismatch: target_player '{target}' "
+                                    f"(player_id={target_player_id}) lacks senior club(s) {missing_t_pkl} "
+                                    f"in .player_career_db.pkl",
+                                    "player",
+                                    target,
+                                )
+                        step_vids = st.get("valid_player_ids")
+                        if isinstance(step_vids, list) and len(step_vids) == len(valid):
+                            for vp, vpid in zip(valid, step_vids):
+                                if self._is_approved_override(
+                                    "player_chain", puzzle_num, f"step:{s_num}", vp
+                                ):
+                                    continue
+                                norm_vpid = normalize_entity_id(vpid)
+                                v_pkl_clubs = (
+                                    pc_eclubs.get(norm_vpid, ()) if norm_vpid is not None else ()
+                                )
+                                missing_v_pkl = [
+                                    ck for ck in step_club_keys if ck not in v_pkl_clubs
+                                ]
+                                if missing_v_pkl:
+                                    self.log_issue(
+                                        "player_chain",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Step {s_num} career-DB parity mismatch: player '{vp}' "
+                                        f"(player_id={vpid}) lacks senior club(s) {missing_v_pkl} "
+                                        f"in .player_career_db.pkl",
+                                        "player",
+                                        vp,
+                                    )
+
             if not valid or len(valid) == 0:
                 self.log_issue(
                     "player_chain", puzzle_num, "ERROR", f"Step {s_num} has 0 valid players"
@@ -5589,6 +5653,19 @@ class PuzzleVerifier:
         ) = self._get_passport_fc_career_index()
         club_key = normalize_passport_club_key(club, club_alias_norm) if club else ""
 
+        pf_pkl_c2e, _pf_pkl_ename, pf_pkl_eclubs = (
+            self._get_career_db_entities() if self.check_pool_parity else ({}, {}, {})
+        )
+        if self.check_pool_parity and pf_pkl_c2e and club and club not in pf_pkl_c2e:
+            self.log_issue(
+                "passport_fc",
+                puzzle_num,
+                "ERROR",
+                f"Club key '{club}' is absent from .player_career_db.pkl",
+                "club",
+                club,
+            )
+
         summary_lines = []
         step_combos = []
         for st in steps:
@@ -5685,6 +5762,30 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"Step {s_num} ({club} / {nat}): {label} '{vp}' "
                                 f"(player_id={pid_key}) is not club-verified for '{club}'",
+                                "player",
+                                vp,
+                            )
+
+                        # Tier 1 .player_career_db.pkl pool-parity guard
+                        if (
+                            self.check_pool_parity
+                            and pf_pkl_c2e
+                            and club
+                            and club in pf_pkl_c2e
+                            and not is_override
+                            and not (
+                                pid_key.startswith("custom:player:")
+                                and norm_vpid not in pf_pkl_eclubs
+                            )
+                            and club not in pf_pkl_eclubs.get(norm_vpid, ())
+                        ):
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({club} / {nat}) career-DB parity mismatch: "
+                                f"player '{vp}' (player_id={pid_key}) lacks senior club '{club}' "
+                                f"in .player_career_db.pkl",
                                 "player",
                                 vp,
                             )
@@ -6175,6 +6276,77 @@ class PuzzleVerifier:
                                 "player",
                                 a,
                             )
+
+                # Tier 1 .player_career_db.pkl club-key and pool-parity audit
+                if self.check_pool_parity and (m_cc or m_nc or m_cv):
+                    ab_pkl_c2e, _ab_pkl_ename, ab_pkl_eclubs = self._get_career_db_entities()
+                    if ab_pkl_c2e:
+                        from build_player_chain_datasets import clean_club_name as _ab_clean_club
+
+                        if m_cc:
+                            ab_req_clubs = [
+                                _ab_clean_club(m_cc.group(1).strip()) or m_cc.group(1).strip(),
+                                _ab_clean_club(m_cc.group(2).strip()) or m_cc.group(2).strip(),
+                            ]
+                        elif m_nc:
+                            ab_req_clubs = [
+                                _ab_clean_club(m_nc.group(2).strip()) or m_nc.group(2).strip()
+                            ]
+                        else:
+                            ab_req_clubs = [
+                                _ab_clean_club(m_cv.group(1).strip()) or m_cv.group(1).strip()
+                            ]
+                        for ck in ab_req_clubs:
+                            if ck not in ab_pkl_c2e:
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}): club key '{ck}' is absent from .player_career_db.pkl",
+                                    "club",
+                                    ck,
+                                )
+                        norm_ex_pid_ab = normalize_entity_id(excluded_player_id)
+                        if norm_ex_pid_ab is not None and not self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{t_num}", excluded_player
+                        ):
+                            ex_pkl_clubs = ab_pkl_eclubs.get(norm_ex_pid_ab, ())
+                            missing_ex_pkl = [c for c in ab_req_clubs if c not in ex_pkl_clubs]
+                            if missing_ex_pkl:
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}) career-DB parity mismatch: "
+                                    f"excluded_player '{excluded_player}' (player_id={excluded_player_id}) "
+                                    f"lacks senior club(s) {missing_ex_pkl} in .player_career_db.pkl",
+                                    "player",
+                                    excluded_player,
+                                )
+                        if has_aligned_ids:
+                            for a, aid in zip(answers, answer_ids):
+                                if self._is_approved_override(
+                                    "anyone_but", puzzle_num, f"table:{t_num}", a
+                                ):
+                                    continue
+                                norm_aid_ab = normalize_entity_id(aid)
+                                a_pkl_clubs = (
+                                    ab_pkl_eclubs.get(norm_aid_ab, ())
+                                    if norm_aid_ab is not None
+                                    else ()
+                                )
+                                missing_a_pkl = [c for c in ab_req_clubs if c not in a_pkl_clubs]
+                                if missing_a_pkl:
+                                    self.log_issue(
+                                        "anyone_but",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Table {t_num} ({t_label}) career-DB parity mismatch: "
+                                        f"player '{a}' (player_id={aid}) lacks senior club(s) "
+                                        f"{missing_a_pkl} in .player_career_db.pkl",
+                                        "player",
+                                        a,
+                                    )
 
             summary_lines.append(
                 f"- Table {t_num} ({t_label}): {len(answers)} answers (e.g. {answers[:3]})"
