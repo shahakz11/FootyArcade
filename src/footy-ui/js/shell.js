@@ -39,12 +39,8 @@ const _resolveShellI18nSrc = () => {
     document.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src');
   if (existing) return existing;
   const lang = isSpanishLocale() ? 'es' : 'en';
-  const base = runtimeState.entryScriptUrl;
-  if (base) {
-    const m = base.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
-    if (m) return `${m[1]}footy-i18n-shell.${lang}.min.js${m[2] || ''}`;
-  }
-  return `/games/footy-i18n-shell.${lang}.min.js`;
+  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+  return `${m ? m[1] : '/games/'}footy-i18n-shell.${lang}.min.js${m?.[2] || ''}`;
 };
 const loadShellI18n = _once(
   () =>
@@ -54,24 +50,24 @@ const loadShellI18n = _once(
         !document.head ||
         typeof HTMLScriptElement === 'undefined'
       ) {
-        reject(new Error('i18n_unavailable'));
+        reject();
         return;
       }
       const s = document.createElement('script');
       let done = false;
-      const finish = (ok, err) => {
+      const finish = (ok) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         s.remove?.();
         if (ok && window.FootyI18n) resolve(window.FootyI18n);
-        else reject(new Error(err));
+        else reject();
       };
-      const timer = setTimeout(() => finish(false, 'i18n_timeout'), 3000);
+      const timer = setTimeout(() => finish(false), 3000);
       s.src = _resolveShellI18nSrc();
       s.async = true;
-      s.onload = () => finish(true, 'i18n_missing');
-      s.onerror = () => finish(false, 'i18n_load_failed');
+      s.onload = () => finish(true);
+      s.onerror = () => finish(false);
       document.head.appendChild(s);
     })
 );
@@ -171,12 +167,12 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    const startDelegatedAnalytics = () =>
+    const start = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
     if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
+      requestIdleCallback(start, { timeout: 2000 });
     } else {
-      setTimeout(startDelegatedAnalytics, 1);
+      setTimeout(start, 1);
     }
   }
 );
