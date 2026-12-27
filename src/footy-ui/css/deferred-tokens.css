@@ -12,7 +12,6 @@
 
   /* Toast controls */
   --fa-toast-info-color: #92400e;
-  --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
 
 :root[data-theme='dark'] {
@@ -26,6 +25,5 @@
   --fa-badge-new-text: #38bdf8;
 
   /* Toast controls */
-  --fa-toast-info-color: #ffd700;
-  --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
+  --fa-toast-info-color: #f59e0b;
 }

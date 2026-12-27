@@ -7,7 +7,6 @@
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
   --fa-toast-info-color: #92400e;
-  --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
 :root[data-theme=dark] {
   --fa-surface-hover-bg: #334155;
@@ -15,8 +14,7 @@
   --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
   --fa-badge-new-border: rgba(56, 189, 248, 0.4);
   --fa-badge-new-text: #38bdf8;
-  --fa-toast-info-color: #ffd700;
-  --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
+  --fa-toast-info-color: #f59e0b;
 }
 
 /* src/footy-ui/css/notifications.css */
@@ -44,29 +42,29 @@
   border-radius: 12px;
   font-size: 0.85rem;
   font-weight: 700;
-  font-family: monospace;
-  letter-spacing: 0.05em;
+  font-family:
+    "Plus Jakarta Sans",
+    "Plus Jakarta Sans Fallback",
+    sans-serif;
+  letter-spacing: 0.01em;
   box-shadow: var(--fa-strip-shadow);
-  transition: all 0.3s ease;
+  transition: opacity 0.2s ease;
   animation: fa-toast-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   text-align: center;
   white-space: normal;
   word-break: break-word;
 }
 .fa-toast-success {
-  border-color: var(--fa-correct-hex) !important;
-  box-shadow: 0 0 15px rgba(var(--fa-correct-rgb), 0.3) !important;
-  color: var(--fa-correct-hex) !important;
+  border-left: 4px solid #059669;
+  color: var(--fa-correct-hex);
 }
 .fa-toast-error {
-  border-color: var(--fa-error-hex) !important;
-  box-shadow: 0 0 15px rgba(var(--fa-error-rgb), 0.3) !important;
-  color: var(--fa-error-hex) !important;
+  border-left: 4px solid #ef4444;
+  color: var(--fa-error-text);
 }
 .fa-toast-info {
-  border-color: var(--fa-toast-info-color) !important;
-  box-shadow: 0 0 15px var(--fa-toast-info-glow) !important;
-  color: var(--fa-toast-info-color) !important;
+  border-left: 4px solid #f59e0b;
+  color: var(--fa-toast-info-color);
 }
 @keyframes fa-toast-in {
   0% {
@@ -76,6 +74,13 @@
   100% {
     transform: translateY(0) scale(1);
     opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fa-toast-container,
+  .fa-toast-item {
+    animation: none !important;
+    transition: none !important;
   }
 }
 .fa-streak-risk-banner {
