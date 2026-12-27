@@ -1294,17 +1294,28 @@ def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, int, dict]
                 qual_hits += 1
             if step_nat in champ_set:
                 champ_hits += 1
-            steps.append(
-                {
-                    "step_number": int(r.get("step_number", 1) or 1),
-                    "difficulty": (r.get("difficulty") or "").strip(),
-                    "nationality": step_nat,
-                    "pool_size": p_size,
-                    "sample_players": s_players,
-                    "valid_players": v_players,
-                    "valid_player_ids": v_player_ids,
-                }
-            )
+            step_obj = {
+                "step_number": int(r.get("step_number", 1) or 1),
+                "difficulty": (r.get("difficulty") or "").strip(),
+                "nationality": step_nat,
+                "pool_size": p_size,
+                "valid_players": v_players,
+                "valid_player_ids": v_player_ids,
+            }
+            # passport_fc engine falls back to deduped valid_players[:3] when sample_players is omitted;
+            # keep chunk payloads under the 16 KiB gzip budget by omitting redundant sample_players.
+            dedup_prefix: list[str] = []
+            seen_prefix: set[str] = set()
+            for vp_name in v_players:
+                vp_key = str(vp_name or "").strip().lower()
+                if vp_key and vp_key not in seen_prefix:
+                    seen_prefix.add(vp_key)
+                    dedup_prefix.append(vp_name)
+                    if len(dedup_prefix) >= 3:
+                        break
+            if s_players and s_players != dedup_prefix:
+                step_obj["sample_players"] = s_players
+            steps.append(step_obj)
         game_data = {
             "club": club,
             "total_steps": int(rows[0].get("total_steps", len(steps)) or len(steps)),

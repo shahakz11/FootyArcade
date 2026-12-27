@@ -371,12 +371,19 @@ def load_data():
                 meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
                 if meta and meta["nationality"] and meta["name"]:
                     ekey = meta["entity_key"]
+                    pid_key = str(ekey)
                     p_canon = meta["name"]
                     p_nat = meta["nationality"]
                     if r.from_club_id in club_id_to_name:
-                        club_nat_entities[club_id_to_name[r.from_club_id]][p_nat][ekey] = p_canon
+                        f_key = club_id_to_key.get(r.from_club_id, "")
+                        if not f_key or f_key in entity_to_clubs.get(pid_key, set()):
+                            club_nat_entities[club_id_to_name[r.from_club_id]][p_nat][ekey] = (
+                                p_canon
+                            )
                     if r.to_club_id in club_id_to_name:
-                        club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
+                        t_key = club_id_to_key.get(r.to_club_id, "")
+                        if not t_key or t_key in entity_to_clubs.get(pid_key, set()):
+                            club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
     else:
         print(
             "Kaggle player-scores CSVs not present locally; building club pools from offline career club index."

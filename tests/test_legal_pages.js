@@ -512,26 +512,34 @@ for (const legalHref of ['/about.html', '/privacy.html', '/terms.html']) {
     `Target legal file ${legalHref} must exist`
   );
 }
-for (const esTarget of [
-  "'/es/about.html'",
-  "'/es/privacy.html'",
-  "'/es/terms.html'",
+for (const localizedTarget of [
+  "prefix + '/about.html'",
+  "prefix + '/privacy.html'",
+  "prefix + '/terms.html'",
   "'Acerca de'",
   "'Política de Privacidad'",
   "'Términos y Condiciones'",
   "'Preferencias de Cookies'",
   "'Top Fichajes'",
   "'Pasaporte FC'",
+  "'DESAFIO NÃO ENCONTRADO'",
+  "'Sobre'",
+  "'Política de Privacidade'",
+  "'Termos e Condições'",
+  "'Preferências de Cookies'",
+  "'Maiores Transferências'",
+  "'Passaporte FC'",
+  "'/games/footy-i18n-shell.pt.min.js?v=",
 ]) {
   assert(
-    fourOhFourHtml.includes(esTarget),
-    `404.html inline localization must include ${esTarget}`
+    fourOhFourHtml.includes(localizedTarget),
+    `404.html inline localization must include ${localizedTarget}`
   );
 }
 assert(
-  fourOhFourHtml.indexOf("'/es/privacy.html'") <
+  fourOhFourHtml.indexOf("prefix + '/privacy.html'") <
     fourOhFourHtml.indexOf('/games/footy-shell.min.js'),
-  '404.html Spanish localization must run synchronously before footy-shell.min.js loads'
+  '404.html Spanish & Portuguese localization must run synchronously before footy-shell.min.js loads'
 );
 console.log(
   '✓ Test 7 Passed: 404.html and all 12 hubs/guides link to existing localized legal files'

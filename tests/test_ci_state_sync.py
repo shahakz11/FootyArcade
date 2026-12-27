@@ -836,11 +836,15 @@ class TestWorkflowWiring(unittest.TestCase):
         record_slot_idx = content.index("- name: Record Completed Publishing Slot")
         sync_tiktok_idx = content.index("- name: Sync Rotated TikTok Secret")
         save_state_idx = content.index("- name: Save Automation State")
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", content)
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
         self.assertLess(resolve_slot_idx, window_guard_idx)
         self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
+        python_setup_block = content[python_idx:resolve_slot_idx]
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", python_setup_block)
+        self.assertIn("install: 'false'", python_setup_block)
         for heavy_idx in (
             ffmpeg_idx,
             install_py_idx,

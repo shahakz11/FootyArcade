@@ -62,7 +62,8 @@
       streak_modal_repair_cta: 'Repair Yesterday',
       rem_desc_local: 'Choose when to get reminded before the {resetTime} reset',
       backup_section_title: 'BACKUP & RESTORE',
-      backup_desc: 'Save or move your game history and streaks across devices with no account.',
+      backup_desc:
+        'Save or move your history, streaks, milestones, and private leagues across devices with no account.',
       backup_copy_code: 'Copy Backup Code',
       backup_copied: 'Backup code copied to clipboard!',
       backup_export_json: 'Export JSON',
@@ -76,6 +77,35 @@
       backup_confirm_replace: 'Click "Restore Data" again to confirm replacing all local data.',
       backup_success: 'Data restored ({count} records)!',
       backup_error_empty: 'Paste a backup code or import a JSON file first.',
+      backup_error_too_large: 'This backup is too large to import. Try copying a fresh code.',
+      backup_error_invalid_code:
+        'That backup code looks incomplete or damaged. Copy the full code and try again.',
+      backup_error_invalid_json:
+        'Could not read that backup. Check that you pasted the full code or chose a Playmaker file.',
+      backup_error_invalid_type:
+        'Unsupported backup format. Paste a Playmaker code or choose a backup file.',
+      backup_error_invalid_schema:
+        'This does not look like a Playmaker backup. Copy a fresh code from Settings.',
+      backup_error_unsupported_version:
+        'This backup was made with a newer version of Playmaker. Refresh the page and try again.',
+      backup_error_invalid_app:
+        'This file is not a Playmaker backup. Choose a backup exported from Playmaker.',
+      backup_error_invalid_keys:
+        'This backup is missing your saved progress. Export a fresh backup and try again.',
+      backup_error_too_many_keys:
+        'This backup has too many entries to restore. Export a fresh backup and try again.',
+      backup_error_disallowed_key:
+        'This backup contains unrecognized data and cannot be restored. Export a fresh backup.',
+      backup_error_invalid_value:
+        'Some saved progress in this backup is damaged. Export a fresh backup and try again.',
+      backup_error_storage_unavailable:
+        'Browser storage is unavailable. Allow site data or exit private browsing and try again.',
+      backup_error_storage_write_failed:
+        'Could not save restored progress. Free up browser storage space and try again.',
+      backup_error_export_code: 'Could not create your backup code right now. Please try again.',
+      backup_error_export_json: 'Could not download your backup file right now. Please try again.',
+      backup_error_file_read:
+        'Could not read the selected file. Please choose your backup file again.',
       stats_backup_btn: 'Backup / Restore',
       stats_title: 'Statistics',
       stats_btn_aria: 'View statistics',
@@ -762,7 +792,8 @@
       streak_modal_repair_cta: 'Reparar ayer',
       rem_desc_local: 'Elige cuándo recibir aviso antes del reinicio {resetTime}',
       backup_section_title: 'COPIA DE SEGURIDAD Y RESTAURACIÓN',
-      backup_desc: 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.',
+      backup_desc:
+        'Guarda o mueve tu historial, rachas, logros y ligas privadas entre dispositivos sin crear cuenta.',
       backup_copy_code: 'Copiar Código',
       backup_copied: '¡Código de copia de seguridad copiado!',
       backup_export_json: 'Exportar JSON',
@@ -776,6 +807,37 @@
       backup_confirm_replace: 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.',
       backup_success: '¡Datos restaurados ({count} registros)!',
       backup_error_empty: 'Pega un código de copia o selecciona un archivo JSON.',
+      backup_error_too_large: 'Esta copia es demasiado grande. Intenta copiar un código nuevo.',
+      backup_error_invalid_code:
+        'Ese código parece incompleto o dañado. Copia el código completo e inténtalo de nuevo.',
+      backup_error_invalid_json:
+        'No pudimos leer esa copia. Comprueba que pegaste el código completo o elegiste un archivo de Playmaker.',
+      backup_error_invalid_type:
+        'Este formato de copia no es compatible. Pega un código de Playmaker o elige un archivo de copia.',
+      backup_error_invalid_schema:
+        'Esto no parece una copia de Playmaker. Copia un código nuevo desde Ajustes.',
+      backup_error_unsupported_version:
+        'Esta copia se creó con una versión más reciente de Playmaker. Recarga la página e inténtalo de nuevo.',
+      backup_error_invalid_app:
+        'Este archivo no es una copia de Playmaker. Elige una copia exportada desde Playmaker.',
+      backup_error_invalid_keys:
+        'A esta copia le falta tu progreso guardado. Exporta una copia nueva e inténtalo de nuevo.',
+      backup_error_too_many_keys:
+        'Esta copia tiene demasiados registros para restaurar. Exporta una copia nueva e inténtalo de nuevo.',
+      backup_error_disallowed_key:
+        'Esta copia contiene datos no reconocidos y no se puede restaurar. Exporta una copia nueva.',
+      backup_error_invalid_value:
+        'Algunos datos guardados en esta copia están dañados. Exporta una copia nueva e inténtalo de nuevo.',
+      backup_error_storage_unavailable:
+        'El almacenamiento del navegador no está disponible. Permite datos del sitio o sal del modo privado e inténtalo de nuevo.',
+      backup_error_storage_write_failed:
+        'No se pudo guardar el progreso restaurado. Libera espacio en el navegador e inténtalo de nuevo.',
+      backup_error_export_code:
+        'No se pudo crear tu código de copia ahora mismo. Inténtalo de nuevo.',
+      backup_error_export_json:
+        'No se pudo descargar tu archivo de copia ahora mismo. Inténtalo de nuevo.',
+      backup_error_file_read:
+        'No se pudo leer el archivo seleccionado. Vuelve a elegir tu archivo de copia.',
       stats_backup_btn: 'Copia / Restaurar',
       stats_title: 'Estadísticas',
       stats_btn_aria: 'Ver estadísticas',
@@ -1470,7 +1532,7 @@
       rem_desc_local: 'Escolha quando receber lembrete antes do reinício às {resetTime}',
       backup_section_title: 'BACKUP E RESTAURAÇÃO',
       backup_desc:
-        'Salve ou transfira seu histórico e sequências entre dispositivos sem criar conta.',
+        'Salve ou transfira seu histórico, sequências, conquistas e ligas privadas entre dispositivos sem criar conta.',
       backup_copy_code: 'Copiar Código de Backup',
       backup_copied: 'Código de backup copiado!',
       backup_export_json: 'Exportar JSON',
@@ -1485,6 +1547,37 @@
         'Clique em "Restaurar Dados" novamente para confirmar a substituição de todos os dados locais.',
       backup_success: 'Dados restaurados ({count} registros)!',
       backup_error_empty: 'Cole um código de backup ou importe um arquivo JSON primeiro.',
+      backup_error_too_large: 'Este backup é grande demais. Tente copiar um novo código.',
+      backup_error_invalid_code:
+        'Esse código parece incompleto ou danificado. Copie o código completo e tente novamente.',
+      backup_error_invalid_json:
+        'Não foi possível ler esse backup. Confira se colou o código completo ou escolheu um arquivo do Playmaker.',
+      backup_error_invalid_type:
+        'Formato de backup não compatível. Cole um código do Playmaker ou escolha um arquivo de backup.',
+      backup_error_invalid_schema:
+        'Isso não parece um backup do Playmaker. Copie um novo código nas Configurações.',
+      backup_error_unsupported_version:
+        'Este backup foi feito em uma versão mais recente do Playmaker. Recarregue a página e tente novamente.',
+      backup_error_invalid_app:
+        'Este arquivo não é um backup do Playmaker. Escolha um backup exportado do Playmaker.',
+      backup_error_invalid_keys:
+        'Este backup está sem o seu progresso salvo. Exporte um novo backup e tente novamente.',
+      backup_error_too_many_keys:
+        'Este backup tem registros demais para restaurar. Exporte um novo backup e tente novamente.',
+      backup_error_disallowed_key:
+        'Este backup contém dados não reconhecidos e não pode ser restaurado. Exporte um novo backup.',
+      backup_error_invalid_value:
+        'Alguns dados salvos neste backup estão danificados. Exporte um novo backup e tente novamente.',
+      backup_error_storage_unavailable:
+        'O armazenamento do navegador não está disponível. Permita dados do site ou saia do modo privado e tente novamente.',
+      backup_error_storage_write_failed:
+        'Não foi possível salvar o progresso restaurado. Libere espaço no navegador e tente novamente.',
+      backup_error_export_code:
+        'Não foi possível criar seu código de backup agora. Tente novamente.',
+      backup_error_export_json:
+        'Não foi possível baixar seu arquivo de backup agora. Tente novamente.',
+      backup_error_file_read:
+        'Não foi possível ler o arquivo selecionado. Escolha seu arquivo de backup novamente.',
       stats_backup_btn: 'Backup / Restaurar',
       stats_title: 'Estatísticas',
       stats_btn_aria: 'Ver estatísticas',
@@ -2187,12 +2280,13 @@
       '/answers/;/es/respuestas/',
     addRoute
   );
-  'brasileirao,copa-libertadores'
-    .split(',')
-    .forEach((s) => addRoute(`/leagues/${s}/`, `/es/ligas/${s}/`, `/pt/ligas/${s}/`));
-  'flamengo,palmeiras,benfica,porto,sporting-cp'
-    .split(',')
-    .forEach((s) => addRoute(`/clubs/${s}/`, `/es/clubes/${s}/`, `/pt/clubes/${s}/`));
+  _each(
+    'leagues/;ligas/;brasileirao,copa-libertadores;/\n' +
+      'clubs/;clubes/;flamengo,palmeiras,benfica,porto,sporting-cp;/\n' +
+      ';;about,contact,privacy,terms,report-bug;.html',
+    (e, p, l, x) =>
+      l.split(',').forEach((k) => addRoute(`/${e}${k}${x}`, `/es/${p}${k}${x}`, `/pt/${p}${k}${x}`))
+  );
   _each(
     'football-wordle-games;juegos-wordle-futbol\n' +
       'how-to-play;como-jugar\n' +

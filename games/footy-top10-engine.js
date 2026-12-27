@@ -243,13 +243,11 @@
     let initialListLength = 0;
 
     function getLocale() {
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.getLocale === 'function') {
-        return FootyUI.getLocale();
-      }
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-        return FootyI18n.getLang();
-      }
-      return 'en';
+      return (
+        (typeof FootyUI !== 'undefined' && FootyUI.getLocale?.()) ||
+        (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.()) ||
+        'en'
+      );
     }
 
     function pickLoc(en, es, pt) {
@@ -258,12 +256,29 @@
     }
 
     function recordTimelineStep(entry) {
-      if (global.FootyEngineKit && typeof global.FootyEngineKit.appendGuessHistory === 'function') {
+      if (global.FootyEngineKit?.appendGuessHistory) {
         global.FootyEngineKit.appendGuessHistory(guessHistory, entry);
       } else {
         guessHistory.push({ step: guessHistory.length + 1, ...entry });
         if (guessHistory.length > 40) guessHistory = guessHistory.slice(-40);
       }
+    }
+
+    function sanitizeRestoredGuessHistory(entries) {
+      if (!Array.isArray(entries)) return [];
+      const list = global.FootyEngineKit?.normalizeGuessHistory?.(entries) || entries.slice(-40);
+      const prompt = String(activeGameData?.name || '')
+        .trim()
+        .toLowerCase();
+      return list.map((s) => {
+        if (!s?.target) return s;
+        if (s.action === 'guess' || (prompt && String(s.target).trim().toLowerCase() === prompt)) {
+          const c = { ...s };
+          delete c.target;
+          return c;
+        }
+        return s;
+      });
     }
 
     // ── FootyUI components ────────────────────────────────────
@@ -305,11 +320,7 @@
 
       gameOver = true;
       score = result.score;
-      guessHistory = Array.isArray(result.guessHistory)
-        ? global.FootyEngineKit?.normalizeGuessHistory
-          ? global.FootyEngineKit.normalizeGuessHistory(result.guessHistory)
-          : result.guessHistory.slice(-40)
-        : [];
+      guessHistory = sanitizeRestoredGuessHistory(result.guessHistory);
       $('score-counter').textContent = score;
 
       // Reveal all rows
@@ -459,9 +470,7 @@
         wrongGuesses.restore(saved.wrongGuesses);
       }
       if (Array.isArray(saved.guessHistory)) {
-        guessHistory = global.FootyEngineKit?.normalizeGuessHistory
-          ? global.FootyEngineKit.normalizeGuessHistory(saved.guessHistory)
-          : saved.guessHistory.slice(-40);
+        guessHistory = sanitizeRestoredGuessHistory(saved.guessHistory);
       }
 
       // Apply visual updates to rows
@@ -927,7 +936,6 @@
           livesLeft: livesCtrl.get(),
           clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
           totalClues: items.length,
-          target: puzzleTarget,
         });
         checkWinLoss();
         saveCurrentProgress();
@@ -970,7 +978,6 @@
           livesLeft: remainingLives,
           clueNum: score,
           totalClues: items.length,
-          target: puzzleTarget,
         });
         if (varLifecycle) {
           varLifecycle.handleLifeLoss({
@@ -1100,7 +1107,6 @@
           livesLeft: livesCtrl.get(),
           clueNum: insertedIndex + 1,
           totalClues: items.length,
-          target: activeGameData.name || '',
         });
 
         checkWinLoss();

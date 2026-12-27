@@ -987,7 +987,7 @@ def _parse_html_tag_attrs(tag: str) -> dict[str, str]:
     return attrs
 
 
-_PWA_BUFFER_EXEMPT_HTML = frozenset({"offline.html", "es/offline.html"})
+_PWA_BUFFER_EXEMPT_HTML = frozenset({"offline.html", "es/offline.html", "pt/offline.html"})
 
 
 def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
@@ -1605,6 +1605,8 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:
         trilingual_groups.append((en_path, es_path, pt_path))
+    for slug in ("about", "contact", "privacy", "terms", "report-bug"):
+        trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
     sitemap_core_path = dist_dir / "sitemap-core.xml"
     sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
