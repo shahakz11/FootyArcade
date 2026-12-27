@@ -24,7 +24,6 @@ assets/
 private/
 reports/
 mockups/
-supabase/
 
 # Lockfiles & large/generated data files
 package-lock.json

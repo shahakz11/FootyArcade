@@ -144,6 +144,38 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
         )
         self.assertNotIn("immutable", puzzles_headers.get("Cache-Control", ""))
 
+    def test_directory_index_hubs_have_must_revalidate_cache_headers(self):
+        from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS
+
+        expected_sources: set[str] = {"/", "/es/"}
+        non_hub_top_dirs = {"games", "assets", "es"}
+        for dirname in ALLOWED_PUBLIC_DIRS:
+            if dirname in non_hub_top_dirs:
+                continue
+            expected_sources.add(f"/{dirname}/**")
+
+        es_dir = REPO_ROOT / "es"
+        for subdir in sorted(p for p in es_dir.iterdir() if p.is_dir()):
+            if subdir.name.startswith(".") or subdir.name == "games":
+                continue
+            expected_sources.add(f"/es/{subdir.name}/**")
+
+        rules_by_source = {
+            r.get("source"): {h["key"]: h["value"] for h in r.get("headers", [])}
+            for r in self.header_rules
+        }
+        for source in sorted(expected_sources):
+            self.assertIn(
+                source,
+                rules_by_source,
+                f"Missing Cache-Control header rule in firebase.json for staged hub route: {source}",
+            )
+            self.assertEqual(
+                rules_by_source[source].get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Expected must-revalidate Cache-Control for staged hub route: {source}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

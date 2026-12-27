@@ -41,6 +41,7 @@ private/tiktok_*.log
 StartBacklog.command
 skills-lock.json.bak
 firebase-debug.log
+supabase/.temp/
 
 # Firebase Hosting staged output & deploy cache
 dist/
