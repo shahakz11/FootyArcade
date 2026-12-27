@@ -3679,15 +3679,21 @@ jobs:
                     "deps",
                     f".github/dependabot.yml entry {pair!r} must set commit-message prefix 'deps'",
                 )
-                self.assertIn(
-                    "dependencies",
+                self.assertEqual(
                     entry["labels"],
-                    f".github/dependabot.yml entry {pair!r} must include the 'dependencies' label",
+                    ["dependencies"],
+                    (
+                        f".github/dependabot.yml entry {pair!r} must only use valid existing "
+                        "repository labels (['dependencies'])"
+                    ),
                 )
-                self.assertIn(
+                self.assertNotIn(
                     ecosystem,
                     entry["labels"],
-                    f".github/dependabot.yml entry {pair!r} must include the {ecosystem!r} label",
+                    (
+                        f".github/dependabot.yml entry {pair!r} must not reference non-existent "
+                        f"label {ecosystem!r}"
+                    ),
                 )
                 groups = entry["groups"]
                 self.assertGreater(
