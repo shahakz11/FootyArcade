@@ -1461,10 +1461,10 @@ export function FootyModal(cfg, facade) {
             if (!alreadyViewedToday) {
               trackEvent('streak_risk_banner_view', {
                 surface: 'end_modal',
-                comeback_status: 'repair_available',
                 arcade_streak: metrics.recoverableStreak,
                 streak_freezes_remaining: freezes,
                 date_key: todayKey,
+                extraDetails: 'comeback_status: repair_available',
                 ...(activeGameId ? { gameId: activeGameId } : {}),
               });
             }
@@ -1473,11 +1473,11 @@ export function FootyModal(cfg, facade) {
               repairCtaEl.addEventListener?.('click', () => {
                 trackEvent('streak_repair_cta_click', {
                   surface: 'end_modal',
-                  comeback_status: 'repair_available',
                   arcade_streak: metrics.recoverableStreak,
                   to_game: repairTarget.gameId || '',
                   locale: isEs ? 'es' : 'en',
                   date_key: todayKey,
+                  extraDetails: 'comeback_status: repair_available',
                   ...(activeGameId ? { gameId: activeGameId } : {}),
                 });
               });
