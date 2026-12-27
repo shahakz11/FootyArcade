@@ -2016,6 +2016,140 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 guard.assert_no_errors(f"result modal label-in-name {lang} {theme}")
 
+    def test_permalink_nav_label_in_name_en_and_es(self):
+        """EN and ES daily and _d1 archive game pages pass axe-core label-content-name-mismatch in Light and Dark themes and retain mobile accessible names."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js")
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        desktop_cases = [
+            ("/games/top_transfers.html", "en", "Prev", None, "light"),
+            ("/games/top_transfers.html", "en", "Prev", None, "dark"),
+            ("/games/top_transfers_d1.html", "en", "Prev", "Next", "light"),
+            ("/games/top_transfers_d1.html", "en", "Prev", "Next", "dark"),
+            ("/es/games/top_transfers.html", "es", "Ant.", None, "light"),
+            ("/es/games/top_transfers.html", "es", "Ant.", None, "dark"),
+            ("/es/games/top_transfers_d1.html", "es", "Ant.", "Sig.", "light"),
+            ("/es/games/top_transfers_d1.html", "es", "Ant.", "Sig.", "dark"),
+            ("/games/linem_up.html", "en", "Prev", None, "light"),
+            ("/es/games/linem_up_d1.html", "es", "Ant.", "Sig.", "dark"),
+        ]
+        for route, lang, expected_back_prefix, expected_front_prefix, theme in desktop_cases:
+            with self.subTest(route=route, lang=lang, theme=theme, viewport="desktop"):
+                page, guard = self._new_guarded_page(viewport={"width": 1280, "height": 800})
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('footy_theme', {theme!r});
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    localStorage.setItem('footy_v2_linem_up_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_linem_up', '1');
+                    localStorage.setItem('footy_cookie_consent', 'declined');
+                    """
+                )
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                page.evaluate(
+                    "(t) => document.documentElement.setAttribute('data-theme', t)", theme
+                )
+                page.wait_for_function(
+                    "() => Boolean(document.getElementById('nav-back-btn')?.getAttribute('data-nav-status'))",
+                    timeout=5000,
+                )
+
+                nav_info = page.evaluate(
+                    """() => {
+                        const inspect = (id) => {
+                            const btn = document.getElementById(id);
+                            if (!btn) return null;
+                            const dot = btn.querySelector('.fa-nav-status-dot');
+                            const svg = btn.querySelector('svg');
+                            return {
+                                ariaLabel: btn.getAttribute('aria-label') || '',
+                                title: btn.getAttribute('title') || '',
+                                dotAriaHidden: dot ? dot.getAttribute('aria-hidden') : null,
+                                svgAriaHidden: svg ? svg.getAttribute('aria-hidden') : null,
+                            };
+                        };
+                        return {
+                            back: inspect('nav-back-btn'),
+                            front: inspect('nav-front-btn'),
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    nav_info["back"]["ariaLabel"].startswith(expected_back_prefix),
+                    f"{route} ({theme}): #nav-back-btn aria-label must start with {expected_back_prefix!r}, got {nav_info['back']['ariaLabel']!r}",
+                )
+                self.assertEqual(nav_info["back"]["ariaLabel"], nav_info["back"]["title"])
+                self.assertEqual(nav_info["back"]["dotAriaHidden"], "true")
+                self.assertEqual(nav_info["back"]["svgAriaHidden"], "true")
+
+                if expected_front_prefix is not None:
+                    self.assertTrue(
+                        nav_info["front"]["ariaLabel"].startswith(expected_front_prefix),
+                        f"{route} ({theme}): #nav-front-btn aria-label must start with {expected_front_prefix!r}, got {nav_info['front']['ariaLabel']!r}",
+                    )
+                    self.assertEqual(nav_info["front"]["ariaLabel"], nav_info["front"]["title"])
+                    self.assertEqual(nav_info["front"]["dotAriaHidden"], "true")
+                    self.assertEqual(nav_info["front"]["svgAriaHidden"], "true")
+
+                if axe_src:
+                    page.add_script_tag(content=axe_src)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['label-content-name-mismatch'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"axe-core label-content-name-mismatch violations on {route} ({theme}): {violations}",
+                    )
+
+                guard.assert_no_errors(f"permalink nav label-in-name {route} {theme}")
+
+        # Mobile 320x640 check: hidden sm:inline hides the visible text span, so aria-label must stay populated
+        for route, expected_back_prefix, expected_front_prefix in (
+            ("/games/top_transfers_d1.html", "Prev", "Next"),
+            ("/es/games/top_transfers_d1.html", "Ant.", "Sig."),
+        ):
+            with self.subTest(route=route, viewport="320x640"):
+                page, guard = self._new_guarded_page(viewport={"width": 320, "height": 640})
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    localStorage.setItem('footy_cookie_consent', 'declined');
+                    """
+                )
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => Boolean(document.getElementById('nav-back-btn')?.getAttribute('data-nav-status'))",
+                    timeout=5000,
+                )
+                mobile_labels = page.evaluate(
+                    """() => ({
+                        back: document.getElementById('nav-back-btn')?.getAttribute('aria-label') || '',
+                        front: document.getElementById('nav-front-btn')?.getAttribute('aria-label') || '',
+                    })"""
+                )
+                self.assertTrue(
+                    mobile_labels["back"].startswith(expected_back_prefix),
+                    f"{route} (320x640): expected #nav-back-btn aria-label starting with {expected_back_prefix!r}, got {mobile_labels['back']!r}",
+                )
+                self.assertTrue(
+                    mobile_labels["front"].startswith(expected_front_prefix),
+                    f"{route} (320x640): expected #nav-front-btn aria-label starting with {expected_front_prefix!r}, got {mobile_labels['front']!r}",
+                )
+                guard.assert_no_errors(f"permalink nav mobile accessible name {route}")
+
     def test_lobby_and_modal_resume_cta_priority_en_and_es(self):
         """Unplayed games outrank in_progress in lobby/modal with 2 modal quick-pick chips; RESUME:/REANUDAR: activates when zero unplayed remain."""
         cases = (

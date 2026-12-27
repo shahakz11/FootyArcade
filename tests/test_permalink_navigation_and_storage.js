@@ -1140,7 +1140,14 @@ async function run() {
   });
 
   await test('initDayNavigation renders storage-backed status dots, localized labels, and degrades gracefully on storage errors', () => {
-    // 1. EN permalink with in_progress back target and won front target
+    const withVisibleSpan = (el, text) => {
+      const span = makeElement('SPAN');
+      span.textContent = text;
+      el.appendChild(span);
+      return el;
+    };
+
+    // 1. EN permalink with in_progress back target and won front target (fallback without spans)
     {
       const backA = makeElement('A');
       const frontA = makeElement('A');
@@ -1162,9 +1169,10 @@ async function run() {
       assert.strictEqual(res.frontStatus, 'won');
       assert.strictEqual(backA.getAttribute('data-nav-status'), 'in_progress');
       assert.strictEqual(frontA.getAttribute('data-nav-status'), 'won');
-      assert.strictEqual(backA.getAttribute('aria-label'), 'Previous puzzle #41 — In progress');
-      assert.strictEqual(backA.getAttribute('title'), 'Previous puzzle #41 — In progress');
-      assert.strictEqual(frontA.getAttribute('aria-label'), 'Next puzzle #43 — Solved');
+      assert.strictEqual(backA.getAttribute('aria-label'), 'Prev: puzzle #41 (In progress)');
+      assert.strictEqual(backA.getAttribute('title'), 'Prev: puzzle #41 (In progress)');
+      assert.strictEqual(frontA.getAttribute('aria-label'), 'Next: puzzle #43 (Solved)');
+      assert.strictEqual(frontA.getAttribute('title'), 'Next: puzzle #43 (Solved)');
 
       const backDots = backA.children.filter((c) => c.classList.contains('fa-nav-status-dot'));
       assert.strictEqual(backDots.length, 1, 'Back button must have exactly 1 status dot');
@@ -1199,10 +1207,10 @@ async function run() {
       );
     }
 
-    // 2. ES offset route (_d1.html) resolves partial back status and today's loss front status
+    // 2. ES offset route (_d1.html) with visible Ant./Sig. spans resolves partial back status and today's loss front status
     {
-      const backA = makeElement('A');
-      const frontA = makeElement('A');
+      const backA = withVisibleSpan(makeElement('A'), 'Ant.');
+      const frontA = withVisibleSpan(makeElement('A'), 'Sig.');
       const { sandbox } = createSandbox({
         pathname: '/es/games/player_chain_d1.html',
         elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
@@ -1220,11 +1228,63 @@ async function run() {
       assert.strictEqual(res.mode, 'offset');
       assert.strictEqual(res.backStatus, 'partial');
       assert.strictEqual(res.frontStatus, 'loss');
-      assert.strictEqual(backA.getAttribute('aria-label'), 'Puzzle anterior #98 — Parcial');
-      assert.strictEqual(frontA.getAttribute('aria-label'), 'Puzzle de hoy — Fallado');
+      assert.strictEqual(backA.getAttribute('aria-label'), 'Ant.: puzzle #98 (Parcial)');
+      assert.strictEqual(backA.getAttribute('title'), 'Ant.: puzzle #98 (Parcial)');
+      assert.strictEqual(frontA.getAttribute('aria-label'), 'Sig.: Puzzle de hoy (Fallado)');
+      assert.strictEqual(frontA.getAttribute('title'), 'Sig.: Puzzle de hoy (Fallado)');
     }
 
-    // 3. Private browsing / throwing localStorage degrades gracefully without status dots
+    // 3. EN daily + _d1 archive (isToday) with visible Prev/Next spans and ES daily with Ant. span
+    {
+      const enBackDaily = withVisibleSpan(makeElement('A'), 'Prev');
+      const enFrontDaily = withVisibleSpan(makeElement('A'), 'Next');
+      const enDailyEnv = createSandbox({
+        pathname: '/games/player_chain.html',
+        elements: { 'nav-back-btn': enBackDaily, 'nav-front-btn': enFrontDaily },
+      });
+      enDailyEnv.sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 100,
+        pathname: '/games/player_chain.html',
+      });
+      assert.strictEqual(enBackDaily.getAttribute('aria-label'), 'Prev: puzzle #99 (Unplayed)');
+      assert.ok(enBackDaily.getAttribute('aria-label').startsWith('Prev'));
+      assert.strictEqual(enFrontDaily.getAttribute('aria-disabled'), 'true');
+
+      const enBackD1 = withVisibleSpan(makeElement('A'), 'Prev');
+      const enFrontD1 = withVisibleSpan(makeElement('A'), 'Next');
+      const enD1Env = createSandbox({
+        pathname: '/games/player_chain_d1.html',
+        elements: { 'nav-back-btn': enBackD1, 'nav-front-btn': enFrontD1 },
+      });
+      const stEn = new enD1Env.sandbox.FootyUI.FootyStorage('player_chain');
+      stEn.recordResult(100, true, 4, 4, false, 'win');
+      enD1Env.sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 99,
+        dayOffset: 1,
+        pathname: '/games/player_chain_d1.html',
+      });
+      assert.strictEqual(enBackD1.getAttribute('aria-label'), 'Prev: puzzle #98 (Unplayed)');
+      assert.strictEqual(enFrontD1.getAttribute('aria-label'), "Next: Today's puzzle (Solved)");
+      assert.ok(enFrontD1.getAttribute('aria-label').startsWith('Next'));
+
+      const esBackDaily = withVisibleSpan(makeElement('A'), 'Ant.');
+      const esFrontDaily = withVisibleSpan(makeElement('A'), 'Sig.');
+      const esDailyEnv = createSandbox({
+        pathname: '/es/games/player_chain.html',
+        elements: { 'nav-back-btn': esBackDaily, 'nav-front-btn': esFrontDaily },
+      });
+      esDailyEnv.sandbox.FootyUI.initDayNavigation({
+        gameId: 'player_chain',
+        puzzleNum: 100,
+        pathname: '/es/games/player_chain.html',
+      });
+      assert.strictEqual(esBackDaily.getAttribute('aria-label'), 'Ant.: puzzle #99 (Sin jugar)');
+      assert.ok(esBackDaily.getAttribute('aria-label').startsWith('Ant.'));
+    }
+
+    // 4. Private browsing / throwing localStorage degrades gracefully without status dots
     {
       const backA = makeElement('A');
       const frontA = makeElement('A');
