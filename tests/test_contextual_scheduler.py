@@ -68,7 +68,7 @@ class TestContextualScheduler(unittest.TestCase):
         non_canonical = [
             (fx.get("date"), field, fx.get(field))
             for fx in self.fixtures
-            if fx.get("competition") not in intl_comps
+            if fx.get("competition") not in intl_comps and not fx.get("milestone")
             for field in ("home_club", "away_club")
             if fx.get(field) not in canonical_names
         ]
@@ -1294,6 +1294,8 @@ class TestContextualScheduler(unittest.TestCase):
                 if tt % 2 == 0 and meta["puzzle_to_transfer_nat"].get(tt) in nations:
                     tt_intl_aligned += 1
             else:
+                if not ctx.get("home_club") and not ctx.get("away_club"):
+                    continue
                 club_days += 1
                 clubs = {
                     canonicalize_club_name(ctx.get("home_club", "")),
@@ -1717,7 +1719,9 @@ class TestContextualScheduler(unittest.TestCase):
                 td_last_played[td_p] = cur_date
                 continue
             comp = canonicalize_competition_name(ctx.get("competition", ""))
-            if comp in cps.INTERNATIONAL_COMPETITIONS:
+            if comp in cps.INTERNATIONAL_COMPETITIONS or (
+                not ctx.get("home_club") and not ctx.get("away_club")
+            ):
                 td_last_played[td_p] = cur_date
                 continue
             club_days += 1
@@ -1998,7 +2002,9 @@ class TestContextualScheduler(unittest.TestCase):
             if not ctx:
                 continue
             comp = canonicalize_competition_name(ctx.get("competition", ""))
-            if comp in cps.INTERNATIONAL_COMPETITIONS:
+            if comp in cps.INTERNATIONAL_COMPETITIONS or (
+                not ctx.get("home_club") and not ctx.get("away_club")
+            ):
                 continue
             club_days += 1
             h = canonicalize_club_name(ctx.get("home_club", ""))
@@ -2854,7 +2860,7 @@ class TestContextualScheduler(unittest.TestCase):
             if not ("2026-12-26" <= d_str <= "2027-05-30"):
                 continue
             ctx = self.ledger[d_str].get("matchday_context")
-            if not ctx:
+            if not ctx or (not ctx.get("home_club") and not ctx.get("away_club")):
                 continue
             total_md += 1
             pnum = self.ledger[d_str]["puzzles"]["more_or_less"]
@@ -3677,6 +3683,113 @@ class TestContextualScheduler(unittest.TestCase):
             0.02,
             f"Overall unscheduled puzzle rate {total_unused}/{total_pool} ({total_unused / total_pool:.2%}) must be under 2%",
         )
+
+    def test_top_scorers_and_linem_up_nationality_indexing_and_intl_alignment(self):
+        """Verifies scorers/linem_up nationality indices and 100% post-freeze international alignment."""
+        import csv
+
+        from scripts.contextual_puzzle_scheduler import (
+            canonicalize_nationality,
+            load_puzzle_metadata,
+        )
+
+        meta = load_puzzle_metadata()
+        scorers_nat = meta["scorers_nat_puzzles"]
+        linem_up_nat = meta["linem_up_nat_puzzles"]
+        p2_scorers = meta["puzzle_to_scorers_nats"]
+        p2_linem_up = meta["puzzle_to_linem_up_nats"]
+
+        top_nations = (
+            "spain",
+            "france",
+            "england",
+            "germany",
+            "italy",
+            "portugal",
+            "netherlands",
+            "brazil",
+            "argentina",
+        )
+        for nat in top_nations:
+            self.assertGreater(
+                len(scorers_nat.get(nat, [])),
+                0,
+                f"Expected non-empty scorers_nat_puzzles pool for '{nat}'",
+            )
+            self.assertGreater(
+                len(linem_up_nat.get(nat, [])),
+                0,
+                f"Expected non-empty linem_up_nat_puzzles pool for '{nat}'",
+            )
+
+        # Verify linem_up_nat_puzzles prioritizes hidden-player nationality matches over non-hidden ones
+        with open(os.path.join(BASE_DIR, "daily_linem_up_games.csv"), encoding="utf-8") as f:
+            hidden_nats_by_pnum = {}
+            for idx, row in enumerate(csv.DictReader(f), start=1):
+                h_nats = set()
+                for col in ("home_lineup", "away_lineup"):
+                    raw = row.get(col) or "[]"
+                    for pl in json.loads(raw):
+                        if pl.get("is_hidden"):
+                            cn = canonicalize_nationality(pl.get("nationality"))
+                            if cn:
+                                h_nats.add(cn)
+                hidden_nats_by_pnum[idx] = h_nats
+
+        for nat in ("spain", "france", "england"):
+            pool = linem_up_nat[nat]
+            has_hidden = [nat in hidden_nats_by_pnum.get(p, set()) for p in pool]
+            if any(has_hidden) and not all(has_hidden):
+                first_non_hidden = has_hidden.index(False)
+                self.assertFalse(
+                    any(has_hidden[first_non_hidden:]),
+                    f"linem_up_nat_puzzles['{nat}'] must rank all hidden-player matches before non-hidden matches",
+                )
+
+        # Verify 100% alignment on every post-2026-12-26 international matchday in the committed ledger
+        intl_comps = {"UEFA Nations League", "Nations League", "International"}
+        by_date = {}
+        for fx in self.fixtures:
+            by_date.setdefault(fx["date"], []).append(fx)
+
+        intl_dates = sorted(
+            d
+            for d, fxs in by_date.items()
+            if d >= "2026-12-27" and any(fx.get("competition") in intl_comps for fx in fxs)
+        )
+        self.assertGreaterEqual(len(intl_dates), 9)
+        for d in intl_dates:
+            entry = self.ledger[d]
+            puzzles = entry["puzzles"]
+            match_nats = {
+                canonicalize_nationality(fx.get(k))
+                for fx in by_date[d]
+                if fx.get("competition") in intl_comps
+                for k in ("home_club", "away_club")
+            } - {None}
+            ts_p = puzzles["top_scorers"]
+            lu_p = puzzles["linem_up"]
+            self.assertTrue(
+                bool(p2_scorers.get(ts_p, set()) & match_nats),
+                f"{d}: top_scorers #{ts_p} ({p2_scorers.get(ts_p)}) failed to align with {match_nats}",
+            )
+            self.assertTrue(
+                bool(p2_linem_up.get(lu_p, set()) & match_nats),
+                f"{d}: linem_up #{lu_p} ({p2_linem_up.get(lu_p)}) failed to align with {match_nats}",
+            )
+
+        # Verify 2027 UEFA milestones are contextualized in the committed ledger
+        for milestone_date, expected_comp in (
+            ("2027-05-26", "Europa League"),
+            ("2027-06-02", "Conference League"),
+            ("2027-06-05", "Champions League"),
+            ("2027-08-11", "UEFA Super Cup"),
+        ):
+            self.assertIn(milestone_date, self.ledger)
+            ctx = self.ledger[milestone_date].get("matchday_context") or {}
+            self.assertEqual(ctx.get("competition"), expected_comp)
+            self.assertTrue(ctx.get("hook"))
+            self.assertTrue(ctx.get("hook_es"))
 
 
 if __name__ == "__main__":

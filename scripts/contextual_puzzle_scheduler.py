@@ -458,6 +458,8 @@ def load_puzzle_metadata(base_dir=None):
 
     scorers_comp_puzzles = defaultdict(list)
     scorers_club_puzzles = defaultdict(list)
+    scorers_nat_counts = defaultdict(Counter)
+    puzzle_to_scorers_nats_raw = defaultdict(set)
     puzzle_to_scorers_club = {}
     puzzle_to_scorers_club_raw = {}
     puzzle_to_scorers_comp = {}
@@ -472,6 +474,9 @@ def load_puzzle_metadata(base_dir=None):
     linem_up_clash_puzzles = defaultdict(list)
     linem_up_club_puzzles = defaultdict(list)
     linem_up_comp_puzzles = defaultdict(list)
+    linem_up_nat_hidden_counts = defaultdict(Counter)
+    linem_up_nat_total_counts = defaultdict(Counter)
+    puzzle_to_linem_up_nats_raw = defaultdict(set)
     puzzle_to_linem_up_clash = {}
     puzzle_to_linem_up_clash_raw = {}
     puzzle_to_linem_up_clubs = {}
@@ -572,6 +577,10 @@ def load_puzzle_metadata(base_dir=None):
                         puzzle_to_scorers_comp_raw[pnum] = target
                         if pnum not in scorers_comp_puzzles[canon_comp]:
                             scorers_comp_puzzles[canon_comp].append(pnum)
+                canon_nat = canonicalize_nationality((r.get("nationality") or "").strip())
+                if canon_nat:
+                    scorers_nat_counts[canon_nat][pnum] += 1
+                    puzzle_to_scorers_nats_raw[pnum].add(canon_nat)
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -625,6 +634,27 @@ def load_puzzle_metadata(base_dir=None):
                     puzzle_to_linem_up_clubs_raw[pnum] = lu_clubs_raw
                 if comp and pnum not in linem_up_comp_puzzles[comp]:
                     linem_up_comp_puzzles[comp].append(pnum)
+                for lineup_col in ("home_lineup", "away_lineup"):
+                    raw_lineup = (r.get(lineup_col) or "").strip()
+                    if not raw_lineup:
+                        continue
+                    try:
+                        parsed_lineup = json.loads(raw_lineup)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(parsed_lineup, list):
+                        continue
+                    for player_obj in parsed_lineup:
+                        if not isinstance(player_obj, dict):
+                            continue
+                        canon_nat = canonicalize_nationality(
+                            (player_obj.get("nationality") or "").strip()
+                        )
+                        if canon_nat:
+                            linem_up_nat_total_counts[canon_nat][pnum] += 1
+                            if player_obj.get("is_hidden"):
+                                linem_up_nat_hidden_counts[canon_nat][pnum] += 1
+                            puzzle_to_linem_up_nats_raw[pnum].add(canon_nat)
 
     # 6. daily_destination_games.csv (transfer_destination)
     destination_path = os.path.join(root, "daily_destination_games.csv")
@@ -1018,6 +1048,30 @@ def load_puzzle_metadata(base_dir=None):
         pnum: frozenset(clubs_set) for pnum, clubs_set in this_and_that_puzzle_clubs_raw.items()
     }
 
+    scorers_nat_puzzles = {
+        nat: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        for nat, counts in scorers_nat_counts.items()
+    }
+    puzzle_to_scorers_nats = {
+        pnum: frozenset(nats_set) for pnum, nats_set in puzzle_to_scorers_nats_raw.items()
+    }
+    linem_up_nat_puzzles = {
+        nat: [
+            p
+            for p in sorted(
+                counts.keys(),
+                key=lambda pnum: (
+                    -linem_up_nat_hidden_counts[nat].get(pnum, 0),
+                    -counts[pnum],
+                    pnum,
+                ),
+            )
+        ]
+        for nat, counts in linem_up_nat_total_counts.items()
+    }
+    puzzle_to_linem_up_nats = {
+        pnum: frozenset(nats_set) for pnum, nats_set in puzzle_to_linem_up_nats_raw.items()
+    }
     passport_nat_puzzles = {
         nat: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
         for nat, counts in passport_nat_counts.items()
@@ -1062,6 +1116,8 @@ def load_puzzle_metadata(base_dir=None):
         "puzzle_to_transfer_nat_raw": puzzle_to_transfer_nat_raw,
         "scorers_comp_puzzles": dict(scorers_comp_puzzles),
         "scorers_club_puzzles": dict(scorers_club_puzzles),
+        "scorers_nat_puzzles": scorers_nat_puzzles,
+        "puzzle_to_scorers_nats": puzzle_to_scorers_nats,
         "puzzle_to_scorers_club": puzzle_to_scorers_club,
         "puzzle_to_scorers_club_raw": puzzle_to_scorers_club_raw,
         "puzzle_to_scorers_comp": puzzle_to_scorers_comp,
@@ -1074,6 +1130,8 @@ def load_puzzle_metadata(base_dir=None):
         "linem_up_clash_puzzles": dict(linem_up_clash_puzzles),
         "linem_up_club_puzzles": dict(linem_up_club_puzzles),
         "linem_up_comp_puzzles": dict(linem_up_comp_puzzles),
+        "linem_up_nat_puzzles": linem_up_nat_puzzles,
+        "puzzle_to_linem_up_nats": puzzle_to_linem_up_nats,
         "puzzle_to_linem_up_clash": puzzle_to_linem_up_clash,
         "puzzle_to_linem_up_clash_raw": puzzle_to_linem_up_clash_raw,
         "puzzle_to_linem_up_clubs": puzzle_to_linem_up_clubs,
@@ -1778,10 +1836,12 @@ def build_schedule_ledger(
     nat_puzzles = metadata["transfer_nat_puzzles"]
     scorers_comp_puzzles = metadata["scorers_comp_puzzles"]
     scorers_club_puzzles = metadata["scorers_club_puzzles"]
+    scorers_nat_puzzles = metadata.get("scorers_nat_puzzles", {})
     passport_club_puzzles = metadata["passport_club_puzzles"]
     linem_up_clash_puzzles = metadata["linem_up_clash_puzzles"]
     linem_up_club_puzzles = metadata["linem_up_club_puzzles"]
     linem_up_comp_puzzles = metadata["linem_up_comp_puzzles"]
+    linem_up_nat_puzzles = metadata.get("linem_up_nat_puzzles", {})
     destination_club_puzzles = metadata["destination_club_puzzles"]
     destination_pair_puzzles = metadata["destination_pair_puzzles"]
     puzzle_to_destination_clubs = metadata["puzzle_to_destination_clubs"]
@@ -1911,6 +1971,7 @@ def build_schedule_ledger(
     # State tracking
     last_used_puzzles = {gid: {} for gid in game_ids}
     puzzle_usage_counts = {gid: Counter() for gid in game_ids}
+    puzzle_usage_days = {gid: defaultdict(list) for gid in game_ids}
     last_used_entities = {bucket: {} for bucket in ENTITY_FREEZE_CONFIG}
     last_used_cross_mode_players = {}
     last_featured_derby = {}
@@ -1921,6 +1982,11 @@ def build_schedule_ledger(
             puzzle_usage_counts[game_id].get(pnum, 0),
             last_used_puzzles[game_id].get(pnum, -1),
         )
+
+    def _puzzle_cycle_window_uses(game_id, pnum, cur_day_idx, cycle_len):
+        """Count appearances of pnum within the trailing cycle_len-day sliding window."""
+        cutoff = cur_day_idx - cycle_len + 1
+        return sum(1 for d in puzzle_usage_days[game_id].get(pnum, ()) if d >= cutoff)
 
     def _entity_store(bucket):
         return last_used_entities.get(bucket)
@@ -1975,6 +2041,7 @@ def build_schedule_ledger(
             day_entry["puzzles"][gid] = pnum
             last_used_puzzles[gid][pnum] = d_idx
             puzzle_usage_counts[gid][pnum] += 1
+            puzzle_usage_days[gid][pnum].append(d_idx)
             last_historical_pnum[gid] = pnum
 
             for bucket, entity_key, _ in _entities_for_puzzle(gid, pnum, metadata):
@@ -2124,10 +2191,14 @@ def build_schedule_ledger(
             fx_canon_away = canonicalize_club_name(fx_away)
             fx_canon_comp = canonicalize_competition_name(fx_comp)
             fx_is_intl = fx_canon_comp in INTERNATIONAL_COMPETITIONS
-            fx_derby_key = tuple(sorted([fx_canon_home, fx_canon_away]))
+            fx_derby_key = (
+                tuple(sorted([fx_canon_home, fx_canon_away]))
+                if (fx_canon_home and fx_canon_away)
+                else None
+            )
 
             # Derby alternation: feature the club NOT featured in the previous meeting
-            last_club = last_featured_derby.get(fx_derby_key)
+            last_club = last_featured_derby.get(fx_derby_key) if fx_derby_key else None
             if last_club == fx_canon_home:
                 fx_chosen, fx_alt = fx_away, fx_home
                 fx_canon_chosen, fx_canon_alt = fx_canon_away, fx_canon_home
@@ -2277,6 +2348,7 @@ def build_schedule_ledger(
         def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx
             puzzle_usage_counts[game_id][pnum] += 1
+            puzzle_usage_days[game_id][pnum].append(day_idx)
             for bucket, entity_key, _ in _entities_for_puzzle(game_id, pnum, metadata):
                 store = _entity_store(bucket)
                 if store is not None and entity_key:
@@ -2311,6 +2383,11 @@ def build_schedule_ledger(
             best_pass1_key = None
             best_pass1_candidate = None
             for idx_pos, candidate in enumerate(parity_ordered):
+                if (
+                    _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                ):
+                    continue
                 if not is_puzzle_valid(
                     game_id,
                     candidate,
@@ -2445,9 +2522,16 @@ def build_schedule_ledger(
                                 if not has_other:
                                     kills_nat += 1
 
+                    repeat_cap_hit = (
+                        1
+                        if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                        >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                        else 0
+                    )
                     usage_count, last_day = _puzzle_recency_key(game_id, candidate)
                     pass2_candidates.append(
                         (
+                            repeat_cap_hit,
                             kills_pair,
                             kills_nat,
                             bridges_pairs,
@@ -2538,9 +2622,16 @@ def build_schedule_ledger(
                     0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
                 )
                 usage_count, last_day = _puzzle_recency_key(game_id, candidate)
+                repeat_cap_hit = (
+                    1
+                    if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                    else 0
+                )
                 if total_upcoming_hits == 0:
                     pass2_candidates.append(
                         (
+                            repeat_cap_hit,
                             0,
                             0,
                             0,
@@ -2560,6 +2651,7 @@ def build_schedule_ledger(
 
                 pass2_candidates.append(
                     (
+                        repeat_cap_hit,
                         1,
                         kills_any,
                         kills_primary,
@@ -2615,8 +2707,22 @@ def build_schedule_ledger(
                     0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
                 )
                 usage_count, last_day = _puzzle_recency_key(game_id, candidate)
+                repeat_cap_hit = (
+                    1
+                    if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                    else 0
+                )
                 lru_candidates.append(
-                    (last_e, parity_mismatch, usage_count, last_day, idx_pos, candidate)
+                    (
+                        repeat_cap_hit,
+                        last_e,
+                        parity_mismatch,
+                        usage_count,
+                        last_day,
+                        idx_pos,
+                        candidate,
+                    )
                 )
 
             if lru_candidates:
@@ -2746,11 +2852,12 @@ def build_schedule_ledger(
         # Finalize matchday_context (preserving existing schema)
         if fixture:
             # On repeat head-to-head clashes, strictly honor derby alternation for featured_club
-            if last_featured_derby.get(derby_key) is not None:
+            if derby_key and last_featured_derby.get(derby_key) is not None:
                 featured = chosen_club
             else:
                 featured = chosen_club_actual or chosen_club
-            last_featured_derby[derby_key] = canonicalize_club_name(featured)
+            if derby_key:
+                last_featured_derby[derby_key] = canonicalize_club_name(featured)
             hook_en = fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!")
             hook_es = _resolve_hook_es(hook_en, comp, fixture.get("hook_es"), clash_name=clash_name)
             ctx_entry = {
@@ -2785,7 +2892,7 @@ def build_schedule_ledger(
                 if n and n not in matchday_canon_nats:
                     matchday_canon_nats.append(n)
 
-        # C. Top Scorers (Club Matchday Target -> Competition Matchday Fallback)
+        # C. Top Scorers (Club -> International Nationality -> Competition Matchday Target)
         if "top_scorers" in game_meta_map:
             selected_ts = None
             if fixture:
@@ -2797,6 +2904,15 @@ def build_schedule_ledger(
                     )
                     if selected_ts is not None:
                         break
+                if selected_ts is None and matchday_canon_nats:
+                    for nat in matchday_canon_nats:
+                        selected_ts = select_first_valid(
+                            "top_scorers",
+                            scorers_nat_puzzles.get(nat, []),
+                            is_matchday=True,
+                        )
+                        if selected_ts is not None:
+                            break
                 if selected_ts is None and canon_comp:
                     selected_ts = select_first_valid(
                         "top_scorers",
@@ -2806,7 +2922,7 @@ def build_schedule_ledger(
             if selected_ts is None:
                 select_from_rotation("top_scorers")
 
-        # D. Lin'em Up (Clash -> Club -> Competition Matchday Target)
+        # D. Lin'em Up (Clash -> Club -> International Nationality -> Competition Matchday Target)
         if "linem_up" in game_meta_map:
             selected_lu = None
             if fixture:
@@ -2821,6 +2937,15 @@ def build_schedule_ledger(
                         selected_lu = select_first_valid(
                             "linem_up",
                             linem_up_club_puzzles.get(c, []),
+                            is_matchday=True,
+                        )
+                        if selected_lu is not None:
+                            break
+                if selected_lu is None and matchday_canon_nats:
+                    for nat in matchday_canon_nats:
+                        selected_lu = select_first_valid(
+                            "linem_up",
+                            linem_up_nat_puzzles.get(nat, []),
                             is_matchday=True,
                         )
                         if selected_lu is not None:
