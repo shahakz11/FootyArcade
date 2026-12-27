@@ -1940,5 +1940,69 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
         )
 
 
+class TestSelectPrimaryEmailDomainAffinity(unittest.TestCase):
+    def test_same_domain_outranks_third_party_regardless_of_prefix_or_alphabetical_order(self):
+        primary, rejected = outreach_discovery.select_primary_email(
+            ["contact@webdesign-agency.com", "team@footyblog.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "team@footyblog.com")
+        self.assertEqual(rejected, [])
+
+        primary, rejected = outreach_discovery.select_primary_email(
+            ["a-sponsor@otherbrand.com", "zoe@footyblog.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "zoe@footyblog.com")
+        self.assertEqual(rejected, [])
+
+    def test_subdomain_matches_prospect_domain_but_lookalike_suffix_does_not(self):
+        primary, _ = outreach_discovery.select_primary_email(
+            ["partners@webdesign-agency.com", "editor@news.footyblog.com"],
+            prospect_domain="WWW.FootyBlog.com.",
+        )
+        self.assertEqual(primary, "editor@news.footyblog.com")
+
+        primary, _ = outreach_discovery.select_primary_email(
+            ["partners@notfootyblog.com", "creator@gmail.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "creator@gmail.com")
+
+    def test_webmail_outranks_third_party_when_no_same_domain_exists(self):
+        primary, _ = outreach_discovery.select_primary_email(
+            ["partners@webdesign-agency.com", "footycreator@gmail.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "footycreator@gmail.com")
+
+    def test_preserves_prefix_preference_and_alphabetical_tiebreak_within_tier(self):
+        primary, _ = outreach_discovery.select_primary_email(
+            ["team@footyblog.com", "partners@footyblog.com", "editorial@footyblog.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "partners@footyblog.com")
+
+        primary, _ = outreach_discovery.select_primary_email(
+            ["zoe@footyblog.com", "alex@footyblog.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "alex@footyblog.com")
+
+        # Third-party fallback still works when neither same-domain nor webmail exists
+        primary, _ = outreach_discovery.select_primary_email(
+            ["info@parentmedia.com", "partners@parentmedia.com"],
+            prospect_domain="footyblog.com",
+        )
+        self.assertEqual(primary, "partners@parentmedia.com")
+
+    def test_default_prospect_domain_none_preserves_backward_compatibility(self):
+        primary, rejected = outreach_discovery.select_primary_email(
+            ["noreply@footyblog.com", "contact@webdesign-agency.com", "team@footyblog.com"]
+        )
+        self.assertEqual(primary, "contact@webdesign-agency.com")
+        self.assertEqual(rejected, ["noreply@footyblog.com"])
+
+
 if __name__ == "__main__":
     unittest.main()

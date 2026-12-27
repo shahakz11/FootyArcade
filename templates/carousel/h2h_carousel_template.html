@@ -5,14 +5,57 @@
   <meta name="viewport" content="width=1080, height=1350, initial-scale=1.0">
   <title>Playmaker H2H Showdown</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;600;700&family=Archivo+Narrow:wght@400;700&display=swap');
+    @font-face {
+      font-family: 'Barlow Condensed';
+      font-style: normal;
+      font-weight: 700;
+      src: url('../../assets/fonts/BarlowCondensed-Bold.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Barlow Condensed';
+      font-style: normal;
+      font-weight: 800;
+      src: url('../../assets/fonts/BarlowCondensed-ExtraBold.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Barlow Condensed';
+      font-style: italic;
+      font-weight: 700;
+      src: url('../../assets/fonts/BarlowCondensed-BoldItalic.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Barlow Condensed';
+      font-style: italic;
+      font-weight: 800;
+      src: url('../../assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      font-style: normal;
+      font-weight: 400;
+      src: url('../../assets/fonts/PlusJakartaSans-Regular.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      font-style: normal;
+      font-weight: 600;
+      src: url('../../assets/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      font-style: normal;
+      font-weight: 700;
+      src: url('../../assets/fonts/PlusJakartaSans-Bold.ttf') format('truetype');
+    }
 
     :root {
       --editorial-emerald: #10B981;
+      --editorial-emerald-light: #059669;
       --deep-slate: #0F172A;
       --slate-card: #1E293B;
       --text-crisp: #F8FAFC;
       --muted-slate: #94A3B8;
+      --cta-ink: #020617;
     }
 
     * {
@@ -26,7 +69,7 @@
       height: 1350px;
       background: #0F172A;
       color: #F8FAFC;
-      font-family: 'Archivo Narrow', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -51,8 +94,8 @@
       position: absolute;
       inset: 0;
       background-image: 
-        linear-gradient(rgba(229, 226, 225, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(229, 226, 225, 0.03) 1px, transparent 1px);
+        linear-gradient(rgba(248, 250, 252, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(248, 250, 252, 0.03) 1px, transparent 1px);
       background-size: 60px 60px;
       opacity: 0.6;
       pointer-events: none;
@@ -84,7 +127,7 @@
       background: rgba(16, 185, 129, 0.14);
       border: 1.5px solid rgba(16, 185, 129, 0.45);
       color: #10B981;
-      font-family: 'Space Grotesk', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 18px;
       font-weight: 700;
       letter-spacing: 2px;
@@ -111,7 +154,7 @@
     }
 
     .cover-pretitle {
-      font-family: 'Space Grotesk', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 22px;
       font-weight: 700;
       color: #10B981;
@@ -121,10 +164,10 @@
     }
 
     .cover-main-title {
-      font-family: 'Anton', sans-serif;
+      font-family: 'Barlow Condensed', sans-serif;
       font-style: italic;
-      font-size: 68px;
-      font-weight: 400;
+      font-size: 72px;
+      font-weight: 800;
       line-height: 1.05;
       text-transform: uppercase;
       color: #F8FAFC;
@@ -183,20 +226,20 @@
     }
 
     .player-name {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 34px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 32px;
       font-weight: 700;
-      color: #E5E2E1;
+      color: #F8FAFC;
       margin-top: 18px;
       margin-bottom: 6px;
       line-height: 1.15;
     }
 
     .player-meta {
-      font-family: 'Archivo Narrow', sans-serif;
-      font-size: 22px;
-      color: #A3A3A3;
-      font-weight: 700;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 20px;
+      color: #94A3B8;
+      font-weight: 600;
     }
 
     .vs-divider {
@@ -216,10 +259,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Anton', sans-serif;
+      font-family: 'Barlow Condensed', sans-serif;
       font-style: italic;
-      font-size: 32px;
-      font-weight: 400;
+      font-size: 34px;
+      font-weight: 800;
       color: #10B981;
       box-shadow: 0 0 24px rgba(16, 185, 129, 0.32);
     }
@@ -230,7 +273,7 @@
       border: 1.5px solid rgba(16, 185, 129, 0.35);
       padding: 18px;
       border-radius: 20px;
-      font-family: 'Space Grotesk', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 22px;
       font-weight: 700;
       color: #F8FAFC;
@@ -268,23 +311,24 @@
     }
 
     .mini-player-name {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 24px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 22px;
       font-weight: 700;
-      color: #E5E2E1;
+      color: #F8FAFC;
     }
 
     .mini-player-team {
-      font-family: 'Archivo Narrow', sans-serif;
-      font-size: 18px;
-      color: #A3A3A3;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 16px;
+      color: #94A3B8;
+      font-weight: 600;
     }
 
     .page-main-title {
-      font-family: 'Anton', sans-serif;
+      font-family: 'Barlow Condensed', sans-serif;
       font-style: italic;
-      font-size: 48px;
-      font-weight: 400;
+      font-size: 52px;
+      font-weight: 800;
       text-align: center;
       text-transform: uppercase;
       color: #10B981;
@@ -312,9 +356,9 @@
     }
 
     .stat-val-a, .stat-val-b {
-      font-family: 'Archivo Narrow', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-variant-numeric: tabular-nums;
-      font-size: 42px;
+      font-size: 38px;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -323,12 +367,12 @@
 
     .stat-val-a {
       justify-content: flex-start;
-      color: #E5E2E1;
+      color: #F8FAFC;
     }
 
     .stat-val-b {
       justify-content: flex-end;
-      color: #E5E2E1;
+      color: #F8FAFC;
     }
 
     .winner-highlight {
@@ -341,18 +385,18 @@
     }
 
     .stat-label-title {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 20px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 19px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: #E5E2E1;
+      color: #F8FAFC;
     }
 
     .stat-label-sub {
-      font-family: 'Archivo Narrow', sans-serif;
-      font-size: 16px;
-      color: #A3A3A3;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 15px;
+      color: #94A3B8;
       margin-top: 4px;
     }
 
@@ -378,7 +422,7 @@
     .outro-badge {
       background: #10B981;
       color: #020617;
-      font-family: 'Space Grotesk', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 22px;
       font-weight: 700;
       padding: 10px 24px;
@@ -388,10 +432,10 @@
     }
 
     .outro-question {
-      font-family: 'Anton', sans-serif;
+      font-family: 'Barlow Condensed', sans-serif;
       font-style: italic;
-      font-size: 64px;
-      font-weight: 400;
+      font-size: 68px;
+      font-weight: 800;
       line-height: 1.1;
       color: #F8FAFC;
       margin-bottom: 24px;
@@ -400,10 +444,10 @@
     }
 
     .outro-subtext {
-      font-family: 'Archivo Narrow', sans-serif;
-      font-size: 30px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 28px;
       color: #94A3B8;
-      font-weight: 700;
+      font-weight: 600;
       margin-bottom: 40px;
       line-height: 1.4;
     }
@@ -412,8 +456,8 @@
       background: #10B981;
       padding: 22px 48px;
       border-radius: 20px;
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 26px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 24px;
       font-weight: 700;
       color: #020617;
       box-shadow: 0 10px 28px rgba(16, 185, 129, 0.3);
@@ -427,9 +471,9 @@
       justify-content: space-between;
       align-items: center;
       padding: 20px 56px 40px 56px;
-      font-family: 'Space Grotesk', sans-serif;
+      font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 18px;
-      color: #A3A3A3;
+      color: #94A3B8;
       font-weight: 600;
     }
 
@@ -442,7 +486,7 @@
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: rgba(229, 226, 225, 0.2);
+      background: rgba(248, 250, 252, 0.2);
     }
 
     .dot.active {

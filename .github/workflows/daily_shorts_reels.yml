@@ -242,14 +242,23 @@ jobs:
           fi
 
           if [ -f private/tiktok_config.json ]; then
-            if python3 scripts/tiktok_uploader.py --verify 2>&1 | tee "$DIAG_DIR/cred_tiktok.log"; then
+            TT_RC=0
+            python3 scripts/tiktok_uploader.py --verify --require-direct-post 2>&1 | tee "$DIAG_DIR/cred_tiktok.log" || TT_RC=$?
+            if [ "$TT_RC" -eq 0 ]; then
               TT_HEALTH="PASS"
+              TT_CLASS="ok"
+            elif [ "$TT_RC" -eq 2 ]; then
+              TT_HEALTH="AUDIT REQUIRED"
+              TT_CLASS="audit_required"
+              echo "::warning title=TikTok Direct Post Audit Required::TikTok OAuth is valid, but PUBLIC_TO_EVERYONE is unavailable (Direct Post app audit required). Continuing so YouTube and Instagram can publish."
             else
               TT_HEALTH="FAIL"
+              TT_CLASS="credential_error"
               FAILED=1
             fi
           else
             TT_HEALTH="SKIPPED (TIKTOK_CONFIG not set)"
+            TT_CLASS="skipped"
           fi
 
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -257,8 +266,6 @@ jobs:
             [ "$YT_HEALTH" = "FAIL" ] && YT_CLASS="credential_error"
             IG_CLASS="ok"
             [ "$IG_HEALTH" = "FAIL" ] && IG_CLASS="credential_error"
-            TT_CLASS="ok"
-            [ "$TT_HEALTH" = "FAIL" ] && TT_CLASS="credential_error"
             {
               echo "## Credentials Health Check"
               echo ""

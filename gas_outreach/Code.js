@@ -7425,17 +7425,19 @@ function sendDueFollowUps(options) {
                     notes: sanitizedMergedNotes,
                   });
                 } else {
+                  errorCount++;
                   invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
                   Logger.log(
-                    'Post-send follow-up sheet writeback failed for ' +
-                      recipient +
-                      ' (row ' +
+                    'Post-send sheet writeback failed for follow-up [' +
+                      tabName +
+                      '] row ' +
                       rowIndex +
-                      '; follow-up already sent, recorded in pending ledger): ' +
+                      ' (' +
+                      recipient +
+                      '; email already sent, recorded in pending ledger): ' +
                       writebackResult.error
                   );
                 }
-
                 Logger.log(
                   'Sent 7-day follow-up [' +
                     tabName +
@@ -7445,19 +7447,22 @@ function sendDueFollowUps(options) {
                     threadId +
                     ')'
                 );
-
-                if (totalSent >= maxSends) {
-                  stoppedReason = 'daily_cap';
-                  break;
-                }
-
-                paceOutreachSend_(startedAt);
               } catch (sendErr) {
                 errorCount++;
-                Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
                 if (emailSent) {
+                  Logger.log(
+                    'Post-send sheet writeback failed for follow-up [' +
+                      tabName +
+                      '] row ' +
+                      rowIndex +
+                      ' (' +
+                      recipient +
+                      '; email already sent): ' +
+                      sendErr
+                  );
                   invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
                 } else {
+                  Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
                   try {
                     const errAtMs = Date.now();
                     const backoffDate = computeNextActionDateIso(
@@ -7497,6 +7502,15 @@ function sendDueFollowUps(options) {
                     );
                   }
                 }
+              }
+
+              if (emailSent) {
+                if (totalSent >= maxSends) {
+                  stoppedReason = 'daily_cap';
+                  break;
+                }
+
+                paceOutreachSend_(startedAt);
               }
             }
           }
