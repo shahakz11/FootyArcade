@@ -849,4 +849,83 @@ function createModalEnv({
   console.log('✓ 7. Back-in-Time archive paths suppress #fa-modal-milestone-banner');
 }
 
+// ── 8. Compact repair strip stays inside #modal-arcade-streak-row below #fa-modal-action-zone ──
+{
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const shiftIso = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const priorDays = [-5, -4, -3, -2].map((delta) => shiftIso(todayIso, delta));
+
+  const env = createModalEnv({
+    url: 'https://playmaker.best/games/top_transfers.html',
+    includeStaticGif: true,
+  });
+  const todayNum = env.FootyUI.getGamePuzzleNum('top_transfers', todayIso);
+  env.sandbox.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 5,
+      won: 5,
+      streak: 1,
+      bestStreak: 4,
+      lastPlayedDate: todayIso,
+      lastPuzzleNum: todayNum,
+      history: {
+        ...Object.fromEntries(
+          priorDays.map((date, idx) => [
+            String(50 + idx),
+            { won: true, score: 5, maxScore: 5, date },
+          ])
+        ),
+        [String(todayNum)]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: todayIso },
+      },
+    })
+  );
+  env.sandbox.localStorage.setItem(
+    'footy_v2_arcade_streak',
+    JSON.stringify({
+      version: 1,
+      current: 1,
+      best: 4,
+      freezes: 0,
+      lastPlayedDate: todayIso,
+      lastEarnedAtStreak: 0,
+      frozenDates: [],
+      repairedDates: [],
+    })
+  );
+
+  const modal = new env.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    scoreId: 'modal-score',
+    streakId: 'modal-streak',
+  });
+  modal.show({
+    gameId: 'top_transfers',
+    puzzleNum: todayNum,
+    won: true,
+    outcome: 'win',
+    score: 5,
+    maxScore: 5,
+    streak: 1,
+    bestStreak: 4,
+    skipConfetti: true,
+  });
+
+  const ids = env.modalCard.children.map((c) => c.id);
+  const idxAction = ids.indexOf('fa-modal-action-zone');
+  const idxArcade = ids.indexOf('modal-arcade-streak-row');
+  assert.ok(idxAction !== -1 && idxArcade !== -1 && idxAction < idxArcade);
+  const arcadeRow = env.doc.getElementById('modal-arcade-streak-row');
+  assert.ok(
+    arcadeRow.innerHTML.includes('id="modal-arcade-repair-strip"'),
+    '#modal-arcade-repair-strip must render inside #modal-arcade-streak-row'
+  );
+  console.log(
+    '✓ 8. Compact repair strip anchors inside #modal-arcade-streak-row below #fa-modal-action-zone'
+  );
+}
+
 console.log('All modal hierarchy & central stats tests passed!');
