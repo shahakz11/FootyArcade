@@ -164,8 +164,20 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", html)
-        for legacy in ("#060911", "#00F0FF", "#39FF14", "#0E0E0E", "ANTON", "SPACE GROTESK", "ARCHIVO NARROW"):
-            self.assertNotIn(legacy, html.upper(), f"Forbidden legacy token {legacy!r} in tight_header_stadium.html")
+        for legacy in (
+            "#060911",
+            "#00F0FF",
+            "#39FF14",
+            "#0E0E0E",
+            "ANTON",
+            "SPACE GROTESK",
+            "ARCHIVO NARROW",
+        ):
+            self.assertNotIn(
+                legacy,
+                html.upper(),
+                f"Forbidden legacy token {legacy!r} in tight_header_stadium.html",
+            )
         self.assertIn(DARK_EMERALD, html.upper())
         self.assertIn(DEEP_SLATE, html.upper())
         self.assertIn(CTA_INK, html.upper())

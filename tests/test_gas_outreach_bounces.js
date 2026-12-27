@@ -239,6 +239,12 @@ function loadOutreachSandbox({
       getScriptProperties: () => ({
         getProperty: (key) =>
           Object.prototype.hasOwnProperty.call(propsMap, key) ? propsMap[key] : null,
+        setProperty: (key, val) => {
+          propsMap[key] = String(val);
+        },
+        deleteProperty: (key) => {
+          delete propsMap[key];
+        },
       }),
     },
     SpreadsheetApp: {
@@ -2975,21 +2981,27 @@ function runTests() {
         0,
         'dispatchInitialOutreachRow_ must perform 0 setValue() calls'
       );
-      // 2 sent rows * 2 setValues (col 1 + cols 9..13) + 1 skip * 2 + 1 error * 2 = 8 total
-      assert.strictEqual(enSheet._rpcCounts.setValues, 8);
+      // 2 sent rows * 3 setValues (pre-send SENDING col 1 + post-send col 1 + cols 9..13) + 1 skip * 2 + 1 error * 2 = 10 total
+      assert.strictEqual(enSheet._rpcCounts.setValues, 10);
       assert.strictEqual(enSheet._setValuesCalls[0].startCol, 1);
       assert.strictEqual(enSheet._setValuesCalls[0].numCols, 1);
-      assert.strictEqual(enSheet._setValuesCalls[1].startCol, 9);
+      assert.strictEqual(enSheet._setValuesCalls[0].values[0][0], 'SENDING');
+      assert.strictEqual(enSheet._setValuesCalls[1].startCol, 1);
+      assert.strictEqual(enSheet._setValuesCalls[1].numCols, 1);
+      assert.strictEqual(enSheet._setValuesCalls[1].values[0][0], 'SENT');
+      assert.strictEqual(enSheet._setValuesCalls[2].startCol, 9);
       assert.strictEqual(
-        enSheet._setValuesCalls[1].numCols,
+        enSheet._setValuesCalls[2].numCols,
         5,
         'Contiguous columns 9..13 must be written in a single 1x5 setValues() call'
       );
-      // 2 immediate SENT flushes + 1 loop-exit batch flush for trailing SKIP/ERROR = 3 flushes
-      assert.strictEqual(flushCalls.length, 3);
-      assert.strictEqual(flushCalls[0].sentSoFar, 1);
-      assert.strictEqual(flushCalls[1].sentSoFar, 2);
-      assert.strictEqual(flushCalls[2].sentSoFar, 2);
+      // 2 * (pre-send SENDING flush + post-send SENT flush) + 1 loop-exit batch flush for trailing SKIP/ERROR = 5 flushes
+      assert.strictEqual(flushCalls.length, 5);
+      assert.strictEqual(flushCalls[0].sentSoFar, 0);
+      assert.strictEqual(flushCalls[1].sentSoFar, 1);
+      assert.strictEqual(flushCalls[2].sentSoFar, 1);
+      assert.strictEqual(flushCalls[3].sentSoFar, 2);
+      assert.strictEqual(flushCalls[4].sentSoFar, 2);
 
       // Non-contiguous custom layout falls back to minimal contiguous runs without touching intervening cols
       const customHeaders = FULL_HEADERS.slice(0, 10).concat([
@@ -3031,11 +3043,12 @@ function runTests() {
       const customRes = customSb.sandbox.batchSendActiveTabOutreach('Outreach - English');
       assert.strictEqual(customRes.sent, 1);
       assert.strictEqual(customSheet._rpcCounts.setValue, 0);
-      // Runs: [1], [9,10], [14,15], [17] -> 4 minimal contiguous setValues() calls
-      assert.strictEqual(customSheet._rpcCounts.setValues, 4);
+      // Pre-send SENDING [1] + post-send runs [1], [9,10], [14,15], [17] -> 5 minimal contiguous setValues() calls
+      assert.strictEqual(customSheet._rpcCounts.setValues, 5);
       assert.deepStrictEqual(
         customSheet._setValuesCalls.map((c) => [c.startCol, c.numCols]),
         [
+          [1, 1],
           [1, 1],
           [9, 2],
           [14, 2],
@@ -3069,9 +3082,9 @@ function runTests() {
         'sendDailyBilingualBatch must call MailApp.getRemainingDailyQuota() once in preflight and 0 times per row'
       );
       assert.strictEqual(biEn._rpcCounts.setValue, 0);
-      assert.strictEqual(biEn._rpcCounts.setValues, 2);
+      assert.strictEqual(biEn._rpcCounts.setValues, 3);
       assert.strictEqual(biEs._rpcCounts.setValue, 0);
-      assert.strictEqual(biEs._rpcCounts.setValues, 2);
+      assert.strictEqual(biEs._rpcCounts.setValues, 3);
     }
 
     // E. 500-row scale regression test confirming O(1) write RPCs for scans, bounces, resets, and 2 RPCs/email for sends
@@ -3214,14 +3227,183 @@ function runTests() {
       assert.strictEqual(sendSheetScale._rpcCounts.setValue, 0);
       assert.strictEqual(
         sendSheetScale._rpcCounts.setValues,
-        50,
-        '25 sent emails must issue exactly 50 setValues() calls (2 per sent email vs 6 previously)'
+        75,
+        '25 sent emails must issue exactly 75 setValues() calls (1 pre-send SENDING claim + 2 post-send batched writes per email)'
       );
       assert.strictEqual(sendSbScale.getQuotaCalls(), 1);
     }
 
     console.log(
       '  ✓ Batched SpreadsheetApp writes & in-memory quota tracking verified (including 500-row O(1) scale regression)'
+    );
+  }
+
+  // 24. SENDING status rules + persisted run_bounce_burst cooldown across all send entry points
+  {
+    const FULL_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+
+    let currentMs = Date.parse('2026-12-20T10:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENDING',
+        'InFlight Co',
+        'Media',
+        'inflight@breaker.example',
+        '',
+        '',
+        'Subj 0',
+        'Body 0',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Ready Co',
+        'Media',
+        'ready@breaker.example',
+        '',
+        '',
+        'Subj 1',
+        'Body 1',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENT',
+        'Due FU Co',
+        'Media',
+        'duefu@breaker.example',
+        '',
+        '',
+        'Subj 2',
+        'Body 2',
+        '2026-12-10T10:00:00.000Z',
+        '',
+        'thr_due_fu',
+        1,
+        '2026-12-17',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    const { sandbox, sentEmails, uiAlerts, menuItems } = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - English',
+      scriptProperties: {
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+        OUTREACH_RESUME_TAB: 'Outreach - English',
+      },
+      uiAvailable: true,
+      dateNow: () => currentMs,
+    });
+    const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+    // 24a: SENDING is in STATUS_OPTIONS & SUPPRESSED_SEND_STATUSES, excluded from EMAIL_DISPATCHED_STATUSES
+    const statusOptions = vm.runInContext('STATUS_OPTIONS', sandbox);
+    const suppressedStatuses = vm.runInContext('SUPPRESSED_SEND_STATUSES', sandbox);
+    const emailDispatched = vm.runInContext('EMAIL_DISPATCHED_STATUSES', sandbox);
+    assert.ok(statusOptions.includes('SENDING'), 'STATUS_OPTIONS must include SENDING');
+    assert.ok(
+      suppressedStatuses.includes('SENDING'),
+      'SUPPRESSED_SEND_STATUSES must include SENDING'
+    );
+    assert.ok(
+      !emailDispatched.includes('SENDING'),
+      'EMAIL_DISPATCHED_STATUSES must exclude SENDING so pre-send claims do not skew bounce denominators'
+    );
+
+    // 24b: Trigger run_bounce_burst -> persists cooldown timestamp (default 24h) to Script Properties
+    const burstEval = sandbox.evaluateBounceCircuitBreaker(null, 5);
+    assert.strictEqual(burstEval.tripped, true);
+    assert.strictEqual(burstEval.reason, 'run_bounce_burst');
+    assert.strictEqual(
+      burstEval.totalDispatched,
+      1,
+      'SENDING row must not count in totalDispatched'
+    );
+    assert.strictEqual(burstEval.persistedCooldownActive, true);
+    assert.strictEqual(
+      getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'),
+      '2026-12-21T10:00:00.000Z',
+      'run_bounce_burst must persist a 24h cooldown ISO timestamp in Script Properties'
+    );
+
+    // Subsequent evaluation with 0 runHardBounces remains tripped during cooldown
+    currentMs += 2 * 60 * 60 * 1000; // +2h
+    const stillTripped = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(stillTripped.tripped, true);
+    assert.strictEqual(stillTripped.reason, 'run_bounce_burst');
+    assert.strictEqual(stillTripped.persistedCooldownActive, true);
+
+    // 24c: All 5 send entry points halt with stoppedReason: 'bounce_circuit_breaker' and send 0 emails
+    const batchRes = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(batchRes.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(batchRes.sent, 0);
+    assert.ok(
+      uiAlerts.some((a) => String(a.prompt).includes('clearBounceCircuitBreakerCooldown')),
+      'Manual batch send must display an operator alert explaining cooldown and how to clear it'
+    );
+
+    const resumeRes = sandbox.resumeBatchSendOutreach();
+    assert.strictEqual(resumeRes.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(resumeRes.sent, 0);
+
+    const dailyRes = sandbox.sendDailyBilingualBatch();
+    assert.strictEqual(dailyRes.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(dailyRes.sent, 0);
+
+    const fuRes = sandbox.sendDueFollowUps();
+    assert.strictEqual(fuRes.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(fuRes.sent, 0);
+
+    const manualFuRes = sandbox.runManualDueFollowUps();
+    assert.strictEqual(manualFuRes.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(manualFuRes.sent, 0);
+    assert.strictEqual(sentEmails.length, 0, 'No entry point may dispatch emails during cooldown');
+
+    // 24d: Operator helper clears cooldown and menu exposes it
+    sandbox.onOpen();
+    assert.ok(
+      menuItems.some((m) => m.fnName === 'clearBounceCircuitBreakerCooldown'),
+      'onOpen() must expose clearBounceCircuitBreakerCooldown'
+    );
+    const clearRes = sandbox.clearBounceCircuitBreakerCooldown();
+    assert.strictEqual(clearRes.cleared, true);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), null);
+    const afterClear = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(afterClear.tripped, false);
+
+    // 24e: Cooldown expiration auto-clears persisted property
+    sandbox.evaluateBounceCircuitBreaker(null, 5);
+    assert.ok(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'));
+    currentMs += 25 * 60 * 60 * 1000; // +25h (past 24h cooldown)
+    const afterExpiry = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(afterExpiry.tripped, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), null);
+
+    console.log(
+      '  ✓ SENDING status, persisted run_bounce_burst cooldown, all-entry-point preflight enforcement, expiry, and operator clear helper verified'
     );
   }
 

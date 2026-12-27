@@ -1258,7 +1258,27 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assertReleaseBeforeAlert(env.timeline, env.uiAlerts, 'batchSend summary');
   }
 
-  // 7e: sendDueFollowUps — compliance, quota, and summary modals all run after lock release
+  // 7e: batchSendActiveTabOutreach — bounce circuit breaker modal runs after lock release
+  {
+    const sheet = createMockSheet('Outreach - English', [headers]);
+    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      scriptProps: {
+        ...validComplianceProps,
+        OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: futureIso,
+      },
+      uiAvailable: true,
+      remainingQuota: 100,
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(res.resumeScheduled, false);
+    assertReleaseBeforeAlert(env.timeline, env.uiAlerts, 'batchSend bounce circuit breaker');
+  }
+
+  // 7f: sendDueFollowUps — compliance, quota, and summary modals all run after lock release
   {
     const enSheet = createMockSheet('Outreach - English', [headers]);
     const complianceEnv = loadOutreachSandbox({
@@ -1641,6 +1661,206 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ setupSpanishOutreachTab, setupEnglishOutreachTab, and openFallbackCopySummary acquire ScriptLock while internal callers avoid double-locking'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 11. Write-ahead SENDING claim, PropertiesService ledger & startup reconciliation
+// ---------------------------------------------------------------------------
+{
+  const FULL_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  const enSheet = createMockSheet('Outreach - English', [
+    FULL_HEADERS,
+    [
+      'READY',
+      'Ledger FC',
+      'Media',
+      'ledger-fc@example.com',
+      '',
+      '',
+      'Pitch 1',
+      'Body 1',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+    [
+      'READY',
+      'Ledger FC Dup',
+      'Media',
+      'ledger-fc@example.com',
+      '',
+      '',
+      'Pitch 2',
+      'Body 2',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+  ]);
+  const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+  let failPostSendWrite = true;
+  const origGetRange = enSheet.getRange;
+  enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+    const range = origGetRange(r, c, nr, nc);
+    return Object.assign({}, range, {
+      setValues: (matrix) => {
+        // Allow pre-send SENDING claim; fail post-send SENT writeback while failPostSendWrite is true
+        if (failPostSendWrite && r === 2 && c === 1 && matrix[0] && matrix[0][0] === 'SENT') {
+          throw new Error('Simulated Sheets writeback outage after Gmail delivery');
+        }
+        return range.setValues(matrix);
+      },
+    });
+  };
+
+  const sentEmails = [];
+  const propsStore = {
+    OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+    OUTREACH_REPLY_TO: 'alex@playmaker.best',
+  };
+  const outreachCode = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+  const sheetsMap = { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet };
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Logger: { log: () => {} },
+    Utilities: { sleep: () => {} },
+    MailApp: { getRemainingDailyQuota: () => 100 },
+    GmailApp: {
+      createDraft: (to, subject, body, opts) => ({
+        send: () => {
+          sentEmails.push({ to, subject, body, opts });
+          return { getThread: () => ({ getId: () => 'thr_ledger_1' }) };
+        },
+      }),
+      sendEmail: (to, subject, body, opts) => {
+        sentEmails.push({ to, subject, body, opts });
+      },
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+        setProperty: (k, v) => {
+          propsStore[k] = String(v);
+        },
+        deleteProperty: (k) => {
+          delete propsStore[k];
+        },
+      }),
+    },
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (name) => sheetsMap[name] || null,
+        getActiveSheet: () => enSheet,
+      }),
+      getActiveSpreadsheet: () => ({
+        getSheetByName: (name) => sheetsMap[name] || null,
+        getActiveSheet: () => enSheet,
+      }),
+      flush: () => {},
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(outreachCode, sandbox);
+
+  // Run 1: post-send writeback throws -> row stays SENDING, ledger records entry, duplicate row 3 skipped
+  const run1 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+  assert.strictEqual(run1.sent, 1);
+  assert.strictEqual(run1.skipped, 1);
+  assert.strictEqual(run1.errors, 0);
+  assert.strictEqual(sentEmails.length, 1);
+  assert.strictEqual(
+    enSheet._rows[1][0],
+    'SENDING',
+    'Row 2 must remain SENDING when post-send SENT writeback fails'
+  );
+  assert.strictEqual(enSheet._rows[2][0], 'SKIP', 'Duplicate row 3 must be skipped');
+  assert.ok(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER,
+    'OUTREACH_PENDING_SENT_LEDGER must record the unreconciled initial send'
+  );
+  const ledger1 = JSON.parse(propsStore.OUTREACH_PENDING_SENT_LEDGER);
+  assert.strictEqual(ledger1.length, 1);
+  assert.strictEqual(ledger1[0].k, 'i');
+  assert.strictEqual(ledger1[0].e, 'ledger-fc@example.com');
+  assert.strictEqual(ledger1[0].tid, 'thr_ledger_1');
+
+  // Verify buildSuppressedRecipientsMap includes ledger entry even if row were reverted to READY
+  const suppressedMap = sandbox.buildSuppressedRecipientsMap();
+  assert.ok(
+    suppressedMap.has('ledger-fc@example.com'),
+    'buildSuppressedRecipientsMap must suppress pending ledger recipients'
+  );
+
+  // Run 2 (Sheets recovers): startup reconciliation restores row 2 to SENT and clears Script Property
+  failPostSendWrite = false;
+  const run2 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+  assert.strictEqual(run2.sent, 0, 'Reconciled row must not be emailed a second time');
+  assert.strictEqual(sentEmails.length, 1);
+  assert.strictEqual(
+    enSheet._rows[1][0],
+    'SENT',
+    'Startup reconciliation must restore row 2 to SENT'
+  );
+  assert.strictEqual(enSheet._rows[1][10], 'thr_ledger_1', 'Reconciliation must restore Thread ID');
+  assert.strictEqual(enSheet._rows[1][11], 1, 'Reconciliation must restore Follow-Up Stage = 1');
+  assert.ok(enSheet._rows[1][12], 'Reconciliation must restore Next Action Date');
+  assert.strictEqual(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER,
+    undefined,
+    'Reconciled entry must be removed from OUTREACH_PENDING_SENT_LEDGER'
+  );
+
+  // Verify ledger payload stays strictly bounded well below GAS 9 KB property limit
+  const nowMs = Date.now();
+  const manyEntries = [];
+  for (let i = 0; i < 120; i++) {
+    manyEntries.push({
+      k: 'i',
+      t: 'e',
+      r: i + 2,
+      e: `partner-${i}@long-domain-example.com`,
+      ts: nowMs - (120 - i) * 1000,
+      tid: `thr_very_long_id_${i}`,
+      na: '2026-12-30',
+      n: 'b',
+    });
+  }
+  sandbox.savePendingSentLedger_(manyEntries, nowMs);
+  assert.ok(
+    propsStore.OUTREACH_PENDING_SENT_LEDGER.length <= 7500,
+    `Ledger payload (${propsStore.OUTREACH_PENDING_SENT_LEDGER.length} bytes) must stay <= 7500 bytes (well below GAS 9 KB limit)`
+  );
+
+  console.log(
+    '  ✓ Write-ahead SENDING claim, post-send ledger fallback, 9 KB payload bound, and startup reconciliation verified'
   );
 }
 
