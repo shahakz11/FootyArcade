@@ -26,12 +26,14 @@ const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss:
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
 export const FootyDailyProgress = (() => {
+  const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+
   function getMsUntilUtcMidnight(nowInput) {
     const now =
       nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
     return Math.max(
       0,
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now
     );
   }
 
@@ -42,21 +44,20 @@ export const FootyDailyProgress = (() => {
 
   function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
     const rawMs = opts?.intervalMs ?? opts;
-    const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
-    const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
+    const rolloverCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
 
-    let lastDateStr = new Date().toISOString().slice(0, 10);
+    let lastDateStr = utcDay();
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
     const timerId = setInterval(
       () => {
         const now = new Date();
-        const currentDateStr = now.toISOString().slice(0, 10);
+        const cur = utcDay(now);
         onTick?.(formatUtcCountdown(now));
-        if (currentDateStr !== lastDateStr) {
-          const prevDateStr = lastDateStr;
-          lastDateStr = currentDateStr;
-          rolloverCb?.(currentDateStr, prevDateStr);
+        if (cur !== lastDateStr) {
+          const prev = lastDateStr;
+          lastDateStr = cur;
+          if (typeof rolloverCb === 'function') rolloverCb(cur, prev);
         }
       },
       typeof rawMs === 'number' ? rawMs : 1000
@@ -153,7 +154,7 @@ export const FootyDailyProgress = (() => {
         url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
         status,
         todayStatus: todayStatus || { status },
-        isCompleted: status === 'won' || status === 'partial' || status === 'loss',
+        isCompleted: (STATUS_PRIORITY[status] || 0) > 2,
         isNew: isNewGame(game, targetDate),
         isNewBoost: isNewGame(game, targetDate, 7),
         puzzleNum: getGamePuzzleNum(game, targetDate),

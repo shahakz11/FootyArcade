@@ -647,8 +647,8 @@ async function runTests() {
       );
     }
 
-    // Queue respects 20-item cap
-    const prefilled = Array.from({ length: 20 }, (_, i) => ({
+    // Queue respects 100-item cap
+    const prefilled = Array.from({ length: 100 }, (_, i) => ({
       eventName: `ev_${i}`,
       params: {},
       timestamp: new Date().toISOString(),
@@ -664,8 +664,8 @@ async function runTests() {
       },
     });
     const cappedQueue = JSON.parse(cappedRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(cappedQueue.length, 20, 'Offline queue must be capped at 20 items');
-    assert.strictEqual(cappedQueue[19].eventName, 'offline_fallback_shown');
+    assert.strictEqual(cappedQueue.length, 100, 'Offline queue must be capped at 100 items');
+    assert.strictEqual(cappedQueue[99].eventName, 'offline_fallback_shown');
 
     // ES with cached /es/ lobby (and without /games.json in CacheStorage): keeps #lobby-btn visible, renders Spanish titles with recovery UTM
     const esRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
