@@ -4246,7 +4246,7 @@ def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
     )
 
 
-COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 500
+COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 100
 PLAYER_CHAIN_NAME_POOLS_DIR = os.path.join("games", "pools")
 
 
