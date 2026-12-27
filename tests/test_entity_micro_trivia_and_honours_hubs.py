@@ -203,6 +203,75 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
             self.assertTrue(og_path.is_file(), f"Missing OG image: {rel_og}")
             self.assertLess(og_path.stat().st_size, 150 * 1024, f"OG image too large: {rel_og}")
 
+    def test_ballon_dor_hub_accuracy_clubs_and_copy(self) -> None:
+        """Ballon d'Or EN/ES hubs keep Rodri as a 2026 World Cup & Triple Crown winner, populate active clubs, and omit jargon."""
+        wc_honour = self.datasets.get("world_cup_winner_honour", {})
+        wc_pids = {str(e.get("player_id")) for e in wc_honour.get("entries", [])}
+        self.assertIn("357565", wc_pids, "Rodri must be listed as a verified World Cup winner")
+        self.assertIn("Rodri", wc_honour.get("players", []))
+        self.assertEqual(wc_honour.get("total_resolved"), len(wc_honour.get("entries", [])))
+        self.assertEqual(wc_honour.get("total_resolved"), 249)
+
+        bdo_en = (REPO_ROOT / "awards" / "ballon-dor" / "index.html").read_text(encoding="utf-8")
+        bdo_es = (REPO_ROOT / "es" / "premios" / "balon-de-oro" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+        # No internal filenames or Wikidata QID jargon in either hub
+        for label, html in (("EN", bdo_en), ("ES", bdo_es)):
+            self.assertNotIn("honours_registry.json", html, f"{label} Ballon d'Or leaked filename")
+            self.assertNotIn("Wikidata QIDs", html, f"{label} Ballon d'Or leaked QID jargon")
+            # Active winners Rodri & Ousmane Dembélé must show verified clubs
+            self.assertIn("Manchester City, Villarreal, Atletico Madrid", html)
+            self.assertIn("Barcelona, Paris Saint-Germain, Borussia Dortmund, Rennes", html)
+            # Zero blank club cells in the winners table
+            self.assertNotIn(">—</td>", html, f"{label} Ballon d'Or has a blank club cell")
+
+        # Spanish table header badge is localized
+        self.assertNotIn("HONOURS REGISTRY", bdo_es)
+        self.assertIn("WIKIDATA + TRANSFERMARKT · REGISTRO DE HONORES", bdo_es)
+
+        # Triple Crown KPI & FAQ #4 report 11 verified legends and strategy prose omits Ronaldo while listing Rodri & Dembélé
+        self.assertIn(
+            'TRIPLE CROWN (BDO+UCL+WC)</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">11</div>',
+            bdo_en,
+        )
+        self.assertIn(
+            'TRIPLE CORONA (BDO+UCL+WC)</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">11</div>',
+            bdo_es,
+        )
+        self.assertIn(
+            "11 also hold verified UEFA Champions League and FIFA World Cup titles.", bdo_en
+        )
+        self.assertIn(
+            "11 también cuentan con títulos verificados de Champions League y Copa del Mundo.",
+            bdo_es,
+        )
+        self.assertNotIn("World Cup—Lionel Messi, Zinédine Zidane, Ronaldo", bdo_en)
+        self.assertNotIn("Mundial) como Lionel Messi, Zinédine Zidane, Ronaldo", bdo_es)
+        self.assertIn(
+            "FIFA World Cup—Bobby Charlton, Franz Beckenbauer, Gerd Müller, Kaká, Lionel Messi, "
+            "Ousmane Dembélé, Paolo Rossi, Rivaldo, Rodri, Ronaldinho, and Zinedine Zidane—unlocks",
+            bdo_en,
+        )
+        self.assertIn(
+            "Mundial) como Bobby Charlton, Franz Beckenbauer, Gerd Müller, Kaká, Lionel Messi, "
+            "Ousmane Dembélé, Paolo Rossi, Rivaldo, Rodri, Ronaldinho y Zinedine Zidane resuelve",
+            bdo_es,
+        )
+
+        # Rodri's row shows the full Triple Crown badge in EN and ES
+        rodri_en = re.search(
+            r"<tr[^>]*>\s*<td[^>]*>#\d+</td>\s*<td[^>]*>Rodri</td>.*?</tr>", bdo_en, re.S
+        )
+        rodri_es = re.search(
+            r"<tr[^>]*>\s*<td[^>]*>#\d+</td>\s*<td[^>]*>Rodri</td>.*?</tr>", bdo_es, re.S
+        )
+        self.assertIsNotNone(rodri_en)
+        self.assertIsNotNone(rodri_es)
+        self.assertIn("Ballon d&#x27;Or · World Cup · UCL", rodri_en.group(0))
+        self.assertIn("Balón de Oro · Mundial · UCL", rodri_es.group(0))
+
 
 if __name__ == "__main__":
     unittest.main()
