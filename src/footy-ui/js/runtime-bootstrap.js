@@ -129,7 +129,7 @@ export function bootstrapFootyRuntime(
     if (daily) trackEvent('page_view');
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-    const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+    const sw = typeof navigator < 'u' && navigator.serviceWorker;
     if (sw) {
       const regSW = () => sw.register('/sw.js').catch(() => {});
       if (document.readyState === 'complete') regSW();
@@ -143,7 +143,5 @@ export function bootstrapFootyRuntime(
   const rs = document.readyState;
   if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
     document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
-  }
+  } else boot();
 }
