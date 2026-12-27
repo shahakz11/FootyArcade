@@ -844,6 +844,37 @@ async function runTests() {
     );
   }
 
+  // ── 11. syncPuzzleOverrides skips dynamic gas-client import when offline without cache
+  {
+    const livesSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'lives.js'),
+      'utf8'
+    );
+    assert.ok(
+      livesSrc.includes('globalThis.navigator?.onLine === false') &&
+        livesSrc.includes('fa_overrides_${gameId}_${pk}'),
+      'syncPuzzleOverrides must guard offline dynamic import when no cached override exists'
+    );
+
+    let fetchCalled = 0;
+    const env = createFootyUiSandbox({
+      fetchImpl: async () => {
+        fetchCalled += 1;
+        return { ok: true, status: 200, text: async () => '{"status":"success","overrides":[]}' };
+      },
+    });
+    env.sandbox.navigator.onLine = false;
+    await env.FootyUI.syncPuzzleOverrides('top_transfers', 'offline_uncached', () => {});
+    assert.strictEqual(
+      fetchCalled,
+      0,
+      'syncPuzzleOverrides must not fetch overrides while offline with no cached entry'
+    );
+    console.log(
+      '✓ 11. syncPuzzleOverrides skips gas-client import and fetch when offline without cached overrides'
+    );
+  }
+
   console.log('\n🎉 ALL GAS CLIENT & RESILIENCE TESTS PASSED!\n');
 }
 

@@ -456,8 +456,15 @@ export function resolveOverrideSteps(steps, ov, opts) {
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   const pk = normOverridePid(puzzleIdOrNum);
   if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-  const gas = runtimeState._gas || (await import('./gas-client.js'));
-  return gas.syncPuzzleOverridesImpl(gameId, pk, onApply, FEEDBACK_WEBHOOK_URL);
+  if (globalThis.navigator?.onLine === false) {
+    try {
+      if (!localStorage.getItem(`fa_overrides_${gameId}_${pk}`)) return;
+    } catch (_) {
+      return;
+    }
+  }
+  const gas = runtimeState._gas || (await import('./gas-client.js').catch(() => null));
+  return gas?.syncPuzzleOverridesImpl(gameId, pk, onApply, FEEDBACK_WEBHOOK_URL);
 }
 
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
