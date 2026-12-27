@@ -472,9 +472,9 @@ class TestThisAndThatWrappingAndAudio(unittest.TestCase):
             sr_a, data_a = wavfile.read(with_ticks)
             sr_b, data_b = wavfile.read(without_ticks)
             self.assertEqual(sr_a, sr_b)
-            # Compare waveform in the 5.0s - 8.5s countdown window: ticks must alter the signal
-            start_idx = int(5.0 * sr_a)
-            end_idx = int(8.5 * sr_a)
+            # Compare waveform in the 2.5s - 6.0s countdown window: ticks must alter the signal
+            start_idx = int(2.5 * sr_a)
+            end_idx = int(6.0 * sr_a)
             diff_energy = float(
                 np.abs(
                     data_a[start_idx:end_idx].astype(np.float64)

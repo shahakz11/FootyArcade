@@ -164,13 +164,53 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", html)
-        for legacy in ("#060911", "#00F0FF", "#39FF14", "#0E0E0E", "ANTON", "SPACE GROTESK", "ARCHIVO NARROW"):
-            self.assertNotIn(legacy, html.upper(), f"Forbidden legacy token {legacy!r} in tight_header_stadium.html")
+        for legacy in (
+            "#060911",
+            "#00F0FF",
+            "#39FF14",
+            "#0E0E0E",
+            "ANTON",
+            "SPACE GROTESK",
+            "ARCHIVO NARROW",
+        ):
+            self.assertNotIn(
+                legacy,
+                html.upper(),
+                f"Forbidden legacy token {legacy!r} in tight_header_stadium.html",
+            )
         self.assertIn(DARK_EMERALD, html.upper())
         self.assertIn(DEEP_SLATE, html.upper())
         self.assertIn(CTA_INK, html.upper())
         for family in ("Barlow Condensed", "Plus Jakarta Sans"):
             self.assertIn(family, html)
+
+        header_block_match = re.search(r"\.broadcast-header\s*\{([^}]*)\}", html, flags=re.DOTALL)
+        self.assertIsNotNone(
+            header_block_match, "Expected .broadcast-header rule in tight_header_stadium.html"
+        )
+        header_css = header_block_match.group(1)
+        header_top_match = re.search(r"top:\s*(\d+)px", header_css)
+        header_left_match = re.search(r"left:\s*(\d+)px", header_css)
+        header_width_match = re.search(r"width:\s*(\d+)px", header_css)
+        self.assertIsNotNone(header_top_match, "Expected top offset in .broadcast-header")
+        self.assertIsNotNone(header_left_match, "Expected left offset in .broadcast-header")
+        self.assertIsNotNone(header_width_match, "Expected width in .broadcast-header")
+
+        header_top = int(header_top_match.group(1))
+        header_left = int(header_left_match.group(1))
+        header_width = int(header_width_match.group(1))
+        self.assertGreaterEqual(header_top, SAFE_TOP)
+        self.assertGreaterEqual(header_left, SAFE_LEFT)
+        self.assertEqual(header_width, SAFE_RIGHT - SAFE_LEFT)
+        self.assertLessEqual(header_left + header_width, SAFE_RIGHT)
+        self.assertTrue(
+            is_rect_in_safe_zone(
+                header_left,
+                header_top,
+                header_left + header_width,
+                header_top + 220,
+            )
+        )
 
         footer_block_match = re.search(r"\.broadcast-footer\s*\{([^}]*)\}", html, flags=re.DOTALL)
         self.assertIsNotNone(
