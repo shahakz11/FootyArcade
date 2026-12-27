@@ -2529,14 +2529,14 @@ def render_dated_answers_archive_page(
     nav_buttons = []
     if prev_date:
         nav_buttons.append(
-            f'<a rel="prev" href="{dated_prefix}{prev_date}/" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(prev_lbl)}</a>'
+            f'<a rel="prev" href="{dated_prefix}{prev_date}/" class="inline-flex items-center min-h-[44px] px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(prev_lbl)}</a>'
         )
     nav_buttons.append(
-        f'<a href="{answers_index_path}" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{esc(index_lbl)}</a>'
+        f'<a href="{answers_index_path}" class="inline-flex items-center min-h-[44px] px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{esc(index_lbl)}</a>'
     )
     if next_date:
         nav_buttons.append(
-            f'<a rel="next" href="{dated_prefix}{next_date}/" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(next_lbl)}</a>'
+            f'<a rel="next" href="{dated_prefix}{next_date}/" class="inline-flex items-center min-h-[44px] px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(next_lbl)}</a>'
         )
 
     date_pills = []
@@ -2557,9 +2557,9 @@ def render_dated_answers_archive_page(
         idx = offset_idx + 1
         is_curr = adate == d_str
         cls = (
-            "px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/50 text-accent font-mono text-xs font-bold"
+            "inline-flex items-center min-h-[44px] px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/50 text-accent font-mono text-xs font-bold"
             if is_curr
-            else "px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-on-surface-variant hover:border-accent/40 hover:text-on-background font-mono text-xs transition-colors"
+            else "inline-flex items-center min-h-[44px] px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-on-surface-variant hover:border-accent/40 hover:text-on-background font-mono text-xs transition-colors"
         )
         aria = ' aria-current="page"' if is_curr else ""
         date_pills.append(
@@ -2587,9 +2587,9 @@ def render_dated_answers_archive_page(
 {header_html}
 <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
 <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
-<a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+<a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
 <span aria-hidden="true">/</span>
-<a href="{answers_index_path}" class="hover:text-accent transition-colors">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</a>
+<a href="{answers_index_path}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</a>
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{esc(d_str)} UTC</span>
 </nav>

@@ -6045,11 +6045,11 @@ def _render_editorial_article(
 
     breadcrumb_nav_html = (
         f'            <nav aria-label="{breadcrumb_aria}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">\n'
-        f'                <a href="{home_href}" class="hover:text-on-background transition-colors">{html_lib.escape(home_label)}</a>\n'
+        f'                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{html_lib.escape(home_label)}</a>\n'
         '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
-        f'                <a href="{leagues_href}" class="hover:text-on-background transition-colors">{html_lib.escape(leagues_label)}</a>\n'
+        f'                <a href="{leagues_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{html_lib.escape(leagues_label)}</a>\n'
         '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
-        f'                <a href="{hub_href}" class="hover:text-on-background transition-colors">{html_lib.escape(lname)}</a>\n'
+        f'                <a href="{hub_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{html_lib.escape(lname)}</a>\n'
         '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
         f'                <span class="text-accent font-semibold" aria-current="page">{html_lib.escape(leaf_label)}</span>\n'
         "            </nav>\n"

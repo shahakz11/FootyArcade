@@ -1166,6 +1166,233 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
         self.assertIn("group: daily-shorts-reels", self.workflow_text)
         self.assertIn("cancel-in-progress: false", self.workflow_text)
 
+    def test_publish_window_guard_helper_and_workflow_step(self):
+        """Check Publish Window blocks out-of-window dispatches and allows in-window/force/dry_run/schedule."""
+        import subprocess
+        import tempfile
+
+        from scripts.setup_cronjob_org import (
+            check_publish_window,
+            get_daily_shorts_mode_schedule_map,
+        )
+
+        self.assertEqual(
+            get_daily_shorts_mode_schedule_map(),
+            {
+                "career_flight": (7, 0),
+                "this_and_that": (9, 0),
+                "linem_up": (11, 0),
+                "played_with": (14, 0),
+                "short": (17, 0),
+            },
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1. Out-of-window legacy trough dispatches (this_and_that at 23:01 UTC, linem_up at 03:00 UTC)
+            for mode, utc_ts, expected_window in (
+                ("this_and_that", "2026-12-26T23:01:00Z", "08:45-10:30 UTC"),
+                ("linem_up", "2026-12-26T03:00:00Z", "10:45-12:30 UTC"),
+            ):
+                gh_out = os.path.join(tmpdir, f"out_{mode}_skip.txt")
+                summary = os.path.join(tmpdir, f"summary_{mode}_skip.md")
+                res = check_publish_window(
+                    mode,
+                    now_utc=utc_ts,
+                    event_name="workflow_dispatch",
+                    trigger_source="manual",
+                    force=False,
+                    dry_run=False,
+                    github_output=gh_out,
+                    step_summary=summary,
+                )
+                self.assertTrue(res["skip"])
+                self.assertFalse(res["in_window"])
+                self.assertEqual(res["reason"], "out_of_window")
+                self.assertEqual(res["window"], expected_window)
+                with open(gh_out, encoding="utf-8") as f:
+                    out_text = f.read()
+                self.assertIn("skip=true\n", out_text)
+                self.assertIn("reason=out_of_window\n", out_text)
+                with open(summary, encoding="utf-8") as f:
+                    summary_text = f.read()
+                self.assertIn(mode, summary_text)
+                self.assertIn("manual", summary_text)
+                self.assertIn(utc_ts, summary_text)
+                self.assertIn(expected_window, summary_text)
+                self.assertIn("force=true", summary_text)
+
+            # 2. In-window dispatch for this_and_that at 09:05 UTC (and boundaries -15m / +90m)
+            for utc_ts in (
+                "2026-12-26T08:45:00Z",
+                "2026-12-26T09:05:00Z",
+                "2026-12-26T10:30:00Z",
+            ):
+                res_in = check_publish_window(
+                    "this_and_that",
+                    now_utc=utc_ts,
+                    event_name="workflow_dispatch",
+                    trigger_source="cronjob_org",
+                    force=False,
+                    dry_run=False,
+                )
+                self.assertFalse(res_in["skip"], f"Expected in-window at {utc_ts}")
+                self.assertTrue(res_in["in_window"])
+                self.assertEqual(res_in["reason"], "in_window")
+
+            # Just outside -15m / +90m boundaries skips
+            for utc_ts in ("2026-12-26T08:44:59Z", "2026-12-26T10:30:01Z"):
+                res_edge = check_publish_window(
+                    "this_and_that",
+                    now_utc=utc_ts,
+                    event_name="workflow_dispatch",
+                    trigger_source="cronjob_org",
+                    force=False,
+                    dry_run=False,
+                )
+                self.assertTrue(res_edge["skip"], f"Expected out-of-window at {utc_ts}")
+
+            # 3. force=true and dry_run=true bypass the window guard outside peak hours
+            res_force = check_publish_window(
+                "this_and_that",
+                now_utc="2026-12-26T23:01:00Z",
+                event_name="workflow_dispatch",
+                trigger_source="manual",
+                force=True,
+                dry_run=False,
+            )
+            self.assertFalse(res_force["skip"])
+            self.assertEqual(res_force["reason"], "force")
+
+            res_dry = check_publish_window(
+                "linem_up",
+                now_utc="2026-12-26T03:00:00Z",
+                event_name="workflow_dispatch",
+                trigger_source="manual",
+                force=False,
+                dry_run=True,
+            )
+            self.assertFalse(res_dry["skip"])
+            self.assertEqual(res_dry["reason"], "dry_run")
+
+            # 4. Native schedule runs are always exempt even if delayed outside window
+            res_sched = check_publish_window(
+                "this_and_that",
+                now_utc="2026-12-26T23:01:00Z",
+                event_name="schedule",
+                trigger_source="schedule",
+                force=False,
+                dry_run=False,
+            )
+            self.assertFalse(res_sched["skip"])
+            self.assertEqual(res_sched["reason"], "native_schedule")
+
+            # 5. Unscheduled modes (auto, carousel, all) remain usable
+            for unscheduled_mode in ("auto", "carousel", "all"):
+                res_unsched = check_publish_window(
+                    unscheduled_mode,
+                    now_utc="2026-12-26T03:00:00Z",
+                    event_name="workflow_dispatch",
+                    trigger_source="manual",
+                    force=False,
+                    dry_run=False,
+                )
+                self.assertFalse(res_unsched["skip"])
+                self.assertEqual(res_unsched["reason"], "unscheduled_mode")
+
+            # 6. Extracted Check Publish Window workflow step runs cleanly and exits 0
+            window_script = self._extract_step_run_script(
+                self.workflow_text, "Check Publish Window"
+            )
+            step_cases = [
+                (
+                    "this_and_that",
+                    "workflow_dispatch",
+                    "manual",
+                    "false",
+                    "false",
+                    "2026-12-26T23:01:00Z",
+                    "true",
+                ),
+                (
+                    "linem_up",
+                    "workflow_dispatch",
+                    "manual",
+                    "false",
+                    "false",
+                    "2026-12-26T03:00:00Z",
+                    "true",
+                ),
+                (
+                    "this_and_that",
+                    "workflow_dispatch",
+                    "cronjob_org",
+                    "false",
+                    "false",
+                    "2026-12-26T09:05:00Z",
+                    "false",
+                ),
+                (
+                    "this_and_that",
+                    "workflow_dispatch",
+                    "manual",
+                    "true",
+                    "false",
+                    "2026-12-26T23:01:00Z",
+                    "false",
+                ),
+                (
+                    "linem_up",
+                    "workflow_dispatch",
+                    "manual",
+                    "false",
+                    "true",
+                    "2026-12-26T03:00:00Z",
+                    "false",
+                ),
+                (
+                    "this_and_that",
+                    "schedule",
+                    "schedule",
+                    "false",
+                    "false",
+                    "2026-12-26T23:01:00Z",
+                    "false",
+                ),
+            ]
+            for idx, (mode, ev, src, force_val, dry_val, now_ts, expected_skip) in enumerate(
+                step_cases
+            ):
+                gh_out = os.path.join(tmpdir, f"wf_out_{idx}.txt")
+                summary = os.path.join(tmpdir, f"wf_summary_{idx}.md")
+                proc = subprocess.run(
+                    ["bash", "-c", window_script],
+                    cwd=BASE_DIR,
+                    env={
+                        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                        "EVENT_NAME": ev,
+                        "INPUT_MODE": mode,
+                        "INPUT_TRIGGER_SOURCE": src,
+                        "INPUT_FORCE": force_val,
+                        "INPUT_DRY_RUN": dry_val,
+                        "PUBLISH_WINDOW_NOW_UTC": now_ts,
+                        "GITHUB_OUTPUT": gh_out,
+                        "GITHUB_STEP_SUMMARY": summary,
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                with open(gh_out, encoding="utf-8") as f:
+                    outputs = dict(
+                        line.split("=", 1) for line in f.read().splitlines() if "=" in line
+                    )
+                self.assertEqual(outputs["skip"], expected_skip, f"Case {idx}: {outputs}")
+                if expected_skip == "true":
+                    with open(summary, encoding="utf-8") as f:
+                        summary_text = f.read()
+                    self.assertIn(mode, summary_text)
+                    self.assertIn("force=true", summary_text)
+
 
 if __name__ == "__main__":
     unittest.main()
