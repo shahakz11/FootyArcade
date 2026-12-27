@@ -371,11 +371,7 @@ function _buildShareAnalyticsMeta(ctx, channel, shareSurface) {
     `share_channel: ${channel}`,
     `share_surface: ${shareSurface}`,
   ];
-  if (ctx.isPrivate && ctx.league?.code) {
-    detailsParts.push(`league_code: ${ctx.league.code}`);
-  }
   return {
-    ...(ctx.isPrivate && ctx.league?.code ? { league_id: ctx.league.code } : {}),
     extraDetails: detailsParts.join(' | '),
   };
 }
@@ -494,7 +490,7 @@ export async function shareGlobalLeaderboardRankText(opts = {}) {
       share_channel: 'text',
       share_surface: shareSurface,
       method: 'native_share_cancelled',
-      shareUrl: res.url,
+      ...(isPrivate ? {} : { shareUrl: res.url }),
       ...analyticsMeta,
     });
     return { method: 'cancelled', text: res.text, url: res.url };
@@ -532,7 +528,7 @@ export async function shareGlobalLeaderboardRankText(opts = {}) {
     share_channel: 'text',
     share_surface: shareSurface,
     method,
-    shareUrl: url,
+    ...(isPrivate ? {} : { shareUrl: url }),
     ...analyticsMeta,
   });
 
@@ -566,7 +562,7 @@ export function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
     share_channel: 'whatsapp',
     share_surface: shareSurface,
     method: 'whatsapp',
-    shareUrl: url,
+    ...(isPrivate ? {} : { shareUrl: url }),
     ...analyticsMeta,
   });
 
@@ -597,7 +593,7 @@ export function sharePrivateLeagueInviteWhatsApp(opts = {}) {
     share_channel: 'whatsapp',
     share_surface: shareSurface,
     method: 'whatsapp',
-    shareUrl: url,
+    ...(isPrivate ? {} : { shareUrl: url }),
     ...analyticsMeta,
   });
 
@@ -649,7 +645,7 @@ export async function shareGlobalLeaderboardRankImage(opts = {}) {
       share_channel: 'image',
       share_surface: shareSurface,
       method,
-      shareUrl: url,
+      ...(isPrivate ? {} : { shareUrl: url }),
       ...analyticsMeta,
       ...extra,
     });
@@ -749,7 +745,7 @@ export async function inviteFriendsToLeaderboard(opts = {}) {
       share_channel: 'invite',
       share_surface: shareSurface,
       method: 'native_share_cancelled',
-      shareUrl: res.url,
+      ...(isPrivate ? {} : { shareUrl: res.url }),
       ...analyticsMeta,
     });
     return { method: 'cancelled', text: res.text, url: res.url };
@@ -787,7 +783,7 @@ export async function inviteFriendsToLeaderboard(opts = {}) {
     share_channel: 'invite',
     share_surface: shareSurface,
     method,
-    shareUrl: url,
+    ...(isPrivate ? {} : { shareUrl: url }),
     ...analyticsMeta,
   });
 

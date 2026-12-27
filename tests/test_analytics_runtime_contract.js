@@ -10587,6 +10587,151 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 39: End-to-end URL canonicalization, shareUrl scrubbing, GA4 page_location, and GAS defense-in-depth ──
+  {
+    // 39a. Private league invite + fbclid + /index.html scrubbed in both GA4 gtag and webhook payloads
+    const privEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/index.html?league=AB12CD&fbclid=fb123&gclid=g456',
+      consent: 'granted',
+    });
+    privEnv.fetchCalls.length = 0;
+    privEnv.gtagCalls.length = 0;
+
+    privEnv.FootyUI.trackEvent('share', {
+      method: 'clipboard',
+      shareChannel: 'share',
+      shareUrl:
+        'https://playmaker.best/index.html?league=AB12CD&c=secretTok&fbclid=999&utm_source=copy',
+      share_surface: 'lb_card',
+    });
+
+    const whEv = privEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+    assert.ok(whEv, 'Webhook must receive share event');
+    assert.strictEqual(
+      whEv.body.url,
+      'https://playmaker.best/',
+      'Webhook url must strip private league code, ad click IDs, and /index.html'
+    );
+    assert.strictEqual(
+      whEv.body.shareUrl,
+      'https://playmaker.best/?utm_source=copy',
+      'Webhook shareUrl must strip private league code, challenge token, ad click IDs, and /index.html'
+    );
+
+    const gaEv = privEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+    assert.ok(gaEv, 'GA4 must receive share event');
+    assert.strictEqual(
+      gaEv[2].page_location,
+      'https://playmaker.best/',
+      'GA4 event must include scrubbed page_location'
+    );
+    assert.strictEqual(
+      gaEv[2].share_url,
+      'https://playmaker.best/?utm_source=copy',
+      'GA4 event must include scrubbed share_url'
+    );
+    assert.ok(
+      !JSON.stringify(gaEv[2]).includes('AB12CD'),
+      'GA4 event params must not contain private league code'
+    );
+
+    // 39b. Public competition pack slugs (ligue-1, europa-league, mundial) remain intact
+    const pubEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_scorers.html?league=ligue-1&ttclid=tt1',
+      consent: 'granted',
+    });
+    pubEnv.fetchCalls.length = 0;
+    pubEnv.gtagCalls.length = 0;
+    pubEnv.FootyUI.trackEvent('share', {
+      method: 'whatsapp',
+      shareUrl: 'https://playmaker.best/es/index.html?league=mundial&twclid=tw2',
+    });
+
+    const pubWh = pubEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+    const pubGa = pubEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+    assert.strictEqual(
+      pubWh.body.url,
+      'https://playmaker.best/games/top_scorers.html?league=ligue-1',
+      'Public league slug must remain intact in webhook url'
+    );
+    assert.strictEqual(
+      pubGa[2].page_location,
+      'https://playmaker.best/games/top_scorers.html?league=ligue-1',
+      'Public league slug must remain intact in GA4 page_location'
+    );
+    assert.strictEqual(
+      pubWh.body.shareUrl,
+      'https://playmaker.best/es/?league=mundial',
+      'Spanish /es/index.html must normalize to /es/ while keeping mundial slug'
+    );
+    assert.strictEqual(
+      pubGa[2].share_url,
+      'https://playmaker.best/es/?league=mundial',
+      'GA4 share_url must normalize /es/index.html to /es/ while keeping mundial slug'
+    );
+
+    // 39c. GAS buildEventsRow defense-in-depth scrubbing for legacy cached clients
+    const gasSandbox = {
+      console,
+      Date,
+      Math,
+      JSON,
+      Utilities: {},
+      Logger: { log: () => {} },
+    };
+    const gasCtx = vm.createContext(gasSandbox);
+    vm.runInContext(GAS_CODE, gasCtx);
+
+    const headers = ['League ID', 'Extra Details', 'Share URL', 'URL'];
+    const legacyRow = gasCtx.buildEventsRow(headers, {
+      league_id: 'AB12CD',
+      extraDetails: 'period: daily | scope: private | league_code: AB12CD | share_channel: text',
+      shareUrl: 'https://playmaker.best/index.html?league=AB12CD&fbclid=55&utm_source=copy',
+      url: 'https://playmaker.best/es/index.html?league=AB12CD&c=tok99&msclkid=88',
+    });
+    assert.strictEqual(legacyRow[0], '', 'GAS must scrub 6-char private league_id');
+    assert.strictEqual(
+      legacyRow[1],
+      'period: daily | scope: private | share_channel: text',
+      'GAS must strip league_code from extraDetails while preserving scope: private'
+    );
+    assert.strictEqual(
+      legacyRow[2],
+      'https://playmaker.best/?utm_source=copy',
+      'GAS must scrub private league code, click IDs, and /index.html from shareUrl'
+    );
+    assert.strictEqual(
+      legacyRow[3],
+      'https://playmaker.best/es/',
+      'GAS must scrub private league code, challenge token, click IDs, and /es/index.html from url'
+    );
+
+    const publicRow = gasCtx.buildEventsRow(headers, {
+      league_id: 'europa-league',
+      extraDetails: 'period: daily | scope: global',
+      shareUrl: 'https://playmaker.best/games/top_scorers.html?league=europa-league',
+      url: 'https://playmaker.best/games/top_scorers.html?league=ligue-1',
+    });
+    assert.strictEqual(
+      publicRow[0],
+      'europa-league',
+      'GAS must preserve public europa-league slug'
+    );
+    assert.strictEqual(publicRow[1], 'period: daily | scope: global');
+    assert.strictEqual(
+      publicRow[2],
+      'https://playmaker.best/games/top_scorers.html?league=europa-league'
+    );
+    assert.strictEqual(
+      publicRow[3],
+      'https://playmaker.best/games/top_scorers.html?league=ligue-1'
+    );
+
+    console.log(
+      '  ✓ Test 39 Passed: End-to-end URL canonicalization, GA4 page_location/share_url scrubbing, and GAS defense-in-depth verified'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 

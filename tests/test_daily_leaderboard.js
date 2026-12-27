@@ -4157,19 +4157,55 @@ async function run() {
     assert.strictEqual(capturedPngPayload.league.memberCount, 6);
     assert.ok(capturedFilename.includes('playmaker-league-k7p9m2-daily-'));
 
-    // 3. Scope-tagged analytics events
+    // 3. Scope-tagged analytics events across all 5 share/invite handlers with zero private invite code leaks
+    const inviteWaRes = ui.sharePrivateLeagueInviteWhatsApp({
+      lang: 'en',
+      shareSurface: 'lb_modal_invite_bar',
+      openImpl: () => {},
+    });
+    assert.strictEqual(inviteWaRes.method, 'whatsapp');
+    assert.ok(inviteWaRes.url.includes('?league=K7P9M2'));
+
     const privateSharedEvs = trackedEvents.filter(
-      (e) => e.eventName === 'daily_leaderboard_shared' && e.params.league_id === 'K7P9M2'
+      (e) =>
+        e.eventName === 'daily_leaderboard_shared' &&
+        String(e.params.extra_details || '').includes('scope: private')
     );
     assert.ok(privateSharedEvs.length >= 3, 'Expected private scope-tagged shared events');
+    const privateInviteEvs = trackedEvents.filter(
+      (e) =>
+        e.eventName === 'daily_leaderboard_invite_clicked' &&
+        String(e.params.extra_details || '').includes('scope: private')
+    );
     assert.ok(
-      privateSharedEvs.every((e) => String(e.params.extra_details || '').includes('scope: private'))
+      privateInviteEvs.length >= 2,
+      'Expected private scope-tagged invite events (WhatsApp + invite share)'
     );
-    const privateInviteEv = trackedEvents.find(
-      (e) => e.eventName === 'daily_leaderboard_invite_clicked' && e.params.league_id === 'K7P9M2'
-    );
-    assert.ok(privateInviteEv, 'Expected private scope-tagged invite event');
-    assert.ok(String(privateInviteEv.params.extra_details || '').includes('scope: private'));
+    for (const ev of [...privateSharedEvs, ...privateInviteEvs]) {
+      const serialized = JSON.stringify(ev.params);
+      assert.strictEqual(
+        ev.params.league_id,
+        undefined,
+        `${ev.eventName} (${ev.params.share_channel}) must never set league_id to private code`
+      );
+      assert.strictEqual(
+        ev.params.share_url,
+        undefined,
+        `${ev.eventName} (${ev.params.share_channel}) must omit share_url for private leagues`
+      );
+      assert.ok(
+        !String(ev.params.extra_details || '').includes('league_code'),
+        `${ev.eventName} (${ev.params.share_channel}) must never include league_code in extra_details`
+      );
+      assert.ok(
+        !serialized.includes('K7P9M2'),
+        `${ev.eventName} (${ev.params.share_channel}) must never leak private invite code K7P9M2`
+      );
+      assert.ok(
+        String(ev.params.extra_details || '').includes('scope: private'),
+        `${ev.eventName} (${ev.params.share_channel}) must preserve scope: private`
+      );
+    }
 
     // 4. Full modal renders expanded invite bar + private footer share buttons
     const inviteBarEl = ctx.document.createElement('div');

@@ -8,97 +8,91 @@ function gtag() {
 }
 window.gtag = gtag;
 
-(function initFootyDisplayPrefs() {
-  var theme = 'light';
-  var contrast = 'default';
+(() => {
+  const w = window;
+  const d = typeof document < 'u' ? document : 0;
+  const sa = (el, k, v) => el?.setAttribute?.(k, v);
+  let t = 'light';
+  let hi;
+  let ok;
   try {
-    var raw = localStorage.getItem('footy_v2_display_prefs');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        if (parsed.theme === 'light' || parsed.theme === 'dark') {
-          theme = parsed.theme;
-        }
-        if (parsed.contrast === 'high' || parsed.contrast === 'default') {
-          contrast = parsed.contrast;
-        }
-      }
-    }
-  } catch (e) {}
+    const g = (k) => localStorage.getItem(k);
+    try {
+      const p = JSON.parse(g('footy_v2_display_prefs') || '0');
+      if (p?.theme === 'dark') t = 'dark';
+      hi = p?.contrast === 'high';
+    } catch {}
+    const c = g('playmaker_cookie_consent');
+    ok = c ? c === 'granted' : g('footy_consent') === 'accepted';
+  } catch {}
 
-  var root = typeof document !== 'undefined' ? document.documentElement : null;
+  const root = d?.documentElement;
   if (root) {
-    root.setAttribute('data-theme', theme);
-    root.setAttribute('data-contrast', contrast);
-    if (root.classList) {
-      if (theme === 'dark') {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
-    }
+    sa(root, 'data-theme', t);
+    sa(root, 'data-contrast', hi ? 'high' : 'default');
+    root.classList?.[t === 'dark' ? 'add' : 'remove']('dark');
   }
-  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-    var tc = theme === 'dark' ? '#0f172a' : '#f8fafc';
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta && document.head && typeof document.createElement === 'function') {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'theme-color');
-      document.head.appendChild(meta);
+  if (d?.querySelector) {
+    let m = d.querySelector('meta[name="theme-color"]');
+    if (!m && d.head && d.createElement) {
+      m = d.createElement('meta');
+      sa(m, 'name', 'theme-color');
+      d.head.appendChild(m);
     }
-    if (meta && typeof meta.setAttribute === 'function') {
-      meta.setAttribute('content', tc);
-    }
+    sa(m, 'content', t === 'dark' ? '#0f172a' : '#f8fafc');
   }
-})();
 
-(function initFootyConsent() {
-  var storedConsent = null;
-  try {
-    storedConsent =
-      localStorage.getItem('playmaker_cookie_consent') ||
-      (localStorage.getItem('footy_consent') === 'accepted'
-        ? 'granted'
-        : localStorage.getItem('footy_consent') === 'declined'
-          ? 'denied'
-          : null);
-  } catch (e) {}
-
-  if (storedConsent === 'granted') {
-    gtag('consent', 'default', {
-      ad_storage: 'granted',
-      ad_user_data: 'granted',
-      ad_personalization: 'granted',
-      analytics_storage: 'granted',
-    });
-  } else {
-    gtag('consent', 'default', {
-      ad_storage: 'denied',
-      ad_user_data: 'denied',
-      ad_personalization: 'denied',
-      analytics_storage: 'denied',
-      wait_for_update: 500,
-    });
-  }
+  const s = ok ? 'granted' : 'denied';
+  const c = {
+    ad_storage: s,
+    ad_user_data: s,
+    ad_personalization: s,
+    analytics_storage: 'denied',
+    ...(!ok && { wait_for_update: 500 }),
+  };
+  if (ok) c.analytics_storage = s;
+  gtag('consent', 'default', c);
   gtag('js', new Date());
-  gtag('config', 'G-8BC1041NX3');
-})();
 
-(function initFootyPwaBuffer() {
-  var w = window;
-  if (!w.addEventListener) return;
-  var b = (w.__faPwaBuffer = {
-    prompt: null,
-    installed: false,
-    onPrompt: function (e) {
-      e.preventDefault();
-      b.prompt = e;
-    },
-    onInstalled: function () {
-      b.installed = true;
-      b.prompt = null;
-    },
-  });
-  w.addEventListener('beforeinstallprompt', b.onPrompt);
-  w.addEventListener('appinstalled', b.onInstalled);
+  let loc = '';
+  try {
+    const u = new URL(w.location.href);
+    u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
+    const pub =
+      /^(?:premier-league|champions-league|europa-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i;
+    const scrub = (q, h) => {
+      const sp = new URLSearchParams(q);
+      if (h && sp.has('c')) return '';
+      const keep = [];
+      for (const e of sp)
+        if (
+          !/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(e[0]) &&
+          (e[0] !== 'league' || pub.test(e[1].trim()))
+        )
+          keep.push(e);
+      return keep.length < sp.size ? '' + new URLSearchParams(keep) : q;
+    };
+    if (u.search) u.search = scrub(u.search.slice(1));
+    if (u.hash) u.hash = scrub(u.hash.slice(1), 1);
+    loc = '' + u;
+  } catch {}
+
+  gtag('config', 'G-8BC1041NX3', ...(loc ? [{ page_location: loc }] : []));
+
+  if (w.addEventListener) {
+    const b = (w.__faPwaBuffer = {
+      prompt: null,
+      installed: false,
+      onPrompt: (e) => {
+        e.preventDefault();
+        b.prompt = e;
+      },
+      onInstalled: () => {
+        b.installed = true;
+        b.prompt = null;
+      },
+    });
+    w.addEventListener('beforeinstallprompt', b.onPrompt);
+    w.addEventListener('appinstalled', b.onInstalled);
+  }
 })();

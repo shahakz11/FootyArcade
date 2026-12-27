@@ -248,6 +248,32 @@ export function normalizeLeagueId(raw) {
   return LEAGUE_SLUGS.has(mapped) ? mapped : '';
 }
 
+export function sanitizeAnalyticsUrl(rawUrl) {
+  if (!isAStr(rawUrl) || !rawUrl) return '';
+  return safeTry(() => {
+    const u = new URL(rawUrl, 'https://playmaker.best');
+    u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
+    const scrub = (q, h) => {
+      const sp = new URLSearchParams(q);
+      if (h && sp.has('c')) return '';
+      const out = new URLSearchParams();
+      let ch = 0;
+      for (const [k, v] of sp) {
+        if (
+          /^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(k) ||
+          (k === 'league' && !normalizeLeagueId(v))
+        )
+          ch = 1;
+        else out.append(k, v);
+      }
+      return ch ? out.toString() : q;
+    };
+    if (u.search) u.search = scrub(u.search.slice(1));
+    if (u.hash) u.hash = scrub(u.hash.slice(1), 1);
+    return rawUrl[0] === '/' && rawUrl[1] !== '/' ? u.pathname + u.search + u.hash : u.toString();
+  }, rawUrl);
+}
+
 const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
 
 export function getActiveGameMetadata() {
@@ -744,7 +770,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const { urlSource } = attrCtx;
   const shareChannel = params.shareChannel || params.share_channel || '';
   const shareSurface = params.shareSurface || params.share_surface || '';
-  const shareUrl = params.shareUrl || params.share_url || '';
+  const shareUrl = sanitizeAnalyticsUrl(params.shareUrl || params.share_url);
   const locale = getActiveLocale(params);
   const displayMode = params.display_mode || getDisplayMode();
 
@@ -768,35 +794,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     }
   }
 
-  let cleanEventUrl = (isOff && params.url) || window.location.href;
-  safeTry(() => {
-    const u = new URL(cleanEventUrl);
-    u.searchParams.delete('c');
-    if (u.searchParams.has('league')) {
-      const allLeagues = u.searchParams.getAll('league');
-      const validLeagues = allLeagues.filter((v) => normalizeLeagueId(v));
-      if (validLeagues.length !== allLeagues.length) {
-        u.searchParams.delete('league');
-        for (const v of validLeagues) u.searchParams.append('league', v);
-      }
-    }
-    if (u.hash) {
-      const hp = new URLSearchParams(u.hash.slice(1));
-      if (hp.has('c')) {
-        u.hash = '';
-      } else if (hp.has('league')) {
-        const allHashLeagues = hp.getAll('league');
-        const validHashLeagues = allHashLeagues.filter((v) => normalizeLeagueId(v));
-        if (validHashLeagues.length !== allHashLeagues.length) {
-          hp.delete('league');
-          for (const v of validHashLeagues) hp.append('league', v);
-          const nextHash = hp.toString();
-          u.hash = nextHash ? `#${nextHash}` : '';
-        }
-      }
-    }
-    cleanEventUrl = u.toString();
-  });
+  const cleanEventUrl = sanitizeAnalyticsUrl((isOff && params.url) || window.location.href);
 
   const payload = {
     type: 'event',
@@ -878,6 +876,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
           }
         }
       }
+      if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
       if (useBeacon) gtagParams.transport_type = 'beacon';
       gtagFn('event', eventName, gtagParams);
     });
