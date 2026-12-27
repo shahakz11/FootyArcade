@@ -497,22 +497,25 @@ function runTests() {
     );
     assert.strictEqual(
       env.lockStats.docLockAcquires,
-      1,
-      'Override staging must acquire DocumentLock exactly once'
+      2,
+      'VAR Reviews fallback + Override staging must acquire DocumentLock twice total'
     );
     assert.strictEqual(
       env.lockStats.docLockReleases,
-      1,
-      'Override staging must release DocumentLock exactly once'
+      2,
+      'VAR Reviews fallback + Override staging must release DocumentLock twice total'
     );
 
-    // newDataValidation must run BEFORE docLock.tryLock
+    // newDataValidation must run BEFORE override staging docLock.tryLock
     const dvIdx = env.events.findIndex((e) => e.type === 'newDataValidation');
-    const docTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
-    assert(dvIdx >= 0 && docTryIdx >= 0, 'Both newDataValidation and docLock.tryLock must occur');
+    const overrideDocTryIdx = env.events.findLastIndex((e) => e.type === 'docLock.tryLock');
     assert(
-      dvIdx < docTryIdx,
-      `newDataValidation (idx ${dvIdx}) must execute before docLock.tryLock (idx ${docTryIdx})`
+      dvIdx >= 0 && overrideDocTryIdx >= 0,
+      'Both newDataValidation and override docLock.tryLock must occur'
+    );
+    assert(
+      dvIdx < overrideDocTryIdx,
+      `newDataValidation (idx ${dvIdx}) must execute before override docLock.tryLock (idx ${overrideDocTryIdx})`
     );
 
     // OVERRIDE_KEYS_CACHE_KEY must be written ONCE while holding docLock
@@ -529,7 +532,7 @@ function runTests() {
 
     // Read-cache invalidation must happen in ONE removeAll call strictly AFTER docLock.releaseLock,
     // without deleting OVERRIDE_KEYS_CACHE_KEY or deleting any key twice.
-    const docReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
+    const docReleaseIdx = env.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
     const removeEvents = env.events
       .map((e, idx) => ({ e, idx }))
       .filter(
@@ -654,8 +657,8 @@ function runTests() {
     assert.strictEqual(docLockHeldDuringFastAppend, true);
     assert.strictEqual(env.cacheStats.overrideKeysPutCount, 1);
     assert.strictEqual(env.cacheStats.overrideKeysPutWhileDocLockHeld, 1);
-    const docTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
-    const docReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
+    const docTryIdx = env.events.findLastIndex((e) => e.type === 'docLock.tryLock');
+    const docReleaseIdx = env.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
     const overrideRemoveEvents = env.events
       .map((e, idx) => ({ e, idx }))
       .filter(
@@ -683,10 +686,10 @@ function runTests() {
     const outMissing = envMissing.sandbox.doPost(makeVarCheckEvent());
     assert.strictEqual(JSON.parse(outMissing.getContent()).accepted, true);
     assert.strictEqual(envMissing.lockStats.docLockAcquires, 0);
-    // 1 for checkAndIncrementVarRateLimit + 1 fallback for override staging
+    // 1 for checkAndIncrementVarRateLimit + 1 fallback for VAR Reviews + 1 fallback for override staging
     assert.strictEqual(
       envMissing.lockStats.scriptLockAcquires,
-      2,
+      3,
       'Must fall back to getScriptLock() when getDocumentLock is missing'
     );
 
@@ -697,11 +700,11 @@ function runTests() {
     });
     const outNull = envNull.sandbox.doPost(makeVarCheckEvent());
     assert.strictEqual(JSON.parse(outNull.getContent()).accepted, true);
-    assert.strictEqual(envNull.lockStats.getDocumentLockCalls, 1);
+    assert.strictEqual(envNull.lockStats.getDocumentLockCalls, 2);
     assert.strictEqual(envNull.lockStats.docLockAcquires, 0);
     assert.strictEqual(
       envNull.lockStats.scriptLockAcquires,
-      2,
+      3,
       'Must fall back to getScriptLock() when getDocumentLock returns null'
     );
 
@@ -2070,6 +2073,614 @@ function runTests() {
 
     console.log(
       '  ✓ Shared rate-limiter ScriptLock isolation benchmark: DocumentLock acquisitions during checkOpenChallengeRateLimit_ & 3 warm doGet handlers: 4 -> 0'
+    );
+  }
+
+  // 11. markSheetRowApplied_ (handleMarkOverrideApplied & handleMarkReviewApplied) isolates onto DocumentLock,
+  //     never touches ScriptLock when getDocumentLock is available, does not stall rate limiters, and handles timeouts.
+  {
+    let docLockHeldDuringWrite = false;
+    let scriptLockHeldDuringWrite = true;
+    let concurrentVarResult = null;
+    let concurrentGiphyResult = null;
+
+    const overridesSheet = createMockSheet(
+      [
+        [
+          'Timestamp',
+          'Game ID',
+          'Puzzle Number',
+          'Player Name',
+          'Stat',
+          'Fee Amount',
+          'Year',
+          'From Club',
+          'To Club',
+          'Goals',
+          'Reason',
+          'Status',
+          'Puzzle ID',
+          'Table Number',
+          'Table Numbers',
+          'Nationality',
+          'Club',
+          'Appearances',
+          'Step Number',
+          'Player ID',
+          'Applied Date',
+        ],
+        [
+          '2026-12-25T00:00:00Z',
+          'top_transfers',
+          10,
+          'Eden Hazard',
+          '€100.0M Transfer',
+          100000000,
+          '2019',
+          'Chelsea',
+          'Real Madrid',
+          0,
+          'Verified',
+          'Approved',
+          '10',
+          0,
+          '',
+          '',
+          '',
+          '',
+          0,
+          '',
+          '',
+        ],
+      ],
+      {
+        onSetValue: () => {
+          docLockHeldDuringWrite = env.isDocLockHeld();
+          scriptLockHeldDuringWrite = env.isScriptLockHeld();
+          concurrentVarResult = env.sandbox.checkAndIncrementVarRateLimit('v-conc', 's-conc', '');
+          concurrentGiphyResult = env.sandbox.consumeGiphyFetchBudget_();
+        },
+      }
+    );
+
+    const reviewSheet = createMockSheet([
+      [
+        'Timestamp',
+        'Target Date',
+        'Game ID',
+        'Puzzle #',
+        'Field / Player',
+        'Current Value',
+        'Suggested / Correct',
+        'Reason / Note',
+        'Status (Action)',
+        'Applied Date',
+      ],
+      [
+        '2026-12-25T00:00:00Z',
+        '2026-12-25',
+        'top_scorers',
+        12,
+        'Player X',
+        '10',
+        '11',
+        'Fix',
+        'Approved',
+        '',
+      ],
+    ]);
+
+    const env = createInstrumentedEnv({
+      sheets: { 'Puzzle Overrides': overridesSheet, 'Puzzle Review': reviewSheet },
+    });
+
+    const overrideOut = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'mark_override_applied',
+              adminToken: 'test-admin-token',
+              rowIndex: 2,
+              gameId: 'top_transfers',
+              puzzleId: '10',
+              player_name: 'Eden Hazard',
+              appliedDate: '2026-12-26T00:00:00Z',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(overrideOut.status, 'success');
+    assert.strictEqual(docLockHeldDuringWrite, true, 'markSheetRowApplied_ must hold DocumentLock');
+    assert.strictEqual(
+      scriptLockHeldDuringWrite,
+      false,
+      'markSheetRowApplied_ must NOT hold ScriptLock'
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(concurrentVarResult)), { allowed: true });
+    assert.strictEqual(concurrentGiphyResult, true);
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    // Only the 2 concurrent rate-limiter checks used ScriptLock; markSheetRowApplied_ used 0
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
+
+    // handleMarkReviewApplied also uses DocumentLock and 0 ScriptLock calls
+    const scriptBefore = env.lockStats.getScriptLockCalls;
+    const reviewOut = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'mark_review_applied',
+              adminToken: 'test-admin-token',
+              rowIndex: 2,
+              gameId: 'top_scorers',
+              puzzleNum: 12,
+              appliedDate: '2026-12-26T01:00:00Z',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(reviewOut.status, 'success');
+    assert.strictEqual(env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(env.lockStats.docLockReleases, 2);
+    assert.strictEqual(
+      env.lockStats.getScriptLockCalls,
+      scriptBefore,
+      'handleMarkReviewApplied must make 0 ScriptLock calls when getDocumentLock is available'
+    );
+
+    // DocumentLock timeout returns clear retryable error without mutating sheet
+    env.setDocLockHeld(true);
+    const timeoutOut = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'mark_review_applied',
+              adminToken: 'test-admin-token',
+              rowIndex: 2,
+              gameId: 'top_scorers',
+              puzzleNum: 12,
+              appliedDate: '2026-12-26T02:00:00Z',
+            }),
+          },
+        })
+        .getContent()
+    );
+    env.setDocLockHeld(false);
+    assert.strictEqual(timeoutOut.status, 'error');
+    assert.match(timeoutOut.message, /retry/i);
+    assert.strictEqual(
+      reviewSheet._rows[1][9],
+      '2026-12-26T01:00:00Z',
+      'Timed-out markSheetRowApplied_ must not overwrite cell'
+    );
+
+    console.log(
+      '  ✓ markSheetRowApplied_ isolates onto DocumentLock, keeps ScriptLock rate limiters unblocked, and fails cleanly on timeout'
+    );
+  }
+
+  // 12. handleVarCheck VAR Reviews SpreadsheetApp fallback acquires DocumentLock atomically and skips safely on timeout
+  {
+    let docLockHeldDuringVarReviewAppend = false;
+    let scriptLockHeldDuringVarReviewAppend = true;
+    const varReviewsSheet = createMockSheet([], {
+      onAppendRow: () => {
+        docLockHeldDuringVarReviewAppend = env.isDocLockHeld();
+        scriptLockHeldDuringVarReviewAppend = env.isScriptLockHeld();
+      },
+    });
+    const env = createInstrumentedEnv({
+      sheets: { 'VAR Reviews': varReviewsSheet },
+      geminiVerdict: {
+        accepted: false,
+        reason: 'Did not play for club.',
+      },
+    });
+    const out = JSON.parse(env.sandbox.doPost(makeVarCheckEvent()).getContent());
+    assert.strictEqual(out.accepted, false);
+    assert.strictEqual(
+      docLockHeldDuringVarReviewAppend,
+      true,
+      'VAR Reviews fallback appendRow must execute under DocumentLock'
+    );
+    assert.strictEqual(
+      scriptLockHeldDuringVarReviewAppend,
+      false,
+      'VAR Reviews fallback must not hold ScriptLock'
+    );
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+
+    // Timeout on VAR Reviews fallback skips sheet write without failing user verdict
+    const rowsBefore = varReviewsSheet._rows.length;
+    env.setDocLockHeld(true);
+    const outBusy = JSON.parse(
+      env.sandbox
+        .doPost(makeVarCheckEvent({ visitorId: 'v-busy', context: 'Different context' }))
+        .getContent()
+    );
+    env.setDocLockHeld(false);
+    assert.strictEqual(outBusy.accepted, false);
+    assert.strictEqual(
+      varReviewsSheet._rows.length,
+      rowsBefore,
+      'VAR Reviews fallback must skip appendRow when DocumentLock times out'
+    );
+    console.log(
+      '  ✓ handleVarCheck VAR Reviews fallback executes atomically under DocumentLock and skips cleanly on timeout'
+    );
+  }
+
+  // 13. handlePuzzleAudit acquires DocumentLock across Puzzle Audits + Puzzle Review writes and returns retryable error on timeout
+  {
+    let docLockHeldDuringAuditAppend = false;
+    let docLockHeldDuringReviewWrite = false;
+    let concurrentVarResult = null;
+    const auditSheet = createMockSheet([], {
+      onAppendRow: () => {
+        if (auditSheet._rows.length === 2) {
+          docLockHeldDuringAuditAppend = env.isDocLockHeld();
+          assert.strictEqual(env.isScriptLockHeld(), false);
+          concurrentVarResult = env.sandbox.checkAndIncrementVarRateLimit(
+            'v-audit-conc',
+            's-audit-conc',
+            ''
+          );
+        }
+      },
+    });
+    auditSheet._rows.push([
+      'Timestamp',
+      'Target Date',
+      'Puzzle Number',
+      'Status',
+      'Games Audited',
+      'Issues Detected',
+      'Auto-Fixes Applied',
+      'Execution Time (s)',
+      'Details / Summary',
+    ]);
+    const reviewSheet = createMockSheet(
+      [
+        [
+          'Timestamp',
+          'Target Date',
+          'Game ID',
+          'Puzzle #',
+          'Field / Player',
+          'Current Value',
+          'Suggested / Correct',
+          'Reason / Note',
+          'Status (Action)',
+          'Applied Date',
+        ],
+      ],
+      {
+        onSetValues: () => {
+          docLockHeldDuringReviewWrite = env.isDocLockHeld();
+          assert.strictEqual(env.isScriptLockHeld(), false);
+        },
+      }
+    );
+
+    const env = createInstrumentedEnv({
+      sheets: { 'Puzzle Audits': auditSheet, 'Puzzle Review': reviewSheet },
+    });
+    env.cacheStore.set('approved_reviews_v1', '[]');
+
+    const auditOut = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'puzzle_audit',
+              adminToken: 'test-admin-token',
+              targetDate: '2026-12-26',
+              puzzleNum: 99,
+              status: 'ISSUES_FOUND',
+              gamesAudited: 'top_transfers',
+              issuesCount: 1,
+              fixesCount: 0,
+              execTimeSec: 0.8,
+              summary: 'Lock test',
+              flaggedReviews: [
+                {
+                  game_id: 'top_transfers',
+                  puzzle_num: 99,
+                  field: 'Fee',
+                  current: '€50M',
+                  correct: '€60M',
+                  reason: 'Verified fee',
+                },
+              ],
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(auditOut.status, 'success');
+    assert.strictEqual(docLockHeldDuringAuditAppend, true);
+    assert.strictEqual(docLockHeldDuringReviewWrite, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(concurrentVarResult)), { allowed: true });
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    // Only the concurrent VAR rate limit check called getScriptLock
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 1);
+    assert.strictEqual(env.cacheStore.has('approved_reviews_v1'), false);
+
+    // Cache invalidation must happen strictly AFTER DocumentLock release
+    const releaseIdx = env.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
+    const removeIdx = env.events.findLastIndex(
+      (e) => e.type === 'cache.remove' || e.type === 'cache.removeAll'
+    );
+    assert(
+      releaseIdx >= 0 && removeIdx > releaseIdx,
+      'handlePuzzleAudit must invalidate approved_reviews_v1 after DocumentLock release'
+    );
+
+    // Timeout returns retryable JSON error without writing to either sheet
+    const auditRowsBefore = auditSheet._rows.length;
+    const reviewRowsBefore = reviewSheet._rows.length;
+    env.setDocLockHeld(true);
+    const busyAuditOut = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'puzzle_audit',
+              adminToken: 'test-admin-token',
+              targetDate: '2026-12-26',
+              puzzleNum: 100,
+              status: 'OK',
+              flaggedReviews: [
+                {
+                  game_id: 'top_scorers',
+                  puzzle_num: 100,
+                  field: 'Goals',
+                  current: '10',
+                  correct: '12',
+                  reason: 'Should not write on timeout',
+                },
+              ],
+            }),
+          },
+        })
+        .getContent()
+    );
+    env.setDocLockHeld(false);
+    assert.strictEqual(busyAuditOut.status, 'error');
+    assert.match(busyAuditOut.message, /retry/i);
+    assert.strictEqual(auditSheet._rows.length, auditRowsBefore);
+    assert.strictEqual(reviewSheet._rows.length, reviewRowsBefore);
+
+    console.log(
+      '  ✓ handlePuzzleAudit serializes Puzzle Audits & Puzzle Review writes on DocumentLock and returns retryable error on timeout'
+    );
+  }
+
+  // 14. touchPrivateLeaguesLastActiveForParticipant_ skips locking on daily touch cache hit,
+  //     acquires DocumentLock BEFORE reading Private_Leagues when writes are needed, and skips safely on timeout.
+  {
+    const todayUtc = '2026-12-26';
+    const oldIso = '2026-12-01T00:00:00.000Z';
+    const nowIso = '2026-12-26T12:00:00.000Z';
+
+    // 14a. All active leagues already cached as touched today -> 0 lock calls, 0 sheet reads/writes
+    const envCached = createInstrumentedEnv({});
+    envCached.cacheStore.set(
+      envCached.sandbox.getPrivateLeagueMemberCacheKey_('p_touch_1'),
+      JSON.stringify(['LGA111'])
+    );
+    envCached.cacheStore.set(
+      envCached.sandbox.getPrivateLeagueTouchedCacheKey_('LGA111', todayUtc),
+      'true'
+    );
+    envCached.sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      null,
+      null,
+      'p_touch_1',
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      envCached.lockStats.getDocumentLockCalls,
+      0,
+      'Cached daily touch must not call getDocumentLock'
+    );
+    assert.strictEqual(
+      envCached.lockStats.getScriptLockCalls,
+      0,
+      'Cached daily touch must not call getScriptLock'
+    );
+    assert.strictEqual(envCached.lockStats.docLockAcquires, 0);
+
+    // 14b. Untouched league -> acquires DocumentLock BEFORE reading Private_Leagues and updates under lock
+    let readUnderDocLock = false;
+    let writeUnderDocLock = false;
+    const leaguesSheet = createMockSheet(
+      [
+        ['League Code', 'League Name', 'Creator ID', 'Created At', 'Last Active At'],
+        ['LGA111', 'Alpha FC', 'p_touch_2', oldIso, oldIso],
+        ['LGB222', 'Beta FC', 'p_other', oldIso, oldIso],
+      ],
+      {
+        onGetValues: () => {
+          readUnderDocLock = envWrite.isDocLockHeld();
+          assert.strictEqual(envWrite.isScriptLockHeld(), false);
+        },
+        onSetValues: () => {
+          writeUnderDocLock = envWrite.isDocLockHeld();
+          assert.strictEqual(envWrite.isScriptLockHeld(), false);
+        },
+      }
+    );
+    const envWrite = createInstrumentedEnv({
+      sheets: { Private_Leagues: leaguesSheet },
+    });
+    const touchedKeyA = envWrite.sandbox.getPrivateLeagueTouchedCacheKey_('LGA111', todayUtc);
+    envWrite.cacheStore.set(
+      envWrite.sandbox.getPrivateLeagueMemberCacheKey_('p_touch_2'),
+      JSON.stringify(['LGA111'])
+    );
+    envWrite.sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      null,
+      null,
+      'p_touch_2',
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      readUnderDocLock,
+      true,
+      'Private_Leagues rows must be read AFTER acquiring DocumentLock'
+    );
+    assert.strictEqual(
+      writeUnderDocLock,
+      true,
+      'Private_Leagues Last Active At write must execute under DocumentLock'
+    );
+    assert.strictEqual(envWrite.lockStats.docLockAcquires, 1);
+    assert.strictEqual(envWrite.lockStats.docLockReleases, 1);
+    assert.strictEqual(envWrite.lockStats.getScriptLockCalls, 0);
+    assert.strictEqual(leaguesSheet._rows[1][4], nowIso);
+    assert.strictEqual(leaguesSheet._rows[2][4], oldIso);
+    assert.strictEqual(envWrite.cacheStore.get(touchedKeyA), 'true');
+
+    // Touched cache put must happen strictly AFTER DocumentLock release
+    const touchReleaseIdx = envWrite.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
+    const touchPutIdx = envWrite.events.findLastIndex(
+      (e) =>
+        (e.type === 'cache.putAll' && e.keys.includes(touchedKeyA)) ||
+        (e.type === 'cache.put' && e.key === touchedKeyA)
+    );
+    assert(
+      touchReleaseIdx >= 0 && touchPutIdx > touchReleaseIdx,
+      'Touched cache write must execute after DocumentLock release'
+    );
+
+    // 14c. Lock timeout skips read/write and does not poison touched cache
+    const leaguesSheetBusy = createMockSheet([
+      ['League Code', 'League Name', 'Creator ID', 'Created At', 'Last Active At'],
+      ['LGC333', 'Gamma FC', 'p_touch_3', oldIso, oldIso],
+    ]);
+    const envBusy = createInstrumentedEnv({
+      sheets: { Private_Leagues: leaguesSheetBusy },
+    });
+    const touchedKeyC = envBusy.sandbox.getPrivateLeagueTouchedCacheKey_('LGC333', todayUtc);
+    envBusy.cacheStore.set(
+      envBusy.sandbox.getPrivateLeagueMemberCacheKey_('p_touch_3'),
+      JSON.stringify(['LGC333'])
+    );
+    envBusy.setDocLockHeld(true);
+    envBusy.sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      null,
+      null,
+      'p_touch_3',
+      todayUtc,
+      nowIso
+    );
+    envBusy.setDocLockHeld(false);
+    assert.strictEqual(leaguesSheetBusy._readStats.getValuesCalls, 0);
+    assert.strictEqual(leaguesSheetBusy._writeStats.setValuesCalls, 0);
+    assert.strictEqual(leaguesSheetBusy._rows[1][4], oldIso);
+    assert.strictEqual(envBusy.cacheStore.has(touchedKeyC), false);
+
+    console.log(
+      '  ✓ touchPrivateLeaguesLastActiveForParticipant_ skips locking on cache hit, locks before reading Private_Leagues, and skips cleanly on timeout'
+    );
+  }
+
+  // 15. pruneInactivePrivateLeaguesInDoc_ batches rescued league column-E updates into 1 O(1) setValues RPC when prunedLeagues === 0
+  {
+    const nowMs = Date.parse('2026-12-26T12:00:00.000Z');
+    const staleIso = new Date(nowMs - 100 * 86400 * 1000).toISOString();
+    const freshIso = new Date(nowMs - 5 * 86400 * 1000).toISOString();
+    const recentScoreIso = new Date(nowMs - 2 * 86400 * 1000).toISOString();
+    const recentDate = recentScoreIso.slice(0, 10);
+
+    const setValuesRanges = [];
+    const leaguesSheet = createMockSheet(
+      [
+        ['League Code', 'League Name', 'Creator ID', 'Created At', 'Last Active At'],
+        ['FRSH01', 'Fresh One', 'p_f1', freshIso, freshIso],
+        ['RESC01', 'Rescued One', 'p_r1', staleIso, staleIso],
+        ['RESC02', 'Rescued Two', 'p_r2', staleIso, staleIso],
+        ['FRSH02', 'Fresh Two', 'p_f2', freshIso, freshIso],
+        ['RESC03', 'Rescued Three', 'p_r3', staleIso, staleIso],
+        ['RESC04', 'Rescued Four', 'p_r4', staleIso, staleIso],
+        ['RESC05', 'Rescued Five', 'p_r5', staleIso, staleIso],
+      ],
+      {
+        onSetValues: (info) => {
+          setValuesRanges.push(info);
+        },
+      }
+    );
+    const membersSheet = createMockSheet([
+      ['League Code', 'Participant ID', 'Nickname', 'Joined At', 'Status'],
+      ['RESC01', 'p_r1', 'R1', staleIso, 'active'],
+      ['RESC02', 'p_r2', 'R2', staleIso, 'active'],
+      ['RESC03', 'p_r3', 'R3', staleIso, 'active'],
+      ['RESC04', 'p_r4', 'R4', staleIso, 'active'],
+      ['RESC05', 'p_r5', 'R5', staleIso, 'active'],
+    ]);
+    const lbSheet = createMockSheet([
+      [
+        'UTC Date',
+        'Participant ID',
+        'Player Name',
+        'Game ID',
+        'Raw Score',
+        'Max Score',
+        'Normalized Points',
+        'Updated At',
+      ],
+      ["'" + recentDate, 'p_r1', 'R1', 'top_transfers', 10, 10, 100, recentScoreIso],
+      ["'" + recentDate, 'p_r2', 'R2', 'top_transfers', 10, 10, 100, recentScoreIso],
+      ["'" + recentDate, 'p_r3', 'R3', 'top_transfers', 10, 10, 100, recentScoreIso],
+      ["'" + recentDate, 'p_r4', 'R4', 'top_transfers', 10, 10, 100, recentScoreIso],
+      ["'" + recentDate, 'p_r5', 'R5', 'top_transfers', 10, 10, 100, recentScoreIso],
+    ]);
+
+    const env = createInstrumentedEnv({
+      sheets: {
+        Private_Leagues: leaguesSheet,
+        Private_League_Members: membersSheet,
+        Daily_Leaderboard_Entries: lbSheet,
+      },
+    });
+    const doc = env.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+    const pruneRes = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs);
+
+    assert.strictEqual(pruneRes.prunedLeagues, 0);
+    assert.strictEqual(pruneRes.prunedLeagueMembers, 0);
+    assert.strictEqual(
+      leaguesSheet._writeStats.setValuesCalls,
+      1,
+      `Expected O(1) single setValues RPC for 5 rescued leagues, got ${leaguesSheet._writeStats.setValuesCalls}`
+    );
+    assert.strictEqual(setValuesRanges.length, 1);
+    assert.strictEqual(setValuesRanges[0].startRow, 2);
+    assert.strictEqual(setValuesRanges[0].startCol, 5);
+    assert.strictEqual(setValuesRanges[0].numRows, 7);
+    assert.strictEqual(setValuesRanges[0].numCols, 1);
+
+    // Non-rescued rows preserved; all 5 rescued rows refreshed to recentScoreIso
+    assert.strictEqual(leaguesSheet._rows[1][4], freshIso);
+    assert.strictEqual(leaguesSheet._rows[2][4], recentScoreIso);
+    assert.strictEqual(leaguesSheet._rows[3][4], recentScoreIso);
+    assert.strictEqual(leaguesSheet._rows[4][4], freshIso);
+    assert.strictEqual(leaguesSheet._rows[5][4], recentScoreIso);
+    assert.strictEqual(leaguesSheet._rows[6][4], recentScoreIso);
+    assert.strictEqual(leaguesSheet._rows[7][4], recentScoreIso);
+
+    console.log(
+      '  ✓ pruneInactivePrivateLeaguesInDoc_ batches 5 rescued leagues into 1 O(1) column-E setValues RPC (5 -> 1)'
     );
   }
 
