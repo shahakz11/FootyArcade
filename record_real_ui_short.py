@@ -23,11 +23,11 @@ except ModuleNotFoundError:  # pragma: no cover - optional in non-browser pipeli
 from audio_sfx import build_audio_track, mux_audio_to_video
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
+    DARK_EMERALD,
+    DEEP_SLATE,
     FRAME_HEIGHT,
     FRAME_WIDTH,
     MUTED_SLATE,
-    PITCH_BLACK,
-    PITCH_NEON,
     SAFE_BOTTOM,
     SAFE_LEFT,
     SAFE_RIGHT,
@@ -364,7 +364,7 @@ async def _record_playwright_ui_short(
                 body {{
                     padding-top: {css_offsets["body_padding_top_px"]}px !important; /* Clears SAFE_TOP=240 on 1080x1920 */
                     padding-bottom: 240px !important;
-                    background-color: {PITCH_BLACK} !important;
+                    background-color: {DEEP_SLATE} !important;
                 }}
                 main {{
                     padding-top: 5px !important;
@@ -383,31 +383,31 @@ async def _record_playwright_ui_short(
                     bottom: {css_offsets["cta_bottom_px"]}px; /* Derived from SAFE_BOTTOM=1520 -> bottom: 205px */
                     left: {css_offsets["cta_left_px"]}px;
                     right: {css_offsets["cta_right_px"]}px; /* Clears right action rail (x <= 920 on 1080x1920) */
-                    background: rgba(19, 19, 19, 0.94);
+                    background: rgba(30, 41, 59, 0.94);
                     backdrop-filter: blur(16px);
-                    border: 2px solid {PITCH_NEON};
+                    border: 2px solid {DARK_EMERALD};
                     border-radius: 18px;
                     padding: 12px;
                     text-align: center;
                     z-index: 9999;
                     pointer-events: none;
-                    box-shadow: 0 10px 30px rgba(57, 255, 20, 0.35);
+                    box-shadow: 0 10px 30px rgba(16, 185, 129, 0.35);
                 }}
                 #video-timer-widget {{
                     position: fixed;
                     top: {css_offsets["timer_top_px"]}px; /* Derived from SAFE_TOP=240 -> top: 124px */
                     right: {css_offsets["timer_right_px"]}px; /* Clears SAFE_RIGHT=920 on 1080x1920 */
                     z-index: 10000;
-                    background: rgba(19, 19, 19, 0.92);
+                    background: rgba(30, 41, 59, 0.92);
                     backdrop-filter: blur(12px);
-                    border: 2.5px solid {PITCH_NEON};
+                    border: 2.5px solid {DARK_EMERALD};
                     border-radius: 16px;
                     padding: 8px 16px;
                     display: flex;
                     align-items: center;
                     gap: 10px;
                     pointer-events: none;
-                    box-shadow: 0 8px 25px rgba(57, 255, 20, 0.35), 0 0 12px rgba(0, 0, 0, 0.6);
+                    box-shadow: 0 8px 25px rgba(16, 185, 129, 0.35), 0 0 12px rgba(2, 6, 23, 0.6);
                     transition: all 0.2s ease-in-out;
                 }}
                 #timer-badge-icon {{
@@ -420,7 +420,7 @@ async def _record_playwright_ui_short(
                     align-items: flex-end;
                 }}
                 #timer-label {{
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: 'Plus Jakarta Sans', sans-serif;
                     font-size: 10px;
                     text-transform: uppercase;
                     letter-spacing: 1.2px;
@@ -428,11 +428,12 @@ async def _record_playwright_ui_short(
                     font-weight: 700;
                 }}
                 #timer-value {{
-                    font-family: 'Anton', sans-serif;
+                    font-family: 'Barlow Condensed', sans-serif;
+                    font-weight: 800;
                     font-size: 28px;
-                    color: {PITCH_NEON};
+                    color: {DARK_EMERALD};
                     line-height: 1;
-                    text-shadow: 0 0 12px rgba(57, 255, 20, 0.6);
+                    text-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
                 }}
                 #middle-feedback-modal {{
                     position: fixed;
@@ -443,13 +444,13 @@ async def _record_playwright_ui_short(
                     opacity: 0;
                     pointer-events: none;
                     transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-                    background: rgba(19, 19, 19, 0.96);
+                    background: rgba(30, 41, 59, 0.96);
                     backdrop-filter: blur(20px);
-                    border: 3.5px solid {PITCH_NEON};
+                    border: 3.5px solid {DARK_EMERALD};
                     border-radius: 24px;
                     padding: 24px 36px;
                     text-align: center;
-                    box-shadow: 0 15px 45px rgba(57, 255, 20, 0.5), 0 0 25px rgba(0, 0, 0, 0.8);
+                    box-shadow: 0 15px 45px rgba(16, 185, 129, 0.45), 0 0 25px rgba(2, 6, 23, 0.8);
                     display: flex;
                     flex-direction: column;
                     align-items: center;
@@ -495,8 +496,8 @@ async def _record_playwright_ui_short(
                 const cta = document.createElement("div");
                 cta.id = "short-cta-banner";
                 cta.innerHTML = `
-                    <div style="font-family:'Anton', sans-serif; font-size:20px; color:{TEXT_CRISP}; font-style:italic; text-transform:uppercase;">{cta_title}</div>
-                    <div style="font-family:'Space Grotesk', sans-serif; font-size:13px; color:{PITCH_NEON}; font-weight:bold; margin-top:3px;">{cta_subtitle}</div>
+                    <div style="font-family:'Barlow Condensed', sans-serif; font-weight:800; font-size:20px; color:{TEXT_CRISP}; font-style:italic; text-transform:uppercase;">{cta_title}</div>
+                    <div style="font-family:'Plus Jakarta Sans', sans-serif; font-size:13px; color:{DARK_EMERALD}; font-weight:bold; margin-top:3px;">{cta_subtitle}</div>
                 `;
                 document.body.appendChild(cta);
 
@@ -515,8 +516,8 @@ async def _record_playwright_ui_short(
                 feedbackModal.id = "middle-feedback-modal";
                 feedbackModal.innerHTML = `
                     <div id="modal-icon" style="font-size: 54px; line-height: 1;">✔</div>
-                    <div id="modal-title" style="font-family: 'Anton', sans-serif; font-size: 38px; color: {TEXT_CRISP}; letter-spacing: 1.5px; text-transform: uppercase;">{modal_title_default}</div>
-                    <div id="modal-sub" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: {PITCH_NEON}; font-weight: bold;">{modal_sub_default}</div>
+                    <div id="modal-title" style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 38px; color: {TEXT_CRISP}; letter-spacing: 1.5px; text-transform: uppercase;">{modal_title_default}</div>
+                    <div id="modal-sub" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; color: {DARK_EMERALD}; font-weight: bold;">{modal_sub_default}</div>
                 `;
                 document.body.appendChild(feedbackModal);
             """)
@@ -553,7 +554,7 @@ async def _record_playwright_ui_short(
                 """)
 
             async def set_timer_state(
-                label_text, value_text, color=PITCH_NEON, border_color=PITCH_NEON, icon="⏱️"
+                label_text, value_text, color=DARK_EMERALD, border_color=DARK_EMERALD, icon="⏱️"
             ):
                 await page.evaluate(f"""
                     const label = document.getElementById("timer-label");
@@ -579,10 +580,10 @@ async def _record_playwright_ui_short(
                     title_text = "CORRECT!" if is_correct else "WRONG!"
                     default_sub = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
                 sub_text = message if message else default_sub
-                color = PITCH_NEON if is_correct else "#ef4444"
-                border_color = PITCH_NEON if is_correct else "#ef4444"
+                color = DARK_EMERALD if is_correct else "#ef4444"
+                border_color = DARK_EMERALD if is_correct else "#ef4444"
                 icon_symbol = "✔" if is_correct else "✖"
-                shadow_style = f"0 15px 45px {color}66, 0 0 30px rgba(0, 0, 0, 0.9)"
+                shadow_style = f"0 15px 45px {color}66, 0 0 30px rgba(2, 6, 23, 0.9)"
 
                 await page.evaluate(f"""
                     const m = document.getElementById("middle-feedback-modal");
@@ -591,8 +592,8 @@ async def _record_playwright_ui_short(
                         m.style.boxShadow = "{shadow_style}";
                         m.innerHTML = `
                             <div style="font-size: 54px; line-height: 1; color: {color};">{icon_symbol}</div>
-                            <div style="font-family: 'Anton', sans-serif; font-size: 38px; color: #ffffff; letter-spacing: 1.5px; text-transform: uppercase;">{title_text}</div>
-                            <div style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: {color}; font-weight: bold;">{sub_text}</div>
+                            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 38px; color: #ffffff; letter-spacing: 1.5px; text-transform: uppercase;">{title_text}</div>
+                            <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; color: {color}; font-weight: bold;">{sub_text}</div>
                         `;
                         m.style.opacity = "1";
                         m.style.transform = "translate(-50%, -50%) scale(1)";
@@ -611,12 +612,12 @@ async def _record_playwright_ui_short(
             async def run_countdown(seconds=3):
                 """Runs a synchronized 2.0s visual countdown timer (20 frames per tick) and emits SFX audio ticks."""
                 await set_timer_visible(True)
-                colors = {3: PITCH_NEON, 2: "#fbbf24", 1: "#ef4444"}
-                borders = {3: PITCH_NEON, 2: "#fbbf24", 1: "#ef4444"}
+                colors = {3: DARK_EMERALD, 2: "#fbbf24", 1: "#ef4444"}
+                borders = {3: DARK_EMERALD, 2: "#fbbf24", 1: "#ef4444"}
 
                 for sec in range(seconds, 0, -1):
-                    color = colors.get(sec, PITCH_NEON)
-                    border = borders.get(sec, PITCH_NEON)
+                    color = colors.get(sec, DARK_EMERALD)
+                    border = borders.get(sec, DARK_EMERALD)
                     await set_timer_state(
                         "ADIVINA EN" if is_es else "GUESS IN",
                         f"{sec}s",

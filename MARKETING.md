@@ -1,50 +1,74 @@
 # 📢 Playmaker — Brand Identity & Marketing Kit
 
-This document provides the official marketing asset specifications, download locations, and deployment guidelines for **Playmaker** (`https://playmaker.best`).
+This document provides the official **Editorial Emerald** brand design tokens, typography specifications, bilingual EN/ES marketing asset catalog, and press kit links for **Playmaker** (`https://playmaker.best`).
+
+Single source of truth for dark-surface video/carousel tokens: [`brand_tokens.json`](brand_tokens.json) (mirrored by `scripts/brand_tokens.py`, `video_engine/src/theme.ts`, `marketing.html`, and `es/marketing.html`).
 
 ---
 
-## 🎨 Brand Design Tokens
+## 🎨 Brand Design Tokens (Editorial Emerald)
 
-| Token | Hex | Role | Usage |
-|---|---|---|---|
-| **Pitch Neon** | `#39FF14` | Primary Accent / Call to Action | Buttons, glows, score accents, highlights |
-| **Pitch Black** | `#0E0E0E` | Canvas Background | Root page body, letterbox margins |
-| **Deep Charcoal** | `#131313` | Surface Containers | Cards, panels, modal backdrops |
-| **Text Crisp** | `#E5E2E1` | Primary Text | Headlines, active labels |
-| **Muted Slate** | `#A3A3A3` | Supporting Text | Subtitles, helper text, timestamps |
+| Token | Spanish Label | Hex | Role | Usage |
+|---|---|---|---|---|
+| **Editorial Emerald** | Esmeralda Editorial | `#059669` | Primary Brand Accent (Light Mode) | Primary CTAs, editorial highlights, web accents |
+| **Dark Emerald** | Esmeralda Oscuro | `#10B981` | Primary Accent (Dark / Video Surfaces) | Dark-surface buttons, glows, score accents, winner states |
+| **Editorial Paper** / **Text Crisp** | Papel Editorial | `#F8FAFC` | Light Canvas / Dark Primary Text | Light-mode page background; crisp headlines and primary text on dark video surfaces |
+| **Deep Slate** | Pizarra Profunda | `#0F172A` | Dark Canvas / Light Primary Ink | Root dark-surface canvas (`video_engine`, Python shorts, carousels) & light-mode ink |
+| **Slate Card** | Tarjeta Pizarra | `#1E293B` | Dark Surface Containers | Cards, HUD panels, modal backdrops on dark video & carousel surfaces |
+| **Muted Slate** | Pizarra Suave | `#94A3B8` | Supporting Text | Subtitles, metadata, helper text, timestamps on dark surfaces |
+| **CTA Ink** | Tinta CTA | `#020617` | Text on Dark Emerald CTAs | High-contrast ink on `#10B981` buttons and winner pills |
 
 ### Typography
-- **Headlines**: `Anton` (Uppercase, Italic styling for high-intensity sports action)
-- **Titles & UI Labels**: `Space Grotesk` (Modern, technical HUD feel)
-- **Body & Data**: `Archivo Narrow` (High density, readable tabular data)
+- **Display Headlines**: `Barlow Condensed` (Bold `700`, ExtraBold `800`, Italic `700`/`800` — uppercase editorial sports display)
+- **UI Labels, Body & Tabular Data**: `Plus Jakarta Sans` (Regular `400`, SemiBold `600`, Bold `700` with `tabular-nums` for scores and stats)
+- **Offline Video / Remotion Bundled OFL Fonts**: Bundled in `assets/fonts/` and `video_engine/public/fonts/` (`BarlowCondensed-Bold.ttf`, `BarlowCondensed-ExtraBold.ttf`, `BarlowCondensed-BoldItalic.ttf`, `BarlowCondensed-ExtraBoldItalic.ttf`, `PlusJakartaSans-Regular.ttf`, `PlusJakartaSans-SemiBold.ttf`, `PlusJakartaSans-Bold.ttf`).
 
 ---
 
 ## 🖼️ Asset Catalog & Specifications
 
-### 1. Social Sharing & WhatsApp Preview Banner
+### 1. Gameplay Screenshots (1280 × 720 px)
+Live browser captures ready for articles, partner reviews, and video thumbnails:
+- **English (`marketing.html`)**:
+  - `assets/marketing/gameplay_lobby.png` — Daily Lobby & 2P Filter (`1280 x 720 px`)
+  - `assets/marketing/gameplay_linem_up.png` — Lin'em Up Tactical XI (`1280 x 720 px`)
+  - `assets/marketing/gameplay_top_transfers.png` — Top Transfers & Pass & Play (`1280 x 720 px`)
+- **Spanish (`es/marketing.html`)**:
+  - `assets/marketing/gameplay_lobby_es.png` — Lobby Diario y Filtro 2P (`1280 x 720 px`)
+  - `assets/marketing/gameplay_linem_up_es.png` — Once Inicial Táctico (`1280 x 720 px`)
+  - `assets/marketing/gameplay_top_transfers_es.png` — Top Fichajes y Pasar y Jugar (`1280 x 720 px`)
+
+### 2. Downloadable Canvas 2D PNG Scorecards (1080 × 1080 px)
+Spoiler-free social result cards exported directly from Playmaker's Canvas 2D renderer:
+- **English (`marketing.html`)**:
+  - `assets/marketing/scorecard_h2h_en.png` — H2H Pass & Play Scorecard (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_open_challenge_en.png` — Open Challenge Scorecard (`1080 x 1080 px`)
+- **Spanish (`es/marketing.html`)**:
+  - `assets/marketing/scorecard_h2h_es.png` — Tarjeta H2H Pasar y Jugar (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_open_challenge_es.png` — Tarjeta Reto Abierto (`1080 x 1080 px`)
+
+### 3. Social Sharing & WhatsApp Preview Banner
 - **File**: `assets/social_share.png`
 - **Dimensions**: `1200 x 630 px` (Standard 1.91:1 OpenGraph ratio)
-- **File Size**: `~147 KB` (< 300 KB limit enforced for instant WhatsApp card rendering)
-- **Usage**: Used in `og:image` and `twitter:image` across all game templates and `index.html`.
+- **File Size**: `< 300 KB` limit enforced for instant WhatsApp card rendering
+- **Usage**: Used in `og:image` and `twitter:image` across game templates and `index.html`.
 
-### 2. High-Resolution Banner Ad (16:9)
-- **File**: `assets/marketing/banner_ad_16_9.png`
-- **Dimensions**: `1376 x 768 px`
-- **Usage**: Display advertising, web promo banners, landscape campaign headers.
+### 4. High-Resolution Banner Ad (16:9)
+- **English**: `assets/marketing/banner_ad_16_9.png` (`1376 x 768 px`)
+- **Spanish**: `assets/marketing/banner_ad_16_9_es.png` (`1376 x 768 px`)
+- **Usage**: Display advertising, web promo banners, landscape campaign headers, WhatsApp cards.
 
-### 3. Square Social Card (1:1)
-- **Files**: `assets/marketing/social_card_1_1.png`, `assets/social_share_square.png`
-- **Dimensions**: `1024 x 1024 px`
+### 5. Square Social Card (1:1)
+- **English**: `assets/marketing/social_card_1_1.png`, `assets/social_share_square.png` (`1024 x 1024 px`)
+- **Spanish**: `assets/marketing/social_card_1_1_es.png` (`1024 x 1024 px`)
 - **Usage**: Instagram posts, X/Twitter feed cards, Discord rich embeds, avatars.
 
-### 4. Email Header Banner (16:9)
+### 6. Email Header Banner (16:9)
 - **File**: `assets/marketing/email_header_banner.png`
 - **Dimensions**: `1376 x 768 px`
 - **Usage**: Newsletter banners, transactional email headers, marketing emails.
 
-### 5. Brand Logos & Icons
+### 7. Brand Logos & Icons
 - **Refined Logo**: `assets/logo.png`, `assets/playmaker_logo.png` (`1024 x 1024 px`)
 - **Favicon (Master)**: `assets/favicon.png` (`512 x 512 px`)
 - **PWA Icons**: `assets/favicon-192.png` (`192 x 192 px`), `assets/favicon-32.png` (`32 x 32 px`)
@@ -67,10 +91,9 @@ python3 fetch_daily.py
 
 ---
 
-## 🌐 Marketing Showcase Page
+## 🌐 Bilingual Press & Marketing Showcase Pages
 
-Visit `marketing.html` or open in your browser:
-```bash
-open marketing.html
-```
-The page provides a complete visual showcase of the brand identity, feature game modes, and direct one-click downloads for all marketing assets.
+- **English Press Kit**: `marketing.html` (`https://playmaker.best/marketing.html`)
+- **Spanish Press Kit**: `es/marketing.html` (`https://playmaker.best/es/marketing.html`)
+
+Both pages provide a complete visual showcase of the Editorial Emerald brand identity, all 12 daily football trivia modes, and direct one-click downloads for localized EN and ES marketing assets.

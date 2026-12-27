@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Playmaker "This & That" 3D Animated Video Generator (Production V5).
-- Loads bundled Pitch Neon OFL fonts (Anton, Space Grotesk, Archivo Narrow) via <base href>
+- Loads bundled Editorial Emerald OFL fonts (Barlow Condensed, Plus Jakarta Sans) via <base href>
 - Single-pass rawvideo (rgb24) FFmpeg pipe with CRF 18, yuv420p, +faststart, AAC 192k, loudnorm
 - Bilingual EN/ES UI copy with background music and procedural SFX
 - 1080x1920 vertical social safe-zone compliant header and footer CTA
@@ -50,11 +50,11 @@ DURATION_SEC = 9.0
 TOTAL_FRAMES = int(DURATION_SEC * FPS)
 
 EXPECTED_BRAND_FONT_FACES: tuple[tuple[str, str], ...] = (
-    ("Anton", "400"),
-    ("Space Grotesk", "400"),
-    ("Space Grotesk", "700"),
-    ("Archivo Narrow", "400"),
-    ("Archivo Narrow", "700"),
+    ("Barlow Condensed", "700"),
+    ("Barlow Condensed", "800"),
+    ("Plus Jakarta Sans", "400"),
+    ("Plus Jakarta Sans", "600"),
+    ("Plus Jakarta Sans", "700"),
 )
 
 UI_COPY: dict[str, dict[str, str]] = {

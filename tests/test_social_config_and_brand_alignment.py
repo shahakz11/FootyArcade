@@ -348,15 +348,73 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
                 )
 
     def test_brand_tokens_in_carousel_and_video_engine_tailwind(self):
+        manifest = json.loads((REPO_ROOT / "brand_tokens.json").read_text(encoding="utf-8"))
         carousel = (REPO_ROOT / "templates/carousel/h2h_carousel_template.html").read_text(
             encoding="utf-8"
         )
         theme_ts = (REPO_ROOT / "video_engine/src/theme.ts").read_text(encoding="utf-8")
-        for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#10B981", "#0F172A", "#1E293B"):
+        marketing_md = (REPO_ROOT / "MARKETING.md").read_text(encoding="utf-8")
+
+        self.assertEqual(manifest["theme"], "Editorial Emerald")
+        for color_hex in ("#10B981", "#059669", "#0F172A", "#1E293B", "#F8FAFC", "#94A3B8", "#020617"):
+            self.assertIn(color_hex, manifest["colors"].values())
+            self.assertIn(color_hex, marketing_md, f"Missing {color_hex} in MARKETING.md")
+
+        for token in (
+            "Barlow Condensed",
+            "Plus Jakarta Sans",
+            "#10B981",
+            "#059669",
+            "#0F172A",
+            "#1E293B",
+            "#F8FAFC",
+            "#94A3B8",
+            "#020617",
+        ):
             self.assertIn(token, carousel, f"Missing token {token!r} in h2h_carousel_template.html")
-        self.assertNotIn("#39FF14", carousel, "Retired neon #39FF14 must not appear in carousel")
-        for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#39FF14", "#0E0E0E", "#131313"):
-            self.assertIn(token, theme_ts, f"Missing token {token!r} in video_engine/src/theme.ts")
+
+        self.assertIn("brand_tokens.json", theme_ts, "theme.ts must consume shared brand_tokens.json")
+        for key in (
+            "DARK_EMERALD",
+            "EDITORIAL_EMERALD",
+            "DEEP_SLATE",
+            "SLATE_CARD",
+            "TEXT_CRISP",
+            "MUTED_SLATE",
+            "CTA_INK",
+        ):
+            self.assertIn(key, theme_ts, f"Missing token key {key!r} in video_engine/src/theme.ts")
+
+        for token in (
+            "Barlow Condensed",
+            "Plus Jakarta Sans",
+            "assets/marketing/gameplay_lobby.png",
+            "assets/marketing/gameplay_linem_up.png",
+            "assets/marketing/gameplay_top_transfers.png",
+            "assets/marketing/scorecard_h2h_en.png",
+            "assets/marketing/scorecard_open_challenge_en.png",
+            "assets/marketing/banner_ad_16_9_es.png",
+            "assets/marketing/social_card_1_1_es.png",
+            "assets/marketing/gameplay_lobby_es.png",
+            "assets/marketing/gameplay_linem_up_es.png",
+            "assets/marketing/gameplay_top_transfers_es.png",
+            "assets/marketing/scorecard_h2h_es.png",
+            "assets/marketing/scorecard_open_challenge_es.png",
+        ):
+            self.assertIn(token, marketing_md, f"Missing {token!r} in MARKETING.md")
+
+        legacy_tokens = ("#39FF14", "Anton", "Space Grotesk", "Archivo Narrow")
+        for label, content in (
+            ("templates/carousel/h2h_carousel_template.html", carousel),
+            ("video_engine/src/theme.ts", theme_ts),
+            ("MARKETING.md", marketing_md),
+        ):
+            for legacy in legacy_tokens:
+                self.assertNotIn(
+                    legacy.lower(),
+                    content.lower(),
+                    f"Retired Pitch Neon token {legacy!r} must not appear in {label}",
+                )
 
     def test_marketing_en_and_es_pages_showcase_all_active_modes_and_metadata(self):
         active_games = social_config.load_active_games()
