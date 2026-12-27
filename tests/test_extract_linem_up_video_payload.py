@@ -510,7 +510,7 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
         for day in range(1, 6):
             payload = self.extractor.extract_payload(game_day=day, lang="es")
             self.assertEqual(payload["lang"], "es")
-            self.assertGreaterEqual(payload["outro_cta"]["duration_sec"], 3.4)
+            self.assertGreaterEqual(payload["outro_cta"]["duration_sec"], 2.8)
             for r in payload["rounds"]:
                 label = r["round_label"]
                 criterion = r["decision"]["criterion"]
@@ -552,6 +552,87 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
         es_tie = self.extractor._calculate_decision(dummy_left, dummy_right, lang="es")
         self.assertEqual(es_tie["criterion"], "Ventaja de Local")
         self.assertEqual(es_tie["stat_margin"], "Estadísticas empatadas")
+
+    def test_tightened_8_round_h2h_pacing_timing(self):
+        """Verifies tightened 8-round H2H timings (~23.2s total, 1.2s intro, 2.4s rounds, 1.1s decision, 2.8s outro)."""
+        for lang in ("en", "es"):
+            payload = self.extractor.extract_payload(game_day=1, lang=lang)
+            rounds = payload["rounds"]
+            self.assertEqual(len(rounds), 8)
+            self.assertAlmostEqual(rounds[0]["start_sec"], 1.2, places=2)
+            for idx, r in enumerate(rounds):
+                expected_start = round(1.2 + idx * 2.4, 2)
+                self.assertAlmostEqual(r["start_sec"], expected_start, places=2)
+                self.assertAlmostEqual(r["decision_sec"] - r["start_sec"], 1.1, places=2)
+                self.assertAlmostEqual(r["end_sec"] - r["start_sec"], 2.4, places=2)
+            cta = payload["outro_cta"]
+            self.assertAlmostEqual(cta["start_sec"], 20.4, places=2)
+            self.assertAlmostEqual(cta["duration_sec"], 2.8, places=2)
+            self.assertAlmostEqual(payload["duration_sec"], 23.2, places=2)
+            self.assertGreaterEqual(payload["duration_sec"], 22.0)
+            self.assertLessEqual(payload["duration_sec"], 24.0)
+
+    def test_forward_round_labels_distinguish_wingers_strikers_and_mixed_pairings(self):
+        """Verifies WING WIZARD SHOWDOWN requires both wingers, STRIKE FORCE CLASH both strikers, and mixed uses FORWARD FIREPOWER CLASH."""
+
+        def _fwd(pos: str) -> dict:
+            return {"position": pos, "zone": "FWD", "is_hidden_starter": False}
+
+        # Both wingers
+        self.assertEqual(
+            self.extractor._determine_round_label(_fwd("Left Winger"), _fwd("Right Winger"), "en"),
+            ("WING WIZARD SHOWDOWN", "FWD"),
+        )
+        self.assertEqual(
+            self.extractor._determine_round_label(_fwd("Left Winger"), _fwd("Right Winger"), "es"),
+            ("DUELO DE EXTREMOS", "FWD"),
+        )
+
+        # Both central strikers
+        self.assertEqual(
+            self.extractor._determine_round_label(
+                _fwd("Centre-Forward"), _fwd("Second Striker"), "en"
+            ),
+            ("STRIKE FORCE CLASH", "FWD"),
+        )
+        self.assertEqual(
+            self.extractor._determine_round_label(
+                _fwd("Centre-Forward"), _fwd("Centre-Forward"), "es"
+            ),
+            ("CHOQUE DE DELANTEROS", "FWD"),
+        )
+
+        # Mixed winger vs central striker (both directions)
+        self.assertEqual(
+            self.extractor._determine_round_label(
+                _fwd("Centre-Forward"), _fwd("Right Winger"), "en"
+            ),
+            ("FORWARD FIREPOWER CLASH", "FWD"),
+        )
+        self.assertEqual(
+            self.extractor._determine_round_label(
+                _fwd("Left Winger"), _fwd("Centre-Forward"), "es"
+            ),
+            ("DUELO DE ATACANTES", "FWD"),
+        )
+
+    def test_clean_bilingual_outro_cta_copy_without_html_path(self):
+        """Verifies EN and ES outro CTAs strip .html paths and use H2H debate copy instead of 6 missing starters."""
+        payload_en = self.extractor.extract_payload(game_day=1, lang="en")
+        cta_en = payload_en["outro_cta"]
+        self.assertEqual(cta_en["url"], "https://playmaker.best")
+        self.assertNotIn(".html", cta_en["url"])
+        self.assertNotIn("6 MISSING STARTERS", cta_en["headline"].upper())
+        self.assertIn("H2H", cta_en["headline"].upper())
+        self.assertIn("comment", cta_en["subheadline"].lower())
+
+        payload_es = self.extractor.extract_payload(game_day=1, lang="es")
+        cta_es = payload_es["outro_cta"]
+        self.assertEqual(cta_es["url"], "https://playmaker.best/es")
+        self.assertNotIn(".html", cta_es["url"])
+        self.assertNotIn("6 TITULARES", cta_es["headline"].upper())
+        self.assertIn("H2H", cta_es["headline"].upper())
+        self.assertIn("comentarios", cta_es["subheadline"].lower())
 
 
 if __name__ == "__main__":

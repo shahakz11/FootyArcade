@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Loop, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
 import { Round } from '../types';
+import { LAYOUT_ZONES } from '../theme';
 
 interface AvatarLayerProps {
   rounds?: Round[];
@@ -130,15 +131,16 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         pointerEvents: 'none',
       }}
     >
-      {/* Pre-keyed Transparent Avatar Video Container */}
+      {/* Pre-keyed Transparent Avatar Video Container anchored in lower presenter band */}
       <div
         style={{
           width: 1080,
           height: 1920,
           position: 'absolute',
-          bottom: -40,
+          bottom: LAYOUT_ZONES.PRESENTER_BOTTOM_OFFSET,
           left: 0,
-          transform: 'translateZ(0)',
+          transformOrigin: '50% 100%',
+          transform: `scale(${LAYOUT_ZONES.PRESENTER_SCALE}) translateZ(0)`,
         }}
       >
         {segments.map((segment) => (
