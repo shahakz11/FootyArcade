@@ -193,6 +193,8 @@ def verify_puzzle(
     report_sheet=False,
     review_queue_path=DEFAULT_REVIEW_QUEUE_PATH,
     audit_fn=None,
+    health_tracker=None,
+    rate_limiter=None,
 ):
     """
     Takes a puzzle day, extracts statement_a, statement_b, category, and existing answers.
@@ -234,6 +236,8 @@ def verify_puzzle(
     if api_key and not os.environ.get("GEMINI_API_KEY"):
         os.environ["GEMINI_API_KEY"] = api_key
 
+    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
     catalog_lookup = _build_catalog_lookup(catalog)
 
     if fix:
@@ -251,6 +255,8 @@ def verify_puzzle(
             1,
             criteria_desc,
             list(existing_names),
+            health_tracker=tracker,
+            rate_limiter=limiter,
             catalog_lookup=catalog_lookup,
         )
         res_status = (res or {}).get("status", "error")
@@ -295,8 +301,15 @@ def verify_puzzle(
             f"Find all senior professional footballers who satisfy BOTH Statement A and Statement B simultaneously."
         )
 
-        res = call_gemini(system_prompt, user_prompt, use_search=True, api_key=api_key)
-        if not res or res.get("status") == "error":
+        res = call_gemini(
+            system_prompt,
+            user_prompt,
+            use_search=True,
+            api_key=api_key,
+            rate_limiter=limiter,
+            health_tracker=tracker,
+        )
+        if not res or res.get("status") in ("error", "skipped"):
             return "error", [], res.get("reason", "API error") if res else "No response"
 
         model_used = res.get("model_used", "gemini")
@@ -400,6 +413,10 @@ def main():
         limit = args.limit or 3
         puzzles = list(range(1, limit + 1))
 
+    health_tracker = ModelHealthTracker()
+    rate_limiter = ProviderRateLimiter()
+    error_puzzles = []
+    unconfirmed_puzzles = []
     for day in puzzles:
         print("\n=======================================================")
         print(f"🔍 Auditing This & That Puzzle #{day}")
@@ -412,11 +429,15 @@ def main():
             fix=args.fix,
             dry_run=args.dry_run,
             report_sheet=args.report_sheet,
+            health_tracker=health_tracker,
+            rate_limiter=rate_limiter,
         )
         if status == "error":
+            error_puzzles.append((day, model_used))
             print(f"  ⚠️  AI Verification error/skipped: {model_used}")
             continue
         if status == "unconfirmed":
+            unconfirmed_puzzles.append((day, model_used))
             print(f"  ⚠️  2-model consensus not reached ({model_used}); CSV unchanged.")
             continue
 
@@ -427,7 +448,20 @@ def main():
                 f"  ⚠️  Model {model_used} found {len(missing)} missing qualifying player(s): {missing}"
             )
 
-    print("\n✅ Verification run complete.")
+    if error_puzzles:
+        print(
+            f"\n❌ AI verification failed for {len(error_puzzles)}/{len(puzzles)} puzzle(s) "
+            f"(unconfirmed: {len(unconfirmed_puzzles)}): {[d for d, _ in error_puzzles]}"
+        )
+        sys.exit(1)
+
+    if unconfirmed_puzzles:
+        print(
+            f"\n⚠️  Verification run complete with {len(unconfirmed_puzzles)} unconfirmed puzzle(s): "
+            f"{[d for d, _ in unconfirmed_puzzles]}"
+        )
+    else:
+        print("\n✅ Verification run complete.")
 
 
 if __name__ == "__main__":
