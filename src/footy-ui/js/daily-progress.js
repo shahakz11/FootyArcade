@@ -1,5 +1,5 @@
 // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
-import { $id, isSpanishLocale, uiT, _tKey } from './core.js';
+import { $id, isSpanishLocale, todayStr, uiT, _tKey } from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -46,7 +46,7 @@ export const FootyDailyProgress = (() => {
     const rawMs = opts?.intervalMs ?? opts;
     const rolloverCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
 
-    let lastDateStr = utcDay();
+    let lastDateStr = todayStr();
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
     const timerId = setInterval(
@@ -71,9 +71,11 @@ export const FootyDailyProgress = (() => {
     return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
   };
 
+  const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
+
   function inferContext(opts = {}) {
     if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-    const p = typeof window < 'u' ? String(window.location?.pathname || '') : '';
+    const p = winPath();
     return p.includes('/games/')
       ? 'game'
       : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
@@ -98,8 +100,7 @@ export const FootyDailyProgress = (() => {
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
-      const path = (typeof window < 'u' && window.location?.pathname) || '';
-      return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
+      return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
     }
     return `${context === 'hub' ? 'games/' : `${lang === 'es' ? '/es' : '..'}/games/`}${file}${suffix}`;
   }

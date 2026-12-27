@@ -311,7 +311,7 @@
       'fa-header-stats-btn',
       _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
       _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
-      'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
+      'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
       onOpenStats
     );
 
@@ -341,7 +341,7 @@
       'fa-header-settings-btn',
       _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
       _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
-      'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
       onOpenSettings
     );
 
@@ -435,9 +435,8 @@
     if (typeof document === 'undefined') return;
     if (!_sfxS) {
       _sfxS = $el('script');
-      const [, base = '', query = ''] =
-        (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
-      _sfxS.src = `${base}footy-sfx.min.js${query}`;
+      const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
+      _sfxS.src = `${base.replace(/[^/]+$/, '')}footy-sfx.min.js${q ? `?${q}` : ''}`;
       _sfxS.onerror = () => (_sfxS = 0);
       document.head?.appendChild?.(_sfxS);
     }
@@ -452,10 +451,10 @@
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
     try {
+      const ev = 'footy:display-prefs-changed',
+        detail = { ...next };
       window?.dispatchEvent?.(
-        typeof CustomEvent === 'function'
-          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-          : { type: 'footy:display-prefs-changed', detail: { ...next } }
+        typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
       );
     } catch (_) {}
     return next;
@@ -3367,6 +3366,7 @@
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
+      runtimeState._pc?.();
       return result;
     };
 
@@ -4283,6 +4283,8 @@
     }
   }
 
+  const BANNER_ID = 'fa-cookie-consent-banner';
+
   const FootyConsent = {
     STORAGE_KEY: 'playmaker_cookie_consent',
     LEGACY_KEY: 'footy_consent',
@@ -4349,6 +4351,12 @@
     _hideTimer: null,
     _resizeHandler: null,
 
+    _setMetrics(h, open) {
+      if (typeof document === 'undefined') return;
+      document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
+      document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
+    },
+
     _syncBannerMetrics(banner) {
       if (!banner || typeof document === 'undefined') return;
       const rect = banner.getBoundingClientRect?.();
@@ -4359,15 +4367,11 @@
             : rect.height
           : Math.max(0, banner.offsetHeight || 0)
       );
-      document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
-      document.body?.classList?.add?.('fa-consent-open');
+      this._setMetrics(heightPx, true);
     },
 
     _clearBannerMetrics() {
-      if (typeof document !== 'undefined') {
-        document.documentElement?.style?.setProperty?.('--fa-consent-height', '0px');
-        document.body?.classList?.remove?.('fa-consent-open');
-      }
+      this._setMetrics(0, false);
       if (this._resizeHandler && typeof window !== 'undefined') {
         window.removeEventListener?.('resize', this._resizeHandler);
         this._resizeHandler = null;
@@ -4376,7 +4380,7 @@
 
     showBanner(options = {}) {
       const opts = options || {};
-      const existing = $id('fa-cookie-consent-banner');
+      const existing = $id(BANNER_ID);
       if (existing) {
         if (this._hideTimer) {
           clearTimeout(this._hideTimer);
@@ -4390,7 +4394,7 @@
       }
 
       const banner = $el('div');
-      banner.id = 'fa-cookie-consent-banner';
+      banner.id = BANNER_ID;
       banner.className = 'fa-consent-banner';
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
@@ -4398,6 +4402,8 @@
       const prefix = isSpanishLocale() ? '/es' : '';
       const link = (p, label) =>
         `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
+      const btnCls =
+        'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
 
       banner.innerHTML =
         `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
@@ -4405,20 +4411,20 @@
         `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
         `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
         `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
-        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
-        `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
+        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
+        `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
       document.body?.appendChild?.(banner);
 
       this._syncBannerMetrics(banner);
       const syncLive = () => {
-        const liveBanner = $id('fa-cookie-consent-banner');
+        const liveBanner = $id(BANNER_ID);
         if (liveBanner) this._syncBannerMetrics(liveBanner);
       };
       banner.addEventListener?.(
         'animationend',
         () => {
-          if (!this._hideTimer && $id('fa-cookie-consent-banner') === banner) {
+          if (!this._hideTimer && $id(BANNER_ID) === banner) {
             this._syncBannerMetrics(banner);
           }
         },
@@ -4455,7 +4461,7 @@
     },
 
     hideBanner() {
-      const el = $id('fa-cookie-consent-banner');
+      const el = $id(BANNER_ID);
       const triggerEl = this._lastTriggerEl;
       this._lastTriggerEl = null;
       this._clearBannerMetrics();
@@ -5347,7 +5353,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -6688,22 +6694,43 @@
   // shared by shell.js, index.js, and pwa.js so pwa.js stays off the critical boot path.
 
   const _BIP = 'beforeinstallprompt',
-    _AI = 'appinstalled';
-  let _pwaPrompt = null,
-    _pwaWin = null,
+    _AI = 'appinstalled',
+    _FV = 'playmaker_pwa_first_visit_utc';
+
+  let _pwaWin = null,
     _pwaLoad = null,
     _pwaTimer = null;
 
-  const _pwaIneligible = () => {
-    if (getDisplayMode() === 'standalone') return true;
-    try {
-      return Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5;
-    } catch (_) {
+  function hasPwaAutoPromptEligibility() {
+    return safeTry(() => {
+      const ls = localStorage;
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i),
+          raw = k?.startsWith('footy_v2_') && ls.getItem(k);
+        if (
+          raw?.[0] === '{' &&
+          /"lastPlayedDate"\s*:\s*"\d{4}-|"(?:current|best|played)"\s*:\s*[1-9]|"history"\s*:\s*\{[^}]/.test(
+            raw
+          )
+        )
+          return true;
+      }
+      const cur = ls.getItem(_FV),
+        today = todayStr();
+      if (cur?.length === 10 && cur[4] === '-') return cur !== today;
+      if (ls.getItem('fa_cookie_consent_v1') || ls.getItem('playmaker_cookie_consent'))
+        ls.setItem(_FV, today);
       return false;
-    }
-  };
+    }, false);
+  }
+
+  const _canPwaAuto = () =>
+    !runtimeState._pi &&
+    getDisplayMode() !== 'standalone' &&
+    !safeTry(() => Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5, false) &&
+    hasPwaAutoPromptEligibility();
   const _pwaCall = (fn) =>
-    !_pwaIneligible() &&
+    _canPwaAuto() &&
     _pwaLoad?.().then(
       (m) => m[fn](true),
       () => {}
@@ -6718,16 +6745,22 @@
   };
   const _pwaClear = () => {
     if (_pwaTimer) clearTimeout(_pwaTimer);
-    _pwaPrompt = _pwaTimer = null;
+    runtimeState._pp = _pwaTimer = null;
+  };
+  const _schedulePwaBoot = () => {
+    if (!_pwaLoad || !_canPwaAuto()) return;
+    if (runtimeState._pp) return _pwaCall('initPWAInstall');
+    if (_pwaEnv()[1] && !_pwaTimer) _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
   };
 
   const _onPwaPrompt = (e) => {
     e.preventDefault();
-    _pwaPrompt = e;
+    runtimeState._pp = e;
     _pwaCall('initPWAInstall');
   };
 
   const _onPwaInstalled = () => {
+    runtimeState._pi = true;
     _pwaClear();
     const [u, ios] = _pwaEnv();
     trackEvent('pwa_installed_success', {
@@ -6740,41 +6773,41 @@
   const _detachPwaBoot = () => {
     _pwaClear();
     _pwaOff(_pwaWin, _onPwaPrompt, _onPwaInstalled);
+    if (runtimeState._pc === _schedulePwaBoot) runtimeState._pc = null;
     _pwaWin = _pwaLoad = null;
   };
 
   function ensurePwaPromptBuffer() {
-    if (typeof window === 'undefined' || !window.addEventListener || _pwaWin === window) return;
+    const w = W();
+    if (!w?.addEventListener || _pwaWin === w) return;
     _detachPwaBoot();
-    if (!window.__faPwaBuffer) (_pwaWin = window).addEventListener(_BIP, _onPwaPrompt);
+    if (!w.__faPwaBuffer) (_pwaWin = w).addEventListener(_BIP, _onPwaPrompt);
   }
 
   function initPwaBoot(loadPwa) {
-    if (typeof window === 'undefined' || (_pwaWin === window && _pwaLoad)) return;
-    if (_pwaWin !== window) _detachPwaBoot();
+    const w = W();
+    if (!w || (_pwaWin === w && _pwaLoad)) return;
+    if (_pwaWin !== w) _detachPwaBoot();
     _pwaLoad = loadPwa;
+    runtimeState._pc = _schedulePwaBoot;
 
-    const buf = window.__faPwaBuffer;
+    const buf = w.__faPwaBuffer;
     const installed = buf?.installed;
     if (buf) {
-      _pwaOff(window, buf.onPrompt, buf.onInstalled);
-      _pwaPrompt = buf.prompt || _pwaPrompt;
-      delete window.__faPwaBuffer;
+      _pwaOff(w, buf.onPrompt, buf.onInstalled);
+      runtimeState._pp = buf.prompt || runtimeState._pp;
+      delete w.__faPwaBuffer;
     }
 
-    if (_pwaWin !== window) (_pwaWin = window).addEventListener?.(_BIP, _onPwaPrompt);
-    window.addEventListener?.(_AI, _onPwaInstalled);
+    if (_pwaWin !== w) (_pwaWin = w).addEventListener?.(_BIP, _onPwaPrompt);
+    w.addEventListener?.(_AI, _onPwaInstalled);
 
     if (installed) return _onPwaInstalled();
-    if (_pwaPrompt) return _pwaCall('initPWAInstall');
-    const [u, ios] = _pwaEnv();
-    if (loadPwa && ios && !/crios|fxios/.test(u) && !_pwaIneligible()) {
-      _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
-    }
+    _schedulePwaBoot();
   }
 
   function consumeBufferedInstallPrompt() {
-    const p = _pwaPrompt;
+    const p = runtimeState._pp || null;
     _detachPwaBoot();
     return p;
   }
@@ -6795,9 +6828,13 @@
   let deferredInstallPrompt = null;
   let lastInstallMethod = '';
   let listenersWin = null;
+  let manualPrompting = false;
 
   function isAppInstalled() {
-    return getDisplayMode() === 'standalone';
+    return (
+      getDisplayMode() === 'standalone' ||
+      Boolean(typeof runtimeState !== 'undefined' && runtimeState?._pi)
+    );
   }
 
   const getUA = () =>
@@ -6806,8 +6843,14 @@
     /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
 
   function isIOSDevice() {
+    return isIOSFamily(getUA());
+  }
+
+  function getIOSBrowser() {
     const ua = getUA();
-    return isIOSFamily(ua) && !ua.includes('crios') && !ua.includes('fxios');
+    if (ua.includes('crios')) return 'chrome';
+    if (ua.includes('fxios')) return 'firefox';
+    return 'safari';
   }
 
   function getPWAPlatform() {
@@ -6815,13 +6858,18 @@
     return isIOSFamily(ua) ? 'ios' : ua.includes('android') ? 'android' : 'desktop';
   }
 
-  function pwaMeta(m) {
-    return {
+  function pwaMeta(m, extra) {
+    const meta = {
       platform: getPWAPlatform(),
       install_method:
         m ||
         (deferredInstallPrompt ? 'native_prompt' : isIOSDevice() ? 'ios_sheet' : 'fallback_toast'),
     };
+    if (extra && typeof extra === 'object') {
+      if (extra.entry_source) meta.entry_source = extra.entry_source;
+      if (extra.ios_browser) meta.ios_browser = extra.ios_browser;
+    }
+    return meta;
   }
 
   const PWA_DISMISSED_KEY = 'playmaker_pwa_dismissed';
@@ -6833,6 +6881,39 @@
     } catch (e) {
       return false;
     }
+  }
+
+  function _isAutoEligible() {
+    return typeof hasPwaAutoPromptEligibility === 'function' ? hasPwaAutoPromptEligibility() : true;
+  }
+
+  function _drainBufferedEvents() {
+    if (typeof window === 'undefined') return { bufferedPrompt: null, bufferedInstalled: false };
+    const buf = window.__faPwaBuffer;
+    let bufferedPrompt = null;
+    let bufferedInstalled = false;
+    if (buf && typeof buf === 'object') {
+      if (typeof buf.onPrompt === 'function') {
+        window.removeEventListener?.('beforeinstallprompt', buf.onPrompt);
+      }
+      if (typeof buf.onInstalled === 'function') {
+        window.removeEventListener?.('appinstalled', buf.onInstalled);
+      }
+      bufferedPrompt = buf.prompt || null;
+      bufferedInstalled = Boolean(buf.installed);
+      buf.prompt = null;
+      buf.installed = false;
+      buf.onPrompt = null;
+      buf.onInstalled = null;
+      delete window.__faPwaBuffer;
+    }
+    if (typeof consumeBufferedInstallPrompt === 'function') {
+      const modPrompt = consumeBufferedInstallPrompt();
+      if (!bufferedInstalled && !bufferedPrompt && modPrompt) {
+        bufferedPrompt = modPrompt;
+      }
+    }
+    return { bufferedPrompt, bufferedInstalled };
   }
 
   function getPWAFallbackTargets(excludeEl) {
@@ -6868,28 +6949,60 @@
     removePWABanner();
   }
 
-  function dismissPWAPrompt(installMethod) {
+  function dismissPWAPrompt(installMethod, extra) {
     applyPWACooldown();
-    trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod));
+    trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod, extra));
   }
 
-  function showIOSInstallSheet() {
+  function showIOSInstallSheet(opts = {}) {
     if ($id('fa-pwa-ios-modal')) return;
+    const fromManual = Boolean(opts?.fromManual);
+    const entrySource =
+      typeof opts?.entrySource === 'string'
+        ? opts.entrySource.trim()
+        : typeof opts?.entry_source === 'string'
+          ? opts.entry_source.trim()
+          : '';
+    const iosBrowser = getIOSBrowser();
+    const isEs = typeof isSpanishLocale === 'function' && isSpanishLocale();
     const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
+    const step1PostHtml =
+      iosBrowser === 'chrome'
+        ? isEs
+          ? `${shareIconHtml} en la barra de Chrome`
+          : `button ${shareIconHtml} in Chrome's address bar`
+        : iosBrowser === 'firefox'
+          ? isEs
+            ? `${shareIconHtml} en la barra de Firefox`
+            : `button ${shareIconHtml} in Firefox's toolbar`
+          : uiT(
+              'pwa_ios_step1_post',
+              { icon: shareIconHtml },
+              `button ${shareIconHtml} in Safari's toolbar`
+            );
+
+    if (fromManual && typeof window !== 'undefined' && $id('fa-settings-modal')) {
+      window.FootyUI?.closeSettingsModal?.();
+    }
+
     const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
+    overlay.setAttribute?.('data-ios-browser', iosBrowser);
     overlay.innerHTML =
       `<div class="fa-pwa-ios-sheet"><div class="fa-pwa-ios-head">` +
       `<div class="fa-pwa-ios-brand">${faIconSvg(ICON_INSTALL_MOBILE, 24, 'fa-pwa-ios-ico')}` +
       `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
       `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
       `<p class="fa-pwa-ios-desc">${uiT('pwa_ios_desc', '')}</p>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${step1PostHtml}</span></div>` +
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
       `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
-    const iosMeta = pwaMeta('ios_sheet');
+    const iosMeta = pwaMeta('ios_sheet', {
+      ...(entrySource ? { entry_source: entrySource } : {}),
+      ios_browser: iosBrowser,
+    });
     trackEvent('pwa_ios_sheet_shown', iosMeta);
 
     const q = (id) => overlay.querySelector(`#${id}`) || $id(id);
@@ -6900,10 +7013,12 @@
       FootyDialog.close(overlay);
       overlay.remove();
       if (completed) {
-        applyPWACooldown();
+        if (!fromManual) applyPWACooldown();
         trackEvent('pwa_ios_guide_completed', iosMeta);
+      } else if (!fromManual) {
+        dismissPWAPrompt('ios_sheet', entrySource ? { entry_source: entrySource } : undefined);
       } else {
-        dismissPWAPrompt('ios_sheet');
+        trackEvent('pwa_prompt_dismissed', iosMeta);
       }
       const a = typeof document !== 'undefined' ? document.activeElement : null;
       if (
@@ -6982,8 +7097,90 @@
     mountPWABanner();
   }
 
+  function getPWAInstallState() {
+    const buffered =
+      deferredInstallPrompt ||
+      (typeof runtimeState !== 'undefined' && runtimeState?._pp) ||
+      (typeof window !== 'undefined' && window.__faPwaBuffer?.prompt) ||
+      null;
+    return {
+      installed: isAppInstalled(),
+      canPrompt: Boolean(buffered),
+      isIOS: isIOSDevice(),
+      iosBrowser: isIOSDevice() ? getIOSBrowser() : null,
+      platform: getPWAPlatform(),
+      displayMode: getDisplayMode(),
+    };
+  }
+
+  function triggerManualPWAInstall(opts = {}) {
+    const entrySource =
+      (typeof opts?.entrySource === 'string' && opts.entrySource.trim()) ||
+      (typeof opts?.entry_source === 'string' && opts.entry_source.trim()) ||
+      'settings_install_row';
+
+    // Ensure listeners are attached and any buffered beforeinstallprompt is drained
+    if (typeof window !== 'undefined' && listenersWin !== window) {
+      initPWAInstall(true);
+    } else if (!deferredInstallPrompt) {
+      const { bufferedPrompt, bufferedInstalled } = _drainBufferedEvents();
+      if (bufferedInstalled) {
+        if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
+        removePWABanner();
+        return Promise.resolve({ status: 'installed' });
+      }
+      if (bufferedPrompt) deferredInstallPrompt = bufferedPrompt;
+    }
+
+    if (isAppInstalled()) {
+      return Promise.resolve({ status: 'installed' });
+    }
+    if (manualPrompting) {
+      return Promise.resolve({ status: 'busy' });
+    }
+
+    const meta = pwaMeta(null, { entry_source: entrySource });
+    trackEvent('pwa_install_click', meta);
+
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      lastInstallMethod = 'native_prompt';
+      manualPrompting = true;
+      return Promise.resolve()
+        .then(() => {
+          promptEvent.prompt();
+          return promptEvent.userChoice;
+        })
+        .then(({ outcome }) => {
+          trackEvent('pwa_prompt_outcome', { ...meta, outcome });
+          if (outcome === 'accepted') {
+            removePWABanner();
+          }
+          return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
+        })
+        .finally(() => {
+          manualPrompting = false;
+        });
+    }
+
+    if (isIOSDevice()) {
+      showIOSInstallSheet({ entrySource, fromManual: true });
+      return Promise.resolve({ status: 'ios_sheet' });
+    }
+
+    const guidance = uiT(
+      'pwa_fallback_guidance',
+      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
+    );
+    toast(guidance);
+    FootyAnnouncer?.announce?.(guidance, 'polite');
+    return Promise.resolve({ status: 'fallback_toast' });
+  }
+
   function initPWAInstall(skipSwReg) {
     if (typeof window === 'undefined') return;
+    hasPwaAutoPromptEligibility();
 
     // Register Service Worker
     if (!skipSwReg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -6996,47 +7193,38 @@
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      renderPWABanner();
+      if (_isAutoEligible()) {
+        renderPWABanner();
+      }
     };
 
     const handleAppInstalled = () => {
       deferredInstallPrompt = null;
+      if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
       trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
       removePWABanner();
     };
 
-    // Detach and drain synchronous <head> event buffer shim if present
-    const buf = window.__faPwaBuffer;
-    let bufferedPrompt = null;
-    let bufferedInstalled = false;
-    if (buf && typeof buf === 'object') {
-      if (typeof buf.onPrompt === 'function') {
-        window.removeEventListener?.('beforeinstallprompt', buf.onPrompt);
+    const handlePuzzleCompleted = () => {
+      if (isAppInstalled() || isPWADismissedRecently() || !_isAutoEligible()) return;
+      if (deferredInstallPrompt) {
+        renderPWABanner();
+      } else if (isIOSDevice() && !$id('fa-pwa-banner-wrap')) {
+        setTimeout(() => {
+          if (_isAutoEligible()) renderPWABanner();
+        }, 2500);
       }
-      if (typeof buf.onInstalled === 'function') {
-        window.removeEventListener?.('appinstalled', buf.onInstalled);
-      }
-      bufferedPrompt = buf.prompt || null;
-      bufferedInstalled = Boolean(buf.installed);
-      buf.prompt = null;
-      buf.installed = false;
-      buf.onPrompt = null;
-      buf.onInstalled = null;
-      delete window.__faPwaBuffer;
-    }
+    };
 
-    // Detach and drain module-level shell/index prompt buffer if present
-    if (typeof consumeBufferedInstallPrompt === 'function') {
-      const modPrompt = consumeBufferedInstallPrompt();
-      if (!bufferedInstalled && !bufferedPrompt && modPrompt) {
-        bufferedPrompt = modPrompt;
-      }
-    }
+    const { bufferedPrompt, bufferedInstalled } = _drainBufferedEvents();
 
     if (listenersWin !== window) {
       listenersWin = window;
       window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.addEventListener('appinstalled', handleAppInstalled);
+    }
+    if (typeof runtimeState !== 'undefined' && runtimeState) {
+      runtimeState._pc = handlePuzzleCompleted;
     }
 
     if (bufferedInstalled) {
@@ -7046,10 +7234,19 @@
 
     if (bufferedPrompt) {
       deferredInstallPrompt = bufferedPrompt;
-      renderPWABanner();
-    } else if (isIOSDevice() && !isAppInstalled() && !isPWADismissedRecently()) {
+      if (_isAutoEligible()) {
+        renderPWABanner();
+      }
+    } else if (
+      isIOSDevice() &&
+      !isAppInstalled() &&
+      !isPWADismissedRecently() &&
+      _isAutoEligible()
+    ) {
       // Delay slightly so it does not interfere with initial page rendering
-      setTimeout(renderPWABanner, 2500);
+      setTimeout(() => {
+        if (_isAutoEligible()) renderPWABanner();
+      }, 2500);
     }
   }
 
@@ -7100,7 +7297,7 @@
       const rawMs = opts?.intervalMs ?? opts;
       const rolloverCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
 
-      let lastDateStr = utcDay();
+      let lastDateStr = todayStr();
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
       const timerId = setInterval(
@@ -7125,9 +7322,11 @@
       return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
     };
 
+    const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
+
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-      const p = typeof window < 'u' ? String(window.location?.pathname || '') : '';
+      const p = winPath();
       return p.includes('/games/')
         ? 'game'
         : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
@@ -7152,8 +7351,7 @@
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        const path = (typeof window < 'u' && window.location?.pathname) || '';
-        return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
+        return `${/^\/(?:es\/ligas|leagues)\//i.test(winPath()) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
       return `${context === 'hub' ? 'games/' : `${lang === 'es' ? '/es' : '..'}/games/`}${file}${suffix}`;
     }
@@ -7864,6 +8062,7 @@
     lobbyOpts: null,
     searchTimer: null,
     searchTracked: false,
+    editingNickname: false,
   };
 
   function _isSnapshotFresh(key) {
@@ -7965,28 +8164,6 @@
     } catch (_) {
       return String(num);
     }
-  }
-
-  let _lbScorecardPromise = null;
-
-  function _resolveLbScorecardImageUrl() {
-    if (typeof window !== 'undefined' && window.location?.pathname) {
-      const p = String(window.location.pathname);
-      if (p.startsWith('/es/')) return '../games/footy-scorecard-image.min.js';
-    }
-    return '/games/footy-scorecard-image.min.js';
-  }
-
-  function _loadLbScorecardImage(customLoader) {
-    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
-    if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
-      return Promise.resolve(globalThis.FootyScorecardImage);
-    }
-    const url = _resolveLbScorecardImageUrl();
-    return (_lbScorecardPromise ??= import(url).catch((err) => {
-      _lbScorecardPromise = null;
-      throw err;
-    }));
   }
 
   function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
@@ -8440,7 +8617,7 @@
       );
 
     try {
-      const renderer = await _loadLbScorecardImage(opts.loadRenderer);
+      const renderer = await loadScorecardImageModule(opts.loadRenderer);
       const result = await renderer.renderAndShareGlobalLeaderboardScorecard(payload, {
         filename,
         title,
@@ -9765,6 +9942,7 @@
     const resolved = setSelectedLeaderboardScope(nextScope);
     _clearInviteFeedbackTimer();
     _state.modalView = 'standings';
+    _state.editingNickname = false;
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
     _state.inviteFeedbackError = false;
@@ -9929,6 +10107,7 @@
       }
       if (action === 'open-league-manage') {
         _state.modalView = _state.modalView === 'manage' ? 'standings' : 'manage';
+        _state.editingNickname = false;
         _state.confirmLeaveCode = '';
         _renderFullModalContent(curLang);
         if (_state.modalView === 'manage') {
@@ -10068,8 +10247,7 @@
             reason: _classifyLeaderboardError(res),
             locale: curLang,
           });
-          _state.inviteFeedback = _formatErrorMessage(res, curLang);
-          _renderFullModalContent(curLang);
+          _setInviteFeedback(_formatErrorMessage(res, curLang), true, curLang);
         }
         return;
       }
@@ -10203,6 +10381,7 @@
       }
 
       if (res?.status === 'success') {
+        _state.editingNickname = false;
         setFieldInvalid(input, 'fa-lb-nickname-feedback', false);
         if (input) input.value = res.nickname || clean;
         if (fb) {
@@ -10890,8 +11069,8 @@
     }
     if (nickForm) {
       // Keep nickname form visible on Global standings (preserves existing UX & E2E tests),
-      // and hide during private league standings (matching mockup) or create/join views.
-      _setHidden(nickForm, !isStandings || isPrivate);
+      // and show it on Private League standings only while explicitly editing nickname.
+      _setHidden(nickForm, !isStandings || (isPrivate && !_state.editingNickname));
     }
 
     if (heading) {
@@ -11206,6 +11385,7 @@
     _state.confirmLeaveCode = '';
     _state.modalView =
       opts.view === 'manage' || opts.view === 'deep-link-join' ? opts.view : 'standings';
+    _state.editingNickname = Boolean(opts.focusNickname && _state.modalView === 'standings');
     const modal = _ensureFullModalEl(lang);
     const searchInput = $id('fa-lb-search-input');
     if (searchInput) searchInput.value = '';
@@ -11225,7 +11405,7 @@
     _renderFullModalContent(lang);
 
     let initialFocus = $id('fa-lb-modal-close') || modal.querySelector?.('.fa-lb-modal-panel');
-    if (opts.focusNickname && _state.modalView === 'standings' && _state.scope === 'global') {
+    if (opts.focusNickname && _state.modalView === 'standings') {
       initialFocus = nickInput || initialFocus;
     } else if (_state.modalView === 'manage') {
       initialFocus = $id('fa-lb-create-name') || initialFocus;
@@ -11239,6 +11419,7 @@
       onClose: () => {
         const wasOpen = !modal.classList.contains('hidden');
         modal.classList.add('hidden');
+        _state.editingNickname = false;
         _clearSearchTimer();
         if (wasOpen) {
           trackEvent('daily_leaderboard_modal_close', {
@@ -11403,7 +11584,6 @@
         } else if (action === 'edit-nickname') {
           openDailyLeaderboardModal({
             triggerEl: target,
-            scope: 'global',
             focusNickname: true,
             lang: curLang,
             entrySource: 'lobby_edit_nickname',
@@ -11678,6 +11858,7 @@
     _state.lastLang = null;
     _state.lobbyOpts = null;
     _state.searchTracked = false;
+    _state.editingNickname = false;
   }
 
   // ── Module: src/footy-ui/js/stats.js ──
@@ -12415,6 +12596,10 @@
             ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
             : '';
         const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
+        const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+        const statsRemindBtnHtml = hasActiveReminder
+          ? ''
+          : `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>`;
         riskBannerHtml =
           `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--has-actions" role="status">` +
           `<div class="fa-streak-risk-header">` +
@@ -12424,7 +12609,7 @@
           `</div>` +
           `<div class="fa-streak-risk-actions fa-streak-risk-actions--stats">` +
           playCtaHtml +
-          `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>` +
+          statsRemindBtnHtml +
           `</div></div>`;
       }
     }
@@ -13788,6 +13973,8 @@
   const _SETTINGS_ICON_DOWNLOAD =
     'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
   const _SETTINGS_ICON_UPLOAD = 'M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
+  const _SETTINGS_ICON_CHECK = 'M20 6 9 17l-5-5';
+  let _cleanupSettingsListeners = null;
 
   function _ensureSettingsModal() {
     let modal = $id('fa-settings-modal');
@@ -13804,6 +13991,10 @@
   }
 
   function closeSettingsModal() {
+    if (typeof _cleanupSettingsListeners === 'function') {
+      _cleanupSettingsListeners();
+      _cleanupSettingsListeners = null;
+    }
     const modal = $id('fa-settings-modal');
     if (!modal) return;
     FootyDialog.close(modal);
@@ -13860,6 +14051,28 @@
     const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
     const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
+    const isInstalled = getDisplayMode() === 'standalone' || Boolean(runtimeState._pi);
+    const installAppLabel = isEs ? 'Instalar App' : 'Install App';
+    const installAppDesc = isInstalled
+      ? isEs
+        ? 'Instalada en tu pantalla de inicio.'
+        : 'Installed on your home screen.'
+      : isEs
+        ? 'Añade Playmaker a tu pantalla de inicio.'
+        : 'Add Playmaker to your home screen for offline play.';
+    const installAppBtnLabel = _sKey('pwa_install_btn', isEs ? 'Instalar' : 'Install');
+    const installedBadgeLabel = isEs ? 'Instalada' : 'Installed';
+    const renderInstallControl = (installed) =>
+      installed
+        ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
+        : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
+
+    const formatActiveReminderBadge = (time) => (isEs ? `Activo · ${time}` : `Active · ${time}`);
+    const hasActiveReminder = Boolean(reminderPrefs.addedAt);
+    const activeReminderBadgeText = hasActiveReminder
+      ? formatActiveReminderBadge(reminderPrefs.time)
+      : '';
+
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
       `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
@@ -13898,8 +14111,15 @@
         _sKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
         _sKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
       ) +
+      `<div id="fa-settings-install-row" class="fa-settings-row fa-settings-install-row" data-install-state="${isInstalled ? 'installed' : 'installable'}"><div class="fa-settings-copy">` +
+      `<span id="fa-setting-install-label" class="fa-settings-row-label">${esc(installAppLabel)}</span>` +
+      `<span id="fa-setting-install-desc" class="fa-settings-row-desc">${esc(installAppDesc)}</span>` +
+      `</div><div id="fa-settings-install-control" class="fa-settings-install-control">${renderInstallControl(isInstalled)}</div></div>` +
       `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
+      `<div class="fa-settings-section-head">` +
       `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+      `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
+      `</div>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
       `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
       `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
@@ -13931,9 +14151,53 @@
 
     modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
+    const installRowEl = modal.querySelector('#fa-settings-install-row');
+    const installDescEl = modal.querySelector('#fa-setting-install-desc');
+    const installCtrlEl = modal.querySelector('#fa-settings-install-control');
+    const installBtnEl = modal.querySelector('#fa-settings-install-btn');
+
+    const syncInstallRowToInstalled = (announce) => {
+      runtimeState._pi = true;
+      installRowEl?.setAttribute?.('data-install-state', 'installed');
+      if (installDescEl) {
+        installDescEl.textContent = isEs
+          ? 'Instalada en tu pantalla de inicio.'
+          : 'Installed on your home screen.';
+      }
+      if (installCtrlEl) {
+        installCtrlEl.innerHTML = renderInstallControl(true);
+      }
+      if (announce) {
+        FootyAnnouncer.announce(isEs ? 'Playmaker instalada.' : 'Playmaker installed.', 'polite');
+      }
+    };
+
+    installBtnEl?.addEventListener('click', () => {
+      Promise.resolve(
+        window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
+      ).then((res) => {
+        if (res?.status === 'installed') {
+          syncInstallRowToInstalled(false);
+        }
+      });
+    });
+
+    if (typeof _cleanupSettingsListeners === 'function') {
+      _cleanupSettingsListeners();
+      _cleanupSettingsListeners = null;
+    }
+    const onAppInstalledLive = () => syncInstallRowToInstalled(true);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('appinstalled', onAppInstalledLive);
+      _cleanupSettingsListeners = () => {
+        window.removeEventListener?.('appinstalled', onAppInstalledLive);
+      };
+    }
+
     const timeInput = modal.querySelector('#fa-reminder-time-input');
     const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
     const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
+    const reminderBadgeEl = modal.querySelector('#fa-reminder-status-badge');
 
     const triggerId = triggerEl?.id || '';
     const entry_source =
@@ -13943,6 +14207,8 @@
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
+        'fa-streak-comeback-remind-btn': 'lobby_comeback_banner',
+        'fa-hub-reminder-chip': 'lobby_progress_strip',
         'fa-settings-btn': 'header_settings_btn',
         'stats-lobby-backup-btn': 'stats_modal_backup_btn',
       }[triggerId] ||
@@ -13950,11 +14216,38 @@
       'programmatic';
     let lastCommittedTime = reminderPrefs.time;
 
+    const refreshReminderStatus = () => {
+      const latest = getReminderPrefs();
+      const active = Boolean(latest?.addedAt);
+      if (reminderBadgeEl) {
+        if (active) {
+          const badgeText = formatActiveReminderBadge(latest.time);
+          reminderBadgeEl.innerHTML = `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(badgeText)}</span>`;
+          reminderBadgeEl.classList.remove('hidden');
+        } else {
+          reminderBadgeEl.innerHTML = '';
+          reminderBadgeEl.classList.add('hidden');
+        }
+      }
+      if (active) {
+        for (const staleId of [
+          'fa-hub-reminder-chip',
+          'fa-streak-comeback-remind-btn',
+          'fa-streak-risk-remind-btn',
+          'fa-modal-reminder-btn',
+          'stats-streak-risk-remind-btn',
+        ]) {
+          $id(staleId)?.remove?.();
+        }
+      }
+    };
+
     const syncReminderTime = (announce) => {
       const nextTime = normalizeReminderTime(timeInput?.value);
       if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
       setReminderPrefs({ time: nextTime });
       if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, isEs }));
+      refreshReminderStatus();
       if (announce) {
         FootyAnnouncer.announce(
           isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
@@ -13974,11 +14267,13 @@
     icsBtn?.addEventListener('click', () => {
       const selectedTime = syncReminderTime(false);
       downloadDailyReminderIcs({ time: selectedTime, isEs, entry_source });
+      refreshReminderStatus();
     });
 
     gcalBtn?.addEventListener('click', () => {
       const selectedTime = syncReminderTime(false);
       openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+      refreshReminderStatus();
     });
 
     // Backup & Restore handlers
@@ -14449,6 +14744,8 @@
         initPWAInstall,
         showIOSInstallSheet,
         renderPWABanner,
+        triggerManualPWAInstall,
+        getPWAInstallState,
         openStatsModal,
         closeStatsModal,
         computeGameStatsData,

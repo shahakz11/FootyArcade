@@ -230,7 +230,7 @@ export function mountStatsTrigger(gameId, onOpenStats) {
     'fa-header-stats-btn',
     _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
     _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
-    'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
+    'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
     onOpenStats
   );
 
@@ -260,7 +260,7 @@ export function mountSettingsTrigger(onOpenSettings) {
     'fa-header-settings-btn',
     _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
     _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
-    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
     onOpenSettings
   );
 
@@ -354,9 +354,8 @@ export function playSfx(cue) {
   if (typeof document === 'undefined') return;
   if (!_sfxS) {
     _sfxS = $el('script');
-    const [, base = '', query = ''] =
-      (runtimeState.entryScriptUrl || '/games/').match(/^([^?#]*\/)?[^?#]*(\?[^#]+)?/) || [];
-    _sfxS.src = `${base}footy-sfx.min.js${query}`;
+    const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
+    _sfxS.src = `${base.replace(/[^/]+$/, '')}footy-sfx.min.js${q ? `?${q}` : ''}`;
     _sfxS.onerror = () => (_sfxS = 0);
     document.head?.appendChild?.(_sfxS);
   }
@@ -371,10 +370,10 @@ export function setDisplayPrefs(partial) {
   applyDisplayPrefs(next);
   _syncSettingsSwitchStates(next);
   try {
+    const ev = 'footy:display-prefs-changed',
+      detail = { ...next };
     window?.dispatchEvent?.(
-      typeof CustomEvent === 'function'
-        ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-        : { type: 'footy:display-prefs-changed', detail: { ...next } }
+      typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
     );
   } catch (_) {}
   return next;
