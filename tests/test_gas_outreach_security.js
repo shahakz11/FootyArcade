@@ -2431,16 +2431,16 @@ function runTests() {
       );
     }
 
-    // 2 pre-send SENDING claim flushes + 2 post-send SENT flushes (still 0 per-row flushes on ERROR rows)
+    // 2 * (pre-send SENDING claim flush + immediate post-send SENT flush) = 4 flushes
     assert.strictEqual(
       flushEvents.length,
       4,
-      'Expected pre-send SENDING claim flush + post-send SENT flush per sent row and no per-row flushes on ERROR writes'
+      'Expected pre-send SENDING claim flush and post-send SENT flush for each sent row'
     );
     assert.strictEqual(
       flushEvents[0].sentSoFar,
       0,
-      'First SENDING claim flush occurs before 1st send'
+      'First SENDING claim flush must occur immediately before 1st send'
     );
     assert.strictEqual(
       flushEvents[1].sentSoFar,
@@ -2450,7 +2450,7 @@ function runTests() {
     assert.strictEqual(
       flushEvents[2].sentSoFar,
       1,
-      'Second SENDING claim flush occurs before 2nd send'
+      'Second SENDING claim flush must occur immediately before 2nd send'
     );
     assert.strictEqual(
       flushEvents[3].sentSoFar,
@@ -3596,16 +3596,16 @@ function runTests() {
         ],
       ]);
 
-      let flushThrows = true;
+      let postSendFlushFailures = 2;
       const { sandbox, sentEmails } = loadOutreachSandbox({
         apiToken: VALID_TOKEN,
         sheets: {
           'Outreach - English': enSheet,
           'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
         },
-        flushHandler: () => {
-          if (flushThrows && sentEmails.length > 0) {
-            flushThrows = false;
+        flushHandler: ({ sentSoFar }) => {
+          if (sentSoFar > 0 && postSendFlushFailures > 0) {
+            postSendFlushFailures--;
             throw new Error('SpreadsheetApp.flush transient timeout');
           }
         },
