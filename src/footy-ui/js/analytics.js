@@ -1,5 +1,12 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
-import { $id, FEEDBACK_WEBHOOK_URL, getDisplayMode } from './core.js';
+import {
+  $id,
+  FEEDBACK_WEBHOOK_URL,
+  getDisplayMode,
+  getLocale,
+  getLocalePrefix,
+  stripLocalePrefix,
+} from './core.js';
 import { runtimeState, getBootBit, setBootIsBackInTime } from './state.js';
 import { GAMES_REGISTRY, resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
@@ -170,21 +177,20 @@ export const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id',
 
 // ── Feedback System ──────────────────────────────────────
 export const ROUTE_PREFIXES = csv('guides,play,leagues,answers,clubs,nations,trivia');
-const ES_ROUTE_PREFIXES = csv('guias,jugar,ligas,respuestas,clubes,selecciones');
+const LOCALE_ROUTE_MAP = kv(
+  'guias:0,jugar:1,jogar:1,ligas:2,respuestas:3,respostas:3,clubes:4,selecciones:5,selecoes:5'
+);
 const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
 export function classifyNonGameRoute(pathname) {
-  let normalized = isAStr(pathname) ? trimLow(pathname) : '';
-  if (!normalized) return 'lobby';
-  normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
-  if (/^\/(?:(?:es\/)?index\.html|es\/?)?$/.test(normalized)) return 'lobby';
-
-  const stripped = normalized.replace(/^\/es(?=\/)/, '');
-  const seg = stripped.split('/')[1] || '';
-  const mapped = ROUTE_PREFIXES[ES_ROUTE_PREFIXES.indexOf(seg)] || seg;
+  const s = isAStr(pathname)
+    ? stripLocalePrefix(`/${trimLow(pathname)}`.replace(/\/{2,}/g, '/'))
+    : '';
+  if (!s || s === '/' || s === '/index.html') return 'lobby';
+  const seg = s.split('/')[1] || '';
+  const mapped = ROUTE_PREFIXES[LOCALE_ROUTE_MAP[seg]] || seg;
   if (ROUTE_PREFIXES.includes(mapped)) return mapped;
-
-  const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+  const key = s.replace(/^\/|\/+$|\.html$/g, '');
   return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
 }
 
@@ -193,12 +199,9 @@ export const getPathname = () => {
   return isAStr(p) ? p : '';
 };
 
-const ARCHIVE_DATE_RE = /(?:^|\/)(?:respuestas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
+const ARCHIVE_DATE_RE = /(?:^|\/)(?:resp(?:ue|o)stas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
 export const pathSeg2 = (p) => {
-  const s =
-    trimLow(p)
-      .replace(/^\/es(?=\/)/, '')
-      .split('/')[2] || '';
+  const s = stripLocalePrefix(trimLow(p)).split('/')[2] || '';
   return /^[a-z0-9-]+$/.test(s) && s !== 'index' ? s : '';
 };
 export const resolveArchiveDateSlug = (p) => trimLow(p).match(ARCHIVE_DATE_RE)?.[1] || '';
@@ -249,13 +252,11 @@ function sanitizeAnalyticsUrl(rawUrl) {
   }, rawUrl);
 }
 
-const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
-
 export function getActiveGameMetadata() {
   const path = getPathname();
   const win = W();
   const gameIdMatch = path.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
-  const locale = isEsPath(path) ? 'es' : 'en';
+  const locale = trimLow(path).match(/^\/([a-z]{2})(?:\/|$)/)?.[1] || 'en';
 
   let gameId = gameIdMatch ? gameIdMatch[1] : '';
   let leagueId = '';
@@ -313,9 +314,7 @@ export function getActiveGameMetadata() {
 }
 
 export const getActiveLocale = (params = {}) =>
-  (isAStr(params?.locale) && trimLow(params.locale)) ||
-  trimLow(safeTry(() => typeof FootyI18n < 'u' && FootyI18n.getLang?.())) ||
-  (isEsPath(getPathname()) ? 'es' : trimLow(D()?.documentElement?.lang).slice(0, 2) || 'en');
+  (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
 const GAME_START_TRIGGER_EVENTS = new Set([
   'guess',
@@ -594,7 +593,7 @@ export function replayOfflineTelemetryQueue() {
             puzzleId: n0(it.puzzleId),
             isBackInTime: !!it.isBackInTime,
             ...((it.url || origin) && {
-              url: it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`,
+              url: it.url || `${origin}${it.locale ? getLocalePrefix(it.locale) : ''}/offline.html`,
             }),
           },
           it.timestamp
@@ -892,13 +891,15 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   if (typeof FootyI18n > 'u') return;
   const container = $id(containerId);
   if (!container || container.hasAttribute?.('data-preserve')) return;
-  const cur = getActiveLocale();
-  container.innerHTML = csv(`en,es${FootyI18n.hasPortugueseCounterpart?.() ? ',pt' : ''}`)
-    .map((c) => {
-      const up = c.toUpperCase();
-      return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;
-    })
-    .join('<span class="text-white/20 text-[10px] select-none">|</span>');
+  const i = FootyI18n;
+  container.innerHTML = i.renderLanguageSwitcher
+    ? i
+        .renderLanguageSwitcher()
+        .replace(/^<div[^>]*>|<\/div>$/g, '')
+        .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+    : csv('en,es')
+        .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+        .join('');
   for (const link of container.querySelectorAll?.('a') || []) {
     link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
   }

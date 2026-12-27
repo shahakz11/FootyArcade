@@ -1,5 +1,5 @@
 // Arcade streak metrics, freezes, yesterday repair, and streak-at-risk banner dismissal
-import { todayStr } from './core.js';
+import { todayStr, getLocalePrefix } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 export {
@@ -24,7 +24,6 @@ const _RISK_UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function resolveComebackCtaTarget(comebackStatus, opts) {
   if (!comebackStatus || comebackStatus === 'none') return null;
   const cfg = opts || {};
-  const isEs = cfg.lang === 'es';
   const { readCached: rc, normalizeMain: nm, shiftUtcDateStr: shift } = runtimeState._st || {};
   const today =
     typeof cfg.referenceDate === 'string' && _RISK_UTC_RE.test(cfg.referenceDate)
@@ -42,7 +41,7 @@ export function resolveComebackCtaTarget(comebackStatus, opts) {
     return rc ? rc(`footy_v2_${gameId}`, nm)?.d || null : null;
   };
 
-  const prefix = isEs ? '/es/games/' : '/games/';
+  const prefix = `${getLocalePrefix(cfg.lang)}/games/`;
 
   if (comebackStatus === 'repair_available') {
     for (const g of games) {
