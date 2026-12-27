@@ -54,7 +54,10 @@ const _loadI18n = (kind, check) =>
       (ok === 1 && (!check || check()) ? res : rej)(_i18n());
     };
     const t = setTimeout(end, 3e3);
-    Object.assign(s, { src, async: true, onload: () => end(1), onerror: end });
+    s.src = src;
+    s.async = true;
+    s.onload = () => end(1);
+    s.onerror = end;
     d.head.appendChild(s);
   });
 const _ensureI18n = _once(() =>
@@ -78,10 +81,6 @@ const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
 const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
-const _fb = (k) => () =>
-  loadFeedback()
-    .then((m) => m[k]())
-    .catch(_noop);
 
 bootstrapFootyRuntime(
   window,
@@ -142,9 +141,15 @@ bootstrapFootyRuntime(
     }
   },
   null,
-  _fb('trackOutreachReferralLanding'),
+  () =>
+    loadFeedback()
+      .then((m) => m.trackOutreachReferralLanding())
+      .catch(_noop),
   null,
-  _fb('initSupportForms'),
+  () =>
+    loadFeedback()
+      .then((m) => m.initSupportForms())
+      .catch(_noop),
   () => initPwaBoot(loadPwa),
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {

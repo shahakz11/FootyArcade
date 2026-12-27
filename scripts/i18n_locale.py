@@ -307,6 +307,10 @@ def render_language_switcher(
             title = "Cambiar a Inglés"
         elif code == "en" and active_code == "pt":
             title = "Mudar para Inglês"
+        elif code == "es" and active_code == "pt":
+            title = "Mudar para Espanhol"
+        elif code == "pt" and active_code == "es":
+            title = "Cambiar a Portugués"
 
         inner = f'<span lang="en">{label}</span>' if (code == "en" and active_code != "en") else label
         lang_attr = "" if is_active or code == "en" else f' lang="{hreflang}"'

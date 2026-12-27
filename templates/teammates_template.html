@@ -58,19 +58,19 @@
     </noscript>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=136" />
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=136" />
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=137" />
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=137" />
     <link rel="modulepreload" href="../games/chunks/chunk-BUYT3SNI.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-M5APD2AU.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-ZXNIVT4U.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=136"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=136" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=137"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=137" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=136"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=137"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=136" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=137" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=136"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=137"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -116,7 +116,7 @@
                     </a>
                     <span id="puzzle-badge"
                         class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background"
-                        {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>PUZZLE #1</span>
+                        {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>{{t.tpl_puzzle_hash}}1</span>
                     <a id="nav-front-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
                         {{t.tpl_title_play_newer_today_s_puzzle}}>
@@ -154,7 +154,7 @@
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
-                        TODAY'S STAR
+                        {{t.tpl_todays_star}}
                     </div>
                     <h3 id="main-player-name"
                         class="font-headline text-lg sm:text-3xl leading-tight text-white uppercase italic tracking-wide truncate">
@@ -197,7 +197,7 @@
             <div class="flex items-center justify-between gap-2">
                 <span id="round-tier-badge"
                     class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-wider">
-                    Round 1/10
+                    {{t.tpl_round_1_10}}
                 </span>
                 <span id="teammate-peak-badge"
                     class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant font-mono text-[11px] sm:text-xs font-bold">
@@ -218,7 +218,7 @@
                     </div>
                 </div>
                 <p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">
-                    Who is this teammate?
+                    {{t.tpl_who_is_this_teammate}}
                 </p>
             </div>
 
@@ -488,12 +488,12 @@
     <!-- /PARTIAL:how_to_play_modal -->
 
     <!-- End Game Result Modal -->
-    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Score" score_id="modal-score" score_initial="0/10" -->
+    <!-- PARTIAL:result_modal title="{{t.tpl_completed}}" score_label="{{t.tpl_modal_score}}" score_id="modal-score" score_initial="0/10" -->
     <!-- SLOT:post_stats -->
             <!-- Per-Round Breakdown -->
             <div class="text-left space-y-2">
                 <div id="modal-breakdown-heading" class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant font-bold">
-                    ROUND BREAKDOWN
+                    {{t.tpl_round_breakdown}}
                 </div>
                 <div id="modal-breakdown-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                     <!-- Rendered dynamically -->
@@ -506,9 +506,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=136"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=136"></script>
-    <script defer src="../games/footy-permalink.min.js?v=136"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=137"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=137"></script>
+    <script defer src="../games/footy-permalink.min.js?v=137"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -542,8 +542,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=136"></script>
-    <script defer src="../games/engines/teammates.min.js?v=136"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=137"></script>
+    <script defer src="../games/engines/teammates.min.js?v=137"></script>
 </body>
 
 </html>

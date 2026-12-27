@@ -1973,6 +1973,7 @@
     œ: 'oe',
     Œ: 'oe',
     ß: 'ss',
+    ẞ: 'ss',
     þ: 'th',
     Þ: 'th',
   };
@@ -1984,7 +1985,10 @@
    */
   function normalizeStr(str) {
     if (!str) return '';
-    const s = String(str);
+    let s = String(str);
+    if (s.includes('(')) {
+      s = s.replace(/\s*\(\s*all\s*\)\s*$/i, '');
+    }
     let out = '';
     let prevSpace = true;
     for (let i = 0; i < s.length; i++) {
@@ -2000,6 +2004,8 @@
         c === 32 ||
         c === 9 ||
         c === 10 ||
+        c === 11 ||
+        c === 12 ||
         c === 13 ||
         c === 45 ||
         c === 46 ||
@@ -2008,8 +2014,17 @@
         c === 47 ||
         c === 40 ||
         c === 41 ||
+        c === 0x0085 ||
+        c === 0x00a0 ||
+        c === 0x00b4 ||
+        c === 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
         c === 0x2019 ||
-        c === 0x00b4
+        c === 0x2028 ||
+        c === 0x2029 ||
+        c === 0x202f ||
+        c === 0x205f ||
+        c === 0x3000
       ) {
         if (!prevSpace) {
           out += ' ';
@@ -2036,14 +2051,19 @@
     if (prevSpace && out.length > 0) {
       out = out.slice(0, -1);
     }
-    if (out.endsWith('all') || out.endsWith(')')) {
-      out = out
-        .replace(/\s*\(\s*all\s*\)$/i, '')
-        .replace(/\s+all$/i, '')
-        .trim();
-    }
     return out;
   }
+
+  const _decodeTerm = (k, val) => {
+    if (k === '!') {
+      const w = val.split(' ');
+      return w.length === 2 ? `${w[1]} ${w[0]}` : val;
+    }
+    if (k[0] === '~') return val + k.slice(1);
+    if (k[k.length - 1] === '~') return k.slice(0, -1) + val;
+    if (k[0] === '^') return val.slice(0, -1) + k.slice(1);
+    return k;
+  };
 
   const _expandMap = (str, includeFirst) => {
     const out = {};
@@ -2051,7 +2071,7 @@
       const [val, ...keys] = g.split('|');
       out[includeFirst ? val : normalizeStr(val)] = val;
       keys.forEach((k) => {
-        out[k] = val;
+        out[_decodeTerm(k, val)] = val;
       });
     });
     return out;
@@ -2063,8 +2083,9 @@
       const parts = g.split('|');
       const canon = parts[0];
       if (!canon) return;
-      parts.forEach((k) => {
-        if (!k) return;
+      parts.forEach((raw, idx) => {
+        if (!raw) return;
+        const k = idx === 0 ? raw : _decodeTerm(raw, canon);
         if (!out[k]) out[k] = [canon];
         else if (!out[k].includes(canon)) out[k].push(canon);
       });
@@ -2074,84 +2095,64 @@
 
   // BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)
   const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(
-    'afghanistan|afghan;albania|albanian;algeria|algerian;american samoa|american samoan;' +
+    'afghanistan|afghan;albania|~n;algeria|~n;american samoa|~n;' +
       'american virgin islands|u s virgin islands|united states virgin islands|us virgin islander|us virgin islands|virgin islands u s;' +
-      'andorra|andorran;angola|angolan;anguilla|anguillan;antigua and barbuda|antiguan;' +
-      'argentina|argentine|argentinian;armenia|armenian;aruba|aruban;australia|australian;' +
-      'austria|austrian;azerbaijan|azerbaijani;bahamas|bahamian|the bahamas;bahrain|bahraini;' +
-      'bangladesh|bangladeshi;barbados|barbadian;belarus|belarusian;belgium|belgian;' +
-      'belize|belizean;benin|beninese;bermuda|bermudian;bhutan|bhutanese;bolivia|bolivian;' +
-      'bonaire|bonaire sint eustatius and saba|bonairean;' +
+      'andorra|~n;angola|~n;anguilla|~n;antigua and barbuda|antiguan;argentina|^e|^ian;' +
+      'armenia|~n;aruba|~n;australia|~n;austria|~n;azerbaijan|~i;bahamas|bahamian|the ~;' +
+      'bahrain|~i;bangladesh|~i;barbados|barbadian;belarus|~ian;belgium|belgian;belize|~an;' +
+      'benin|~ese;bermuda|^ian;bhutan|~ese;bolivia|~n;bonaire|~ sint eustatius and saba|~an;' +
       'bosnia and herzegovina|bosnia|bosnia herzegovina|bosnian;botswana|motswana;' +
-      'brazil|brasil|brazilian;' +
-      'british virgin islands|british virgin islander|virgin islands british;' +
-      'brunei darussalam|brunei|bruneian;bulgaria|bulgarian;burkina faso|burkinabe;' +
-      'burundi|burundian;cambodia|cambodian;cameroon|cameroonian;canada|canadian;' +
-      'cape verde|cabo verde|cape verdean;cayman islands|caymanian;' +
-      'central african republic|central african;chad|chadian;chile|chilean;' +
-      'china|china pr|chinese|people s republic of china;chinese taipei|taiwan|taiwanese;' +
-      'colombia|colombian;comoros|comorian;' +
-      'congo|congo brazzaville|congolese|republic of the congo;cook islands|cook islander;' +
-      'costa rica|costa rican;croatia|croatian;cuba|cuban;curacao|curacaoan;cyprus|cypriot;' +
-      'czech republic|czech|czechia;denmark|danish;djibouti|djiboutian;' +
-      'dominican republic|dominican;dominica|dominican;' +
-      'dr congo|congo dr|congo kinshasa|democratic republic of the congo|dr congolese|zaire;' +
-      'ecuador|ecuadorian;egypt|egyptian;el salvador|salvadoran;england|english;' +
-      'equatorial guinea|equatoguinean;eritrea|eritrean;estonia|estonian;' +
-      'eswatini|swazi|swaziland;ethiopia|ethiopian;falkland islands|falkland islander;' +
-      'faroe islands|faroese;fiji|fijian;finland|finnish;france|french;' +
-      'french guiana|french guianese;gabon|gabonese;georgia|georgian;' +
-      'germany|east germany|german|west germany;ghana|ghanaian;gibraltar|gibraltarian;' +
-      'greece|greek;grenada|grenadian;guadeloupe|guadeloupean;guam|guamanian;' +
-      'guatemala|guatemalan;guinea bissau|bissau guinean;guinea|guinean;guyana|guyanese;' +
-      'haiti|haitian;honduras|honduran;hong kong|hong kong china|hong konger|hongkong;' +
-      'hungary|hungarian;iceland|icelandic;india|indian;indonesia|indonesian;' +
-      'iran|ir iran|iranian|islamic republic of iran;iraq|iraqi;' +
-      'ireland|irish|republic of ireland;isle of man|manx;israel|israeli;italy|italian;' +
-      'ivory coast|cote d ivoire|ivorian;jamaica|jamaican;japan|japanese;jersey|jerseyman;' +
-      'jordan|jordanian;kazakhstan|kazakh|kazakhstani;kenya|kenyan;kiribati|i kiribati;' +
-      'kosovo|kosovan;kuwait|kuwaiti;kyrgyzstan|kyrgyz|kyrgyz republic;laos|lao pdr|laotian;' +
-      'latvia|latvian;lebanon|lebanese;lesotho|basotho;liberia|liberian;libya|libyan;' +
-      'liechtenstein|liechtensteiner;lithuania|lithuanian;luxembourg|luxembourgish;' +
-      'macao|macanese|macau;madagascar|malagasy;malawi|malawian;malaysia|malaysian;' +
-      'maldives|maldivian;mali|malian;malta|maltese;marshall islands|marshallese;' +
-      'martinique|martiniquais;mauritania|mauritanian;mauritius|mauritian;mexico|mexican;' +
-      'micronesia|federated states of micronesia|micronesian;moldova|moldovan;' +
-      'monaco|monegasque;mongolia|mongolian;montenegro|montenegrin;montserrat|montserratian;' +
-      'morocco|moroccan;mozambique|mozambican;myanmar|burma|burmese;namibia|namibian;' +
-      'nauru|nauruan;nepal|nepalese;netherlands|dutch|holland|the netherlands;' +
-      'new caledonia|neukaledonien|new caledonian;new zealand|new zealander;' +
-      'nicaragua|nicaraguan;nigeria|nigerian;niger|nigerien;' +
-      'north korea|dpr korea|korea dpr|korea north|north korean;' +
-      'north macedonia|fyr macedonia|macedonia|macedonian|north macedonian;' +
-      'northern ireland|northern irish;norway|norwegian;oman|omani;pakistan|pakistani;' +
-      'palau|palauan;palestine|palestinian;panama|panamanian;' +
-      'papua new guinea|papua new guinean;paraguay|paraguayan;peru|peruvian;' +
-      'philippines|filipino;poland|polish;portugal|portuguese;puerto rico|puerto rican;' +
-      'qatar|qatari;reunion|reunionese;romania|romanian;' +
-      'russia|russian|russian federation|soviet union|ussr;rwanda|rwandan;' +
-      'saint martin|saint martinoise;samoa|samoan;san marino|sammarinese;' +
-      'sao tome and principe|sao tomean;saudi arabia|saudi|saudi arabian;scotland|scottish;' +
-      'senegal|senegalese;serbia|serbia and montenegro|serbian|yugoslavia;' +
-      'seychelles|seychellois;sierra leone|sierra leonean;singapore|singaporean;' +
-      'sint maarten|sint maartener;slovakia|slovak|slovakian;slovenia|slovene|slovenian;' +
-      'solomon islands|solomon islander;somalia|somali;south africa|south african;' +
-      'south korea|korea republic|korea south|republic of korea|south korean;' +
-      'south sudan|south sudanese|southern sudan;spain|spanish;sri lanka|sri lankan;' +
+      'brazil|brasil|~ian;british virgin islands|^er|virgin islands british;' +
+      'brunei darussalam|brunei|bruneian;bulgaria|~n;burkina faso|burkinabe;burundi|~an;' +
+      'cambodia|~n;cameroon|~ian;canada|^ian;cape verde|cabo verde|~an;' +
+      'cayman islands|caymanian;central african republic|central african;chad|~ian;chile|~an;' +
+      'china|~ pr|^ese|people s republic of ~;chinese taipei|taiwan|taiwanese;colombia|~n;' +
+      'comoros|comorian;congo|~ brazzaville|~lese|republic of the ~;cook islands|^er;' +
+      'costa rica|~n;croatia|~n;cuba|~n;curacao|~an;cyprus|cypriot;' +
+      'czech republic|czech|czechia;denmark|danish;djibouti|~an;dominican republic|dominican;' +
+      'dominica|~n;' +
+      'dr congo|congo dr|congo kinshasa|democratic republic of the congo|~lese|zaire;' +
+      'ecuador|~ian;egypt|~ian;el salvador|salvadoran;england|english;' +
+      'equatorial guinea|equatoguinean;eritrea|~n;estonia|~n;eswatini|swazi|swaziland;' +
+      'ethiopia|~n;falkland islands|^er;faroe islands|faroese;fiji|~an;finland|finnish;' +
+      'france|french;french guiana|^ese;gabon|~ese;georgia|~n;germany|east ~|^|west ~;' +
+      'ghana|~ian;gibraltar|~ian;greece|greek;grenada|^ian;guadeloupe|~an;guam|~anian;' +
+      'guatemala|~n;guinea bissau|bissau guinean;guinea|~n;guyana|^ese;haiti|~an;honduras|^n;' +
+      'hong kong|~ china|~er|hongkong;hungary|^ian;iceland|~ic;india|~n;indonesia|~n;' +
+      'iran|ir ~|~ian|islamic republic of ~;iraq|~i;ireland|irish|republic of ~;' +
+      'isle of man|manx;israel|~i;italy|^ian;ivory coast|cote d ivoire|ivorian;jamaica|~n;' +
+      'japan|~ese;jersey|~man;jordan|~ian;kazakhstan|kazakh|~i;kenya|~n;kiribati|i ~;' +
+      'kosovo|^an;kuwait|~i;kyrgyzstan|kyrgyz|kyrgyz republic;laos|^ pdr|^tian;latvia|~n;' +
+      'lebanon|lebanese;lesotho|basotho;liberia|~n;libya|~n;liechtenstein|~er;lithuania|~n;' +
+      'luxembourg|~ish;macao|^nese|^u;madagascar|malagasy;malawi|~an;malaysia|~n;' +
+      'maldives|maldivian;mali|~an;malta|^ese;marshall islands|marshallese;martinique|^ais;' +
+      'mauritania|~n;mauritius|mauritian;mexico|^an;micronesia|federated states of ~|~n;' +
+      'moldova|~n;monaco|monegasque;mongolia|~n;montenegro|^in;montserrat|~ian;morocco|^an;' +
+      'mozambique|mozambican;myanmar|burma|burmese;namibia|~n;nauru|~an;nepal|~ese;' +
+      'netherlands|dutch|holland|the ~;new caledonia|neukaledonien|~n;new zealand|~er;' +
+      'nicaragua|~n;nigeria|~n;niger|~ien;north korea|dpr korea|korea dpr|korea north|~n;' +
+      'north macedonia|fyr macedonia|macedonia|macedonian|~n;northern ireland|northern irish;' +
+      'norway|norwegian;oman|~i;pakistan|~i;palau|~an;palestine|^ian;panama|~nian;' +
+      'papua new guinea|~n;paraguay|~an;peru|~vian;philippines|filipino;poland|polish;' +
+      'portugal|portuguese;puerto rico|^an;qatar|~i;reunion|~ese;romania|~n;' +
+      'russia|~n|~n federation|soviet union|ussr;rwanda|~n;saint martin|~oise;samoa|~n;' +
+      'san marino|sammarinese;sao tome and principe|sao tomean;saudi arabia|saudi|~n;' +
+      'scotland|scottish;senegal|~ese;serbia|~ and montenegro|~n|yugoslavia;' +
+      'seychelles|seychellois;sierra leone|~an;singapore|~an;sint maarten|~er;' +
+      'slovakia|slovak|~n;slovenia|slovene|~n;solomon islands|^er;somalia|^;south africa|~n;' +
+      'south korea|korea republic|korea south|republic of korea|~n;' +
+      'south sudan|~ese|southern sudan;spain|spanish;sri lanka|~n;' +
       'st kitts and nevis|kittitian|saint kitts and nevis;st lucia|saint lucia|saint lucian;' +
       'st vincent and the grenadines|saint vincent and the grenadines|st vincent and grenadinen|st vincent and grenadines|vincentian;' +
-      'sudan|sudanese;suriname|surinamese;sweden|swedish;switzerland|swiss;' +
-      'syria|syrian|syrian arab republic;tahiti|french polynesia|tahitian;tajikistan|tajik;' +
-      'tanzania|tanzanian;thailand|thai;the gambia|gambia|gambian;' +
-      'timor leste|east timor|timorese;togo|togolese;tonga|tongan;' +
-      'trinidad and tobago|trinidadian;tunisia|tunisian;turkey|turkish|turkiye;' +
-      'turkmenistan|turkmen;' +
-      'turks and caicos islands|turks and caicos islander|turks and caicosinseln;' +
-      'tuvalu|tuvaluan;uganda|ugandan;ukraine|ukrainian;united arab emirates|emirati|u a e|uae;' +
-      'united kingdom|british|great britain|uk;' +
-      'united states|american|u s a|united states of america|usa;uruguay|uruguayan;' +
-      'uzbekistan|uzbek;vanuatu|ni vanuatu;vatican city|holy see|vatican;venezuela|venezuelan;' +
-      'vietnam|viet nam|vietnamese;wales|welsh;yemen|yemeni;zambia|zambian;zimbabwe|zimbabwean'
+      'sudan|~ese;suriname|~se;sweden|swedish;switzerland|swiss;syria|~n|~n arab republic;' +
+      'tahiti|french polynesia|~an;tajikistan|tajik;tanzania|~n;thailand|thai;' +
+      'the gambia|gambia|gambian;timor leste|east timor|timorese;togo|~lese;tonga|~n;' +
+      'trinidad and tobago|trinidadian;tunisia|~n;turkey|turkish|turkiye;turkmenistan|turkmen;' +
+      'turks and caicos islands|^er|turks and caicosinseln;tuvalu|~an;uganda|~n;ukraine|^ian;' +
+      'united arab emirates|emirati|u a e|uae;united kingdom|british|great britain|uk;' +
+      'united states|american|u s a|~ of america|usa;uruguay|~an;uzbekistan|uzbek;vanuatu|ni ~;' +
+      'vatican city|holy see|vatican;venezuela|~n;vietnam|viet nam|~ese;wales|welsh;yemen|~i;' +
+      'zambia|~n;zimbabwe|~an'
   );
   // END GENERATED: NATIONALITY_MAP
 
@@ -2175,99 +2176,113 @@
    */
   // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
-    '08 homburg|fc 08 homburg;1 fc koln|cologne|fc koln|koln;' +
-      '1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;ac milan|milan;' +
-      'acf fiorentina|fiorentina;aek athens|pae aek;afc ajax|ajax|ajax amsterdam;' +
-      'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
-      'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
-      'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
-      'alaves|deportivo alaves;apol limassol|apollon limassol;' +
+    '1 fc koln|cologne|koln;1 fc nurnberg|nuremberg|nurnberg;a salzburg|!;abha|~ club;' +
+      'ac milan|milan;acf fiorentina|fiorentina;ae kifisias|athlitiki enosi kifisias|kifisia;' +
+      'ae larisa|athlitiki enosi larisas;' +
+      'aek athens|aek|athlitiki enosi konstantinoupoleos|pae aek;afc ajax|ajax|ajax amsterdam;' +
+      'akhmat grozny|rfk ~;al ahli doha|al ahli sc doha;al ettifaq|~ football club;' +
+      'al fateh|~ club;al hazem|~ sport club;al hilal|~ saudi;' +
+      'al ittihad alexandria|ittihad alex;al ittihad|~ club|~ jeddah;al khaleej|~ club saihat;' +
+      'al kholood|~ club;al najma|~ sport club;al okhdood|~ club;al riyadh|~ saudi club;' +
+      'al taawoun|~ football club;alaves|deportivo ~;america coapa|america premier;ankara bb|!;' +
+      'anzhi|~ makhachkala;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
-      'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
-      'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-      'athletico pr|athletico paranaense|atletico paranaense|atletico pr|clube atletico paranaense;' +
-      'atl nacional|atletico nacional;atletico madrid b|atl madrileno|atletico madrileno;' +
+      'as roma|associazione sportiva roma|roma;asteras tripolis|a g s ~;aston villa;' +
+      'atalanta|~ bergamasca calcio s p a;athletic bilbao|athletic|athletic club|bilbao;' +
+      'athletico pr|^aranaense|atletico paranaense|atletico pr|clube atletico paranaense;' +
+      'atl nacional|atletico nacional;atlanta united|~ football club;' +
+      'atletico madrid b|atl madrileno|atletico madrileno;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-      'atletico mg|atletico mineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
-      'barcelona sc|barcelona guayaquil|barcelona sporting club|guayaquil|guayaquil city|ldu guayaquil;' +
-      'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
+      'atletico mg|^ineiro|clube atletico mineiro;atromitos|aps atromitos athinon;' +
+      'augsburg|fussball club augsburg 1907;bangu rj|bangu;banik ostrava|~ a s;' +
+      'barcelona sc|barcelona guayaquil|^porting club|guayaquil|guayaquil city|ldu guayaquil;' +
+      'barcelona|barca|futbol ~;basel|~ 1893|~ 1893 ag|fcc ~;batman belediye|!;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
-      'bayern munich|bayern|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
-      'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
-      'benevento|benevento calcio;birmingham|birmingham city;bologna|bologna fc 1909;' +
+      'bayern munich|bayern|bayern munchen;beerschot|~ v a|~ va|g ~|germ ~|kfco ~|vac ~;' +
+      'bingol belediye|!;birmingham|~ city;boca juniors|atletico ~;bodo glimt|fotballklubben ~;' +
+      'bohemians 1905|bohemians praha|bohemians praha 1905 a s;bologna|~ fc 1909;' +
       'borussia dortmund|b dortmund|bor dortmund|dortmund;' +
-      'borussia monchengladbach|borussia m gladbach|m gladbach;' +
-      'brighton and hove albion|brighton|brighton hove albion;' +
-      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cagliari|cagliari calcio;' +
-      'cardiff city|cardiff;celta vigo|celta|celta de vigo|real celta de vigo s a d;' +
-      'cercle brugge;chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
-      'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
-      'coventry|coventry city;cruz azul|cd cruz azul;cska moscow|pfk cska moskva;' +
-      'darmstadt 98|darmstadt;' +
-      'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
-      'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-      'dnipro|dnipro dnipropetrovsk|dnipro dnipropetrovsk 2020;dundee united|dundee utd;' +
-      'dynamo moscow|dinamo moskva;ec vitoria|esporte clube vitoria|vitoria;' +
-      'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
-      'emirates|emirates club;' +
-      'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
-      'eto gyor|eto fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-      'feyenoord rotterdam|feyenoord;frosinone|frosinone calcio;' +
-      'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-      'galatasaray|galatasaray sk;glykon neron|ao glykon neron;gz r and f|guangzhou r and f;' +
-      'hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;hannover 96|hannover;' +
-      'heidenheim 1846|fussballclub heidenheim 1846;hertha berlin|hertha bsc;hull city|hull;' +
-      'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
-      'inter miami|inter miami cf;' +
-      'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;' +
-      'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
-      'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
-      'leicester city|leicester|leicester sa;lens|racing club de lens;' +
-      'lille osc|lille|losc lille;liverpool montevideo;livorno|livorno 1915;' +
-      'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;lommel|lommel sk;' +
-      'los angeles|los angeles fc;luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
-      'lyon|lyon decines|ol|ol lyon|olymp lyon|olympique lyon|olympique lyonnais;' +
-      'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
+      'borussia monchengladbach|borussia m gladbach|m gladbach|monchengladbach;' +
+      'brighton and hove albion|brighton|brighton hove albion;buca 1928|!;bucaspor 1928|!;' +
+      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
+      'celta vigo|celta|celta de vigo|real celta de vigo s a d;' +
+      'cercle brugge|~ koninklijke sportvereniging;' +
+      'chapecoense|associacao chapecoense de futebol;charlotte|~ football club;chelsea|in ~;' +
+      'chicago fire|~ soccer club;chivas|deportivo guadalajara;cincinnati|football club ~;' +
+      'ciudad nueva|!;clermont foot 63|clermont;' +
+      'club brugge|bruges|brugge|brugge koninklijke voetbalvereniging;como 1907|como;' +
+      'coventry|~ city;cska moscow|pfk cska moskva;damac|~ football club;' +
+      'darmstadt 98|darmstadt;dep la coruna|deportivo de la coruna|deportivo la coruna;' +
+      'derince bld|!;dijon|~ fco;dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk ~;' +
+      'dnipro|~ dnipropetrovsk|~ dnipropetrovsk 2020;dundee united|dundee utd;' +
+      'dynamo moscow|dinamo moscow|dinamo moskva;ec bahia|bahia;' +
+      'ec vitoria|esporte clube vitoria|vitoria;eintracht frankfurt|e frankfurt|frankfurt;' +
+      'elversberg|sv 07 ~;emirates|~ club;erzurum bb|!;' +
+      'espanyol|~ barcelona|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
+      'estoril|~ praia|gd estoril praia|grupo desportivo estoril praia;eto gyor|eto;' +
+      'fc copenhagen|copenhagen;fc porto|porto;' +
+      'fcsb|fotbal fcsb sa|steaua|steaua bucharest|steaua bucuresti;fenerbahce|~ sk;' +
+      'feyenoord rotterdam|feyenoord;flamengo|cr ~;' +
+      'g bordeaux|girondins bordeaux|girondins de bordeaux;galatasaray|~ sk;' +
+      'genclerbirligi|~ spor kulubu;gremio|~ foot ball porto alegrense;' +
+      'gz r and f|guangzhou r and f;hamburger|hamburg;hannover 96|hannover;' +
+      'hanoi t and t|t and t hanoi;heidenheim|1 fussballclub heidenheim 1846;' +
+      'hertha berlin|hertha bsc;hull city|hull;indep santa fe|independiente santa fe;' +
+      'industriya borovs|индустрия боровс;industriya obnins|индустрия обнинс;' +
+      'ingolstadt 04|ingolstadt;inter miami;' +
+      'inter milan|fc internazionale milano|football internazionale milano s p a|inter|internazionale;' +
+      'ipswich town|ipswich;junior|atletico ~;juventus|juve|juve e;kapan|капан;' +
+      'la galaxy|los angeles galaxy;lafc|los angeles football club;lask|~ linz;' +
+      'lausanne sport|football club ~|lausanne|!;leeds united|leeds;' +
+      'legia warszawa|legia warsaw|~ spolka akcyjna;leicester city|leicester|leicester sa;' +
+      'lens|racing club de ~;lille osc|lille|losc lille;liverpool montevideo;livorno|~ 1915;' +
+      'loko moscow|loko moskau;' +
+      'lokomotiv moscow|lokomotiv moskva|футбольныи клуб локомотив москва;lommel|~ sk;' +
+      'los angeles;luton|~ town;lyngby|~ boldklub;' +
+      'lyon|~ decines|ol|ol ~|olymp ~|olympique ~|olympique lyonnais;mainz 05|mainz;' +
+      'mallorca|real deportivo mallorca s a d;malmo ff|^otbollforening;' +
       'manchester city|man city;manchester united|man united|man utd;' +
-      'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
-      'neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
-      'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
+      'marseille|olympique de ~|olympique ~|om;mechelen|yellow red koninklijke voetbalclub ~;' +
+      'metallurg metizn|металлург метизн;metallurg mtsop|!;minnesota|~ united;' +
+      'montpellier hsc|montpellier;new york city;new york red bulls;' +
+      'newcastle jets|newcastle united jets;newcastle united|newcastle;nk slavonac|!;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
-      'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
-      'orlando|orlando city;paderborn 07|paderborn|sc paderborn;' +
-      'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
-      'peterborough|peterborough united;pisa|pisa sporting;' +
+      'novi grad s|s novi grad;novi|rfk ~;' +
+      'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|~ city;' +
+      'paderborn 07|paderborn;' +
+      'paok|panthessalonikios athlitikos omilos konstantinoupoliton|~ salonika|~ saloniki;' +
+      'paris saint germain|paris sg|psg;parma|~ calcio 1913;pescara|delfino pescara 1936;' +
+      'peterborough|~ united;pisa|~ sporting;polatli 1926|!;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-      'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
-      'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
+      'queens park rangers;' +
+      'r strasbourg|racing club de strasbourg|racing strasbourg|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
-      'rb leipzig|leipzig|rasenballsport leipzig;' +
-      'real betis|betis|real betis balompie|real betis balompie s a d;' +
-      'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
+      'rayo vallecano|~ de madrid s a d;rb leipzig|leipzig|rasenballsport leipzig;' +
+      'real betis|betis|~ balompie;real madrid|~ dep;' +
+      'real sociedad|r sociedad|~ de futbol s a d;' +
       'recr huelva|recreativo de huelva|recreativo huelva;' +
-      'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-      'royal charleroi sporting|charleroi;salernitana|salernitana 1919;' +
-      'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
-      'sheffield united|sheff utd;sheriff tiraspol|fc sheriff tiraspol;' +
-      'shrewsbury|shrewsbury town;sl benfica|benfica;slavia prague|slavia praha;' +
-      'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
-      'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
-      'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
-      'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
-      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
-      'tottenham hotspur|spurs|tottenham;' +
-      'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
-      'u catolica|universidad catolica;u craiova|univ craiova;udinese|udinese calcio;' +
-      'union sg|union saint gilloise;valencia|valencia cf|valencia s a d;verona|hellas verona;' +
-      'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;vicenza|lr vicenza;' +
-      'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
-      'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
-      'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
-      'wolverhampton wanderers|wolverhampton|wolves;' +
+      'red bull salzburg|rb salzburg|salzburg;' +
+      'red star|crvena zvezda|fudbalski klub crvena zvezda beograd|~ belgrade;rio grande|!;' +
+      'royal charleroi sporting|charleroi;saarbrucken|fv ~;saint pierroise|js ~;' +
+      'salernitana|~ 1919;san martin san juan|san martin de san juan;schalke 04|schalke;' +
+      'shakhtar d|~onetsk;sheffield united|sheff utd;shrewsbury|~ town;skd|скд;' +
+      'sl benfica|benfica;slavia prague|slavia praha;spartak moscow|spartak moskva;' +
+      'spartak peresvet|спартак пересвет;spezia|~ calcio;sporting cp|sporting|sporting lisbon;' +
+      'sporting gijon|sporting de gijon;sr brasov|!;ss lazio|lazio;ssc napoli|napoli;' +
+      'st louis city|~ soccer club;st martin m|m st martin;stade brestois 29|stade brestois;' +
+      'stade reims|stade de reims;stade rennais|rennes;stoke city|stoke;' +
+      'sturm graz|sportklub puntigamer ~;swansea city|swansea;tecos uag|!;' +
+      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club ~;' +
+      'toluca|deportivo ~;tottenham hotspur|spurs|tottenham;' +
+      'tsg hoffenheim|1899 hoffenheim|hoffenheim;u catolica|universidad catolica;' +
+      'u craiova|univ craiova;unam pumas|pumas|!|unam;union sg|^aint gilloise;' +
+      'uta arad|asociatia fotbal ~;verona|hellas ~;' +
+      'vfb stuttgart|stuttgart|verein fur bewegungsspiele stuttgart 1893;' +
+      'vfl wolfsburg|wolfsburg;vicenza|lr ~;viking fotballklubb|viking fk;' +
+      'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;west brom|~wich albion;' +
+      'west ham united|west ham;wigan|~ athletic;willem ii|willem;' +
+      'wolverhampton wanderers|wolverhampton|wolves;zavolzhye engels|заволжье энгельс;' +
       'zenit s pb|ao fk zenit sankt peterburg|ao zenit sankt peterburg|zenit saint petersburg',
     true
   );
@@ -2276,19 +2291,40 @@
   const _brState = /-[A-Z]{2}$/;
   const _stripDisbandmentSuffix = (str) =>
     String(str || '')
-      .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+      .replace(/\s*\(\s*-\s*\d{4}\s*\)/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
   // BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)
   const _clubAffixPrefixRe =
-    /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/;
-  const _clubAffixSuffixRe = /\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/;
-  const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic', 'vitoria']);
+    /^(1\s+fc|1\s+fsv|fussball\s+club|fussballclub|associazione\s+calcio|societa\s+sportiva\s+calcio|societa\s+sportiva|unione\s+sportiva|sport\s+club|sportclub|sportklub|sportverein|turn\s+und\s+sportgemeinschaft|verein\s+fur\s+leibesubungen|verein\s+fur\s+bewegungsspiele|esporte\s+clube|sociedade\s+esportiva|clube\s+de\s+regatas\s+do|s\s+a\s+f|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/;
+  const _clubAffixSuffixRe =
+    /\s+(s\s+a\s+de\s+c\s+v|s\s+a\s+d|s\s+p\s+a|s\s+a\s+f|esporte\s+clube|futebol\s+clube|fussball\s+spielbetriebs|union\s+deportiva|jimnastik\s+kulubu|athlitikos\s+omilos|calcio|fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/;
+  const _ambiguousAffixStems = new Set([
+    'atletico',
+    'inter',
+    'sporting',
+    'athletic',
+    'vitoria',
+    'spezia',
+  ]);
   // END GENERATED: CLUB_AFFIX_RULES
 
-  const _stripClubAffixBase = (norm) =>
-    norm.replace(_clubAffixPrefixRe, '').replace(_clubAffixSuffixRe, '').trim() || norm;
+  const _stripClubAffixBase = (norm) => {
+    let cur = norm
+      .replace(/\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\s+von\s+(?:18|19)\d{2}$/, '')
+      .trim();
+    for (let i = 0; i < 3; i++) {
+      const next =
+        cur.replace(_clubAffixPrefixRe, '').replace(_clubAffixSuffixRe, '').trim() || cur;
+      if (next === cur || _ambiguousAffixStems.has(next)) break;
+      cur = next;
+    }
+    return cur;
+  };
 
   function canonicalClub(str) {
     if (!str) return '';
@@ -2296,6 +2332,8 @@
     const norm = normalizeStr(raw);
     if (!norm) return '';
     if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
+    const cleanKey = norm.replace(/[,"]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleanKey !== norm && CLUB_ALIASES[cleanKey]) return CLUB_ALIASES[cleanKey];
     // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
     if (_brState.test(raw)) return norm;
     const stripped = _stripClubAffixBase(norm);
