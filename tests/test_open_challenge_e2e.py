@@ -285,7 +285,10 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
         extra_init_script: str = "",
     ) -> tuple[Page, PageErrorGuard]:
         """Open an offline page served on playmaker.best with analytics consent granted."""
-        init_parts = [_GRANT_ANALYTICS_CONSENT_SCRIPT]
+        init_parts = [
+            "window.__FA_DISABLE_WEBHOOK_DISPATCH__ = true;",
+            _GRANT_ANALYTICS_CONSENT_SCRIPT,
+        ]
         if extra_init_script:
             init_parts.append(extra_init_script)
         page, guard = self._open_oc_page(
@@ -322,6 +325,42 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
               .filter((entry) => entry[0] === 'event' && typeof entry[1] === 'string')
               .map((entry) => ({ name: entry[1], params: entry[2] || {} }))
             """
+        )
+
+    def _assert_no_live_gas_telemetry(
+        self, page: Page, guard: PageErrorGuard, context: str
+    ) -> None:
+        """Assert zero analytics requests or sendBeacon calls targeted script.google.com."""
+        gas_telemetry_requests = [
+            url
+            for url in guard.blocked_external_requests
+            if "script.google.com" in url
+            and "action=get_daily_benchmarks" not in url
+            and "action=giphy_search" not in url
+        ]
+        blocked_beacons = page.evaluate(
+            "() => Array.isArray(window.__FA_E2E_BLOCKED_BEACONS__) ? window.__FA_E2E_BLOCKED_BEACONS__.slice() : []"
+        )
+        gas_beacons = [url for url in blocked_beacons if "script.google.com" in str(url)]
+        benchmark_errors = [
+            e
+            for e in self._read_datalayer_events(page)
+            if e["name"] == "community_benchmark_fetch_error"
+        ]
+        self.assertEqual(
+            gas_telemetry_requests,
+            [],
+            f"[{context}] Unexpected outbound analytics requests to script.google.com: {gas_telemetry_requests}",
+        )
+        self.assertEqual(
+            gas_beacons,
+            [],
+            f"[{context}] Unexpected navigator.sendBeacon calls to script.google.com: {gas_beacons}",
+        )
+        self.assertEqual(
+            benchmark_errors,
+            [],
+            f"[{context}] Unexpected community_benchmark_fetch_error events: {benchmark_errors}",
         )
 
     def _show_endgame_modal(
@@ -1925,6 +1964,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(sync_retry[-1]["params"].get("share_surface"), "oc_returning_link")
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "pending_sync")
                 self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
+                self._assert_no_live_gas_telemetry(page, guard, f"reload_transient_fallback_{lang}")
                 self.assert_no_page_errors(guard, context=f"reload_transient_fallback_{lang}")
 
             # Branch 2: terminal_error response -> GET fallback + error notice (no retry button)
@@ -1985,6 +2025,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
                 self.assertEqual(sync_retry[-1]["params"].get("reason"), "participant_limit")
                 self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
+                self._assert_no_live_gas_telemetry(page, guard, f"reload_terminal_error_{lang}")
                 self.assert_no_page_errors(guard, context=f"reload_terminal_error_{lang}")
 
             # Branch 3: not_found response -> invalid link banner with zero fallback GET calls
@@ -2043,6 +2084,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
                 self.assertEqual(sync_retry[-1]["params"].get("reason"), "not_found")
                 self.assertEqual(sync_retry[-1]["params"].get("retry_count"), 1)
+                self._assert_no_live_gas_telemetry(page, guard, f"reload_not_found_{lang}")
                 self.assert_no_page_errors(guard, context=f"reload_not_found_{lang}")
 
     def test_end_modal_create_open_challenge_and_telemetry_en_and_es(self) -> None:
@@ -2121,6 +2163,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertTrue(created_events, "Expected open_challenge_created telemetry")
                 self.assertEqual(created_events[-1]["params"].get("entry_source"), "end_modal")
                 self.assertEqual(created_events[-1]["params"].get("challenge_id"), "oc_mock0001")
+                self._assert_no_live_gas_telemetry(page, guard, f"end_modal_create_{lang}")
                 self.assert_no_page_errors(guard, context=f"end_modal_create_{lang}")
 
     def test_scope_mismatch_banner_en_and_es_blocks_binding_and_redirects(self) -> None:
@@ -2807,6 +2850,74 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(len(submit_posts), 1)
                 self.assertEqual(submit_posts[0]["payload"]["playerName"], "DialogJoiner")
                 self.assert_no_page_errors(guard, context=f"join_dialog_{label}")
+
+    def test_telemetry_isolation_blocks_external_beacons_and_stubs_benchmarks(self) -> None:
+        """Context-level guards block external sendBeacon, allow loopback, stub benchmarks, and suppress webhook dispatch."""
+        backend = _MockOpenChallengeBackend()
+        page, guard = self._open_telemetry_oc_page(backend=backend)
+        page.goto(
+            f"{PROD_TELEMETRY_ORIGIN}/games/played_with.html?oc=oc_err1en",
+            wait_until="domcontentloaded",
+        )
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.trackEvent)",
+            timeout=5000,
+        )
+
+        # Verify client sentinel suppresses webhook dispatch while keeping dataLayer recording active
+        page.evaluate(
+            """() => {
+                window.FootyUI.trackEvent('open_challenge_sync_failed', {
+                    challenge_id: 'oc_err1en',
+                    reason: 'transient',
+                    outcome_reason: 'pending_sync',
+                });
+                window.dispatchEvent(new Event('pagehide'));
+            }"""
+        )
+        events = self._read_datalayer_events(page)
+        self.assertTrue(
+            any(e["name"] == "open_challenge_sync_failed" for e in events),
+            f"Expected open_challenge_sync_failed in window.dataLayer, got {events}",
+        )
+        self.assertFalse(
+            any(e["name"] == "community_benchmark_fetch_error" for e in events),
+            f"Blocked get_daily_benchmarks must not emit community_benchmark_fetch_error: {events}",
+        )
+        self._assert_no_live_gas_telemetry(page, guard, "telemetry_isolation_before_beacon_probe")
+
+        # Verify get_daily_benchmarks returns the valid JSON stub instead of HTTP 204
+        bench_result = page.evaluate(
+            """async () => {
+                const res = await fetch('https://script.google.com/macros/s/fake/exec?action=get_daily_benchmarks&gameId=played_with&puzzleNum=1');
+                return { status: res.status, body: await res.json() };
+            }"""
+        )
+        self.assertEqual(bench_result["status"], 200)
+        self.assertEqual(bench_result["body"], {"status": "success", "ready": False})
+
+        # Verify context-level navigator.sendBeacon blocks external URLs and allows local loopback
+        beacon_probe = page.evaluate(
+            """(localBaseUrl) => {
+                const externalUrl = 'https://script.google.com/macros/s/probe/exec';
+                const localUrl = `${localBaseUrl}/games.json`;
+                const extOk = navigator.sendBeacon(externalUrl, JSON.stringify({ probe: 1 }));
+                const localOk = navigator.sendBeacon(localUrl, 'ping');
+                return {
+                    extOk,
+                    localOk,
+                    blocked: window.__FA_E2E_BLOCKED_BEACONS__.slice(),
+                };
+            }""",
+            self.base_url,
+        )
+        self.assertTrue(beacon_probe["extOk"])
+        self.assertIn("https://script.google.com/macros/s/probe/exec", beacon_probe["blocked"])
+        self.assertFalse(
+            any("127.0.0.1" in url for url in beacon_probe["blocked"]),
+            f"Local loopback sendBeacon must not be blocked: {beacon_probe['blocked']}",
+        )
+        self.assert_no_page_errors(guard, context="telemetry_isolation")
 
 
 if __name__ == "__main__":

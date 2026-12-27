@@ -2215,23 +2215,37 @@ async function syncDailyPackLazyChunksInLobbySource(rawSource, lazyChunks) {
 function syncModulePreloadsInHtml(rawHtml, staticChunks) {
   const chunks = Array.from(new Set(staticChunks || [])).sort();
   // Remove any previously emitted modulepreload links for games/chunks/*.js
-  const cleaned = rawHtml.replace(
-    /^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games\/chunks\/[^"]+\.js"\s*\/?>[ \t]*\r?\n?/gm,
-    ''
-  );
+  // (handles both indented multiline HTML and single-line minified HTML).
+  const cleaned = rawHtml
+    .replace(
+      /^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games\/chunks\/[^"]+\.js"\s*\/?>[ \t]*\r?\n?/gm,
+      ''
+    )
+    .replace(/<link\s+rel="modulepreload"\s+href="[^"]*games\/chunks\/[^"]+\.js"\s*\/?>/g, '');
   if (chunks.length === 0) return cleaned;
 
   const cssPattern =
     /^([ \t]*)(<link\s+rel="stylesheet"\s+href="((?:\.\.\/|\/)*)games\/footy-ui\.min\.css(?:\?v=[^"]*)?"\s*\/?>)/m;
-  if (!cssPattern.test(cleaned)) {
+  if (cssPattern.test(cleaned)) {
+    return cleaned.replace(cssPattern, (_match, indent, cssTag, prefix) => {
+      const preloadLines = chunks.map(
+        (chunk) => `${indent}<link rel="modulepreload" href="${prefix}games/chunks/${chunk}"/>`
+      );
+      return `${indent}${cssTag}\n${preloadLines.join('\n')}`;
+    });
+  }
+
+  const inlineCssPattern =
+    /(<link\s+rel="stylesheet"\s+href="((?:\.\.\/|\/)*)games\/footy-ui\.min\.css(?:\?v=[^"]*)?"\s*\/?>)/;
+  if (!inlineCssPattern.test(cleaned)) {
     return cleaned;
   }
 
-  return cleaned.replace(cssPattern, (_match, indent, cssTag, prefix) => {
-    const preloadLines = chunks.map(
-      (chunk) => `${indent}<link rel="modulepreload" href="${prefix}games/chunks/${chunk}"/>`
+  return cleaned.replace(inlineCssPattern, (_match, cssTag, prefix) => {
+    const preloadLinks = chunks.map(
+      (chunk) => `<link rel="modulepreload" href="${prefix}games/chunks/${chunk}"/>`
     );
-    return `${indent}${cssTag}\n${preloadLines.join('\n')}`;
+    return `${cssTag}${preloadLinks.join('')}`;
   });
 }
 
