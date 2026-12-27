@@ -430,17 +430,43 @@ function clearBatchFlushTimer() {
   }
 }
 
+let activeReplayPromises = null;
+
 function dispatchBatchPayload(serializedPayload, useBeacon) {
-  if (useBeacon && safeTry(() => navigator?.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload)))
-    return;
-  if (typeof fetch !== 'function') return;
-  fetch(FEEDBACK_WEBHOOK_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    keepalive: true,
-    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: serializedPayload,
-  }).catch((err) => console.error('Track:', err));
+  let p;
+  if (
+    useBeacon &&
+    safeTry(() => navigator?.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload))
+  ) {
+    p = Promise.resolve(true);
+  } else if (typeof fetch !== 'function') {
+    p = Promise.resolve(false);
+  } else {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ac ? setTimeout(() => safeTry(() => ac.abort()), 10000) : null;
+    t?.unref?.();
+    try {
+      p = fetch(FEEDBACK_WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: serializedPayload,
+        ...(ac ? { signal: ac.signal } : null),
+      })
+        .then(
+          () => true,
+          (err) => (console.error('Track:', err), false)
+        )
+        .finally(() => t && clearTimeout(t));
+    } catch (err) {
+      if (t) clearTimeout(t);
+      console.error('Track:', err);
+      p = Promise.resolve(false);
+    }
+  }
+  activeReplayPromises?.push(p);
+  return p;
 }
 
 export function clearAnalyticsBatchQueue() {
@@ -540,15 +566,19 @@ export function withEventHold(fn, beforeFlush) {
 
 export function replayOfflineTelemetryQueue() {
   const c = FootyConsent.getConsent(),
-    qKey = 'playmaker_offline_telemetry_queue';
-  const items = safeTry(() => {
-    const ls = localStorage;
-    if (c === 'denied') return ls.removeItem(qKey);
-    if (c !== 'granted' || navigator?.onLine === false) return;
-    const raw = ls.getItem(qKey);
-    if (raw) return (ls.removeItem(qKey), JSON.parse(raw));
-  });
-  if (!isAArr(items)) return 0;
+    qKey = 'playmaker_offline_telemetry_queue',
+    rm = () => safeTry(() => localStorage.removeItem(qKey));
+  if (c === 'denied') return (rm(), 0);
+  if (c !== 'granted' || navigator?.onLine === false) return 0;
+  const raw = safeTry(() => localStorage.getItem(qKey));
+  if (!raw) return 0;
+  let items;
+  try {
+    items = JSON.parse(raw);
+  } catch (_) {
+    return (rm(), 0);
+  }
+  if (!isAArr(items)) return (rm(), 0);
   const now = Date.now(),
     n0 = (v) => (typeof v === 'number' ? v : 0),
     valid = items
@@ -556,29 +586,39 @@ export function replayOfflineTelemetryQueue() {
         (it) => isAStr(it?.eventName) && it.eventName && now - Date.parse(it.timestamp) <= 6048e5
       )
       .slice(-20);
-  withBatchHold(() => {
-    const origin = W()?.location?.origin || '';
-    replayingOffline = true;
-    try {
-      for (const it of valid) {
-        const p = {
-          ...(isAObj(it.params) ? it.params : null),
-          gameId: it.gameId || 'offline',
-          puzzleNum: n0(it.puzzleNum),
-          puzzleId: n0(it.puzzleId),
-          isBackInTime: false,
-        };
-        if (it.url || origin) {
-          p.url = it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`;
+  if (!valid.length) return (rm(), 0);
+  const deliveries = [];
+  activeReplayPromises = deliveries;
+  try {
+    withBatchHold(() => {
+      const origin = W()?.location?.origin || '';
+      replayingOffline = true;
+      try {
+        for (const it of valid) {
+          const p = {
+            ...(isAObj(it.params) ? it.params : null),
+            gameId: it.gameId || 'offline',
+            puzzleNum: n0(it.puzzleNum),
+            puzzleId: n0(it.puzzleId),
+            isBackInTime: false,
+          };
+          if (it.url || origin) {
+            p.url = it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`;
+          }
+          if (it.locale) p.locale = it.locale;
+          if (it.display_mode) p.display_mode = it.display_mode;
+          trackEvent(it.eventName, p, it.timestamp);
         }
-        if (it.locale) p.locale = it.locale;
-        if (it.display_mode) p.display_mode = it.display_mode;
-        trackEvent(it.eventName, p, it.timestamp);
+      } finally {
+        replayingOffline = false;
       }
-    } finally {
-      replayingOffline = false;
-    }
-  });
+    });
+  } finally {
+    activeReplayPromises = null;
+  }
+  if (deliveries.length) {
+    Promise.all(deliveries).then((rs) => rs.every(Boolean) && rm());
+  }
   return valid.length;
 }
 
