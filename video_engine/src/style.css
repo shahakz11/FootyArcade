@@ -1,54 +1,62 @@
 @font-face {
-  font-family: 'Anton';
+  font-family: 'Barlow Condensed';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 700;
   font-display: block;
-  src: url('../public/fonts/Anton-Regular.ttf') format('truetype');
+  src: url('../public/fonts/BarlowCondensed-Bold.ttf') format('truetype');
 }
 
 @font-face {
-  font-family: 'Space Grotesk';
+  font-family: 'Barlow Condensed';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 800;
   font-display: block;
-  src: url('../public/fonts/SpaceGrotesk-Regular.ttf') format('truetype');
+  src: url('../public/fonts/BarlowCondensed-ExtraBold.ttf') format('truetype');
 }
 
 @font-face {
-  font-family: 'Space Grotesk';
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+  src: url('../public/fonts/BarlowCondensed-BoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 800;
+  font-display: block;
+  src: url('../public/fonts/BarlowCondensed-ExtraBoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../public/fonts/PlusJakartaSans-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
   font-style: normal;
   font-weight: 600;
   font-display: block;
-  src: url('../public/fonts/SpaceGrotesk-SemiBold.ttf') format('truetype');
+  src: url('../public/fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
 }
 
 @font-face {
-  font-family: 'Space Grotesk';
+  font-family: 'Plus Jakarta Sans';
   font-style: normal;
   font-weight: 700;
   font-display: block;
-  src: url('../public/fonts/SpaceGrotesk-Bold.ttf') format('truetype');
-}
-
-@font-face {
-  font-family: 'Archivo Narrow';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('../public/fonts/ArchivoNarrow-Regular.ttf') format('truetype');
-}
-
-@font-face {
-  font-family: 'Archivo Narrow';
-  font-style: normal;
-  font-weight: 700;
-  font-display: block;
-  src: url('../public/fonts/ArchivoNarrow-Bold.ttf') format('truetype');
+  src: url('../public/fonts/PlusJakartaSans-Bold.ttf') format('truetype');
 }
 
 body {
   margin: 0;
-  background-color: #0e0e0e;
-  color: #e5e2e1;
-  font-family: 'Space Grotesk', 'Archivo Narrow', sans-serif;
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', sans-serif;
 }

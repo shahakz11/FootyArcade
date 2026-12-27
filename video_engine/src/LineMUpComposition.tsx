@@ -127,7 +127,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: BRAND_COLORS.PITCH_BLACK,
+        backgroundColor: BRAND_COLORS.DEEP_SLATE,
         overflow: 'hidden',
         fontFamily: BRAND_FONTS.UI,
       }}
@@ -158,8 +158,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               top: LAYOUT_ZONES.MODAL_BAND_TOP,
               left: SAFE_ZONE.SAFE_LEFT,
               width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT,
-              background: 'rgba(19, 19, 19, 0.93)',
-              border: '2px solid rgba(57, 255, 20, 0.45)',
+              background: 'rgba(30, 41, 59, 0.94)',
+              border: '2px solid rgba(16, 185, 129, 0.45)',
               borderRadius: 28,
               padding: '28px 28px',
               boxSizing: 'border-box',
@@ -167,18 +167,18 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               flexDirection: 'column',
               alignItems: 'center',
               textAlign: 'center',
-              boxShadow: '0 22px 54px rgba(0, 0, 0, 0.7)',
+              boxShadow: '0 22px 54px rgba(2, 6, 23, 0.7)',
               transform: `translateY(${interpolate(introSpring, [0, 1], [50, 0])}px) scale(${introSpring})`,
               opacity: introSpring,
             }}
           >
             <div
               style={{
-                background: 'rgba(57, 255, 20, 0.18)',
-                border: `1px solid ${BRAND_COLORS.PITCH_NEON}`,
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: `1px solid ${BRAND_COLORS.DARK_EMERALD}`,
                 borderRadius: 14,
                 padding: '6px 20px',
-                color: BRAND_COLORS.PITCH_NEON,
+                color: BRAND_COLORS.DARK_EMERALD,
                 fontFamily: BRAND_FONTS.UI,
                 fontSize: 16,
                 fontWeight: 700,
@@ -198,10 +198,10 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 fontFamily: BRAND_FONTS.HEADLINE,
                 fontStyle: 'italic',
                 fontSize: 44,
-                fontWeight: 400,
+                fontWeight: 800,
                 lineHeight: 1.12,
                 textTransform: 'uppercase',
-                textShadow: '0 4px 20px rgba(0,0,0,0.8)',
+                textShadow: '0 4px 20px rgba(2, 6, 23, 0.8)',
                 marginBottom: 14,
               }}
             >
@@ -216,10 +216,10 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 fontWeight: 700,
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase',
-                background: 'rgba(14, 14, 14, 0.75)',
+                background: 'rgba(15, 23, 42, 0.78)',
                 padding: '8px 20px',
                 borderRadius: 14,
-                border: '1px solid rgba(229, 226, 225, 0.20)',
+                border: '1px solid rgba(148, 163, 184, 0.24)',
               }}
             >
               {isEs ? 'SI NO ESTÁS DE ACUERDO, COMENTA 👇' : 'IF YOU DISAGREE DROP A COMMENT 👇'}
@@ -263,17 +263,17 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                background: `linear-gradient(135deg, ${BRAND_COLORS.DEEP_CHARCOAL} 0%, ${BRAND_COLORS.PITCH_BLACK} 100%)`,
-                border: `2px solid ${BRAND_COLORS.PITCH_NEON}`,
+                background: `linear-gradient(135deg, ${BRAND_COLORS.SLATE_CARD} 0%, ${BRAND_COLORS.DEEP_SLATE} 100%)`,
+                border: `2px solid ${BRAND_COLORS.DARK_EMERALD}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: BRAND_COLORS.PITCH_NEON,
+                color: BRAND_COLORS.DARK_EMERALD,
                 fontFamily: BRAND_FONTS.HEADLINE,
                 fontSize: 22,
-                fontWeight: 400,
+                fontWeight: 800,
                 fontStyle: 'italic',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                boxShadow: '0 8px 24px rgba(2, 6, 23, 0.6)',
                 zIndex: 25,
               }}
             >
@@ -303,8 +303,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               top: LAYOUT_ZONES.MODAL_BAND_TOP,
               left: SAFE_ZONE.SAFE_LEFT,
               width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT,
-              background: 'rgba(19, 19, 19, 0.94)',
-              border: `3px solid ${BRAND_COLORS.PITCH_NEON}`,
+              background: 'rgba(30, 41, 59, 0.95)',
+              border: `3px solid ${BRAND_COLORS.DARK_EMERALD}`,
               borderRadius: 32,
               padding: '26px 28px',
               boxSizing: 'border-box',
@@ -312,7 +312,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               flexDirection: 'column',
               alignItems: 'center',
               textAlign: 'center',
-              boxShadow: '0 0 46px rgba(57, 255, 20, 0.38), 0 26px 64px rgba(0, 0, 0, 0.8)',
+              boxShadow: '0 0 46px rgba(16, 185, 129, 0.32), 0 26px 64px rgba(2, 6, 23, 0.8)',
               transform: `translateY(${interpolate(outroSpring, [0, 1], [60, 0])}px) scale(${outroSpring})`,
               opacity: outroSpring,
             }}
@@ -325,8 +325,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 18,
-                background: 'rgba(14, 14, 14, 0.85)',
-                border: '1.5px solid rgba(57, 255, 20, 0.45)',
+                background: 'rgba(15, 23, 42, 0.85)',
+                border: '1.5px solid rgba(16, 185, 129, 0.45)',
                 borderRadius: 20,
                 padding: '10px 24px',
                 marginBottom: 16,
@@ -340,12 +340,14 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                   gap: 12,
                   fontFamily: BRAND_FONTS.HEADLINE,
                   fontSize: 44,
+                  fontWeight: 800,
                   lineHeight: 1,
                 }}
               >
                 <span
                   style={{
-                    color: homeWins >= awayWins ? BRAND_COLORS.PITCH_NEON : BRAND_COLORS.TEXT_CRISP,
+                    color:
+                      homeWins >= awayWins ? BRAND_COLORS.DARK_EMERALD : BRAND_COLORS.TEXT_CRISP,
                   }}
                 >
                   {homeWins}
@@ -353,7 +355,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 <span style={{ color: BRAND_COLORS.MUTED_SLATE, fontSize: 32 }}>-</span>
                 <span
                   style={{
-                    color: awayWins >= homeWins ? BRAND_COLORS.PITCH_NEON : BRAND_COLORS.TEXT_CRISP,
+                    color:
+                      awayWins >= homeWins ? BRAND_COLORS.DARK_EMERALD : BRAND_COLORS.TEXT_CRISP,
                   }}
                 >
                   {awayWins}
@@ -368,11 +371,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 fontFamily: BRAND_FONTS.HEADLINE,
                 fontStyle: 'italic',
                 fontSize: 42,
-                fontWeight: 400,
+                fontWeight: 800,
                 lineHeight: 1.12,
                 letterSpacing: '0.03em',
                 textTransform: 'uppercase',
-                textShadow: '0 4px 20px rgba(0,0,0,0.8)',
+                textShadow: '0 4px 20px rgba(2, 6, 23, 0.8)',
                 marginBottom: 10,
               }}
             >
@@ -384,8 +387,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 color: BRAND_COLORS.MUTED_SLATE,
                 fontFamily: BRAND_FONTS.DATA,
                 fontSize: 22,
-                fontWeight: 700,
-                letterSpacing: '0.04em',
+                fontWeight: 600,
+                letterSpacing: '0.02em',
                 marginBottom: 20,
               }}
             >
@@ -395,16 +398,16 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             {/* Clean Domain Action Pill */}
             <div
               style={{
-                background: BRAND_COLORS.PITCH_NEON,
-                color: BRAND_COLORS.PITCH_BLACK,
+                background: BRAND_COLORS.DARK_EMERALD,
+                color: BRAND_COLORS.CTA_INK,
                 borderRadius: 20,
                 padding: '14px 32px',
                 fontFamily: BRAND_FONTS.UI,
                 fontSize: 22,
-                fontWeight: 900,
+                fontWeight: 700,
                 letterSpacing: '0.05em',
                 textTransform: 'uppercase',
-                boxShadow: '0 8px 28px rgba(57, 255, 20, 0.55)',
+                boxShadow: '0 8px 28px rgba(16, 185, 129, 0.45)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

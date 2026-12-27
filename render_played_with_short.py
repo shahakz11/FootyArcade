@@ -33,10 +33,10 @@ from audio_sfx import build_audio_track
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
-    DEEP_CHARCOAL_RGB,
+    SLATE_CARD_RGB,
     MUTED_SLATE_RGB,
-    PITCH_BLACK_RGB,
-    PITCH_NEON_RGB,
+    DEEP_SLATE_RGB,
+    DARK_EMERALD_RGB,
     SAFE_BOTTOM,
     SAFE_TOP,
     TEXT_CRISP_RGB,
@@ -434,19 +434,19 @@ def _build_played_with_ui_overlay(
 
         if step_num == active_step:
             # Active clue currently being highlighted
-            pill_fill = rgba(DEEP_CHARCOAL_RGB, 232)
+            pill_fill = rgba(SLATE_CARD_RGB, 232)
             pill_outline = (*diff_col, 255)
             border_w = 4
             accent_fill = (*diff_col, 255)
         elif step_num in revealed_steps:
             # Already revealed clue
-            pill_fill = rgba(DEEP_CHARCOAL_RGB, 195)
+            pill_fill = rgba(SLATE_CARD_RGB, 195)
             pill_outline = (*diff_col, 195)
             border_w = 2
             accent_fill = (*diff_col, 240)
         else:
             # Base static pill before reveal
-            pill_fill = rgba(PITCH_BLACK_RGB, 175)
+            pill_fill = rgba(DEEP_SLATE_RGB, 175)
             pill_outline = rgba(TEXT_CRISP_RGB, 55)
             border_w = 2
             accent_fill = (*diff_col, 130)
@@ -475,11 +475,11 @@ def _build_played_with_ui_overlay(
 
     if is_hook_active:
         pulse_alpha = int(210 + 45 * math.sin(hook_frame * 0.3))
-        hook_fill = rgba(DEEP_CHARCOAL_RGB, 235)
-        hook_outline = (*PITCH_NEON_RGB, pulse_alpha)
+        hook_fill = rgba(SLATE_CARD_RGB, 235)
+        hook_outline = (*DARK_EMERALD_RGB, pulse_alpha)
         hook_border_w = 5
     else:
-        hook_fill = rgba(PITCH_BLACK_RGB, 185)
+        hook_fill = rgba(DEEP_SLATE_RGB, 185)
         hook_outline = rgba(TEXT_CRISP_RGB, 55)
         hook_border_w = 2
 
@@ -516,7 +516,7 @@ def _build_played_with_ui_overlay(
         (WIDTH // 2, SAFE_TOP + 116),
         sub_text,
         font=font_sub,
-        fill_color=PITCH_NEON_RGB,
+        fill_color=DARK_EMERALD_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
         anchor="mm",
@@ -558,12 +558,12 @@ def _build_played_with_ui_overlay(
     # Hook Card Text ("WHO AM I?" / "¿QUIÉN SOY?")
     if is_hook_active:
         hook_font = get_font(82 if norm_lang == "es" else 84, bold=True, role="headline")
-        hook_col = PITCH_NEON_RGB
+        hook_col = DARK_EMERALD_RGB
         hook_stroke_w = 7
         hook_shadow = 10
     else:
         hook_font = get_font(78 if norm_lang == "es" else 80, bold=True, role="headline")
-        hook_col = PITCH_NEON_RGB
+        hook_col = DARK_EMERALD_RGB
         hook_stroke_w = 6
         hook_shadow = 8
 
@@ -606,7 +606,7 @@ def _build_played_with_ui_overlay(
         (content_cx, SAFE_BOTTOM - 165),
         cta2_text,
         font=font_cta2,
-        fill_color=PITCH_NEON_RGB,
+        fill_color=DARK_EMERALD_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
         anchor="mm",
@@ -637,7 +637,7 @@ def render_played_with_frame(
         if state_cache is not None and "dimmed_default_bg" in state_cache:
             base = state_cache["dimmed_default_bg"]
         else:
-            raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 255))
+            raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 255))
             base = Image.alpha_composite(raw_bg, _get_dim_overlay())
             if state_cache is not None:
                 state_cache["dimmed_default_bg"] = base
@@ -653,7 +653,7 @@ def render_played_with_frame(
         base = Image.alpha_composite(base, _get_dim_overlay())
     else:
         base = Image.alpha_composite(
-            Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 255)), _get_dim_overlay()
+            Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 255)), _get_dim_overlay()
         )
 
     # 2. Compute progressive timeline state

@@ -372,6 +372,21 @@ class TestSharedHtmlEmailExtractor(unittest.TestCase):
             {"graceonfootball@gmail.com", "infolibero@glr.pe"},
         )
 
+    def test_extract_emails_decodes_cloudflare_href_links(self):
+        editorial_hex = self._encode_cfemail("editorial@footyblog.com", key=0x2A)
+        partners_hex = self._encode_cfemail("partners@footyblog.com", key=0x51)
+        html = (
+            f'<a href="/cdn-cgi/l/email-protection#{editorial_hex}">Email Editorial</a>'
+            f"<a href='https://footyblog.com/cdn-cgi/l/email-protection#{partners_hex}'>Partners</a>"
+            f'<a href="/cdn-cgi/l/email-protection#{editorial_hex}" data-cfemail="{editorial_hex}">Dup</a>'
+            '<a href="/cdn-cgi/l/email-protection#abc">Malformed odd</a>'
+            '<a href="/cdn-cgi/l/email-protection#2a">Too short</a>'
+        )
+        self.assertEqual(
+            odc.extract_emails_from_html(html),
+            {"editorial@footyblog.com", "partners@footyblog.com"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

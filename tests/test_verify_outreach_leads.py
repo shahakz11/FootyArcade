@@ -1284,6 +1284,56 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             },
         )
 
+    def test_live_fallback_confirms_cloudflare_href_email_without_warning(self):
+        key = 0x2A
+        cf_hex = f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in "editorial@footyblog.com")
+        en = [
+            _make_valid_row(
+                "FootyBlog",
+                "editorial@footyblog.com",
+                fallback_url="https://footyblog.com/contact",
+            )
+        ]
+        es = [
+            _make_valid_row(
+                "Futbol ES",
+                "hola@futboles.example",
+                fallback_url="https://futboles.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://footyblog.com/contact":
+                return (
+                    200,
+                    url,
+                    f'<html><body><a href="/cdn-cgi/l/email-protection#{cf_hex}">[email protected]</a></body></html>',
+                    None,
+                    {},
+                )
+            return (
+                200,
+                url,
+                '<html><body><a href="mailto:hola@futboles.example">Contacto</a></body></html>',
+                None,
+                {},
+            )
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertNotIn("[LIVE FALLBACK EMAIL]", joined_warnings)
+
     def test_extract_emails_reexports_and_parity_with_outreach_prospector(self):
         import outreach_domain_checks as odc
         import outreach_prospector
