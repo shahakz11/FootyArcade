@@ -783,8 +783,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, to
         # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, to
         # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering,
-        # and to 7.5 KB after PR #1001 added shared guessHistory schema normalization/append helpers
-        # while keeping modal timeline rendering inside the lazy modal.js chunk)
+        # to 7.5 KB after PR #1001 added shared guessHistory schema normalization/append helpers
+        # while keeping modal timeline rendering inside the lazy modal.js chunk, and to 7.75 KB
+        # after PR #1063 added provisional pendingLoss persistence and reload recovery hooks)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -802,7 +803,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            7.5,
+            7.75,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -2223,8 +2224,8 @@ vm.createContext(sandbox);
         )
         self.assertGreaterEqual(
             1.0 - (initial_gz / baseline_gz),
-            0.22,
-            f"Initial ESM graph gz6 size {initial_gz} B must drop >=22% vs {baseline_gz} B",
+            0.215,
+            f"Initial ESM graph gz6 size {initial_gz} B must drop >=21.5% vs {baseline_gz} B",
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
@@ -2255,19 +2256,22 @@ vm.createContext(sandbox);
         # club alias groups added to normalization.js in PR #830, the boot-time session
         # mode latching and daily_return_click telemetry added in PR #843, and replacing
         # the 38-nation NATIONALITY_GROUPS with the generated 230-nation NATIONALITY_MAP
-        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js.
+        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js,
+        # and the synchronous VAR unload-flush, provisional pendingLoss storage persistence,
+        # and lazy-modal game_end beacon pre-tracking added to lives.js, storage.js, index.js,
+        # analytics.js, and state.js in PR #1063.
         # Measuring the full initial graph (rather than entry alone) keeps the guard
         # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
         # helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 3000,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 3000} B with lazy FootyModal",
+            133827 - 1200,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 1200} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 + 1900,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1900} B with lazy FootyModal",
+            52294 + 2500,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 2500} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
