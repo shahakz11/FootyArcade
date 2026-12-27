@@ -677,11 +677,14 @@ class TestAliasPortal(unittest.TestCase):
                 headers={"Origin": "http://localhost:5050", "X-CSRF-Token": CSRF_TOKEN},
             )
             self.assertEqual(res_sync.status_code, 200)
-            self.assertEqual(mock_run.call_count, 3)
+            self.assertEqual(mock_run.call_count, 4)
             self.assertEqual(mock_run.call_args_list[0].args[0], ["npm", "run", "build:runtime"])
             self.assertEqual(mock_run.call_args_list[1].args[0][1:], ["fetch_daily.py"])
             self.assertEqual(
-                mock_run.call_args_list[2].args[0][1:],
+                mock_run.call_args_list[2].args[0][1:], ["scripts/build_league_packs.py"]
+            )
+            self.assertEqual(
+                mock_run.call_args_list[3].args[0][1:],
                 [
                     "scripts/verify_daily_puzzles.py",
                     "--no-ai-guard",
@@ -993,20 +996,24 @@ class TestAliasPortal(unittest.TestCase):
         init_status = json.loads(status_res.data)["sync_status"]
         self.assertEqual(init_status["state"], "idle")
 
-        # 1. npm run build:runtime, fetch_daily.py, and CI-aligned verify_daily_puzzles.py all succeed
+        # 1. npm run build:runtime, fetch_daily.py, build_league_packs.py, and CI-aligned verify_daily_puzzles.py all succeed
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
                 MagicMock(returncode=0, stdout="build ok", stderr=""),
                 MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                MagicMock(returncode=0, stdout="league packs ok", stderr=""),
                 MagicMock(returncode=0, stdout="verify ok", stderr=""),
             ]
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
             self.assertEqual(res.status_code, 200)
-            self.assertEqual(mock_run.call_count, 3)
+            self.assertEqual(mock_run.call_count, 4)
             self.assertEqual(mock_run.call_args_list[0].args[0], ["npm", "run", "build:runtime"])
             self.assertEqual(mock_run.call_args_list[1].args[0][1:], ["fetch_daily.py"])
             self.assertEqual(
-                mock_run.call_args_list[2].args[0][1:],
+                mock_run.call_args_list[2].args[0][1:], ["scripts/build_league_packs.py"]
+            )
+            self.assertEqual(
+                mock_run.call_args_list[3].args[0][1:],
                 ["scripts/verify_daily_puzzles.py", *VERIFY_DAILY_PUZZLES_FLAGS],
             )
             body = json.loads(res.data)
@@ -1014,6 +1021,7 @@ class TestAliasPortal(unittest.TestCase):
             self.assertEqual(body["sync_status"]["state"], "passed")
             self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "passed")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "passed")
             self.assertIn(
                 "--audit-master-entities", body["sync_status"]["verify_daily_puzzles"]["summary"]
@@ -1029,13 +1037,15 @@ class TestAliasPortal(unittest.TestCase):
         self.assertEqual(live["state"], "passed")
         self.assertEqual(live["build_runtime"]["status"], "passed")
         self.assertEqual(live["fetch_daily"]["status"], "passed")
+        self.assertEqual(live["build_league_packs"]["status"], "passed")
         self.assertEqual(live["verify_daily_puzzles"]["status"], "passed")
 
-        # 2. build:runtime and fetch_daily.py succeed, verify_daily_puzzles.py --no-ai fails
+        # 2. build:runtime, fetch_daily.py, and build_league_packs.py succeed; verify_daily_puzzles.py fails
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
                 MagicMock(returncode=0, stdout="build ok", stderr=""),
                 MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                MagicMock(returncode=0, stdout="league packs ok", stderr=""),
                 MagicMock(returncode=1, stdout="", stderr="ERROR: youth alias detected"),
             ]
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
@@ -1045,10 +1055,57 @@ class TestAliasPortal(unittest.TestCase):
             self.assertEqual(body["sync_status"]["state"], "failed")
             self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "passed")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "failed")
             self.assertIn("youth alias detected", body["sync_status"]["error"])
 
-        # 3. build:runtime succeeds, fetch_daily.py fails -> verify_daily_puzzles.py is skipped
+        # 3. build:runtime and fetch_daily.py succeed; build_league_packs.py exits non-zero -> verify is skipped
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="build ok", stderr=""),
+                MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                MagicMock(returncode=1, stdout="", stderr="league pack builder boom"),
+            ]
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(mock_run.call_count, 3)
+            body = json.loads(res.data)
+            self.assertEqual(body["status"], "error")
+            self.assertEqual(body["sync_status"]["state"], "failed")
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["returncode"], 1)
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
+            self.assertIn("league pack builder boom", body["sync_status"]["error"])
+            self.assertIn(
+                "league pack builder boom", body["sync_status"]["build_league_packs"]["error"]
+            )
+
+        # 4. build_league_packs.py raises TimeoutExpired -> marked failed and verify is skipped
+        import subprocess
+
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="build ok", stderr=""),
+                MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                subprocess.TimeoutExpired(
+                    cmd=["python", "scripts/build_league_packs.py"], timeout=300
+                ),
+            ]
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(mock_run.call_count, 3)
+            body = json.loads(res.data)
+            self.assertEqual(body["status"], "error")
+            self.assertEqual(body["sync_status"]["state"], "failed")
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
+            self.assertIn("timed out", body["sync_status"]["error"])
+
+        # 5. build:runtime succeeds, fetch_daily.py fails -> build_league_packs.py and verify_daily_puzzles.py are skipped
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
                 MagicMock(returncode=0, stdout="build ok", stderr=""),
@@ -1060,9 +1117,10 @@ class TestAliasPortal(unittest.TestCase):
             body = json.loads(res.data)
             self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "skipped")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
 
-        # 4. npm run build:runtime fails -> aborts before fetch_daily.py and verify_daily_puzzles.py
+        # 6. npm run build:runtime fails -> aborts before fetch_daily.py, build_league_packs.py, and verify_daily_puzzles.py
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="runtime build boom")
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
@@ -1072,10 +1130,11 @@ class TestAliasPortal(unittest.TestCase):
             self.assertEqual(body["sync_status"]["state"], "failed")
             self.assertEqual(body["sync_status"]["build_runtime"]["status"], "failed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "skipped")
+            self.assertEqual(body["sync_status"]["build_league_packs"]["status"], "skipped")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
             self.assertIn("runtime build boom", body["sync_status"]["error"])
 
-        # 5. trigger_game_sync() skips subprocesses in TESTING mode
+        # 7. trigger_game_sync() skips subprocesses in TESTING mode
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             ap.trigger_game_sync()
             mock_run.assert_not_called()
@@ -1517,6 +1576,8 @@ class TestAliasPortal(unittest.TestCase):
                         # Simulate failed first run; lock must still release and honor coalesced rerun
                         return MagicMock(returncode=1, stdout="", stderr="transient fetch error")
                     return MagicMock(returncode=0, stdout="fetch ok", stderr="")
+                if script_name == "scripts/build_league_packs.py":
+                    return MagicMock(returncode=0, stdout="league packs ok", stderr="")
                 # verify_daily_puzzles.py
                 res = MagicMock(returncode=0, stdout="verify ok", stderr="")
                 if fetch_runs >= 2:
