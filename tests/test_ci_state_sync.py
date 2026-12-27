@@ -836,6 +836,7 @@ class TestWorkflowWiring(unittest.TestCase):
         record_slot_idx = content.index("- name: Record Completed Publishing Slot")
         sync_tiktok_idx = content.index("- name: Sync Rotated TikTok Secret")
         save_state_idx = content.index("- name: Save Automation State")
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", content)
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
         self.assertLess(resolve_slot_idx, window_guard_idx)

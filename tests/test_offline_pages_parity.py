@@ -163,6 +163,26 @@ class TestOfflinePagesParity(unittest.TestCase):
         self.assertIn('"world-cup":"Mundial"', es_html)
         self.assertIn('"la-liga":"LaLiga"', es_html)
 
+        pt_html = (ROOT_DIR / "pt" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="pt-BR">', pt_html)
+        self.assertIn('<link rel="manifest" href="/pt/manifest.json"/>', pt_html)
+        self.assertIn(
+            '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>',
+            pt_html,
+        )
+        self.assertIn("'pt-BR')", pt_html)
+        self.assertIn("Você Está Sem Conexão", pt_html)
+        self.assertIn('"top_transfers":"Maiores Transferências"', pt_html)
+        self.assertIn("if(p==='/pt/'||p==='/pt'||p==='/pt/index.html')hl=1;", pt_html)
+        self.assertIn(
+            r"const m=p.match(/^\/pt\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",
+            pt_html,
+        )
+        self.assertIn(
+            r"if(!d||!G[id])G[id]='/pt/games/'+id+d+'.html';",
+            pt_html,
+        )
+
     def test_rendered_league_scanners_match_all_promoted_routes_and_exclude_hubs(self):
         en_html = (ROOT_DIR / "offline.html").read_text(encoding="utf-8")
         es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
@@ -223,7 +243,7 @@ class TestOfflinePagesParity(unittest.TestCase):
                 root_dir=tmp_root,
                 template_root_dir=ROOT_DIR,
             )
-            self.assertEqual(set(outputs.keys()), {"en", "es"})
+            self.assertEqual(set(outputs.keys()), {"en", "es", "pt"})
             for locale, rel_path in build_offline_pages.LOCALE_OUTPUT_PATHS.items():
                 written_path = Path(outputs[locale])
                 self.assertEqual(written_path, tmp_root / rel_path)

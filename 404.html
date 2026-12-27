@@ -95,58 +95,75 @@
         (function() {
             var pathname = window.location.pathname || '';
             var isEs = pathname === '/es' || pathname.indexOf('/es/') === 0;
-            if (!isEs) return;
-            document.documentElement.lang = 'es';
-            document.title = '404: Reto No Encontrado | Playmaker';
+            var isPt = pathname === '/pt' || pathname.indexOf('/pt/') === 0;
+            if (!isEs && !isPt) return;
+            var prefix = isEs ? '/es' : '/pt';
+            document.documentElement.lang = isEs ? 'es' : 'pt-BR';
+            document.title = isEs
+                ? '404: Reto No Encontrado | Playmaker'
+                : '404: Desafio Não Encontrado | Playmaker';
             document.querySelectorAll('[data-locale-lobby]').forEach(function(link) {
-                link.setAttribute('href', '/es/');
+                link.setAttribute('href', prefix + '/');
             });
             document.querySelectorAll('[data-locale-game]').forEach(function(link) {
                 var basePath = link.getAttribute('data-locale-game') || '';
                 if (basePath.indexOf('/games/') === 0) {
-                    link.setAttribute('href', '/es' + basePath);
+                    link.setAttribute('href', prefix + basePath);
                 }
             });
             var backBtn = document.getElementById('nav-back-lobby');
-            if (backBtn) backBtn.textContent = 'Volver al Arcade';
+            if (backBtn) backBtn.textContent = isEs ? 'Volver al Arcade' : 'Voltar ao Arcade';
             var heading = document.getElementById('error-heading');
-            if (heading) heading.textContent = 'RETO NO ENCONTRADO';
+            if (heading) heading.textContent = isEs ? 'RETO NO ENCONTRADO' : 'DESAFIO NÃO ENCONTRADO';
             var desc = document.getElementById('error-description');
-            if (desc) desc.textContent = 'La jugada o URL que buscabas salió fuera de banda. ¡Vuelve al lobby del arcade para jugar los retos de fútbol de hoy!';
+            if (desc) {
+                desc.textContent = isEs
+                    ? 'La jugada o URL que buscabas salió fuera de banda. ¡Vuelve al lobby del arcade para jugar los retos de fútbol de hoy!'
+                    : 'A jogada ou URL que você procurou saiu pela linha lateral. Volte ao lobby do arcade para jogar os desafios de futebol de hoje!';
+            }
             var ctaLabel = document.getElementById('cta-lobby-label');
-            if (ctaLabel) ctaLabel.textContent = 'ENTRAR AL LOBBY';
+            if (ctaLabel) ctaLabel.textContent = isEs ? 'ENTRAR AL LOBBY' : 'ENTRAR NO LOBBY';
             var topTransfersLink = document.getElementById('quick-play-top-transfers');
-            if (topTransfersLink) topTransfersLink.textContent = 'Top Fichajes';
+            if (topTransfersLink) topTransfersLink.textContent = isEs ? 'Top Fichajes' : 'Maiores Transferências';
             var passportFcLink = document.getElementById('quick-play-passport-fc');
-            if (passportFcLink) passportFcLink.textContent = 'Pasaporte FC';
+            if (passportFcLink) passportFcLink.textContent = isEs ? 'Pasaporte FC' : 'Passaporte FC';
             var footerCopyright = document.getElementById('footer-copyright');
-            if (footerCopyright) footerCopyright.textContent = 'PLAYMAKER © 2026. TODOS LOS DERECHOS RESERVADOS.';
+            if (footerCopyright) {
+                footerCopyright.textContent = isEs
+                    ? 'PLAYMAKER © 2026. TODOS LOS DERECHOS RESERVADOS.'
+                    : 'PLAYMAKER © 2026. TODOS OS DIREITOS RESERVADOS.';
+            }
             var footerAbout = document.getElementById('footer-about-link');
             if (footerAbout) {
-                footerAbout.setAttribute('href', '/es/about.html');
-                footerAbout.textContent = 'Acerca de';
+                footerAbout.setAttribute('href', prefix + '/about.html');
+                footerAbout.textContent = isEs ? 'Acerca de' : 'Sobre';
             }
             var footerPrivacy = document.getElementById('footer-privacy-link');
             if (footerPrivacy) {
-                footerPrivacy.setAttribute('href', '/es/privacy.html');
-                footerPrivacy.textContent = 'Política de Privacidad';
+                footerPrivacy.setAttribute('href', prefix + '/privacy.html');
+                footerPrivacy.textContent = isEs ? 'Política de Privacidad' : 'Política de Privacidade';
             }
             var footerTerms = document.getElementById('footer-terms-link');
             if (footerTerms) {
-                footerTerms.setAttribute('href', '/es/terms.html');
-                footerTerms.textContent = 'Términos y Condiciones';
+                footerTerms.setAttribute('href', prefix + '/terms.html');
+                footerTerms.textContent = isEs ? 'Términos y Condiciones' : 'Termos e Condições';
             }
             var footerCookie = document.getElementById('footer-cookie-link');
-            if (footerCookie) footerCookie.textContent = 'Preferencias de Cookies';
+            if (footerCookie) footerCookie.textContent = isEs ? 'Preferencias de Cookies' : 'Preferências de Cookies';
             var footerLobby = document.getElementById('footer-lobby-link');
-            if (footerLobby) footerLobby.textContent = 'Lobby del Arcade';
+            if (footerLobby) footerLobby.textContent = isEs ? 'Lobby del Arcade' : 'Lobby do Arcade';
         })();
     </script>
     <script>
         (function() {
             var p = window.location.pathname || '';
             var isEs = p === '/es' || p.indexOf('/es/') === 0;
-            var src = isEs ? '/games/footy-i18n-shell.es.min.js?v=138' : '/games/footy-i18n-shell.en.min.js?v=138';
+            var isPt = p === '/pt' || p.indexOf('/pt/') === 0;
+            var src = isEs
+                ? '/games/footy-i18n-shell.es.min.js?v=138'
+                : isPt
+                    ? '/games/footy-i18n-shell.pt.min.js?v=138'
+                    : '/games/footy-i18n-shell.en.min.js?v=138';
             document.write('<script defer src="' + src + '"><\/script>');
         })();
     </script>

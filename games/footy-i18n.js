@@ -2280,12 +2280,13 @@
       '/answers/;/es/respuestas/',
     addRoute
   );
-  'brasileirao,copa-libertadores'
-    .split(',')
-    .forEach((s) => addRoute(`/leagues/${s}/`, `/es/ligas/${s}/`, `/pt/ligas/${s}/`));
-  'flamengo,palmeiras,benfica,porto,sporting-cp'
-    .split(',')
-    .forEach((s) => addRoute(`/clubs/${s}/`, `/es/clubes/${s}/`, `/pt/clubes/${s}/`));
+  _each(
+    'leagues/;ligas/;brasileirao,copa-libertadores;/\n' +
+      'clubs/;clubes/;flamengo,palmeiras,benfica,porto,sporting-cp;/\n' +
+      ';;about,contact,privacy,terms,report-bug;.html',
+    (e, p, l, x) =>
+      l.split(',').forEach((k) => addRoute(`/${e}${k}${x}`, `/es/${p}${k}${x}`, `/pt/${p}${k}${x}`))
+  );
   _each(
     'football-wordle-games;juegos-wordle-futbol\n' +
       'how-to-play;como-jugar\n' +
