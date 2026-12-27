@@ -188,28 +188,6 @@
       });
     };
 
-    const defaultResolveUnsolvedBoardMatch = (raw, normRaw, items, guessed, pool) => {
-      const unsolvedBoardMatch = items.find((item, idx) => {
-        const k = getItemKey(item, idx);
-        return (
-          !guessed.has(k) &&
-          (FootyUI.isPlayerMatch(item.player_name, raw) ||
-            FootyUI.normalizeStr(item.player_name) === normRaw)
-        );
-      });
-      const targetPid = getPlayerId(unsolvedBoardMatch);
-      if (targetPid !== null) {
-        return (
-          pool.find((p) => getPlayerId(p) === targetPid) || {
-            player_id: unsolvedBoardMatch.player_id,
-            Name: unsolvedBoardMatch.player_name,
-            Nationality: unsolvedBoardMatch.nationality || '',
-          }
-        );
-      }
-      return null;
-    };
-
     const defaultMatchGuess = (matched, items, guessed, wrong) => {
       const matchedId = getPlayerId(matched);
 
@@ -265,13 +243,11 @@
     let initialListLength = 0;
 
     function getLocale() {
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.getLocale === 'function') {
-        return FootyUI.getLocale();
-      }
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-        return FootyI18n.getLang();
-      }
-      return 'en';
+      return (
+        (typeof FootyUI !== 'undefined' && FootyUI.getLocale?.()) ||
+        (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.()) ||
+        'en'
+      );
     }
 
     function pickLoc(en, es, pt) {
@@ -280,7 +256,7 @@
     }
 
     function recordTimelineStep(entry) {
-      if (global.FootyEngineKit && typeof global.FootyEngineKit.appendGuessHistory === 'function') {
+      if (global.FootyEngineKit?.appendGuessHistory) {
         global.FootyEngineKit.appendGuessHistory(guessHistory, entry);
       } else {
         guessHistory.push({ step: guessHistory.length + 1, ...entry });
@@ -290,21 +266,18 @@
 
     function sanitizeRestoredGuessHistory(entries) {
       if (!Array.isArray(entries)) return [];
-      const normalized = global.FootyEngineKit?.normalizeGuessHistory
-        ? global.FootyEngineKit.normalizeGuessHistory(entries)
-        : entries.slice(-40);
-      const promptName = String((activeGameData && activeGameData.name) || '')
+      const list = global.FootyEngineKit?.normalizeGuessHistory?.(entries) || entries.slice(-40);
+      const prompt = String(activeGameData?.name || '')
         .trim()
         .toLowerCase();
-      return normalized.map((step) => {
-        if (!step || typeof step !== 'object' || !step.target) return step;
-        const targetNorm = String(step.target).trim().toLowerCase();
-        if (step.action === 'guess' || (promptName && targetNorm === promptName)) {
-          const cleaned = { ...step };
-          delete cleaned.target;
-          return cleaned;
+      return list.map((s) => {
+        if (!s?.target) return s;
+        if (s.action === 'guess' || (prompt && String(s.target).trim().toLowerCase() === prompt)) {
+          const c = { ...s };
+          delete c.target;
+          return c;
         }
-        return step;
+        return s;
       });
     }
 
@@ -830,8 +803,8 @@
       let matched = dropdown.getSelected();
       const items = getItems();
 
-      if (!matched) {
-        matched = (config.resolveUnsolvedBoardMatch || defaultResolveUnsolvedBoardMatch)(
+      if (!matched && typeof config.resolveUnsolvedBoardMatch === 'function') {
+        matched = await config.resolveUnsolvedBoardMatch(
           raw,
           normRaw,
           items,
@@ -840,13 +813,31 @@
         );
       }
       if (!matched) {
-        matched =
+        const fallbackLookup = async () =>
           allPlayersPool.find(
             (p) => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw
           ) ||
           (await dropdown?.resolveMatch?.(raw)) ||
           dropdown?.getTopMatch?.(raw) ||
           null;
+        if (typeof FootyUI.resolveBoardAwarePlayer === 'function') {
+          const unsolvedItems = items.filter(
+            (item, idx) => !guessedPlayers.has(getItemKey(item, idx))
+          );
+          const solvedItems = items.filter((item, idx) =>
+            guessedPlayers.has(getItemKey(item, idx))
+          );
+          matched = await FootyUI.resolveBoardAwarePlayer({
+            rawGuess: raw,
+            selected: matched,
+            targets: unsolvedItems,
+            secondaryTargets: solvedItems,
+            pools: [allPlayersPool],
+            fallback: fallbackLookup,
+          });
+        } else {
+          matched = await fallbackLookup();
+        }
       }
       if (!matched) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });

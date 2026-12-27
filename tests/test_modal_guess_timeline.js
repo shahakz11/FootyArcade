@@ -292,7 +292,7 @@ function createSandbox({ lang = 'en' } = {}) {
   return { ctx, document, modalEl, modalBox, localStorage, webhookEvents, gtagCalls };
 }
 
-function runTests() {
+async function runTests() {
   // 1. Schema normalization, appendGuessHistory 40-step cap, and summary metrics
   {
     const { ctx } = createSandbox({ lang: 'en' });
@@ -844,10 +844,10 @@ function runTests() {
 
       // Wrong guess
       input.value = 'Keylor Navas';
-      h.instance.submitGuess();
+      await h.instance.submitGuess();
       // Correct guess
       input.value = 'Alexander Isak';
-      h.instance.submitGuess();
+      await h.instance.submitGuess();
       // VAR approval
       h.instance.handleVarApproved({ player_id: 888, Name: 'Sandro Tonali' }, { ok: true });
       // Manual row reveal (index 2 after Sandro Tonali inserted at index 1)
@@ -1076,4 +1076,7 @@ function runTests() {
   console.log('✓ test_modal_guess_timeline.js: all assertions passed');
 }
 
-runTests();
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
