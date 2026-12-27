@@ -627,6 +627,7 @@ FootyUI.bootGamePermalink(
             slotIds: isCorrect ? [currentRoundIdx] : [],
             guess: choice,
             boardExhausted: completedAll,
+            deferTurnTimer: true,
           })
         : null;
       if (pnpRes?.owner) {
@@ -713,6 +714,9 @@ FootyUI.bootGamePermalink(
           revealTimerId = null;
           isRevealing = false;
           renderState(true);
+          if (FootyEngineKit.isPassAndPlayActive() && !gameOver) {
+            FootyEngineKit.startTurnTimer?.();
+          }
         }, delayMs);
       }
     }

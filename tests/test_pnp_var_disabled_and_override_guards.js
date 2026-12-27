@@ -1171,6 +1171,176 @@ function createFakeEl(tag = 'div') {
     );
   })();
 
+  // ── 10. club_connect.js syncPuzzleOverrides behavioral guards and Pass & Play mystery club reveal banner ──
+  (function testClubConnectSyncBehaviorAndRevealBanner() {
+    const CLUB_CONNECT_SRC = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'club_connect.js'),
+      'utf8'
+    );
+    const ccSyncMatch = CLUB_CONNECT_SRC.match(
+      /const bootPuzzleId = puzzleId;[\s\S]*?FootyUI\.syncPuzzleOverrides\(GAME_ID, bootPuzzleId, \(overrides\) => \{([\s\S]*?)\n {8}\}\);/
+    );
+    assert.ok(
+      ccSyncMatch,
+      'club_connect.js must capture bootPuzzleId and pass it to FootyUI.syncPuzzleOverrides'
+    );
+
+    // Behavioral check of club_connect.js syncPuzzleOverrides guard
+    const ccSyncFn = new Function(
+      'getPuzzleId',
+      'getPnp',
+      'getGameOver',
+      'bootPuzzleId',
+      'acceptedClubOverrides',
+      'activeClubs',
+      'FootyUI',
+      'mirrorClubOverrideToInitial',
+      'overrides',
+      `
+        const puzzleId = getPuzzleId();
+        const gameOver = getGameOver();
+        const FootyEngineKit = { isPassAndPlayActive: getPnp };
+        ${ccSyncMatch[1]}
+      `
+    );
+    const ccAccepted = [];
+    const ccClubs = [];
+    const mirrored = [];
+    const ccFootyUi = {
+      normalizeStr: (s) =>
+        String(s || '')
+          .trim()
+          .toLowerCase(),
+    };
+    const mirrorStub = (clubName) => mirrored.push(clubName);
+    // Stale puzzleId rejected
+    ccSyncFn(
+      () => 99,
+      () => false,
+      () => false,
+      42,
+      ccAccepted,
+      ccClubs,
+      ccFootyUi,
+      mirrorStub,
+      [{ club: 'Arsenal' }]
+    );
+    assert.strictEqual(ccAccepted.length, 0, 'club_connect override must reject stale puzzleId');
+    // Active Pass & Play rejected
+    ccSyncFn(
+      () => 42,
+      () => true,
+      () => false,
+      42,
+      ccAccepted,
+      ccClubs,
+      ccFootyUi,
+      mirrorStub,
+      [{ club: 'Arsenal' }]
+    );
+    assert.strictEqual(
+      ccAccepted.length,
+      0,
+      'club_connect override must reject active Pass & Play'
+    );
+    // gameOver rejected
+    ccSyncFn(
+      () => 42,
+      () => false,
+      () => true,
+      42,
+      ccAccepted,
+      ccClubs,
+      ccFootyUi,
+      mirrorStub,
+      [{ club: 'Arsenal' }]
+    );
+    assert.strictEqual(ccAccepted.length, 0, 'club_connect override must reject gameOver');
+    // Valid solo active puzzle accepted
+    ccSyncFn(
+      () => 42,
+      () => false,
+      () => false,
+      42,
+      ccAccepted,
+      ccClubs,
+      ccFootyUi,
+      mirrorStub,
+      [{ club: 'Arsenal' }]
+    );
+    assert.deepStrictEqual(
+      ccAccepted,
+      ['Arsenal'],
+      'club_connect override must accept valid solo puzzle'
+    );
+    assert.deepStrictEqual(
+      mirrored,
+      ['Arsenal'],
+      'club_connect override must mirror accepted solo club to initialGameData'
+    );
+
+    // Behavioral check of club_connect.js reveal banner & getRevealedClubInfo
+    const ccBannerHelpersSrc = [
+      extractFunction(CLUB_CONNECT_SRC, 'getRevealedClubInfo'),
+      extractFunction(CLUB_CONNECT_SRC, 'renderPnpAnswerBanner'),
+      extractFunction(CLUB_CONNECT_SRC, 'clearPnpAnswerBanner'),
+    ].join('\n');
+    const ccSection = createFakeEl('section');
+    const ccCardsGrid = createFakeEl('div');
+    ccCardsGrid.id = 'cards-grid';
+    ccSection.appendChild(ccCardsGrid);
+    const ccDoc = {
+      getElementById(id) {
+        const find = (node) => {
+          if (node.id === id) return node;
+          for (const ch of node.children || []) {
+            const hit = find(ch);
+            if (hit) return hit;
+          }
+          return null;
+        };
+        return find(ccSection);
+      },
+      createElement: (tag) => createFakeEl(tag),
+    };
+    const ccCtx = {
+      document: ccDoc,
+      activeGameData: { club: 'Mainz 05' },
+      didPnpSolve: false,
+      FootyI18n: {
+        t: (k) => (k === 'cc_mystery_club_label' ? 'THE MYSTERY CLUB' : 'THE MYSTERY CLUB WAS'),
+      },
+    };
+    vm.runInNewContext(ccBannerHelpersSrc, ccCtx);
+    const revealedInfo = ccCtx.getRevealedClubInfo();
+    assert.strictEqual(revealedInfo.label, 'THE MYSTERY CLUB WAS');
+    assert.strictEqual(revealedInfo.value, 'Mainz 05');
+    ccCtx.renderPnpAnswerBanner();
+    const banner = ccDoc.getElementById('cc-pnp-answer-banner');
+    assert.ok(banner, 'renderPnpAnswerBanner must insert #cc-pnp-answer-banner after #cards-grid');
+    assert.strictEqual(banner.getAttribute('role'), 'status', 'banner must have role="status"');
+    assert.strictEqual(banner.children[0].textContent, 'THE MYSTERY CLUB WAS');
+    assert.strictEqual(banner.children[1].textContent, 'Mainz 05');
+
+    ccCtx.didPnpSolve = true;
+    ccCtx.renderPnpAnswerBanner();
+    assert.strictEqual(
+      ccDoc.getElementById('cc-pnp-answer-banner').children[0].textContent,
+      'THE MYSTERY CLUB',
+      'solved banner must use cc_mystery_club_label'
+    );
+
+    ccCtx.clearPnpAnswerBanner();
+    assert.strictEqual(
+      ccDoc.getElementById('cc-pnp-answer-banner'),
+      null,
+      'clearPnpAnswerBanner must remove #cc-pnp-answer-banner on board reset'
+    );
+    console.log(
+      '  ✓ club_connect.js syncPuzzleOverrides behavioral guards and PnP mystery club banner verified'
+    );
+  })();
+
   console.log('PASS: test_pnp_var_disabled_and_override_guards.js');
 })().catch((err) => {
   console.error(err);
