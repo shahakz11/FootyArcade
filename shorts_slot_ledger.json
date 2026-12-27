@@ -261,7 +261,8 @@
     "utc_date": "2026-12-27"
   },
   "2026-12-27|played_with|en": {
-    "event_name": "workflow_dispatch",
+    "completed_at": "2026-12-27T18:45:41Z",
+    "event_name": "schedule",
     "lang": "en",
     "mode": "played_with",
     "platforms": {
@@ -271,10 +272,9 @@
         "status": "completed"
       },
       "tiktok": {
-        "reason": "audit_required",
-        "run_id": "52119503986",
-        "status": "failed",
-        "updated_at": "2026-12-27T14:03:55Z"
+        "completed_at": "2026-12-27T18:45:41Z",
+        "run_id": "52154336455",
+        "status": "completed"
       },
       "youtube": {
         "completed_at": "2026-12-27T14:03:55Z",
@@ -282,10 +282,10 @@
         "status": "completed"
       }
     },
-    "run_id": "52119503986",
-    "status": "partial",
-    "trigger_source": "manual",
-    "updated_at": "2026-12-27T14:03:55Z",
+    "run_id": "52154336455",
+    "status": "completed",
+    "trigger_source": "schedule",
+    "updated_at": "2026-12-27T18:45:41Z",
     "utc_date": "2026-12-27"
   },
   "2026-12-27|short|en": {

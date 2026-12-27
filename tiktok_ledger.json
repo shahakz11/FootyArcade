@@ -436,5 +436,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-27_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-27",
+    "lang": "en",
+    "posted_at": "2026-12-27T18:45:41.200323+00:00",
+    "publish_id": "v_inbox_file~v2.7724056502294333447",
+    "target_name": "Alexander Isak",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
