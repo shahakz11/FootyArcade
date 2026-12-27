@@ -269,9 +269,9 @@ jobs:
               TT_HEALTH="PASS"
               TT_CLASS="ok"
             elif [ "$TT_RC" -eq 2 ]; then
-              TT_HEALTH="AUDIT REQUIRED"
-              TT_CLASS="audit_required"
-              echo "::warning title=TikTok Direct Post Audit Required::TikTok OAuth is valid, but PUBLIC_TO_EVERYONE is unavailable (Direct Post app audit required). Continuing so YouTube and Instagram can publish."
+              TT_HEALTH="PASS (Inbox Fallback)"
+              TT_CLASS="inbox_fallback"
+              echo "::notice title=TikTok Creator Inbox Fallback::TikTok OAuth is valid, but PUBLIC_TO_EVERYONE Direct Post is not yet approved. Uploads will automatically fall back to TikTok Creator Inbox."
             else
               TT_HEALTH="FAIL"
               TT_CLASS="credential_error"
