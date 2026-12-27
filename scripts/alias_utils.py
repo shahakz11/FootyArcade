@@ -18,6 +18,7 @@ import json
 import re
 import tempfile
 import threading
+from types import MappingProxyType
 import unicodedata
 
 try:
@@ -1950,7 +1951,7 @@ def validate_aliases_config(config, all_clubs=None, club_to_entities=None):
     return violations
 
 
-def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
+def filter_and_canonicalize_clubs(club_list, config, as_objects=False, *, snapshot_out=None):
     """
     Takes a raw list of club names (strings or dicts):
       1. Translates names to canonical display names using alias map (exact or normalized).
@@ -2080,17 +2081,39 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         if existing.get("club_id") is not None:
             seen_by_id[str(existing["club_id"])] = idx
 
+    collect_snapshot = snapshot_out is not None
+    primary_by_name = {} if collect_snapshot else None
+    primary_by_canon = {} if collect_snapshot else None
+    club_primary_names = set() if collect_snapshot else None
+
     for item in club_list:
         val = 0
         cid = None
         item_aliases = []
         is_authoritative = False
+        raw_ckey = None
         if isinstance(item, dict):
-            c = html.unescape((item.get("name") or item.get("Name") or "").strip()).strip()
-            val = int(item.get("market_value") or item.get("MarketValue") or 0)
+            raw_dict_name = item.get("name")
             cid = normalize_entity_id(
                 item.get("club_id") if item.get("club_id") is not None else item.get("id")
             )
+            if collect_snapshot and raw_dict_name:
+                raw_stripped = raw_dict_name.strip()
+                if raw_stripped:
+                    club_primary_names.add(raw_stripped)
+                v_entry = MappingProxyType(
+                    {
+                        "name": raw_stripped,
+                        "club_id": cid,
+                        "aliases": tuple(item.get("aliases") or ()),
+                    }
+                )
+                primary_by_name[raw_stripped] = v_entry
+                raw_ckey = canonicalize_club_key(raw_stripped)
+                if raw_ckey and raw_ckey not in primary_by_canon:
+                    primary_by_canon[raw_ckey] = v_entry
+            c = html.unescape((raw_dict_name or item.get("Name") or "").strip()).strip()
+            val = int(item.get("market_value") or item.get("MarketValue") or 0)
             item_aliases = [
                 html.unescape(str(a)).strip()
                 for a in (item.get("aliases") or item.get("Aliases") or [])
@@ -2098,7 +2121,14 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
             ]
             is_authoritative = bool(item.get("authoritative_senior_id"))
         elif isinstance(item, str):
-            c = html.unescape(item.strip()).strip()
+            raw_stripped = item.strip()
+            if collect_snapshot and raw_stripped:
+                v_entry = MappingProxyType({"name": raw_stripped, "club_id": None, "aliases": ()})
+                primary_by_name[raw_stripped] = v_entry
+                raw_ckey = canonicalize_club_key(raw_stripped)
+                if raw_ckey and raw_ckey not in primary_by_canon:
+                    primary_by_canon[raw_ckey] = v_entry
+            c = html.unescape(raw_stripped).strip()
         else:
             continue
 
@@ -2109,7 +2139,10 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         if canonical.lower() in hidden_lower or normalize_search_text(canonical) in hidden_norm:
             continue
 
-        canon_key = canonicalize_club_key(canonical)
+        if raw_ckey is not None and canonical == raw_stripped:
+            canon_key = raw_ckey
+        else:
+            canon_key = canonicalize_club_key(canonical)
         incoming_aliases = list(item_aliases)
         if c != canonical:
             incoming_aliases.append(c)
@@ -2187,17 +2220,71 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
                 seen_by_canon[canon_key] = idx
 
     if as_objects:
+        by_norm = {} if collect_snapshot else None
+        by_canon = {} if collect_snapshot else None
+        trailing_paren_all = _PAREN_ALL_SUFFIX_RE if collect_snapshot else None
+        trailing_word_all = re.compile(r"\s+all$", re.IGNORECASE) if collect_snapshot else None
+
+        def _norm_cat_str(val):
+            s = normalize_search_text(val)
+            if s and (s.endswith("all") or s.endswith(")")):
+                s = trailing_paren_all.sub("", s)
+                s = trailing_word_all.sub("", s)
+                return s.strip()
+            return s
+
         for obj in result:
             if isinstance(obj, dict):
                 obj.pop("_authoritative_senior_id", None)
                 cname = (obj.get("name") or "").strip()
-                if cname and not is_youth_or_reserve_club_name(cname) and obj.get("aliases"):
+                if obj.get("aliases") and cname and not is_youth_or_reserve_club_name(cname):
                     obj["aliases"] = [
                         a
                         for a in obj["aliases"]
                         if not is_youth_or_reserve_club_name(a)
                         and not is_cross_club_alias_leak(cname, a, obj.get("club_id"))
                     ]
+                if collect_snapshot:
+                    nm = obj.get("name", "")
+                    if nm:
+                        n = _norm_cat_str(nm)
+                        if n and n not in by_norm:
+                            by_norm[n] = obj
+                        ck = canonicalize_club_key(nm)
+                        if ck and ck not in by_canon:
+                            by_canon[ck] = obj
+                        for a in obj.get("aliases") or []:
+                            na = _norm_cat_str(a)
+                            if na and na not in by_norm:
+                                by_norm[na] = obj
+                            cka = canonicalize_club_key(a)
+                            if cka and cka not in by_canon:
+                                by_canon[cka] = obj
+
+        if collect_snapshot:
+            snapshot_out["verifier_club_indexes"] = MappingProxyType(
+                {
+                    "primary_clubs_by_name": MappingProxyType(primary_by_name),
+                    "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+                    "club_primary_names": frozenset(club_primary_names),
+                    "_selectable_club_norms": frozenset(),
+                    "_selectable_club_canons": frozenset(),
+                }
+            )
+            snapshot_out["fetch_daily_club_index"] = (
+                MappingProxyType(by_norm),
+                MappingProxyType(by_canon),
+            )
+    elif collect_snapshot:
+        snapshot_out["verifier_club_indexes"] = MappingProxyType(
+            {
+                "primary_clubs_by_name": MappingProxyType(primary_by_name),
+                "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+                "club_primary_names": frozenset(club_primary_names),
+                "_selectable_club_norms": frozenset(),
+                "_selectable_club_canons": frozenset(),
+            }
+        )
 
     return result
 
@@ -3344,8 +3431,20 @@ class CanonicalPlayerResolver:
       2. Alias-aware fallback only when no player_id is available or present in all_players.json.
     """
 
-    def __init__(self, all_players=None, aliases_config=None, root_dir=None):
+    def __init__(self, all_players=None, aliases_config=None, root_dir=None, *, preindexed=None):
         self.root_dir = os.path.abspath(root_dir) if root_dir else _default_repo_root()
+        if preindexed is not None:
+            self.id_to_name = preindexed["id_to_name"]
+            self.id_to_record = preindexed["id_to_record"]
+            self.exact_name_to_records = preindexed["exact_name_to_records"]
+            self.norm_name_to_records = preindexed["norm_name_to_records"]
+            self.alias_to_records = preindexed["alias_to_records"]
+            self.id_to_norm_aliases = preindexed["id_to_norm_aliases"]
+            self.config_alias_map = preindexed["config_alias_map"]
+            self.config_group_norms = preindexed["config_group_norms"]
+            self.config_id_group_norms = preindexed["config_id_group_norms"]
+            return
+
         if all_players is None:
             ap_path = os.path.join(self.root_dir, "all_players.json")
             if os.path.exists(ap_path):
@@ -3446,8 +3545,9 @@ class CanonicalPlayerResolver:
             self.norm_name_to_records,
             self.alias_to_records,
         ):
-            for k in bucket:
-                bucket[k].sort(key=_rec_sort_key, reverse=True)
+            for lst in bucket.values():
+                if len(lst) > 1:
+                    lst.sort(key=_rec_sort_key, reverse=True)
 
     @staticmethod
     def _clean_name(name):
