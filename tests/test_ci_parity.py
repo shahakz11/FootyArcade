@@ -3198,9 +3198,9 @@ jobs:
             "AXE_CORE_PATH must not be set unconditionally in step env",
         )
         self.assertIn(
-            "if: ${{ !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure()) }}",
+            "if: ${{ !cancelled() && matrix.upload_visual_artifacts && (failure() || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'visual-artifacts'))) }}",
             steps_block,
-            "Visual rubric artifact upload must run with !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure())",
+            "Visual rubric artifact upload must run with !cancelled() && matrix.upload_visual_artifacts && (failure() || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'visual-artifacts')))",
         )
         self.assertIn(
             "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
@@ -3212,15 +3212,62 @@ jobs:
             steps_block,
             "Visual rubric artifact upload must version by github.run_attempt and disambiguate PR vs non-PR runs",
         )
-        self.assertIn(
-            "retention-days: 5",
+        upload_step_match = re.search(
+            r"- name: Upload visual rubric screenshots and report\n(?P<body>[\s\S]*)$",
             steps_block,
-            "Visual rubric artifact upload must set retention-days: 5",
+        )
+        self.assertIsNotNone(
+            upload_step_match,
+            "playwright-e2e-shard must define the Upload visual rubric screenshots and report step",
+        )
+        assert upload_step_match is not None
+        upload_retention_match = re.search(
+            r"(?m)^\s+retention-days:\s*(\d+)\s*$",
+            upload_step_match.group("body"),
+        )
+        self.assertIsNotNone(
+            upload_retention_match,
+            "Visual rubric artifact upload must declare an integer retention-days",
+        )
+        assert upload_retention_match is not None
+        visual_rubric_retention_days = upload_retention_match.group(1)
+        self.assertEqual(
+            visual_rubric_retention_days,
+            "2",
+            "Visual rubric artifact upload must set retention-days: 2",
         )
         self.assertIn(
             "if-no-files-found: ignore",
             steps_block,
             "Visual rubric artifact upload must set if-no-files-found: ignore",
+        )
+
+        # Verify AGENTS.md Playwright E2E section documents the same retention-days,
+        # failure-or-visual-artifacts-label gate, and local VISUAL_RUBRIC_ARTIFACT_DIR command
+        agents_playwright_section_match = re.search(
+            r"Playwright E2E Tests[\s\S]*?(?=\n#### |\n## |\Z)",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            agents_playwright_section_match,
+            "AGENTS.md must contain a Playwright E2E Tests section",
+        )
+        assert agents_playwright_section_match is not None
+        agents_playwright_section = agents_playwright_section_match.group(0)
+        self.assertIn(
+            f"retention-days: {visual_rubric_retention_days}",
+            agents_playwright_section,
+            f"AGENTS.md Playwright E2E section must document retention-days: {visual_rubric_retention_days} matching .github/workflows/ci.yml",
+        )
+        self.assertIn(
+            "visual-artifacts",
+            agents_playwright_section,
+            "AGENTS.md Playwright E2E section must document the visual-artifacts PR label gate",
+        )
+        self.assertIn(
+            "VISUAL_RUBRIC_ARTIFACT_DIR=",
+            agents_playwright_section,
+            "AGENTS.md Playwright E2E section must document the local VISUAL_RUBRIC_ARTIFACT_DIR capture command",
         )
 
         # Verify separate playwright-e2e-tests aggregator is removed and ci-gate depends
