@@ -681,6 +681,7 @@ class TestPermalinksE2E(unittest.TestCase):
         """Daily, _d1, and _p{N} nav buttons render data-nav-status, .fa-nav-status-dot, and localized aria-labels for all 5 states."""
         today_num = _get_embedded_puzzle_num("games/top_transfers.html")
         self.assertGreater(today_num, 6, f"Expected top_transfers puzzleNum > 6, got {today_num}")
+        puzzle_date = _get_puzzle_utc_date("top_transfers", today_num)
 
         locale_cases = (
             (
@@ -712,6 +713,7 @@ class TestPermalinksE2E(unittest.TestCase):
         for lang, prefix, labels, (prev_lbl, next_lbl, today_lbl) in locale_cases:
             with self.subTest(lang=lang):
                 page, guard = self._new_page()
+                page.clock.install(time=f"{puzzle_date}T12:00:00Z")
                 page.add_init_script(
                     """
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
