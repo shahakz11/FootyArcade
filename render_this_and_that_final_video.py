@@ -5,7 +5,8 @@ Playmaker "This & That" 3D Animated Video Generator (Production V5).
 - Single-pass rawvideo (rgb24) FFmpeg pipe with CRF 18, yuv420p, +faststart, AAC 192k, loudnorm
 - Bilingual EN/ES UI copy with background music and procedural SFX
 - 1080x1920 vertical social safe-zone compliant header and footer CTA
-- 3 pairs drop in (1.2s, 2.6s, 4.0s) with whoosh SFX and tension ticking countdown
+- 3 pairs drop in (0.15s, 1.05s, 1.95s) with whoosh SFX, synced 3-2-1 countdown (2.6s-5.6s),
+  and 1-2 teaser answer reveals (5.6s, 6.8s) with pulsing mystery slots through 9.0s
 """
 
 from __future__ import annotations
@@ -48,6 +49,20 @@ HEIGHT = FRAME_HEIGHT
 FPS = 30
 DURATION_SEC = 9.0
 TOTAL_FRAMES = int(DURATION_SEC * FPS)
+
+DROP_START_SEC = 0.15
+DROP_INTERVAL_SEC = 0.90
+DROP_ANIM_DUR_SEC = 0.35
+
+COUNTDOWN_START_SEC = 2.6
+COUNTDOWN_END_SEC = 5.6
+COUNTDOWN_STEPS = 30
+
+REVEAL_TIMES: tuple[float, float] = (5.6, 6.8)
+REVEAL_FLIP_DUR_SEC = 0.25
+
+PULSE_FREQ_HZ = 1.25
+PULSE_PHASE_BINS = 8
 
 EXPECTED_BRAND_FONT_FACES: tuple[tuple[str, str], ...] = (
     ("Barlow Condensed", "700"),
@@ -204,14 +219,59 @@ SPECIAL_BADGE_MAP = {
 }
 
 DEFAULT_SOUND_EVENTS = [
-    ("whoosh", 1.2),
-    ("whoosh", 2.6),
-    ("whoosh", 4.0),
-    ("tick_3", 5.0),
-    ("tick_2", 6.0),
-    ("tick_1", 7.0),
-    ("tick_go", 8.0),
+    ("whoosh", 0.15),
+    ("whoosh", 1.05),
+    ("whoosh", 1.95),
+    ("tick_3", 2.6),
+    ("tick_2", 3.6),
+    ("tick_1", 4.6),
+    ("tick_go", 5.6),
+    ("correct", 5.6),
+    ("correct", 6.8),
 ]
+
+
+def get_reveal_schedule(player_count: int) -> dict[int, float]:
+    """Returns slot_idx -> reveal_time_sec (max 2 teaser reveals; 1 when player_count < 3)."""
+    if player_count <= 0:
+        return {}
+    if player_count < 3:
+        return {0: REVEAL_TIMES[0]}
+    return {0: REVEAL_TIMES[0], 1: REVEAL_TIMES[1]}
+
+
+def format_nameplate_text(full_name: str, max_chars: int = 18) -> str:
+    """Formats and size-fits a revealed player name so it never overflows .nameplate."""
+    cleaned = " ".join(str(full_name or "").strip().split())
+    if not cleaned:
+        return "???"
+    if len(cleaned) <= max_chars:
+        return cleaned.upper()
+    parts = cleaned.split(" ")
+    if len(parts) >= 2:
+        initial = parts[0][0]
+        short_multi = f"{initial}. {' '.join(parts[1:])}"
+        if len(short_multi) <= max_chars:
+            return short_multi.upper()
+        short_last = f"{initial}. {parts[-1]}"
+        if len(short_last) <= max_chars:
+            return short_last.upper()
+        cleaned = short_last
+    return cleaned[: max(1, max_chars - 1)].rstrip().upper() + "…"
+
+
+def format_footer_cta_text(remaining_count: int, lang: str = "en") -> str:
+    """Returns a localized comment CTA showing how many mystery players remain."""
+    norm_lang = normalize_lang(lang)
+    if remaining_count <= 0:
+        return UI_COPY[norm_lang]["footer_cta_text"]
+    if norm_lang == "es":
+        if remaining_count == 1:
+            return "💬 ¿QUIÉN ES EL ÚLTIMO JUGADOR? COMENTA 👇"
+        return f"💬 ¿NOMBRAS A LOS {remaining_count} QUE FALTAN? COMENTA 👇"
+    if remaining_count == 1:
+        return "💬 CAN YOU NAME THE LAST MYSTERY PLAYER? 👇"
+    return f"💬 CAN YOU NAME THE OTHER {remaining_count}? COMMENT 👇"
 
 
 def format_position_pill(position: str | None, lang: str = "en") -> str:
@@ -399,16 +459,50 @@ def compute_frame_visual_state(
 ) -> tuple:
     """Computes the deterministic visual state for frame_idx matching window.setFrameState."""
     time_sec = frame_idx / fps
-    state = []
-    for p in prepared_players:
-        drop_time = 1.2 + p["pair_group"] * 1.4
+    fallback_schedule = get_reveal_schedule(len(prepared_players))
+
+    drop_states = []
+    reveal_states = []
+    for i, p in enumerate(prepared_players):
+        drop_time = DROP_START_SEC + p["pair_group"] * DROP_INTERVAL_SEC
         if time_sec < drop_time:
-            state.append(("0", "0.1"))
+            drop_states.append(("0", "0.1"))
         else:
-            anim_progress = min(1.0, (time_sec - drop_time) / 0.35)
+            anim_progress = min(1.0, (time_sec - drop_time) / DROP_ANIM_DUR_SEC)
             scale = 0.1 + 0.9 * math.sin(anim_progress * math.pi / 2)
-            state.append(("1", f"{scale:.3f}"))
-    return tuple(state)
+            drop_states.append(("1", f"{scale:.3f}"))
+
+        reveal_time = (
+            p["reveal_time"] if "reveal_time" in p else fallback_schedule.get(p.get("idx", i))
+        )
+        if reveal_time is None or time_sec + 1e-6 < reveal_time:
+            reveal_states.append("hidden")
+        elif time_sec + 1e-6 < reveal_time + REVEAL_FLIP_DUR_SEC:
+            flip_bin = int(round((max(0.0, time_sec - reveal_time) / REVEAL_FLIP_DUR_SEC) * 7))
+            reveal_states.append(f"flip:{flip_bin}")
+        else:
+            reveal_states.append("revealed")
+
+    if time_sec + 1e-6 < COUNTDOWN_START_SEC:
+        countdown_state = ("hidden", 0)
+    elif time_sec + 1e-6 < COUNTDOWN_END_SEC:
+        elapsed = max(0.0, time_sec - COUNTDOWN_START_SEC)
+        ratio = max(0.0, 1.0 - elapsed / (COUNTDOWN_END_SEC - COUNTDOWN_START_SEC))
+        step = int(round(ratio * COUNTDOWN_STEPS))
+        pill = "3" if elapsed + 1e-6 < 1.0 else ("2" if elapsed + 1e-6 < 2.0 else "1")
+        countdown_state = (pill, step)
+    else:
+        countdown_state = ("go", 0)
+
+    if time_sec + 1e-6 < COUNTDOWN_END_SEC:
+        pulse_phase = -1
+    else:
+        pulse_phase = (
+            int(max(0.0, time_sec - COUNTDOWN_END_SEC) * PULSE_FREQ_HZ * PULSE_PHASE_BINS)
+            % PULSE_PHASE_BINS
+        )
+
+    return (tuple(drop_states), countdown_state, tuple(reveal_states), pulse_phase)
 
 
 def select_puzzle_row(df, game_day: int):
@@ -451,12 +545,26 @@ def prepare_stadium_html(
     norm_lang = normalize_lang(lang)
     copy = UI_COPY[norm_lang]
 
+    player_count = len(prepared_players)
+    reveal_schedule = get_reveal_schedule(player_count)
+    final_remaining = max(0, player_count - len(reveal_schedule))
+    initial_cta = copy["footer_cta_text"]
+    cta_by_remaining = {
+        rem: format_footer_cta_text(rem, lang=norm_lang) for rem in range(0, player_count + 1)
+    }
+    go_label = "¡YA!" if norm_lang == "es" else "GO!"
+
     html = inject_base_href(template_html, base_dir=base_dir)
     html = html.replace("{html_lang}", norm_lang)
     html = html.replace('<html lang="en">', f'<html lang="{norm_lang}">', 1)
     html = html.replace("{header_prompt}", copy["header_prompt"])
     html = html.replace("{connector_and}", "Y" if norm_lang == "es" else "&")
-    html = html.replace("{footer_cta_text}", copy["footer_cta_text"])
+    html = html.replace(
+        "{footer_cta_text}",
+        format_footer_cta_text(final_remaining, lang=norm_lang)
+        if player_count > 0
+        else initial_cta,
+    )
     html = html.replace("{footer_btn_text}", copy["footer_btn_text"])
     html = html.replace("{playmaker_pill_btn}", copy["footer_btn_text"])
     html = html.replace("{card_icon_a}", card_icon_a)
@@ -470,7 +578,14 @@ def prepare_stadium_html(
     <script>
       const playersData = {json.dumps(prepared_players)};
       const silB64 = "{sil_b64}";
+      const initialFooterCta = {json.dumps(initial_cta)};
+      const ctaByRemaining = {json.dumps(cta_by_remaining)};
+      const goLabel = {json.dumps(go_label)};
       const pitch = document.querySelector('.pitch-turf');
+      const countdownHud = document.getElementById('countdown-hud');
+      const countdownFill = document.getElementById('countdown-fill');
+      const countdownPill = document.getElementById('countdown-pill');
+      const footerCtaEl = document.getElementById('footer-cta-text');
 
       // Clear static slots
       document.querySelectorAll('.player-slot').forEach(el => el.remove());
@@ -496,7 +611,7 @@ def prepare_stadium_html(
             ${{leftBadge}}
             ${{rightBadge}}
           </div>
-          <div class="nameplate">???</div>
+          <div class="nameplate" id="nameplate-${{p.idx}}">???</div>
         `;
         pitch.appendChild(slot);
       }});
@@ -504,22 +619,102 @@ def prepare_stadium_html(
       window.setFrameState = function(frameIdx) {{
         const fps = {FPS};
         const timeSec = frameIdx / fps;
+        const dropStart = {DROP_START_SEC};
+        const dropInterval = {DROP_INTERVAL_SEC};
+        const dropDur = {DROP_ANIM_DUR_SEC};
+        const cdStart = {COUNTDOWN_START_SEC};
+        const cdEnd = {COUNTDOWN_END_SEC};
+        const cdSteps = {COUNTDOWN_STEPS};
+        const revealFlipDur = {REVEAL_FLIP_DUR_SEC};
+        const pulseFreq = {PULSE_FREQ_HZ};
+        const pulseBins = {PULSE_PHASE_BINS};
+
+        if (countdownHud && countdownFill && countdownPill) {{
+          if (timeSec + 1e-6 < cdStart) {{
+            countdownHud.style.opacity = '0';
+          }} else if (timeSec + 1e-6 < cdEnd) {{
+            const elapsed = Math.max(0.0, timeSec - cdStart);
+            const ratio = Math.max(0.0, 1.0 - elapsed / (cdEnd - cdStart));
+            const step = Math.round(ratio * cdSteps);
+            const pct = (step / cdSteps) * 100.0;
+            const pillText = elapsed + 1e-6 < 1.0 ? '3' : (elapsed + 1e-6 < 2.0 ? '2' : '1');
+            countdownHud.style.opacity = '1';
+            countdownFill.style.width = pct.toFixed(1) + '%';
+            countdownPill.textContent = pillText;
+            countdownPill.classList.remove('is-go');
+          }} else {{
+            countdownHud.style.opacity = '1';
+            countdownFill.style.width = '100%';
+            countdownPill.textContent = goLabel;
+            countdownPill.classList.add('is-go');
+          }}
+        }}
+
+        const pulsePhase = timeSec + 1e-6 < cdEnd
+          ? -1
+          : Math.floor(Math.max(0.0, timeSec - cdEnd) * pulseFreq * pulseBins) % pulseBins;
+        const pulseWave = pulsePhase >= 0
+          ? 0.5 - 0.5 * Math.cos((pulsePhase / pulseBins) * 2 * Math.PI)
+          : 0.0;
+
+        let revealedCount = 0;
 
         playersData.forEach(p => {{
           const slot = document.getElementById('slot-' + p.idx);
+          const nameplate = document.getElementById('nameplate-' + p.idx);
           if (!slot) return;
-          const dropTime = 1.2 + p.pair_group * 1.4;
+          const dropTime = dropStart + p.pair_group * dropInterval;
 
           if (timeSec < dropTime) {{
             slot.style.opacity = '0';
             slot.style.transform = 'translate(-50%, -50%) scale(0.1)';
           }} else {{
-            const animProgress = Math.min(1.0, (timeSec - dropTime) / 0.35);
+            const animProgress = Math.min(1.0, (timeSec - dropTime) / dropDur);
             const scale = 0.1 + 0.9 * Math.sin(animProgress * Math.PI / 2);
             slot.style.opacity = '1';
             slot.style.transform = 'translate(-50%, -50%) scale(' + scale.toFixed(3) + ')';
           }}
+
+          if (!nameplate) return;
+          const hasReveal = p.reveal_time !== null && p.reveal_time !== undefined;
+          if (hasReveal && timeSec + 1e-6 >= p.reveal_time) {{
+            revealedCount += 1;
+            const flipElapsed = Math.max(0.0, timeSec - p.reveal_time);
+            const flipBin = flipElapsed < revealFlipDur
+              ? Math.round((flipElapsed / revealFlipDur) * 7)
+              : 7;
+            const flipProgress = flipBin / 7.0;
+            const scaleX = Math.max(0.08, Math.abs(Math.cos((1.0 - flipProgress) * Math.PI / 2)));
+            nameplate.textContent = p.display_name || p.name || '???';
+            nameplate.classList.add('revealed');
+            nameplate.classList.remove('pulsing');
+            nameplate.style.transform = flipBin < 7 ? 'scaleX(' + scaleX.toFixed(3) + ')' : 'scale(1)';
+            nameplate.style.boxShadow = '';
+          }} else {{
+            nameplate.textContent = '???';
+            nameplate.classList.remove('revealed');
+            if (pulsePhase >= 0) {{
+              nameplate.classList.add('pulsing');
+              const pScale = 1.0 + 0.08 * pulseWave;
+              const glowAlpha = (0.35 + 0.55 * pulseWave).toFixed(2);
+              nameplate.style.transform = 'scale(' + pScale.toFixed(3) + ')';
+              nameplate.style.boxShadow = '0 0 ' + Math.round(12 + 16 * pulseWave) + 'px rgba(16,185,129,' + glowAlpha + '), 0 6px 18px rgba(2,6,23,0.8)';
+            }} else {{
+              nameplate.classList.remove('pulsing');
+              nameplate.style.transform = 'scale(1)';
+              nameplate.style.boxShadow = '';
+            }}
+          }}
         }});
+
+        if (footerCtaEl) {{
+          if (revealedCount > 0) {{
+            const remaining = Math.max(0, playersData.length - revealedCount);
+            footerCtaEl.textContent = ctaByRemaining[String(remaining)] || initialFooterCta;
+          }} else {{
+            footerCtaEl.textContent = initialFooterCta;
+          }}
+        }}
       }};
     </script>
     """
@@ -558,11 +753,18 @@ async def verify_brand_fonts_loaded(page) -> list[dict]:
     return fonts_status
 
 
-def build_this_and_that_timeline() -> tuple[list[tuple[str, float]], float]:
+def build_this_and_that_timeline(
+    player_count: int | None = None,
+) -> tuple[list[tuple[str, float]], float]:
     """
     Returns the SFX timeline and total duration for a This & That short.
+    When player_count is provided, limits reveal chimes to match get_reveal_schedule(player_count).
     """
-    return list(DEFAULT_SOUND_EVENTS), DURATION_SEC
+    if player_count is None:
+        return list(DEFAULT_SOUND_EVENTS), DURATION_SEC
+    reveal_times = set(get_reveal_schedule(player_count).values())
+    events = [(ev, ts) for ev, ts in DEFAULT_SOUND_EVENTS if ev != "correct" or ts in reveal_times]
+    return events, DURATION_SEC
 
 
 def _decode_png_to_rgba(png_bytes: bytes) -> Image.Image:
@@ -632,22 +834,27 @@ async def render_video(
     card_icon_b = _build_criteria_icon_html(crit_b, "crit-logo-b")
 
     modes = ["both", "nat_only", "pos_only", "both", "nat_only", "pos_only"]
+    reveal_schedule = get_reveal_schedule(player_count)
     prepared_players = []
     for i, p in enumerate(players):
         mode = modes[i % len(modes)]
         nat = p.get("nationality", "Unknown")
         flag = FLAG_EMOJIS.get(nat, "🌍")
         pos_short = format_position_pill(p.get("position", "Attack"), lang=norm_lang)
+        raw_name = str(p.get("name", "")).strip()
 
         prepared_players.append(
             {
                 "idx": i,
+                "name": raw_name,
+                "display_name": format_nameplate_text(raw_name),
                 "top": layouts[i]["top"],
                 "left": layouts[i]["left"],
                 "mode": mode,
                 "flag": flag,
                 "pos": pos_short,
                 "pair_group": i // 2,
+                "reveal_time": reveal_schedule.get(i),
             }
         )
 
@@ -658,7 +865,7 @@ async def render_video(
         os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="this_and_that_render_") as temp_dir:
-        sfx_timeline, total_duration = build_this_and_that_timeline()
+        sfx_timeline, total_duration = build_this_and_that_timeline(player_count=player_count)
         total_frames = int(math.ceil(total_duration * FPS))
 
         music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
