@@ -6160,8 +6160,8 @@ async function runTests() {
     );
     assert.strictEqual(
       pnp.resolveGamePageUrl('linem_up', 'europa-league').includes('league=europa-league'),
-      false,
-      'resolveGamePageUrl must strip europa-league for linem_up'
+      true,
+      'resolveGamePageUrl must preserve compatible europa-league pack for linem_up'
     );
 
     // 2. renderResultModal filters excluded packs and renders getRevealedAnswer()

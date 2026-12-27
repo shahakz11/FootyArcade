@@ -39,7 +39,7 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/og/league-europa-league-en.png"/>
     <meta name="twitter:image:alt" content="Playmaker — UEFA Europa League Trivia Games &amp; Daily Quizzes"/>
 
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var t="light",e="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var n=JSON.parse(d);n&&typeof n=="object"&&((n.theme==="light"||n.theme==="dark")&&(t=n.theme),(n.contrast==="high"||n.contrast==="default")&&(e=n.contrast))}}catch{}var o=typeof document<"u"?document.documentElement:null;if(o&&(o.setAttribute("data-theme",t),o.setAttribute("data-contrast",e),o.classList&&(t==="dark"?o.classList.add("dark"):o.classList.remove("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var i=t==="dark"?"#0f172a":"#f8fafc",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",i)}})(),(function(){var t=null;try{t=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}t==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})(),(function(){var t=window;if(t.addEventListener){var e=t.__faPwaBuffer={prompt:null,installed:!1,onPrompt:function(d){d.preventDefault(),e.prompt=d},onInstalled:function(){e.installed=!0,e.prompt=null}};t.addEventListener("beforeinstallprompt",e.onPrompt),t.addEventListener("appinstalled",e.onInstalled)}})();</script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",m,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),m=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const l=n?.documentElement;if(l&&(r(l,"data-theme",s),r(l,"data-contrast",m?"high":"default"),l.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const i=c?"granted":"denied",u={ad_storage:i,ad_user_data:i,ad_personalization:i,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=i),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i,a=(f,w)=>{if(!f.includes("="))return f;const d=new URLSearchParams(f);if(w&&d.has("c"))return"";for(const[h,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(h)||h==="league"&&!t.test(g.trim()))&&d.delete(h,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -49,14 +49,14 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=124"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=124"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-45RSSTDW.js"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-K7XARG5P.js"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-TEHLZH4K.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=124" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=126"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=126"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-3FLLRTD4.js"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-IIPRONBO.js"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-VPXW7EIR.js"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=126" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=124"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=126"/>
     </noscript>
     <style>
         :root {
@@ -97,7 +97,8 @@
             "url": "https://playmaker.best/contact.html",
             "availableLanguage": [
               "English",
-              "Spanish"
+              "Spanish",
+              "Portuguese"
             ]
           },
           "sameAs": [
@@ -147,7 +148,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/leagues/europa-league/#itemlist",
           "name": "UEFA Europa League Trivia Challenges",
-          "numberOfItems": 11,
+          "numberOfItems": 12,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -164,54 +165,60 @@
             {
               "@type": "ListItem",
               "position": 3,
+              "name": "LIN'EM UP",
+              "url": "https://playmaker.best/leagues/europa-league/linem-up/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
               "name": "TRANSFER DESTINATION",
               "url": "https://playmaker.best/leagues/europa-league/transfer-destination/"
             },
             {
               "@type": "ListItem",
-              "position": 4,
+              "position": 5,
               "name": "TEAMMATES",
               "url": "https://playmaker.best/leagues/europa-league/teammates/"
             },
             {
               "@type": "ListItem",
-              "position": 5,
+              "position": 6,
               "name": "MORE OR LESS",
               "url": "https://playmaker.best/leagues/europa-league/more-or-less/"
             },
             {
               "@type": "ListItem",
-              "position": 6,
+              "position": 7,
               "name": "PASSPORT FC",
               "url": "https://playmaker.best/leagues/europa-league/passport-fc/"
             },
             {
               "@type": "ListItem",
-              "position": 7,
+              "position": 8,
               "name": "THIS & THAT",
               "url": "https://playmaker.best/leagues/europa-league/this-and-that/"
             },
             {
               "@type": "ListItem",
-              "position": 8,
+              "position": 9,
               "name": "CLUB CONNECT",
               "url": "https://playmaker.best/leagues/europa-league/club-connect/"
             },
             {
               "@type": "ListItem",
-              "position": 9,
+              "position": 10,
               "name": "PLAYER CHAIN",
               "url": "https://playmaker.best/leagues/europa-league/player-chain/"
             },
             {
               "@type": "ListItem",
-              "position": 10,
+              "position": 11,
               "name": "PLAYED WITH",
               "url": "https://playmaker.best/leagues/europa-league/played-with/"
             },
             {
               "@type": "ListItem",
-              "position": 11,
+              "position": 12,
               "name": "ANYONE BUT",
               "url": "https://playmaker.best/leagues/europa-league/anyone-but/"
             }
@@ -716,28 +723,28 @@
               "@type": "Question",
               "eduQuestionType": "Multiple choice",
               "position": 15,
-              "name": "How many goals did Bruno Fernandes score to win the 2019/20 UEFA Europa League UEL Top Scorer?",
-              "text": "How many goals did Bruno Fernandes score to win the 2019/20 UEFA Europa League UEL Top Scorer?",
+              "name": "What was the official scoreline in the UEFA Europa League classic Tottenham vs Manchester United (2025-05-21)?",
+              "text": "What was the official scoreline in the UEFA Europa League classic Tottenham vs Manchester United (2025-05-21)?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "8",
+                "text": "1-0",
                 "comment": {
                   "@type": "Comment",
-                  "text": "Bruno Fernandes scored 8 goals in the 2019/20 UEFA Europa League campaign."
+                  "text": "Tottenham vs Manchester United finished 1-0 at Estadio de San Mamés."
                 }
               },
               "suggestedAnswer": [
                 {
                   "@type": "Answer",
-                  "text": "10"
+                  "text": "3-1"
                 },
                 {
                   "@type": "Answer",
-                  "text": "12"
+                  "text": "2-2"
                 },
                 {
                   "@type": "Answer",
-                  "text": "6"
+                  "text": "2-1"
                 }
               ]
             }
@@ -792,9 +799,21 @@
         <section id="fa-league-hub-progress" data-league-slug="europa-league" data-league-name="UEFA Europa League" class="min-h-[116px] sm:min-h-[72px]" aria-label="League Progress"></section>
 
         <section class="space-y-3 sm:space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 sm:pb-3">
-                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">PLAY TODAY'S UEFA EUROPA LEAGUE CHALLENGES</h2>
-                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">11 INSTANT-PLAY MODES</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">PLAY TODAY'S UEFA EUROPA LEAGUE CHALLENGES</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">12 INSTANT-PLAY MODES</span>
+                </div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="Play mode">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>2P Pass & Play</span>
+                    </button>
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/leagues/europa-league/top-scorers/" data-league-slug="europa-league" data-game-id="top_scorers" data-pack-total="127" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
@@ -825,6 +844,22 @@
                         <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Name all-time record signings for UEFA Europa League clubs using verified Transfermarkt fees.</p>
                     </div>
                     <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-cyan">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/leagues/europa-league/linem-up/" data-league-slug="europa-league" data-game-id="linem_up" data-pack-total="20" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-lime">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">scoreboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-lime">20 MATCHES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-lime">LIN'EM UP</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identify the starting XI from 20 iconic UEFA Europa League matches.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-lime">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
                         <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
@@ -1062,13 +1097,13 @@
                         <div class="text-xs text-on-surface-variant mt-1"><strong class="text-accent">Sampdoria</strong> — Roma signed Patrik Schick from Sampdoria for €42M in 2018.</div>
                     </li>
                     <li class="py-2.5 border-b border-white/5 last:border-b-0">
-                        <div class="font-title text-sm font-semibold text-on-background">15. How many goals did Bruno Fernandes score to win the 2019/20 UEFA Europa League UEL Top Scorer?</div>
-                        <div class="text-xs text-on-surface-variant mt-1"><strong class="text-accent">8</strong> — Bruno Fernandes scored 8 goals in the 2019/20 UEFA Europa League campaign.</div>
+                        <div class="font-title text-sm font-semibold text-on-background">15. What was the official scoreline in the UEFA Europa League classic Tottenham vs Manchester United (2025-05-21)?</div>
+                        <div class="text-xs text-on-surface-variant mt-1"><strong class="text-accent">1-0</strong> — Tottenham vs Manchester United finished 1-0 at Estadio de San Mamés.</div>
                     </li>
                 </ol>
             </details>
 
-            <script type="application/json" id="fa-league-quiz-data">{"lang": "en", "league": "UEFA Europa League", "questions": [{"id": "europa-league-q1", "prompt": "Who won the 2025/26 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Marcus Rashford & Victor Boniface", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang", "Igor Jesus"], "correctIndex": 3, "answer": "Igor Jesus", "explanation": "Igor Jesus (Nottingham Forest) topped the 2025/26 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q2", "prompt": "Who won the 2024/25 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "Pierre-Emerick Aubameyang", "Marcus Rashford & Victor Boniface"], "correctIndex": 0, "answer": "Ayoub El Kaabi & Bruno Fernandes", "explanation": "Ayoub El Kaabi & Bruno Fernandes (Olympiacos / Manchester United) topped the 2024/25 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q3", "prompt": "Who won the 2023/24 UEFA Europa League UEL Top Scorer with 10 goals?", "options": ["Igor Jesus", "Marcus Rashford & Victor Boniface", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang"], "correctIndex": 3, "answer": "Pierre-Emerick Aubameyang", "explanation": "Pierre-Emerick Aubameyang (Marseille) topped the 2023/24 UEFA Europa League charts with 10 goals."}, {"id": "europa-league-q4", "prompt": "Who won the 2022/23 UEFA Europa League UEL Top Scorer with 6 goals?", "options": ["Marcus Rashford & Victor Boniface", "Igor Jesus", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang"], "correctIndex": 0, "answer": "Marcus Rashford & Victor Boniface", "explanation": "Marcus Rashford & Victor Boniface (Manchester United / Union SG) topped the 2022/23 UEFA Europa League charts with 6 goals."}, {"id": "europa-league-q5", "prompt": "Who won the 2021/22 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "James Tavernier", "Pierre-Emerick Aubameyang"], "correctIndex": 2, "answer": "James Tavernier", "explanation": "James Tavernier (Rangers) topped the 2021/22 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q6", "prompt": "Who won the 2020/21 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı", "Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "Pierre-Emerick Aubameyang"], "correctIndex": 0, "answer": "Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı", "explanation": "Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı (Roma / Villarreal / Benfica / Lille) topped the 2020/21 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q7", "prompt": "Which player holds Lazio's verified Transfermarkt record fee (€56.8M)?", "options": ["Patrik Schick", "Jules Koundé", "Enzo Fernández", "Hernán Crespo"], "correctIndex": 3, "answer": "Hernán Crespo", "explanation": "Hernán Crespo joined Lazio from Parma for €56.8M in 2000."}, {"id": "europa-league-q8", "prompt": "Which player holds Benfica's verified Transfermarkt record fee (€44.2M)?", "options": ["Hernán Crespo", "Enzo Fernández", "Jules Koundé", "Patrik Schick"], "correctIndex": 1, "answer": "Enzo Fernández", "explanation": "Enzo Fernández joined Benfica from River Plate for €44.2M in 2022."}, {"id": "europa-league-q9", "prompt": "Which player holds Roma's verified Transfermarkt record fee (€42M)?", "options": ["Hernán Crespo", "Jules Koundé", "Enzo Fernández", "Patrik Schick"], "correctIndex": 3, "answer": "Patrik Schick", "explanation": "Patrik Schick joined Roma from Sampdoria for €42M in 2018."}, {"id": "europa-league-q10", "prompt": "Which player holds Sevilla's verified Transfermarkt record fee (€35M)?", "options": ["Patrik Schick", "Enzo Fernández", "Jules Koundé", "Hernán Crespo"], "correctIndex": 2, "answer": "Jules Koundé", "explanation": "Jules Koundé joined Sevilla from G. Bordeaux for €35M in 2019."}, {"id": "europa-league-q11", "prompt": "Which player holds Bayer Leverkusen's verified Transfermarkt record fee (€35M)?", "options": ["Hernán Crespo", "Enzo Fernández", "Patrik Schick", "Jarell Quansah"], "correctIndex": 3, "answer": "Jarell Quansah", "explanation": "Jarell Quansah joined Bayer Leverkusen from Liverpool for €35M in 2025."}, {"id": "europa-league-q12", "prompt": "From which club did Lazio sign Hernán Crespo for €56.8M (2000)?", "options": ["Parma", "Sampdoria", "G. Bordeaux", "River Plate"], "correctIndex": 0, "answer": "Parma", "explanation": "Lazio signed Hernán Crespo from Parma for €56.8M in 2000."}, {"id": "europa-league-q13", "prompt": "From which club did Benfica sign Enzo Fernández for €44.2M (2022)?", "options": ["Sampdoria", "G. Bordeaux", "Parma", "River Plate"], "correctIndex": 3, "answer": "River Plate", "explanation": "Benfica signed Enzo Fernández from River Plate for €44.2M in 2022."}, {"id": "europa-league-q14", "prompt": "From which club did Roma sign Patrik Schick for €42M (2018)?", "options": ["Parma", "G. Bordeaux", "Sampdoria", "River Plate"], "correctIndex": 2, "answer": "Sampdoria", "explanation": "Roma signed Patrik Schick from Sampdoria for €42M in 2018."}, {"id": "europa-league-q15", "prompt": "How many goals did Bruno Fernandes score to win the 2019/20 UEFA Europa League UEL Top Scorer?", "options": ["10", "8", "12", "6"], "correctIndex": 1, "answer": "8", "explanation": "Bruno Fernandes scored 8 goals in the 2019/20 UEFA Europa League campaign."}]}</script>
+            <script type="application/json" id="fa-league-quiz-data">{"lang": "en", "league": "UEFA Europa League", "questions": [{"id": "europa-league-q1", "prompt": "Who won the 2025/26 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Marcus Rashford & Victor Boniface", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang", "Igor Jesus"], "correctIndex": 3, "answer": "Igor Jesus", "explanation": "Igor Jesus (Nottingham Forest) topped the 2025/26 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q2", "prompt": "Who won the 2024/25 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "Pierre-Emerick Aubameyang", "Marcus Rashford & Victor Boniface"], "correctIndex": 0, "answer": "Ayoub El Kaabi & Bruno Fernandes", "explanation": "Ayoub El Kaabi & Bruno Fernandes (Olympiacos / Manchester United) topped the 2024/25 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q3", "prompt": "Who won the 2023/24 UEFA Europa League UEL Top Scorer with 10 goals?", "options": ["Igor Jesus", "Marcus Rashford & Victor Boniface", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang"], "correctIndex": 3, "answer": "Pierre-Emerick Aubameyang", "explanation": "Pierre-Emerick Aubameyang (Marseille) topped the 2023/24 UEFA Europa League charts with 10 goals."}, {"id": "europa-league-q4", "prompt": "Who won the 2022/23 UEFA Europa League UEL Top Scorer with 6 goals?", "options": ["Marcus Rashford & Victor Boniface", "Igor Jesus", "Ayoub El Kaabi & Bruno Fernandes", "Pierre-Emerick Aubameyang"], "correctIndex": 0, "answer": "Marcus Rashford & Victor Boniface", "explanation": "Marcus Rashford & Victor Boniface (Manchester United / Union SG) topped the 2022/23 UEFA Europa League charts with 6 goals."}, {"id": "europa-league-q5", "prompt": "Who won the 2021/22 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "James Tavernier", "Pierre-Emerick Aubameyang"], "correctIndex": 2, "answer": "James Tavernier", "explanation": "James Tavernier (Rangers) topped the 2021/22 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q6", "prompt": "Who won the 2020/21 UEFA Europa League UEL Top Scorer with 7 goals?", "options": ["Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı", "Ayoub El Kaabi & Bruno Fernandes", "Igor Jesus", "Pierre-Emerick Aubameyang"], "correctIndex": 0, "answer": "Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı", "explanation": "Borja Mayoral & Gerard Moreno & Pizzi & Yusuf Yazıcı (Roma / Villarreal / Benfica / Lille) topped the 2020/21 UEFA Europa League charts with 7 goals."}, {"id": "europa-league-q7", "prompt": "Which player holds Lazio's verified Transfermarkt record fee (€56.8M)?", "options": ["Patrik Schick", "Jules Koundé", "Enzo Fernández", "Hernán Crespo"], "correctIndex": 3, "answer": "Hernán Crespo", "explanation": "Hernán Crespo joined Lazio from Parma for €56.8M in 2000."}, {"id": "europa-league-q8", "prompt": "Which player holds Benfica's verified Transfermarkt record fee (€44.2M)?", "options": ["Hernán Crespo", "Enzo Fernández", "Jules Koundé", "Patrik Schick"], "correctIndex": 1, "answer": "Enzo Fernández", "explanation": "Enzo Fernández joined Benfica from River Plate for €44.2M in 2022."}, {"id": "europa-league-q9", "prompt": "Which player holds Roma's verified Transfermarkt record fee (€42M)?", "options": ["Hernán Crespo", "Jules Koundé", "Enzo Fernández", "Patrik Schick"], "correctIndex": 3, "answer": "Patrik Schick", "explanation": "Patrik Schick joined Roma from Sampdoria for €42M in 2018."}, {"id": "europa-league-q10", "prompt": "Which player holds Sevilla's verified Transfermarkt record fee (€35M)?", "options": ["Patrik Schick", "Enzo Fernández", "Jules Koundé", "Hernán Crespo"], "correctIndex": 2, "answer": "Jules Koundé", "explanation": "Jules Koundé joined Sevilla from G. Bordeaux for €35M in 2019."}, {"id": "europa-league-q11", "prompt": "Which player holds Bayer Leverkusen's verified Transfermarkt record fee (€35M)?", "options": ["Hernán Crespo", "Enzo Fernández", "Patrik Schick", "Jarell Quansah"], "correctIndex": 3, "answer": "Jarell Quansah", "explanation": "Jarell Quansah joined Bayer Leverkusen from Liverpool for €35M in 2025."}, {"id": "europa-league-q12", "prompt": "From which club did Lazio sign Hernán Crespo for €56.8M (2000)?", "options": ["Parma", "Sampdoria", "G. Bordeaux", "River Plate"], "correctIndex": 0, "answer": "Parma", "explanation": "Lazio signed Hernán Crespo from Parma for €56.8M in 2000."}, {"id": "europa-league-q13", "prompt": "From which club did Benfica sign Enzo Fernández for €44.2M (2022)?", "options": ["Sampdoria", "G. Bordeaux", "Parma", "River Plate"], "correctIndex": 3, "answer": "River Plate", "explanation": "Benfica signed Enzo Fernández from River Plate for €44.2M in 2022."}, {"id": "europa-league-q14", "prompt": "From which club did Roma sign Patrik Schick for €42M (2018)?", "options": ["Parma", "G. Bordeaux", "Sampdoria", "River Plate"], "correctIndex": 2, "answer": "Sampdoria", "explanation": "Roma signed Patrik Schick from Sampdoria for €42M in 2018."}, {"id": "europa-league-q15", "prompt": "What was the official scoreline in the UEFA Europa League classic Tottenham vs Manchester United (2025-05-21)?", "options": ["3-1", "2-2", "1-0", "2-1"], "correctIndex": 2, "answer": "1-0", "explanation": "Tottenham vs Manchester United finished 1-0 at Estadio de San Mamés."}]}</script>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -1283,6 +1318,81 @@
             </div>
         </section>
 
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">ICONIC UEFA EUROPA LEAGUE MATCHES IN LIN'EM UP (20 VERIFIED)</h2>
+                <a href="/games/linem_up.html" class="inline-flex items-center min-h-[44px] font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">Play Lin'em Up</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202501" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2025-05-21</span>
+                            <span class="fa-accent-lime">Final</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Tottenham vs Manchester United</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Estadio de San Mamés</span>
+                            <span class="text-on-background font-bold">1–0</span>
+                        </div>
+                    </a>
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202502" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2025-04-17</span>
+                            <span class="fa-accent-lime">Quarter-Finals</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Manchester United vs Lyon</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Old Trafford</span>
+                            <span class="text-on-background font-bold">5–4</span>
+                        </div>
+                    </a>
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202401" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2024-05-22</span>
+                            <span class="fa-accent-lime">Final</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Atalanta vs Bayer Leverkusen</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Aviva Stadium</span>
+                            <span class="text-on-background font-bold">3–0</span>
+                        </div>
+                    </a>
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202402" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2024-04-11</span>
+                            <span class="fa-accent-lime">Quarter-Finals</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Liverpool vs Atalanta</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Anfield</span>
+                            <span class="text-on-background font-bold">0–3</span>
+                        </div>
+                    </a>
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202301" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2023-05-31</span>
+                            <span class="fa-accent-lime">Final</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Sevilla vs Roma</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Puskás Aréna</span>
+                            <span class="text-on-background font-bold">1–1</span>
+                        </div>
+                    </a>
+                    <a href="/games/linem_up.html?league=europa-league&amp;match=91202302" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>2023-05-18</span>
+                            <span class="fa-accent-lime">Semi-Finals</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">Sevilla vs Juventus</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>Ramón Sánchez-Pizjuán</span>
+                            <span class="text-on-background font-bold">2–1</span>
+                        </div>
+                    </a>
+            </div>
+        </section>
+
         <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
             <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-accent tracking-wide">UEFA EUROPA LEAGUE TRIVIA &amp; RECORD GUIDE</h2>
             <div class="space-y-6">
@@ -1299,8 +1409,8 @@
                     <p class="font-body text-on-surface-variant text-base leading-relaxed">Just like the Champions League, Playmaker's UEFA Europa League Top Scorers boards count goals scored from the group stage or league phase through the final, excluding preliminary qualifying rounds. Winter transfers can list a forward under the club where they amassed their Europa League tally—such as Bruno Fernandes with Sporting CP in 2019/20—making club and nationality context essential when protecting your 6 lives.</p>
                 </div>
                 <div class="space-y-2">
-                    <h3 class="font-title text-lg font-bold text-on-background">Instant-Play UEFA Europa League Trivia Across 11 Scoped Modes</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Every UEFA Europa League pack on Playmaker launches immediately in your browser with zero sign-up and isolated local progress that keeps your daily global streak untouched. Drill 14 verified scoring seasons in Top Scorers, test club transfer ledgers in Top Transfers and Club Connect, trace career moves in Transfer Destination and Player Chain, and tackle Teammates, Played With, Passport FC, This &amp; That, Anyone But, and More or Less.</p>
+                    <h3 class="font-title text-lg font-bold text-on-background">Instant-Play UEFA Europa League Trivia Across 12 Scoped Modes</h3>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Every UEFA Europa League pack on Playmaker launches immediately in your browser with zero sign-up and isolated local progress that keeps your daily global streak untouched. Drill 14 verified scoring seasons in Top Scorers, reconstruct iconic knockout XIs in Lin'em Up, test club transfer ledgers in Top Transfers and Club Connect, trace career moves in Transfer Destination and Player Chain, and tackle Teammates, Played With, Passport FC, This &amp; That, Anyone But, and More or Less.</p>
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Why Europa League Pedigree Unlocks Crossover Modes</h3>
@@ -1407,12 +1517,12 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
         <div class="fa-footer-links"><a href="/about.html">About</a><span aria-hidden="true">·</span><a href="/report-bug.html">Report Bug</a><span aria-hidden="true">·</span><a href="/contact.html">Contact</a><span aria-hidden="true">·</span><a href="/privacy.html">Privacy Policy</a><span aria-hidden="true">·</span><a href="/terms.html">Terms &amp; Conditions</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings">Cookie Preferences</a><span aria-hidden="true">·</span><a href="/">Daily Arcade</a></div>
-        <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
+        <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/europa-league/">Europa League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/brasileirao/">Brasileirão Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/copa-libertadores/">Copa Libertadores Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script defer src="../../games/footy-i18n-shell.en.min.js?v=124"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=124"></script>
-    <script defer src="../../games/footy-league-hub.min.js?v=124"></script>
-    <script defer src="../../games/league-quiz.js?v=124"></script>
+    <script defer src="../../games/footy-i18n-shell.en.min.js?v=126"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=126"></script>
+    <script defer src="../../games/footy-league-hub.min.js?v=126"></script>
+    <script defer src="../../games/league-quiz.js?v=126"></script>
 </body>
 </html>

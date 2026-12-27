@@ -1547,7 +1547,163 @@ console.log(
       '✓ Test 15 Passed: _syncBannerMetrics re-runs on animationend and resets --fa-consent-height to 0px on dismiss'
     );
   }
+
+  // Test 16: Verify games/footy-consent-init.js and games/footy-consent-init.min.js scrub page_location on gtag('config', ...) without mutating window.location
+  {
+    const consentInitSrc = fs.readFileSync(
+      path.join(__dirname, '../games/footy-consent-init.js'),
+      'utf8'
+    );
+    const consentInitMin = fs.readFileSync(
+      path.join(__dirname, '../games/footy-consent-init.min.js'),
+      'utf8'
+    );
+    const cases = [
+      {
+        label: 'private ?league=AB12CD stripped',
+        href: 'https://playmaker.best/?league=AB12CD',
+        expected: 'https://playmaker.best/',
+      },
+      {
+        label: 'private ?league=AB12CD&fbclid=123 stripped while keeping utm_source',
+        href: 'https://playmaker.best/?league=AB12CD&fbclid=123&utm_source=whatsapp',
+        expected: 'https://playmaker.best/?utm_source=whatsapp',
+      },
+      {
+        label: 'private #league=AB12CD stripped',
+        href: 'https://playmaker.best/#league=AB12CD',
+        expected: 'https://playmaker.best/',
+      },
+      {
+        label: '?c=token stripped',
+        href: 'https://playmaker.best/games/linem_up.html?c=abc123token',
+        expected: 'https://playmaker.best/games/linem_up.html',
+      },
+      {
+        label: '#c=token stripped',
+        href: 'https://playmaker.best/games/linem_up.html#c=abc123token',
+        expected: 'https://playmaker.best/games/linem_up.html',
+      },
+      {
+        label: 'ad click IDs (fbclid, gclid, ttclid, twclid, msclkid) stripped',
+        href: 'https://playmaker.best/?fbclid=1&gclid=2&ttclid=3&twclid=4&msclkid=5',
+        expected: 'https://playmaker.best/',
+      },
+      {
+        label: '/index.html normalized to /',
+        href: 'https://playmaker.best/index.html',
+        expected: 'https://playmaker.best/',
+      },
+      {
+        label: '/es/index.html normalized to /es/',
+        href: 'https://playmaker.best/es/index.html?fbclid=xyz',
+        expected: 'https://playmaker.best/es/',
+      },
+      {
+        label: 'public ?league=ligue-1 preserved',
+        href: 'https://playmaker.best/games/top_scorers.html?league=ligue-1',
+        expected: 'https://playmaker.best/games/top_scorers.html?league=ligue-1',
+      },
+      {
+        label: 'Spanish alias ?league=mundial preserved',
+        href: 'https://playmaker.best/es/games/top_scorers.html?league=mundial&fbclid=999',
+        expected: 'https://playmaker.best/es/games/top_scorers.html?league=mundial',
+      },
+      {
+        label: 'public ?league=europa-league preserved while private code stripped',
+        href: 'https://playmaker.best/games/top_scorers.html?league=AB12CD&league=europa-league',
+        expected: 'https://playmaker.best/games/top_scorers.html?league=europa-league',
+      },
+      {
+        label: 'benign anchor #faq preserved',
+        href: 'https://playmaker.best/index.html#faq',
+        expected: 'https://playmaker.best/#faq',
+      },
+    ];
+
+    for (const [variantName, code] of [
+      ['footy-consent-init.js', consentInitSrc],
+      ['footy-consent-init.min.js', consentInitMin],
+    ]) {
+      for (const tc of cases) {
+        const parsed = new URL(tc.href);
+        const locObj = {
+          href: tc.href,
+          pathname: parsed.pathname,
+          search: parsed.search,
+          hash: parsed.hash,
+          hostname: parsed.hostname,
+        };
+        const mockWin = {
+          location: locObj,
+          dataLayer: [],
+          addEventListener: () => {},
+        };
+        mockWin.window = mockWin;
+        const sandbox = {
+          window: mockWin,
+          document: {
+            documentElement: {
+              setAttribute: () => {},
+              classList: { add: () => {}, remove: () => {} },
+            },
+            querySelector: () => null,
+            head: { appendChild: () => {} },
+            createElement: () => ({ setAttribute: () => {} }),
+          },
+          localStorage: {
+            getItem: () => {
+              throw new Error('Private browsing SecurityError');
+            },
+          },
+          URL,
+          URLSearchParams,
+          Date,
+        };
+        vm.runInNewContext(code, sandbox);
+
+        const consentEntry = mockWin.dataLayer.find(
+          (args) => args[0] === 'consent' && args[1] === 'default'
+        );
+        assert.ok(consentEntry, `${variantName} (${tc.label}) must emit consent default`);
+        assert.strictEqual(
+          consentEntry[2].analytics_storage,
+          'denied',
+          `${variantName} (${tc.label}) must default analytics_storage to denied on storage error`
+        );
+        assert.strictEqual(
+          consentEntry[2].wait_for_update,
+          500,
+          `${variantName} (${tc.label}) must preserve wait_for_update: 500`
+        );
+
+        const configEntry = mockWin.dataLayer.find(
+          (args) => args[0] === 'config' && args[1] === 'G-8BC1041NX3'
+        );
+        assert.ok(configEntry, `${variantName} (${tc.label}) must emit gtag config`);
+        assert.strictEqual(
+          configEntry[2]?.page_location,
+          tc.expected,
+          `${variantName} (${tc.label}) page_location mismatch`
+        );
+        assert.strictEqual(
+          locObj.href,
+          tc.href,
+          `${variantName} (${tc.label}) must never mutate window.location.href`
+        );
+        assert.strictEqual(
+          locObj.search,
+          parsed.search,
+          `${variantName} (${tc.label}) must never mutate window.location.search`
+        );
+      }
+    }
+
+    console.log(
+      '✓ Test 16 Passed: footy-consent-init.js and footy-consent-init.min.js scrub page_location on gtag config without mutating window.location'
+    );
+  }
 }
 
-console.log('\n🎉 ALL 15 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+console.log('\n🎉 ALL 16 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

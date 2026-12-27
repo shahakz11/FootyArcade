@@ -51,9 +51,10 @@
       !/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(
         gameId
       ) ||
-      (!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(slug) &&
-        (slug !== 'world-cup' || gameId === 'club_connect') &&
-        (slug !== 'europa-league' || gameId === 'linem_up'))
+      (!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(
+        slug
+      ) &&
+        (slug !== 'world-cup' || gameId === 'club_connect'))
     ) {
       return;
     }

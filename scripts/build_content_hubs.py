@@ -788,12 +788,13 @@ LEAGUE_CONFIGS = [
                 "in 2019/20—making club and nationality context essential when protecting your 6 lives.",
             ),
             (
-                "Instant-Play UEFA Europa League Trivia Across 11 Scoped Modes",
+                "Instant-Play UEFA Europa League Trivia Across 12 Scoped Modes",
                 "Every UEFA Europa League pack on Playmaker launches immediately in your browser with "
                 "zero sign-up and isolated local progress that keeps your daily global streak untouched. "
-                "Drill 14 verified scoring seasons in Top Scorers, test club transfer ledgers in Top "
-                "Transfers and Club Connect, trace career moves in Transfer Destination and Player Chain, "
-                "and tackle Teammates, Played With, Passport FC, This & That, Anyone But, and More or Less.",
+                "Drill 14 verified scoring seasons in Top Scorers, reconstruct iconic knockout XIs in "
+                "Lin'em Up, test club transfer ledgers in Top Transfers and Club Connect, trace career "
+                "moves in Transfer Destination and Player Chain, and tackle Teammates, Played With, "
+                "Passport FC, This & That, Anyone But, and More or Less.",
             ),
             (
                 "Why Europa League Pedigree Unlocks Crossover Modes",
@@ -844,12 +845,13 @@ LEAGUE_CONFIGS = [
                 "tus 6 vidas.",
             ),
             (
-                "Trivia gratuita de la UEFA Europa League en 11 modos específicos",
+                "Trivia gratuita de la UEFA Europa League en 12 modos específicos",
                 "Cada pack de la UEFA Europa League se abre al instante en tu navegador sin registro y "
                 "guarda tu progreso por separado para no alterar tu racha diaria global. Pon a prueba "
-                "14 campañas en Máximos Goleadores, domina fichajes en Top Fichajes y Conexión de Clubes, "
-                "recorre trayectorias en Destino de Fichaje y Cadena de Jugadores, y completa retos en "
-                "Compañeros, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
+                "14 campañas en Máximos Goleadores, reconstruye alineaciones históricas en Once Inicial, "
+                "domina fichajes en Top Fichajes y Conexión de Clubes, recorre trayectorias en Destino "
+                "de Fichaje y Cadena de Jugadores, y completa retos en Compañeros, Jugó Con, Pasaporte "
+                "FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
             ),
             (
                 "Por qué conocer la Europa League te da ventaja en todos los modos",
@@ -1998,11 +2000,13 @@ def load_datasets(root_dir):
 
     # 3. Lin'em Up matches by competition_name
     linem_by_comp = defaultdict(list)
-    linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
-    with open(linem_json, encoding="utf-8") as f:
-        for m in json.load(f):
-            comp = m.get("competition_name", "").strip()
-            linem_by_comp[comp].append(m)
+    for linem_fname in ("daily_linem_up_games.json", "europa_league_linem_up.json"):
+        linem_json = os.path.join(root_dir, "data", linem_fname)
+        if os.path.isfile(linem_json):
+            with open(linem_json, encoding="utf-8") as f:
+                for m in json.load(f):
+                    comp = m.get("competition_name", "").strip()
+                    linem_by_comp[comp].append(m)
 
     # 4. Nationality transfers (1,800 rows across 50 FIFA nationalities)
     nat_transfers_by_nation = defaultdict(dict)
@@ -2261,8 +2265,8 @@ def compute_league_records(
 def _resolve_hub_og_image_url(canonical_path, lang):
     """Returns the localized 1200x630 OG card URL for a hub, guide, trivia, or answers route."""
     norm = str(canonical_path or "").strip().lower()
-    lang_code = "es" if lang == "es" else "en"
-    if norm.startswith(("/leagues/", "/es/ligas/")):
+    lang_code = "pt" if lang == "pt" else ("es" if lang == "es" else "en")
+    if norm.startswith(("/leagues/", "/es/ligas/", "/pt/ligas/")):
         category = "leagues"
     elif norm.startswith(("/guides/", "/es/guias/")):
         category = "guides"
@@ -2270,9 +2274,9 @@ def _resolve_hub_og_image_url(canonical_path, lang):
         category = "trivia"
     elif norm.startswith(("/answers/", "/es/respuestas/")):
         category = "answers"
-    elif norm.startswith(("/clubs/", "/es/clubes/")):
+    elif norm.startswith(("/clubs/", "/es/clubes/", "/pt/clubes/")):
         category = "clubs"
-    elif norm.startswith(("/nations/", "/es/selecciones/")):
+    elif norm.startswith(("/nations/", "/es/selecciones/", "/pt/selecoes/")):
         category = "nations"
     else:
         return f"{SITE_URL}/assets/og/default-{lang_code}.png"
@@ -2293,12 +2297,29 @@ def render_head(
     extra_stylesheets=(),
     og_image_url=None,
     og_image_alt=None,
+    pt_path=None,
 ):
     canonical_url = f"{SITE_URL}{canonical_path}"
     en_url = f"{SITE_URL}{en_path}"
     es_url = f"{SITE_URL}{es_path}"
-    og_locale = "es_ES" if lang == "es" else "en_US"
-    og_locale_alt = "en_US" if lang == "es" else "es_ES"
+    pt_url = f"{SITE_URL}{pt_path}" if pt_path else None
+    is_pt = lang == "pt"
+    is_es = lang == "es"
+    html_lang = "pt-BR" if is_pt else ("es" if is_es else "en")
+    og_locale = "pt_BR" if is_pt else ("es_ES" if is_es else "en_US")
+    og_locale_alts = []
+    if is_pt:
+        og_locale_alts = ["en_US", "es_ES"]
+    elif is_es:
+        og_locale_alts = ["en_US"] + (["pt_BR"] if pt_url else [])
+    else:
+        og_locale_alts = ["es_ES"] + (["pt_BR"] if pt_url else [])
+    og_locale_alt_tags = "\n".join(
+        f'    <meta property="og:locale:alternate" content="{loc}"/>' for loc in og_locale_alts
+    )
+    pt_hreflang_tag = (
+        f'\n    <link rel="alternate" hreflang="pt-BR" href="{pt_url}"/>' if pt_url else ""
+    )
     resolved_og_image = og_image_url or _resolve_hub_og_image_url(canonical_path, lang)
     resolved_og_alt = og_image_alt or f"Playmaker — {title.replace(' | Playmaker', '')}"
     if compact_jsonld:
@@ -2308,7 +2329,9 @@ def render_head(
         indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
     manifest_href = (
-        f"{asset_prefix}es/manifest.json" if lang == "es" else f"{asset_prefix}manifest.json"
+        f"{asset_prefix}pt/manifest.json"
+        if is_pt
+        else (f"{asset_prefix}es/manifest.json" if is_es else f"{asset_prefix}manifest.json")
     )
     from fetch_daily import get_static_footy_shell_chunks
 
@@ -2320,7 +2343,7 @@ def render_head(
         for chunk in get_static_footy_shell_chunks(_ROOT_DIR)
     )
     return f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{html_lang}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -2329,7 +2352,7 @@ def render_head(
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
     <link rel="canonical" href="{canonical_url}"/>
     <link rel="alternate" hreflang="en" href="{en_url}"/>
-    <link rel="alternate" hreflang="es" href="{es_url}"/>
+    <link rel="alternate" hreflang="es" href="{es_url}"/>{pt_hreflang_tag}
     <link rel="alternate" hreflang="x-default" href="{en_url}"/>
 
     <link rel="manifest" href="{manifest_href}"/>
@@ -2353,7 +2376,7 @@ def render_head(
     <meta property="og:image:alt" content="{esc_attr(resolved_og_alt)}"/>
     <meta property="og:type" content="{og_type}"/>
     <meta property="og:locale" content="{og_locale}"/>
-    <meta property="og:locale:alternate" content="{og_locale_alt}"/>
+{og_locale_alt_tags}
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="{esc_attr(title)}"/>
     <meta name="twitter:description" content="{esc_attr(description)}"/>
@@ -2395,28 +2418,54 @@ def render_head(
 </head>"""
 
 
-def render_header(lang, asset_prefix, en_path, es_path):
+def render_header(lang, asset_prefix, en_path, es_path, pt_path=None):
     is_es = lang == "es"
-    home_href = "/es/" if is_es else "/"
-    badge_text = "ARCADE DIARIO" if is_es else "DAILY ARCADE"
-    en_cls = (
-        "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
-        if is_es
-        else "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+    is_pt = lang == "pt"
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    badge_text = "ARCADE DIÁRIO" if is_pt else ("ARCADE DIARIO" if is_es else "DAILY ARCADE")
+    active_cls = "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+    idle_cls = "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+    en_cls = active_cls if (not is_es and not is_pt) else idle_cls
+    es_cls = active_cls if is_es else idle_cls
+    pt_cls = active_cls if is_pt else idle_cls
+    en_title = (
+        "Mudar para Inglês" if is_pt else ("Cambiar a Inglés" if is_es else "Switch to English")
     )
-    es_cls = (
-        "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
-        if is_es
-        else "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+    es_title = (
+        "Mudar para Espanhol" if is_pt else ("Cambiar a Español" if is_es else "Switch to Spanish")
     )
-    en_title = "Cambiar a Inglés" if is_es else "Switch to English"
-    es_title = "Cambiar a Español" if is_es else "Switch to Spanish"
-    en_label = '<span lang="en">EN</span>' if is_es else "EN"
+    pt_title = (
+        "Mudar para Português"
+        if is_pt
+        else ("Cambiar a Portugués" if is_es else "Switch to Portuguese")
+    )
+    en_label = "EN" if (not is_es and not is_pt) else '<span lang="en">EN</span>'
     es_label = "ES" if is_es else '<span lang="es">ES</span>'
-    ig_aria = "Playmaker en Instagram" if is_es else "Playmaker on Instagram"
-    tt_aria = "Playmaker en TikTok" if is_es else "Playmaker on TikTok"
-    yt_aria = "Playmaker en YouTube" if is_es else "Playmaker on YouTube"
-    home_aria = "Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home"
+    pt_label = "PT" if is_pt else '<span lang="pt-BR">PT</span>'
+    pt_part = (
+        f'\n                <span class="text-white/20 text-[10px] select-none">|</span>\n'
+        f'                <a href="{pt_path}" onclick="if(typeof FootyI18n!==\'undefined\')FootyI18n.setLang(\'pt\')" class="{pt_cls}" title="{pt_title}" hreflang="pt-BR">{pt_label}</a>'
+        if pt_path
+        else ""
+    )
+    ig_aria = (
+        "Playmaker no Instagram"
+        if is_pt
+        else ("Playmaker en Instagram" if is_es else "Playmaker on Instagram")
+    )
+    tt_aria = (
+        "Playmaker no TikTok"
+        if is_pt
+        else ("Playmaker en TikTok" if is_es else "Playmaker on TikTok")
+    )
+    yt_aria = (
+        "Playmaker no YouTube"
+        if is_pt
+        else ("Playmaker en YouTube" if is_es else "Playmaker on YouTube")
+    )
+    home_aria = (
+        "Início do PLAYMAKER" if is_pt else ("Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home")
+    )
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
         <a href="{home_href}" class="flex items-center group" aria-label="{home_aria}">
@@ -2426,7 +2475,7 @@ def render_header(lang, asset_prefix, en_path, es_path):
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
                 <a href="{en_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="{en_cls}" title="{en_title}" hreflang="en">{en_label}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="{es_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="{es_cls}" title="{es_title}" hreflang="es">{es_label}</a>
+                <a href="{es_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="{es_cls}" title="{es_title}" hreflang="es">{es_label}</a>{pt_part}
             </div>
             <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
                 <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="{ig_aria}" title="Instagram">
@@ -2446,7 +2495,45 @@ def render_header(lang, asset_prefix, en_path, es_path):
 
 def render_footer(lang, asset_prefix, extra_scripts=None):
     is_es = lang == "es"
-    if is_es:
+    is_pt = lang == "pt"
+    if is_pt:
+        rights = "PLAYMAKER &copy; 2026. TODOS OS DIREITOS RESERVADOS."
+        legal = (
+            '<a href="/about.html">Sobre</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/report-bug.html">Reportar Erro</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/contact.html">Contato</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/privacy.html">Política de Privacidade</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/terms.html">Termos de Uso</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferências de Cookies</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/pt/">Arcade Diário</a>'
+        )
+        hub_links = [
+            ("/pt/", "Arcade PT-BR"),
+            ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
+            ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
+            ("/pt/selecoes/brasil/", "Seleção Brasileira"),
+            ("/pt/selecoes/portugal/", "Seleção de Portugal"),
+            ("/pt/clubes/flamengo/", "Flamengo"),
+            ("/pt/clubes/palmeiras/", "Palmeiras"),
+            ("/pt/clubes/benfica/", "Benfica"),
+            ("/pt/clubes/porto/", "FC Porto"),
+            ("/pt/clubes/sporting-cp/", "Sporting CP"),
+        ]
+        guide_links = [
+            ("/pt/games/top_transfers.html", "Top Transferências"),
+            ("/pt/games/transfer_destination.html", "Destino da Transferência"),
+            ("/pt/games/top_scorers.html", "Artilheiros"),
+            ("/pt/games/linem_up.html", "Escalação"),
+            ("/pt/games/passport_fc.html", "Passaporte FC"),
+            ("/pt/games/more_or_less.html", "Mais ou Menos"),
+        ]
+    elif is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
         legal = (
             '<a href="/es/about.html">Acerca de</a>'
@@ -2468,10 +2555,13 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/ligas/premier-league/", "Premier League"),
             ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/europa-league/", "Europa League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/ligas/brasileirao/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/", "Copa Libertadores"),
             ("/es/trivia/", "Preguntas de Trivia"),
             ("/es/respuestas/", "Respuestas de Ayer"),
             ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
@@ -2499,10 +2589,13 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
             ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/europa-league/", "Europa League Trivia"),
             ("/leagues/serie-a/", "Serie A Trivia"),
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/leagues/brasileirao/", "Brasileirão Trivia"),
+            ("/leagues/copa-libertadores/", "Copa Libertadores Trivia"),
             ("/trivia/", "Football Trivia Bank"),
             ("/answers/", "Yesterday's Answers"),
             ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
@@ -2523,7 +2616,11 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             for script in extra_scripts
         )
 
-    i18n_bundle = "footy-i18n-shell.es.min.js" if is_es else "footy-i18n-shell.en.min.js"
+    i18n_bundle = (
+        "footy-i18n-shell.pt.min.js"
+        if is_pt
+        else ("footy-i18n-shell.es.min.js" if is_es else "footy-i18n-shell.en.min.js")
+    )
 
     return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>{rights}</div>
@@ -2569,6 +2666,25 @@ def _get_league_pack_total(league_slug, game_id):
         return len(puzzles) if isinstance(puzzles, list) else 0
     except Exception:
         return 0
+
+
+def get_league_pack_summary():
+    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS."""
+    from scripts import build_league_packs
+
+    packs_by_slug = {}
+    total_packs = 0
+    for cfg in LEAGUE_CONFIGS:
+        slug = cfg["slug"]
+        modes = (
+            build_league_packs.INTERNATIONAL_MODES
+            if slug == "world-cup"
+            else build_league_packs.DOMESTIC_MODES
+        )
+        count = sum(1 for mode_id in modes if _get_league_pack_total(slug, mode_id) > 0)
+        packs_by_slug[slug] = count
+        total_packs += count
+    return len(LEAGUE_CONFIGS), total_packs, packs_by_slug
 
 
 def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False):
@@ -3038,7 +3154,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
-                <a href="{game_prefix}linem_up.html" class="font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
+                <a href="{game_prefix}linem_up.html" class="inline-flex items-center min-h-[44px] font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(match_cards_html)}
@@ -3366,9 +3482,21 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="min-h-[116px] sm:min-h-[72px]" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
 
         <section class="space-y-3 sm:space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 sm:pb-3">
-                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
-                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
+                </div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="{"Modo de juego" if is_es else "Play mode"}">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>{"2P Pasa y Juega" if is_es else "2P Pass & Play"}</span>
+                    </button>
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(challenge_cards_html)}
@@ -6978,6 +7106,7 @@ def _render_structured_guide_page(
         for q, a in spec["faqs"]
     )
 
+    _, total_league_packs, _ = get_league_pack_summary()
     if is_es:
         modes_h2 = (
             f"JUEGA LOS {len(display_modes)} MODOS DE PASAR Y JUGAR (2 JUGADORES)"
@@ -6988,7 +7117,7 @@ def _render_structured_guide_page(
         companion_links = [
             ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2 Jugadores)", "#39ff14"),
             ("/es/jugar/reto-online/", "Reto Online (1v1)", "#00f0ff"),
-            ("/es/jugar/practica/", "Práctica Ilimitada (83 Packs)", "#f59e0b"),
+            ("/es/jugar/practica/", f"Práctica Ilimitada ({total_league_packs} Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["es_path"],
@@ -7010,7 +7139,7 @@ def _render_structured_guide_page(
         companion_links = [
             ("/play/pass-and-play/", "Pass & Play (2-Player)", "#39ff14"),
             ("/play/online-challenge/", "Online Challenge (1v1)", "#00f0ff"),
-            ("/play/practice/", "Unlimited Practice (83 Packs)", "#f59e0b"),
+            ("/play/practice/", f"Unlimited Practice ({total_league_packs} Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["en_path"],
@@ -8266,6 +8395,782 @@ def write_manifest_page(root_dir, url_path, render_fn, build_date=None):
     return write_page(root_dir, url_path, html_out)
 
 
+LATAM_LEAGUE_CONFIGS = [
+    {
+        "slug": "brasileirao",
+        "competition_id": "BRA1",
+        "en_path": "/leagues/brasileirao/",
+        "es_path": "/es/ligas/brasileirao/",
+        "pt_path": "/pt/ligas/brasileirao/",
+        "transfer_clubs": ["Flamengo", "Palmeiras", "Botafogo"],
+        "featured_entity_links": {
+            "en": [
+                ("/clubs/flamengo/", "Flamengo Hub"),
+                ("/clubs/palmeiras/", "Palmeiras Hub"),
+                ("/nations/brazil/", "Brazil National Team"),
+                ("/leagues/copa-libertadores/", "Copa Libertadores Hub"),
+            ],
+            "es": [
+                ("/es/clubes/flamengo/", "Hub de Flamengo"),
+                ("/es/clubes/palmeiras/", "Hub de Palmeiras"),
+                ("/es/selecciones/brasil/", "Selección de Brasil"),
+                ("/es/ligas/copa-libertadores/", "Hub de Copa Libertadores"),
+            ],
+            "pt": [
+                ("/pt/clubes/flamengo/", "Hub do Flamengo"),
+                ("/pt/clubes/palmeiras/", "Hub do Palmeiras"),
+                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
+                ("/pt/ligas/copa-libertadores/", "Hub da Copa Libertadores"),
+            ],
+        },
+        "name_en": "Brasileirão Série A",
+        "name_es": "Brasileirão Série A",
+        "name_pt": "Brasileirão Série A",
+        "title_en": "Brasileirão Série A Football Trivia & Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia del Brasileirão Série A Gratis | Playmaker",
+        "title_pt": "Jogos de Trivia do Brasileirão Série A Grátis | Playmaker",
+        "desc_en": (
+            "Play free Brasileirão Série A football trivia backed by Transfermarkt data: "
+            "Flamengo, Palmeiras & Botafogo signings, verified clubs, and daily quizzes."
+        ),
+        "desc_es": (
+            "Juega gratis a trivia del Brasileirão Série A con datos de Transfermarkt: "
+            "fichajes récord de Flamengo, Palmeiras y Botafogo y retos diarios."
+        ),
+        "desc_pt": (
+            "Jogue grátis trivia do Brasileirão Série A com dados do Transfermarkt: "
+            "contratações recordes de Flamengo, Palmeiras e Botafogo e jogos diários."
+        ),
+        "hero_sub_en": (
+            "Explore Brazil's top flight through verified Transfermarkt club signings, career profiles, "
+            "and instant-play daily football trivia. Zero sign-up required."
+        ),
+        "hero_sub_es": (
+            "Explora la máxima categoría brasileña con fichajes verificados de Transfermarkt, perfiles "
+            "de carrera y retos diarios instantáneos de trivia de fútbol. Sin registro."
+        ),
+        "hero_sub_pt": (
+            "Explore a elite do futebol brasileiro com contratações verificadas do Transfermarkt, "
+            "perfis de carreira e desafios diários instantâneos. Sem cadastro."
+        ),
+        "editorial_en": [
+            (
+                "Why Brasileirão Série A Knowledge Gives You an Edge in Daily Trivia",
+                "Brazil's Série A is both South America's deepest domestic league and the world's premier "
+                "launchpad for global stars. Across Playmaker's verified Transfermarkt league membership "
+                "index (updated to June 2026), our BRA1 dataset tracks {club_count} verified clubs and "
+                "{player_count} catalogued players spanning modern stars and all-time icons. Knowing which "
+                "Brazilian clubs signed headline arrivals—led in our verified transfer ledger by "
+                "{top_transfer_player} ({top_transfer_fee} to {top_transfer_club}, {top_transfer_year})—"
+                "unlocks fast wins in Top Transfers, Transfer Destination, and Passport FC.",
+            ),
+            (
+                "Transfermarkt Verification Across Flamengo, Palmeiras, Botafogo & Beyond",
+                "Every fee and career record on this hub comes directly from Playmaker's verified "
+                "Transfermarkt datasets (updated to June 2026, normalized to Euros and excluding temporary "
+                "loan moves). From Flamengo and Palmeiras's record investments to Botafogo's continental "
+                "push, studying the verified tables above sharpens your recall before every 00:00 UTC reset.",
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Por qué dominar el Brasileirão Série A te da ventaja en la trivia diaria",
+                "La Série A de Brasil es la liga más competitiva de Sudamérica y el mayor semillero de "
+                "estrellas internacionales. En el índice verificado de Transfermarkt de Playmaker "
+                "(actualizado a junio de 2026), nuestra cobertura BRA1 incluye {club_count} clubes "
+                "verificados y {player_count} futbolistas catalogados. Recordar los grandes traspasos "
+                "locales—encabezados por {top_transfer_player} ({top_transfer_fee} a {top_transfer_club}, "
+                "{top_transfer_year})—te ayuda en Top Fichajes, Destino de Fichaje y Pasaporte FC.",
+            ),
+            (
+                "Datos verificados de Transfermarkt para Flamengo, Palmeiras y Botafogo",
+                "Cada cifra y perfil de carrera de este hub proviene directamente de los registros "
+                "verificados de Transfermarkt de Playmaker (actualizados a junio de 2026, expresados en "
+                "euros y sin cesiones temporales). Repasa las tablas verificadas antes del reinicio diario "
+                "de las 00:00 UTC.",
+            ),
+        ],
+        "editorial_pt": [
+            (
+                "Por que dominar o Brasileirão Série A faz diferença na trivia diária",
+                "A Série A do Campeonato Brasileiro reúne clubes gigantes, rivalidades históricas e o "
+                "maior celeiro de craques do futebol mundial. No índice verificado do Transfermarkt no "
+                "Playmaker (atualizado até junho de 2026), nossa base BRA1 acompanha {club_count} clubes "
+                "verificados e {player_count} jogadores catalogados. Lembrar as maiores contratações do "
+                "país—lideradas por {top_transfer_player} ({top_transfer_fee} no {top_transfer_club}, "
+                "{top_transfer_year})—ajuda você a brilhar em Top Transferências, Destino da "
+                "Transferência e Passaporte FC.",
+            ),
+            (
+                "Verificação Transfermarkt para Flamengo, Palmeiras, Botafogo e grandes craques",
+                "Todos os valores de transferência e perfis de carreira desta página vêm diretamente das "
+                "bases verificadas do Transfermarkt no Playmaker (atualizadas até junho de 2026, com "
+                "valores em euros e sem empréstimos). Todos os jogos abrem na hora no navegador, sem "
+                "cadastro, e renovam diariamente às 00:00 UTC.",
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Brasileirão clubs and players are verified in Playmaker?",
+                "Playmaker's verified BRA1 index tracks {club_count} Brasileirão Série A clubs and {player_count} Transfermarkt-verified catalog players.",
+            ),
+            (
+                "What is the highest verified Brasileirão signing in Playmaker's transfer ledger?",
+                "{top_transfer_player} headlines our tracked Brasileirão club signings at {top_transfer_fee} for {top_transfer_club} ({top_transfer_year}), normalized to Euros and excluding loans.",
+            ),
+            (
+                "Do I need an account to play Playmaker's Brasileirão trivia modes?",
+                "No. All daily football trivia modes launch instantly in your browser with zero sign-up and reset every day at 00:00 UTC.",
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántos clubes y jugadores del Brasileirão están verificados en Playmaker?",
+                "El índice verificado BRA1 de Playmaker incluye {club_count} clubes del Brasileirão Série A y {player_count} futbolistas verificados en Transfermarkt.",
+            ),
+            (
+                "¿Cuál es el fichaje más caro del Brasileirão en el archivo de Playmaker?",
+                "{top_transfer_player} encabeza los fichajes rastreados del Brasileirão con {top_transfer_fee} para {top_transfer_club} ({top_transfer_year}), en euros y sin cesiones.",
+            ),
+            (
+                "¿Necesito registrarme para jugar?",
+                "No. Todos los modos diarios de Playmaker son gratuitos, sin registro y se renuevan cada día a las 00:00 UTC.",
+            ),
+        ],
+        "faqs_pt": [
+            (
+                "Quantos clubes e jogadores do Brasileirão estão verificados no Playmaker?",
+                "O índice verificado BRA1 do Playmaker reúne {club_count} clubes do Brasileirão Série A e {player_count} jogadores verificados no Transfermarkt.",
+            ),
+            (
+                "Qual é a contratação mais cara do Brasileirão no acervo do Playmaker?",
+                "{top_transfer_player} lidera as contratações rastreadas do Brasileirão com {top_transfer_fee} pelo {top_transfer_club} ({top_transfer_year}), em euros e sem empréstimos.",
+            ),
+            (
+                "Preciso criar conta para jogar os desafios diários?",
+                "Não. Todos os modos do Playmaker abrem instantaneamente no navegador, sem cadastro, com novos desafios todos os dias às 00:00 UTC.",
+            ),
+        ],
+    },
+    {
+        "slug": "copa-libertadores",
+        "competition_id": "CLI",
+        "en_path": "/leagues/copa-libertadores/",
+        "es_path": "/es/ligas/copa-libertadores/",
+        "pt_path": "/pt/ligas/copa-libertadores/",
+        "transfer_clubs": ["Flamengo", "Palmeiras", "Botafogo", "River Plate"],
+        "featured_entity_links": {
+            "en": [
+                ("/leagues/brasileirao/", "Brasileirão Série A Hub"),
+                ("/clubs/flamengo/", "Flamengo Hub"),
+                ("/clubs/palmeiras/", "Palmeiras Hub"),
+                ("/nations/brazil/", "Brazil National Team"),
+                ("/nations/argentina/", "Argentina National Team"),
+            ],
+            "es": [
+                ("/es/ligas/brasileirao/", "Hub del Brasileirão"),
+                ("/es/clubes/flamengo/", "Hub de Flamengo"),
+                ("/es/clubes/palmeiras/", "Hub de Palmeiras"),
+                ("/es/selecciones/brasil/", "Selección de Brasil"),
+                ("/es/selecciones/argentina/", "Selección de Argentina"),
+            ],
+            "pt": [
+                ("/pt/ligas/brasileirao/", "Hub do Brasileirão"),
+                ("/pt/clubes/flamengo/", "Hub do Flamengo"),
+                ("/pt/clubes/palmeiras/", "Hub do Palmeiras"),
+                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
+            ],
+        },
+        "name_en": "Copa Libertadores",
+        "name_es": "Copa Libertadores",
+        "name_pt": "Copa Libertadores",
+        "title_en": "Copa Libertadores Football Trivia & Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de la Copa Libertadores Gratis | Playmaker",
+        "title_pt": "Jogos de Trivia da Copa Libertadores Grátis | Playmaker",
+        "desc_en": (
+            "Play free Copa Libertadores football trivia backed by Transfermarkt data: "
+            "South American giants, record club signings, and daily quizzes."
+        ),
+        "desc_es": (
+            "Juega gratis a trivia de la Copa Libertadores con datos de Transfermarkt: "
+            "gigantes sudamericanos y fichajes de Flamengo, Palmeiras y River Plate."
+        ),
+        "desc_pt": (
+            "Jogue grátis trivia da Copa Libertadores com dados do Transfermarkt: "
+            "gigantes sul-americanos, contratações recordes e jogos diários sem cadastro."
+        ),
+        "hero_sub_en": (
+            "Test your South American football memory with verified Transfermarkt Copa Libertadores "
+            "club signings, career profiles, and instant-play daily trivia. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Pon a prueba tu memoria del fútbol sudamericano con fichajes verificados de la Copa "
+            "Libertadores en Transfermarkt, perfiles históricos y trivia diaria sin registro."
+        ),
+        "hero_sub_pt": (
+            "Teste sua memória do futebol sul-americano com contratações verificadas da Copa "
+            "Libertadores no Transfermarkt, perfis históricos e trivia diária sem cadastro."
+        ),
+        "editorial_en": [
+            (
+                "South America's Premier Continental Stage in Verified Transfermarkt Data",
+                "The Copa Libertadores unites Brazil, Argentina, Uruguay, Colombia, Chile, Paraguay, and "
+                "the rest of CONMEBOL in football's fiercest continental competition. Playmaker's verified "
+                "CLI membership index (updated to June 2026) tracks {club_count} South American clubs and "
+                "{player_count} catalogued Transfermarkt players. In our verified transfer ledger, "
+                "{top_transfer_player} ({top_transfer_fee} to {top_transfer_club}, {top_transfer_year}) "
+                "tops the tracked Libertadores contenders across Flamengo, Palmeiras, Botafogo, and River Plate.",
+            ),
+            (
+                "How Libertadores Rivalries Power Your Daily Playmaker Streaks",
+                "Players who win Copa Libertadores titles routinely cross between South American giants "
+                "and Europe's top five leagues. Memorizing those bridges—whether a Brazilian winger "
+                "moving from Flamengo or Palmeiras to La Liga or an Argentine playmaker graduating from "
+                "River Plate or Boca Juniors to the Premier League—gives you an immediate edge in "
+                "Transfer Destination, Top Transfers, Passport FC, and More or Less.",
+            ),
+        ],
+        "editorial_es": [
+            (
+                "La gran competición sudamericana con registros verificados de Transfermarkt",
+                "La Copa Libertadores reúne a los gigantes de Brasil, Argentina, Uruguay, Colombia, "
+                "Chile y Paraguay en el torneo de clubes más apasionante de América. El índice verificado "
+                "CLI de Playmaker (actualizado a junio de 2026) cubre {club_count} clubes sudamericanos "
+                "y {player_count} futbolistas catalogados. En nuestro archivo verificado de traspasos, "
+                "{top_transfer_player} ({top_transfer_fee} a {top_transfer_club}, {top_transfer_year}) "
+                "encabeza las operaciones de Flamengo, Palmeiras, Botafogo y River Plate.",
+            ),
+            (
+                "Cómo la historia de la Libertadores impulsa tu racha diaria en Playmaker",
+                "Las figuras de la Copa Libertadores suelen conectar clubes históricos sudamericanos con "
+                "las cinco grandes ligas europeas. Recordar esos saltos entre River Plate, Boca Juniors, "
+                "Flamengo, Palmeiras, Peñarol o Nacional y Europa te da ventaja directa en Destino de "
+                "Fichaje, Top Fichajes, Pasaporte FC y Más o Menos.",
+            ),
+        ],
+        "editorial_pt": [
+            (
+                "A Glória Eterna da América do Sul em dados verificados do Transfermarkt",
+                "A Copa Libertadores reúne os maiores clubes do Brasil, Argentina, Uruguai, Colômbia, "
+                "Chile e Paraguai na competição continental mais apaixonante do futebol. O índice "
+                "verificado CLI do Playmaker (atualizado até junho de 2026) acompanha {club_count} clubes "
+                "sul-americanos e {player_count} jogadores catalogados. No nosso acervo verificado de "
+                "transferências, {top_transfer_player} ({top_transfer_fee} no {top_transfer_club}, "
+                "{top_transfer_year}) lidera as contratações de Flamengo, Palmeiras, Botafogo e River Plate.",
+            ),
+            (
+                "Como a memória da Libertadores fortalece sua sequência diária no Playmaker",
+                "Craques que brilham na Libertadores frequentemente conectam gigantes sul-americanos às "
+                "principais ligas da Europa. Lembrar essas pontes entre Flamengo, Palmeiras, Botafogo, "
+                "River Plate, Boca Juniors, Peñarol ou Nacional e o futebol europeu ajuda você a vencer "
+                "em Destino da Transferência, Top Transferências, Passaporte FC e Mais ou Menos.",
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Copa Libertadores clubs and players are tracked in Playmaker?",
+                "Playmaker's verified CLI index tracks {club_count} South American clubs and {player_count} catalogued Transfermarkt players.",
+            ),
+            (
+                "Which Copa Libertadores club signing leads Playmaker's verified transfer ledger?",
+                "{top_transfer_player} leads our tracked Libertadores club signings at {top_transfer_fee} for {top_transfer_club} ({top_transfer_year}), normalized to Euros and excluding loans.",
+            ),
+            (
+                "Are Playmaker's Copa Libertadores trivia games free to play?",
+                "Yes. Every daily game on Playmaker is 100% free in your browser with no sign-up required and resets daily at 00:00 UTC.",
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántos clubes y jugadores de la Copa Libertadores están verificados en Playmaker?",
+                "El índice verificado CLI de Playmaker reúne {club_count} clubes sudamericanos y {player_count} futbolistas verificados en Transfermarkt.",
+            ),
+            (
+                "¿Qué fichaje lidera el archivo verificado de la Copa Libertadores?",
+                "{top_transfer_player} lidera los traspasos rastreados con {top_transfer_fee} para {top_transfer_club} ({top_transfer_year}), en euros y sin cesiones.",
+            ),
+            (
+                "¿Los juegos de trivia de la Libertadores son gratuitos?",
+                "Sí. Todos los modos de Playmaker son 100% gratuitos, sin registro y se renuevan cada día a las 00:00 UTC.",
+            ),
+        ],
+        "faqs_pt": [
+            (
+                "Quantos clubes e jogadores da Copa Libertadores estão verificados no Playmaker?",
+                "O índice verificado CLI do Playmaker reúne {club_count} clubes sul-americanos e {player_count} jogadores verificados no Transfermarkt.",
+            ),
+            (
+                "Qual contratação lidera o acervo verificado da Copa Libertadores?",
+                "{top_transfer_player} lidera as contratações rastreadas com {top_transfer_fee} pelo {top_transfer_club} ({top_transfer_year}), em euros e sem empréstimos.",
+            ),
+            (
+                "Os jogos de trivia da Libertadores são gratuitos?",
+                "Sim. Todos os modos do Playmaker são 100% gratuitos no navegador, sem cadastro, com novos desafios diários às 00:00 UTC.",
+            ),
+        ],
+    },
+]
+
+LATAM_HUB_MIN_CLUBS = 10
+LATAM_HUB_MIN_PLAYERS = 50
+LATAM_HUB_MIN_TRANSFERS = 10
+
+
+def evaluate_latam_hub_gate(records: dict) -> tuple[bool, list[str]]:
+    """Verified-data quality gate for LatAm competition hubs (equivalent to evaluate_club_hub_gate)."""
+    reasons: list[str] = []
+    if int(records.get("club_count", 0)) < LATAM_HUB_MIN_CLUBS:
+        reasons.append(f"club_count={records.get('club_count', 0)} < {LATAM_HUB_MIN_CLUBS}")
+    if int(records.get("player_count", 0)) < LATAM_HUB_MIN_PLAYERS:
+        reasons.append(f"player_count={records.get('player_count', 0)} < {LATAM_HUB_MIN_PLAYERS}")
+    if len(records.get("top_transfers") or []) < LATAM_HUB_MIN_TRANSFERS:
+        reasons.append(
+            f"top_transfers={len(records.get('top_transfers') or [])} < {LATAM_HUB_MIN_TRANSFERS}"
+        )
+    return (len(reasons) == 0), reasons
+
+
+def compute_latam_competition_records(cfg: dict, transfers_by_club: dict, root_dir: str) -> dict:
+    """Compute verified Transfermarkt records for a LatAm competition hub from repo datasets."""
+    comp_id = cfg["competition_id"]
+    lmi_path = os.path.join(root_dir, "data", "league_membership_index.json")
+    club_ids: list[int] = []
+    player_ids: list[int] = []
+    if os.path.exists(lmi_path):
+        with open(lmi_path, encoding="utf-8") as f:
+            lmi = json.load(f)
+        comp_entry = (lmi.get("competitions") or {}).get(comp_id, {})
+        club_ids = list(comp_entry.get("club_ids") or [])
+        player_ids = list(comp_entry.get("player_ids") or [])
+
+    clubs_path = os.path.join(root_dir, "all_clubs.json")
+    club_names: list[str] = []
+    if os.path.exists(clubs_path) and club_ids:
+        with open(clubs_path, encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        cid_set = set(club_ids)
+        club_names = sorted(
+            c["name"]
+            for c in all_clubs
+            if isinstance(c, dict) and c.get("club_id") in cid_set and c.get("name")
+        )
+
+    top_transfers = []
+    for club in cfg.get("transfer_clubs") or []:
+        club_map = transfers_by_club.get(club) or {}
+        rows = club_map.values() if isinstance(club_map, dict) else club_map
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            fee_val = float(row.get("fee") or row.get("fee_m") or 0.0)
+            top_transfers.append(
+                {
+                    "player": row.get("player_name") or row.get("player") or "",
+                    "club": club,
+                    "fee_display": row.get("fee_str") or row.get("fee_display") or "",
+                    "fee_m": fee_val,
+                    "year": row.get("year") or "",
+                }
+            )
+    top_transfers.sort(key=lambda r: r["fee_m"], reverse=True)
+
+    standout_players = []
+    pcs_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
+    if os.path.exists(pcs_path) and player_ids:
+        with open(pcs_path, encoding="utf-8") as f:
+            pcs = json.load(f)
+        profiles = pcs.get("profiles") or {}
+        for pid in player_ids:
+            prof = profiles.get(str(pid))
+            if not isinstance(prof, dict):
+                continue
+            overall = prof.get("overall") or {}
+            club_stats = prof.get("club") or {}
+            standout_players.append(
+                {
+                    "name": prof.get("name", ""),
+                    "nationality": prof.get("nationality", ""),
+                    "primary_club": club_stats.get("primary_club", ""),
+                    "total_goals": int(overall.get("total_goals") or 0),
+                    "total_appearances": int(overall.get("total_appearances") or 0),
+                    "peak_mv": float(prof.get("peak_market_value") or 0.0),
+                }
+            )
+        standout_players.sort(key=lambda p: (p["peak_mv"], p["total_goals"]), reverse=True)
+
+    return {
+        "competition_id": comp_id,
+        "club_count": len(club_ids),
+        "player_count": len(player_ids),
+        "club_names": club_names,
+        "top_transfers": top_transfers[:15],
+        "standout_players": standout_players[:12],
+    }
+
+
+def render_latam_competition_hub(
+    cfg: dict, records: dict, lang: str, games: list, date_modified=None
+) -> str:
+    """Render an EN, ES, or PT-BR LatAm competition hub backed by verified Transfermarkt data."""
+    is_pt = lang == "pt"
+    is_es = lang == "es"
+    date_modified = resolve_date_modified(date_modified)
+    en_path = cfg["en_path"]
+    es_path = cfg["es_path"]
+    pt_path = cfg["pt_path"]
+    canonical_path = pt_path if is_pt else (es_path if is_es else en_path)
+    asset_prefix = "../../../" if (is_es or is_pt) else "../../"
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    name = cfg[f"name_{lang}"]
+    title = cfg[f"title_{lang}"]
+    description = cfg[f"desc_{lang}"]
+    hero_sub = cfg[f"hero_sub_{lang}"]
+    canonical_url = f"{SITE_URL}{canonical_path}"
+
+    top_tx = (
+        records["top_transfers"][0]
+        if records["top_transfers"]
+        else {
+            "player": "—",
+            "club": "—",
+            "fee_display": "—",
+            "year": "—",
+        }
+    )
+    fmt_ctx = {
+        "club_count": records["club_count"],
+        "player_count": records["player_count"],
+        "top_transfer_player": top_tx["player"],
+        "top_transfer_fee": top_tx["fee_display"],
+        "top_transfer_club": top_tx["club"],
+        "top_transfer_year": top_tx["year"],
+    }
+
+    faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in cfg[f"faqs_{lang}"]]
+    editorial = [(h.format(**fmt_ctx), p.format(**fmt_ctx)) for h, p in cfg[f"editorial_{lang}"]]
+
+    pilot_cards = [
+        (
+            "top_transfers",
+            "Top Transferências" if is_pt else ("Top Fichajes" if is_es else "Top Transfers"),
+            "Adivinhe as 10 maiores contratações de clubes como Flamengo, Palmeiras e Botafogo."
+            if is_pt
+            else (
+                "Adivina los 10 fichajes récord de clubes como Flamengo, Palmeiras y River Plate."
+                if is_es
+                else "Guess the top 10 record signings for clubs like Flamengo, Palmeiras & River Plate."
+            ),
+            "#00f0ff",
+        ),
+        (
+            "transfer_destination",
+            "Destino da Transferência"
+            if is_pt
+            else ("Destino de Fichaje" if is_es else "Transfer Destination"),
+            "Trace a carreira completa de craques sul-americanos e europeus passo a passo."
+            if is_pt
+            else (
+                "Recorre paso a paso la trayectoria de figuras sudamericanas y europeas."
+                if is_es
+                else "Trace the reverse-chronological career path of South American & global stars."
+            ),
+            "#059669",
+        ),
+        (
+            "passport_fc",
+            "Passaporte FC" if is_pt else ("Pasaporte FC" if is_es else "Passport FC"),
+            "Desbloqueie 4 selos progressivos de nacionalidade por clube, até unicórnios raros."
+            if is_pt
+            else (
+                "Desbloquea 4 sellos progresivos de nacionalidad por club, hasta unicornios únicos."
+                if is_es
+                else "Unlock 4 progressive nationality stamps per club — down to rare 1-player unicorns."
+            ),
+            "#10b981",
+        ),
+        (
+            "more_or_less",
+            "Mais ou Menos" if is_pt else ("Más o Menos" if is_es else "More or Less"),
+            "Compare gols, jogos, valores de mercado e transferências verificadas."
+            if is_pt
+            else (
+                "Compara goles, partidos, valores de mercado y fichajes verificados."
+                if is_es
+                else "Compare verified goals, appearances, market values & transfer fees."
+            ),
+            "#f59e0b",
+        ),
+    ]
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
+    play_cta_label = "Jogar Agora →" if is_pt else ("Jugar Ahora →" if is_es else "Play Now →")
+    cards_html = "\n".join(
+        f"""                <a href="{game_prefix}{gid}.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:{accent}">{"DESAFIO DIÁRIO" if is_pt else ("RETO DIARIO" if is_es else "DAILY CHALLENGE")}</div>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">{esc(gname)}</h3>
+                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">{esc(gdesc)}</p>
+                    </div>
+                    <span class="font-mono text-xs font-bold text-accent">{play_cta_label}</span>
+                </a>"""
+        for gid, gname, gdesc, accent in pilot_cards
+    )
+
+    tx_rows_html = "\n".join(
+        f"""                            <tr class="border-b border-white/5 hover:bg-white/[0.02]">
+                                <td class="py-2.5 px-3 font-mono text-xs text-on-surface-variant">#{idx}</td>
+                                <td class="py-2.5 px-3 font-semibold text-white">{esc(row["player"])}</td>
+                                <td class="py-2.5 px-3 text-on-surface-variant">{esc(row["club"])}</td>
+                                <td class="py-2.5 px-3 font-mono text-accent font-bold">{esc(row["fee_display"])}</td>
+                                <td class="py-2.5 px-3 font-mono text-xs text-on-surface-variant">{esc(row["year"])}</td>
+                            </tr>"""
+        for idx, row in enumerate(records["top_transfers"][:12], start=1)
+    )
+
+    player_rows_html = "\n".join(
+        f"""                            <tr class="border-b border-white/5 hover:bg-white/[0.02]">
+                                <td class="py-2.5 px-3 font-semibold text-white">{esc(p["name"])}</td>
+                                <td class="py-2.5 px-3 text-on-surface-variant">{esc(p["primary_club"])}</td>
+                                <td class="py-2.5 px-3 font-mono text-white">{p["total_appearances"]}</td>
+                                <td class="py-2.5 px-3 font-mono text-accent font-bold">{p["total_goals"]}</td>
+                            </tr>"""
+        for p in records["standout_players"][:10]
+    )
+
+    clubs_badges_html = " ".join(
+        f'<span class="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-on-surface-variant">{esc(cn)}</span>'
+        for cn in records["club_names"]
+    )
+
+    entity_links_html = " ".join(
+        f'<a href="{href}" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">{esc(label)}</a>'
+        for href, label in cfg["featured_entity_links"][lang]
+    )
+
+    editorial_html = "\n".join(
+        f"""            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(heading)}</h2>
+                <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">{esc(body)}</p>
+            </article>"""
+        for heading, body in editorial
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
+                    <summary class="font-semibold text-white cursor-pointer">{esc(q)}</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">{esc(a)}</p>
+                </details>"""
+        for q, a in faqs
+    )
+
+    og_image_url = f"{SITE_URL}/assets/og/league-{cfg['slug']}-{lang}.png"
+    home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    leagues_crumb = "Ligas" if (is_pt or is_es) else "Leagues"
+    leagues_url = (
+        f"{SITE_URL}/pt/"
+        if is_pt
+        else (f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/")
+    )
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    itemlist_id = f"{canonical_url}#games"
+    jsonld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games, lang=lang),
+            build_website_node(lang=lang, date_modified=date_modified),
+            build_breadcrumb_node(
+                [
+                    (home_crumb, f"{SITE_URL}{home_href}"),
+                    (leagues_crumb, leagues_url),
+                    (name, canonical_url),
+                ],
+                node_id=breadcrumb_id,
+            ),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title,
+                description=description,
+                lang=lang,
+                date_modified=date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                f"{name} Trivia Games",
+                [(gname, f"{SITE_URL}{game_prefix}{gid}.html") for gid, gname, _, _ in pilot_cards],
+                node_id=itemlist_id,
+            ),
+            build_dataset_node(lang=lang, date_modified=date_modified, canonical_url=canonical_url),
+            build_faq_node(faqs),
+        ],
+    }
+
+    head_html = render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        pt_path=pt_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld,
+        og_image_url=og_image_url,
+        og_image_alt=f"Playmaker — {name}",
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    kicker = (
+        "HUB DE COMPETIÇÃO VERIFICADO · TRANSFERMARKT JUNHO 2026"
+        if is_pt
+        else (
+            "HUB DE COMPETICIÓN VERIFICADO · TRANSFERMARKT JUNIO 2026"
+            if is_es
+            else "VERIFIED COMPETITION HUB · TRANSFERMARKT JUNE 2026"
+        )
+    )
+    stat_clubs_lbl = "Clubes Verificados" if (is_pt or is_es) else "Verified Clubs"
+    stat_players_lbl = (
+        "Jogadores Catalogados"
+        if is_pt
+        else ("Jugadores Catalogados" if is_es else "Catalogued Players")
+    )
+    stat_top_lbl = (
+        "Maior Contratação" if is_pt else ("Fichaje Récord" if is_es else "Top Tracked Signing")
+    )
+    play_section_title = (
+        f"Jogue Trivia de {name} Agora"
+        if is_pt
+        else (f"Juega Trivia de {name} Ahora" if is_es else f"Play {name} Daily Trivia Now")
+    )
+    tx_title = (
+        f"Maiores Contratações Verificadas — {name}"
+        if is_pt
+        else (
+            f"Fichajes Récord Verificados — {name}"
+            if is_es
+            else f"Verified Record Signings — {name}"
+        )
+    )
+    players_title = (
+        f"Craques Verificados no Índice {records['competition_id']}"
+        if is_pt
+        else (
+            f"Figuras Verificadas en el Índice {records['competition_id']}"
+            if is_es
+            else f"Verified Standout Players ({records['competition_id']})"
+        )
+    )
+    clubs_title = (
+        f"Clubes Verificados ({records['club_count']})"
+        if is_pt
+        else (
+            f"Clubes Verificados ({records['club_count']})"
+            if is_es
+            else f"Verified Clubs ({records['club_count']})"
+        )
+    )
+    faq_title = (
+        "Perguntas Frequentes"
+        if is_pt
+        else ("Preguntas Frecuentes" if is_es else "Frequently Asked Questions")
+    )
+
+    return f"""{head_html}
+<body class="bg-background text-on-surface font-body antialiased min-h-screen hub-hero-glow">
+{header_html}
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+        <section class="space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
+            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-white">{esc(name)}</h1>
+            <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
+                    <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
+                </div>
+                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
+                    <div class="font-headline text-3xl font-extrabold text-white mt-1">{records["player_count"]}</div>
+                </div>
+                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
+                    <div class="font-headline text-xl font-extrabold text-white mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-white">{esc(play_section_title)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+{cards_html}
+            </div>
+        </section>
+
+        <section class="space-y-3">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(tx_title)}</h2>
+            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
+                        <tr>
+                            <th class="py-3 px-3">#</th>
+                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>
+                            <th class="py-3 px-3">{"Clube" if is_pt else "Club"}</th>
+                            <th class="py-3 px-3">{"Valor (EUR)" if is_pt else ("Coste (EUR)" if is_es else "Fee (EUR)")}</th>
+                            <th class="py-3 px-3">{"Ano" if is_pt else ("Año" if is_es else "Year")}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+{tx_rows_html}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-3">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(players_title)}</h2>
+            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
+                        <tr>
+                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>
+                            <th class="py-3 px-3">{"Clube Principal" if is_pt else ("Club Principal" if is_es else "Primary Club")}</th>
+                            <th class="py-3 px-3">{"Jogos" if is_pt else ("Partidos" if is_es else "Apps")}</th>
+                            <th class="py-3 px-3">{"Gols" if is_pt else ("Goles" if is_es else "Goals")}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+{player_rows_html}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-3">
+            <h2 class="font-headline text-xl font-extrabold uppercase italic text-white">{esc(clubs_title)}</h2>
+            <div class="flex flex-wrap gap-2">{clubs_badges_html}</div>
+        </section>
+
+        <section class="space-y-3">
+            <h2 class="font-headline text-xl font-extrabold uppercase italic text-white">{"Explore Hubs Relacionados" if is_pt else ("Explora Hubs Relacionados" if is_es else "Explore Related Hubs")}</h2>
+            <div class="flex flex-wrap gap-2">{entity_links_html}</div>
+        </section>
+
+        <section class="space-y-4">
+{editorial_html}
+        </section>
+
+        <section class="space-y-3">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(faq_title)}</h2>
+            <div class="space-y-2.5">
+{faq_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
     from scripts import build_league_mode_pages, build_league_packs, build_trivia_and_answers
 
@@ -8313,6 +9218,27 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
                 build_date=date_modified,
             )
         )
+
+    for cfg in LATAM_LEAGUE_CONFIGS:
+        latam_records = compute_latam_competition_records(cfg, transfers_by_club, root_dir)
+        ok, reasons = evaluate_latam_hub_gate(latam_records)
+        if not ok:
+            raise ValueError(
+                f"LatAm competition hub quality gate failed for {cfg['slug']}: {', '.join(reasons)}"
+            )
+        for lang_code, path_key in (("en", "en_path"), ("es", "es_path"), ("pt", "pt_path")):
+            written.append(
+                write_manifest_page(
+                    root_dir,
+                    cfg[path_key],
+                    lambda dm, _cfg=cfg, _rec=latam_records, _lc=lang_code: (
+                        render_latam_competition_hub(
+                            _cfg, _rec, lang=_lc, games=games, date_modified=dm
+                        )
+                    ),
+                    build_date=date_modified,
+                )
+            )
 
     written.append(
         write_manifest_page(

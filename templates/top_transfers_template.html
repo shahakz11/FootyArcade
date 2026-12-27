@@ -50,20 +50,20 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=124"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=124"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-45RSSTDW.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-K7XARG5P.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-TEHLZH4K.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=124" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=126"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=126"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-3FLLRTD4.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-IIPRONBO.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-VPXW7EIR.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=126" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=124"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=126"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=124" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=126" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=124"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=126"/>
     </noscript>
-    <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
+    <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
     <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 0,240,255; --fa-accent-glow: rgba(0,240,255,0.2); }
@@ -331,14 +331,14 @@
                     <a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                    <a href="/leagues/premier-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/champions-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/serie-a/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/bundesliga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/ligue-1/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/europa-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Europa League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/premier-league/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/champions-league/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/serie-a/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/bundesliga/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/ligue-1/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/europa-league/top-transfers/" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Europa League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
@@ -376,13 +376,13 @@
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Playmaker JS library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=124"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=124"></script>
-    <script defer src="../games/footy-permalink.min.js?v=124"></script>
-    <script defer src="../games/footy-engine-kit.min.js?v=124"></script>
-    <script defer src="../games/footy-top10-engine.min.js?v=124"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=126"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=126"></script>
+    <script defer src="../games/footy-permalink.min.js?v=126"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=126"></script>
+    <script defer src="../games/footy-top10-engine.min.js?v=126"></script>
 
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=124"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=126"></script>
 </body>
 </html>

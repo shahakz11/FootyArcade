@@ -84,6 +84,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
+            tests/test_pt_br_pilot_and_latam_hubs.py \
             tests/test_pwa_manifest_and_metadata.py \
             tests/test_pwa_manifests.py \
             tests/test_reduced_motion.py \

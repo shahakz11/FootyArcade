@@ -2003,22 +2003,22 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     if is_es:
         title = f"Respuestas de Hoy y Ayer ({yest_str}) | Playmaker"
         description = (
-            f"¿Buscas las respuestas de hoy? Por política sin spoilers, aquí publicamos las respuestas "
+            f"¿Buscas respuestas de hoy? Sin spoilers: aquí tienes las soluciones "
             f"de ayer ({yest_str} UTC) para los {mode_count} modos y guías."
         )
         h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
         hero_sub = (
-            f"Soluciones verificadas en Transfermarkt para los {mode_count} retos diarios del {yest_str} (UTC). "
-            f"Los puzzles activos de hoy ({today_str} UTC) están estrictamente excluidos."
+            f"Soluciones Transfermarkt de los {mode_count} retos del {yest_str} (UTC). "
+            f"Los puzzles de hoy ({today_str} UTC) están excluidos."
         )
         spoiler_banner = (
-            f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC). "
-            f"Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
+            f"SIN SPOILERS: Solo soluciones de ayer ({yest_str} UTC). "
+            f"Ninguna respuesta ni pista de hoy ({today_str} UTC) aparece aquí."
         )
         today_policy_h2 = "¿BUSCAS LAS RESPUESTAS DE HOY?"
         today_policy_body = (
-            f"Las respuestas de hoy ({today_str} UTC) permanecen ocultas hasta las 00:00 UTC del día "
-            f"siguiente. ¿Atascado hoy? Consulta nuestras guías sin spoilers o los desplegables de ayer."
+            f"Las respuestas de hoy ({today_str} UTC) se ocultan hasta las 00:00 UTC. "
+            f"Consulta nuestras guías sin spoilers o los desplegables de ayer."
         )
         guides_href = "/es/guias/"
         guides_cta_lbl = "Guías de Estrategia"
@@ -2038,23 +2038,23 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "¿Dónde están las respuestas de hoy?",
-                "Nunca se muestran mientras los retos siguen activos; se desbloquean a las 00:00 UTC del día siguiente.",
+                "Se ocultan mientras siguen activos y se desbloquean a las 00:00 UTC del día siguiente.",
             ),
             (
                 "¿Puedo jugar puzzles pasados antes de ver la respuesta?",
-                "Sí. Los últimos 7 días incluyen tablero jugable gratis y el archivo guarda 90 días de soluciones.",
+                "Sí. Los últimos 7 días tienen tablero jugable gratis y el archivo guarda 90 días.",
             ),
             (
                 "¿Qué fuentes verifican las respuestas?",
-                f"Transfermarkt (junio de 2026) y actas UEFA/FIFA para {linem_name}; modos con VAR incluyen Revisar VAR y modos de respuesta fija incluyen Reportar Problema.",
+                f"Transfermarkt (junio de 2026) y actas UEFA/FIFA ({linem_name}); Revisar VAR en modos VAR y Reportar Problema en modos de respuesta fija.",
             ),
             (
                 "¿Cuándo se actualizan las respuestas de ayer?",
-                "Cada día a las 00:00 UTC al pasar el reto anterior al archivo.",
+                "Cada día a las 00:00 UTC al archivar la jornada anterior.",
             ),
             (
                 "¿Dónde practicar más trivia sin spoilers?",
-                "En /es/trivia/ hay más de 60 preguntas verificadas sin spoilers de hoy.",
+                "En /es/trivia/ hay 60+ preguntas verificadas sin spoilers de hoy.",
             ),
         ]
     else:
@@ -2178,11 +2178,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         no_archive_lbl = "Sin archivo" if is_es else "Archive unavailable"
         d1_action_html = (
             f'<a href="{d1_href}" class="fa-actr">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
             f"{esc(play_yest_lbl)}</a>"
             if d1_href
             else f'<span class="fa-actr opacity-60">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
             f"{esc(no_archive_lbl)}</span>"
         )
 
@@ -2192,20 +2192,20 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f'<article class="fa-acard">'
             f'<div class="fa-ahead">'
             f'<div class="fa-aicon fa-accent-badge-{hue}">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">{c["icon"]}</span></div>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">{c["icon"]}</i></div>'
             f'<div><h3 class="fa-atitle fa-accent-{hue}">{esc(mname)}</h3>'
             f'<div class="fa-asub">{puzzle_lbl} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div></div>'
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
             f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</span>'
+            f'<i class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</i>'
             f"{esc(toggle_lbl)}</span>"
-            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
             f'<div class="fa-afoot">'
             f'<a href="{live_href}" class="fa-actl fa-accent-{hue}">{esc(play_today_lbl)}'
-            f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">arrow_forward</i></a>'
             f"{d1_action_html}"
             f"</div></article>"
         )
@@ -2232,7 +2232,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 f'<div><div class="fa-asub fa-accent-cyan">{esc(day_tag)}</div>'
                 f'<div class="fa-dtitle">{esc(d_str)} UTC</div>'
                 f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
-                f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
+                f'<i class="material-symbols-outlined" aria-hidden="true">arrow_forward</i></a>'
             )
         else:
             older_by_month.setdefault(d_str[:7], []).append(d_str)
@@ -2280,7 +2280,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         monthly_groups_html.append(
             f'<details class="fa-mgrp" data-archive-month="{esc(ym)}">'
             f'<summary class="fa-qsum">{esc(mo_name)} {esc(yr_str)} ({esc(days_lbl)})'
-            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
             f'<div class="fa-mdates">{day_links}</div></details>'
         )
     monthly_archive_html = ""
@@ -2298,7 +2298,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 
     faq_html = "".join(
         f'<details class="fa-faq"><summary class="fa-qsum">{esc(q)}'
-        f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+        f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
         f"<p>{esc(a)}</p></details>"
         for q, a in faqs
     )

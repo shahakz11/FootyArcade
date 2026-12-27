@@ -55,6 +55,7 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
 ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "games",
     "es",
+    "pt",
     "assets",
     "leagues",
     "guides",
@@ -131,7 +132,7 @@ MAX_STAGED_GAMES_JSON_BYTES: int = 16 * 1024
 PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
 # Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
 LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
-EXPECTED_LEAGUE_PACK_COUNT: int = 94
+EXPECTED_LEAGUE_PACK_COUNT: int = 95
 # Byte-size and file-count budgets for staged games/league-packs/ (chunked packs + shared pools).
 MAX_LEAGUE_PACKS_BYTES: int = 17_500_000
 MAX_LEAGUE_PACKS_FILES: int = 1000
@@ -788,7 +789,8 @@ def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
     dist_resolved = dist_dir.resolve()
     en_manifest = (dist_dir / "manifest.json").resolve()
     es_manifest = (dist_dir / "es" / "manifest.json").resolve()
-    valid_manifests = {en_manifest, es_manifest}
+    pt_manifest = (dist_dir / "pt" / "manifest.json").resolve()
+    valid_manifests = {en_manifest, es_manifest, pt_manifest}
 
     expected_theme_color: str | None = None
     manifest_json_path = dist_dir / "manifest.json"
@@ -808,8 +810,16 @@ def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
         checked += 1
         rel_path = html_path.relative_to(dist_dir).as_posix()
         is_es_page = rel_path.startswith("es/")
-        expected_manifest = es_manifest if is_es_page else en_manifest
-        expected_manifest_label = "/es/manifest.json" if is_es_page else "/manifest.json"
+        is_pt_page = rel_path.startswith("pt/")
+        if is_pt_page:
+            expected_manifest = pt_manifest
+            expected_manifest_label = "/pt/manifest.json"
+        elif is_es_page:
+            expected_manifest = es_manifest
+            expected_manifest_label = "/es/manifest.json"
+        else:
+            expected_manifest = en_manifest
+            expected_manifest_label = "/manifest.json"
         text = html_path.read_text(encoding="utf-8", errors="ignore")
 
         manifest_href: str | None = None
@@ -1331,6 +1341,159 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
     return errors
 
 
+def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
+    """Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
+    if not (dist_dir / "pt" / "games").is_dir():
+        return []
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from scripts.build_content_hubs import (
+        LATAM_LEAGUE_CONFIGS,
+        compute_latam_competition_records,
+        evaluate_latam_hub_gate,
+        load_datasets,
+    )
+    from scripts.build_entity_hubs import PT_PILOT_ENTITY_ROUTES
+    from scripts.i18n_pt import PT_PILOT_GAME_IDS
+    from scripts.jsonld_graph import SITE_URL
+
+    errors: list[str] = []
+
+    pt_manifest_path = dist_dir / "pt" / "manifest.json"
+    if not pt_manifest_path.is_file():
+        errors.append("Missing PT-BR manifest in dist/: pt/manifest.json")
+    else:
+        try:
+            pt_manifest = json.loads(pt_manifest_path.read_text(encoding="utf-8"))
+            if not isinstance(pt_manifest, dict) or pt_manifest.get("lang") != "pt-BR":
+                errors.append("dist/pt/manifest.json must declare lang='pt-BR'")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"Invalid dist/pt/manifest.json: {exc}")
+
+    # Verify LatAm competition quality gates against the checked-in membership index.
+    index_path = REPO_ROOT / "data" / "league_membership_index.json"
+    if index_path.is_file() and (REPO_ROOT / "daily_transfer_games.csv").is_file():
+        try:
+            _, _, transfers_by_club, *_ = load_datasets(str(REPO_ROOT))
+            for cfg in LATAM_LEAGUE_CONFIGS:
+                recs = compute_latam_competition_records(cfg, transfers_by_club, str(REPO_ROOT))
+                passed, reasons = evaluate_latam_hub_gate(recs)
+                if not passed:
+                    errors.append(
+                        f"LatAm hub '{cfg['slug']}' failed quality gate: {'; '.join(reasons)}"
+                    )
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"Unable to validate LatAm hub gate: {exc}")
+
+    trilingual_groups: list[tuple[str, str, str]] = [("/", "/es/", "/pt/")]
+    for gid in PT_PILOT_GAME_IDS:
+        trilingual_groups.append(
+            (f"/games/{gid}.html", f"/es/games/{gid}.html", f"/pt/games/{gid}.html")
+        )
+    for cfg in LATAM_LEAGUE_CONFIGS:
+        trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
+    for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:
+        trilingual_groups.append((en_path, es_path, pt_path))
+
+    sitemap_core_path = dist_dir / "sitemap-core.xml"
+    sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
+    sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
+    llms_path = dist_dir / "llms.txt"
+    llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+    llms_full_path = dist_dir / "llms-full.txt"
+    llms_full_text = llms_full_path.read_text(encoding="utf-8") if llms_full_path.is_file() else ""
+
+    for required_pt_ptr in (
+        f"{SITE_URL}/pt/",
+        f"{SITE_URL}/pt/ligas/brasileirao/",
+        f"{SITE_URL}/pt/ligas/copa-libertadores/",
+    ):
+        if llms_text and required_pt_ptr not in llms_text:
+            errors.append(f"dist/llms.txt missing PT-BR pilot pointer: {required_pt_ptr}")
+        if llms_full_text and required_pt_ptr not in llms_full_text:
+            errors.append(f"dist/llms-full.txt missing PT-BR pilot pointer: {required_pt_ptr}")
+
+    def _dist_file_for_route(route: str) -> Path:
+        if route == "/":
+            return dist_dir / "index.html"
+        if route.endswith("/"):
+            return dist_dir / route.lstrip("/") / "index.html"
+        return dist_dir / route.lstrip("/")
+
+    og_image_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+    max_og_bytes = 150 * 1024
+
+    for en_path, es_path, pt_path in trilingual_groups:
+        en_url = f"{SITE_URL}{en_path}"
+        es_url = f"{SITE_URL}{es_path}"
+        pt_url = f"{SITE_URL}{pt_path}"
+        for lang_code, rel_path, expected_canon in (
+            ("en", en_path, en_url),
+            ("es", es_path, es_url),
+            ("pt", pt_path, pt_url),
+        ):
+            page_file = _dist_file_for_route(rel_path)
+            if not page_file.is_file():
+                errors.append(f"Missing PT-BR pilot/LatAm page in dist/: {rel_path}")
+                continue
+            html_text = page_file.read_text(encoding="utf-8", errors="ignore")
+            if lang_code == "pt" and '<html lang="pt-BR"' not in html_text:
+                errors.append(f'PT-BR pilot page missing <html lang="pt-BR">: {rel_path}')
+            if f'<link rel="canonical" href="{expected_canon}"' not in html_text:
+                errors.append(
+                    f"Trilingual pilot page missing self-canonical {expected_canon}: {rel_path}"
+                )
+            for hreflang, target_url in (
+                ("en", en_url),
+                ("es", es_url),
+                ("pt-BR", pt_url),
+                ("x-default", en_url),
+            ):
+                if (
+                    f'<link rel="alternate" hreflang="{hreflang}" href="{target_url}"'
+                    not in html_text
+                ):
+                    errors.append(
+                        f"Trilingual pilot page missing hreflang={hreflang} -> {target_url}: {rel_path}"
+                    )
+            if sitemap_text and f"<loc>{expected_canon}</loc>" not in sitemap_text:
+                errors.append(
+                    f"Trilingual pilot URL missing from dist/sitemap-core.xml: {expected_canon}"
+                )
+            if lang_code == "pt":
+                og_match = og_image_re.search(html_text)
+                if not og_match:
+                    errors.append(f"PT-BR pilot page missing og:image: {rel_path}")
+                else:
+                    og_url = og_match.group(1)
+                    if og_url.startswith(f"{SITE_URL}/assets/og/"):
+                        og_rel = og_url.removeprefix(f"{SITE_URL}/")
+                        og_file = dist_dir / og_rel
+                        if not og_file.is_file():
+                            errors.append(f"PT-BR pilot og:image missing in dist/: {og_rel}")
+                        elif og_file.stat().st_size >= max_og_bytes:
+                            errors.append(
+                                f"PT-BR pilot og:image exceeds 150 KB ({og_file.stat().st_size} bytes): {og_rel}"
+                            )
+
+    # Verify non-pilot pages do NOT emit hreflang="pt-BR".
+    for non_pilot_rel in (
+        "games/anyone_but.html",
+        "es/games/anyone_but.html",
+        "clubs/real-madrid/index.html",
+    ):
+        non_pilot_file = dist_dir / non_pilot_rel
+        if non_pilot_file.is_file():
+            np_text = non_pilot_file.read_text(encoding="utf-8", errors="ignore")
+            if 'hreflang="pt-BR"' in np_text:
+                errors.append(
+                    f"Non-pilot page must not advertise hreflang='pt-BR': {non_pilot_rel}"
+                )
+
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -1584,6 +1747,9 @@ def verify_staged_dist(
 
     # 14. Verify all 36 entity hub & parent directory pages exist with canonical, hreflang, sitemap, llms.txt, OG parity, and clean copy.
     errors.extend(_verify_entity_hubs(dist_dir))
+
+    # 15. Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, and LatAm competition hubs.
+    errors.extend(_verify_pt_pilot_and_latam_hubs(dist_dir))
 
     return errors, {
         "files": total_files,

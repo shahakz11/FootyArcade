@@ -190,6 +190,15 @@
         ]
       },
       {
+        "source": "/pt/manifest.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300, stale-while-revalidate=86400"
+          }
+        ]
+      },
+      {
         "source": "/sw.js",
         "headers": [
           {
@@ -226,6 +235,24 @@
         ]
       },
       {
+        "source": "/pt/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/pt/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/leagues/**",
         "headers": [
           {
@@ -236,6 +263,15 @@
       },
       {
         "source": "/es/ligas/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/pt/ligas/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -334,6 +370,24 @@
         ]
       },
       {
+        "source": "/pt/clubes/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/pt/selecoes/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/play/**",
         "headers": [
           {
@@ -404,6 +458,24 @@
             "value": "noindex, follow"
           }
         ]
+      },
+      {
+        "source": "/pt/games/*_d[1-7].html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
+      },
+      {
+        "source": "/pt/games/*_p*.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
       }
     ],
     "rewrites": [
@@ -416,6 +488,10 @@
         "destination": "/es/games/top_transfers.html"
       },
       {
+        "source": "/pt/games/top_transfers_p*.html",
+        "destination": "/pt/games/top_transfers.html"
+      },
+      {
         "source": "/games/transfer_destination_p*.html",
         "destination": "/games/transfer_destination.html"
       },
@@ -424,12 +500,20 @@
         "destination": "/es/games/transfer_destination.html"
       },
       {
+        "source": "/pt/games/transfer_destination_p*.html",
+        "destination": "/pt/games/transfer_destination.html"
+      },
+      {
         "source": "/games/top_scorers_p*.html",
         "destination": "/games/top_scorers.html"
       },
       {
         "source": "/es/games/top_scorers_p*.html",
         "destination": "/es/games/top_scorers.html"
+      },
+      {
+        "source": "/pt/games/top_scorers_p*.html",
+        "destination": "/pt/games/top_scorers.html"
       },
       {
         "source": "/games/club_connect_p*.html",
@@ -464,6 +548,10 @@
         "destination": "/es/games/passport_fc.html"
       },
       {
+        "source": "/pt/games/passport_fc_p*.html",
+        "destination": "/pt/games/passport_fc.html"
+      },
+      {
         "source": "/games/this_and_that_p*.html",
         "destination": "/games/this_and_that.html"
       },
@@ -488,6 +576,10 @@
         "destination": "/es/games/linem_up.html"
       },
       {
+        "source": "/pt/games/linem_up_p*.html",
+        "destination": "/pt/games/linem_up.html"
+      },
+      {
         "source": "/games/teammates_p*.html",
         "destination": "/games/teammates.html"
       },
@@ -502,6 +594,10 @@
       {
         "source": "/es/games/more_or_less_p*.html",
         "destination": "/es/games/more_or_less.html"
+      },
+      {
+        "source": "/pt/games/more_or_less_p*.html",
+        "destination": "/pt/games/more_or_less.html"
       }
     ],
     "redirects": [
@@ -513,6 +609,11 @@
       {
         "source": "/es/index.html",
         "destination": "/es/",
+        "type": 301
+      },
+      {
+        "source": "/pt/index.html",
+        "destination": "/pt/",
         "type": 301
       },
       {
@@ -718,6 +819,36 @@
       {
         "source": "/es/games/more_or_less",
         "destination": "/es/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/top_transfers",
+        "destination": "/pt/games/top_transfers.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/transfer_destination",
+        "destination": "/pt/games/transfer_destination.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/top_scorers",
+        "destination": "/pt/games/top_scorers.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/passport_fc",
+        "destination": "/pt/games/passport_fc.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/linem_up",
+        "destination": "/pt/games/linem_up.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/more_or_less",
+        "destination": "/pt/games/more_or_less.html",
         "type": 301
       },
       {

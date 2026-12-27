@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 590 canonical EN/ES URLs: 410 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 612 canonical EN/ES URLs: 432 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -64,7 +64,7 @@
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & Dated Answer Archives / Respuestas de Ayer y Archivo por Fecha:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers, links to dated answer archives, and direct access to the playable 7-day game archive.
 
-## Curated Playable League x Mode Pages (94 Bilingual Pairs)
+## Curated Playable League x Mode Pages (95 Bilingual Pairs)
 
 - **Premier League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/premier-league/club-connect/ | https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/
 - **Premier League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/premier-league/top-transfers/ | https://playmaker.best/es/ligas/premier-league/top-fichajes/
@@ -105,6 +105,7 @@
 - **Europa League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/europa-league/club-connect/ | https://playmaker.best/es/ligas/europa-league/conexion-de-clubes/
 - **Europa League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/europa-league/top-transfers/ | https://playmaker.best/es/ligas/europa-league/top-fichajes/
 - **Europa League Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/europa-league/top-scorers/ | https://playmaker.best/es/ligas/europa-league/maximos-goleadores/
+- **Europa League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/europa-league/linem-up/ | https://playmaker.best/es/ligas/europa-league/once-inicial/
 - **Europa League This & That / Esto y Aquello:** https://playmaker.best/leagues/europa-league/this-and-that/ | https://playmaker.best/es/ligas/europa-league/esto-y-aquello/
 - **Europa League Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/europa-league/player-chain/ | https://playmaker.best/es/ligas/europa-league/cadena-de-jugadores/
 - **Europa League Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/europa-league/transfer-destination/ | https://playmaker.best/es/ligas/europa-league/destino-de-fichaje/
@@ -809,3 +810,11 @@
   - **P:** ¿Cuántas vidas tengo en Más o Menos? **R:** Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate.
   - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera.
   - **P:** ¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo.
+
+## Piloto em Português (PT-BR) & Hubs da América Latina
+
+- **Arcade Diário PT-BR:** https://playmaker.best/pt/
+- **Hubs LatAm (EN / ES / PT-BR):** https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/copa-libertadores/ | https://playmaker.best/pt/ligas/copa-libertadores/
+- **Seleções & Clubes Lusófonos (PT-BR):** https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/
+- **6 Modos Diários PT-BR:** https://playmaker.best/pt/games/top_transfers.html | https://playmaker.best/pt/games/transfer_destination.html | https://playmaker.best/pt/games/top_scorers.html | https://playmaker.best/pt/games/linem_up.html | https://playmaker.best/pt/games/passport_fc.html | https://playmaker.best/pt/games/more_or_less.html
+- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até June 2026 (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).

@@ -905,12 +905,13 @@ def _load_linem_up_packs(root_dir: str, league_configs: list[dict]) -> dict[str,
     with open(linem_json, encoding="utf-8") as f:
         all_matches = json.load(f)
 
-    wc_linem_json = os.path.join(root_dir, "data", "world_cup_linem_up.json")
-    if os.path.isfile(wc_linem_json):
-        with open(wc_linem_json, encoding="utf-8") as f:
-            wc_matches = json.load(f)
-            if isinstance(wc_matches, list):
-                all_matches = [*all_matches, *wc_matches]
+    for extra_name in ("world_cup_linem_up.json", "europa_league_linem_up.json"):
+        extra_json = os.path.join(root_dir, "data", extra_name)
+        if os.path.isfile(extra_json):
+            with open(extra_json, encoding="utf-8") as f:
+                extra_matches = json.load(f)
+                if isinstance(extra_matches, list):
+                    all_matches = [*all_matches, *extra_matches]
 
     by_comp: dict[str, list[dict]] = defaultdict(list)
     for m in all_matches:

@@ -171,11 +171,10 @@
   };
 
   function escapeStatsHtml(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return `${str ?? ''}`.replace(
+      /[&<>"]/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+    );
   }
 
   const uiT = (key, paramsOrFallback, fallbackStr) =>
@@ -245,13 +244,11 @@
   /**
    * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
    */
-  function prefersReducedMotion() {
-    return (
+  const prefersReducedMotion = () =>
+    Boolean(
       typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     );
-  }
 
   /**
    * Scrolls an element into view respecting prefers-reduced-motion.
@@ -306,11 +303,12 @@
   function mountStatsTrigger(gameId, onOpenStats) {
     if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
+    const isEs = isSpanishLocale();
     const statsBtn = createHeaderIconBtn(
       'stats-btn',
       'fa-header-stats-btn',
-      _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
-      _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
+      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
       'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
       onOpenStats
     );
@@ -336,11 +334,12 @@
     const header = document.querySelector?.('header');
     if (!header) return;
 
+    const isEs = isSpanishLocale();
     const btn = createHeaderIconBtn(
       'fa-settings-btn',
       'fa-header-settings-btn',
-      _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
-      _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
+      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
+      _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
       'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
       onOpenSettings
     );
@@ -451,10 +450,10 @@
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
     try {
-      const ev = 'footy:display-prefs-changed',
-        detail = { ...next };
+      const type = 'footy:display-prefs-changed';
+      const detail = { ...next };
       window?.dispatchEvent?.(
-        typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
+        typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
       );
     } catch (_) {}
     return next;
@@ -1892,11 +1891,9 @@
 
         if (!savedSiblingStates.has(child)) {
           savedSiblingStates.set(child, {
-            hadInertAttr:
-              typeof child.hasAttribute === 'function' ? child.hasAttribute('inert') : false,
+            hadInertAttr: !!child.hasAttribute?.('inert'),
             prevInert: Boolean(child.inert),
-            prevAriaHidden:
-              typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null,
+            prevAriaHidden: child.getAttribute?.('aria-hidden') ?? null,
           });
         }
         applyInertToSibling(child);
@@ -4563,6 +4560,7 @@
   const W = () => (typeof window < 'u' ? window : null);
   const D = () => (typeof document < 'u' ? document : null);
   const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
+  const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
   const withSession = (fn, fb = '') =>
     safeTry(() => {
@@ -4578,12 +4576,11 @@
   const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 
   function resolveReferrerSource() {
-    const doc = D(),
+    const ref = trimLow(D()?.referrer),
       win = W();
-    if (!doc?.referrer) return '';
-    const ref = trimLow(doc.referrer);
-    const currentHost = trimLow(win?.location?.hostname);
-    const refHost = safeTry(() => trimLow(new URL(doc.referrer).hostname), '');
+    if (!ref) return '';
+    const currentHost = trimLow(win?.location?.hostname),
+      refHost = safeTry(() => trimLow(new URL(ref).hostname), '');
     if (
       refHost
         ? refHost === currentHost || PROD_HOST_RE.test(refHost)
@@ -4609,25 +4606,23 @@
     return refHost.replace(/^www\./, '');
   }
 
-  const emptyAttr = () => ({
-    urlSource: '',
-    utmMedium: '',
-    utmCampaign: '',
-    utmContent: '',
-    utmTerm: '',
-  });
+  const emptyAttr = () => kv('urlSource:,utmMedium:,utmCampaign:,utmContent:,utmTerm:');
 
-  const readRawParam = (key, hashFirst, loc = W()?.location || null) =>
+  const readRawParam = (key, hashFirst, loc = W()?.location) =>
     safeTry(() => {
       if (!loc) return null;
-      const g = (s) => new URLSearchParams(s || '').get(key);
-      const h = (loc.hash || '').replace(/^#/, '');
+      const g = (s) => new URLSearchParams(s).get(key),
+        h = (loc.hash || '').replace(/^#/, '');
       return hashFirst ? (g(h) ?? g(loc.search)) : (g(loc.search) ?? g(h));
     }, null);
 
   const readRawChallengeParam = (loc) => readRawParam('c', true, loc);
 
   const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc);
+
+  const CLICK_ID_MAP = kv(
+    'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
+  );
 
   /**
    * Captures and returns non-identifying landing campaign attribution
@@ -4640,15 +4635,10 @@
     return safeTry(() => {
       const params = new URLSearchParams(loc.search);
       const g = (k) => params.get(k);
-      let explicitUrlSource = trimLow(g('utm_source') || g('ref') || g('source') || g('referrer'));
-      if (!explicitUrlSource) {
-        const hit = csv(
-          'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
-        )
-          .map((p) => p.split(':'))
-          .find(([k]) => g(k));
-        if (hit) explicitUrlSource = hit[1];
-      }
+      let explicitUrlSource =
+        trimLow(g('utm_source') || g('ref') || g('source') || g('referrer')) ||
+        Object.entries(CLICK_ID_MAP).find(([k]) => g(k))?.[1] ||
+        '';
 
       const prevStoredSource = getSess('fa_url_source');
       const refSource = resolveReferrerSource();
@@ -4657,16 +4647,13 @@
       if (!urlSource) {
         const rawC = readRawChallengeParam();
         const rawOc = !rawC && readRawOpenChallengeParam();
-        const rawLeague = !rawC && !rawOc && readRawParam('league', false, loc);
-        const trimmedLeague = rawLeague ? rawLeague.trim() : '';
+        const rawLeague = !rawC && !rawOc && (readRawParam('league', false, loc) || '').trim();
         urlSource =
           rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
             ? 'challenge_link'
             : rawOc && /^[\w-]{6,24}$/.test(rawOc.trim())
               ? 'open_challenge_link'
-              : trimmedLeague &&
-                  /^[a-z0-9]{6}$/i.test(trimmedLeague) &&
-                  !normalizeLeagueId(trimmedLeague)
+              : rawLeague && /^[a-z0-9]{6}$/i.test(rawLeague) && !normalizeLeagueId(rawLeague)
                 ? 'private_league_invite'
                 : '';
         isChallengeFallback = !!urlSource;
@@ -4703,9 +4690,8 @@
     let id = safeTry(() => storage?.getItem(key), null) || null;
     if (!id) {
       id =
-        typeof crypto < 'u' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : prefix + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+        (typeof crypto < 'u' && crypto.randomUUID?.()) ||
+        prefix + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
       safeTry(() => storage?.setItem(key, id));
     }
     return id;
@@ -4750,10 +4736,7 @@
   };
   const resolveArchiveDateSlug = (p) => trimLow(p).match(ARCHIVE_DATE_RE)?.[1] || '';
 
-  const trimLow = (v) =>
-    String(v || '')
-      .trim()
-      .toLowerCase();
+  const trimLow = (v) => `${v || ''}`.trim().toLowerCase();
 
   const LEAGUE_SLUGS = new Set(
     csv(
@@ -4778,6 +4761,29 @@
     return LEAGUE_SLUGS.has(mapped) ? mapped : '';
   }
 
+  function sanitizeAnalyticsUrl(rawUrl) {
+    if (!isAStr(rawUrl) || !rawUrl) return '';
+    return safeTry(() => {
+      const u = new URL(rawUrl, 'https://a');
+      u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
+      const scrub = (q, h) => {
+        if (!q.includes('=')) return q;
+        const sp = new URLSearchParams(q);
+        if (h && sp.has('c')) return '';
+        for (const [k, v] of [...sp]) {
+          const kl = trimLow(k);
+          if (kl === 'c' || kl in CLICK_ID_MAP || (kl === 'league' && !normalizeLeagueId(v))) {
+            sp.delete(k, v);
+          }
+        }
+        return `${sp}`;
+      };
+      if (u.search) u.search = scrub(u.search.slice(1));
+      if (u.hash) u.hash = scrub(u.hash.slice(1), 1);
+      return rawUrl[0] === '/' && rawUrl[1] !== '/' ? u.pathname + u.search + u.hash : `${u}`;
+    }, rawUrl);
+  }
+
   const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
 
   function getActiveGameMetadata() {
@@ -4792,16 +4798,12 @@
     if (gameIdMatch && !/_(?:p|d)\d+\.html$/i.test(path)) {
       const search = win?.location?.search || '';
       if (isAStr(search) && search.includes('league=')) {
-        let sp = null;
-        safeTry(() => {
-          sp = new URLSearchParams(search);
-          leagueId = normalizeLeagueId(sp.get('league'));
-        });
+        const sp = safeTry(() => new URLSearchParams(search));
+        leagueId = normalizeLeagueId(sp?.get('league'));
         if (leagueId) {
           const lm = win.FootyLeagueMode;
           if (lm?.parseLeagueParams) {
-            parsedLeague = lm.parseLeagueParams(search, path, gameId);
-            if (!parsedLeague) leagueId = '';
+            if (!(parsedLeague = lm.parseLeagueParams(search, path, gameId))) leagueId = '';
           } else if (win.FootyUI?.hasPendingLeagueParam?.(search, path, gameId) === false) {
             leagueId = '';
           }
@@ -4845,16 +4847,10 @@
     };
   }
 
-  function getActiveLocale(params = {}) {
-    const p = isAStr(params?.locale) && trimLow(params.locale);
-    if (p) return p;
-    const lang = safeTry(() => typeof FootyI18n < 'u' && FootyI18n.getLang?.());
-    return lang
-      ? trimLow(lang)
-      : isEsPath(getPathname())
-        ? 'es'
-        : trimLow(D()?.documentElement?.lang).slice(0, 2) || 'en';
-  }
+  const getActiveLocale = (params = {}) =>
+    (isAStr(params?.locale) && trimLow(params.locale)) ||
+    trimLow(safeTry(() => typeof FootyI18n < 'u' && FootyI18n.getLang?.())) ||
+    (isEsPath(getPathname()) ? 'es' : trimLow(D()?.documentElement?.lang).slice(0, 2) || 'en');
 
   const GAME_START_TRIGGER_EVENTS = new Set([
     'guess',
@@ -4879,7 +4875,6 @@
   const n0 = (v) => (typeof v === 'number' ? v : 0);
   const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
   const isEv = (it) => isAStr(it?.eventName) && it.eventName;
-  const LS = () => (typeof localStorage < 'u' ? localStorage : null);
   const rmOfflineQ = () => safeTry(() => LS()?.removeItem(OFFLINE_Q_KEY));
   const readOfflineQ = () => {
     const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
@@ -4924,23 +4919,20 @@
   function hydratePreConsentQueue() {
     if (preConsentHydrated) return;
     preConsentHydrated = true;
-    const raw = getSess(PRE_CONSENT_QUEUE_KEY);
-    if (!raw) return;
-    safeTry(() => {
-      const parsed = JSON.parse(raw);
-      if (isAArr(parsed)) {
-        for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-          if (isAArr(it) && isAStr(it[0]) && it[0]) {
-            preConsentQueue.push([
-              it[0],
-              isAObj(it[1]) ? it[1] : {},
-              isAStr(it[2]) ? it[2] : nowIso(),
-              1,
-            ]);
-          }
+    const raw = getSess(PRE_CONSENT_QUEUE_KEY),
+      parsed = raw && safeTry(() => JSON.parse(raw));
+    if (isAArr(parsed)) {
+      for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+        if (isAArr(it) && isAStr(it[0]) && it[0]) {
+          preConsentQueue.push([
+            it[0],
+            isAObj(it[1]) ? it[1] : {},
+            isAStr(it[2]) ? it[2] : nowIso(),
+            1,
+          ]);
         }
       }
-    });
+    }
   }
 
   const batchBytes = (events) => {
@@ -4957,13 +4949,8 @@
     );
   }
 
-  function serializeBatchEnvelope(events) {
-    return JSON.stringify({
-      type: 'analytics_batch',
-      action: 'analytics_batch',
-      events,
-    });
-  }
+  const serializeBatchEnvelope = (events) =>
+    JSON.stringify({ type: 'analytics_batch', action: 'analytics_batch', events });
 
   const overBatchCap = (arr) =>
     arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
@@ -4998,8 +4985,8 @@
     } else if (typeof fetch !== 'function') {
       p = Promise.resolve(false);
     } else {
-      const ac = typeof AbortController === 'function' ? new AbortController() : null;
-      const t = ac ? setTimeout(() => safeTry(() => ac.abort()), 10000) : null;
+      const ac = safeTry(() => new AbortController()),
+        t = ac && setTimeout(() => safeTry(() => ac.abort()), 10000);
       t?.unref?.();
       try {
         p = fetch(FEEDBACK_WEBHOOK_URL, {
@@ -5008,7 +4995,7 @@
           keepalive: true,
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serializedPayload,
-          ...(ac ? { signal: ac.signal } : null),
+          ...(ac && { signal: ac.signal }),
         })
           .then(() => true, onErr)
           .finally(() => t && clearTimeout(t));
@@ -5176,14 +5163,11 @@
     });
   }
 
-  function isInteractiveControlDisabled(el) {
-    return (
-      !el ||
-      el.disabled === true ||
-      !!el.hasAttribute?.('disabled') ||
-      attr(el, 'aria-disabled') === 'true'
-    );
-  }
+  const isInteractiveControlDisabled = (el) =>
+    !el ||
+    el.disabled === true ||
+    !!el.hasAttribute?.('disabled') ||
+    attr(el, 'aria-disabled') === 'true';
 
   const toggleStartListeners = (method) => {
     const doc = D();
@@ -5211,6 +5195,8 @@
       heldEvents.push([eventName, { ...params }, queuedTimestamp]);
       return;
     }
+    const isPageView = eventName === 'page_view';
+    const isStart = eventName === 'game_start';
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
       if (consent === 'denied') {
@@ -5218,8 +5204,6 @@
         rmOfflineQ();
       } else if (consent === null) {
         hydratePreConsentQueue();
-        const isPageView = eventName === 'page_view';
-        const isStart = eventName === 'game_start';
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
@@ -5242,13 +5226,13 @@
 
     if (!canDispatchAnalytics()) return;
 
-    if (eventName === 'page_view' && !isOff) {
+    if (isPageView && !isOff) {
       if (runtimeState.hasTrackedPageView) return;
       runtimeState.hasTrackedPageView = true;
     }
 
     const skipStartGuard = replayingPriorPreConsent || isOff;
-    if (eventName === 'game_start') {
+    if (isStart) {
       if (!skipStartGuard) {
         if (runtimeState.hasTrackedGameStart) return;
         runtimeState.hasTrackedGameStart = true;
@@ -5275,7 +5259,7 @@
     const { urlSource } = attrCtx;
     const shareChannel = params.shareChannel || params.share_channel || '';
     const shareSurface = params.shareSurface || params.share_surface || '';
-    const shareUrl = params.shareUrl || params.share_url || '';
+    const shareUrl = sanitizeAnalyticsUrl(params.shareUrl || params.share_url);
     const locale = getActiveLocale(params);
     const displayMode = params.display_mode || getDisplayMode();
 
@@ -5299,27 +5283,7 @@
       }
     }
 
-    let cleanEventUrl = (isOff && params.url) || window.location.href;
-    safeTry(() => {
-      const u = new URL(cleanEventUrl);
-      const scrubL = (sp) => {
-        if (!sp.has('league')) return false;
-        const a = sp.getAll('league'),
-          v = a.filter(normalizeLeagueId);
-        if (v.length === a.length) return false;
-        sp.delete('league');
-        for (const x of v) sp.append('league', x);
-        return true;
-      };
-      u.searchParams.delete('c');
-      scrubL(u.searchParams);
-      if (u.hash) {
-        const hp = new URLSearchParams(u.hash.slice(1));
-        if (hp.has('c')) u.hash = '';
-        else if (scrubL(hp)) u.hash = hp.toString() ? `#${hp}` : '';
-      }
-      cleanEventUrl = u.toString();
-    });
+    const cleanEventUrl = sanitizeAnalyticsUrl((isOff && params.url) || window.location.href);
 
     const payload = {
       type: 'event',
@@ -5370,19 +5334,20 @@
       payload.is_replay = true;
     }
 
-    if (eventName === 'game_end' && !isOff) runtimeState.gameEndTrackedCount++;
+    const isEnd = eventName === 'game_end';
+    if (isEnd && !isOff) runtimeState.gameEndTrackedCount++;
     const useBeacon = !!(
       NAVIGATION_EVENTS.has(eventName) ||
       params.useBeacon ||
       params.keepalive ||
-      (eventName === 'game_end' && runtimeState.forceGameEndBeacon)
+      (isEnd && runtimeState.forceGameEndBeacon)
     );
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
     const gtagFn = W()?.gtag;
-    if (eventName !== 'page_view' && isAnalyticsFn(gtagFn)) {
+    if (!isPageView && isAnalyticsFn(gtagFn)) {
       safeTry(() => {
         const gtagParams = {};
         for (const [keys, mode] of [
@@ -5401,12 +5366,13 @@
             }
           }
         }
+        if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
         if (useBeacon) gtagParams.transport_type = 'beacon';
         gtagFn('event', eventName, gtagParams);
       });
     }
 
-    enqueueAnalyticsEvent(payload, useBeacon, eventName === 'game_end' || useBeacon);
+    enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
 
   // Auto game start detection
@@ -5422,10 +5388,11 @@
 
   const bindGameStartListeners = () => toggleStartListeners('addEventListener');
 
+  const DAY_RE = /_d(\d+)\.html$/i;
+
   function resolveHeaderArchiveDaysAgo(control, direction, href) {
-    const h = stripQH(href),
-      dRe = /_d(\d+)\.html$/i,
-      m = h.match(dRe);
+    const h = stripQH(href);
+    const m = h.match(DAY_RE);
     if (m) return +m[1];
     if (
       direction === 'next' &&
@@ -5434,9 +5401,9 @@
     ) {
       return 0;
     }
-    const d = getPathname().match(dRe),
-      o = +W()?.DAY_OFFSET,
-      cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
+    const d = getPathname().match(DAY_RE);
+    const o = +W()?.DAY_OFFSET;
+    const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
     return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
   }
 
@@ -5457,12 +5424,15 @@
     if (typeof FootyI18n > 'u') return;
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
-    const isEs = isSpanishLocale();
-    const mkLink = (code, active, langName) => {
-      const up = code.toUpperCase();
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${code}_title`, `Switch to ${langName}`)}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
-    };
-    container.innerHTML = `${mkLink('en', !isEs, 'English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'Spanish')}`;
+    const cur = getActiveLocale();
+    container.innerHTML = (
+      FootyI18n.hasPortugueseCounterpart?.() ? ['en', 'es', 'pt'] : ['en', 'es']
+    )
+      .map((c) => {
+        const up = c.toUpperCase();
+        return `<a href="${FootyI18n.getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" data-target-lang="${c}" class="px-2 py-0.5 rounded transition-all ${cur === c ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${FootyI18n.t(`switch_to_${c}_title`)}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${cur === c ? up : `<span lang="${c}">${up}</span>`}</a>`;
+      })
+      .join('<span class="text-white/20 text-[10px] select-none">|</span>');
     for (const link of container.querySelectorAll?.('a') || []) {
       link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
     }
@@ -8321,11 +8291,7 @@
       `share_channel: ${channel}`,
       `share_surface: ${shareSurface}`,
     ];
-    if (ctx.isPrivate && ctx.league?.code) {
-      detailsParts.push(`league_code: ${ctx.league.code}`);
-    }
     return {
-      ...(ctx.isPrivate && ctx.league?.code ? { league_id: ctx.league.code } : {}),
       extraDetails: detailsParts.join(' | '),
     };
   }
@@ -8444,7 +8410,7 @@
         share_channel: 'text',
         share_surface: shareSurface,
         method: 'native_share_cancelled',
-        shareUrl: res.url,
+        ...(isPrivate ? {} : { shareUrl: res.url }),
         ...analyticsMeta,
       });
       return { method: 'cancelled', text: res.text, url: res.url };
@@ -8482,7 +8448,7 @@
       share_channel: 'text',
       share_surface: shareSurface,
       method,
-      shareUrl: url,
+      ...(isPrivate ? {} : { shareUrl: url }),
       ...analyticsMeta,
     });
 
@@ -8516,7 +8482,7 @@
       share_channel: 'whatsapp',
       share_surface: shareSurface,
       method: 'whatsapp',
-      shareUrl: url,
+      ...(isPrivate ? {} : { shareUrl: url }),
       ...analyticsMeta,
     });
 
@@ -8547,7 +8513,7 @@
       share_channel: 'whatsapp',
       share_surface: shareSurface,
       method: 'whatsapp',
-      shareUrl: url,
+      ...(isPrivate ? {} : { shareUrl: url }),
       ...analyticsMeta,
     });
 
@@ -8599,7 +8565,7 @@
         share_channel: 'image',
         share_surface: shareSurface,
         method,
-        shareUrl: url,
+        ...(isPrivate ? {} : { shareUrl: url }),
         ...analyticsMeta,
         ...extra,
       });
@@ -8702,7 +8668,7 @@
         share_channel: 'invite',
         share_surface: shareSurface,
         method: 'native_share_cancelled',
-        shareUrl: res.url,
+        ...(isPrivate ? {} : { shareUrl: res.url }),
         ...analyticsMeta,
       });
       return { method: 'cancelled', text: res.text, url: res.url };
@@ -8740,7 +8706,7 @@
       share_channel: 'invite',
       share_surface: shareSurface,
       method,
-      shareUrl: url,
+      ...(isPrivate ? {} : { shareUrl: url }),
       ...analyticsMeta,
     });
 
