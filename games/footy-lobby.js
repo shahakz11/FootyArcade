@@ -468,7 +468,7 @@
     'chunk-XDKSRE2B.js',
     'chunk-Z7H34UFK.js',
     'daily-scorecard-share-MUZF4TY6.js',
-    'modal-ACBHG25F.js',
+    'modal-NUYRLTN6.js',
     'onboarding-Y7X56CSV.js',
     'settings-D35R5I7K.js',
     'share-2TLGJJSW.js',

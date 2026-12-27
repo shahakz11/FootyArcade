@@ -344,6 +344,7 @@
       challenge_h2h_image_btn: 'Share Image',
       oc_title: 'Open Challenge',
       oc_share_image: 'Share Image',
+      png_preview_open_aria: 'PNG Card Ready: Open scorecard preview',
       oc_rematch_coalesced_same_puzzle:
         'A friend already started Round 2 — joined their leaderboard!',
       oc_rematch_coalesced_other_puzzle: 'A friend started Round 2 on another puzzle — opening it!',
@@ -1075,6 +1076,7 @@
       challenge_h2h_image_btn: 'Compartir Imagen',
       oc_title: 'Reto Abierto',
       oc_share_image: 'Compartir Imagen',
+      png_preview_open_aria: 'Tarjeta PNG Lista: Abrir vista previa',
       oc_rematch_coalesced_same_puzzle: 'Ronda 2 ya iniciada — ¡te uniste a su tabla!',
       oc_rematch_coalesced_other_puzzle: 'Ronda 2 en otro reto — ¡abriéndolo!',
       oc_next_round_not_found: 'La siguiente ronda ya no está disponible.',
@@ -1816,6 +1818,7 @@
       challenge_h2h_image_btn: 'Compartilhar Imagem',
       oc_title: 'Desafio Aberto',
       oc_share_image: 'Compartilhar Imagem',
+      png_preview_open_aria: 'Cartão PNG Pronto: Abrir pré-visualização',
       oc_rematch_coalesced_same_puzzle: 'Rodada 2 já iniciada — você entrou no placar!',
       oc_rematch_coalesced_other_puzzle: 'Rodada 2 em outro desafio — abrindo!',
       oc_next_round_not_found: 'A próxima rodada não está mais disponível.',

@@ -2663,12 +2663,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       'Join Next Round',
       'Unirme a la Siguiente Ronda'
     );
-    const nextRoundAria = _ocT(
-      'oc_join_next_round_aria',
-      'Open the linked next round Open Challenge',
-      'Abrir el Reto Abierto de la siguiente ronda'
-    );
-    rematchCtaHtml = `<button id="fa-oc-next-round-btn" type="button" class="fa-oc-primary-btn fa-oc-next-round-btn" data-next-challenge-id="${escapeStatsHtml(nextChallengeId)}" aria-label="${escapeStatsHtml(nextRoundAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(nextRoundLabel)}</span></button>`;
+    rematchCtaHtml = `<button id="fa-oc-next-round-btn" type="button" class="fa-oc-primary-btn fa-oc-next-round-btn" data-next-challenge-id="${escapeStatsHtml(nextChallengeId)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(nextRoundLabel)}</span></button>`;
   } else if (rematchTarget) {
     const rematchLabel =
       rematchTarget.type === 'game'
@@ -2683,20 +2678,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
             'All Done! Browse Open Challenges',
             '¡Todo Completado! Ver Retos Abiertos'
           );
-    const rematchAria =
-      rematchTarget.type === 'game'
-        ? _ocT(
-            'oc_rematch_next_aria',
-            `Start an Open Challenge rematch on ${rematchTarget.title}`,
-            `Iniciar una revancha de Reto Abierto en ${rematchTarget.title}`,
-            { game: rematchTarget.title }
-          )
-        : _ocT(
-            'oc_rematch_all_done_aria',
-            'All daily games completed. Return to lobby Open Challenges',
-            'Todos los juegos diarios completados. Volver a Retos Abiertos en el lobby'
-          );
-    rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}" aria-label="${escapeStatsHtml(rematchAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
+    rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
   }
   const shareExpanded =
     typeof opts.shareExpanded === 'boolean'

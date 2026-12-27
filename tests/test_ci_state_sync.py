@@ -839,6 +839,9 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("uses: ./.github/actions/setup-python-pipeline", content)
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
+        python_block = content[python_idx:resolve_slot_idx]
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", python_block)
+        self.assertIn("install: 'false'", python_block)
         self.assertLess(resolve_slot_idx, window_guard_idx)
         self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)

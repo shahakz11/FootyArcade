@@ -17,9 +17,11 @@ Verifies real-browser Open Challenge UX across English (/games/...) and Spanish
 from __future__ import annotations
 
 import json
+import os
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -2918,6 +2920,170 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
             f"Local loopback sendBeacon must not be blocked: {beacon_probe['blocked']}",
         )
         self.assert_no_page_errors(guard, context="telemetry_isolation")
+
+    def test_dashboard_accessible_names_label_in_name_en_and_es(self) -> None:
+        """EN and ES Open Challenge dashboards align #fa-oc-rematch-btn (game + all-done) and #fa-oc-next-round-btn accessible names and pass axe-core label-content-name-mismatch in Light and Dark themes."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (
+                Path(__file__).resolve().parent.parent / "node_modules" / "axe-core" / "axe.min.js"
+            )
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        all_game_ids = [
+            "top_transfers",
+            "transfer_destination",
+            "top_scorers",
+            "club_connect",
+            "player_chain",
+            "played_with",
+            "teammates",
+            "anyone_but",
+            "passport_fc",
+            "linem_up",
+            "this_and_that",
+            "more_or_less",
+        ]
+
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "light",
+                {"width": 1280, "height": 800},
+                "Join Next Round",
+                "Next Puzzle Rematch:",
+                "All Done! Browse Open Challenges",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "dark",
+                {"width": 390, "height": 844},
+                "Unirme a la Siguiente Ronda",
+                "Revancha Siguiente Reto:",
+                "¡Todo Completado! Ver Retos Abiertos",
+            ),
+        ]
+
+        for (
+            lang,
+            route,
+            theme,
+            viewport,
+            expected_next_round,
+            expected_rematch_prefix,
+            expected_all_done,
+        ) in cases:
+            for cta_state in ("next_round", "rematch_game", "rematch_all_done"):
+                with self.subTest(lang=lang, theme=theme, cta_state=cta_state):
+                    backend = _MockOpenChallengeBackend()
+                    extra_script = f"localStorage.setItem('footy_theme', {theme!r});"
+                    if cta_state == "rematch_all_done":
+                        extra_script += (
+                            "\nconst _today = new Date().toISOString().slice(0, 10);\n"
+                            + "\n".join(
+                                f"localStorage.setItem('footy_v2_{gid}', JSON.stringify({{ played: 1, won: 1, streak: 1, bestStreak: 1, lastPlayedDate: _today, lastPuzzleNum: 100, history: {{ 100: {{ won: true, outcome: 'win', score: 10, maxScore: 10, date: _today }} }} }}));"
+                                for gid in all_game_ids
+                            )
+                        )
+                    page, guard = self._open_oc_page(
+                        backend=backend,
+                        extra_init_script=extra_script,
+                    )
+                    page.set_viewport_size(viewport)
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyUI && window.FootyUI.openOpenChallengeModal)",
+                        timeout=10000,
+                    )
+                    page.evaluate(
+                        """([t, l, state]) => {
+                            document.documentElement.setAttribute('data-theme', t);
+                            const htp = document.getElementById('how-to-play-modal');
+                            if (htp) htp.classList.add('hidden');
+                            window.FootyUI.openOpenChallengeModal({
+                                mode: 'dashboard',
+                                challenge: {
+                                    id: 'oc_a11y_e2e_1',
+                                    gameId: 'played_with',
+                                    puzzleNum: 100,
+                                    leagueSlug: '',
+                                    creatorName: 'Alex',
+                                    lang: l,
+                                    nextChallengeId: state === 'next_round' ? 'oc_a11y_e2e_2' : '',
+                                    entries: [
+                                        { playerName: 'Alex', score: 9, maxScore: 10, lives: 4, outcome: 'win', isMe: true, isHost: true },
+                                    ],
+                                },
+                            });
+                        }""",
+                        [theme, lang, cta_state],
+                    )
+                    selector = (
+                        "#fa-oc-next-round-btn"
+                        if cta_state == "next_round"
+                        else "#fa-oc-rematch-btn"
+                    )
+                    page.locator(selector).wait_for(state="visible", timeout=5000)
+
+                    btn_info = page.evaluate(
+                        """(sel) => {
+                            const btn = document.querySelector(sel);
+                            const svg = btn?.querySelector('svg');
+                            return {
+                                hasAriaLabel: btn ? btn.hasAttribute('aria-label') : null,
+                                text: btn ? btn.textContent.replace(/\\s+/g, ' ').trim() : '',
+                                svgAriaHidden: svg ? svg.getAttribute('aria-hidden') : null,
+                                nextChallengeId: btn ? btn.getAttribute('data-next-challenge-id') : null,
+                                rematchType: btn ? btn.getAttribute('data-rematch-type') : null,
+                                rematchUrl: btn ? btn.getAttribute('data-rematch-url') : null,
+                            };
+                        }""",
+                        selector,
+                    )
+                    self.assertFalse(
+                        btn_info["hasAriaLabel"],
+                        f"{lang}/{cta_state}: {selector} must not set conflicting aria-label",
+                    )
+                    self.assertEqual(btn_info["svgAriaHidden"], "true")
+                    if cta_state == "next_round":
+                        self.assertEqual(btn_info["text"], expected_next_round)
+                        self.assertEqual(btn_info["nextChallengeId"], "oc_a11y_e2e_2")
+                    elif cta_state == "rematch_game":
+                        self.assertTrue(
+                            btn_info["text"].startswith(expected_rematch_prefix),
+                            f"{lang}/{cta_state}: expected prefix {expected_rematch_prefix!r}, got {btn_info['text']!r}",
+                        )
+                        self.assertEqual(btn_info["rematchType"], "game")
+                        self.assertTrue(btn_info["rematchUrl"])
+                    else:
+                        self.assertEqual(btn_info["text"], expected_all_done)
+                        self.assertEqual(btn_info["rematchType"], "lobby")
+                        self.assertTrue(btn_info["rematchUrl"])
+
+                    if axe_src:
+                        page.add_script_tag(content=axe_src)
+                        violations = page.evaluate(
+                            """async () => {
+                                const res = await axe.run('#fa-oc-card', {
+                                    runOnly: { type: 'rule', values: ['label-content-name-mismatch'] }
+                                });
+                                return res.violations;
+                            }"""
+                        )
+                        self.assertEqual(
+                            violations,
+                            [],
+                            f"axe-core label-content-name-mismatch violations on #fa-oc-card ({lang} {theme} {cta_state}): {violations}",
+                        )
+
+                    self.assert_no_page_errors(
+                        guard, context=f"oc_label_in_name_{lang}_{cta_state}"
+                    )
 
 
 if __name__ == "__main__":
