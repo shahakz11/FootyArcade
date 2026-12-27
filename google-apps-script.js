@@ -2085,7 +2085,7 @@ function ensureVarReviewsHeaders(sheet) {
       { name: 'Fee Amount', includes: ['fee'] },
       { name: 'Year', exact: ['year'] },
       { name: 'From Club', includes: ['from'] },
-      { name: 'To Club', includes: ['to'], excludeIncludes: ['visitor'] },
+      { name: 'To Club', exact: ['to', 'to_club'], includes: ['to club'] },
       { name: 'Goals', includes: ['goal'] },
       { name: 'Appearances', includes: ['app'] },
       { name: 'Nationality', includes: ['nation'] },
@@ -2133,13 +2133,13 @@ function buildVarReviewsRow(headers, data) {
     if (h === 'stat' || (h.includes('stat') && !h.includes('status'))) return data.stat || '';
     if (h.includes('fee')) return data.fee_amount || 0;
     if (h === 'year') return data.year || '';
+    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('from')) return data.from_club || '';
-    if (h.includes('to') && !h.includes('visitor')) return data.to_club || '';
+    if (h.includes('to club') || h === 'to_club' || h === 'to') return data.to_club || '';
     if (h.includes('goal')) return data.goals || 0;
     if (h.includes('app')) return data.appearances || '';
     if (h.includes('nation')) return data.nationality || '';
     if (h.includes('model')) return data.modelUsed || '';
-    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('response') || h.includes('raw')) return data.rawResponse || '';
     if (h.includes('payload') || h.includes('request')) return data.requestPayload || '';
     if (h.includes('error') || h.includes('exception')) return data.errorDetails || '';
@@ -2195,6 +2195,78 @@ function jsonResponse_(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
     ContentService.MimeType.JSON
   );
+}
+
+/**
+ * Builds a standardized structured error envelope for Apps Script JSON responses.
+ */
+function buildErrorEnvelope_(code, message, retryable, extraFields) {
+  const envelope = {
+    status: 'error',
+    code: String(code || 'internal_error'),
+    retryable: Boolean(retryable),
+    message: String(message || 'Internal error'),
+  };
+  if (extraFields && typeof extraFields === 'object') {
+    const keys = Object.keys(extraFields);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k !== 'status' && k !== 'code' && k !== 'retryable' && k !== 'message') {
+        envelope[k] = extraFields[k];
+      }
+    }
+  }
+  return envelope;
+}
+
+/**
+ * Returns a JSON ContentService TextOutput formatted with the standard error envelope.
+ */
+function errorResponse_(code, message, retryable, extraFields) {
+  return jsonResponse_(buildErrorEnvelope_(code, message, retryable, extraFields));
+}
+
+/**
+ * Returns a retryable lock_timeout error response envelope.
+ */
+function lockTimeoutResponse_(message, extraFields) {
+  return errorResponse_('lock_timeout', message || 'Server busy, please retry', true, extraFields);
+}
+
+/**
+ * Safely collects configured Script Properties secrets plus any request-level secrets
+ * for log and error redaction.
+ */
+function getConfiguredSecretsForRedaction_(extraSecrets) {
+  const secrets = [];
+  if (Array.isArray(extraSecrets)) {
+    for (let i = 0; i < extraSecrets.length; i++) {
+      const val = extraSecrets[i];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        secrets.push(val.trim());
+      }
+    }
+  }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props && typeof props.getProperty === 'function') {
+      const propNames = [
+        'ADMIN_API_TOKEN',
+        'OUTREACH_API_TOKEN',
+        'GEMINI_API_KEY',
+        'GIPHY_API_KEY',
+      ];
+      for (let i = 0; i < propNames.length; i++) {
+        const val = (props.getProperty(propNames[i]) || '').trim();
+        if (val) {
+          secrets.push(val);
+        }
+      }
+    }
+  } catch (_) {
+    // Ignore PropertiesService errors during error redaction
+  }
+  return secrets;
 }
 
 /**
@@ -2766,7 +2838,12 @@ function handleAnalyticsBatch_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Document lock timeout',
+    });
   }
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
@@ -2788,6 +2865,7 @@ function handleAnalyticsBatch_(payload) {
 }
 
 function doPost(e) {
+  const requestSecrets = [];
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonResponse_({ status: 'error', message: 'No payload provided' });
@@ -2797,6 +2875,12 @@ function doPost(e) {
     const payload = JSON.parse(e.postData.contents);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return jsonResponse_({ status: 'error', message: 'Invalid payload' });
+    }
+    if (typeof payload.adminToken === 'string' && payload.adminToken.trim()) {
+      requestSecrets.push(payload.adminToken.trim());
+    }
+    if (typeof payload.token === 'string' && payload.token.trim()) {
+      requestSecrets.push(payload.token.trim());
     }
     const type = payload.type || 'feedback';
     const url = typeof payload.url === 'string' ? payload.url.toLowerCase() : '';
@@ -2861,13 +2945,7 @@ function doPost(e) {
       }
       const rollupResult = runOutreachAttributionRollup();
       if (rollupResult && rollupResult.skipped && rollupResult.reason === 'lock_timeout') {
-        return jsonResponse_({
-          status: 'error',
-          code: 'lock_timeout',
-          retryable: true,
-          message: 'Server busy, please retry',
-          rollup: rollupResult,
-        });
+        return lockTimeoutResponse_('Server busy, please retry', { rollup: rollupResult });
       }
       return jsonResponse_({
         status: 'success',
@@ -2880,9 +2958,13 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
+      const pruneResult = pruneExpiredOpenChallenges();
+      if (pruneResult && pruneResult.skipped && pruneResult.reason === 'lock_timeout') {
+        return lockTimeoutResponse_('Server busy, please retry', { prune: pruneResult });
+      }
       return jsonResponse_({
         status: 'success',
-        prune: pruneExpiredOpenChallenges(),
+        prune: pruneResult,
       });
     }
 
@@ -2891,9 +2973,13 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
+      const pruneResult = pruneExpiredDailyLeaderboardEntries();
+      if (pruneResult && pruneResult.skipped && pruneResult.reason === 'lock_timeout') {
+        return lockTimeoutResponse_('Server busy, please retry', { prune: pruneResult });
+      }
       return jsonResponse_({
         status: 'success',
-        prune: pruneExpiredDailyLeaderboardEntries(),
+        prune: pruneResult,
       });
     }
 
@@ -2969,7 +3055,12 @@ function doPost(e) {
 
     const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
     if (!lockHandle.acquired) {
-      return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+      return jsonResponse_({
+        status: 'error',
+        code: 'lock_timeout',
+        retryable: true,
+        message: 'Document lock timeout',
+      });
     }
     try {
       const doc = getActiveSpreadsheetAndPersistId_();
@@ -2997,7 +3088,11 @@ function doPost(e) {
 
     return jsonResponse_({ status: 'success' });
   } catch (err) {
-    return jsonResponse_({ status: 'error', message: err.toString() });
+    const secrets = getConfiguredSecretsForRedaction_(requestSecrets);
+    const safeErrMsg = redactSensitiveText(err ? err.toString() : 'Unknown error', secrets);
+    const safeErrDetail = redactSensitiveText(err && err.stack ? err.stack : safeErrMsg, secrets);
+    console.error('[doPost] Uncaught error:', safeErrDetail);
+    return errorResponse_('internal_error', safeErrMsg, false);
   }
 }
 
@@ -3008,6 +3103,7 @@ function redactSensitiveText(text, secrets) {
   if (text === null || text === undefined) return '';
   let sanitized = String(text);
   sanitized = sanitized.replace(/([?&](?:api_)?key=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
+  sanitized = sanitized.replace(/([?&](?:admin)?token=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
   if (Array.isArray(secrets)) {
     for (let i = 0; i < secrets.length; i++) {
       const secret = secrets[i];
@@ -3354,9 +3450,22 @@ function getVarGameCriteria_(gameId, theme, guess) {
       parsedTopScorers.club +
       "' within " +
       yearRange +
-      " (do NOT include goals scored for other clubs or outside that year range). You MUST return 'club' matching '" +
+      " (do NOT include goals scored for other clubs or outside that year range). If the player joined '" +
       parsedTopScorers.club +
-      "'. If their qualifying goals for '" +
+      "' before " +
+      parsedTopScorers.startYear +
+      ', you MUST subtract all pre-' +
+      parsedTopScorers.startYear +
+      ' seasons and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
+      "   * You MUST return 'club' matching '" +
+      parsedTopScorers.club +
+      "' and 'year' within " +
+      yearRange +
+      " (e.g. '" +
+      parsedTopScorers.startYear +
+      '-' +
+      parsedTopScorers.endYear +
+      "' or an in-window year). If their qualifying goals for '" +
       parsedTopScorers.club +
       "' equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.";
   } else if (parsedTopScorers && parsedTopScorers.mode === 'domestic_league') {
@@ -4307,6 +4416,14 @@ function handleVarCheck(payload) {
           } else if (!Number.isFinite(actualFee) || actualFee <= 0) {
             varResult.accepted = false;
             varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
+          } else if (actualFee > 250000000) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Transfer fee of ' +
+              formatFeeForReason_(actualFee) +
+              ' for ' +
+              guess +
+              ' exceeds the maximum valid transfer fee ceiling (€250M).';
           } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
             varResult.reason =
@@ -4317,6 +4434,20 @@ function handleVarCheck(payload) {
               ' is below the 10th-place cutoff fee of ' +
               formatFeeForReason_(cutoffFee) +
               '.';
+          } else if (
+            !String(varResult.from_club || '').trim() ||
+            !String(varResult.to_club || '').trim()
+          ) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify both selling and buying clubs for ' + guess + '.';
+          } else if (clubMatchesTheme_(varResult.from_club, varResult.to_club)) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Self-transfer between ' +
+              varResult.from_club +
+              ' and ' +
+              varResult.to_club +
+              ' is not valid.';
           } else if (
             isClubMode &&
             (!varResult.to_club || !clubMatchesTheme_(varResult.to_club, theme))
@@ -4341,6 +4472,16 @@ function handleVarCheck(payload) {
           ) {
             varResult.accepted = false;
             varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
+          } else if (
+            hasContradictoryTransferClubsInReason_(
+              rawParsedReason,
+              varResult.from_club,
+              varResult.to_club
+            )
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR detected contradictory transfer clubs in the ruling for ' + guess + '.';
           }
         } else if (gameId === 'top_scorers') {
           const parsedTheme = parseTopScorersTheme_(theme);
@@ -4388,6 +4529,25 @@ function handleVarCheck(payload) {
               ' scored those goals for ' +
               parsedTheme.club +
               '.';
+          } else if (parsedTheme.mode === 'club_span') {
+            const spanCheck = validateClubSpanYearWindow_(
+              varResult.year,
+              rawParsedReason,
+              parsedTheme.startYear,
+              parsedTheme.endYear
+            );
+            if (!spanCheck.valid) {
+              varResult.accepted = false;
+              varResult.reason =
+                spanCheck.reason ||
+                'VAR could not verify that ' +
+                  guess +
+                  ' scored those goals within ' +
+                  parsedTheme.startYear +
+                  '–' +
+                  parsedTheme.endYear +
+                  '.';
+            }
           }
         } else if (gameId === 'anyone_but') {
           let excludedName = String(theme || '')
@@ -4805,16 +4965,27 @@ function handleVarCheck(payload) {
     };
 
     if (!appendedVarReviewFast) {
-      const activeDoc = getWorkbook();
-      if (activeDoc) {
-        let sheet = activeDoc.getSheetByName('VAR Reviews');
-        if (!sheet) {
-          sheet = activeDoc.insertSheet('VAR Reviews');
-          safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+      const varReviewLockHandle = acquireSheetWriteLock_(10000);
+      if (!varReviewLockHandle.acquired) {
+        console.warn(
+          'Failed to acquire document write lock for VAR Reviews fallback; skipping append.'
+        );
+      } else {
+        try {
+          const activeDoc = getWorkbook();
+          if (activeDoc) {
+            let sheet = activeDoc.getSheetByName('VAR Reviews');
+            if (!sheet) {
+              sheet = activeDoc.insertSheet('VAR Reviews');
+              safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+            }
+            const varHeaders = ensureVarReviewsHeaders(sheet);
+            const varRow = buildVarReviewsRow(varHeaders, varRowData);
+            sheet.appendRow(sanitizeRow(varRow));
+          }
+        } finally {
+          releaseSheetWriteLock_(varReviewLockHandle, 'VAR Reviews fallback');
         }
-        const varHeaders = ensureVarReviewsHeaders(sheet);
-        const varRow = buildVarReviewsRow(varHeaders, varRowData);
-        sheet.appendRow(sanitizeRow(varRow));
       }
     }
 
@@ -4862,8 +5033,7 @@ function handleVarCheck(payload) {
 
     if (varResult.accepted && !varResult.isError) {
       overrideStagingOk = false;
-      let overrideLock = null;
-      let acquiredOverrideLock = false;
+      let overrideLockHandle = null;
       let stagedNewOverride = false;
       try {
         const overrideScopeKey = buildOverrideScopeKey_(
@@ -4914,33 +5084,12 @@ function handleVarCheck(payload) {
             .build();
         }
 
-        let hasOverrideLockService = false;
-        if (typeof LockService !== 'undefined' && LockService) {
-          if (typeof LockService.getDocumentLock === 'function') {
-            hasOverrideLockService = true;
-            overrideLock = LockService.getDocumentLock();
-          }
-          if (!overrideLock && typeof LockService.getScriptLock === 'function') {
-            hasOverrideLockService = true;
-            overrideLock = LockService.getScriptLock();
-          }
-        }
-        if (hasOverrideLockService) {
-          acquiredOverrideLock = Boolean(
-            overrideLock &&
-            typeof overrideLock.tryLock === 'function' &&
-            overrideLock.tryLock(10000)
-          );
-          if (!acquiredOverrideLock) {
-            console.error(
-              'Failed to acquire override lock for Puzzle Overrides staging; skipping.'
-            );
-          }
-        } else {
-          acquiredOverrideLock = true;
+        overrideLockHandle = acquireSheetWriteLock_(10000);
+        if (!overrideLockHandle.acquired) {
+          console.error('Failed to acquire override lock for Puzzle Overrides staging; skipping.');
         }
 
-        if (acquiredOverrideLock) {
+        if (overrideLockHandle.acquired) {
           let stagedOverrideFast = false;
           if (hasSheetsValuesAppend && spreadsheetId) {
             try {
@@ -5118,15 +5267,7 @@ function handleVarCheck(payload) {
       } catch (ovErr) {
         console.error('Failed to log puzzle override:', ovErr);
       } finally {
-        if (
-          acquiredOverrideLock &&
-          overrideLock &&
-          typeof overrideLock.releaseLock === 'function'
-        ) {
-          try {
-            overrideLock.releaseLock();
-          } catch (lockReleaseErr) {}
-        }
+        releaseSheetWriteLock_(overrideLockHandle, 'Puzzle Overrides staging');
       }
       if (stagedNewOverride) {
         invalidateOverrideReadCaches_(gameId);
@@ -5400,21 +5541,12 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  let lock = null;
-  let lockAcquired = false;
-  if (
-    typeof LockService !== 'undefined' &&
-    LockService &&
-    typeof LockService.getScriptLock === 'function'
-  ) {
-    lock = LockService.getScriptLock();
-    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(10000)) {
-      return jsonResponse_({
-        status: 'error',
-        message: 'Could not acquire script lock. Please retry.',
-      });
-    }
-    lockAcquired = true;
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Could not acquire document write lock. Please retry.',
+    });
   }
 
   try {
@@ -5457,13 +5589,7 @@ function markSheetRowApplied_(payload, config) {
       appliedDate: appliedDate,
     });
   } finally {
-    if (lockAcquired && lock && typeof lock.releaseLock === 'function') {
-      try {
-        lock.releaseLock();
-      } catch (releaseErr) {
-        console.warn('markSheetRowApplied_ releaseLock error:', releaseErr);
-      }
-    }
+    releaseSheetWriteLock_(lockHandle, 'markSheetRowApplied_');
   }
 }
 
@@ -5624,135 +5750,166 @@ function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
  * Handles daily puzzle verification cron audit reports
  */
 function handlePuzzleAudit(payload) {
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheetName = 'Puzzle Audits';
-  let sheet = doc.getSheetByName(sheetName);
-
-  if (!sheet) {
-    sheet = doc.insertSheet(sheetName);
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Could not acquire document write lock. Please retry.',
+    });
   }
-  const auditHeaders = ensurePuzzleAuditsHeaders_(sheet);
-  const auditHeaderMap = buildHeaderIndexMap_(auditHeaders);
 
-  const timestamp = new Date().toISOString();
-  const targetDate = payload.targetDate || '';
-  const puzzleNum = payload.puzzleNum || 0;
-  const status = payload.status || 'UNKNOWN';
-  const gamesAudited = payload.gamesAudited || '';
-  const issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
-  const fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
-  const execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
-  const summary =
-    typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
+  let shouldInvalidateApprovedReviewsCache = false;
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetName = 'Puzzle Audits';
+    let sheet = doc.getSheetByName(sheetName);
 
-  const auditRow = buildRowFromHeaderMap_(auditHeaders, auditHeaderMap, {
-    timestamp: timestamp,
-    'target date': targetDate,
-    'puzzle number': puzzleNum,
-    status: status,
-    'games audited': gamesAudited,
-    'issues detected': issuesCount,
-    'auto-fixes applied': fixesCount,
-    'execution time (s)': execTime,
-    'details / summary': summary,
-  });
-  sheet.appendRow(sanitizeRow(auditRow));
+    if (!sheet) {
+      sheet = doc.insertSheet(sheetName);
+    }
+    const auditHeaders = ensurePuzzleAuditsHeaders_(sheet);
+    const auditHeaderMap = buildHeaderIndexMap_(auditHeaders);
 
-  // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
-  const flaggedReviews = payload.flaggedReviews || [];
-  if (flaggedReviews && flaggedReviews.length > 0) {
-    try {
-      const reviewSheetName = 'Puzzle Review';
-      let reviewSheet = doc.getSheetByName(reviewSheetName);
-      if (!reviewSheet) {
-        reviewSheet = doc.insertSheet(reviewSheetName);
-      }
-      const reviewHeaders = ensurePuzzleReviewHeaders_(reviewSheet);
-      const reviewHeaderMap = buildHeaderIndexMap_(reviewHeaders);
-      const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
-      const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
-      const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
-      const correctIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
-      const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
+    const timestamp = new Date().toISOString();
+    const targetDate = payload.targetDate || '';
+    const puzzleNum = payload.puzzleNum || 0;
+    const status = payload.status || 'UNKNOWN';
+    const gamesAudited = payload.gamesAudited || '';
+    const issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
+    const fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
+    const execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
+    const summary =
+      typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
 
-      const lastRow = reviewSheet.getLastRow();
-      const existingReviewKeys = new Set();
-      if (lastRow > 1) {
-        const readWidth = Math.max(reviewHeaders.length, reviewSheet.getLastColumn());
-        const existingRows = reviewSheet.getRange(2, 1, lastRow - 1, readWidth).getValues();
-        for (let r = 0; r < existingRows.length; r++) {
-          const existingRow = existingRows[r];
-          const existingStatus = String(existingRow[statusIdx] || '')
-            .trim()
-            .toLowerCase();
-          if (
-            existingStatus === 'pending' ||
-            existingStatus === 'approved' ||
-            existingStatus === 'rejected'
-          ) {
-            existingReviewKeys.add(
-              normalizePuzzleReviewKey_(
-                existingRow[gameIdIdx],
-                existingRow[puzzleNumIdx],
-                existingRow[fieldIdx],
-                existingRow[correctIdx]
-              )
-            );
+    const auditRow = buildRowFromHeaderMap_(auditHeaders, auditHeaderMap, {
+      timestamp: timestamp,
+      'target date': targetDate,
+      'puzzle number': puzzleNum,
+      status: status,
+      'games audited': gamesAudited,
+      'issues detected': issuesCount,
+      'auto-fixes applied': fixesCount,
+      'execution time (s)': execTime,
+      'details / summary': summary,
+    });
+    sheet.appendRow(sanitizeRow(auditRow));
+
+    // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
+    const flaggedReviews = payload.flaggedReviews || [];
+    if (flaggedReviews && flaggedReviews.length > 0) {
+      try {
+        const reviewSheetName = 'Puzzle Review';
+        let reviewSheet = doc.getSheetByName(reviewSheetName);
+        if (!reviewSheet) {
+          reviewSheet = doc.insertSheet(reviewSheetName);
+        }
+        const reviewHeaders = ensurePuzzleReviewHeaders_(reviewSheet);
+        const reviewHeaderMap = buildHeaderIndexMap_(reviewHeaders);
+        const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
+        const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
+        const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
+        const correctIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
+        const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
+
+        const lastRow = reviewSheet.getLastRow();
+        const existingReviewKeys = new Set();
+        if (lastRow > 1) {
+          const readWidth = Math.max(reviewHeaders.length, reviewSheet.getLastColumn());
+          const existingRows = reviewSheet.getRange(2, 1, lastRow - 1, readWidth).getValues();
+          for (let r = 0; r < existingRows.length; r++) {
+            const existingRow = existingRows[r];
+            const existingStatus = String(existingRow[statusIdx] || '')
+              .trim()
+              .toLowerCase();
+            if (
+              existingStatus === 'pending' ||
+              existingStatus === 'approved' ||
+              existingStatus === 'rejected'
+            ) {
+              existingReviewKeys.add(
+                normalizePuzzleReviewKey_(
+                  existingRow[gameIdIdx],
+                  existingRow[puzzleNumIdx],
+                  existingRow[fieldIdx],
+                  existingRow[correctIdx]
+                )
+              );
+            }
           }
         }
-      }
 
-      // Build deduplicated flagged rows in memory and write/style in a single batch
-      const rows = [];
-      for (let f = 0; f < flaggedReviews.length; f++) {
-        const item = flaggedReviews[f];
-        if (!item || typeof item !== 'object') {
-          continue;
+        // Build deduplicated flagged rows in memory and write/style in a single batch
+        const rows = [];
+        for (let f = 0; f < flaggedReviews.length; f++) {
+          const item = flaggedReviews[f];
+          if (!item || typeof item !== 'object') {
+            continue;
+          }
+          const key = normalizePuzzleReviewKey_(
+            item.game_id,
+            item.puzzle_num,
+            item.field,
+            item.correct
+          );
+          if (existingReviewKeys.has(key)) {
+            continue;
+          }
+          existingReviewKeys.add(key);
+          const reviewRow = buildRowFromHeaderMap_(reviewHeaders, reviewHeaderMap, {
+            timestamp: timestamp,
+            'target date': targetDate,
+            'game id': item.game_id || '',
+            'puzzle #': item.puzzle_num || '',
+            'field / player': item.field || '',
+            'current value': item.current || '',
+            'suggested / correct': item.correct || '',
+            'reason / note': item.reason || '',
+            'status (action)': 'Pending',
+            'applied date': '',
+          });
+          rows.push(sanitizeRow(reviewRow));
         }
-        const key = normalizePuzzleReviewKey_(
-          item.game_id,
-          item.puzzle_num,
-          item.field,
-          item.correct
+
+        if (rows.length > 0) {
+          const startRow = lastRow + 1;
+          reviewSheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
+
+          // Build interactive dropdown in resolved Status (Action) column: Pending, Approved, Rejected
+          const rule = SpreadsheetApp.newDataValidation()
+            .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+            .setAllowInvalid(false)
+            .build();
+          reviewSheet
+            .getRange(startRow, statusIdx + 1, rows.length, 1)
+            .setDataValidation(rule)
+            .setFontWeight('bold')
+            .setFontColor('#ffaa00');
+          shouldInvalidateApprovedReviewsCache = true;
+        }
+      } catch (revErr) {
+        const secrets = getConfiguredSecretsForRedaction_();
+        const safeRevErr = redactSensitiveText(
+          revErr && revErr.stack ? revErr.stack : String(revErr),
+          secrets
         );
-        if (existingReviewKeys.has(key)) {
-          continue;
-        }
-        existingReviewKeys.add(key);
-        const reviewRow = buildRowFromHeaderMap_(reviewHeaders, reviewHeaderMap, {
-          timestamp: timestamp,
-          'target date': targetDate,
-          'game id': item.game_id || '',
-          'puzzle #': item.puzzle_num || '',
-          'field / player': item.field || '',
-          'current value': item.current || '',
-          'suggested / correct': item.correct || '',
-          'reason / note': item.reason || '',
-          'status (action)': 'Pending',
-          'applied date': '',
-        });
-        rows.push(sanitizeRow(reviewRow));
+        const safeRevMsg = redactSensitiveText(
+          revErr ? revErr.toString() : 'Puzzle Review write failed',
+          secrets
+        );
+        console.error('Failed to log to Puzzle Review sheet:', safeRevErr);
+        return errorResponse_(
+          'review_sheet_write_failed',
+          'Failed to write flagged reviews to Puzzle Review sheet: ' + safeRevMsg,
+          true
+        );
       }
-
-      if (rows.length > 0) {
-        const startRow = lastRow + 1;
-        reviewSheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
-
-        // Build interactive dropdown in resolved Status (Action) column: Pending, Approved, Rejected
-        const rule = SpreadsheetApp.newDataValidation()
-          .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-          .setAllowInvalid(false)
-          .build();
-        reviewSheet
-          .getRange(startRow, statusIdx + 1, rows.length, 1)
-          .setDataValidation(rule)
-          .setFontWeight('bold')
-          .setFontColor('#ffaa00');
-        invalidateApprovedReviewsCache_();
-      }
-    } catch (revErr) {
-      console.error('Failed to log to Puzzle Review sheet:', revErr);
     }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Puzzle Audit');
+  }
+
+  if (shouldInvalidateApprovedReviewsCache) {
+    invalidateApprovedReviewsCache_();
   }
 
   return jsonResponse_({
@@ -6035,7 +6192,20 @@ function doGet(e) {
       });
     }
   } catch (err) {
-    return jsonResponse_({ status: 'error', message: err.toString() });
+    const requestSecrets = [];
+    if (e && e.parameter) {
+      if (typeof e.parameter.adminToken === 'string' && e.parameter.adminToken.trim()) {
+        requestSecrets.push(e.parameter.adminToken.trim());
+      }
+      if (typeof e.parameter.token === 'string' && e.parameter.token.trim()) {
+        requestSecrets.push(e.parameter.token.trim());
+      }
+    }
+    const secrets = getConfiguredSecretsForRedaction_(requestSecrets);
+    const safeErrMsg = redactSensitiveText(err ? err.toString() : 'Unknown error', secrets);
+    const safeErrDetail = redactSensitiveText(err && err.stack ? err.stack : safeErrMsg, secrets);
+    console.error('[doGet] Uncaught error:', safeErrDetail);
+    return errorResponse_('internal_error', safeErrMsg, false);
   }
 
   return HtmlService.createHtmlOutput(
@@ -6976,6 +7146,153 @@ function canonicalVarClub_(clubName) {
 }
 
 /**
+ * Extracts explicit "from Club A to Club B" transfer club pairs from a VAR reason string,
+ * ignoring non-club year or currency ranges (e.g. "from 2019 to 2021", "from €20M to €25M").
+ */
+function extractTransferClubPairsFromReason_(reason) {
+  const text = String(reason || '').trim();
+  if (!text) return [];
+  const pairs = [];
+  const pattern =
+    /\bfrom\s+((?:[^,;!?()\n.]|\.(?=\s*(?:FC|CF|SC|AC|AS|SV|BV|VfB|VfL|TSG|FSV|Pauli|Étienne|Etienne|Germain|Gallen|Truiden|Pölten|Polten|Johnstone|Mirren|Albans|Kilda|Louis|Gilloise|[A-Z]\.)))+?)\s+to\s+((?:[^,;!?()\n.]|\.(?=\s*(?:FC|CF|SC|AC|AS|SV|BV|VfB|VfL|TSG|FSV|Pauli|Étienne|Etienne|Germain|Gallen|Truiden|Pölten|Polten|Johnstone|Mirren|Albans|Kilda|Louis|Gilloise|[A-Z]\.)))+?)(?=\s+(?:in|for|on|during|at|worth|after|before|exceeding|meeting|surpassing|which|where|with|as|when|and|but|however|although|while)\b|[,;!?()]|\.(?:\s|$)|$)/gi;
+  let m;
+  while ((m = pattern.exec(text)) !== null) {
+    const rawFrom = m[1].replace(/\.+$/, '').trim();
+    const rawTo = m[2].replace(/\.+$/, '').trim();
+    if (!rawFrom || !rawTo) continue;
+    if (rawFrom.length > 60 || rawTo.length > 60) continue;
+    // Ignore year ranges (e.g. "from 2019 to 2021") and fee/numeric ranges (e.g. "from €20M to €25M")
+    const nonClubRe = /^(?:(?:19|20)\d{2}(?:\/\d{2,4})?|[€$£]\s*\d|\d+(?:[.,]\d+)?\s*[mkb]?\b)/i;
+    if (nonClubRe.test(rawFrom) || nonClubRe.test(rawTo)) continue;
+    pairs.push({ fromClub: rawFrom, toClub: rawTo });
+  }
+  return pairs;
+}
+
+/**
+ * Returns true if the VAR reason explicitly cites one or more "from Club A to Club B"
+ * transfer pairs and NONE of them match the structured (fromClub, toClub) values via clubMatchesTheme_.
+ */
+function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
+  const pairs = extractTransferClubPairsFromReason_(reason);
+  if (pairs.length === 0) return false;
+  for (let i = 0; i < pairs.length; i++) {
+    if (
+      clubMatchesTheme_(pairs[i].fromClub, fromClub) &&
+      clubMatchesTheme_(pairs[i].toClub, toClub)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Validates varResult.year and any year spans in rawParsedReason against [startYear, endYear]
+ * for top_scorers club_span puzzles. Rejects missing/out-of-window years and pre-startYear
+ * career spans that lack an explicit in-window subtraction/subtotal.
+ */
+function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr) {
+  const startY = parseInt(startYearStr, 10);
+  const endY = parseInt(endYearStr, 10);
+  if (!Number.isFinite(startY) || !Number.isFinite(endY) || startY > endY) {
+    return { valid: false, reason: 'Unable to verify valid puzzle year window.' };
+  }
+
+  const yearMatches = String(yearStr || '').match(/\b(?:19|20)\d{2}\b/g);
+  if (!yearMatches || yearMatches.length === 0) {
+    return {
+      valid: false,
+      reason:
+        'VAR response is missing a verifiable scoring year within ' + startY + '–' + endY + '.',
+    };
+  }
+  for (let i = 0; i < yearMatches.length; i++) {
+    const y = parseInt(yearMatches[i], 10);
+    if (!Number.isFinite(y) || y < startY || y > endY) {
+      return {
+        valid: false,
+        reason:
+          'Reported scoring year (' +
+          yearMatches[i] +
+          ') falls outside the ' +
+          startY +
+          '–' +
+          endY +
+          ' window.',
+      };
+    }
+  }
+
+  const reason = String(reasonStr || '');
+  if (!reason) return { valid: true, reason: '' };
+
+  const spans = [];
+  const dashOrToRe =
+    /\b((?:19|20)\d{2})(?:\/\d{2,4})?\s*(?:[-–—]|\bto\b|\bthrough\b|\buntil\b)\s*((?:19|20)\d{2})(?:\/\d{2,4})?\b/gi;
+  let sm;
+  while ((sm = dashOrToRe.exec(reason)) !== null) {
+    spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
+  }
+  const betweenRe =
+    /\bbetween\s+((?:19|20)\d{2})(?:\/\d{2,4})?\s+and\s+((?:19|20)\d{2})(?:\/\d{2,4})?\b/gi;
+  while ((sm = betweenRe.exec(reason)) !== null) {
+    spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
+  }
+
+  if (spans.length === 0) return { valid: true, reason: '' };
+
+  const hasExplicitInWindowSpan = spans.some((sp) => {
+    return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
+  });
+  const hasExplicitSubtractionLanguage =
+    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2})\b/i.test(
+      reason
+    );
+  const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
+
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    if (sp.end < startY || sp.start > endY) {
+      return {
+        valid: false,
+        reason:
+          'Cited scoring span (' +
+          sp.start +
+          '–' +
+          sp.end +
+          ') falls outside the ' +
+          startY +
+          '–' +
+          endY +
+          ' window.',
+      };
+    }
+    if (sp.start < startY && !hasExplicitInWindowSubtotal) {
+      return {
+        valid: false,
+        reason:
+          'Cited career span (' +
+          sp.start +
+          '–' +
+          sp.end +
+          ') begins before ' +
+          startY +
+          ' without an explicit in-window subtotal.',
+      };
+    }
+    if (sp.end > endY && !hasExplicitInWindowSubtotal) {
+      return {
+        valid: false,
+        reason: 'Cited scoring span (' + sp.start + '–' + sp.end + ') extends beyond ' + endY + '.',
+      };
+    }
+  }
+
+  return { valid: true, reason: '' };
+}
+
+/**
  * Checks whether a returned club name matches a required target/theme club name
  * using normalized exact equality, stripped-affix equality, and canonical aliases
  * (without unconstrained substring fallback).
@@ -7533,7 +7850,12 @@ function handleOutreachReferral(payload) {
 
   const lockHandle = acquireSheetWriteLock_(5000);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   try {
     let sheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
@@ -8621,6 +8943,9 @@ function runOutreachAttributionRollup() {
 
   const lockHandle = acquireSheetWriteLock_(10000);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[runOutreachAttributionRollup] Skipped due to lock_timeout (could not acquire sheet write lock within 10000ms).'
+    );
     return {
       generatedAt: rollup.generatedAt,
       totals: rollup.totals,
@@ -9566,6 +9891,9 @@ function runDailyBenchmarkRollup() {
 
   const lockHandle = acquireSheetWriteLock_(10000);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[runDailyBenchmarkRollup] Skipped due to lock_timeout (could not acquire sheet write lock within 10000ms).'
+    );
     return {
       generatedAt: rollup.generatedAt,
       puzzleCount: rollup.records.length,
@@ -12057,7 +12385,12 @@ function handleCreateOpenChallenge_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   let challenge;
   try {
@@ -12219,7 +12552,12 @@ function handleSubmitOpenChallengeEntry_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
   let resultDuplicate;
   let resultEntry;
@@ -12342,6 +12680,11 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
   const timer = createExecutionTimer_();
   const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[pruneExpiredOpenChallenges] Skipped due to lock_timeout (could not acquire document lock within ' +
+        OPEN_CHALLENGE_LOCK_TIMEOUT_MS +
+        'ms).'
+    );
     return {
       prunedChallenges: 0,
       prunedEntries: 0,
@@ -13083,7 +13426,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const updatedAt = now.toISOString();
@@ -13542,6 +13890,11 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
   const timer = createExecutionTimer_();
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
+    console.warn(
+      '[pruneExpiredDailyLeaderboardEntries] Skipped due to lock_timeout (could not acquire sheet write lock within ' +
+        OPEN_CHALLENGE_LOCK_TIMEOUT_MS +
+        'ms).'
+    );
     return {
       prunedEntries: 0,
       remainingEntries: 0,
@@ -14009,99 +14362,117 @@ function touchPrivateLeaguesLastActiveForParticipant_(
     });
     if (untouchedCodes.size === 0) return;
 
-    let leagueRows = null;
-    let leagueHeaders = null;
-    let leaguesSheet = null;
-    if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
-      const cachedLeagueHeaders = safeCacheGetJson_(PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_.cacheKey);
-      leagueHeaders = hasValidSheetHeaders_(
-        cachedLeagueHeaders,
-        PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_
-      )
-        ? cachedLeagueHeaders
-        : PRIVATE_LEAGUE_HEADERS;
-      const endCol = colIndexToLetter_(leagueHeaders.length - 1);
-      const resp = Sheets.Spreadsheets.Values.get(
-        spreadsheetId,
-        "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + endCol
+    const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+    if (!lockHandle.acquired) {
+      console.warn(
+        'Could not acquire document write lock for Private_Leagues Last Active At touch; skipping.'
       );
-      leagueRows = resp && Array.isArray(resp.values) ? resp.values : [];
-    } else {
-      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
-      leaguesSheet = activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
-      if (!leaguesSheet || leaguesSheet.getLastRow() < 2) return;
-      leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
-      leagueRows = leaguesSheet
-        .getRange(2, 1, leaguesSheet.getLastRow() - 1, leagueHeaders.length)
-        .getValues();
-    }
-
-    const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
-    const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
-
-    const rowsToUpdate = [];
-    for (let i = 0; i < leagueRows.length; i++) {
-      const row = leagueRows[i];
-      if (!row || row.length === 0) continue;
-      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[lCols.leagueCodeIdx]));
-      if (!code || !untouchedCodes.has(code)) continue;
-      const lastActiveMs = parseSheetTimestampMs_(row[lCols.lastActiveAtIdx]);
-      if (
-        Number.isFinite(lastActiveMs) &&
-        formatDailyLeaderboardUtcDate_(new Date(lastActiveMs)) >= todayUtc
-      ) {
-        continue;
-      }
-      rowsToUpdate.push(i + 2);
-    }
-
-    const touchedCacheEntries = {};
-    untouchedCodes.forEach((code) => {
-      touchedCacheEntries[getPrivateLeagueTouchedCacheKey_(code, todayUtc)] = true;
-    });
-
-    if (rowsToUpdate.length === 0) {
-      safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
       return;
     }
 
-    const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
-    let updatedViaV4 = false;
-    if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
-      try {
-        const batchData = rowsToUpdate.map((rowNum) => ({
-          range: "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!" + lastActiveColLetter + rowNum,
-          values: [[sanitizedUpdatedAt]],
-        }));
-        Sheets.Spreadsheets.Values.batchUpdate(
-          {
-            valueInputOption: 'RAW',
-            data: batchData,
-          },
-          spreadsheetId
+    let touchedCacheEntries = null;
+    try {
+      let leagueRows = null;
+      let leagueHeaders = null;
+      let leaguesSheet = null;
+      if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
+        const cachedLeagueHeaders = safeCacheGetJson_(
+          PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_.cacheKey
         );
-        updatedViaV4 = true;
-      } catch (batchErr) {
-        console.warn(
-          'Sheets v4 batchUpdate failed for ' +
-            PRIVATE_LEAGUES_SHEET_NAME +
-            ' Last Active At; falling back to SpreadsheetApp:',
-          batchErr
+        leagueHeaders = hasValidSheetHeaders_(
+          cachedLeagueHeaders,
+          PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_
+        )
+          ? cachedLeagueHeaders
+          : PRIVATE_LEAGUE_HEADERS;
+        const endCol = colIndexToLetter_(leagueHeaders.length - 1);
+        const resp = Sheets.Spreadsheets.Values.get(
+          spreadsheetId,
+          "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + endCol
         );
+        leagueRows = resp && Array.isArray(resp.values) ? resp.values : [];
+      } else {
+        activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+        leaguesSheet = activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+        if (!leaguesSheet || leaguesSheet.getLastRow() < 2) return;
+        leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
+        leagueRows = leaguesSheet
+          .getRange(2, 1, leaguesSheet.getLastRow() - 1, leagueHeaders.length)
+          .getValues();
       }
+
+      const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
+      const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
+
+      const rowsToUpdate = [];
+      for (let i = 0; i < leagueRows.length; i++) {
+        const row = leagueRows[i];
+        if (!row || row.length === 0) continue;
+        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[lCols.leagueCodeIdx]));
+        if (!code || !untouchedCodes.has(code)) continue;
+        const lastActiveMs = parseSheetTimestampMs_(row[lCols.lastActiveAtIdx]);
+        if (
+          Number.isFinite(lastActiveMs) &&
+          formatDailyLeaderboardUtcDate_(new Date(lastActiveMs)) >= todayUtc
+        ) {
+          continue;
+        }
+        rowsToUpdate.push(i + 2);
+      }
+
+      touchedCacheEntries = {};
+      untouchedCodes.forEach((code) => {
+        touchedCacheEntries[getPrivateLeagueTouchedCacheKey_(code, todayUtc)] = true;
+      });
+
+      if (rowsToUpdate.length > 0) {
+        const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
+        let updatedViaV4 = false;
+        if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+          try {
+            const batchData = rowsToUpdate.map((rowNum) => ({
+              range: "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!" + lastActiveColLetter + rowNum,
+              values: [[sanitizedUpdatedAt]],
+            }));
+            Sheets.Spreadsheets.Values.batchUpdate(
+              {
+                valueInputOption: 'RAW',
+                data: batchData,
+              },
+              spreadsheetId
+            );
+            updatedViaV4 = true;
+          } catch (batchErr) {
+            console.warn(
+              'Sheets v4 batchUpdate failed for ' +
+                PRIVATE_LEAGUES_SHEET_NAME +
+                ' Last Active At; falling back to SpreadsheetApp:',
+              batchErr
+            );
+          }
+        }
+
+        if (!updatedViaV4) {
+          activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+          leaguesSheet = leaguesSheet || activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+          if (!leaguesSheet) {
+            touchedCacheEntries = null;
+            return;
+          }
+          for (let r = 0; r < rowsToUpdate.length; r++) {
+            leaguesSheet
+              .getRange(rowsToUpdate[r], lCols.lastActiveAtIdx + 1, 1, 1)
+              .setValues([[sanitizedUpdatedAt]]);
+          }
+        }
+      }
+    } finally {
+      releaseSheetWriteLock_(lockHandle, 'Private Leagues Last Active At');
     }
 
-    if (!updatedViaV4) {
-      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
-      leaguesSheet = leaguesSheet || activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
-      if (!leaguesSheet) return;
-      for (let r = 0; r < rowsToUpdate.length; r++) {
-        leaguesSheet
-          .getRange(rowsToUpdate[r], lCols.lastActiveAtIdx + 1, 1, 1)
-          .setValues([[sanitizedUpdatedAt]]);
-      }
+    if (touchedCacheEntries) {
+      safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
     }
-    safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   } catch (touchErr) {
     console.warn('Private league Last Active At touch failed:', touchErr);
   }
@@ -14177,7 +14548,12 @@ function handleCreatePrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const nowIso = now.toISOString();
@@ -14438,6 +14814,11 @@ function handleCreatePrivateLeague_(payload) {
       allActiveMembers
     );
   }
+  safeCachePutJson_(
+    getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
+    true,
+    PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+  );
   if (upsertedCount > 0) {
     touchPrivateLeaguesLastActiveForParticipant_(
       doc,
@@ -14556,7 +14937,12 @@ function handleJoinPrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   const nowIso = now.toISOString();
@@ -14929,6 +15315,13 @@ function handleJoinPrivateLeague_(payload) {
       allActiveMembers
     );
   }
+  if (!alreadyMember) {
+    safeCachePutJson_(
+      getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
+      true,
+      PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+    );
+  }
   if (upsertedCount > 0) {
     touchPrivateLeaguesLastActiveForParticipant_(
       doc,
@@ -15011,7 +15404,12 @@ function handleLeavePrivateLeague_(payload) {
 
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
-    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
   }
 
   let changed = false;
@@ -15608,14 +16006,17 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
       }
       leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
     } else if (rescuedRowUpdates.length > 0) {
-      for (let r = 0; r < rescuedRowUpdates.length; r++) {
-        if (timer && timer.isExpired()) {
-          partial = true;
-          break;
-        }
+      if (timer && timer.isExpired()) {
+        partial = true;
+      } else {
+        const lastActiveValues = keptRows.map((row) => [
+          sanitizeCellValue(
+            row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
+          ),
+        ]);
         leaguesSheet
-          .getRange(rescuedRowUpdates[r].rowNum, lCols.lastActiveAtIdx + 1, 1, 1)
-          .setValues([[rescuedRowUpdates[r].value]]);
+          .getRange(2, lCols.lastActiveAtIdx + 1, keptRows.length, 1)
+          .setValues(lastActiveValues);
       }
     }
   }

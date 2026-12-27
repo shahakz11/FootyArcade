@@ -2322,8 +2322,12 @@ async function runTests() {
         maxScore: 6,
         streak: 1,
       });
-      await new Promise((r) => setTimeout(r, 40));
-      const errEv = hErr.events.find((e) => e.eventName === 'community_benchmark_fetch_error');
+      const deadline = Date.now() + 2000;
+      let errEv = hErr.events.find((e) => e.eventName === 'community_benchmark_fetch_error');
+      while (!errEv && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 40));
+        errEv = hErr.events.find((e) => e.eventName === 'community_benchmark_fetch_error');
+      }
       assert.ok(errEv, `Expected community_benchmark_fetch_error for ${tc.expected}`);
       assert.strictEqual(errEv.params.reason, tc.expected);
       assert.strictEqual(errEv.params.surface, 'post_game_modal');

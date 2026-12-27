@@ -1152,6 +1152,7 @@ def record_slot_completion(
     utc_date: str | None = None,
     run_id: str | None = None,
     event_name: str | None = None,
+    trigger_source: str | None = None,
     outcome_json: str | None = None,
     force: bool | str = False,
     private_dir: str | None = None,
@@ -1178,6 +1179,7 @@ def record_slot_completion(
     slot_label = _format_slot_label(resolved_date, norm_mode, norm_lang, norm_game)
     now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     force_flag = _parse_bool_flag(force)
+    norm_trigger_source = str(trigger_source or "").strip().lower()
 
     ledger = _load_slot_ledger(private_dir)
     existing = ledger.get(slot_key)
@@ -1197,6 +1199,8 @@ def record_slot_completion(
             entry["run_id"] = str(run_id).strip()
         if event_name and str(event_name).strip():
             entry["event_name"] = str(event_name).strip()
+        if norm_trigger_source:
+            entry["trigger_source"] = norm_trigger_source
 
         ledger[slot_key] = entry
         ledger_path = os.path.join(private_dir, SLOT_LEDGER_FILENAME)
@@ -1314,6 +1318,8 @@ def record_slot_completion(
         entry["run_id"] = str(run_id).strip()
     if event_name and str(event_name).strip():
         entry["event_name"] = str(event_name).strip()
+    if norm_trigger_source:
+        entry["trigger_source"] = norm_trigger_source
 
     ledger[slot_key] = entry
     ledger_path = os.path.join(private_dir, SLOT_LEDGER_FILENAME)
@@ -1400,6 +1406,7 @@ def main(argv: list[str] | None = None) -> int:
     record_slot_p.add_argument("--utc-date", default=None)
     record_slot_p.add_argument("--run-id", default=None)
     record_slot_p.add_argument("--event-name", default=None)
+    record_slot_p.add_argument("--trigger-source", default=None)
     record_slot_p.add_argument("--outcome-json", default=None)
     record_slot_p.add_argument("--force", default="false")
     record_slot_p.add_argument("--private-dir", default=None)
@@ -1472,6 +1479,7 @@ def main(argv: list[str] | None = None) -> int:
             utc_date=args.utc_date,
             run_id=args.run_id,
             event_name=args.event_name,
+            trigger_source=args.trigger_source,
             outcome_json=args.outcome_json,
             force=args.force,
             private_dir=args.private_dir,

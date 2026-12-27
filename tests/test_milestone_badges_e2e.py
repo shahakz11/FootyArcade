@@ -210,24 +210,32 @@ def _apply_local_storage(page: Page, base_url: str, items: dict[str, str]) -> No
     )
 
 
-def _wait_for_modal_card_settled(page: Page, selector: str = ".fa-stats-card--lobby") -> None:
-    """Wait for a modal card's CSS entrance animation (e.g. fa-modal-card-in) to finish."""
+def _wait_for_modal_card_settled(
+    page: Page, selector: str = ".fa-stats-card--lobby", modal_id: str = "stats-modal"
+) -> None:
+    """Wait for a modal and its card CSS entrance animations to finish."""
     # Flush two animation frames so any newly injected modal stylesheet/animation starts before polling.
     page.evaluate(
         "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
     )
     page.wait_for_function(
-        """(sel) => {
+        """({ sel, mid }) => {
+            const m = document.getElementById(mid);
             const c = document.querySelector(sel);
-            if (!c) return false;
-            const anims = typeof c.getAnimations === 'function' ? c.getAnimations() : [];
-            if (anims.some((a) => a.playState === 'running' || a.playState === 'pending')) {
-                return false;
-            }
-            const tf = getComputedStyle(c).transform;
-            return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
+            if (!m || !c) return false;
+            const modalAnims = typeof m.getAnimations === 'function' ? m.getAnimations({ subtree: true }) : [];
+            const cardAnims = typeof c.getAnimations === 'function' ? c.getAnimations() : [];
+            const active = [...modalAnims, ...cardAnims].some(
+                (a) => a.playState === 'running' || a.playState === 'pending'
+            );
+            if (active) return false;
+            const settled = (el) => {
+                const tf = getComputedStyle(el).transform;
+                return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
+            };
+            return settled(m) && settled(c);
         }""",
-        arg=selector,
+        arg={"sel": selector, "mid": modal_id},
         timeout=5000,
     )
 

@@ -106,6 +106,15 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             mock_run.assert_not_called()
 
     def test_live_deploy_runs_push_deploy_and_smoke_test(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 12 Versions ~\n12 - Prev\n", stderr=""
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- AKfycbOutreachDeploy123 @12 - Prev\n",
+            stderr="",
+        )
         fake_ok = subprocess.CompletedProcess(
             args=["clasp"], returncode=0, stdout="Deployed successfully.", stderr=""
         )
@@ -135,7 +144,8 @@ class TestDeployGasOutreachScript(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, env, clear=False),
             mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok],
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen", side_effect=fake_urlopen
@@ -145,8 +155,8 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             with redirect_stdout(buf):
                 deploy_gas_outreach.main(["--description", "CI deploy abc123"])
 
-        self.assertEqual(mock_run.call_count, 2)
-        push_call, deploy_call = mock_run.call_args_list
+        self.assertEqual(mock_run.call_count, 4)
+        _, _, push_call, deploy_call = mock_run.call_args_list
         self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
         self.assertEqual(push_call.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
         self.assertEqual(
@@ -164,7 +174,16 @@ class TestDeployGasOutreachScript(unittest.TestCase):
         )
         self.assertNotIn("super-secret-outreach-token", buf.getvalue())
 
-    def test_live_deploy_exits_nonzero_when_smoke_test_fails(self):
+    def test_live_deploy_rolls_back_and_exits_nonzero_when_smoke_test_fails(self):
+        versions_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 18 Versions ~\n18 - Prev\n", stderr=""
+        )
+        deployments_ok = subprocess.CompletedProcess(
+            args=["clasp"],
+            returncode=0,
+            stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- AKfycbOutreachDeploy123 @18 - Prev\n",
+            stderr="",
+        )
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="OK", stderr="")
         env = {
             "OUTREACH_DEPLOYMENT_ID": "AKfycbOutreachDeploy123",
@@ -173,7 +192,10 @@ class TestDeployGasOutreachScript(unittest.TestCase):
         }
         with (
             mock.patch.dict(os.environ, env, clear=False),
-            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run",
+                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok, fake_ok],
+            ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
                 return_value=_FakeResponse(200, json.dumps({"status": "unauthorized"})),
@@ -184,8 +206,67 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     deploy_gas_outreach.main([])
             self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(mock_run.call_count, 5)
+            rollback_cmd = mock_run.call_args_list[4].args[0]
+            self.assertEqual(
+                rollback_cmd[-7:],
+                [
+                    "deploy",
+                    "-i",
+                    "AKfycbOutreachDeploy123",
+                    "-V",
+                    "18",
+                    "-d",
+                    "Rollback: outreach smoke test failed",
+                ],
+            )
             self.assertIn("smoke test failed", buf.getvalue())
+            self.assertIn("Rolled back", buf.getvalue())
             self.assertNotIn("secret-token-should-not-leak", buf.getvalue())
+            self.assertNotIn("secret-token-should-not-leak", str(rollback_cmd))
+
+    def test_version_cap_blocks_outreach_deploy_at_195_and_supports_override(self):
+        versions_195 = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="~ 195 Versions ~\n195 - Cap\n", stderr=""
+        )
+        env = {
+            "OUTREACH_DEPLOYMENT_ID": "AKfycbOutreachDeploy123",
+            "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/AKfycbOutreachDeploy123/exec",
+            "OUTREACH_API_TOKEN": "secret-token",
+        }
+        buf = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, env, clear=False),
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[versions_195]
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            with self.assertRaises(SystemExit) as cm:
+                deploy_gas_outreach.main([])
+        self.assertEqual(cm.exception.code, 1)
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertIn("195/200", buf.getvalue())
+
+    def test_root_claspignore_and_expanded_outreach_watched_paths(self):
+        root_ignore = os.path.join(ROOT_DIR, ".claspignore")
+        self.assertTrue(os.path.isfile(root_ignore))
+        with open(root_ignore, encoding="utf-8") as fh:
+            content = fh.read()
+        for pattern in ("README.md", "**/*.md", "**/*.bak", "**/*.tmp", "**/.*"):
+            self.assertIn(pattern, content)
+
+        self.assertEqual(
+            deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+            (
+                "gas_outreach/",
+                ".clasp.json",
+                ".claspignore",
+                "scripts/deploy_gas_outreach.py",
+                "scripts/clasp_deploy_utils.py",
+                ".github/actions/deploy-clasp/action.yml",
+            ),
+        )
 
     def test_live_deploy_exits_nonzero_when_deployment_id_or_token_missing(self):
         with (

@@ -14,6 +14,7 @@ Sets up all Playmaker daily automated cloud cron jobs:
 """
 
 import argparse
+import datetime
 import getpass
 import hmac
 import json
@@ -178,6 +179,176 @@ def get_daily_shorts_schedule_map() -> dict[str, tuple[str, str]]:
             raise ValueError(f"Duplicate daily_shorts_reels.yml schedule slot: {cron_expr!r}")
         schedule_map[cron_expr] = (mode, lang)
     return schedule_map
+
+
+DEFAULT_PUBLISH_WINDOW_BEFORE_MINUTES = 15
+DEFAULT_PUBLISH_WINDOW_AFTER_MINUTES = 90
+
+
+def _parse_bool_flag(value: str | bool | None) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_utc_timestamp(value: str | datetime.datetime | None) -> datetime.datetime:
+    if value is None:
+        return datetime.datetime.now(datetime.UTC)
+    if isinstance(value, datetime.datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=datetime.UTC)
+        return value.astimezone(datetime.UTC)
+    raw = str(value).strip()
+    if not raw:
+        return datetime.datetime.now(datetime.UTC)
+    if raw.endswith(("Z", "z")):
+        raw = raw[:-1] + "+00:00"
+    parsed = datetime.datetime.fromisoformat(raw)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=datetime.UTC)
+    return parsed.astimezone(datetime.UTC)
+
+
+def get_daily_shorts_mode_schedule_map() -> dict[str, tuple[int, int]]:
+    """Return {mode: (utc_hour, utc_minute)} for every daily_shorts_reels.yml slot in JOB_SPECS."""
+    mode_map: dict[str, tuple[int, int]] = {}
+    for spec in JOB_SPECS:
+        if spec.get("workflow") != "daily_shorts_reels.yml":
+            continue
+        schedule = spec.get("schedule") or {}
+        hours = schedule.get("hours") or []
+        minutes = schedule.get("minutes") or []
+        if len(hours) != 1 or len(minutes) != 1:
+            raise ValueError(
+                f"Expected single UTC hour/minute for daily_shorts_reels.yml spec {spec.get('title')!r}"
+            )
+        inputs = (spec.get("body") or {}).get("inputs") or {}
+        mode = str(inputs.get("mode") or "auto").strip().lower()
+        if mode in mode_map:
+            raise ValueError(f"Duplicate daily_shorts_reels.yml mode in JOB_SPECS: {mode!r}")
+        mode_map[mode] = (int(hours[0]), int(minutes[0]))
+    return mode_map
+
+
+def check_publish_window(
+    mode: str,
+    *,
+    now_utc: str | datetime.datetime | None = None,
+    before_minutes: int = DEFAULT_PUBLISH_WINDOW_BEFORE_MINUTES,
+    after_minutes: int = DEFAULT_PUBLISH_WINDOW_AFTER_MINUTES,
+    event_name: str = "workflow_dispatch",
+    trigger_source: str = "manual",
+    force: bool | str = False,
+    dry_run: bool | str = False,
+    github_output: str | None = None,
+    step_summary: str | None = None,
+) -> dict[str, object]:
+    """
+    Validate whether a daily_shorts_reels.yml run falls within its configured peak UTC window.
+    Native `schedule` runs, `force=true`, `dry_run=true`, and unscheduled modes (`auto`, `carousel`,
+    `all`) are exempt. Out-of-window `workflow_dispatch` runs return `skip=True` and optionally
+    write GitHub Actions step outputs and a summary explaining how to override with `force=true`.
+    """
+    if before_minutes < 0 or after_minutes < 0:
+        raise ValueError("before_minutes and after_minutes must be non-negative integers")
+
+    norm_mode = str(mode or "auto").strip().lower() or "auto"
+    norm_event = str(event_name or "workflow_dispatch").strip().lower() or "workflow_dispatch"
+    norm_source = str(trigger_source or "manual").strip().lower() or "manual"
+    force_flag = _parse_bool_flag(force)
+    dry_run_flag = _parse_bool_flag(dry_run)
+    now_dt = _parse_utc_timestamp(now_utc)
+    current_utc = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    current_hm = now_dt.strftime("%H:%M UTC")
+
+    mode_schedule = get_daily_shorts_mode_schedule_map()
+    scheduled_hm = ""
+    window_label = ""
+    in_window = True
+
+    if norm_mode in mode_schedule:
+        target_hour, target_minute = mode_schedule[norm_mode]
+        scheduled_hm = f"{target_hour:02d}:{target_minute:02d} UTC"
+        scheduled_min = target_hour * 60 + target_minute
+        window_start_min = (scheduled_min - before_minutes) % 1440
+        window_end_min = (scheduled_min + after_minutes) % 1440
+        window_label = (
+            f"{window_start_min // 60:02d}:{window_start_min % 60:02d}-"
+            f"{window_end_min // 60:02d}:{window_end_min % 60:02d} UTC"
+        )
+        current_sec = now_dt.hour * 3600 + now_dt.minute * 60 + now_dt.second
+        scheduled_sec = scheduled_min * 60
+        delta_sec = ((current_sec - scheduled_sec + 43200) % 86400) - 43200
+        in_window = (-before_minutes * 60) <= delta_sec <= (after_minutes * 60)
+
+    if norm_event == "schedule":
+        skip = False
+        reason = "native_schedule"
+        print(f"🕒 Native schedule run for mode='{norm_mode}' is exempt from publish-window guard.")
+    elif force_flag:
+        skip = False
+        reason = "force"
+        print(f"⚡ Publish-window guard bypassed for mode='{norm_mode}' because force=true.")
+    elif dry_run_flag:
+        skip = False
+        reason = "dry_run"
+        print(f"🧪 Publish-window guard bypassed for mode='{norm_mode}' because dry_run=true.")
+    elif norm_mode not in mode_schedule:
+        skip = False
+        reason = "unscheduled_mode"
+        print(
+            f"ℹ️ Mode '{norm_mode}' has no fixed peak slot in JOB_SPECS; "
+            "publish-window guard not applied."
+        )
+    elif in_window:
+        skip = False
+        reason = "in_window"
+        print(
+            f"✅ Publish-window check passed for mode='{norm_mode}' "
+            f"(source='{norm_source}', current={current_hm}, allowed={window_label})."
+        )
+    else:
+        skip = True
+        reason = "out_of_window"
+        print(
+            f"⏭️ Skipping out-of-window workflow_dispatch for mode='{norm_mode}' "
+            f"(source='{norm_source}', current={current_utc}, scheduled={scheduled_hm}, "
+            f"allowed={window_label}). Re-run with force=true to override."
+        )
+        if step_summary and str(step_summary).strip():
+            with open(step_summary, "a", encoding="utf-8") as f:
+                f.write(
+                    "### Peak Publish-Window Guard\n\n"
+                    "- **Status:** Skipped (outside configured peak UTC publish window)\n"
+                    f"- **Mode:** `{norm_mode}`\n"
+                    f"- **Trigger source:** `{norm_source}` (`{norm_event}`)\n"
+                    f"- **Current UTC time:** `{current_utc}`\n"
+                    f"- **Scheduled slot:** `{scheduled_hm}`\n"
+                    f"- **Allowed UTC window:** `{window_label}` "
+                    f"(`-{before_minutes}m` to `+{after_minutes}m`)\n"
+                    "- **Override:** Trigger `workflow_dispatch` with `force=true` "
+                    "(or `dry_run=true` for a preview render) to bypass this guard.\n\n"
+                )
+
+    if github_output and str(github_output).strip():
+        with open(github_output, "a", encoding="utf-8") as f:
+            f.write(f"skip={'true' if skip else 'false'}\n")
+            f.write(f"reason={reason}\n")
+            f.write(f"window={window_label}\n")
+            f.write(f"scheduled_utc={scheduled_hm}\n")
+            f.write(f"current_utc={current_utc}\n")
+
+    return {
+        "skip": skip,
+        "in_window": in_window,
+        "reason": reason,
+        "mode": norm_mode,
+        "event_name": norm_event,
+        "trigger_source": norm_source,
+        "current_utc": current_utc,
+        "scheduled_utc": scheduled_hm,
+        "window": window_label,
+    }
 
 
 def resolve_daily_shorts_schedule(cron_expr: str) -> tuple[str, str]:
@@ -712,10 +883,67 @@ def main():
         metavar="CRON",
         help="Resolve a daily_shorts_reels.yml UTC cron expression to its (mode, lang) slot from JOB_SPECS.",
     )
+    mode_group.add_argument(
+        "--check-publish-window",
+        action="store_true",
+        help="Check whether the current UTC time falls within the mode's peak publish window.",
+    )
     parser.add_argument(
         "--force",
         action="store_true",
         help="With --sync, send PATCH updates for all matched jobs even when no drift is detected.",
+    )
+    parser.add_argument(
+        "--mode",
+        default="auto",
+        help="With --check-publish-window, the publishing mode to validate.",
+    )
+    parser.add_argument(
+        "--event-name",
+        default="workflow_dispatch",
+        help="With --check-publish-window, the GitHub Actions event name.",
+    )
+    parser.add_argument(
+        "--trigger-source",
+        default="manual",
+        help="With --check-publish-window, the dispatch trigger source (schedule, cronjob_org, or manual).",
+    )
+    parser.add_argument(
+        "--force-dispatch",
+        default="false",
+        help="With --check-publish-window, boolean string indicating whether force=true was requested.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        default="false",
+        help="With --check-publish-window, boolean string indicating whether dry_run=true was requested.",
+    )
+    parser.add_argument(
+        "--now-utc",
+        default=None,
+        help="With --check-publish-window, optional ISO-8601 UTC timestamp override for testing.",
+    )
+    parser.add_argument(
+        "--before-minutes",
+        type=int,
+        default=DEFAULT_PUBLISH_WINDOW_BEFORE_MINUTES,
+        help="With --check-publish-window, minutes allowed before the scheduled slot (default: 15).",
+    )
+    parser.add_argument(
+        "--after-minutes",
+        type=int,
+        default=DEFAULT_PUBLISH_WINDOW_AFTER_MINUTES,
+        help="With --check-publish-window, minutes allowed after the scheduled slot (default: 90).",
+    )
+    parser.add_argument(
+        "--github-output",
+        default=None,
+        help="With --check-publish-window, path to GITHUB_OUTPUT file.",
+    )
+    parser.add_argument(
+        "--step-summary",
+        default=None,
+        help="With --check-publish-window, path to GITHUB_STEP_SUMMARY file.",
     )
     args = parser.parse_args()
 
@@ -730,6 +958,26 @@ def main():
             sys.exit(1)
         print(f"mode={mode}")
         print(f"lang={lang}")
+        sys.exit(0)
+
+    if args.check_publish_window:
+        now_override = args.now_utc or os.getenv("PUBLISH_WINDOW_NOW_UTC") or None
+        try:
+            check_publish_window(
+                args.mode,
+                now_utc=now_override,
+                before_minutes=args.before_minutes,
+                after_minutes=args.after_minutes,
+                event_name=args.event_name,
+                trigger_source=args.trigger_source,
+                force=args.force_dispatch,
+                dry_run=args.dry_run,
+                github_output=args.github_output,
+                step_summary=args.step_summary,
+            )
+        except ValueError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            sys.exit(1)
         sys.exit(0)
 
     cron_api_key = os.getenv("CRONJOB_API_KEY", "").strip()
