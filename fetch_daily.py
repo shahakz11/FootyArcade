@@ -129,7 +129,7 @@ PT_PILOT_GAME_IDS = (
 )
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "129"
+ASSET_VERSION = "130"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1

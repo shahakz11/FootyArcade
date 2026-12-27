@@ -253,23 +253,11 @@ jobs:
         with:
           python-version-file: '.python-version'
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Cache root npm dependencies
-        uses: ./.github/actions/pr-safe-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-root-
+      - name: Set up Node.js and install root dependencies
+        uses: ./.github/actions/setup-node-cached
 
       - name: Build minified shared runtime assets
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build:runtime
+        run: npm run build:runtime
 
       - name: Compile, stage, and verify site guardrails
         run: |
@@ -279,7 +267,7 @@ jobs:
         id: package_site
         if: github.event_name != 'pull_request'
         run: |
-          tar -czf /tmp/compiled-site.tar.gz -C dist --exclude='./assets' .
+          tar -czf /tmp/compiled-site.tar.gz -C dist .
           sha256="$(sha256sum /tmp/compiled-site.tar.gz | awk '{print $1}')"
           echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
           echo "Computed compiled-site.tar.gz SHA-256: ${sha256}"
@@ -391,29 +379,17 @@ jobs:
       - verify_puzzle_integrity
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     steps:
-      - name: Verify all PR deploy verification jobs succeeded
+      - name: Fail if any upstream PR deploy verification job did not succeed
+        if: >-
+          needs.detect_changes.result != 'success' ||
+          needs.compile_and_stage.result != 'success' ||
+          needs.verify_daily_puzzles.result != 'success' ||
+          needs.verify_puzzle_integrity.result != 'success'
         env:
-          DETECT_CHANGES_RESULT: ${{ needs.detect_changes.result }}
-          COMPILE_AND_STAGE_RESULT: ${{ needs.compile_and_stage.result }}
-          VERIFY_DAILY_PUZZLES_RESULT: ${{ needs.verify_daily_puzzles.result }}
-          VERIFY_PUZZLE_INTEGRITY_RESULT: ${{ needs.verify_puzzle_integrity.result }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
-          set -euo pipefail
-          failed=0
-          for entry in \
-            "detect_changes:${DETECT_CHANGES_RESULT}" \
-            "compile_and_stage:${COMPILE_AND_STAGE_RESULT}" \
-            "verify_daily_puzzles:${VERIFY_DAILY_PUZZLES_RESULT}" \
-            "verify_puzzle_integrity:${VERIFY_PUZZLE_INTEGRITY_RESULT}"; do
-            job="${entry%%:*}"
-            result="${entry#*:}"
-            echo "${job}: ${result}"
-            if [ "${result}" != "success" ]; then
-              echo "❌ Upstream deploy PR verification job '${job}' did not succeed (result=${result})." >&2
-              failed=1
-            fi
-          done
-          exit "${failed}"
+          jq -r 'to_entries[] | select(.value.result != "success") | "❌ Upstream deploy PR verification job \(.key) did not succeed (result=\(.value.result))."' <<< "$NEEDS_JSON" >&2
+          exit 1
 
   deploy:
     name: Deploy to Firebase Hosting
@@ -470,10 +446,10 @@ jobs:
           fi
           printf '%s  %s\n' "$EXPECTED_SHA256" /tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -
           printf '%s  %s\n' "$EXPECTED_FIREBASE_SHA256" /tmp/compiled-site/firebase.json | sha256sum -c -
-          rm -rf games es pt leagues guides trivia answers clubs nations awards play
-          tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C .
+          rm -rf dist && mkdir -p dist
+          tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C dist
           cp /tmp/compiled-site/firebase.json ./firebase.json
-          python scripts/stage_hosting_dist.py
+          python scripts/stage_hosting_dist.py --verify-only
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0

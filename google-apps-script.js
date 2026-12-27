@@ -287,6 +287,8 @@ const PUZZLE_OVERRIDES_HEADERS = [
 ];
 const MAX_EXECUTION_MS = 270000; // 4m30s safety ceiling below 6-minute Apps Script execution limit
 const BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'BENCHMARK_ROLLUP_EVENTS_WATERMARK';
+const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMARK_V1';
+const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
@@ -6239,6 +6241,228 @@ function isOverrideAppliedExpired_(rawAppliedDate, cutoffMs) {
   return appliedMs < cutoffMs;
 }
 
+const OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES = 50;
+const OVERRIDES_SHEETS_V4_MAX_CONTIGUOUS_SPAN = 200;
+
+/**
+ * Projected Sheets API v4 read for 'Puzzle Overrides':
+ * 1. Resolves headerMap from SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES (or reads 1:1 in the initial batchGet).
+ * 2. Reads only Status and Applied Date columns to find non-expired Approved row numbers.
+ * 3. Returns immediately with [] when zero rows match.
+ * 4. Fetches only matched row ranges in bounded batchGet chunks and parses via parseOverrideSheetRow_.
+ * Returns { ok: true, overrides } on success or { ok: false } to trigger SpreadsheetApp fallback.
+ */
+function readApprovedOverridesViaSheetsV4_(spreadsheetId, graceCutoffMs) {
+  if (!spreadsheetId) {
+    return { ok: false };
+  }
+  const cutoffMs =
+    typeof graceCutoffMs === 'number' && Number.isFinite(graceCutoffMs)
+      ? graceCutoffMs
+      : Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+
+  try {
+    const quotedSheet = "'Puzzle Overrides'";
+    const defaultStatusIdx = PUZZLE_OVERRIDES_HEADERS.indexOf('Status');
+    const defaultAppliedIdx = PUZZLE_OVERRIDES_HEADERS.indexOf('Applied Date');
+
+    const cachedHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
+    let headerMap = isCompletePuzzleOverridesHeaderMap_(cachedHeaderMap) ? cachedHeaderMap : null;
+    let statusValues = [];
+    let appliedValues = [];
+
+    if (headerMap) {
+      const statusLetter = columnIndexToA1Letter_(headerMap['status']);
+      const appliedLetter = columnIndexToA1Letter_(headerMap['applied date']);
+      const filterBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: [
+          quotedSheet + '!' + statusLetter + '2:' + statusLetter,
+          quotedSheet + '!' + appliedLetter + '2:' + appliedLetter,
+        ],
+      });
+      if (
+        !filterBatch ||
+        !Array.isArray(filterBatch.valueRanges) ||
+        filterBatch.valueRanges.length < 2
+      ) {
+        return { ok: false };
+      }
+      statusValues = Array.isArray(filterBatch.valueRanges[0] && filterBatch.valueRanges[0].values)
+        ? filterBatch.valueRanges[0].values
+        : [];
+      appliedValues = Array.isArray(filterBatch.valueRanges[1] && filterBatch.valueRanges[1].values)
+        ? filterBatch.valueRanges[1].values
+        : [];
+    } else {
+      const defaultStatusLetter = columnIndexToA1Letter_(defaultStatusIdx);
+      const defaultAppliedLetter = columnIndexToA1Letter_(defaultAppliedIdx);
+      const initBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: [
+          quotedSheet + '!1:1',
+          quotedSheet + '!' + defaultStatusLetter + '2:' + defaultStatusLetter,
+          quotedSheet + '!' + defaultAppliedLetter + '2:' + defaultAppliedLetter,
+        ],
+      });
+      if (!initBatch || !Array.isArray(initBatch.valueRanges) || initBatch.valueRanges.length < 3) {
+        return { ok: false };
+      }
+      const headerGrid = Array.isArray(initBatch.valueRanges[0] && initBatch.valueRanges[0].values)
+        ? initBatch.valueRanges[0].values
+        : [];
+      const headerRow = headerGrid.length > 0 && Array.isArray(headerGrid[0]) ? headerGrid[0] : [];
+      headerMap = buildHeaderIndexMap_(headerRow);
+      if (!isCompletePuzzleOverridesHeaderMap_(headerMap)) {
+        console.warn(
+          'Puzzle Overrides header row lacks required columns for Sheets v4 read; falling back to SpreadsheetApp.'
+        );
+        return { ok: false };
+      }
+      safeCachePutJson_(
+        SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+        headerMap,
+        SHEET_HEADERS_CACHE_TTL_SECONDS
+      );
+
+      if (
+        headerMap['status'] === defaultStatusIdx &&
+        headerMap['applied date'] === defaultAppliedIdx
+      ) {
+        statusValues = Array.isArray(initBatch.valueRanges[1] && initBatch.valueRanges[1].values)
+          ? initBatch.valueRanges[1].values
+          : [];
+        appliedValues = Array.isArray(initBatch.valueRanges[2] && initBatch.valueRanges[2].values)
+          ? initBatch.valueRanges[2].values
+          : [];
+      } else {
+        const actualStatusLetter = columnIndexToA1Letter_(headerMap['status']);
+        const actualAppliedLetter = columnIndexToA1Letter_(headerMap['applied date']);
+        const reorderedBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+          ranges: [
+            quotedSheet + '!' + actualStatusLetter + '2:' + actualStatusLetter,
+            quotedSheet + '!' + actualAppliedLetter + '2:' + actualAppliedLetter,
+          ],
+        });
+        if (
+          !reorderedBatch ||
+          !Array.isArray(reorderedBatch.valueRanges) ||
+          reorderedBatch.valueRanges.length < 2
+        ) {
+          return { ok: false };
+        }
+        statusValues = Array.isArray(
+          reorderedBatch.valueRanges[0] && reorderedBatch.valueRanges[0].values
+        )
+          ? reorderedBatch.valueRanges[0].values
+          : [];
+        appliedValues = Array.isArray(
+          reorderedBatch.valueRanges[1] && reorderedBatch.valueRanges[1].values
+        )
+          ? reorderedBatch.valueRanges[1].values
+          : [];
+      }
+    }
+
+    const matchedRowNums = [];
+    for (let i = 0; i < statusValues.length; i++) {
+      const rowStatusCell =
+        Array.isArray(statusValues[i]) && statusValues[i].length > 0 ? statusValues[i][0] : '';
+      const rowStatus = String(rowStatusCell || '').trim();
+      if (rowStatus !== 'Approved') {
+        continue;
+      }
+      const rawAppliedDate =
+        i < appliedValues.length && Array.isArray(appliedValues[i]) && appliedValues[i].length > 0
+          ? appliedValues[i][0]
+          : '';
+      if (isOverrideAppliedExpired_(rawAppliedDate, cutoffMs)) {
+        continue;
+      }
+      matchedRowNums.push(i + 2);
+    }
+
+    if (matchedRowNums.length === 0) {
+      return { ok: true, overrides: [] };
+    }
+
+    let maxColIdx = PUZZLE_OVERRIDES_HEADERS.length - 1;
+    for (const hKey in headerMap) {
+      if (
+        Object.prototype.hasOwnProperty.call(headerMap, hKey) &&
+        typeof headerMap[hKey] === 'number' &&
+        headerMap[hKey] > maxColIdx
+      ) {
+        maxColIdx = headerMap[hKey];
+      }
+    }
+    const endColLetter = columnIndexToA1Letter_(maxColIdx);
+
+    const rowRanges = [];
+    let spanStart = matchedRowNums[0];
+    let spanEnd = matchedRowNums[0];
+    for (let i = 1; i < matchedRowNums.length; i++) {
+      const rowNum = matchedRowNums[i];
+      if (
+        rowNum === spanEnd + 1 &&
+        rowNum - spanStart + 1 <= OVERRIDES_SHEETS_V4_MAX_CONTIGUOUS_SPAN
+      ) {
+        spanEnd = rowNum;
+      } else {
+        rowRanges.push(quotedSheet + '!A' + spanStart + ':' + endColLetter + spanEnd);
+        spanStart = rowNum;
+        spanEnd = rowNum;
+      }
+    }
+    rowRanges.push(quotedSheet + '!A' + spanStart + ':' + endColLetter + spanEnd);
+
+    const statusColIdx = headerMap['status'];
+    const appliedColIdx = headerMap['applied date'];
+    const overrides = [];
+
+    for (
+      let offset = 0;
+      offset < rowRanges.length;
+      offset += OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES
+    ) {
+      const chunkRanges = rowRanges.slice(offset, offset + OVERRIDES_SHEETS_V4_MAX_BATCH_RANGES);
+      const rowBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: chunkRanges,
+      });
+      if (!rowBatch || !Array.isArray(rowBatch.valueRanges)) {
+        return { ok: false };
+      }
+      for (let v = 0; v < rowBatch.valueRanges.length; v++) {
+        const vr = rowBatch.valueRanges[v];
+        const rows = Array.isArray(vr && vr.values) ? vr.values : [];
+        for (let r = 0; r < rows.length; r++) {
+          const row = rows[r];
+          if (!Array.isArray(row)) continue;
+          const rowStatus =
+            statusColIdx >= 0 && statusColIdx < row.length
+              ? String(row[statusColIdx] || '').trim()
+              : '';
+          if (rowStatus !== 'Approved') {
+            continue;
+          }
+          const rawAppliedDate =
+            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+          if (isOverrideAppliedExpired_(rawAppliedDate, cutoffMs)) {
+            continue;
+          }
+          overrides.push(parseOverrideSheetRow_(row, headerMap));
+        }
+      }
+    }
+
+    return { ok: true, overrides: overrides };
+  } catch (sheetsReadErr) {
+    console.warn(
+      'Sheets v4 lookup failed for Puzzle Overrides; falling back to SpreadsheetApp:',
+      sheetsReadErr
+    );
+    return { ok: false };
+  }
+}
+
 function doGet(e) {
   try {
     const params = e ? e.parameter : {};
@@ -6314,33 +6538,49 @@ function doGet(e) {
         }
       }
 
-      const doc = getActiveSpreadsheetAndPersistId_();
-      const sheet = doc.getSheetByName('Puzzle Overrides');
-      const allApprovedOverrides = [];
+      const graceCutoffMs = Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+      let allApprovedOverrides = null;
+      const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+      const hasSheetsBatchGet = hasSheetsValuesMethod_('batchGet');
+      if (persistedSpreadsheetId && hasSheetsBatchGet) {
+        const v4Result = readApprovedOverridesViaSheetsV4_(persistedSpreadsheetId, graceCutoffMs);
+        if (v4Result && v4Result.ok && Array.isArray(v4Result.overrides)) {
+          allApprovedOverrides = v4Result.overrides;
+        }
+      } else if (!persistedSpreadsheetId) {
+        console.warn(
+          'Sheets v4 lookup skipped for Puzzle Overrides (no persisted spreadsheet ID); falling back to SpreadsheetApp.'
+        );
+      }
 
-      if (sheet) {
-        const data = sheet.getDataRange().getValues();
-        const headerRow = data.length > 0 ? data[0] : [];
-        const headerMap = buildHeaderIndexMap_(headerRow);
-        const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
-        const appliedColIdx =
-          headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
-        const graceCutoffMs = Date.now() - OVERRIDES_APPLIED_GRACE_MS;
+      if (!Array.isArray(allApprovedOverrides)) {
+        allApprovedOverrides = [];
+        const doc = getActiveSpreadsheetAndPersistId_();
+        const sheet = doc.getSheetByName('Puzzle Overrides');
 
-        for (let i = 1; i < data.length; i++) {
-          const row = data[i];
-          const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
-          if (rowStatus !== 'Approved') {
-            continue;
+        if (sheet) {
+          const data = sheet.getDataRange().getValues();
+          const headerRow = data.length > 0 ? data[0] : [];
+          const headerMap = buildHeaderIndexMap_(headerRow);
+          const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
+          const appliedColIdx =
+            headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
+
+          for (let i = 1; i < data.length; i++) {
+            const row = data[i];
+            const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
+            if (rowStatus !== 'Approved') {
+              continue;
+            }
+
+            const rawAppliedDate =
+              appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+            if (isOverrideAppliedExpired_(rawAppliedDate, graceCutoffMs)) {
+              continue;
+            }
+
+            allApprovedOverrides.push(parseOverrideSheetRow_(row, headerMap));
           }
-
-          const rawAppliedDate =
-            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
-          if (isOverrideAppliedExpired_(rawAppliedDate, graceCutoffMs)) {
-            continue;
-          }
-
-          allApprovedOverrides.push(parseOverrideSheetRow_(row, headerMap));
         }
       }
 
@@ -9920,114 +10160,578 @@ function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
 }
 
 /**
- * Aggregates game_end rows from the Events sheet into per-(gameId, puzzleNum)
- * community benchmark records. Excludes archive (isBackInTime), replay (is_replay),
- * league-mode runs, and malformed rows. Reads only the required benchmark columns
- * via Sheets v4 batchGet (or column-scoped getRange fallback) and never calls getDataRange().
+ * Normalizes a single Events cell value (timestamp or event name) into a compact,
+ * deterministic string for boundary-row watermark fingerprinting.
  */
+function normalizeBenchmarkBoundaryCell_(val) {
+  if (val === null || val === undefined) {
+    return '';
+  }
+  if (val instanceof Date) {
+    const ms = val.getTime();
+    return Number.isFinite(ms) ? val.toISOString() : '';
+  }
+  return String(val).trim();
+}
+
 /**
- * Loads persisted Daily_Puzzle_Benchmarks rows into the aggregation buckets map so
- * incremental rollups can merge only newly appended Events rows without losing history.
+ * Reads the persisted schema-versioned benchmark rollup watermark object from Script Properties.
+ * Returns null when unset, malformed, or schemaVersion mismatches.
  */
-function loadDailyBenchmarkBaseline_(summarySheet, buckets) {
-  if (!summarySheet || typeof summarySheet.getLastRow !== 'function') {
-    return 0;
+function readDailyBenchmarkWatermarkMeta_() {
+  const props = getScriptPropertiesSafe_();
+  if (!props || typeof props.getProperty !== 'function') {
+    return null;
   }
-  const lastRow = summarySheet.getLastRow();
-  if (lastRow <= 1) {
-    return 0;
-  }
-  const data = summarySheet.getDataRange().getValues();
-  if (!Array.isArray(data) || data.length <= 1) {
-    return 0;
-  }
-  const headerMap = buildHeaderIndexMap_(data[0] || []);
-  const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
-  const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
-  let loaded = 0;
-
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    if (!Array.isArray(row)) continue;
-    const gameId = String(unquoteSheetCell_(row[gCol]) || '')
-      .trim()
-      .toLowerCase();
-    if (!isValidBenchmarkGameId_(gameId)) continue;
-    const puzzleNum = parseInt(String(unquoteSheetCell_(row[pCol]) || '').trim(), 10);
-    if (!Number.isFinite(puzzleNum) || puzzleNum <= 0) continue;
-
-    const parsed = parseDailyBenchmarkRow_(row, headerMap);
-    if (!parsed) continue;
-
-    const scoreHistogram = Object.create(null);
-    if (parsed.scoreHistogram) {
-      try {
-        const rawHist =
-          typeof parsed.scoreHistogram === 'string'
-            ? JSON.parse(parsed.scoreHistogram)
-            : parsed.scoreHistogram;
-        if (rawHist && typeof rawHist === 'object') {
-          const hKeys = Object.keys(rawHist);
-          for (let h = 0; h < hKeys.length; h++) {
-            const count = parseInt(rawHist[hKeys[h]], 10);
-            if (Number.isFinite(count) && count > 0) {
-              scoreHistogram[hKeys[h]] = count;
-            }
-          }
-        }
-      } catch (_) {}
+  try {
+    const raw = props.getProperty(DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY);
+    if (!raw || String(raw).trim() === '') {
+      return null;
     }
-
-    const slotPicks = Object.create(null);
-    if (parsed.slotPicks) {
-      try {
-        const rawSlots =
-          typeof parsed.slotPicks === 'string' ? JSON.parse(parsed.slotPicks) : parsed.slotPicks;
-        if (rawSlots && typeof rawSlots === 'object') {
-          const sKeys = Object.keys(rawSlots);
-          for (let s = 0; s < sKeys.length; s++) {
-            const sKey = sKeys[s];
-            const entry = rawSlots[sKey];
-            if (!entry || typeof entry !== 'object') continue;
-            const total = parseInt(entry.total, 10) || 0;
-            const counts = Object.create(null);
-            if (entry.counts && typeof entry.counts === 'object') {
-              const cKeys = Object.keys(entry.counts);
-              for (let c = 0; c < cKeys.length; c++) {
-                const cnt = parseInt(entry.counts[cKeys[c]], 10);
-                if (Number.isFinite(cnt) && cnt > 0) {
-                  counts[cKeys[c]] = cnt;
-                }
-              }
-            }
-            if (total > 0 || Object.keys(counts).length > 0) {
-              slotPicks[sKey] = { total: total, counts: counts };
-            }
-          }
-        }
-      } catch (_) {}
+    const parsed = JSON.parse(String(raw));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
     }
-
-    const key = gameId + '|' + puzzleNum;
-    buckets[key] = {
-      gameId: gameId,
-      puzzleNum: puzzleNum,
-      sampleCount: parsed.sampleCount,
-      winCount: parsed.winCount,
-      partialCount: parsed.partialCount,
-      lossCount: parsed.lossCount,
-      scoreSum: parsed.scoreSum,
-      maxScore: parsed.maxScore,
-      solveTimeSum: parsed.solveTimeSum,
-      solveTimeCount: parsed.solveTimeCount,
-      scoreHistogram: scoreHistogram,
-      slotPicks: slotPicks,
+    if (parsed.schemaVersion !== DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION) {
+      return null;
+    }
+    const lastProcessedRow = parseInt(String(parsed.lastProcessedRow), 10);
+    if (!Number.isFinite(lastProcessedRow) || lastProcessedRow < 1) {
+      return null;
+    }
+    return {
+      lastProcessedRow: lastProcessedRow,
+      boundaryTimestamp: normalizeBenchmarkBoundaryCell_(parsed.boundaryTimestamp),
+      boundaryEventName: normalizeBenchmarkBoundaryCell_(parsed.boundaryEventName).toLowerCase(),
+      schemaVersion: DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION,
       updatedAt: parsed.updatedAt ? String(parsed.updatedAt) : '',
     };
-    loaded += 1;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Persists both the schema-versioned watermark metadata object (with boundary row fingerprint)
+ * and the numeric row watermark key (used by Events TTL retention compaction).
+ */
+function writeDailyBenchmarkWatermark_(rowIndex, fingerprint, updatedAt) {
+  const normalizedRow = Math.max(1, Math.floor(Number(rowIndex) || 1));
+  const fp = fingerprint && typeof fingerprint === 'object' ? fingerprint : {};
+  const payload = {
+    lastProcessedRow: normalizedRow,
+    boundaryTimestamp: normalizedRow >= 2 ? normalizeBenchmarkBoundaryCell_(fp.timestamp) : '',
+    boundaryEventName:
+      normalizedRow >= 2 ? normalizeBenchmarkBoundaryCell_(fp.eventName).toLowerCase() : '',
+    schemaVersion: DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION,
+    updatedAt: updatedAt ? String(updatedAt) : '',
+  };
+  const props = getScriptPropertiesSafe_();
+  if (props && typeof props.setProperty === 'function') {
+    try {
+      props.setProperty(DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY, JSON.stringify(payload));
+    } catch (err) {
+      console.warn(
+        'Failed to persist Daily Benchmark watermark metadata ' +
+          DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY +
+          ':',
+        err
+      );
+    }
+  }
+  return writeEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY, normalizedRow);
+}
+
+/**
+ * Reads a single cell at (rowNum, colIdx) from Events using Sheets v4 Values.get when available,
+ * falling back to a single-cell SpreadsheetApp getRange call. Never calls getDataRange().
+ */
+function readSingleEventsCell_(eventsSheet, spreadsheetId, rowNum, colIdx, fallbackOnEmpty) {
+  if (rowNum < 2 || typeof colIdx !== 'number' || colIdx < 0) {
+    return '';
+  }
+  const sheetName =
+    eventsSheet && typeof eventsSheet.getName === 'function'
+      ? eventsSheet.getName() || 'Events'
+      : 'Events';
+  const escapedSheetName = sheetName.replace(/'/g, "''");
+  if (spreadsheetId && hasSheetsValuesMethod_('get')) {
+    try {
+      const colLetter = columnIndexToA1Letter_(colIdx);
+      const cellRange =
+        "'" + escapedSheetName + "'!" + colLetter + rowNum + ':' + colLetter + rowNum;
+      const res = Sheets.Spreadsheets.Values.get(spreadsheetId, cellRange);
+      if (res && Array.isArray(res.values)) {
+        if (res.values.length > 0 && Array.isArray(res.values[0]) && res.values[0].length > 0) {
+          return res.values[0][0];
+        }
+        if (!fallbackOnEmpty) {
+          return '';
+        }
+      }
+    } catch (_) {
+      // Fall through to single-cell SpreadsheetApp read
+    }
+  }
+  if (eventsSheet && typeof eventsSheet.getRange === 'function') {
+    const grid = eventsSheet.getRange(rowNum, colIdx + 1, 1, 1).getValues();
+    return Array.isArray(grid) && Array.isArray(grid[0]) ? grid[0][0] : '';
+  }
+  return '';
+}
+
+/**
+ * Reads the lightweight boundary-row fingerprint (timestamp + event name) for a single Events row.
+ * Never calls getDataRange().
+ */
+function readEventsBoundaryFingerprint_(
+  eventsSheet,
+  spreadsheetId,
+  rowNum,
+  tsCol,
+  eventCol,
+  expectedTimestamp
+) {
+  if (rowNum < 2) {
+    return { timestamp: '', eventName: '' };
+  }
+  const fallbackTsOnEmpty = Boolean(expectedTimestamp);
+  const rawTs =
+    tsCol >= 0
+      ? readSingleEventsCell_(eventsSheet, spreadsheetId, rowNum, tsCol, fallbackTsOnEmpty)
+      : '';
+  const rawEv =
+    eventCol >= 0 ? readSingleEventsCell_(eventsSheet, spreadsheetId, rowNum, eventCol, true) : '';
+  return {
+    timestamp: normalizeBenchmarkBoundaryCell_(rawTs),
+    eventName: normalizeBenchmarkBoundaryCell_(rawEv).toLowerCase(),
+  };
+}
+
+/**
+ * Updates the persisted Daily Benchmark watermark metadata after Events TTL pruning
+ * shifts row indices downward.
+ */
+function shiftDailyBenchmarkWatermarkAfterPrune_(
+  eventsSheet,
+  spreadsheetId,
+  newWatermarkRow,
+  headerMap
+) {
+  const normalizedRow = Math.max(1, Math.floor(Number(newWatermarkRow) || 1));
+  let fp = { timestamp: '', eventName: '' };
+  if (normalizedRow >= 2 && eventsSheet) {
+    const tsCol = headerMap && headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+    const eventCol =
+      headerMap && headerMap['event'] !== undefined
+        ? headerMap['event']
+        : headerMap && headerMap['event name'] !== undefined
+          ? headerMap['event name']
+          : headerMap && headerMap['event_name'] !== undefined
+            ? headerMap['event_name']
+            : headerMap && headerMap['eventname'] !== undefined
+              ? headerMap['eventname']
+              : 1;
+    fp = readEventsBoundaryFingerprint_(eventsSheet, spreadsheetId, normalizedRow, tsCol, eventCol);
+  }
+  return writeDailyBenchmarkWatermark_(normalizedRow, fp, new Date().toISOString());
+}
+
+/**
+ * Returns true only when row 1 of Daily_Puzzle_Benchmarks matches DAILY_BENCHMARKS_HEADERS exactly.
+ */
+function hasExactDailyBenchmarkHeaders_(headerRow) {
+  if (!Array.isArray(headerRow) || headerRow.length < DAILY_BENCHMARKS_HEADERS.length) {
+    return false;
+  }
+  for (let c = 0; c < DAILY_BENCHMARKS_HEADERS.length; c++) {
+    const existingCell = headerRow[c] !== undefined ? String(headerRow[c]) : '';
+    if (existingCell !== String(DAILY_BENCHMARKS_HEADERS[c])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Reads only row 1 of Daily_Puzzle_Benchmarks (never calls getDataRange()).
+ */
+function readDailyBenchmarkHeaderRow_(summarySheet, spreadsheetId) {
+  const numCols = DAILY_BENCHMARKS_HEADERS.length;
+  if (
+    spreadsheetId &&
+    hasSheetsValuesMethod_('get') &&
+    hasSheetsValuesMethod_('batchUpdate') &&
+    hasSheetsValuesMethod_('append')
+  ) {
+    try {
+      const quotedSheet = "'" + DAILY_BENCHMARKS_SHEET_NAME + "'";
+      const res = Sheets.Spreadsheets.Values.get(spreadsheetId, quotedSheet + '!1:1');
+      if (res && Array.isArray(res.values) && Array.isArray(res.values[0])) {
+        return res.values[0];
+      }
+    } catch (_) {
+      // Fall through to SpreadsheetApp single-row header read
+    }
+  }
+  if (summarySheet && typeof summarySheet.getRange === 'function') {
+    const grid = summarySheet.getRange(1, 1, 1, numCols).getValues();
+    return Array.isArray(grid) && Array.isArray(grid[0]) ? grid[0] : [];
+  }
+  return [];
+}
+
+/**
+ * Formats a benchmark record into the 13-column DAILY_BENCHMARKS_HEADERS row array.
+ */
+function buildDailyBenchmarkSheetRow_(rec) {
+  return [
+    rec.gameId,
+    rec.puzzleNum,
+    rec.sampleCount,
+    rec.winCount,
+    rec.partialCount,
+    rec.lossCount,
+    rec.scoreSum,
+    rec.maxScore,
+    rec.solveTimeSum,
+    rec.solveTimeCount,
+    JSON.stringify(rec.scoreHistogram || {}),
+    JSON.stringify(rec.slotPicks || {}),
+    rec.updatedAt || '',
+  ];
+}
+
+/**
+ * Merges a newly aggregated delta bucket into an existing parsed Daily_Puzzle_Benchmarks record.
+ * Note: Incremental merging into top-25 pruned Slot Picks JSON
+ * (DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES = 25) preserves top picks accurately while
+ * rare tail candidates outside the top 25 reconcile on full rebuilds (rebuildDailyBenchmarksFull).
+ */
+function mergeBenchmarkDeltaIntoRecord_(existingParsed, deltaBucket, generatedAt) {
+  const scoreHistogram = Object.create(null);
+  if (existingParsed && existingParsed.scoreHistogram) {
+    try {
+      const rawHist =
+        typeof existingParsed.scoreHistogram === 'string'
+          ? JSON.parse(existingParsed.scoreHistogram)
+          : existingParsed.scoreHistogram;
+      if (rawHist && typeof rawHist === 'object') {
+        const hKeys = Object.keys(rawHist);
+        for (let h = 0; h < hKeys.length; h++) {
+          const count = parseInt(rawHist[hKeys[h]], 10);
+          if (Number.isFinite(count) && count > 0) {
+            scoreHistogram[hKeys[h]] = count;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  if (deltaBucket.scoreHistogram) {
+    const dKeys = Object.keys(deltaBucket.scoreHistogram);
+    for (let h = 0; h < dKeys.length; h++) {
+      const k = dKeys[h];
+      const deltaCount = parseInt(deltaBucket.scoreHistogram[k], 10) || 0;
+      if (deltaCount > 0) {
+        scoreHistogram[k] = (scoreHistogram[k] || 0) + deltaCount;
+      }
+    }
   }
 
-  return loaded;
+  const slotPicks = Object.create(null);
+  if (existingParsed && existingParsed.slotPicks) {
+    try {
+      const rawSlots =
+        typeof existingParsed.slotPicks === 'string'
+          ? JSON.parse(existingParsed.slotPicks)
+          : existingParsed.slotPicks;
+      if (rawSlots && typeof rawSlots === 'object') {
+        const sKeys = Object.keys(rawSlots);
+        for (let s = 0; s < sKeys.length; s++) {
+          const sKey = sKeys[s];
+          const entry = rawSlots[sKey];
+          if (!entry || typeof entry !== 'object') continue;
+          const total = parseInt(entry.total, 10) || 0;
+          const counts = Object.create(null);
+          if (entry.counts && typeof entry.counts === 'object') {
+            const cKeys = Object.keys(entry.counts);
+            for (let c = 0; c < cKeys.length; c++) {
+              const cnt = parseInt(entry.counts[cKeys[c]], 10);
+              if (Number.isFinite(cnt) && cnt > 0) {
+                counts[cKeys[c]] = cnt;
+              }
+            }
+          }
+          if (total > 0 || Object.keys(counts).length > 0) {
+            slotPicks[sKey] = { total: total, counts: counts };
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  if (deltaBucket.slotPicks) {
+    const dSlotKeys = Object.keys(deltaBucket.slotPicks);
+    for (let s = 0; s < dSlotKeys.length; s++) {
+      const sKey = dSlotKeys[s];
+      const dEntry = deltaBucket.slotPicks[sKey];
+      if (!dEntry || typeof dEntry !== 'object') continue;
+      let target = slotPicks[sKey];
+      if (!target) {
+        target = { total: 0, counts: Object.create(null) };
+        slotPicks[sKey] = target;
+      }
+      target.total += parseInt(dEntry.total, 10) || 0;
+      if (dEntry.counts && typeof dEntry.counts === 'object') {
+        const cKeys = Object.keys(dEntry.counts);
+        for (let c = 0; c < cKeys.length; c++) {
+          const name = cKeys[c];
+          const cnt = parseInt(dEntry.counts[name], 10) || 0;
+          if (cnt > 0) {
+            target.counts[name] = (target.counts[name] || 0) + cnt;
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    gameId: deltaBucket.gameId,
+    puzzleNum: deltaBucket.puzzleNum,
+    sampleCount: (existingParsed ? existingParsed.sampleCount : 0) + deltaBucket.sampleCount,
+    winCount: (existingParsed ? existingParsed.winCount : 0) + deltaBucket.winCount,
+    partialCount: (existingParsed ? existingParsed.partialCount : 0) + deltaBucket.partialCount,
+    lossCount: (existingParsed ? existingParsed.lossCount : 0) + deltaBucket.lossCount,
+    scoreSum: (existingParsed ? existingParsed.scoreSum : 0) + deltaBucket.scoreSum,
+    maxScore: Math.max(existingParsed ? existingParsed.maxScore : 0, deltaBucket.maxScore),
+    solveTimeSum: (existingParsed ? existingParsed.solveTimeSum : 0) + deltaBucket.solveTimeSum,
+    solveTimeCount:
+      (existingParsed ? existingParsed.solveTimeCount : 0) + deltaBucket.solveTimeCount,
+    scoreHistogram: scoreHistogram,
+    slotPicks: normalizeStoredSlotPicks_(slotPicks, DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES),
+    updatedAt: generatedAt,
+  };
+}
+
+/**
+ * Targeted lookup for incremental Daily_Puzzle_Benchmarks upserts:
+ * 1. Reads only row 1 headers and A2:B key columns to locate matching row numbers.
+ * 2. Reads ONLY the specific matched rows (never calls getDataRange()).
+ * Uses Sheets v4 batchGet when full v4 read+write methods are available, falling back
+ * to targeted SpreadsheetApp getRange calls.
+ */
+function readTargetedDailyBenchmarkRows_(summarySheet, spreadsheetId, targetKeys) {
+  const numCols = DAILY_BENCHMARKS_HEADERS.length;
+  const endColLetter = columnIndexToA1Letter_(numCols - 1);
+  const quotedSheet = "'" + DAILY_BENCHMARKS_SHEET_NAME + "'";
+  const targetKeySet = Object.create(null);
+  for (let i = 0; i < targetKeys.length; i++) {
+    targetKeySet[targetKeys[i]] = true;
+  }
+
+  const useSheetsV4 = Boolean(
+    spreadsheetId &&
+    hasSheetsValuesMethod_('batchGet') &&
+    hasSheetsValuesMethod_('batchUpdate') &&
+    hasSheetsValuesMethod_('append')
+  );
+
+  if (useSheetsV4) {
+    try {
+      const keyBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: [quotedSheet + '!1:1', quotedSheet + '!A2:B'],
+      });
+      if (keyBatch && Array.isArray(keyBatch.valueRanges) && keyBatch.valueRanges.length >= 2) {
+        const headerValues = Array.isArray(
+          keyBatch.valueRanges[0] && keyBatch.valueRanges[0].values
+        )
+          ? keyBatch.valueRanges[0].values
+          : [];
+        const headerRow =
+          headerValues.length > 0 && Array.isArray(headerValues[0]) ? headerValues[0] : [];
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        if (hasExactDailyBenchmarkHeaders_(headerRow)) {
+          const keyRows = Array.isArray(keyBatch.valueRanges[1] && keyBatch.valueRanges[1].values)
+            ? keyBatch.valueRanges[1].values
+            : [];
+          const rowNumByKey = Object.create(null);
+          const matchedEntries = [];
+          for (let i = 0; i < keyRows.length; i++) {
+            const pair = keyRows[i];
+            if (!Array.isArray(pair)) continue;
+            const g = String(unquoteSheetCell_(pair[0]) || '')
+              .trim()
+              .toLowerCase();
+            const p = parseInt(String(unquoteSheetCell_(pair[1]) || '').trim(), 10);
+            if (!g || !Number.isFinite(p) || p <= 0) continue;
+            const key = g + '|' + p;
+            if (targetKeySet[key] && !rowNumByKey[key]) {
+              const rowNum = i + 2;
+              rowNumByKey[key] = rowNum;
+              matchedEntries.push({ key: key, rowNum: rowNum });
+            }
+          }
+
+          const existingByKey = Object.create(null);
+          if (matchedEntries.length > 0) {
+            const rowRanges = matchedEntries.map(
+              (entry) => quotedSheet + '!A' + entry.rowNum + ':' + endColLetter + entry.rowNum
+            );
+            const rowsBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+              ranges: rowRanges,
+            });
+            if (
+              !rowsBatch ||
+              !Array.isArray(rowsBatch.valueRanges) ||
+              rowsBatch.valueRanges.length !== matchedEntries.length
+            ) {
+              throw new Error('Unexpected targeted batchGet response for Daily_Puzzle_Benchmarks');
+            }
+            for (let m = 0; m < matchedEntries.length; m++) {
+              const vr = rowsBatch.valueRanges[m];
+              const rowVals =
+                vr && Array.isArray(vr.values) && Array.isArray(vr.values[0]) ? vr.values[0] : null;
+              if (rowVals) {
+                existingByKey[matchedEntries[m].key] = {
+                  rowNum: matchedEntries[m].rowNum,
+                  record: parseDailyBenchmarkRow_(rowVals, headerMap),
+                };
+              }
+            }
+          }
+
+          return {
+            ok: true,
+            viaV4: true,
+            existingDataRowCount: keyRows.length,
+            existingByKey: existingByKey,
+          };
+        }
+      }
+    } catch (v4ReadErr) {
+      console.warn(
+        'Sheets v4 targeted lookup failed for Daily_Puzzle_Benchmarks; falling back to SpreadsheetApp:',
+        v4ReadErr
+      );
+    }
+  }
+
+  if (!summarySheet || typeof summarySheet.getRange !== 'function') {
+    return { ok: false, viaV4: false, existingDataRowCount: 0, existingByKey: Object.create(null) };
+  }
+  const lastRow = typeof summarySheet.getLastRow === 'function' ? summarySheet.getLastRow() : 0;
+  if (lastRow < 2) {
+    return { ok: false, viaV4: false, existingDataRowCount: 0, existingByKey: Object.create(null) };
+  }
+  const headerGrid = summarySheet.getRange(1, 1, 1, numCols).getValues();
+  const headerRow = Array.isArray(headerGrid) && Array.isArray(headerGrid[0]) ? headerGrid[0] : [];
+  if (!hasExactDailyBenchmarkHeaders_(headerRow)) {
+    return { ok: false, viaV4: false, existingDataRowCount: 0, existingByKey: Object.create(null) };
+  }
+  const headerMap = buildHeaderIndexMap_(headerRow);
+  const dataRowCount = lastRow - 1;
+  const keyRows = summarySheet.getRange(2, 1, dataRowCount, 2).getValues();
+  const existingByKey = Object.create(null);
+
+  for (let i = 0; i < keyRows.length; i++) {
+    const pair = keyRows[i];
+    if (!Array.isArray(pair)) continue;
+    const g = String(unquoteSheetCell_(pair[0]) || '')
+      .trim()
+      .toLowerCase();
+    const p = parseInt(String(unquoteSheetCell_(pair[1]) || '').trim(), 10);
+    if (!g || !Number.isFinite(p) || p <= 0) continue;
+    const key = g + '|' + p;
+    if (targetKeySet[key] && !existingByKey[key]) {
+      const rowNum = i + 2;
+      const rowGrid = summarySheet.getRange(rowNum, 1, 1, numCols).getValues();
+      const rowVals = Array.isArray(rowGrid) && Array.isArray(rowGrid[0]) ? rowGrid[0] : null;
+      if (rowVals) {
+        existingByKey[key] = {
+          rowNum: rowNum,
+          record: parseDailyBenchmarkRow_(rowVals, headerMap),
+        };
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    viaV4: false,
+    existingDataRowCount: dataRowCount,
+    existingByKey: existingByKey,
+  };
+}
+
+/**
+ * Applies targeted in-place row updates and new-row appends to Daily_Puzzle_Benchmarks
+ * while the caller holds acquireSheetWriteLock_. Never calls clearContents().
+ * Uses Sheets v4 batchUpdate + append when available, with SpreadsheetApp getRange fallback.
+ */
+function upsertDailyBenchmarkRows_(summarySheet, spreadsheetId, updates, appends) {
+  const numCols = DAILY_BENCHMARKS_HEADERS.length;
+  const endColLetter = columnIndexToA1Letter_(numCols - 1);
+  const quotedSheet = "'" + DAILY_BENCHMARKS_SHEET_NAME + "'";
+
+  if (Array.isArray(updates) && updates.length > 0) {
+    const sortedUpdates = updates.slice().sort((a, b) => a.rowNum - b.rowNum);
+    const segments = [];
+    for (let i = 0; i < sortedUpdates.length; i++) {
+      const item = sortedUpdates[i];
+      const sanitized = sanitizeRow(item.values);
+      const lastSeg = segments.length > 0 ? segments[segments.length - 1] : null;
+      if (lastSeg && item.rowNum === lastSeg.endRow + 1) {
+        lastSeg.endRow = item.rowNum;
+        lastSeg.rows.push(sanitized);
+      } else {
+        segments.push({ startRow: item.rowNum, endRow: item.rowNum, rows: [sanitized] });
+      }
+    }
+
+    let updatedViaV4 = false;
+    if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+      const batchData = segments.map((seg) => ({
+        range: quotedSheet + '!A' + seg.startRow + ':' + endColLetter + seg.endRow,
+        values: seg.rows,
+      }));
+      Sheets.Spreadsheets.Values.batchUpdate(
+        {
+          valueInputOption: 'RAW',
+          data: batchData,
+        },
+        spreadsheetId
+      );
+      updatedViaV4 = true;
+    }
+
+    if (!updatedViaV4) {
+      for (let s = 0; s < segments.length; s++) {
+        const seg = segments[s];
+        summarySheet.getRange(seg.startRow, 1, seg.rows.length, numCols).setValues(seg.rows);
+      }
+    }
+  }
+
+  if (Array.isArray(appends) && appends.length > 0) {
+    const sanitizedAppends = appends.map((row) => sanitizeRow(row));
+    let appendedViaV4 = false;
+    if (spreadsheetId && hasSheetsValuesMethod_('append')) {
+      Sheets.Spreadsheets.Values.append(
+        { values: sanitizedAppends },
+        spreadsheetId,
+        quotedSheet + '!A1',
+        { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+      );
+      appendedViaV4 = true;
+    }
+
+    if (!appendedViaV4) {
+      const currentLastRow =
+        typeof summarySheet.getLastRow === 'function' ? summarySheet.getLastRow() : 1;
+      summarySheet
+        .getRange(currentLastRow + 1, 1, sanitizedAppends.length, numCols)
+        .setValues(sanitizedAppends);
+    }
+  }
 }
 
 /**
@@ -10035,8 +10739,10 @@ function loadDailyBenchmarkBaseline_(summarySheet, buckets) {
  * community benchmark records. Excludes archive (isBackInTime), replay (is_replay),
  * league-mode runs, and malformed rows. Reads only the required benchmark columns
  * via Sheets v4 batchGet (or column-scoped getRange fallback) and never calls getDataRange().
- * Supports incremental watermark reads using Daily_Puzzle_Benchmarks as baseline and
- * cooperative execution time-budget checks via options.timer.
+ *
+ * When a valid persisted watermark exists (matching schemaVersion, eventsLastRow,
+ * non-empty Daily_Puzzle_Benchmarks headers, and boundary row fingerprint), aggregates ONLY
+ * newly appended Events rows into delta buckets so callers can perform targeted row upserts.
  */
 function computeDailyBenchmarkRollup_(doc, options) {
   const opts = options && typeof options === 'object' ? options : {};
@@ -10047,14 +10753,16 @@ function computeDailyBenchmarkRollup_(doc, options) {
   let skippedRows = 0;
   let partial = false;
 
-  const finalizeRecords = () =>
+  const finalizeRecords = (pruneSlots) =>
     Object.keys(buckets)
       .map((k) => {
         const rec = buckets[k];
-        rec.slotPicks = normalizeStoredSlotPicks_(
-          rec.slotPicks,
-          DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES
-        );
+        if (pruneSlots) {
+          rec.slotPicks = normalizeStoredSlotPicks_(
+            rec.slotPicks,
+            DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES
+          );
+        }
         if (!rec.updatedAt) {
           rec.updatedAt = generatedAt;
         }
@@ -10071,13 +10779,18 @@ function computeDailyBenchmarkRollup_(doc, options) {
       records: [],
       skippedRows: 0,
       partial: false,
+      incremental: false,
+      noOp: false,
+      existingPuzzleCount: 0,
       baseWatermark: null,
       lastProcessedRow: 1,
+      boundaryFingerprint: { timestamp: '', eventName: '' },
       startRow: 2,
       rowsProcessed: 0,
     };
   }
 
+  const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
   const eventsSheet = doc.getSheetByName('Events');
   const eventsLastRow =
     eventsSheet && typeof eventsSheet.getLastRow === 'function' ? eventsSheet.getLastRow() : 0;
@@ -10087,28 +10800,60 @@ function computeDailyBenchmarkRollup_(doc, options) {
   const baseWatermark = forceFullScan
     ? null
     : readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
-  const useIncremental = Boolean(
+  const watermarkMeta = forceFullScan ? null : readDailyBenchmarkWatermarkMeta_();
+
+  const hasValidSummarySheet = Boolean(
+    summarySheet &&
+    summaryLastRow > 1 &&
+    hasExactDailyBenchmarkHeaders_(readDailyBenchmarkHeaderRow_(summarySheet, spreadsheetId))
+  );
+  const hasConsistentWatermark = Boolean(
     !forceFullScan &&
     baseWatermark !== null &&
+    watermarkMeta !== null &&
+    watermarkMeta.lastProcessedRow === baseWatermark &&
     baseWatermark <= Math.max(1, eventsLastRow) &&
-    summaryLastRow > 1
+    hasValidSummarySheet
   );
-  const startRow = useIncremental ? baseWatermark + 1 : 2;
+
+  // Quiet-window no-op: no new Events rows arrived since the last verified watermark
+  if (hasConsistentWatermark && eventsLastRow <= baseWatermark) {
+    return {
+      generatedAt: generatedAt,
+      records: [],
+      skippedRows: 0,
+      partial: false,
+      incremental: true,
+      noOp: true,
+      existingPuzzleCount: Math.max(0, summaryLastRow - 1),
+      baseWatermark: baseWatermark,
+      lastProcessedRow: baseWatermark,
+      boundaryFingerprint: {
+        timestamp: watermarkMeta.boundaryTimestamp,
+        eventName: watermarkMeta.boundaryEventName,
+      },
+      startRow: baseWatermark + 1,
+      rowsProcessed: 0,
+    };
+  }
+
+  let useIncremental = hasConsistentWatermark;
+  let startRow = useIncremental ? baseWatermark + 1 : 2;
   let lastProcessedRow = useIncremental ? baseWatermark : Math.max(1, eventsLastRow);
   let rowsProcessed = 0;
-
-  if (useIncremental) {
-    loadDailyBenchmarkBaseline_(summarySheet, buckets);
-  }
 
   if (!eventsSheet || eventsLastRow < startRow) {
     return {
       generatedAt: generatedAt,
-      records: finalizeRecords(),
+      records: [],
       skippedRows: 0,
       partial: false,
+      incremental: useIncremental,
+      noOp: false,
+      existingPuzzleCount: Math.max(0, summaryLastRow - 1),
       baseWatermark: baseWatermark,
       lastProcessedRow: lastProcessedRow,
+      boundaryFingerprint: { timestamp: '', eventName: '' },
       startRow: startRow,
       rowsProcessed: 0,
     };
@@ -10117,26 +10862,38 @@ function computeDailyBenchmarkRollup_(doc, options) {
   if (timer && timer.isExpired()) {
     return {
       generatedAt: generatedAt,
-      records: finalizeRecords(),
+      records: [],
       skippedRows: 0,
       partial: true,
+      incremental: useIncremental,
+      noOp: false,
+      existingPuzzleCount: Math.max(0, summaryLastRow - 1),
       baseWatermark: baseWatermark,
       lastProcessedRow: startRow - 1,
+      boundaryFingerprint: watermarkMeta
+        ? {
+            timestamp: watermarkMeta.boundaryTimestamp,
+            eventName: watermarkMeta.boundaryEventName,
+          }
+        : { timestamp: '', eventName: '' },
       startRow: startRow,
       rowsProcessed: 0,
     };
   }
 
-  const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
   const headerRow = readEventsHeaderRow_(eventsSheet, spreadsheetId);
   if (!Array.isArray(headerRow) || headerRow.length === 0) {
     return {
       generatedAt: generatedAt,
-      records: finalizeRecords(),
+      records: [],
       skippedRows: 0,
       partial: false,
+      incremental: useIncremental,
+      noOp: false,
+      existingPuzzleCount: Math.max(0, summaryLastRow - 1),
       baseWatermark: baseWatermark,
       lastProcessedRow: lastProcessedRow,
+      boundaryFingerprint: { timestamp: '', eventName: '' },
       startRow: startRow,
       rowsProcessed: 0,
     };
@@ -10151,6 +10908,7 @@ function computeDailyBenchmarkRollup_(doc, options) {
     return -1;
   };
 
+  const tsCol = findCol(['timestamp', 'ts', 'created at', 'created_at']);
   const eventCol = findCol(['event', 'event name', 'event_name', 'eventname']);
   const gameCol = findCol(['game', 'game id', 'game_id', 'gameid']);
   const puzzleNumCol = findCol(['puzzle #', 'puzzle number', 'puzzle num', 'puzzle_num', 'puzzle']);
@@ -10172,14 +10930,38 @@ function computeDailyBenchmarkRollup_(doc, options) {
   if (eventCol < 0 || gameCol < 0 || puzzleNumCol < 0 || scoreCol < 0) {
     return {
       generatedAt: generatedAt,
-      records: finalizeRecords(),
+      records: [],
       skippedRows: 0,
       partial: false,
+      incremental: useIncremental,
+      noOp: false,
+      existingPuzzleCount: Math.max(0, summaryLastRow - 1),
       baseWatermark: baseWatermark,
       lastProcessedRow: lastProcessedRow,
+      boundaryFingerprint: { timestamp: '', eventName: '' },
       startRow: startRow,
       rowsProcessed: 0,
     };
+  }
+
+  // Validate boundary-row fingerprint before trusting an incremental scan
+  if (useIncremental && baseWatermark >= 2) {
+    const liveBoundary = readEventsBoundaryFingerprint_(
+      eventsSheet,
+      spreadsheetId,
+      baseWatermark,
+      tsCol,
+      eventCol,
+      watermarkMeta.boundaryTimestamp
+    );
+    if (
+      liveBoundary.timestamp !== watermarkMeta.boundaryTimestamp ||
+      liveBoundary.eventName !== watermarkMeta.boundaryEventName
+    ) {
+      useIncremental = false;
+      startRow = 2;
+      lastProcessedRow = Math.max(1, eventsLastRow);
+    }
   }
 
   const projected = readProjectedEventsColumns_(
@@ -10353,13 +11135,35 @@ function computeDailyBenchmarkRollup_(doc, options) {
     rowsProcessed = eventsLastRow - startRow + 1;
   }
 
+  let boundaryFingerprint = { timestamp: '', eventName: '' };
+  if (lastProcessedRow >= 2 && lastProcessedRow >= startRow) {
+    const boundaryIdx = lastProcessedRow - startRow;
+    const boundaryEventName = normalizeBenchmarkBoundaryCell_(
+      eventColVals[boundaryIdx]
+    ).toLowerCase();
+    const boundaryTimestamp =
+      tsCol >= 0
+        ? normalizeBenchmarkBoundaryCell_(
+            readSingleEventsCell_(eventsSheet, spreadsheetId, lastProcessedRow, tsCol)
+          )
+        : '';
+    boundaryFingerprint = {
+      timestamp: boundaryTimestamp,
+      eventName: boundaryEventName,
+    };
+  }
+
   return {
     generatedAt: generatedAt,
-    records: finalizeRecords(),
+    records: finalizeRecords(!useIncremental),
     skippedRows: skippedRows,
     partial: partial,
+    incremental: useIncremental,
+    noOp: false,
+    existingPuzzleCount: Math.max(0, summaryLastRow - 1),
     baseWatermark: baseWatermark,
     lastProcessedRow: lastProcessedRow,
+    boundaryFingerprint: boundaryFingerprint,
     startRow: startRow,
     rowsProcessed: rowsProcessed,
   };
@@ -10397,19 +11201,41 @@ function selectRecentBenchmarkRecords_(records, maxPerGame) {
 }
 
 /**
- * Scheduled 15-minute rollup job: aggregates game_end events incrementally into
- * Daily_Puzzle_Benchmarks, persists the Events row watermark, and refreshes ScriptCache
- * entries for recent puzzles within the 270-second execution time guard.
+ * Scheduled 15-minute rollup job: aggregates newly appended game_end events incrementally
+ * into Daily_Puzzle_Benchmarks via targeted in-place row upserts, persists the watermark
+ * object (row index + boundary row fingerprint) only after sheet writes succeed, and warms
+ * ScriptCache for touched recent puzzles within the 270-second execution time guard.
+ * Pass { forceFullScan: true } (or call rebuildDailyBenchmarksFull) for an exact full rebuild.
  */
-function runDailyBenchmarkRollup() {
+function runDailyBenchmarkRollup(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const forceFullScan = Boolean(opts.forceFullScan);
   const timer = createExecutionTimer_();
   const doc = getActiveSpreadsheetAndPersistId_();
-  const rollup = computeDailyBenchmarkRollup_(doc, { timer: timer });
+  const rollup = computeDailyBenchmarkRollup_(doc, {
+    timer: timer,
+    forceFullScan: forceFullScan,
+  });
+
+  // Quiet window: no new Events rows since the last verified watermark
+  if (rollup.noOp) {
+    return {
+      generatedAt: rollup.generatedAt,
+      puzzleCount: rollup.existingPuzzleCount,
+      skippedRows: 0,
+      partial: false,
+      incremental: true,
+      noOp: true,
+      updatedRows: 0,
+      appendedRows: 0,
+      watermark: rollup.lastProcessedRow,
+    };
+  }
 
   if ((rollup.partial && rollup.rowsProcessed === 0) || (!rollup.partial && timer.isExpired())) {
     return {
       generatedAt: rollup.generatedAt,
-      puzzleCount: rollup.records.length,
+      puzzleCount: rollup.incremental ? rollup.existingPuzzleCount : rollup.records.length,
       skippedRows: rollup.skippedRows,
       partial: true,
       reason: 'time_budget_exceeded',
@@ -10425,33 +11251,75 @@ function runDailyBenchmarkRollup() {
     );
     return {
       generatedAt: rollup.generatedAt,
-      puzzleCount: rollup.records.length,
+      puzzleCount: rollup.incremental ? rollup.existingPuzzleCount : rollup.records.length,
       skippedRows: rollup.skippedRows,
       skipped: true,
       reason: 'lock_timeout',
     };
   }
+
   let watermarkConflict = false;
+  let finalPuzzleCount = rollup.incremental ? rollup.existingPuzzleCount : rollup.records.length;
+  let updatedRowCount = 0;
+  let appendedRowCount = 0;
+  let recordsToWarm = rollup.records;
+
   try {
     const currentWatermark = readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
-    if (currentWatermark !== rollup.baseWatermark) {
+    if (!forceFullScan && currentWatermark !== rollup.baseWatermark) {
       watermarkConflict = true;
+    } else if (rollup.incremental) {
+      const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
+      const summarySheet = doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME);
+      if (rollup.records.length > 0) {
+        const deltaKeys = rollup.records.map((rec) => rec.gameId + '|' + rec.puzzleNum);
+        const lookup = readTargetedDailyBenchmarkRows_(summarySheet, spreadsheetId, deltaKeys);
+        if (!lookup.ok) {
+          watermarkConflict = true;
+        } else {
+          const updates = [];
+          const appends = [];
+          const mergedTouchedRecords = [];
+
+          for (let i = 0; i < rollup.records.length; i++) {
+            const deltaRec = rollup.records[i];
+            const key = deltaRec.gameId + '|' + deltaRec.puzzleNum;
+            const existing = lookup.existingByKey[key];
+            if (existing) {
+              const merged = mergeBenchmarkDeltaIntoRecord_(
+                existing.record,
+                deltaRec,
+                rollup.generatedAt
+              );
+              updates.push({
+                rowNum: existing.rowNum,
+                values: buildDailyBenchmarkSheetRow_(merged),
+              });
+              mergedTouchedRecords.push(merged);
+            } else {
+              const fresh = mergeBenchmarkDeltaIntoRecord_(null, deltaRec, rollup.generatedAt);
+              appends.push(buildDailyBenchmarkSheetRow_(fresh));
+              mergedTouchedRecords.push(fresh);
+            }
+          }
+
+          upsertDailyBenchmarkRows_(summarySheet, spreadsheetId, updates, appends);
+          updatedRowCount = updates.length;
+          appendedRowCount = appends.length;
+          finalPuzzleCount = lookup.existingDataRowCount + appends.length;
+          recordsToWarm = mergedTouchedRecords;
+        }
+      }
+
+      if (!watermarkConflict) {
+        writeDailyBenchmarkWatermark_(
+          rollup.lastProcessedRow,
+          rollup.boundaryFingerprint,
+          rollup.generatedAt
+        );
+      }
     } else {
-      const rows = rollup.records.map((rec) => [
-        rec.gameId,
-        rec.puzzleNum,
-        rec.sampleCount,
-        rec.winCount,
-        rec.partialCount,
-        rec.lossCount,
-        rec.scoreSum,
-        rec.maxScore,
-        rec.solveTimeSum,
-        rec.solveTimeCount,
-        JSON.stringify(rec.scoreHistogram),
-        JSON.stringify(rec.slotPicks || {}),
-        rec.updatedAt,
-      ]);
+      const rows = rollup.records.map((rec) => buildDailyBenchmarkSheetRow_(rec));
       replaceSummarySheetTable_(
         doc,
         DAILY_BENCHMARKS_SHEET_NAME,
@@ -10459,8 +11327,13 @@ function runDailyBenchmarkRollup() {
         rows,
         '#00f0ff'
       );
-
-      writeEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY, rollup.lastProcessedRow);
+      finalPuzzleCount = rows.length;
+      updatedRowCount = rows.length;
+      writeDailyBenchmarkWatermark_(
+        rollup.lastProcessedRow,
+        rollup.boundaryFingerprint,
+        rollup.generatedAt
+      );
     }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily benchmark rollup');
@@ -10469,7 +11342,7 @@ function runDailyBenchmarkRollup() {
   if (watermarkConflict) {
     return {
       generatedAt: rollup.generatedAt,
-      puzzleCount: rollup.records.length,
+      puzzleCount: finalPuzzleCount,
       skippedRows: rollup.skippedRows,
       skipped: true,
       reason: 'watermark_changed',
@@ -10479,7 +11352,7 @@ function runDailyBenchmarkRollup() {
   if (rollup.partial || timer.isExpired()) {
     return {
       generatedAt: rollup.generatedAt,
-      puzzleCount: rollup.records.length,
+      puzzleCount: finalPuzzleCount,
       skippedRows: rollup.skippedRows,
       partial: true,
       reason: 'time_budget_exceeded',
@@ -10490,7 +11363,7 @@ function runDailyBenchmarkRollup() {
 
   // Warm CacheService with only the bounded recent window per game in a single batched write
   const recentRecords = selectRecentBenchmarkRecords_(
-    rollup.records,
+    recordsToWarm,
     DAILY_BENCHMARKS_CACHE_WARM_RECENT_PER_GAME
   );
   if (recentRecords.length > 0) {
@@ -10505,11 +11378,23 @@ function runDailyBenchmarkRollup() {
 
   return {
     generatedAt: rollup.generatedAt,
-    puzzleCount: rollup.records.length,
+    puzzleCount: finalPuzzleCount,
     skippedRows: rollup.skippedRows,
     partial: false,
+    incremental: rollup.incremental,
+    noOp: false,
+    updatedRows: updatedRowCount,
+    appendedRows: appendedRowCount,
     watermark: rollup.lastProcessedRow,
   };
+}
+
+/**
+ * Operator recovery entrypoint: forces a full rebuild of Daily_Puzzle_Benchmarks
+ * from Events row 2 and resets the persisted watermark metadata.
+ */
+function rebuildDailyBenchmarksFull() {
+  return runDailyBenchmarkRollup({ forceFullScan: true });
 }
 
 /**
@@ -11089,7 +11974,12 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
 
     const newBenchmarkWatermark = Math.max(1, benchmarkWatermark - expiredCount);
     const newOutreachWatermark = Math.max(1, outreachWatermark - expiredCount);
-    writeEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY, newBenchmarkWatermark);
+    shiftDailyBenchmarkWatermarkAfterPrune_(
+      sheet,
+      resolveSpreadsheetIdForSheetsApi_(doc),
+      newBenchmarkWatermark,
+      headerMap
+    );
     writeEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY, newOutreachWatermark);
 
     return {
@@ -11590,6 +12480,7 @@ function onOpen() {
       .addItem('Run Outreach Attribution Rollup Now', 'runOutreachAttributionRollup')
       .addItem('Install Daily Outreach Rollup Trigger (03:00)', 'installOutreachRollupTrigger')
       .addItem('Run Daily Benchmark Rollup Now', 'runDailyBenchmarkRollup')
+      .addItem('Rebuild Daily Benchmarks (Full)', 'rebuildDailyBenchmarksFull')
       .addItem('Install 15-Min Daily Benchmark Trigger', 'installDailyBenchmarkRollupTrigger')
       .addItem('Prune Expired Open Challenges Now', 'pruneExpiredOpenChallenges')
       .addItem(
@@ -16748,6 +17639,7 @@ function buildPrivateLeagueLeaderboardSnapshot_(
       participantId: pid,
       nickname: memberNick,
       latestTs: Number.isFinite(joinedMs) ? joinedMs : 0,
+      fromMember: Number.isFinite(joinedMs),
       games: new Map(),
     });
   }
@@ -16771,9 +17663,11 @@ function buildPrivateLeagueLeaderboardSnapshot_(
       const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[lbCols.playerNameIdx]));
       const tsMs = parseSheetTimestampMs_(row[lbCols.updatedAtIdx]);
       const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
-      if (nickname && safeTs >= rec.latestTs) {
+      const isNewer = rec.fromMember ? safeTs > rec.latestTs : safeTs >= rec.latestTs;
+      if (nickname && isNewer) {
         rec.latestTs = safeTs;
         rec.nickname = nickname;
+        rec.fromMember = false;
       }
 
       const rowDate = normalizeSheetDateString_(row[lbCols.utcDateIdx], sheetTz);

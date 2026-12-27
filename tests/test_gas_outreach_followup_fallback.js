@@ -3092,6 +3092,153 @@ function runTests() {
     );
   }
 
+  // 18. sendDueFollowUps releases ScriptLock across Gmail thread reads, sends, and sleeps,
+  //     and skips rows concurrently suppressed (UNSUBSCRIBED / BOUNCED) before sendEmail
+  {
+    const nowMs = Date.parse('2026-12-22T10:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENT',
+        'Due Good Co',
+        'Media',
+        'good@example.com',
+        '',
+        '',
+        'Initial Good',
+        'Body',
+        '2026-12-10T10:00:00.000Z',
+        'Initial note',
+        'thr_fu_good',
+        1,
+        '2026-12-17',
+      ],
+      [
+        'SENT',
+        'Due Unsub Co',
+        'Media',
+        'unsub@example.com',
+        '',
+        '',
+        'Initial Unsub',
+        'Body',
+        '2026-12-10T10:00:00.000Z',
+        'Initial note',
+        'thr_fu_unsub',
+        1,
+        '2026-12-17',
+      ],
+      [
+        'SENT',
+        'Due Bounce Co',
+        'Media',
+        'bounce@example.com',
+        '',
+        '',
+        'Initial Bounce',
+        'Body',
+        '2026-12-10T10:00:00.000Z',
+        'Initial note',
+        'thr_fu_bounce',
+        1,
+        '2026-12-17',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    const thrGood = createMockThread('thr_fu_good', [
+      createMockMessage('alex@playmaker.best', 'Initial Good', { to: 'good@example.com' }),
+    ]);
+    const thrUnsub = createMockThread('thr_fu_unsub', [
+      createMockMessage('alex@playmaker.best', 'Initial Unsub', { to: 'unsub@example.com' }),
+    ]);
+    const thrBounce = createMockThread('thr_fu_bounce', [
+      createMockMessage('alex@playmaker.best', 'Initial Bounce', { to: 'bounce@example.com' }),
+    ]);
+
+    const { sandbox, sentEmails } = loadSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+      threadsById: {
+        thr_fu_good: thrGood,
+        thr_fu_unsub: thrUnsub,
+        thr_fu_bounce: thrBounce,
+      },
+      dateNow: () => nowMs,
+    });
+
+    let isLockHeld = false;
+    const lockChecks = [];
+    sandbox.LockService = {
+      getScriptLock: () => ({
+        tryLock: () => {
+          if (isLockHeld) return false;
+          isLockHeld = true;
+          return true;
+        },
+        releaseLock: () => {
+          isLockHeld = false;
+        },
+      }),
+    };
+
+    const origGetThreadById = sandbox.GmailApp.getThreadById;
+    sandbox.GmailApp.getThreadById = (id) => {
+      lockChecks.push({ op: 'getThreadById', id, lockHeld: isLockHeld });
+      return origGetThreadById(id);
+    };
+    const origGetMessagesForThreads = sandbox.GmailApp.getMessagesForThreads;
+    sandbox.GmailApp.getMessagesForThreads = (threads) => {
+      lockChecks.push({ op: 'getMessagesForThreads', lockHeld: isLockHeld });
+      // Simulate concurrent opt-out landing during thread batch fetch (while ScriptLock is free)
+      enSheet._rows[2][0] = 'UNSUBSCRIBED';
+      enSheet._rows[2][9] = 'UNSUBSCRIBED: Opted out concurrently';
+      return origGetMessagesForThreads(threads);
+    };
+    const origSendEmail = sandbox.GmailApp.sendEmail;
+    sandbox.GmailApp.sendEmail = (recipient, subject, body, opts) => {
+      lockChecks.push({ op: 'sendEmail', recipient, lockHeld: isLockHeld });
+      return origSendEmail(recipient, subject, body, opts);
+    };
+    const origSleep = sandbox.Utilities.sleep;
+    sandbox.Utilities.sleep = (ms) => {
+      lockChecks.push({ op: 'Utilities.sleep', ms, lockHeld: isLockHeld });
+      // Simulate concurrent bounce landing during pacing sleep between follow-ups
+      enSheet._rows[3][0] = 'BOUNCED';
+      enSheet._rows[3][9] = 'BOUNCED: Hard bounce concurrently';
+      return origSleep(ms);
+    };
+
+    const res = sandbox.sendDueFollowUps();
+    assert.strictEqual(res.sent, 1, 'Only good@example.com should receive a follow-up');
+    assert.strictEqual(res.skipped, 2, 'Both concurrently suppressed rows must be skipped');
+    assert.deepStrictEqual(
+      sentEmails.map((m) => m.recipient),
+      ['good@example.com']
+    );
+    assert.strictEqual(enSheet._rows[1][11], 2);
+    assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED');
+    assert.strictEqual(enSheet._rows[2][11], 1);
+    assert.strictEqual(enSheet._rows[3][0], 'BOUNCED');
+    assert.strictEqual(enSheet._rows[3][11], 1);
+
+    assert.ok(lockChecks.some((c) => c.op === 'getThreadById'));
+    assert.ok(lockChecks.some((c) => c.op === 'getMessagesForThreads'));
+    assert.ok(lockChecks.some((c) => c.op === 'sendEmail'));
+    assert.ok(lockChecks.some((c) => c.op === 'Utilities.sleep'));
+    for (const chk of lockChecks) {
+      assert.strictEqual(
+        chk.lockHeld,
+        false,
+        `ScriptLock must NOT be held during ${chk.op} in sendDueFollowUps`
+      );
+    }
+
+    console.log(
+      '  ✓ sendDueFollowUps releases ScriptLock across Gmail thread lookups, sends, and sleeps, and skips concurrently suppressed rows'
+    );
+  }
+
   console.log('\n✅ All GAS outreach 7-day follow-up & fallback digest tests passed!');
 }
 
