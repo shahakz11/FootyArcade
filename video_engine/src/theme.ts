@@ -29,6 +29,15 @@ export const SAFE_ZONE = {
   RIGHT_RAIL_Y_MAX: brandTokens.safe_zone.RIGHT_RAIL_Y_MAX,
 } as const;
 
+export const LAYOUT_ZONES = {
+  HUD_TOP: SAFE_ZONE.SAFE_TOP,
+  CARD_BAND_TOP: 472,
+  CARD_HEIGHT: 440,
+  MODAL_BAND_TOP: 476,
+  PRESENTER_SCALE: 0.82,
+  PRESENTER_BOTTOM_OFFSET: -30,
+} as const;
+
 export const BRAND_FONTS = {
   HEADLINE: brandTokens.fonts.HEADLINE,
   UI: brandTokens.fonts.UI,

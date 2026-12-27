@@ -650,9 +650,7 @@ def _build_teammates_static_overlay(
             outline=rgba(DARK_EMERALD_RGB, 235),
             width=4,
         )
-        draw_ol.rounded_rectangle(
-            (120, 1220, 848, 1242), radius=11, fill=rgba(DEEP_SLATE_RGB, 220)
-        )
+        draw_ol.rounded_rectangle((120, 1220, 848, 1242), radius=11, fill=rgba(DEEP_SLATE_RGB, 220))
 
     if show_reveal:
         # Reveal Card (Teammate Name + Peak Value, y = 1038..1265, x <= 908)
