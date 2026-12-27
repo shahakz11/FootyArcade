@@ -92,7 +92,7 @@ LEAGUE_CONFIGS = [
         "name_es": "Premier League",
         "award_en": "Golden Boot",
         "award_es": "Bota de Oro",
-        "title_en": "Premier League Trivia Games & Daily Soccer Quizzes | Playmaker",
+        "title_en": "Premier League Trivia & Daily Football Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Premier League Gratis | Playmaker",
         "desc_en": (
             "Play free daily Premier League football and soccer trivia backed by "
@@ -309,7 +309,7 @@ LEAGUE_CONFIGS = [
         "name_es": "La Liga",
         "award_en": "Pichichi Trophy",
         "award_es": "Trofeo Pichichi",
-        "title_en": "La Liga Trivia Games & Daily Spanish Football Quizzes | Playmaker",
+        "title_en": "La Liga Trivia Games & Spanish Football Quizzes | Playmaker",
         "title_es": "Trivia de LaLiga · Quizzes de La Liga y Fútbol | Playmaker",
         "desc_en": (
             "Play free daily La Liga football and soccer trivia powered by "
@@ -521,7 +521,7 @@ LEAGUE_CONFIGS = [
         "name_es": "Champions League",
         "award_en": "UCL Top Scorer",
         "award_es": "Goleador UCL",
-        "title_en": "Champions League Trivia Games & UCL Lineup Quizzes | Playmaker",
+        "title_en": "Champions League Trivia & UCL Lineup Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Champions League Gratis | Playmaker",
         "desc_en": (
             "Play free daily UEFA Champions League football and soccer trivia from "
@@ -929,7 +929,7 @@ LEAGUE_CONFIGS = [
         "name_es": "Serie A",
         "award_en": "Capocannoniere",
         "award_es": "Capocannoniere",
-        "title_en": "Serie A Trivia Games & Daily Italian Football Quizzes | Playmaker",
+        "title_en": "Serie A Trivia Games & Italian Football Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Serie A y Fútbol Italiano | Playmaker",
         "desc_en": (
             "Play free daily Serie A football and soccer trivia backed by Transfermarkt: "
@@ -1132,8 +1132,8 @@ LEAGUE_CONFIGS = [
         "name_es": "Bundesliga",
         "award_en": "Torjägerkanone",
         "award_es": "Torjägerkanone",
-        "title_en": "Bundesliga Trivia Games & German Football Quizzes | Playmaker",
-        "title_es": "Trivia de la Bundesliga y Quizzes de Fútbol Alemán | Playmaker",
+        "title_en": "Bundesliga Trivia & German Football Quizzes | Playmaker",
+        "title_es": "Trivia de Bundesliga y Quizzes de Fútbol Alemán | Playmaker",
         "desc_en": (
             "Play free daily Bundesliga football and soccer trivia backed by Transfermarkt: "
             "14 Torjägerkanone seasons, club record signings, and Der Klassiker XIs."
@@ -1342,7 +1342,7 @@ LEAGUE_CONFIGS = [
         "name_es": "Ligue 1",
         "award_en": "Ligue 1 Top Scorer",
         "award_es": "Máximo Goleador de Ligue 1",
-        "title_en": "Ligue 1 Trivia Games & Daily French Football Quizzes | Playmaker",
+        "title_en": "Ligue 1 Trivia Games & French Football Quizzes | Playmaker",
         "title_es": "Trivia de la Ligue 1 y Quizzes de Fútbol Francés | Playmaker",
         "desc_en": (
             "Play free daily Ligue 1 football and soccer trivia backed by Transfermarkt: "
@@ -1557,7 +1557,7 @@ LEAGUE_CONFIGS = [
         "award_en": "World Cup Champion Nations",
         "award_es": "Selecciones Campeonas del Mundo",
         "title_en": "World Cup Trivia Games & International Quizzes | Playmaker",
-        "title_es": "Trivia del Mundial de Fútbol y Selecciones Gratis | Playmaker",
+        "title_es": "Trivia del Mundial de Fútbol y Selecciones | Playmaker",
         "desc_en": (
             "Play free daily World Cup and international football trivia backed by Transfermarkt: "
             "all 8 champion nations, 50 FIFA nationalities, and 720 Passport FC stamps."

@@ -1651,7 +1651,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             ),
         ]
     else:
-        title = "Football Trivia Questions & Verified Answers Bank | Playmaker"
+        title = "Football Trivia Questions & Answers Bank | Playmaker"
         description = (
             f"Quiz yourself with {total_q} verified football trivia questions & answers across Easy, "
             "Medium, and Hard tiers—Transfermarkt data, zero today spoilers."
