@@ -7532,6 +7532,42 @@ class PuzzleVerifier:
                         career_profiles_map=career_profiles_map,
                     )
 
+        # 2c-ii. Audit data/europa_league_linem_up.json
+        el_lu_path = os.path.join(root_dir, "data", "europa_league_linem_up.json")
+        if os.path.exists(el_lu_path):
+            try:
+                with open(el_lu_path, encoding="utf-8") as f:
+                    el_lu = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "europa_league_linem_up",
+                    0,
+                    "ERROR",
+                    f"data/europa_league_linem_up.json: failed to parse JSON ({exc})",
+                )
+                el_lu = None
+
+            if el_lu is not None:
+                if not isinstance(el_lu, list) or not el_lu:
+                    self.log_issue(
+                        "europa_league_linem_up",
+                        0,
+                        "ERROR",
+                        "data/europa_league_linem_up.json: top-level JSON must be a non-empty list",
+                    )
+                else:
+                    peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                    career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
+                    self._audit_world_cup_linem_up_matches(
+                        el_lu,
+                        dataset_label="europa_league_linem_up",
+                        source_label="data/europa_league_linem_up.json",
+                        root_dir=root_dir,
+                        peak_mv_map=peak_mv_map,
+                        career_profiles_map=career_profiles_map,
+                        national_team_mode=False,
+                    )
+
         # 2d. Audit data/league_membership_index.json
         lmi_path = os.path.join(root_dir, "data", "league_membership_index.json")
         if os.path.exists(lmi_path):
@@ -8050,6 +8086,20 @@ class PuzzleVerifier:
             (90201403, 4010),  # Dirk Kuyt: 2014 SF NED vs ARG (started Right-Back)
             (90201406, 4010),  # Dirk Kuyt: 2014 3rd-place BRA vs NED (started Right-Back)
             (90201802, 373170),  # Cristian Pavón: 2018 R16 FRA vs ARG (started Right Winger)
+            (
+                91202401,
+                193082,
+            ),  # Alejandro Grimaldo: 2024 EL Final ATA vs LEV (started Left Winger)
+            (91201601, 71905),  # Coke: 2016 EL Final LIV vs SEV (started Right Winger)
+        }
+    )
+
+    # Verified pre-2015 catalog entries whose canonical all_players.json player_id is >= 1,000,000
+    # (not younger homonyms; sole matching catalog records for those players).
+    VERIFIED_PRE2015_HIGH_ID_ALLOWLIST = frozenset(
+        {
+            (91201401, 1095551),  # Beto (Portugal GK, 2014 EL Final SEV vs BEN)
+            (91201401, 1089410),  # Guilherme Siqueira (Brazil LB, 2014 EL Final SEV vs BEN)
         }
     )
 
@@ -8298,6 +8348,7 @@ class PuzzleVerifier:
         root_dir=PROJECT_ROOT,
         peak_mv_map=None,
         career_profiles_map=None,
+        national_team_mode=True,
     ):
         """Validate World Cup Lin'em Up matches for catalog-ID parity, nationality, position, caps, valuation bounds, and non-placeholder crests."""
         from scripts.alias_utils import normalize_entity_id, normalize_nationality
@@ -8435,7 +8486,7 @@ class PuzzleVerifier:
                             else ""
                         )
                         cat_nat = normalize_nationality(cat_nat_raw) if cat_nat_raw else ""
-                        if team_nat and slot_nat and slot_nat != team_nat:
+                        if national_team_mode and team_nat and slot_nat and slot_nat != team_nat:
                             self.log_issue(
                                 dataset_label,
                                 0,
@@ -8445,7 +8496,7 @@ class PuzzleVerifier:
                                 "player",
                                 slot_name,
                             )
-                        if cat_nat and team_nat and cat_nat != team_nat:
+                        if national_team_mode and cat_nat and team_nat and cat_nat != team_nat:
                             self.log_issue(
                                 dataset_label,
                                 0,
@@ -8508,30 +8559,32 @@ class PuzzleVerifier:
                             else None
                         )
                         if isinstance(profile, dict):
-                            intl = profile.get("international")
-                            if isinstance(intl, dict):
-                                caps = intl.get("caps")
-                                if (
-                                    isinstance(caps, (int, float))
-                                    and not isinstance(caps, bool)
-                                    and caps == 0
-                                ):
-                                    self.log_issue(
-                                        dataset_label,
-                                        0,
-                                        "ERROR",
-                                        f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
-                                        f"World Cup starter has international.caps == 0 in "
-                                        f"player_career_stats_summary.json",
-                                        "player",
-                                        slot_name,
-                                    )
+                            if national_team_mode:
+                                intl = profile.get("international")
+                                if isinstance(intl, dict):
+                                    caps = intl.get("caps")
+                                    if (
+                                        isinstance(caps, (int, float))
+                                        and not isinstance(caps, bool)
+                                        and caps == 0
+                                    ):
+                                        self.log_issue(
+                                            dataset_label,
+                                            0,
+                                            "ERROR",
+                                            f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                            f"World Cup starter has international.caps == 0 in "
+                                            f"player_career_stats_summary.json",
+                                            "player",
+                                            slot_name,
+                                        )
                         elif (
                             isinstance(pid, int)
                             and not isinstance(pid, bool)
                             and pid > 300000
                             and match_year is not None
                             and match_year < 2015
+                            and (game_id_int, pid) not in self.VERIFIED_PRE2015_HIGH_ID_ALLOWLIST
                         ):
                             self.log_issue(
                                 dataset_label,
@@ -8762,7 +8815,12 @@ class PuzzleVerifier:
                     root_dir=root_dir,
                     career_profiles_map=career_profiles_map,
                 )
-            elif rel_posix.startswith("games/league-packs/world-cup/linem_up/c"):
+            elif rel_posix.startswith(
+                (
+                    "games/league-packs/world-cup/linem_up/c",
+                    "games/league-packs/europa-league/linem_up/c",
+                )
+            ):
                 if peak_mv_map is None:
                     peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
                 if career_profiles_map is None:
@@ -8774,6 +8832,9 @@ class PuzzleVerifier:
                     root_dir=root_dir,
                     peak_mv_map=peak_mv_map,
                     career_profiles_map=career_profiles_map,
+                    national_team_mode=rel_posix.startswith(
+                        "games/league-packs/world-cup/linem_up/c"
+                    ),
                 )
 
             # Club-token canonicalization audits across all 12 league-pack modes

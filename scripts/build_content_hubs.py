@@ -788,12 +788,13 @@ LEAGUE_CONFIGS = [
                 "in 2019/20—making club and nationality context essential when protecting your 6 lives.",
             ),
             (
-                "Instant-Play UEFA Europa League Trivia Across 11 Scoped Modes",
+                "Instant-Play UEFA Europa League Trivia Across 12 Scoped Modes",
                 "Every UEFA Europa League pack on Playmaker launches immediately in your browser with "
                 "zero sign-up and isolated local progress that keeps your daily global streak untouched. "
-                "Drill 14 verified scoring seasons in Top Scorers, test club transfer ledgers in Top "
-                "Transfers and Club Connect, trace career moves in Transfer Destination and Player Chain, "
-                "and tackle Teammates, Played With, Passport FC, This & That, Anyone But, and More or Less.",
+                "Drill 14 verified scoring seasons in Top Scorers, reconstruct iconic knockout XIs in "
+                "Lin'em Up, test club transfer ledgers in Top Transfers and Club Connect, trace career "
+                "moves in Transfer Destination and Player Chain, and tackle Teammates, Played With, "
+                "Passport FC, This & That, Anyone But, and More or Less.",
             ),
             (
                 "Why Europa League Pedigree Unlocks Crossover Modes",
@@ -844,12 +845,13 @@ LEAGUE_CONFIGS = [
                 "tus 6 vidas.",
             ),
             (
-                "Trivia gratuita de la UEFA Europa League en 11 modos específicos",
+                "Trivia gratuita de la UEFA Europa League en 12 modos específicos",
                 "Cada pack de la UEFA Europa League se abre al instante en tu navegador sin registro y "
                 "guarda tu progreso por separado para no alterar tu racha diaria global. Pon a prueba "
-                "14 campañas en Máximos Goleadores, domina fichajes en Top Fichajes y Conexión de Clubes, "
-                "recorre trayectorias en Destino de Fichaje y Cadena de Jugadores, y completa retos en "
-                "Compañeros, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
+                "14 campañas en Máximos Goleadores, reconstruye alineaciones históricas en Once Inicial, "
+                "domina fichajes en Top Fichajes y Conexión de Clubes, recorre trayectorias en Destino "
+                "de Fichaje y Cadena de Jugadores, y completa retos en Compañeros, Jugó Con, Pasaporte "
+                "FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
             ),
             (
                 "Por qué conocer la Europa League te da ventaja en todos los modos",
@@ -1998,11 +2000,13 @@ def load_datasets(root_dir):
 
     # 3. Lin'em Up matches by competition_name
     linem_by_comp = defaultdict(list)
-    linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
-    with open(linem_json, encoding="utf-8") as f:
-        for m in json.load(f):
-            comp = m.get("competition_name", "").strip()
-            linem_by_comp[comp].append(m)
+    for linem_fname in ("daily_linem_up_games.json", "europa_league_linem_up.json"):
+        linem_json = os.path.join(root_dir, "data", linem_fname)
+        if os.path.isfile(linem_json):
+            with open(linem_json, encoding="utf-8") as f:
+                for m in json.load(f):
+                    comp = m.get("competition_name", "").strip()
+                    linem_by_comp[comp].append(m)
 
     # 4. Nationality transfers (1,800 rows across 50 FIFA nationalities)
     nat_transfers_by_nation = defaultdict(dict)
@@ -3059,7 +3063,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
-                <a href="{game_prefix}linem_up.html" class="font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
+                <a href="{game_prefix}linem_up.html" class="inline-flex items-center min-h-[44px] font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(match_cards_html)}

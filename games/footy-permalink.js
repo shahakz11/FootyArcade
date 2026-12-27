@@ -11,11 +11,9 @@
       ','
     );
   const DOMESTIC_LEAGUES =
-    'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1'.split(',');
+    'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1'.split(',');
   // Club Connect is structurally club-only and excluded from the international World Cup hub
   const WORLD_CUP_EXCLUDED = ['club_connect'];
-  // Lin'em Up is inactive for Europa League until EL matches enter daily_linem_up_games.json
-  const EUROPA_LEAGUE_EXCLUDED = ['linem_up'];
 
   let leagueScriptPromise = null;
   let leagueLoadFailed = false;
@@ -45,16 +43,13 @@
     }
     if (slug === 'mundial') slug = 'world-cup';
     const isWc = slug === 'world-cup';
-    const isUel = slug === 'europa-league';
-    if (!isWc && !isUel && !DOMESTIC_LEAGUES.includes(slug)) return false;
+    if (!isWc && !DOMESTIC_LEAGUES.includes(slug)) return false;
 
     const m = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html$/i);
     const gid = gameId || (m ? m[1] : '');
     return !(
       gid &&
-      (!DOMESTIC_LEAGUE_MODES.includes(gid) ||
-        (isWc && WORLD_CUP_EXCLUDED.includes(gid)) ||
-        (isUel && EUROPA_LEAGUE_EXCLUDED.includes(gid)))
+      (!DOMESTIC_LEAGUE_MODES.includes(gid) || (isWc && WORLD_CUP_EXCLUDED.includes(gid)))
     );
   }
 
