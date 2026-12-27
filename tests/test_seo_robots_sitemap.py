@@ -2127,10 +2127,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         top_transfers_cfg = next(g for g in self.games if g["id"] == "top_transfers")
         orig_out_dir = fetch_daily.OUTPUT_DIR
         orig_es_dir = fetch_daily.ES_OUTPUT_DIR
+        orig_pt_dir = fetch_daily.PT_OUTPUT_DIR
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
                 fetch_daily.OUTPUT_DIR = os.path.join(tmpdir, "games")
                 fetch_daily.ES_OUTPUT_DIR = os.path.join(tmpdir, "es", "games")
+                fetch_daily.PT_OUTPUT_DIR = os.path.join(tmpdir, "pt", "games")
 
                 # compile_game emits daily shell + _d{N} rolling archive, NOT static _p{N}.html
                 ok0 = fetch_daily.compile_game(
@@ -2260,6 +2262,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         finally:
             fetch_daily.OUTPUT_DIR = orig_out_dir
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
+            fetch_daily.PT_OUTPUT_DIR = orig_pt_dir
 
     def test_hub_guide_trivia_answer_jsonld_date_modified_matches_sitemap_lastmod(self):
         """Verify all hub, guide, trivia, and answer pages match sitemap <lastmod> in JSON-LD dateModified."""

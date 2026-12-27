@@ -918,9 +918,11 @@ class TestArchiveLangSwitcherParity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             en_dir = Path(tmpdir) / "games"
             es_dir = Path(tmpdir) / "es" / "games"
+            pt_dir = Path(tmpdir) / "pt" / "games"
             with (
                 mock.patch.object(fetch_daily, "OUTPUT_DIR", str(en_dir)),
                 mock.patch.object(fetch_daily, "ES_OUTPUT_DIR", str(es_dir)),
+                mock.patch.object(fetch_daily, "PT_OUTPUT_DIR", str(pt_dir)),
             ):
                 for game_cfg in games:
                     gid = game_cfg["id"]

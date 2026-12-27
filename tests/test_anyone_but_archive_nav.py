@@ -47,14 +47,17 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
         orig_cwd = os.getcwd()
         orig_out = fetch_daily.OUTPUT_DIR
         orig_es_out = fetch_daily.ES_OUTPUT_DIR
+        orig_pt_out = fetch_daily.PT_OUTPUT_DIR
         orig_tpl = fetch_daily.TEMPLATES_DIR
 
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_en = os.path.join(tmpdir, "games")
             tmp_es = os.path.join(tmpdir, "es", "games")
+            tmp_pt = os.path.join(tmpdir, "pt", "games")
             tmp_tpl = os.path.join(tmpdir, "templates")
             os.makedirs(tmp_en, exist_ok=True)
             os.makedirs(tmp_es, exist_ok=True)
+            os.makedirs(tmp_pt, exist_ok=True)
             os.makedirs(tmp_tpl, exist_ok=True)
 
             shutil.copy(
@@ -70,6 +73,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 os.chdir(PROJECT_ROOT)
                 fetch_daily.OUTPUT_DIR = tmp_en
                 fetch_daily.ES_OUTPUT_DIR = tmp_es
+                fetch_daily.PT_OUTPUT_DIR = tmp_pt
                 fetch_daily.TEMPLATES_DIR = tmp_tpl
 
                 # First compile: offset 0 and offset 3
@@ -153,6 +157,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 os.chdir(orig_cwd)
                 fetch_daily.OUTPUT_DIR = orig_out
                 fetch_daily.ES_OUTPUT_DIR = orig_es_out
+                fetch_daily.PT_OUTPUT_DIR = orig_pt_out
                 fetch_daily.TEMPLATES_DIR = orig_tpl
 
     def test_all_compiled_en_and_es_anyone_but_pages_have_exact_day_offset(self):

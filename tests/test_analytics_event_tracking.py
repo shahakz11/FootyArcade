@@ -804,10 +804,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         orig_out_dir = fetch_daily.OUTPUT_DIR
         orig_es_dir = fetch_daily.ES_OUTPUT_DIR
+        orig_pt_dir = fetch_daily.PT_OUTPUT_DIR
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
                 fetch_daily.OUTPUT_DIR = os.path.join(tmpdir, "games")
                 fetch_daily.ES_OUTPUT_DIR = os.path.join(tmpdir, "es", "games")
+                fetch_daily.PT_OUTPUT_DIR = os.path.join(tmpdir, "pt", "games")
 
                 ok_live = fetch_daily.compile_game(
                     top_transfers_cfg,
@@ -890,6 +892,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         finally:
             fetch_daily.OUTPUT_DIR = orig_out_dir
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
+            fetch_daily.PT_OUTPUT_DIR = orig_pt_dir
 
     def test_wrong_guess_tracks_before_life_depletion_across_affected_modes(self):
         """Verify all affected modes emit trackGuess with post-decrement lives before livesCtrl.lose and persist after."""

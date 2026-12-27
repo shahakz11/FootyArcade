@@ -5824,8 +5824,17 @@ def compile_game(
     with open(es_out_path, "w", encoding="utf-8") as f:
         f.write(es_compiled)
 
-    # Write Portuguese pilot version when enabled
-    if pt_compiled is not None and output_dir is None and es_output_dir is None:
+    # Write Portuguese pilot version when enabled (avoid writing to live repo pt/games
+    # if caller redirected OUTPUT_DIR or ES_OUTPUT_DIR without also redirecting PT_OUTPUT_DIR)
+    if (
+        pt_compiled is not None
+        and output_dir is None
+        and es_output_dir is None
+        and (
+            (OUTPUT_DIR == "games" and ES_OUTPUT_DIR == os.path.join("es", "games"))
+            or PT_OUTPUT_DIR != os.path.join("pt", "games")
+        )
+    ):
         pt_out_path = os.path.join(PT_OUTPUT_DIR, out_name)
         os.makedirs(PT_OUTPUT_DIR, exist_ok=True)
         with open(pt_out_path, "w", encoding="utf-8") as f:
