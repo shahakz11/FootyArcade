@@ -46,18 +46,29 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         self.assertIn("#Ligue1", tags)
 
         # 2. Verify no fabricated May/June 2027 finals in CURATED_TOURNAMENT_FIXTURES or fixtures_calendar.json
-        forbidden_dates = {"2027-05-19", "2027-05-26", "2027-06-04", "2027-06-06"}
+        #    (competition-level verified milestones with milestone=True and empty clubs are allowed on 2027-05-26)
+        strict_forbidden_dates = {"2027-05-19", "2027-06-04", "2027-06-06"}
         for ev in sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES:
             self.assertNotIn(
-                ev["date"], forbidden_dates, f"Fabricated 2027 final still present: {ev}"
+                ev["date"], strict_forbidden_dates, f"Fabricated 2027 final still present: {ev}"
             )
+            if ev["date"] == "2027-05-26":
+                self.assertTrue(
+                    ev.get("milestone") and not ev.get("home_club") and not ev.get("away_club"),
+                    f"Fabricated club pairing on 2027-05-26: {ev}",
+                )
 
         with open(os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), encoding="utf-8") as f:
             cal = json.load(f)
         for ev in cal:
             self.assertNotIn(
-                ev["date"], forbidden_dates, f"Fabricated 2027 final in calendar: {ev}"
+                ev["date"], strict_forbidden_dates, f"Fabricated 2027 final in calendar: {ev}"
             )
+            if ev["date"] == "2027-05-26" and ev.get("competition") == "Europa League":
+                self.assertTrue(
+                    ev.get("milestone") or (ev.get("home_club") and ev.get("away_club")),
+                    f"Invalid 2027-05-26 Europa League fixture: {ev}",
+                )
 
         # 3. Verify FL1 API sync populates raw cache & outputs Ligue 1 / Le Classique
         mock_fl1_payload = {
@@ -1310,8 +1321,12 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
             with open(out_cal, encoding="utf-8") as f:
                 cal = json.load(f)
-            el_ev = [e for e in cal if e["competition"] == "Europa League"]
-            ecl_ev = [e for e in cal if e["competition"] == "Conference League"]
+            el_ev = [
+                e for e in cal if e["competition"] == "Europa League" and not e.get("milestone")
+            ]
+            ecl_ev = [
+                e for e in cal if e["competition"] == "Conference League" and not e.get("milestone")
+            ]
             self.assertEqual(len(el_ev), 1)
             self.assertEqual(el_ev[0]["clash_name"], "Juventus vs Real Sociedad")
             self.assertIn("#UEL", el_ev[0]["hashtags"])
@@ -1369,6 +1384,220 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             len(intl_2027_late),
             5,
             "Expected expanded 2027 FIFA international window fixtures beyond March 2027",
+        )
+
+    def test_2027_uefa_milestones_superseding_and_espn_cross_season_rollover(self):
+        """Verifies 2027 UEFA milestones, automatic superseding by real API draws, and ESPN 365-day rollover."""
+        from datetime import UTC, datetime
+
+        # 1. Verify 2027 UEFA finals, Super Cup, and marquee top-pool international clashes
+        curated = sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES
+        by_date_comp = {(ev["date"], ev["competition"]): ev for ev in curated}
+        for key in (
+            ("2027-05-26", "Europa League"),
+            ("2027-06-02", "Conference League"),
+            ("2027-06-05", "Champions League"),
+            ("2027-08-11", "UEFA Super Cup"),
+        ):
+            self.assertIn(key, by_date_comp, f"Missing curated 2027 UEFA milestone {key}")
+            ev = by_date_comp[key]
+            self.assertTrue(ev.get("milestone"))
+            self.assertEqual(ev.get("home_club"), "")
+            self.assertEqual(ev.get("away_club"), "")
+
+        top_nations = {
+            "Spain",
+            "France",
+            "England",
+            "Germany",
+            "Italy",
+            "Portugal",
+            "Netherlands",
+            "Brazil",
+            "Argentina",
+        }
+        late_intl = [
+            ev
+            for ev in curated
+            if ev["competition"] in sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS
+            and ev["date"] >= "2027-06-01"
+        ]
+        self.assertGreaterEqual(len(late_intl), 7)
+        for ev in late_intl:
+            self.assertIn(ev["home_club"], top_nations, f"Expected marquee nation in {ev}")
+            self.assertIn(ev["away_club"], top_nations, f"Expected marquee nation in {ev}")
+
+        # 2. Verify deduplicate_fixtures supersedes a milestone when a real API match arrives within +/- 2d
+        milestone_ucl = {
+            "date": "2027-04-06",
+            "clash_name": "UEFA Champions League Quarter-Finals",
+            "competition": "Champions League",
+            "home_club": "",
+            "away_club": "",
+            "milestone": True,
+            "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINALS!",
+            "hook_es": "⭐ ¡CUARTOS DE FINAL DE CHAMPIONS!",
+            "hashtags": ["#UCL", "#ChampionsLeague"],
+        }
+        milestone_uel = {
+            "date": "2027-04-08",
+            "clash_name": "UEFA Europa League Quarter-Finals",
+            "competition": "Europa League",
+            "home_club": "",
+            "away_club": "",
+            "milestone": True,
+            "hook": "⭐ EUROPA LEAGUE QUARTER-FINALS!",
+            "hook_es": "⭐ ¡CUARTOS DE FINAL DE EUROPA LEAGUE!",
+            "hashtags": ["#UEL", "#EuropaLeague"],
+        }
+        real_ucl_draw = {
+            "date": "2027-04-07",
+            "clash_name": "Real Madrid vs Bayern Munich",
+            "competition": "Champions League",
+            "home_club": "Real Madrid",
+            "away_club": "Bayern Munich",
+            "hook": "⭐ CHAMPIONS LEAGUE BLOCKBUSTER!",
+            "hook_es": "⭐ ¡PARTIDAZO DE CHAMPIONS!",
+            "hashtags": ["#UCL", "#ChampionsLeague"],
+        }
+        deduped = sync_fixtures_calendar.deduplicate_fixtures(
+            [milestone_ucl, milestone_uel, real_ucl_draw], window_days=2
+        )
+        self.assertEqual(len(deduped), 2)
+        self.assertFalse(
+            any(e.get("milestone") and e["competition"] == "Champions League" for e in deduped),
+            "UCL milestone should be superseded by real UCL fixture within +/- 2 days",
+        )
+        self.assertTrue(
+            any(e.get("milestone") and e["competition"] == "Europa League" for e in deduped),
+            "UEL milestone should remain when only a UCL fixture arrives",
+        )
+        self.assertTrue(
+            sync_fixtures_calendar.validate_fixtures(deduped, check_raw_cache=False),
+            "Deduplicated milestones + real fixtures should pass validate_fixtures",
+        )
+        self.assertFalse(
+            sync_fixtures_calendar.validate_fixtures(
+                [milestone_ucl, real_ucl_draw], check_raw_cache=False
+            ),
+            "validate_fixtures must fail if a milestone overlaps a real fixture in the same competition",
+        )
+
+        # 3. Verify _fetch_espn_competition_matches queries season_start_year + 2 across July 1 rollover
+        #    and retains August 2027 / early 2028 matches within the 365-day horizon.
+        queried_urls = []
+
+        def fake_urlopen(req, timeout=20):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            queried_urls.append(url)
+            if "dates=2027&" in url:
+                payload = {
+                    "events": [
+                        {
+                            "id": "e1",
+                            "date": "2027-05-15T15:00Z",
+                            "competitions": [
+                                {
+                                    "competitors": [
+                                        {"homeAway": "home", "team": {"displayName": "Arsenal"}},
+                                        {"homeAway": "away", "team": {"displayName": "Liverpool"}},
+                                    ]
+                                }
+                            ],
+                        },
+                        {
+                            "id": "e2",
+                            "date": "2027-08-14T15:00Z",
+                            "competitions": [
+                                {
+                                    "competitors": [
+                                        {"homeAway": "home", "team": {"displayName": "Chelsea"}},
+                                        {"homeAway": "away", "team": {"displayName": "Arsenal"}},
+                                    ]
+                                }
+                            ],
+                        },
+                    ]
+                }
+            elif "dates=2028&" in url:
+                payload = {
+                    "events": [
+                        {
+                            "id": "e3",
+                            "date": "2028-02-10T15:00Z",
+                            "competitions": [
+                                {
+                                    "competitors": [
+                                        {"homeAway": "home", "team": {"displayName": "Chelsea"}},
+                                        {"homeAway": "away", "team": {"displayName": "Liverpool"}},
+                                    ]
+                                }
+                            ],
+                        },
+                        {
+                            "id": "e4",
+                            "date": "2028-05-20T15:00Z",
+                            "competitions": [
+                                {
+                                    "competitors": [
+                                        {"homeAway": "home", "team": {"displayName": "Arsenal"}},
+                                        {"homeAway": "away", "team": {"displayName": "Chelsea"}},
+                                    ]
+                                }
+                            ],
+                        },
+                    ]
+                }
+            else:
+                payload = {"events": []}
+
+            class _FakeResp:
+                def __init__(self, data):
+                    self._bytes = json.dumps(data).encode("utf-8")
+
+                def read(self):
+                    return self._bytes
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            return _FakeResp(payload)
+
+        fake_now = datetime(2027, 4, 15, 12, 0, tzinfo=UTC)
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = sync_fixtures_calendar._fetch_espn_competition_matches(
+                "PL", now_utc=fake_now, forward_horizon_days=365
+            )
+        self.assertTrue(any("dates=2026&" in u for u in queried_urls))
+        self.assertTrue(any("dates=2027&" in u for u in queried_urls))
+        self.assertTrue(any("dates=2028&" in u for u in queried_urls))
+        dates = [m["utcDate"][:10] for m in res["matches"]]
+        self.assertIn("2027-05-15", dates)
+        self.assertIn("2027-08-14", dates)
+        self.assertIn("2028-02-10", dates)
+        self.assertNotIn(
+            "2028-05-20", dates, "Matches beyond 365-day forward horizon must be filtered"
+        )
+
+        # 4. Verify unpublished season_start_year + 2 error is non-fatal
+        def fake_urlopen_future_404(req, timeout=20):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "dates=2028&" in url:
+                raise RuntimeError("HTTP 404 future season not published")
+            return fake_urlopen(req, timeout=timeout)
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen_future_404),
+            mock.patch("time.sleep"),
+        ):
+            res_partial = sync_fixtures_calendar._fetch_espn_competition_matches(
+                "PL", now_utc=fake_now, forward_horizon_days=365, max_attempts=1
+            )
+        self.assertEqual(
+            [m["utcDate"][:10] for m in res_partial["matches"]], ["2027-05-15", "2027-08-14"]
         )
 
 
