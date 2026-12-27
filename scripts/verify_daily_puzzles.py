@@ -4563,6 +4563,63 @@ class PuzzleVerifier:
         self._entity_senior_clubs_cache = clubs_by_pid
         return clubs_by_pid
 
+    def _get_entity_senior_club_keys_map(self):
+        """
+        Returns a cached mapping {str(entity_id): frozenset[str]} of normalized canonical
+        club keys (via scripts.alias_utils.canonicalize_club_key) for deterministic
+        career-club membership checks.
+        """
+        if hasattr(self, "_entity_senior_club_keys_cache"):
+            return self._entity_senior_club_keys_cache
+        from scripts.alias_utils import canonicalize_club_key
+
+        clubs_by_pid = self._get_entity_senior_clubs_map()
+        club_keys_by_pid = {
+            str(pid_key).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
+            for pid_key, clubs in clubs_by_pid.items()
+        }
+        self._entity_senior_club_keys_cache = club_keys_by_pid
+        return club_keys_by_pid
+
+    def _verify_shared_club_career_membership(
+        self,
+        game_id,
+        puzzle_num,
+        club_label,
+        player_a_id,
+        player_a_name,
+        player_b_id,
+        player_b_name,
+        *,
+        context_label="",
+    ):
+        """Verify via canonical player_id and club key that both players played for club_label."""
+        if not club_label:
+            return
+        from scripts.alias_utils import canonicalize_club_key
+
+        ckey = canonicalize_club_key(club_label)
+        if not ckey:
+            return
+        club_keys_by_pid = self._get_entity_senior_club_keys_map()
+        if not club_keys_by_pid:
+            return
+        for raw_pid, pname in ((player_a_id, player_a_name), (player_b_id, player_b_name)):
+            pid_str = "" if raw_pid is None else str(raw_pid).strip()
+            if not pid_str:
+                continue
+            known_clubs = club_keys_by_pid.get(pid_str)
+            if known_clubs is not None and ckey not in known_clubs:
+                self.log_issue(
+                    game_id,
+                    puzzle_num,
+                    "ERROR",
+                    f"{context_label}shared club '{club_label}' is not in career clubs for "
+                    f"'{pname}' (player_id={pid_str})",
+                    "club",
+                    club_label,
+                )
+
     @staticmethod
     def _fuzzy_legend_name_match(name_a, name_b):
         """
@@ -5927,6 +5984,8 @@ class PuzzleVerifier:
             )
 
         mystery_norm = normalize_str(mystery_player)
+        mystery_id = game_data.get("mystery_id")
+        mystery_id_str = "" if mystery_id is None else str(mystery_id).strip()
         seen_teammates = set()
         prev_step_num = 0
         prev_apps = None
@@ -6002,6 +6061,7 @@ class PuzzleVerifier:
                     "played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has no shared clubs"
                 )
             else:
+                t_id_for_career = st.get("teammate_id")
                 for club_name in shared_clubs:
                     club_label_issue = _find_unnormalized_club_label_issue(club_name)
                     if club_label_issue:
@@ -6012,6 +6072,16 @@ class PuzzleVerifier:
                             f"Step {idx} ({t_name}) shared_clubs entry {club_label_issue}",
                         )
                     self.ensure_club_exists(club_name, "played_with", puzzle_num)
+                    self._verify_shared_club_career_membership(
+                        "played_with",
+                        puzzle_num,
+                        club_name,
+                        mystery_id_str,
+                        mystery_player,
+                        t_id_for_career,
+                        t_name,
+                        context_label=f"Step {idx} ({t_name}): ",
+                    )
 
             if apps <= 0:
                 self.log_issue(
@@ -9226,6 +9296,17 @@ class PuzzleVerifier:
                             "ERROR",
                             f"Teammate '{t_name}' at round {idx} shared_clubs entry {club_label_issue}",
                         )
+                    self.ensure_club_exists(club_label, "teammates", puzzle_num)
+                    self._verify_shared_club_career_membership(
+                        "teammates",
+                        puzzle_num,
+                        club_label,
+                        main_id_str,
+                        main_name,
+                        t_id_str,
+                        t_name,
+                        context_label=f"Round {idx} ({t_name}): ",
+                    )
             if shared_clubs and main_norm and t_norm:
                 pair_key = tuple(sorted((main_norm, t_norm)))
                 pw_clubs = pw_pair_clubs.get(pair_key)
