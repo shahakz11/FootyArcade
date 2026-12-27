@@ -121,6 +121,7 @@ Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01
 Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,12,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,13,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,13,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,13,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,13,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,13,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,13,Turkey
@@ -128,7 +129,6 @@ Cenk Tosun,45671,Turkey,Besiktas,Everton,22500000.0,2018-01-05,13,Turkey
 Kerem Aktürkoğlu,382528,Turkey,Benfica,Fenerbahçe,22500000.0,2025-09-01,13,Turkey
 Yusuf Akçiçek,1100642,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,13,Turkey
 Çağlar Söyüncü,320141,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,13,Turkey
-Merih Demiral,340879,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,13,Turkey
 Achraf Hakimi,398073,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,14,Morocco
 Hakim Ziyech,217111,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,14,Morocco
 Nayef Aguerd,361914,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,14,Morocco
@@ -621,6 +621,7 @@ Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01
 Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,62,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,63,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,63,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,63,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,63,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,63,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,63,Turkey
@@ -628,7 +629,6 @@ Cenk Tosun,45671,Turkey,Besiktas,Everton,22500000.0,2018-01-05,63,Turkey
 Kerem Aktürkoğlu,382528,Turkey,Benfica,Fenerbahçe,22500000.0,2025-09-01,63,Turkey
 Yusuf Akçiçek,1100642,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,63,Turkey
 Çağlar Söyüncü,320141,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,63,Turkey
-Merih Demiral,340879,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,63,Turkey
 Achraf Hakimi,398073,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,64,Morocco
 Hakim Ziyech,217111,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,64,Morocco
 Nayef Aguerd,361914,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,64,Morocco
@@ -1121,6 +1121,7 @@ Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01
 Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,112,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,113,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,113,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,113,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,113,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,113,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,113,Turkey
@@ -1128,7 +1129,6 @@ Cenk Tosun,45671,Turkey,Besiktas,Everton,22500000.0,2018-01-05,113,Turkey
 Kerem Aktürkoğlu,382528,Turkey,Benfica,Fenerbahçe,22500000.0,2025-09-01,113,Turkey
 Yusuf Akçiçek,1100642,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,113,Turkey
 Çağlar Söyüncü,320141,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,113,Turkey
-Merih Demiral,340879,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,113,Turkey
 Achraf Hakimi,398073,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,114,Morocco
 Hakim Ziyech,217111,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,114,Morocco
 Nayef Aguerd,361914,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,114,Morocco
@@ -1631,6 +1631,7 @@ Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,163,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,163,Morocco
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,164,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,164,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,164,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,164,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,164,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,164,Turkey
@@ -1638,7 +1639,6 @@ Cenk Tosun,45671,Turkey,Besiktas,Everton,22500000.0,2018-01-05,164,Turkey
 Kerem Aktürkoğlu,382528,Turkey,Benfica,Fenerbahçe,22500000.0,2025-09-01,164,Turkey
 Yusuf Akçiçek,1100642,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,164,Turkey
 Çağlar Söyüncü,320141,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,164,Turkey
-Merih Demiral,340879,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,164,Turkey
 Radu Drăgușin,568559,Romania,Genoa,Tottenham,28000000.0,2024-01-11,165,Romania
 Cristian Chivu,4314,Romania,Ajax,Roma,18000000.0,2003-07-07,165,Romania
 Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,165,Romania
@@ -2056,9 +2056,9 @@ Eric Bailly,286384,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-0
 Ibrahim Sangaré,375885,Ivory Coast,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,206,Ivory Coast
 Franck Kessié,294808,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,206,Ivory Coast
 Wilfried Singo,648779,Ivory Coast,AS Monaco,Galatasaray,30770000.0,2025-08-28,206,Ivory Coast
-Evann Guessand,500689,Ivory Coast,Nice,Aston Villa,30000000.0,2025-08-08,206,Ivory Coast
-Elye Wahi,659542,Ivory Coast,Montpellier HSC,Lens,30000000.0,2023-08-20,206,Ivory Coast
+Yaya Touré,13091,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,206,Ivory Coast
 Kader Meïté,1141560,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,206,Ivory Coast
+Jean Michaël Seri,178614,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,206,Ivory Coast
 Juan Iturbe,81455,Paraguay,Verona,Roma,24500000.0,2014-07-16,207,Paraguay
 Miguel Almirón,272999,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,207,Paraguay
 Roque Santa Cruz,215,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,207,Paraguay
@@ -2546,9 +2546,9 @@ Eric Bailly,286384,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-0
 Ibrahim Sangaré,375885,Ivory Coast,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,255,Ivory Coast
 Franck Kessié,294808,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,255,Ivory Coast
 Wilfried Singo,648779,Ivory Coast,AS Monaco,Galatasaray,30770000.0,2025-08-28,255,Ivory Coast
-Evann Guessand,500689,Ivory Coast,Nice,Aston Villa,30000000.0,2025-08-08,255,Ivory Coast
-Elye Wahi,659542,Ivory Coast,Montpellier HSC,Lens,30000000.0,2023-08-20,255,Ivory Coast
+Yaya Touré,13091,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,255,Ivory Coast
 Kader Meïté,1141560,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,255,Ivory Coast
+Jean Michaël Seri,178614,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,255,Ivory Coast
 El Bilal Touré,649016,Mali,Almería,Atalanta,30200000.0,2023-07-29,256,Mali
 Yves Bissouma,410425,Mali,Brighton,Tottenham,29200000.0,2022-07-01,256,Mali
 Mahamadou Diarra,5352,Mali,Lyon,Real Madrid,26000000.0,2006-08-15,256,Mali
@@ -3056,9 +3056,9 @@ Eric Bailly,286384,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-0
 Ibrahim Sangaré,375885,Ivory Coast,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,306,Ivory Coast
 Franck Kessié,294808,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,306,Ivory Coast
 Wilfried Singo,648779,Ivory Coast,AS Monaco,Galatasaray,30770000.0,2025-08-28,306,Ivory Coast
-Evann Guessand,500689,Ivory Coast,Nice,Aston Villa,30000000.0,2025-08-08,306,Ivory Coast
-Elye Wahi,659542,Ivory Coast,Montpellier HSC,Lens,30000000.0,2023-08-20,306,Ivory Coast
+Yaya Touré,13091,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,306,Ivory Coast
 Kader Meïté,1141560,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,306,Ivory Coast
+Jean Michaël Seri,178614,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,306,Ivory Coast
 Juan Iturbe,81455,Paraguay,Verona,Roma,24500000.0,2014-07-16,307,Paraguay
 Miguel Almirón,272999,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,307,Paraguay
 Roque Santa Cruz,215,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,307,Paraguay
@@ -3546,9 +3546,9 @@ Eric Bailly,286384,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-0
 Ibrahim Sangaré,375885,Ivory Coast,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,355,Ivory Coast
 Franck Kessié,294808,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,355,Ivory Coast
 Wilfried Singo,648779,Ivory Coast,AS Monaco,Galatasaray,30770000.0,2025-08-28,355,Ivory Coast
-Evann Guessand,500689,Ivory Coast,Nice,Aston Villa,30000000.0,2025-08-08,355,Ivory Coast
-Elye Wahi,659542,Ivory Coast,Montpellier HSC,Lens,30000000.0,2023-08-20,355,Ivory Coast
+Yaya Touré,13091,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,355,Ivory Coast
 Kader Meïté,1141560,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,355,Ivory Coast
+Jean Michaël Seri,178614,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,355,Ivory Coast
 El Bilal Touré,649016,Mali,Almería,Atalanta,30200000.0,2023-07-29,356,Mali
 Yves Bissouma,410425,Mali,Brighton,Tottenham,29200000.0,2022-07-01,356,Mali
 Mahamadou Diarra,5352,Mali,Lyon,Real Madrid,26000000.0,2006-08-15,356,Mali

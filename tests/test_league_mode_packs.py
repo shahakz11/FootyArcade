@@ -820,6 +820,44 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertEqual([p["data"]["name"] for p in pl_tt].count("Nottingham Forest"), 1)
         self.assertEqual([p["data"]["club"] for p in pl_cc].count("Nottingham Forest"), 1)
 
+    def test_transfer_and_club_connect_packs_have_no_flat_6m_clusters_or_identical_clues(self):
+        """Every compiled top_transfers pack avoids >=5 flat €6M fees and every club_connect pack has progressive fees."""
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            slug = cfg["slug"]
+            _, tt_puzzles = self._load_pack_puzzles(slug, "top_transfers")
+            for entry in tt_puzzles:
+                transfers = entry["data"].get("transfers", [])
+                flat_6m = sum(
+                    1
+                    for tr in transfers
+                    if abs(float(tr.get("transfer_fee") or 0) - 6_000_000.0) < 1e-6
+                )
+                self.assertLess(
+                    flat_6m,
+                    5,
+                    f"{slug}/top_transfers puzzle '{entry['data'].get('name')}' has {flat_6m} flat €6.0M rows",
+                )
+
+            if cfg.get("hub_type") == "international" or "club_connect" in cfg.get(
+                "excluded_modes", []
+            ):
+                continue
+            _, cc_puzzles = self._load_pack_puzzles(slug, "club_connect")
+            for entry in cc_puzzles:
+                players = entry["data"].get("players", [])
+                self.assertGreaterEqual(len(players), 5)
+                fees = [round(float(p.get("transfer_fee") or 0), 2) for p in players[:5]]
+                self.assertEqual(
+                    fees,
+                    sorted(fees),
+                    f"{slug}/club_connect puzzle '{entry['data'].get('club')}' fees not ascending: {fees}",
+                )
+                self.assertGreater(
+                    len(set(fees)),
+                    1,
+                    f"{slug}/club_connect puzzle '{entry['data'].get('club')}' has 5 identical fees: {fees}",
+                )
+
     def test_world_cup_packs_enforce_qualifier_filter_and_multi_hit_thresholds(self):
         champ_set = set(build_league_packs.WORLD_CUP_CHAMPION_NATIONS)
         qualifier_set = set(build_league_packs.WORLD_CUP_QUALIFIER_NATIONS)

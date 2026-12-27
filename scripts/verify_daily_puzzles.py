@@ -3793,7 +3793,7 @@ class PuzzleVerifier:
         return None
 
     def audit_cross_csv_transfer_club_names(self, csv_paths=None):
-        """Flag identical (player_id, transfer_date, transfer_fee) rows with conflicting club names across transfer CSVs."""
+        """Flag identical (player_id, transfer_date, transfer_fee) rows with conflicting club names and identical (player_id, transfer_date) rows with conflicting fees across transfer CSVs."""
         if csv_paths is None:
             csv_paths = (
                 "daily_transfer_games.csv",
@@ -3801,6 +3801,7 @@ class PuzzleVerifier:
                 "daily_destination_games.csv",
             )
         by_key = {}
+        fees_by_transfer = {}
         for path in csv_paths:
             if not os.path.exists(path):
                 continue
@@ -3821,6 +3822,8 @@ class PuzzleVerifier:
                         entry["from"].add(fc)
                     if tc:
                         entry["to"].add(tc)
+                    fee_sources = fees_by_transfer.setdefault((pid, dt), {})
+                    fee_sources.setdefault(round(fee, 2), set()).add(os.path.basename(path))
 
         conflicts = 0
         for (pid, dt, fee), clubs in sorted(by_key.items()):
@@ -3839,6 +3842,19 @@ class PuzzleVerifier:
                     0,
                     "ERROR",
                     f"Cross-CSV to_club_name conflict for player_id={pid} on {dt} (€{fee:,.0f}): {sorted(clubs['to'])}",
+                )
+        for (pid, dt), fee_sources in sorted(fees_by_transfer.items()):
+            if len(fee_sources) > 1:
+                conflicts += 1
+                details = ", ".join(
+                    f"€{fee:,.0f} ({'/'.join(sorted(srcs))})"
+                    for fee, srcs in sorted(fee_sources.items())
+                )
+                self.log_issue(
+                    "top_transfers",
+                    0,
+                    "ERROR",
+                    f"Cross-CSV transfer_fee conflict for player_id={pid} on {dt}: {details}",
                 )
         return conflicts
 
@@ -3880,11 +3896,14 @@ class PuzzleVerifier:
                 )
 
         summary_lines = []
+        flat_6m_count = 0
         for tr in transfers:
             p_name = tr.get("player_name", "")
             fc = tr.get("from_club_name", "")
             tc = tr.get("to_club_name", "")
             fee = float(tr.get("transfer_fee", 0) or 0)
+            if abs(fee - 6_000_000.0) < 1e-6:
+                flat_6m_count += 1
             date = tr.get("transfer_date", "")
             date_iso = str(date or "").strip()[:10]
             is_override = self._is_approved_override(
@@ -3982,6 +4001,15 @@ class PuzzleVerifier:
 
             summary_lines.append(f"- {p_name} | Fee: €{fee:,.0f} | From: {fc} -> To: {tc} ({date})")
 
+        if flat_6m_count >= 5:
+            self.log_issue(
+                "top_transfers",
+                puzzle_num,
+                "ERROR",
+                f"Suspicious flat €6,000,000 fee cluster for {mode} '{name}': "
+                f"{flat_6m_count}/{len(transfers)} transfers share exact €6,000,000 fee",
+            )
+
         question = f"Are these the top record signings for {mode.upper()} '{name}'?"
         summary_str = f"Target {mode}: {name}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "standard"}
@@ -4009,6 +4037,7 @@ class PuzzleVerifier:
                         day_num = 0
                     rows_by_day.setdefault(day_num, []).append(row)
 
+            seen_themes = {}
             for day_num in sorted(rows_by_day.keys()):
                 day_rows = rows_by_day[day_num]
                 theme_name = ""
@@ -4027,6 +4056,28 @@ class PuzzleVerifier:
                             "transfer_date": r.get("transfer_date", ""),
                         }
                     )
+                if theme_name:
+                    signature = tuple(
+                        sorted(
+                            (
+                                str(tr["player_id"] or ""),
+                                tr["player_name"],
+                                round(float(tr["transfer_fee"] or 0), 2),
+                            )
+                            for tr in transfers
+                        )
+                    )
+                    if theme_name not in seen_themes:
+                        seen_themes[theme_name] = (day_num, signature)
+                    elif seen_themes[theme_name][1] != signature:
+                        first_day, _ = seen_themes[theme_name]
+                        self.log_issue(
+                            "top_transfers",
+                            day_num,
+                            "ERROR",
+                            f"Repeated {mode} '{theme_name}' on Day {day_num} differs from Day {first_day} "
+                            f"(conflicting top-10 player set or transfer fees)",
+                        )
                 self._validate_top_transfers_puzzle(
                     day_num,
                     {"mode": mode, "name": theme_name, "transfers": transfers},
@@ -4532,6 +4583,16 @@ class PuzzleVerifier:
                 "ERROR",
                 f"Club Connect has fewer than 5 players ({len(players)})",
             )
+        else:
+            clue_fees = [round(float(p.get("transfer_fee", 0) or 0), 2) for p in players[:5]]
+            if len(set(clue_fees)) == 1:
+                self.log_issue(
+                    "club_connect",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club Connect '{club}' has 5 identical transfer fees (€{clue_fees[0]:,.0f}), "
+                    f"breaking least-to-most-expensive ordering",
+                )
 
         summary_lines = []
         for p in players:
