@@ -3114,15 +3114,7 @@ jobs:
         self.assertIn("name: Python Pipeline Tests (${{ matrix.name }})", pipeline_block)
         self.assertIn("fail-fast: false", pipeline_block)
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", pipeline_block)
-        self.assertIn(
-            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
-            pipeline_block,
-        )
-        self.assertIn("uses: ./.github/actions/pr-safe-cache", pipeline_block)
-        self.assertIn(
-            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
-            pipeline_block,
-        )
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", pipeline_block)
 
         # Split matrix include entries by "- shard:" and verify 2 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", pipeline_block)
