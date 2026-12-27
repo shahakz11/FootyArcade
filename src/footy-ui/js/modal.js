@@ -3701,14 +3701,13 @@ export function FootyModal(cfg, facade) {
                     todayNum > nextArchiveNum
                       ? todayNum - nextArchiveNum
                       : Math.max(1, curNum - nextArchiveNum);
-                  const nextArchiveText = uiT(
-                    'archive_play_next_cta',
-                    { num: nextArchiveNum },
-                    isEs
-                      ? `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`
-                      : `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`
-                  );
-                  const archivePillText = uiT('archive_cta_pill', isEs ? 'ARCHIVO' : 'ARCHIVE');
+                  const nextArchiveText = isEs
+                    ? `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`
+                    : `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`;
+                  const archivePillText = uiT(
+                    'feedback_archive_badge',
+                    isEs ? 'Archivo' : 'Archive'
+                  ).toUpperCase();
                   const backToHubLabel = uiT(
                     'modal_back_to_hub_cta',
                     isEs ? 'IR AL INICIO' : 'BACK TO HUB'
