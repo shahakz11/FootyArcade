@@ -189831,5 +189831,10 @@
     "club_id": "custom:club:onisilos",
     "name": "ΚΝ Onisilos",
     "market_value": 0
+  },
+  {
+    "club_id": "custom:club:fc-andorra",
+    "name": "FC Andorra",
+    "market_value": 0
   }
 ]
