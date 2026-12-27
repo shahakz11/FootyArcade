@@ -1152,11 +1152,11 @@ def cross_examine_pool_with_ai(
         concurrency_semaphore=concurrency_semaphore,
     )
     if res1.get("status") in ("skipped", "error"):
-        return {"status": "skipped", "reason": res1.get("reason", "Model query failed")}
+        return res1
 
     model1_players = res1.get("qualifying_players", [])
     if not isinstance(model1_players, list):
-        return {"status": "skipped", "reason": "Invalid response structure from Model 1"}
+        return {"status": "error", "reason": "Invalid response structure from Model 1"}
 
     lookup = (
         catalog_lookup if isinstance(catalog_lookup, dict) else _default_player_catalog_lookup()
