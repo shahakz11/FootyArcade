@@ -5235,7 +5235,7 @@
       "coverage": "1990–2026 FIFA World Cup winners (plus cataloged historic legends)",
       "coverage_es": "Campeones de la Copa del Mundo FIFA 1990–2026 (más leyendas históricas catalogadas)",
       "source_query": "Category:FIFA World Cup–winning players",
-      "total_resolved": 205,
+      "total_resolved": 206,
       "players": [
         "Adil Rami",
         "Alberto Gilardino",
@@ -5405,6 +5405,7 @@
         "Rivaldo",
         "Robert Pires",
         "Roberto Carlos",
+        "Rodri",
         "Rodrigo De Paul",
         "Roman Weidenfeller",
         "Romário",
@@ -6954,6 +6955,15 @@
           "wikidata_label": "Roberto Carlos",
           "nationality": "Brazil",
           "birth_year": 1973,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Rodri",
+          "player_id": 357565,
+          "wikidata_qid": "Q20994118",
+          "wikidata_label": "Rodri",
+          "nationality": "Spain",
+          "birth_year": 1996,
           "match_method": "p2446_transfermarkt_id"
         },
         {

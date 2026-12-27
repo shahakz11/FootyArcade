@@ -2457,11 +2457,11 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
         "icon": "public",
         "og_image_slug": "award-world-cup-winners",
         "blurb_en": (
-            "Browse 205 Wikidata-verified FIFA World Cup winners from Playmaker's honours "
+            "Browse 206 Wikidata-verified FIFA World Cup winners from Playmaker's honours "
             "registry, play an instant player-naming challenge, and explore champion nations."
         ),
         "blurb_es": (
-            "Explora 205 campeones de la Copa Mundial de la FIFA verificados en Wikidata en el "
+            "Explora 206 campeones de la Copa Mundial de la FIFA verificados en Wikidata en el "
             "registro de honores de Playmaker, juega un reto instantáneo y revisa selecciones."
         ),
     },

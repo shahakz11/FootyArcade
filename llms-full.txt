@@ -167,7 +167,7 @@
 
 - **Global Club Hubs Directory / Directorio de 40 Clubes:** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ — Bilingual parent directory of all 40 verified club hubs across Europe and Latin America with Transfermarkt record signings, Passport FC stamps, Lin'em Up classics, and club legends.
 - **World Cup Nations Directory / Directorio de 16 Selecciones:** https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ — Bilingual parent directory of all 16 national team hubs (8 World Cup champions + 8 World Cup 2026 contenders).
-- **Football Awards & Honours Directory / Directorio de Premios y Honores:** https://playmaker.best/awards/ | https://playmaker.best/es/premios/ — Bilingual parent directory of Playmaker's Wikidata-verified honours hubs: Ballon d'Or, UEFA Champions League Winners (521), and FIFA World Cup Winners (205).
+- **Football Awards & Honours Directory / Directorio de Premios y Honores:** https://playmaker.best/awards/ | https://playmaker.best/es/premios/ — Bilingual parent directory of Playmaker's Wikidata-verified honours hubs: Ballon d'Or, UEFA Champions League Winners (521), and FIFA World Cup Winners (206).
 
 ## Curated Club & National Team Entity Hubs (59 Bilingual Pairs)
 
@@ -229,7 +229,7 @@
 - **Morocco World Cup Hub / Selección de Marruecos:** https://playmaker.best/nations/morocco/ | https://playmaker.best/es/selecciones/marruecos/ — 2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.
 - **Ballon d'Or Winners Hub / Ganadores del Balón de Oro:** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ — Verified 1956–2025 Ballon d'Or winners hub backed by 47 resolved legends in Playmaker's honours registry with inline micro-trivia, nationality, and career timelines.
 - **UEFA Champions League Winners Hub / Ganadores de la Champions League:** https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ — Verified UEFA Champions League winners hub backed by 521 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
-- **FIFA World Cup Winners Hub / Campeones del Mundial:** https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ — Verified FIFA World Cup winners hub backed by 205 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
+- **FIFA World Cup Winners Hub / Campeones del Mundial:** https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ — Verified FIFA World Cup winners hub backed by 206 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
 
 ## Playable Modifier Hubs (3 Bilingual Pairs)
 
