@@ -79,6 +79,7 @@ function createRuntimeEnv({
   sharedLocalStorage = null,
   sharedSessionStorage = null,
   rawBatch = false,
+  disableWebhookDispatch = false,
   extraElements = {},
 } = {}) {
   const parsedUrl = new URL(url);
@@ -212,6 +213,7 @@ function createRuntimeEnv({
     PUZZLE_ID: puzzleId,
     ...(puzzleDate !== undefined ? { PUZZLE_DATE: puzzleDate } : {}),
     ...(dayOffset !== undefined ? { DAY_OFFSET: dayOffset } : {}),
+    ...(disableWebhookDispatch ? { __FA_DISABLE_WEBHOOK_DISPATCH__: true } : {}),
     gtag: mockGtag,
     dataLayer: [],
     fetch: mockFetch,
@@ -6860,6 +6862,7 @@ async function runSupportFormTests() {
     );
 
     return {
+      sandbox: ctx,
       post(payloadObj) {
         const res = ctx.doPost({ postData: { contents: JSON.stringify(payloadObj) } });
         return JSON.parse(res._text);
@@ -11018,6 +11021,461 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 40 Passed: Offline batch persistence, failed-fetch re-queueing, full metadata replay, guard isolation, cap/TTL, and consent denial cleanup verified'
+    );
+  }
+
+  // ── Test 41: Client-side __FA_DISABLE_WEBHOOK_DISPATCH__ sentinel suppresses webhook while keeping gtag active ──
+  {
+    const beaconCalls = [];
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/played_with.html?oc=oc_err1en',
+      consent: 'granted',
+      disableWebhookDispatch: true,
+      sendBeacon: (u, body) => {
+        beaconCalls.push({ url: u, body });
+        return true;
+      },
+    });
+    env.FootyUI.trackEvent('open_challenge_sync_failed', {
+      challenge_id: 'oc_err1en',
+      reason: 'transient',
+      outcome_reason: 'pending_sync',
+    });
+    env.advanceTimers(5000);
+    env.win.dispatchWindowEvent('pagehide');
+    const analyticsPosts = env.rawFetchCalls.filter(
+      (c) =>
+        (c.opts && c.opts.method === 'POST') ||
+        (c.body && (c.body.type === 'analytics_batch' || c.body.type === 'event'))
+    );
+    assert.strictEqual(
+      analyticsPosts.length,
+      0,
+      `__FA_DISABLE_WEBHOOK_DISPATCH__=true must suppress fetch webhook dispatch, got: ${JSON.stringify(analyticsPosts)}`
+    );
+    assert.strictEqual(
+      beaconCalls.length,
+      0,
+      '__FA_DISABLE_WEBHOOK_DISPATCH__=true must suppress navigator.sendBeacon webhook dispatch'
+    );
+    assert.ok(
+      env.gtagCalls.some((c) => c[0] === 'event' && c[1] === 'open_challenge_sync_failed'),
+      '__FA_DISABLE_WEBHOOK_DISPATCH__=true must keep gtag/dataLayer recording active'
+    );
+
+    // Real production dispatch remains active when sentinel is absent or false on playmaker.best & www.playmaker.best
+    for (const prodUrl of [
+      'https://playmaker.best/games/played_with.html',
+      'https://www.playmaker.best/games/played_with.html',
+    ]) {
+      const prodBeacons = [];
+      const prodEnv = createRuntimeEnv({
+        url: prodUrl,
+        consent: 'granted',
+        sendBeacon: (u, body) => {
+          prodBeacons.push({ url: u, body });
+          return true;
+        },
+      });
+      prodEnv.FootyUI.trackEvent('share', { method: 'copy', useBeacon: true });
+      assert.ok(
+        prodBeacons.length >= 1 || prodEnv.fetchCalls.length >= 1,
+        `Production dispatch on ${prodUrl} must remain enabled when sentinel is not set`
+      );
+    }
+
+    console.log(
+      '  ✓ Test 41 Passed: window.__FA_DISABLE_WEBHOOK_DISPATCH__ sentinel suppresses webhook fetch/sendBeacon while preserving gtag/dataLayer and production dispatch'
+    );
+  }
+
+  // ── Test 42: GAS rejects synthetic oc=oc_err* URLs and explicit test-mode payload flags ──
+  {
+    const gas = createGasBatchHarness({ withLockService: true });
+    assert.strictEqual(
+      gas.sandbox.isValidProductionAnalyticsUrl_(
+        'https://playmaker.best/games/played_with.html?oc=oc_err1en'
+      ),
+      false,
+      'oc=oc_err1en URL must be rejected'
+    );
+    assert.strictEqual(
+      gas.sandbox.isValidProductionAnalyticsUrl_(
+        'https://playmaker.best/es/games/played_with.html?foo=1&oc=oc_err3es#top'
+      ),
+      false,
+      'oc=oc_err3es URL must be rejected'
+    );
+    assert.strictEqual(
+      gas.sandbox.isValidProductionAnalyticsUrl_(
+        'https://playmaker.best/games/played_with.html?oc=oc_ab23cd45'
+      ),
+      true,
+      'Legitimate production Open Challenge URL oc_ab23cd45 must be accepted'
+    );
+
+    // Batch-level test flags must reject entire batch without opening spreadsheet
+    for (const flagPayload of [
+      { isTest: true },
+      { testMode: true },
+      { disableWebhookDispatch: true },
+      { synthetic: true },
+    ]) {
+      const batchRes = gas.post({
+        type: 'analytics_batch',
+        ...flagPayload,
+        events: [
+          {
+            eventName: 'page_view',
+            gameId: 'played_with',
+            url: 'https://playmaker.best/games/played_with.html',
+          },
+        ],
+      });
+      assert.strictEqual(batchRes.status, 'ignored');
+      assert.strictEqual(batchRes.written, 0);
+      assert.strictEqual(batchRes.reason, 'Synthetic test traffic');
+    }
+
+    // Single doPost event/OC writes with oc_err* or test flags must be ignored
+    for (const syntheticPayload of [
+      {
+        type: 'event',
+        eventName: 'open_challenge_sync_failed',
+        url: 'https://playmaker.best/games/played_with.html?oc=oc_err1en',
+      },
+      {
+        type: 'event',
+        eventName: 'open_challenge_sync_failed',
+        challengeId: 'oc_err2es',
+        url: 'https://playmaker.best/games/played_with.html',
+      },
+      {
+        type: 'event',
+        eventName: 'share',
+        isTest: true,
+        url: 'https://playmaker.best/games/played_with.html',
+      },
+      {
+        type: 'create_open_challenge',
+        testMode: true,
+        gameId: 'played_with',
+        puzzleNum: 10,
+      },
+    ]) {
+      const res = gas.post(syntheticPayload);
+      assert.strictEqual(
+        res.status,
+        'ignored',
+        `Synthetic payload ${JSON.stringify(syntheticPayload)} must be ignored`
+      );
+    }
+    assert.strictEqual(
+      gas.getOpenByIdCalls(),
+      0,
+      'Rejected synthetic payloads must not open SpreadsheetApp'
+    );
+
+    // Mixed batch keeps legitimate production events and drops synthetic oc_err* / testMode items
+    const mixedRes = gas.post({
+      type: 'analytics_batch',
+      events: [
+        {
+          eventName: 'open_challenge_sync_failed',
+          url: 'https://playmaker.best/games/played_with.html?oc=oc_err1en',
+        },
+        {
+          eventName: 'community_benchmark_fetch_error',
+          testMode: true,
+          url: 'https://playmaker.best/games/played_with.html',
+        },
+        {
+          eventName: 'game_start',
+          gameId: 'played_with',
+          url: 'https://playmaker.best/games/played_with.html?oc=oc_ab23cd45',
+        },
+      ],
+    });
+    assert.strictEqual(mixedRes.status, 'success');
+    assert.strictEqual(
+      mixedRes.written,
+      1,
+      'Mixed analytics_batch must write only the 1 legitimate production event'
+    );
+
+    console.log(
+      '  ✓ Test 42 Passed: GAS isValidProductionAnalyticsUrl_, handleAnalyticsBatch_, and doPost reject oc_err* URLs and test-mode flags while preserving production Open Challenge traffic'
+    );
+  }
+
+  // ── Test 43: Editor-only cleanupSyntheticTestSheetRows dry-run & execute modes ──
+  {
+    function makeCleanupSheet(rows) {
+      const data = rows.map((r) => r.slice());
+      return {
+        _rows: data,
+        getLastRow: () => data.length,
+        getLastColumn: () => (data[0] ? data[0].length : 0),
+        getDataRange: () => ({
+          getValues: () => data.map((r) => r.slice()),
+        }),
+        getRange: (r, c, numRows, numCols) => ({
+          setValues: (vals) => {
+            for (let i = 0; i < vals.length; i++) {
+              data[r - 1 + i] = vals[i].slice(0, numCols);
+            }
+          },
+        }),
+        deleteRows: (startRow, howMany) => {
+          data.splice(startRow - 1, howMany);
+        },
+      };
+    }
+
+    const eventsHeader = [
+      'Timestamp',
+      'Event Name',
+      'Game ID',
+      'Extra Details',
+      'URL',
+      'Visitor ID',
+      'Reason',
+      'Challenge ID',
+    ];
+    const eventsSheet = makeCleanupSheet([
+      eventsHeader,
+      // Real player row (keep)
+      [
+        '2026-12-24T10:00:00Z',
+        'game_end',
+        'played_with',
+        '{}',
+        'https://playmaker.best/games/played_with.html?oc=oc_ab23cd45',
+        'real-vis-1',
+        '',
+        'oc_ab23cd45',
+      ],
+      // Single genuine production benchmark timeout error (keep)
+      [
+        '2026-12-24T12:00:00Z',
+        'community_benchmark_fetch_error',
+        'played_with',
+        '{"reason":"timeout"}',
+        'https://playmaker.best/games/played_with.html',
+        'real-vis-2',
+        'timeout',
+        '',
+      ],
+      // Synthetic oc_err* URL row (remove: ocErr)
+      [
+        '2026-12-25T01:00:00Z',
+        'open_challenge_sync_failed',
+        'played_with',
+        '{}',
+        'https://playmaker.best/games/played_with.html?oc=oc_err1en',
+        'ci-vis-1',
+        'transient',
+        'oc_err1en',
+      ],
+      // Linked synthetic visitor error row (remove: linkedSyntheticVisitor)
+      [
+        '2026-12-25T01:00:05Z',
+        'community_benchmark_fetch_error',
+        'played_with',
+        '{}',
+        'https://playmaker.best/games/played_with.html',
+        'ci-vis-1',
+        'network_error',
+        '',
+      ],
+      // Localhost URL row (remove: nonProdUrl)
+      [
+        '2026-12-25T02:00:00Z',
+        'page_view',
+        'played_with',
+        '{}',
+        'http://localhost:8000/games/played_with.html',
+        'dev-vis-1',
+        '',
+        '',
+      ],
+      // HTTP 204 invalid_payload benchmark error (remove: syntheticErrorBurst)
+      [
+        '2026-12-25T03:00:00Z',
+        'community_benchmark_fetch_error',
+        'played_with',
+        '{"reason":"invalid_payload"}',
+        'https://playmaker.best/games/played_with.html',
+        'ci-vis-2',
+        'invalid_payload',
+        '',
+      ],
+      // 5-row synthetic CI error burst within 1 minute (remove: syntheticErrorBurst)
+      ...[0, 1, 2, 3, 4].map((idx) => [
+        `2026-12-26T04:00:0${idx}Z`,
+        'open_challenge_sync_failed',
+        'played_with',
+        '{}',
+        'https://playmaker.best/games/played_with.html',
+        `ci-burst-vis-${idx}`,
+        'transient',
+        '',
+      ]),
+    ]);
+
+    const ocHeader = [
+      'Challenge ID',
+      'Created At',
+      'Game ID',
+      'Puzzle Number',
+      'League Slug',
+      'Creator Name',
+      'Creator Participant ID',
+      'Puzzle URL',
+      'Lang',
+    ];
+    const ocSheet = makeCleanupSheet([
+      ocHeader,
+      [
+        'oc_ab23cd45',
+        '2026-12-24T10:00:00Z',
+        'played_with',
+        10,
+        '',
+        'RealPlayer',
+        'p_real',
+        'https://playmaker.best/games/played_with.html',
+        'en',
+      ],
+      [
+        'oc_local111',
+        '2026-12-25T01:00:00Z',
+        'played_with',
+        10,
+        '',
+        'LocalTester',
+        'p_loc',
+        'http://localhost:8000/games/played_with.html',
+        'en',
+      ],
+      [
+        'oc_err1en',
+        '2026-12-25T01:05:00Z',
+        'played_with',
+        10,
+        '',
+        'ErrTester',
+        'p_err',
+        'https://playmaker.best/games/played_with.html?oc=oc_err1en',
+        'en',
+      ],
+    ]);
+
+    const entriesHeader = ['Challenge ID', 'Participant ID', 'Player Name'];
+    const entriesSheet = makeCleanupSheet([
+      entriesHeader,
+      ['oc_ab23cd45', 'p_real', 'RealPlayer'],
+      ['oc_local111', 'p_loc', 'LocalTester'],
+      ['oc_err1en', 'p_err', 'ErrTester'],
+    ]);
+
+    const removedCacheKeys = [];
+    const cleanupSheets = {
+      Events: eventsSheet,
+      Open_Challenges: ocSheet,
+      Open_Challenge_Entries: entriesSheet,
+    };
+    const cleanupSandbox = {
+      console,
+      Logger: { log: () => {} },
+      ContentService: {
+        MimeType: { JSON: 'application/json' },
+        createTextOutput: (txt) => ({
+          _txt: txt,
+          setMimeType() {
+            return this;
+          },
+        }),
+      },
+      SpreadsheetApp: {
+        getActiveSpreadsheet: () => ({
+          getId: () => 'sheet-cleanup-test-id',
+          getSheetByName: (name) => cleanupSheets[name] || null,
+        }),
+      },
+      CacheService: {
+        getScriptCache: () => ({
+          get: () => null,
+          put: () => {},
+          remove: (k) => removedCacheKeys.push(k),
+          removeAll: (keys) => removedCacheKeys.push(...keys),
+        }),
+      },
+      LockService: {
+        getDocumentLock: () => ({
+          tryLock: () => true,
+          releaseLock: () => {},
+        }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: () => null,
+          setProperty: () => {},
+        }),
+      },
+    };
+    vm.runInNewContext(GAS_CODE, cleanupSandbox);
+
+    // 1. Default dry-run reports exact counts without modifying any sheet
+    const dryRes = cleanupSandbox.cleanupSyntheticTestSheetRows();
+    assert.strictEqual(dryRes.status, 'success');
+    assert.strictEqual(dryRes.dryRun, true);
+    assert.strictEqual(dryRes.events.scanned, 11);
+    assert.strictEqual(dryRes.events.matched, 9);
+    assert.strictEqual(dryRes.events.deleted, 0);
+    assert.strictEqual(dryRes.events.kept, 2);
+    assert.strictEqual(dryRes.events.byReason.ocErr, 1);
+    assert.strictEqual(dryRes.events.byReason.nonProdUrl, 1);
+    assert.strictEqual(dryRes.events.byReason.linkedSyntheticVisitor, 1);
+    assert.strictEqual(dryRes.events.byReason.syntheticErrorBurst, 6);
+    assert.strictEqual(dryRes.openChallenges.scanned, 3);
+    assert.strictEqual(dryRes.openChallenges.matched, 2);
+    assert.strictEqual(dryRes.openChallenges.deleted, 0);
+    assert.strictEqual(dryRes.openChallengeEntries.matched, 2);
+    assert.strictEqual(eventsSheet._rows.length, 12, 'Dry run must not mutate Events');
+    assert.strictEqual(ocSheet._rows.length, 4, 'Dry run must not mutate Open_Challenges');
+
+    // 2. Verify not exposed over HTTP doGet or doPost
+    const getRes = JSON.parse(
+      cleanupSandbox.doGet({ parameter: { action: 'cleanup_synthetic_test_sheet_rows' } })._txt
+    );
+    assert.notStrictEqual(getRes.dryRun, false);
+    assert.strictEqual(eventsSheet._rows.length, 12, 'doGet must never trigger cleanup');
+
+    // 3. Execute mode via editor-only wrapper removes synthetic rows and preserves genuine rows
+    const applyRes = cleanupSandbox.cleanupSyntheticTestSheetRowsApply();
+    assert.strictEqual(applyRes.status, 'success');
+    assert.strictEqual(applyRes.dryRun, false);
+    assert.strictEqual(applyRes.events.deleted, 9);
+    assert.strictEqual(applyRes.events.kept, 2);
+    assert.strictEqual(eventsSheet._rows.length, 3, 'Header + 2 genuine Events rows must remain');
+    assert.strictEqual(eventsSheet._rows[1][1], 'game_end');
+    assert.strictEqual(eventsSheet._rows[2][1], 'community_benchmark_fetch_error');
+    assert.strictEqual(eventsSheet._rows[2][6], 'timeout');
+    assert.strictEqual(applyRes.openChallenges.deleted, 2);
+    assert.strictEqual(
+      ocSheet._rows.length,
+      2,
+      'Header + 1 genuine Open_Challenges row must remain'
+    );
+    assert.strictEqual(ocSheet._rows[1][0], 'oc_ab23cd45');
+    assert.strictEqual(applyRes.openChallengeEntries.deleted, 2);
+    assert.strictEqual(entriesSheet._rows.length, 2, 'Header + 1 genuine entry must remain');
+    assert.ok(removedCacheKeys.includes('open_challenge_v1_oc_local111'));
+    assert.ok(removedCacheKeys.includes('open_challenge_v1_oc_err1en'));
+
+    console.log(
+      '  ✓ Test 43 Passed: Editor-only cleanupSyntheticTestSheetRows dry-run & apply remove synthetic Events/Open_Challenges rows while preserving genuine records'
     );
   }
 
