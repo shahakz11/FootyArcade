@@ -1222,6 +1222,8 @@ async function runTests() {
     assert.strictEqual(resBoundary.puzzleNum, 100000);
 
     // 3. Burst of valid cache-miss requests exceeding per-minute cap (60/min) is rate-limited
+    const fixedNowMs = 1770000015000;
+    vm.runInContext(`Date.now = () => ${fixedNowMs};`, sandbox);
     const readsBeforeBurst = benchSheet.getReadCount();
     let rateLimitedCount = 0;
     for (let i = 1; i <= 70; i++) {
@@ -1260,7 +1262,7 @@ async function runTests() {
 
     // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
     const readsBeforeGlobal = benchSheet.getReadCount();
-    const minuteBucket = Math.floor(Date.now() / 60000);
+    const minuteBucket = Math.floor(fixedNowMs / 60000);
     cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
     const resGlobal = JSON.parse(
       sandbox

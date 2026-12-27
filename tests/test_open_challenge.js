@@ -1041,6 +1041,8 @@ function createClientEnv({
 
   await test('GAS: rate limits enforce per-participant and global minute buckets across all 3 endpoints', () => {
     const gas = createGasSandbox();
+    const fixedNowMs = 1770000015000;
+    vm.runInContext(`Date.now = () => ${fixedNowMs};`, gas.sandbox);
 
     // 1. create_open_challenge per-participant cap (10/min)
     for (let i = 0; i < 10; i++) {
@@ -1119,7 +1121,7 @@ function createClientEnv({
     assert.strictEqual(getLimited.scope, 'participant');
 
     // 4. Global minute bucket cap triggers even for a fresh participant
-    const minuteBucket = Math.floor(Date.now() / 60000);
+    const minuteBucket = Math.floor(fixedNowMs / 60000);
     gas.cacheStore.set(`oc_rl_v1_g_create_open_challenge_${minuteBucket}`, '120');
     const globalLimited = gas.post({
       type: 'create_open_challenge',
@@ -1200,7 +1202,9 @@ function createClientEnv({
 
     // 6. Corrupted cached counter fails closed and still releases ScriptLock
     const corruptGas = createGasSandbox();
-    const minuteBucket = Math.floor(Date.now() / 60000);
+    const fixedCorruptNowMs = 1770000015000;
+    vm.runInContext(`Date.now = () => ${fixedCorruptNowMs};`, corruptGas.sandbox);
+    const minuteBucket = Math.floor(fixedCorruptNowMs / 60000);
     corruptGas.cacheStore.set(
       `oc_rl_v1_p_submit_daily_leaderboard_score_${minuteBucket}_corrupt_actor`,
       'not-a-number'

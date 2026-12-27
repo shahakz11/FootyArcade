@@ -763,10 +763,12 @@ function _rematchParentScopeMatches(scopeA, gameId, puzzleNum, leagueSlug) {
   return pA === 0 || pB === 0 || pA === pB;
 }
 
+let pendingRematchParent = null;
+
 function _setScopedRematchParentId(gameId, puzzleNum, leagueSlug, parentChallengeId) {
   const safeParentId = normalizeOpenChallengeId(parentChallengeId);
   if (!gameId || gameId === 'lobby' || !safeParentId) return '';
-  runtimeState.pendingRematchParent = {
+  pendingRematchParent = {
     gameId: String(gameId).trim().toLowerCase(),
     puzzleNum: Number(puzzleNum) || 0,
     leagueSlug: normSlug(leagueSlug),
@@ -778,7 +780,7 @@ function _setScopedRematchParentId(gameId, puzzleNum, leagueSlug, parentChalleng
 
 function _clearScopedRematchParentId(gameId, puzzleNum, leagueSlug) {
   if (!gameId || gameId === 'lobby') return;
-  runtimeState.pendingRematchParent = {
+  pendingRematchParent = {
     gameId: String(gameId).trim().toLowerCase(),
     puzzleNum: Number(puzzleNum) || 0,
     leagueSlug: normSlug(leagueSlug),
@@ -790,7 +792,7 @@ function _clearScopedRematchParentId(gameId, puzzleNum, leagueSlug) {
 function _resolveScopedRematchParentId(gameId, puzzleNum, leagueSlug, explicitParentId) {
   const explicit = normalizeOpenChallengeId(explicitParentId);
   if (explicit) return explicit;
-  const retained = runtimeState.pendingRematchParent;
+  const retained = pendingRematchParent;
   if (retained && _rematchParentScopeMatches(retained, gameId, puzzleNum, leagueSlug)) {
     return retained.cleared ? '' : normalizeOpenChallengeId(retained.parentChallengeId);
   }
