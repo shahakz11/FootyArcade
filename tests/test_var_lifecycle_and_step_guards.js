@@ -213,21 +213,26 @@ function testCreateVarLifecycleController() {
   assert.strictEqual(endCalls, 0, 'Pending loss must pause while VAR modal is open');
   assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
 
-  // 5. Rejection helper schedules 1000ms timer when dead & not gameOver, and triggers endGame once modal closes
-  setModalOpen(false);
+  // 5. Rejection helper keeps unload protection without a 1000ms timer while modal is open,
+  //    respects explicit positive delayMs, and finalizes immediately once modal is closed
   varLifecycle.handleRejection();
-  assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
-  // Non-number argument (e.g. VAR result object) safely falls back to 1000ms
-  varLifecycle.handleRejection({ accepted: false });
-  assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
-  // Custom delayMs is respected
+  assert.strictEqual(
+    timers.pendingCount,
+    0,
+    'handleRejection while VAR modal is open must NOT schedule a 1000ms timer'
+  );
+  assert.strictEqual(endCalls, 0, 'handleRejection while VAR modal is open must wait for close');
+
+  setModalOpen(false);
+  // Explicit positive custom delayMs is still respected if passed
   varLifecycle.handleRejection(2500);
   assert.deepStrictEqual(timers.getPendingDelays(), [2500]);
-  // Restore 1000ms default and flush to trigger endGame
-  varLifecycle.handleRejection();
-  assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
-  timers.flushNext();
-  assert.strictEqual(endCalls, 1, 'Pending loss must trigger endGame after timer expires');
+  assert.strictEqual(endCalls, 0);
+
+  // Default handleRejection() or non-number argument (e.g. VAR result object) finalizes immediately
+  varLifecycle.handleRejection({ accepted: false });
+  assert.strictEqual(timers.pendingCount, 0, 'handleRejection must clear timers when finalizing');
+  assert.strictEqual(endCalls, 1, 'handleRejection must finalize immediately without 1000ms timer');
   assert.strictEqual(gameOver, true);
 
   // 5b. handleRejection no-ops when gameOver is true or player is not dead
@@ -839,7 +844,7 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
       `[${lang}] Reload must restore VAR-inserted row from sessionStorage`
     );
 
-    // Verify rejection on final life triggers loss after 1000ms, and post-gameOver approval returns false
+    // Verify rejection on final life triggers loss immediately without a 1000ms timer, and post-gameOver approval returns false
     sessionStore.clear();
     timers.flushAll();
     const run3 = createTop10Instance(baseItems, 1);
@@ -851,9 +856,12 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
     await run3.inst.submitGuess();
     assert.strictEqual(modalShows, 0);
     feedbackOpts.onVarRejected();
-    assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
-    timers.flushNext();
-    assert.strictEqual(modalShows, 1, `[${lang}] Rejection timer must trigger endGame(false)`);
+    assert.deepStrictEqual(timers.getPendingDelays(), []);
+    assert.strictEqual(
+      modalShows,
+      1,
+      `[${lang}] Rejection must immediately trigger endGame(false)`
+    );
     const postGameOver = run3.inst.handleVarApproved('Kai Havertz', {
       accepted: true,
       fee_amount: 85000000,

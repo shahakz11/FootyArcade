@@ -13,6 +13,9 @@ export const runtimeState = {
   refreshModalChallengeCards: null,
   entryScriptUrl: '',
   delegatedTriggers: false,
+  hasPendingVarLoss: false,
+  forceGameEndBeacon: false,
+  gameEndTrackedCount: 0,
 };
 
 let bootBitVal = null;
