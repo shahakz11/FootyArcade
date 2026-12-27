@@ -57,6 +57,7 @@ from scripts.instagram_uploader import (
 
 try:
     from scripts.tiktok_uploader import (
+        TikTokAuditRequiredError,
         TikTokInboxFullError,
         check_connection as check_tt_connection,
         upload_tiktok_now,
@@ -66,6 +67,9 @@ try:
         mark_as_posted as mark_tt_as_posted,
     )
 except ImportError:
+
+    class TikTokAuditRequiredError(RuntimeError):
+        pass
 
     class TikTokInboxFullError(RuntimeError):
         pass
@@ -179,12 +183,24 @@ def select_games_for_mode(
     return daily_short  # 17:00 PM UTC Video Short window
 
 
+TIKTOK_INBOX_DRAFT_STATUS = "Inbox Draft"
+TIKTOK_AUDIT_REQUIRED_STATUS = "Audit Required"
+TIKTOK_INBOX_FULL_STATUS = "Skipped (Inbox Full)"
+
 FAILURE_STATUSES = frozenset(
-    {"Render Failed", "Render Timeout", "Upload Error", "Queue Error", "Auth Error"}
+    {
+        "Render Failed",
+        "Render Timeout",
+        "Upload Error",
+        "Queue Error",
+        "Auth Error",
+        TIKTOK_INBOX_DRAFT_STATUS,
+        TIKTOK_AUDIT_REQUIRED_STATUS,
+        TIKTOK_INBOX_FULL_STATUS,
+    }
 )
 
-TIKTOK_INBOX_FULL_STATUS = "Skipped (Inbox Full)"
-WARNING_STATUSES = frozenset({TIKTOK_INBOX_FULL_STATUS})
+WARNING_STATUSES = frozenset()
 
 _FAILURE_CLASSIFICATION_MAP = {
     "Auth Error": "credential_error",
@@ -192,11 +208,12 @@ _FAILURE_CLASSIFICATION_MAP = {
     "Render Timeout": "render_timeout",
     "Upload Error": "platform_upload_error",
     "Queue Error": "platform_upload_error",
-}
-
-_WARNING_CLASSIFICATION_MAP = {
+    TIKTOK_INBOX_DRAFT_STATUS: "tiktok_inbox_draft",
+    TIKTOK_AUDIT_REQUIRED_STATUS: "audit_required",
     TIKTOK_INBOX_FULL_STATUS: "tiktok_inbox_full",
 }
+
+_WARNING_CLASSIFICATION_MAP = {}
 
 
 def classify_failure_status(status):
@@ -361,9 +378,7 @@ def has_pipeline_warnings(results):
     return False
 
 
-OUTCOME_SUCCESS_STATUSES = frozenset(
-    {"Live Now", "Scheduled", "Already Uploaded", "Inbox Draft", "Processing"}
-)
+OUTCOME_SUCCESS_STATUSES = frozenset({"Live Now", "Scheduled", "Already Uploaded", "Processing"})
 OUTCOME_DRY_RUN_STATUSES = frozenset({"Dry Run", "Rendered (Dry Run)", "Preview Generated"})
 
 
@@ -1787,36 +1802,58 @@ async def process_all_games(
                         poll_status=True,
                         lang=norm_lang,
                     )
-                    if mark_tt_as_posted:
-                        mark_tt_as_posted(
-                            game_id,
-                            today_str,
-                            publish_id,
-                            target_name=target_name,
-                            post_data=tt_res,
-                            lang=norm_lang,
-                            account_handle=tt_username,
-                            account_id=tt_open_id,
-                        )
                     raw_tt_status = tt_res.get("status", "") if isinstance(tt_res, dict) else ""
-                    if raw_tt_status == "SEND_TO_USER_INBOX":
-                        tt_status = "Inbox Draft"
-                    elif raw_tt_status in ("PUBLISH_COMPLETE", "SUCCESS"):
-                        tt_status = "Live Now"
+                    is_inbox_draft = raw_tt_status == "SEND_TO_USER_INBOX" or (
+                        isinstance(tt_res, dict)
+                        and (tt_res.get("is_draft") is True or tt_res.get("is_public") is False)
+                    )
+                    if is_inbox_draft:
+                        tt_status = TIKTOK_INBOX_DRAFT_STATUS
+                        if (
+                            os.environ.get("GITHUB_ACTIONS") == "true"
+                            or os.environ.get("CI") == "true"
+                        ):
+                            print(
+                                "::error title=TikTok Inbox Draft (Non-Public)::"
+                                f"TikTok upload for {game_name} landed in Creator Inbox drafts "
+                                f"(PublishID: {publish_id}) without public captions."
+                            )
                     else:
-                        tt_status = "Processing"
+                        if mark_tt_as_posted:
+                            mark_tt_as_posted(
+                                game_id,
+                                today_str,
+                                publish_id,
+                                target_name=target_name,
+                                post_data=tt_res,
+                                lang=norm_lang,
+                                account_handle=tt_username,
+                                account_id=tt_open_id,
+                            )
+                        if raw_tt_status in ("PUBLISH_COMPLETE", "SUCCESS"):
+                            tt_status = "Live Now"
+                        else:
+                            tt_status = "Processing"
                     tt_url = f"PublishID: {publish_id}"
-                except TikTokInboxFullError as e:
-                    print(f"⚠️ TikTok Creator Inbox full for {game_name}: {e}")
+                except TikTokAuditRequiredError as e:
+                    safe_msg = _sanitize_diagnostic_text(e, max_len=400)
+                    print(f"❌ TikTok Direct Post audit required for {game_name}: {safe_msg}")
                     if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true":
-                        safe_msg = _sanitize_diagnostic_text(e, max_len=400)
-                        print(f"::warning title=TikTok Creator Inbox Full::{safe_msg}")
+                        print(f"::error title=TikTok Direct Post Audit Required::{safe_msg}")
+                    tt_status = TIKTOK_AUDIT_REQUIRED_STATUS
+                    tt_url = safe_msg
+                except TikTokInboxFullError as e:
+                    safe_msg = _sanitize_diagnostic_text(e, max_len=400)
+                    print(f"❌ TikTok Creator Inbox full for {game_name}: {safe_msg}")
+                    if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true":
+                        print(f"::error title=TikTok Creator Inbox Full::{safe_msg}")
                     tt_status = TIKTOK_INBOX_FULL_STATUS
-                    tt_url = str(e)
+                    tt_url = safe_msg
                 except Exception as e:
-                    print(f"❌ TikTok upload error for {game_name}: {e}")
+                    safe_msg = _sanitize_diagnostic_text(e, max_len=400)
+                    print(f"❌ TikTok upload error for {game_name}: {safe_msg}")
                     tt_status = "Upload Error"
-                    tt_url = str(e)
+                    tt_url = safe_msg
 
             results.append(
                 {

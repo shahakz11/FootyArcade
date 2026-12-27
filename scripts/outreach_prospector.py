@@ -303,8 +303,15 @@ def fetch_url(
     allowed_content_types: tuple[str, ...] | list[str] | set[str] | frozenset[str] | None = (
         DEFAULT_ALLOWED_CONTENT_TYPES
     ),
+    allow_cross_host_redirects: bool = False,
 ) -> tuple[str | None, str]:
-    """Fetches an http(s) URL with bounded same-site redirects, public IP checks, and a size cap.
+    """Fetches an http(s) URL with bounded redirects, public IP checks, and a size cap.
+
+    By default (`allow_cross_host_redirects=False`), redirects are strictly restricted to
+    the initial apex domain (and its `www.` host). Callers that need to follow cross-host
+    redirects (such as podcast RSS feeds) may opt in with `allow_cross_host_redirects=True`,
+    which still validates every hop's scheme, public FQDN, credentials/port absence, and
+    public IP resolution before opening a connection.
 
     Returns (decoded_body_or_none, canonical_base_url).
     """
@@ -360,7 +367,8 @@ def fetch_url(
             if hop >= hop_limit or not redirect_location.strip():
                 return None, canonical_base_url
             next_candidate = urllib.parse.urljoin(current_url, redirect_location.strip())
-            parsed_next = _parse_same_site_http_url(next_candidate, expected_apex_domain)
+            next_expected_apex = None if allow_cross_host_redirects else expected_apex_domain
+            parsed_next = _parse_same_site_http_url(next_candidate, next_expected_apex)
             if parsed_next is None:
                 return None, canonical_base_url
             current_url, canonical_base_url, current_host = parsed_next
@@ -580,8 +588,29 @@ _LANG_PRIMARY_RE = re.compile(r"^[a-z]{2,3}$")
 _HTML_TAG_STRIP_RE = re.compile(r"<[^>]+>")
 
 VALID_PROSPECT_CATEGORY_KEYS = frozenset({"creator", "fantasy", "enterprise_scores", "editorial"})
-_CREATOR_CATEGORY_RE = re.compile(
-    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador|canal|show)\b",
+CLASSIFICATION_BODY_MAX_CHARS = 6000
+_TITLE_BLOCK_RE = re.compile(r"<title\b[^>]*>([\s\S]*?)</title\s*>", re.IGNORECASE)
+_H1_BLOCK_RE = re.compile(r"<h1\b[^>]*>([\s\S]*?)</h1\s*>", re.IGNORECASE)
+_CLASSIFICATION_CHROME_BLOCK_RES = (
+    re.compile(r"<head\b[^>]*>[\s\S]*?</head\s*>", re.IGNORECASE),
+    re.compile(r"<script\b[^>]*>[\s\S]*?</script\s*>", re.IGNORECASE),
+    re.compile(r"<style\b[^>]*>[\s\S]*?</style\s*>", re.IGNORECASE),
+    re.compile(r"<header\b[^>]*>[\s\S]*?</header\s*>", re.IGNORECASE),
+    re.compile(r"<nav\b[^>]*>[\s\S]*?</nav\s*>", re.IGNORECASE),
+    re.compile(r"<footer\b[^>]*>[\s\S]*?</footer\s*>", re.IGNORECASE),
+    re.compile(r"<aside\b[^>]*>[\s\S]*?</aside\s*>", re.IGNORECASE),
+)
+_META_DESCRIPTION_NAMES = frozenset({"description", "og:description", "twitter:description"})
+_CREATOR_HOST_DOMAIN_RE = re.compile(
+    r"(?:^|\.)(?:substack\.com|patreon\.com|youtube\.com|beehiiv\.com|linktr\.ee)$",
+    re.IGNORECASE,
+)
+_CREATOR_TIER1_CATEGORY_RE = re.compile(
+    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador)\b",
+    re.IGNORECASE,
+)
+_CREATOR_TIER2_CATEGORY_RE = re.compile(
+    r"\b(podcast|substack|patreon|creator|creador)\b",
     re.IGNORECASE,
 )
 _FANTASY_CATEGORY_RE = re.compile(
@@ -589,7 +618,7 @@ _FANTASY_CATEGORY_RE = re.compile(
     re.IGNORECASE,
 )
 _SCORES_CATEGORY_RE = re.compile(
-    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estadisticas|stats)\b",
+    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estad[ií]sticas|stats)\b",
     re.IGNORECASE,
 )
 
@@ -657,6 +686,65 @@ def is_html_language_compatible(detected_language: str, target_language: str) ->
     return detected == target
 
 
+def _is_dedicated_creator_host(domain: str) -> bool:
+    """Returns True when domain is a dedicated creator hosting platform (exact or subdomain)."""
+    host = str(domain or "").strip().lower()
+    if not host:
+        return False
+    host = re.sub(r"^https?://", "", host)
+    host = re.split(r"[/?#]", host, maxsplit=1)[0]
+    host = host.split(":", 1)[0].rstrip(".")
+    return bool(host and _CREATOR_HOST_DOMAIN_RE.search(host))
+
+
+def _clean_html_fragment_text(fragment: str) -> str:
+    """Strips HTML tags, unescapes entities, and normalizes whitespace."""
+    if not fragment:
+        return ""
+    return " ".join(html_module.unescape(_HTML_TAG_STRIP_RE.sub(" ", str(fragment))).split())
+
+
+def extract_classification_tiers(html: str) -> tuple[str, str]:
+    """Splits HTML into Tier 1 identity metadata (<title>, meta descriptions, <h1>) and
+    Tier 2 main body text with <head>, <script>, <style>, <header>, <nav>, <footer>,
+    and <aside> blocks stripped.
+    """
+    raw = str(html or "")
+    if not raw:
+        return "", ""
+
+    title_match = _TITLE_BLOCK_RE.search(raw)
+    title_text = _clean_html_fragment_text(title_match.group(1)) if title_match else ""
+
+    meta_descriptions: list[str] = []
+    for meta_match in _META_TAG_RE.finditer(raw):
+        attrs = _parse_tag_attrs(meta_match.group(1))
+        prop_or_name = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+        if prop_or_name in _META_DESCRIPTION_NAMES:
+            content = attrs.get("content", "")
+            if content:
+                meta_descriptions.append(" ".join(content.split()))
+
+    no_script_style = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", raw)
+    h1_texts = [
+        cleaned
+        for match in _H1_BLOCK_RE.finditer(no_script_style)
+        if (cleaned := _clean_html_fragment_text(match.group(1)))
+    ]
+
+    tier1_parts = [
+        part for part in (title_text, " ".join(meta_descriptions), " ".join(h1_texts)) if part
+    ]
+    identity_text = " ".join(" ".join(tier1_parts).split())
+
+    stripped_body = raw
+    for block_re in _CLASSIFICATION_CHROME_BLOCK_RES:
+        stripped_body = block_re.sub(" ", stripped_body)
+    body_text = _clean_html_fragment_text(stripped_body)[:CLASSIFICATION_BODY_MAX_CHARS]
+
+    return identity_text, body_text
+
+
 def derive_prospect_category_key(
     *,
     source: str = "",
@@ -665,26 +753,32 @@ def derive_prospect_category_key(
     company: str = "",
     html: str = "",
 ) -> str:
-    """Derives canonical Apps Script categoryKey from source, bucket, and scraped metadata."""
+    """Derives canonical Apps Script categoryKey using tiered metadata-first classification."""
     source_lower = str(source or "").strip().lower()
     bucket_lower = str(category_bucket or "").strip().lower()
     if "itunes_podcasts" in source_lower or "podcast" in source_lower or "podcast" in bucket_lower:
         return "creator"
 
-    visible_text = ""
-    if html:
-        cleaned = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", str(html))
-        visible_text = " ".join(html_module.unescape(_HTML_TAG_STRIP_RE.sub(" ", cleaned)).split())[
-            :8000
-        ]
-
-    haystack = f"{domain or ''} {company or ''} {visible_text}"
-    if _CREATOR_CATEGORY_RE.search(haystack):
+    if _is_dedicated_creator_host(domain):
         return "creator"
-    if _FANTASY_CATEGORY_RE.search(haystack):
+
+    identity_text, body_text = extract_classification_tiers(html)
+
+    tier1_haystack = f"{domain or ''} {company or ''} {identity_text}"
+    if _FANTASY_CATEGORY_RE.search(tier1_haystack):
         return "fantasy"
-    if _SCORES_CATEGORY_RE.search(haystack):
+    if _SCORES_CATEGORY_RE.search(tier1_haystack):
         return "enterprise_scores"
+    if _CREATOR_TIER1_CATEGORY_RE.search(tier1_haystack):
+        return "creator"
+
+    if _FANTASY_CATEGORY_RE.search(body_text):
+        return "fantasy"
+    if _SCORES_CATEGORY_RE.search(body_text):
+        return "enterprise_scores"
+    if _CREATOR_TIER2_CATEGORY_RE.search(body_text):
+        return "creator"
+
     return "editorial"
 
 
@@ -749,9 +843,19 @@ def scan_prospect_domain(
         mx_cache[em_dom] = status
         return status
 
+    def _is_same_domain_email(em: str) -> bool:
+        if "@" not in em:
+            return False
+        em_dom = em.rsplit("@", 1)[1].strip().lower().rstrip(".")
+        return em_dom == clean_domain or em_dom.endswith(f".{clean_domain}")
+
     def _has_verified_viable_email(emails: set[str]) -> bool:
         for em in sorted(emails):
-            if _is_viable_email_candidate(em) and _get_email_mx_status(em) is True:
+            if (
+                _is_viable_email_candidate(em)
+                and _is_same_domain_email(em)
+                and _get_email_mx_status(em) is True
+            ):
                 return True
         return False
 
@@ -828,7 +932,9 @@ def scan_prospect_domain(
         else:
             rejected_emails.append(em)
 
-    primary_email, extra_rejected = select_primary_email(verified_emails)
+    primary_email, extra_rejected = select_primary_email(
+        verified_emails, prospect_domain=clean_domain
+    )
     if extra_rejected:
         rejected_emails.extend(e for e in extra_rejected if e not in rejected_emails)
 
@@ -1584,6 +1690,7 @@ def run_discovery_pipeline(
                 scan_kwargs: dict[str, any] = {
                     "language": lang,
                     "source": cand.get("source", "discovery"),
+                    "category_bucket": cand_bucket,
                 }
                 if lang_deadline is not None:
                     scan_kwargs["deadline"] = lang_deadline

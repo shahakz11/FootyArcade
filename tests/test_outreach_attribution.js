@@ -299,6 +299,8 @@ function createMockSheet(name, initialRows = []) {
   let getDataRangeCalls = 0;
   let cellsRead = 0;
   let clearContentsCalls = 0;
+  let styleCalls = 0;
+  let failNextSetValues = null;
 
   function makeRange(startRow, startCol, numRows = 1, numCols = 1, fromDataRange = false) {
     return {
@@ -338,6 +340,11 @@ function createMockSheet(name, initialRows = []) {
           numRows: vals.length,
           numCols: vals[0] ? vals[0].length : 0,
         });
+        if (failNextSetValues) {
+          const err = failNextSetValues;
+          failNextSetValues = null;
+          throw err;
+        }
         for (let r = 0; r < vals.length; r++) {
           while (rows.length < startRow + r) rows.push([]);
           for (let c = 0; c < vals[r].length; c++) {
@@ -350,6 +357,7 @@ function createMockSheet(name, initialRows = []) {
         return this;
       },
       setFontWeight() {
+        styleCalls += 1;
         return this;
       },
       setBackground() {
@@ -394,6 +402,9 @@ function createMockSheet(name, initialRows = []) {
       clearContentsCalls += 1;
       rows.length = 0;
     },
+    _setFailNextSetValues: (err) => {
+      failNextSetValues = err;
+    },
     _rows: rows,
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
@@ -410,6 +421,9 @@ function createMockSheet(name, initialRows = []) {
     get _clearContentsCalls() {
       return clearContentsCalls;
     },
+    get _styleCalls() {
+      return styleCalls;
+    },
   };
 }
 
@@ -425,6 +439,8 @@ function loadAnalyticsGas(
     initialCache = null,
     sheetsApi = null,
     spreadsheetId = 'mock-spreadsheet-id',
+    nowFn = null,
+    onSleep = null,
   } = {}
 ) {
   const sheets = {};
@@ -476,9 +492,25 @@ function loadAnalyticsGas(
     },
   };
 
+  const MockDate =
+    typeof nowFn === 'function'
+      ? class extends Date {
+          constructor(...args) {
+            if (args.length === 0) {
+              super(nowFn());
+            } else {
+              super(...args);
+            }
+          }
+          static now() {
+            return nowFn();
+          }
+        }
+      : Date;
+
   const sandbox = {
     console,
-    Date,
+    Date: MockDate,
     Math,
     JSON,
     SpreadsheetApp: {
@@ -548,6 +580,9 @@ function loadAnalyticsGas(
     Utilities: {
       sleep: (ms) => {
         sleepCalls.push(ms);
+        if (typeof onSleep === 'function') {
+          onSleep(ms);
+        }
       },
     },
     Logger: { log: () => {} },
@@ -2534,8 +2569,260 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     assert.strictEqual(postRes.rollup.sync.retryable, true);
   }
 
+  // 20e: OUTREACH_SYNC_MAX_ELAPSED_MS stops further retries early when slow fetches exhaust the 90s wall-clock cap
+  {
+    let clockMs = 1_700_000_000_000;
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      nowFn: () => clockMs,
+      onSleep: (ms) => {
+        clockMs += ms;
+      },
+      fetchResponder: () => {
+        clockMs += 50000;
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({ status: 'error', code: 'locked', retryable: true, message: 'Busy' }),
+        };
+      },
+    });
+    assert.strictEqual(vm.runInContext('OUTREACH_SYNC_MAX_ELAPSED_MS', ctx), 90000);
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.code, 'locked');
+    assert.strictEqual(res.sync.retryable, true);
+    assert.strictEqual(res.sync.attempts, 2, 'Must exit early once elapsed time reaches 90s');
+    assert.strictEqual(urlFetchCalls.length, 2);
+    assert.strictEqual(sleepCalls.length, 1, 'Must not sleep after 90s wall-clock cap is exceeded');
+  }
+
+  // 20f: OUTREACH_SYNC_MAX_ELAPSED_MS skips sleeping when next backoff delay would exceed remaining cap
+  {
+    let clockMs = 1_700_000_000_000;
+    const { ctx, urlFetchCalls, sleepCalls } = loadAnalyticsGas({}, baseProps, {
+      nowFn: () => clockMs,
+      onSleep: (ms) => {
+        clockMs += ms;
+      },
+      fetchResponder: () => {
+        clockMs += 89500;
+        return {
+          getResponseCode: () => 503,
+          getContentText: () => 'Service unavailable',
+        };
+      },
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.code, 'http_503');
+    assert.strictEqual(res.sync.retryable, true);
+    assert.strictEqual(res.sync.attempts, 1);
+    assert.strictEqual(urlFetchCalls.length, 1);
+    assert.strictEqual(
+      sleepCalls.length,
+      0,
+      'Must skip backoff sleep when delay exceeds remaining elapsed budget'
+    );
+  }
+
+  // 20g: gas_outreach/Code.js syncOutreachAttribution uses ATTRIBUTION_SYNC_LOCK_WAIT_MS (5000ms) while keeping INGEST_LOCK_WAIT_MS (15000ms)
+  {
+    const { ctx, lockEvents } = loadOutreachGas(
+      {},
+      { OUTREACH_API_TOKEN: 'outreach-secret' },
+      { lockAvailable: false }
+    );
+    assert.strictEqual(vm.runInContext('ATTRIBUTION_SYNC_LOCK_WAIT_MS', ctx), 5000);
+    assert.strictEqual(vm.runInContext('INGEST_LOCK_WAIT_MS', ctx), 15000);
+
+    const lockedRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'sync_outreach_attribution',
+              token: 'outreach-secret',
+              partners: { the_athletic: { cookieless_landings: 1 } },
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lockedRes.status, 'error');
+    assert.strictEqual(lockedRes.code, 'locked');
+    assert.strictEqual(lockedRes.retryable, true);
+    assert.ok(
+      lockedRes.message.includes('5000ms'),
+      `Expected 5000ms wait in lock error message, got: ${lockedRes.message}`
+    );
+    const tryLockEvents = lockEvents.filter((e) => e.action === 'tryLock');
+    assert.strictEqual(tryLockEvents.length, 1);
+    assert.strictEqual(tryLockEvents[0].waitMs, 5000);
+  }
+
   console.log(
-    '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, fails fast on non-retryables, and exposes lock_timeout metadata'
+    '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, enforces 90s elapsed cap, uses 5s outreach sync lock wait, fails fast on non-retryables, and exposes lock_timeout metadata'
+  );
+}
+
+// Test 21: runOutreachAttributionRollup overwrites in place, trims trailing rows, skips redundant styling, and retains prior rows on setValues failure
+{
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const initialReferrals = [
+    refHeaders,
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      5,
+      '2026-12-22T10:00:00.000Z',
+    ],
+    [
+      '2026-12-22',
+      'panenka',
+      'outreach_email',
+      'partner_outreach_es',
+      'press_kit',
+      'es',
+      '/es/',
+      3,
+      '2026-12-22T11:00:00.000Z',
+    ],
+  ];
+
+  // 21a. Overwrite-then-trim, conditional header styling, and zero-row cleanup
+  const { ctx, sheets } = loadAnalyticsGas({ Outreach_Referrals: initialReferrals });
+  ctx.runOutreachAttributionRollup();
+
+  const summarySheet = sheets.Outreach_Attribution_Rollup;
+  assert.ok(summarySheet, 'Outreach_Attribution_Rollup sheet must be created');
+  assert.strictEqual(
+    summarySheet._clearContentsCalls,
+    0,
+    'runOutreachAttributionRollup must never call clearContents()'
+  );
+  assert.strictEqual(
+    summarySheet._setValuesCalls.length,
+    1,
+    'Initial outreach rollup must write headers + data in one setValues() call'
+  );
+  assert.deepStrictEqual(summarySheet._setValuesCalls[0], {
+    row: 1,
+    col: 1,
+    numRows: 3,
+    numCols: 9,
+  });
+  assert.strictEqual(summarySheet._styleCalls, 1, 'New summary sheet must style row 1 once');
+  assert.strictEqual(summarySheet._deleteRowsCalls.length, 0);
+  assert.strictEqual(summarySheet._rows.length, 3);
+
+  // Shrink from 2 segments to 1 segment
+  sheets.Outreach_Referrals = createMockSheet('Outreach_Referrals', [
+    refHeaders,
+    initialReferrals[1],
+  ]);
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(summarySheet._clearContentsCalls, 0);
+  assert.strictEqual(summarySheet._setValuesCalls.length, 2);
+  assert.deepStrictEqual(summarySheet._setValuesCalls[1], {
+    row: 1,
+    col: 1,
+    numRows: 2,
+    numCols: 9,
+  });
+  assert.deepStrictEqual(
+    summarySheet._deleteRowsCalls,
+    [{ rowPosition: 3, howMany: 1 }],
+    'Shrinking outreach rollup must trim only stale trailing rows'
+  );
+  assert.strictEqual(
+    summarySheet._styleCalls,
+    1,
+    'Matching header row must not trigger redundant styleHeaderRange_ calls'
+  );
+  assert.strictEqual(summarySheet._rows.length, 2);
+  assert.strictEqual(summarySheet._rows[1][0], 'the_athletic');
+
+  // Header mismatch re-triggers styling
+  summarySheet.getRange(1, 1, 1, 1).setValues([['Legacy Source']]);
+  const styleBeforeMismatch = summarySheet._styleCalls;
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(
+    summarySheet._styleCalls,
+    styleBeforeMismatch + 1,
+    'Header mismatch must re-apply styleHeaderRange_'
+  );
+
+  // Zero-segment rollup keeps row 1 headers and trims row 2+
+  sheets.Outreach_Referrals = createMockSheet('Outreach_Referrals', [refHeaders]);
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(summarySheet._clearContentsCalls, 0);
+  assert.strictEqual(summarySheet._rows.length, 1);
+  assert.strictEqual(summarySheet._rows[0][0], 'UTM Source');
+  assert.deepStrictEqual(summarySheet._deleteRowsCalls.slice(-1)[0], {
+    rowPosition: 2,
+    howMany: 1,
+  });
+
+  // 21b. Mid-write setValues failure retains prior Outreach_Attribution_Rollup rows
+  const priorSummaryRows = [
+    [
+      'UTM Source',
+      'UTM Campaign',
+      'UTM Content',
+      'Cookieless Landings',
+      'Consented Visits',
+      'Game Starts',
+      'Press Kit Downloads',
+      'Last Referral At',
+      'Rollup Updated At',
+    ],
+    [
+      'prior_partner',
+      'partner_outreach_en',
+      'hero_cta',
+      9,
+      2,
+      1,
+      0,
+      '2026-12-21T00:00:00.000Z',
+      '2026-12-21T03:00:00.000Z',
+    ],
+  ];
+  const failRun = loadAnalyticsGas({
+    Outreach_Referrals: initialReferrals,
+    Outreach_Attribution_Rollup: priorSummaryRows,
+  });
+  const failSummary = failRun.sheets.Outreach_Attribution_Rollup;
+  failSummary._setFailNextSetValues(new Error('Simulated Sheets RPC timeout on outreach rollup'));
+  assert.throws(
+    () => failRun.ctx.runOutreachAttributionRollup(),
+    /Simulated Sheets RPC timeout on outreach rollup/
+  );
+  assert.strictEqual(failSummary._clearContentsCalls, 0);
+  assert.strictEqual(failSummary._deleteRowsCalls.length, 0);
+  assert.deepStrictEqual(
+    failSummary._rows,
+    priorSummaryRows,
+    'Simulated setValues failure must leave prior Outreach_Attribution_Rollup rows intact'
+  );
+
+  console.log(
+    '  ✓ runOutreachAttributionRollup overwrites in place, trims trailing rows, skips redundant styling, and retains prior rows on setValues failure'
   );
 }
 

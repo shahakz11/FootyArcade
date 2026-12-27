@@ -392,13 +392,18 @@ def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = N
     return chrono_pnum
 
 
+def _is_active_game_entry(game_entry: dict) -> bool:
+    """Return True when a games.json entry represents a live active game (not inactive or coming_soon)."""
+    return game_entry.get("active") is not False and game_entry.get("status") != "coming_soon"
+
+
 def _verify_puzzle_archive_dir(
     dist_dir: Path,
     games_json_path: Path,
     today_date: date | None = None,
     require_puzzle_archive: bool = True,
 ) -> tuple[list[str], int]:
-    """Verify staged games/puzzles/{gameId}/p{N}.json files contain only published puzzles (1 <= N <= today)."""
+    """Verify staged games/puzzles/{gameId}/p{N}.json files are complete, contiguous (1..today), and contain no future puzzles."""
     puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
     if not puzzles_dir.is_dir():
         if require_puzzle_archive and _has_dated_answer_hub_permalinks(dist_dir):
@@ -424,6 +429,7 @@ def _verify_puzzle_archive_dir(
                 f"Cannot validate {PUZZLES_ARCHIVE_SUBDIR}/ due to invalid games.json: {exc}"
             ], 0
 
+    discovered_game_dirs: set[str] = set()
     for entry in sorted(puzzles_dir.iterdir(), key=lambda p: p.name):
         if _is_hidden_or_metadata(entry.name):
             continue
@@ -438,6 +444,7 @@ def _verify_puzzle_archive_dir(
             errors.append(f"Unknown game directory in dist/{PUZZLES_ARCHIVE_SUBDIR}/: {game_id}/")
             continue
 
+        discovered_game_dirs.add(game_id)
         today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
         staged_puzzle_nums: set[int] = set()
         for pfile in sorted(entry.iterdir(), key=lambda p: p.name):
@@ -473,11 +480,36 @@ def _verify_puzzle_archive_dir(
                     f"Mismatched puzzleNum in {rel}: payload has {payload.get('puzzleNum')}, filename has {puzzle_num}"
                 )
 
-        if today_puzzle_num >= 1 and today_puzzle_num not in staged_puzzle_nums:
+        if _is_active_game_entry(game_cfg) and today_puzzle_num >= 1:
+            if today_puzzle_num not in staged_puzzle_nums:
+                errors.append(
+                    f"Missing today's live puzzle JSON in staged archive: "
+                    f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/p{today_puzzle_num}.json "
+                    f"(live today puzzle #{today_puzzle_num} for {game_id})"
+                )
+            missing_historical = [
+                n for n in range(1, today_puzzle_num) if n not in staged_puzzle_nums
+            ]
+            if missing_historical:
+                sample_paths = ", ".join(
+                    f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/p{n}.json" for n in missing_historical[:5]
+                )
+                suffix = ", ..." if len(missing_historical) > 5 else ""
+                errors.append(
+                    f"Missing {len(missing_historical)} historical puzzle JSON(s) in staged archive "
+                    f"for {game_id} (expected contiguous p1.json..p{today_puzzle_num}.json): "
+                    f"{sample_paths}{suffix}"
+                )
+
+    for game_id, game_cfg in sorted(games_by_id.items()):
+        if not _is_active_game_entry(game_cfg):
+            continue
+        today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
+        if today_puzzle_num >= 1 and game_id not in discovered_game_dirs:
             errors.append(
-                f"Missing today's live puzzle JSON in staged archive: "
-                f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/p{today_puzzle_num}.json "
-                f"(live today puzzle #{today_puzzle_num} for {game_id})"
+                f"Missing puzzle archive directory for active game in dist/: "
+                f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/ "
+                f"(expected p1.json..p{today_puzzle_num}.json for {game_id})"
             )
 
     return errors, puzzle_files_checked

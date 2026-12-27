@@ -17,14 +17,17 @@ class TestHintAndLifeToasts(unittest.TestCase):
         self.templates_dir = os.path.join(self.base_dir, "templates")
 
     def test_css_toast_info_styling(self):
-        """Verify .fa-toast-info is styled with radiant amber arcade glow in footy-ui-deferred.css"""
+        """Verify .fa-toast-info uses editorial amber styling without legacy neon glow in footy-ui-deferred.css"""
         deferred_css_path = os.path.join(self.base_dir, "games", "footy-ui-deferred.css")
         with open(deferred_css_path, encoding="utf-8") as f:
             css = f.read()
 
         self.assertIn(".fa-toast-info", css)
-        self.assertIn("#ffd700", css)
-        self.assertIn("rgba(255, 215, 0", css)
+        self.assertIn("Plus Jakarta Sans", css)
+        self.assertIn("#f59e0b", css)
+        self.assertNotIn("#ffd700", css)
+        self.assertNotIn("--fa-toast-info-glow", css)
+        self.assertNotIn("rgba(255, 215, 0", css)
 
     def test_i18n_toast_dictionary_keys(self):
         """Verify toast_life_added and toast_hint_revealed exist for both EN and ES in footy-i18n.js"""

@@ -462,6 +462,18 @@ function run() {
         categoryKey === 'enterprise_scores',
         `${tag}: opt-in pilot note must appear only for enterprise_scores`
       );
+      if (categoryKey === 'enterprise_scores') {
+        assert.ok(
+          pitch.body.includes(isSpanish ? '8 Hubs de Liga' : '8 League Hubs'),
+          `${tag}: enterprise_scores pitch must highlight ${isSpanish ? '8 Hubs de Liga' : '8 League Hubs'}`
+        );
+        assert.ok(
+          isSpanish
+            ? pitch.body.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos')
+            : pitch.body.includes('2-Player Pass & Play across 12 of 12 modes'),
+          `${tag}: enterprise_scores pitch must highlight 2-Player Pass & Play across 12 of 12 modes`
+        );
+      }
       if (categoryKey === 'creator') {
         assert.ok(
           pitch.body.includes(isSpanish ? 'Reto Abierto' : 'Open Challenge'),
@@ -553,7 +565,38 @@ function run() {
       .key,
     'editorial'
   );
-  console.log('  ✓ Verified dynamic prospect category detection');
+
+  // 4b. Verify 100% cross-runtime parity against shared JSON fixture suite
+  const categoryFixtures = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO_ROOT, 'tests', 'fixtures', 'outreach_category_fixtures.json'),
+      'utf8'
+    )
+  );
+  assert.ok(
+    Array.isArray(categoryFixtures) && categoryFixtures.length >= 10,
+    'Expected at least 10 shared category parity fixtures'
+  );
+  for (const fixture of categoryFixtures) {
+    const detected = outreach.detectProspectCategory(
+      fixture.domain,
+      fixture.company,
+      fixture.html,
+      Boolean(fixture.isSpanish),
+      {
+        source: fixture.source || '',
+        categoryBucket: fixture.category_bucket || '',
+      }
+    );
+    assert.strictEqual(
+      detected.key,
+      fixture.expected,
+      `Shared fixture ${fixture.name} (${fixture.domain}): expected ${fixture.expected}, got ${detected.key}`
+    );
+  }
+  console.log(
+    `  ✓ Verified dynamic prospect category detection and ${categoryFixtures.length} shared cross-runtime parity fixtures`
+  );
 
   // 5. Verify firebase.json clickjacking guardrails remain unchanged
   const firebaseConfig = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'firebase.json'), 'utf8'));

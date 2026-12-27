@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime
 import html as html_module
+import inspect
 import json
 import math
 import pathlib
@@ -28,6 +29,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
+from html.parser import HTMLParser
 from typing import Any
 
 _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
@@ -184,6 +186,14 @@ EXCLUDED_DISCOVERY_DOMAINS = (
             "scdn.co",
             "substackcdn.com",
             "googleapis.com",
+            "fonts.googleapis.com",
+            "fonts.gstatic.com",
+            "s.w.org",
+            "cdn.jsdelivr.net",
+            "cdnjs.cloudflare.com",
+            "unpkg.com",
+            "use.typekit.net",
+            "i0.wp.com",
             "fastly.net",
             "akamaized.net",
             "akamaihd.net",
@@ -637,7 +647,6 @@ PREFERRED_EMAIL_LOCAL_PREFIXES = (
 
 SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
-HREF_RE = re.compile(r"""href\s*=\s*(?:"([^"]+)"|'([^']+)')""", re.IGNORECASE)
 META_DESC_RE = re.compile(
     r"""<meta\b[^>]*?(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["'][^>]*?content\s*=\s*(?:"([^"]*)"|'([^']*)')""",
     re.IGNORECASE,
@@ -677,8 +686,19 @@ def is_parked_html(html: str) -> bool:
     return find_parked_html_signature(html) is not None
 
 
-def select_primary_email(emails: list[str] | set[str]) -> tuple[str, list[str]]:
+def select_primary_email(
+    emails: list[str] | set[str],
+    prospect_domain: str | None = None,
+) -> tuple[str, list[str]]:
     """Filters out blocked prefixes / parked domains and selects the best outreach inbox.
+
+    When prospect_domain is provided, accepted emails are prioritized by domain affinity:
+      1. Same domain or subdomain of prospect_domain
+      2. Public webmail domains (PUBLIC_WEBMAIL_DOMAINS)
+      3. Unrelated third-party domains
+
+    Within the highest available tier, PREFERRED_EMAIL_LOCAL_PREFIXES ordering and
+    alphabetical tie-breaking are preserved.
 
     Returns (primary_email_or_empty, rejected_emails).
     """
@@ -697,13 +717,37 @@ def select_primary_email(emails: list[str] | set[str]) -> tuple[str, list[str]]:
     if not accepted:
         return "", rejected
 
-    for prefix in PREFERRED_EMAIL_LOCAL_PREFIXES:
+    clean_prospect = str(prospect_domain or "").strip().lower().rstrip(".")
+    if clean_prospect.startswith("www."):
+        clean_prospect = clean_prospect[4:]
+
+    if clean_prospect:
+        same_domain_tier: list[str] = []
+        webmail_tier: list[str] = []
+        third_party_tier: list[str] = []
+
         for em in accepted:
+            em_domain = em.rsplit("@", 1)[1].strip().rstrip(".")
+            if em_domain == clean_prospect or em_domain.endswith(f".{clean_prospect}"):
+                same_domain_tier.append(em)
+            elif any(
+                em_domain == wm or em_domain.endswith(f".{wm}") for wm in PUBLIC_WEBMAIL_DOMAINS
+            ):
+                webmail_tier.append(em)
+            else:
+                third_party_tier.append(em)
+
+        pool = same_domain_tier or webmail_tier or third_party_tier
+    else:
+        pool = accepted
+
+    for prefix in PREFERRED_EMAIL_LOCAL_PREFIXES:
+        for em in pool:
             local = em.rsplit("@", 1)[0]
             if local == prefix or local.startswith(f"{prefix}.") or local.startswith(f"{prefix}_"):
                 return em, rejected
 
-    return accepted[0], rejected
+    return pool[0], rejected
 
 
 def score_football_relevance(
@@ -1099,6 +1143,26 @@ def extract_website_domain_from_rss(
     return None
 
 
+def _accepts_keyword_arg(fn: Callable[..., Any], arg_name: str) -> bool:
+    """Returns True if callable `fn` accepts `arg_name` as a keyword argument."""
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        p.kind == inspect.Parameter.VAR_KEYWORD
+        or (
+            p.name == arg_name
+            and p.kind
+            in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            )
+        )
+        for p in params
+    )
+
+
 def discover_itunes_podcast_domains(
     language: str,
     normalize_domain: Callable[[str], str],
@@ -1184,6 +1248,9 @@ def discover_itunes_podcast_domains(
     rss_fetcher: Callable[[str], str | None] | None = None
     if fetch_url_fn is not None:
         rss_timeout = min(timeout, 6)
+        supports_cross_host_redirects = _accepts_keyword_arg(
+            fetch_url_fn, "allow_cross_host_redirects"
+        )
 
         def _fetch_rss(feed_u: str) -> str | None:
             effective_timeout = rss_timeout
@@ -1192,12 +1259,14 @@ def discover_itunes_podcast_domains(
                 if remaining <= 0:
                     return None
                 effective_timeout = max(1, min(rss_timeout, int(math.ceil(remaining))))
-            body, _ = fetch_url_fn(
-                feed_u,
-                timeout=effective_timeout,
-                max_bytes=RSS_HEADER_MAX_BYTES,
-                allowed_content_types=RSS_ALLOWED_CONTENT_TYPES,
-            )
+            fetch_kwargs: dict[str, Any] = {
+                "timeout": effective_timeout,
+                "max_bytes": RSS_HEADER_MAX_BYTES,
+                "allowed_content_types": RSS_ALLOWED_CONTENT_TYPES,
+            }
+            if supports_cross_host_redirects:
+                fetch_kwargs["allow_cross_host_redirects"] = True
+            body, _ = fetch_url_fn(feed_u, **fetch_kwargs)
             return body
 
         rss_fetcher = _fetch_rss
@@ -1465,6 +1534,39 @@ def get_curated_directory_seeds(
     return seeds
 
 
+class _OutboundAnchorExtractor(HTMLParser):
+    """Extracts href attribute values from <a> tags outside <head>, <script>, and <style>."""
+
+    _IGNORED_BLOCKS = frozenset({"head", "script", "style"})
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+        self._ignored_counts: dict[str, int] = {tag: 0 for tag in self._IGNORED_BLOCKS}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_lower = tag.lower()
+        if tag_lower == "body":
+            self._ignored_counts["head"] = 0
+            return
+        if tag_lower in self._IGNORED_BLOCKS:
+            self._ignored_counts[tag_lower] += 1
+            return
+        if tag_lower != "a" or any(self._ignored_counts.values()):
+            return
+        for attr_name, attr_val in attrs:
+            if attr_name and attr_name.lower() == "href" and attr_val:
+                cleaned = attr_val.strip()
+                if cleaned:
+                    self.hrefs.append(cleaned)
+                break
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_lower = tag.lower()
+        if tag_lower in self._IGNORED_BLOCKS and self._ignored_counts[tag_lower] > 0:
+            self._ignored_counts[tag_lower] -= 1
+
+
 def extract_outbound_domains_from_html(
     html: str,
     source_domain: str,
@@ -1473,14 +1575,16 @@ def extract_outbound_domains_from_html(
     max_links: int = 8,
     dedupe_domains: Iterable[str] | None = None,
 ) -> list[str]:
-    """Extracts bounded outbound public domains from HTML href attributes."""
+    """Extracts bounded outbound public domains from <a> href attributes outside head/script/style."""
     if not html or max_links <= 0:
         return []
     known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
+    parser = _OutboundAnchorExtractor()
+    parser.feed(html)
+    parser.close()
     found: list[str] = []
     seen: set[str] = {source_domain} | known
-    for m in HREF_RE.findall(html):
-        href = (m[0] or m[1] or "").strip()
+    for href in parser.hrefs:
         if not href or not href.lower().startswith(("http://", "https://")):
             continue
         domain = _extract_domain_from_url(href, normalize_domain)

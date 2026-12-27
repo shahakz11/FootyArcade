@@ -5272,9 +5272,12 @@ updates:
         self.assertRegex(workflow_text, r"(?m)^\s*- diff\s*$")
         self.assertRegex(workflow_text, r"(?m)^\s*- apply\s*$")
 
-        # Read-only default for push/schedule and opt-in apply gated on ADMIN_RULESET_TOKEN
+        # Read-only default for push/schedule and opt-in apply gated on ADMIN_RULESET_TOKEN / ENABLE_RULESET_AUTO_SYNC
         self.assertIn("ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}", workflow_text)
         self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", workflow_text)
+        self.assertIn(
+            "ENABLE_RULESET_AUTO_SYNC: ${{ vars.ENABLE_RULESET_AUTO_SYNC }}", workflow_text
+        )
         self.assertIn("retire_classic:", workflow_text)
         self.assertIn("python3 scripts/sync_branch_protection.py --validate", workflow_text)
         self.assertIn("python3 scripts/sync_branch_protection.py --apply", workflow_text)
@@ -5284,11 +5287,21 @@ updates:
         self.assertIn("issues: write", workflow_text)
         self.assertNotIn("pull_request:", workflow_text)
 
-        # AGENTS.md must document ADMIN_RULESET_TOKEN, workflow dispatch, classic retirement, and drift alerting
+        # Pull request Lint Gate (repo-hygiene) must validate ruleset parity before merge
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        lint_blocks = _parse_workflow_job_blocks(lint_text)
+        self.assertIn(
+            "python3 scripts/sync_branch_protection.py --validate",
+            lint_blocks["repo-hygiene"],
+            "lint.yml repo-hygiene job must run python3 scripts/sync_branch_protection.py --validate on pull_request",
+        )
+
+        # AGENTS.md must document ADMIN_RULESET_TOKEN, ENABLE_RULESET_AUTO_SYNC, workflow dispatch, classic retirement, and drift alerting
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
         for expected in (
             ".github/workflows/sync_branch_protection.yml",
             "ADMIN_RULESET_TOKEN",
+            "ENABLE_RULESET_AUTO_SYNC",
             "Administration: Read and write",
             "action: diff",
             "action: apply",

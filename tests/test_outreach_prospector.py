@@ -503,6 +503,196 @@ class TestOutreachProspector(unittest.TestCase):
             self.assertEqual(len(opened_urls_4), 4)
             self.assertNotIn("https://www.fotmob.com/h4", opened_urls_4)
 
+    def test_fetch_url_cross_host_redirects_opt_in_follows_rss_redirects(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        rss_body = (
+            b'<?xml version="1.0"?><rss><channel>'
+            b"<link>https://footypodcast.example/</link>"
+            b"</channel></rss>"
+        )
+        rss_types = ("application/rss+xml", "application/xml", "text/xml")
+
+        redirect_cases = [
+            (
+                "cross-subdomain-301",
+                "https://feeds.megaphone.fm/footyshow",
+                301,
+                "https://rss.megaphone.fm/footyshow.xml",
+                "https://rss.megaphone.fm",
+            ),
+            (
+                "cross-host-302",
+                "https://feeds.feedburner.com/footyshow",
+                302,
+                "https://feeds.acast.com/public/shows/footyshow",
+                "https://feeds.acast.com",
+            ),
+            (
+                "cross-host-307",
+                "https://feeds.feedburner.com/footyshow",
+                307,
+                "https://feeds.acast.com/public/shows/footyshow",
+                "https://feeds.acast.com",
+            ),
+            (
+                "cross-host-308",
+                "https://feeds.megaphone.fm/footyshow",
+                308,
+                "https://rss.megaphone.fm/footyshow.xml",
+                "https://rss.megaphone.fm",
+            ),
+        ]
+
+        for label, start_url, status_code, target_url, expected_base in redirect_cases:
+            with self.subTest(case=label):
+                opened_urls = []
+
+                def fake_open(req, timeout=8, _start=start_url, _code=status_code, _dst=target_url):
+                    opened_urls.append(req.full_url)
+                    if req.full_url == _start:
+                        raise self._make_redirect_error(req.full_url, _code, _dst)
+                    return self._make_fake_html_response(
+                        rss_body, content_type="application/rss+xml; charset=utf-8"
+                    )
+
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = fake_open
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    body, base_url = outreach_prospector.fetch_url(
+                        start_url,
+                        allowed_content_types=rss_types,
+                        allow_cross_host_redirects=True,
+                    )
+                    self.assertEqual(body, rss_body.decode("utf-8"))
+                    self.assertEqual(base_url, expected_base)
+                    self.assertEqual(opened_urls, [start_url, target_url])
+
+                # Default (allow_cross_host_redirects=False) still rejects cross-subdomain/cross-host
+                default_opened = []
+
+                def fake_open_default(
+                    req, timeout=8, _start=start_url, _code=status_code, _dst=target_url
+                ):
+                    default_opened.append(req.full_url)
+                    if req.full_url == _start:
+                        raise self._make_redirect_error(req.full_url, _code, _dst)
+                    return self._make_fake_html_response(
+                        rss_body, content_type="application/rss+xml; charset=utf-8"
+                    )
+
+                default_opener = mock.MagicMock()
+                default_opener.open.side_effect = fake_open_default
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=default_opener),
+                ):
+                    body, _ = outreach_prospector.fetch_url(
+                        start_url,
+                        allowed_content_types=rss_types,
+                    )
+                    self.assertIsNone(body)
+                    self.assertEqual(default_opened, [start_url])
+
+    def test_fetch_url_cross_host_redirects_blocks_ssrf_and_enforces_limits(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        rss_types = ("application/rss+xml", "application/xml", "text/xml")
+
+        # 1. Blocked URL targets on redirect hop (literal private IP, loopback, port, creds, scheme)
+        blocked_targets = [
+            "http://169.254.169.254/latest/meta-data",
+            "http://127.0.0.1/feed.xml",
+            "http://localhost/feed.xml",
+            "https://[::1]/feed.xml",
+            "https://feeds.acast.com:8443/feed.xml",
+            "https://user:pass@feeds.acast.com/feed.xml",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "ftp://feeds.acast.com/feed.xml",
+        ]
+        for target in blocked_targets:
+            with self.subTest(blocked_target=target):
+                opened_urls = []
+
+                def fake_open(req, timeout=8, _target=target):
+                    opened_urls.append(req.full_url)
+                    raise self._make_redirect_error(req.full_url, 302, _target)
+
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = fake_open
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    body, _ = outreach_prospector.fetch_url(
+                        "https://feeds.feedburner.com/footyshow",
+                        allowed_content_types=rss_types,
+                        allow_cross_host_redirects=True,
+                    )
+                    self.assertIsNone(body)
+                    self.assertEqual(opened_urls, ["https://feeds.feedburner.com/footyshow"])
+
+        # 2. Cross-host redirect whose DNS resolves to a private IP fails closed before hop 2
+        opened_dns_urls = []
+
+        def fake_getaddrinfo(host, *_args, **_kwargs):
+            if host == "feeds.feedburner.com":
+                return public_addr
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))]
+
+        def fake_open_dns(req, timeout=8):
+            opened_dns_urls.append(req.full_url)
+            raise self._make_redirect_error(
+                req.full_url, 301, "https://internal-rebind.example/feed.xml"
+            )
+
+        dns_opener = mock.MagicMock()
+        dns_opener.open.side_effect = fake_open_dns
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=dns_opener),
+        ):
+            body, _ = outreach_prospector.fetch_url(
+                "https://feeds.feedburner.com/footyshow",
+                allowed_content_types=rss_types,
+                allow_cross_host_redirects=True,
+            )
+            self.assertIsNone(body)
+            self.assertEqual(opened_dns_urls, ["https://feeds.feedburner.com/footyshow"])
+
+        # 3. Enforces max_hops on cross-host redirect chains
+        hop_urls = []
+
+        def fake_open_hops(req, timeout=8):
+            hop_urls.append(req.full_url)
+            chain = {
+                "https://hop0.example/feed": "https://hop1.example/feed",
+                "https://hop1.example/feed": "https://hop2.example/feed",
+                "https://hop2.example/feed": "https://hop3.example/feed",
+                "https://hop3.example/feed": "https://hop4.example/feed",
+            }
+            if req.full_url in chain:
+                raise self._make_redirect_error(req.full_url, 302, chain[req.full_url])
+            return self._make_fake_html_response(b"<rss/>", content_type="application/rss+xml")
+
+        hop_opener = mock.MagicMock()
+        hop_opener.open.side_effect = fake_open_hops
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=hop_opener),
+        ):
+            body, _ = outreach_prospector.fetch_url(
+                "https://hop0.example/feed",
+                max_hops=3,
+                allowed_content_types=rss_types,
+                allow_cross_host_redirects=True,
+            )
+            self.assertIsNone(body)
+            self.assertEqual(len(hop_urls), 4)
+            self.assertNotIn("https://hop4.example/feed", hop_urls)
+
     def test_fetch_url_enforces_2mib_response_size_cap(self):
         public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
         oversized = b"a" * (outreach_prospector.MAX_RESPONSE_BYTES + 65536)
@@ -895,7 +1085,7 @@ class TestOutreachProspector(unittest.TestCase):
                 },
             ]
 
-        def fake_scan(domain, *, language="es", source="manual"):
+        def fake_scan(domain, *, language="es", source="manual", category_bucket=""):
             return {
                 "domain": domain,
                 "company": domain.split(".")[0].title(),
@@ -1015,7 +1205,7 @@ class TestOutreachProspector(unittest.TestCase):
                 }
             ]
 
-        def fake_scan(domain, *, language="en", source="manual"):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket=""):
             return {
                 "domain": domain,
                 "company": "Fresh Footy Quiz",
@@ -1343,7 +1533,7 @@ class TestOutreachProspector(unittest.TestCase):
             }
 
         # 1. Partial summary flushed when an unexpected exception aborts scanning
-        def fake_scan_raises(domain, *, language="en", source="manual"):
+        def fake_scan_raises(domain, *, language="en", source="manual", category_bucket=""):
             if domain == "secondfooty.example":
                 raise RuntimeError("simulated scan crash")
             return _ok_scan_result(domain, language, source)
@@ -1377,7 +1567,7 @@ class TestOutreachProspector(unittest.TestCase):
         if hasattr(signal, "SIGTERM"):
             prev_handler = signal.getsignal(signal.SIGTERM)
 
-            def fake_scan_sigterm(domain, *, language="en", source="manual"):
+            def fake_scan_sigterm(domain, *, language="en", source="manual", category_bucket=""):
                 if domain == "secondfooty.example":
                     os.kill(os.getpid(), signal.SIGTERM)
                 return _ok_scan_result(domain, language, source)
@@ -1574,7 +1764,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-futbol-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             call_log.append(("scan", [domain]))
             # Expire time budget right after scanning the first Spanish domain
             if domain == "es-futbol-1.example":
@@ -1872,7 +2062,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             scan_deadlines[language] = deadline
             scanned_domains.append(domain)
             if domain == "en-1.example":
@@ -1941,7 +2131,9 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": "es-slow-2.example", "language": "es", "source": "wikidata_sparql"},
             ]
 
-        def fake_scan_2(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan_2(
+            domain, *, language="en", source="manual", category_bucket="", deadline=None
+        ):
             scan_deadlines2[language] = deadline
             scanned2.append(domain)
             if domain == "en-fast.example":
@@ -2049,7 +2241,7 @@ class TestOutreachProspector(unittest.TestCase):
                 {"domain": f"{lang}-cand-2.example", "language": lang, "source": "curated"},
             ]
 
-        def fake_scan(domain, *, language="en", source="manual", deadline=None):
+        def fake_scan(domain, *, language="en", source="manual", category_bucket="", deadline=None):
             self.assertIsNotNone(deadline)
             self.assertGreater(deadline, clock["now"])
             scanned_by_lang[language].append(domain)
@@ -2351,6 +2543,174 @@ class TestOutreachProspector(unittest.TestCase):
             }
         )
         self.assertEqual(editorial_payload["categoryKey"], "editorial")
+
+    def test_derive_prospect_category_key_shared_parity_fixtures(self):
+        fixtures_path = REPO_ROOT / "tests" / "fixtures" / "outreach_category_fixtures.json"
+        fixtures = json.loads(fixtures_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(fixtures), 10)
+
+        for case in fixtures:
+            with self.subTest(case=case["name"], domain=case["domain"]):
+                actual = outreach_prospector.derive_prospect_category_key(
+                    source=case.get("source", ""),
+                    category_bucket=case.get("category_bucket", ""),
+                    domain=case.get("domain", ""),
+                    company=case.get("company", ""),
+                    html=case.get("html", ""),
+                )
+                self.assertEqual(
+                    actual,
+                    case["expected"],
+                    f"{case['name']} ({case['domain']}): expected {case['expected']}, got {actual}",
+                )
+
+    def test_run_discovery_pipeline_propagates_category_bucket_to_scan_prospect_domain(self):
+        seen_scan_calls = []
+
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {
+                    "domain": "charladefutbol.com",
+                    "source": "curated_directory",
+                    "region": "LATAM",
+                    "category_bucket": "latam_podcast",
+                },
+                {
+                    "domain": "scoutfantasy.example",
+                    "source": "curated_directory",
+                    "region": "GB",
+                    "category_bucket": "football_media",
+                },
+            ]
+
+        real_scan = outreach_prospector.scan_prospect_domain
+
+        def spy_scan(domain, **kwargs):
+            seen_scan_calls.append((domain, dict(kwargs)))
+            return real_scan(domain, **kwargs)
+
+        def fake_fetch(url, **_kwargs):
+            if "charladefutbol.com" in url:
+                return (
+                    '<html lang="es"><head><title>Charla de Fútbol</title></head>'
+                    "<body><main><h1>Actualidad del fútbol y Liga</h1>"
+                    "<p>Contacto: hola@charladefutbol.com</p></main></body></html>",
+                    "https://charladefutbol.com",
+                )
+            return (
+                '<html lang="es"><head><title>Scout Fantasy</title></head>'
+                "<body><main><h1>Fantasy Premier League y fútbol</h1>"
+                "<p>Contacto: team@scoutfantasy.example</p></main>"
+                "<footer><a href='https://youtube.com/@scoutfantasy'>YouTube</a></footer></body></html>",
+                "https://scoutfantasy.example",
+            )
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=spy_scan),
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("es",), max_prospects=5, dry_run=True
+            )
+
+        self.assertEqual(len(seen_scan_calls), 2)
+        self.assertEqual(seen_scan_calls[0][0], "charladefutbol.com")
+        self.assertEqual(seen_scan_calls[0][1].get("category_bucket"), "latam_podcast")
+        self.assertEqual(seen_scan_calls[1][0], "scoutfantasy.example")
+        self.assertEqual(seen_scan_calls[1][1].get("category_bucket"), "football_media")
+
+        by_domain = {p["domain"]: p for p in summary["prospects"]}
+        self.assertEqual(by_domain["charladefutbol.com"]["categoryKey"], "creator")
+        self.assertEqual(by_domain["scoutfantasy.example"]["categoryKey"], "fantasy")
+
+    def test_scan_prospect_domain_crawls_contact_when_homepage_has_only_third_party_email(self):
+        fetched_urls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://footyblog.com":
+                return (
+                    "<html><head><title>FootyBlog - Premier League News</title></head>"
+                    '<body><footer>Built by <a href="mailto:contact@webdesign-agency.com">Agency</a></footer></body></html>',
+                    "https://footyblog.com",
+                )
+            if url == "https://footyblog.com/contact":
+                return (
+                    '<html><body><p>Reach us at <a href="mailto:team@footyblog.com">team@footyblog.com</a></p></body></html>',
+                    "https://footyblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("footyblog.com", language="en")
+
+        self.assertIn("https://footyblog.com/contact", fetched_urls)
+        self.assertNotIn("https://footyblog.com/about", fetched_urls)
+        self.assertEqual(result["primary_email"], "team@footyblog.com")
+        self.assertEqual(
+            set(result["verified_emails"]),
+            {"contact@webdesign-agency.com", "team@footyblog.com"},
+        )
+
+    def test_scan_prospect_domain_prefers_webmail_over_third_party_when_no_same_domain_found(self):
+        fetched_urls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://creatorblog.com":
+                return (
+                    "<html><head><title>Creator Footy - Football Trivia</title></head>"
+                    '<body><footer>Design: <a href="mailto:partners@webdesign-agency.com">Agency</a></footer></body></html>',
+                    "https://creatorblog.com",
+                )
+            if url == "https://creatorblog.com/contact":
+                return (
+                    "<html><body><p>Contact: footycreator@gmail.com</p></body></html>",
+                    "https://creatorblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("creatorblog.com", language="en")
+
+        self.assertIn("https://creatorblog.com/contact", fetched_urls)
+        self.assertEqual(result["primary_email"], "footycreator@gmail.com")
+
+    def test_scan_prospect_domain_decodes_cloudflare_href_on_contact_page(self):
+        key = 0x2A
+        cf_hex = f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in "editorial@footyblog.com")
+
+        def fake_fetch(url, **_kwargs):
+            if url == "https://footyblog.com":
+                return (
+                    "<html><head><title>FootyBlog - Soccer Quiz</title></head>"
+                    "<body><p>Welcome to FootyBlog</p></body></html>",
+                    "https://footyblog.com",
+                )
+            if url == "https://footyblog.com/contact":
+                return (
+                    f'<html><body><a href="/cdn-cgi/l/email-protection#{cf_hex}">Email us</a></body></html>',
+                    "https://footyblog.com",
+                )
+            return None, ""
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("footyblog.com", language="en")
+
+        self.assertEqual(result["primary_email"], "editorial@footyblog.com")
 
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)

@@ -1,7 +1,8 @@
-"""Tests for the canonical Pitch Neon brand system and 1080x1920 vertical social safe zones."""
+"""Tests for the canonical Editorial Emerald brand system and 1080x1920 vertical social safe zones."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import unittest
@@ -12,13 +13,16 @@ from PIL import ImageFont
 
 from scripts.brand_tokens import (
     BRAND_COLORS,
+    BRAND_FONTS,
+    BRAND_TOKENS_PATH,
     BUNDLED_FONT_FILES,
-    DEEP_CHARCOAL,
+    CTA_INK,
+    DARK_EMERALD,
+    DEEP_SLATE,
+    EDITORIAL_EMERALD,
     FRAME_HEIGHT,
     FRAME_WIDTH,
     MUTED_SLATE,
-    PITCH_BLACK,
-    PITCH_NEON,
     RIGHT_RAIL_Y_MAX,
     RIGHT_RAIL_Y_MIN,
     SAFE_BOTTOM,
@@ -26,6 +30,7 @@ from scripts.brand_tokens import (
     SAFE_RIGHT,
     SAFE_TOP,
     SAFE_ZONE,
+    SLATE_CARD,
     TEXT_CRISP,
     is_rect_in_safe_zone,
 )
@@ -65,6 +70,11 @@ def _extract_ts_object_map(source: str, export_name: str) -> dict[str, str]:
 
 class TestShortFormSafeZoneAndBrand(unittest.TestCase):
     def test_brand_tokens_match_marketing_md_and_remotion_theme(self):
+        manifest = json.loads(BRAND_TOKENS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["colors"], BRAND_COLORS)
+        self.assertEqual(manifest["fonts"], BRAND_FONTS)
+        self.assertEqual(manifest["safe_zone"], SAFE_ZONE)
+
         marketing_md = (REPO_ROOT / "MARKETING.md").read_text(encoding="utf-8")
         for token_name, hex_value in BRAND_COLORS.items():
             self.assertIn(
@@ -73,18 +83,31 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
                 f"{token_name} ({hex_value}) missing from MARKETING.md",
             )
 
-        self.assertEqual(PITCH_NEON, "#39FF14")
-        self.assertEqual(PITCH_BLACK, "#0E0E0E")
-        self.assertEqual(DEEP_CHARCOAL, "#131313")
-        self.assertEqual(TEXT_CRISP, "#E5E2E1")
-        self.assertEqual(MUTED_SLATE, "#A3A3A3")
+        self.assertEqual(DARK_EMERALD, "#10B981")
+        self.assertEqual(EDITORIAL_EMERALD, "#059669")
+        self.assertEqual(DEEP_SLATE, "#0F172A")
+        self.assertEqual(SLATE_CARD, "#1E293B")
+        self.assertEqual(TEXT_CRISP, "#F8FAFC")
+        self.assertEqual(MUTED_SLATE, "#94A3B8")
+        self.assertEqual(CTA_INK, "#020617")
 
         theme_ts = (REPO_ROOT / "video_engine" / "src" / "theme.ts").read_text(encoding="utf-8")
+        self.assertIn("brand_tokens.json", theme_ts)
         ts_colors = _extract_ts_object_map(theme_ts, "BRAND_COLORS")
-        self.assertEqual(ts_colors, BRAND_COLORS)
+        self.assertEqual(set(ts_colors.keys()), set(BRAND_COLORS.keys()))
+        for key, expr in ts_colors.items():
+            self.assertEqual(expr, f"brandTokens.colors.{key}")
 
-        ts_safe_zone = {k: int(v) for k, v in _extract_ts_object_map(theme_ts, "SAFE_ZONE").items()}
-        self.assertEqual(ts_safe_zone, SAFE_ZONE)
+        ts_safe_zone = _extract_ts_object_map(theme_ts, "SAFE_ZONE")
+        self.assertEqual(set(ts_safe_zone.keys()), set(SAFE_ZONE.keys()))
+        for key, expr in ts_safe_zone.items():
+            self.assertEqual(expr, f"brandTokens.safe_zone.{key}")
+
+        ts_fonts = _extract_ts_object_map(theme_ts, "BRAND_FONTS")
+        self.assertEqual(set(ts_fonts.keys()), set(BRAND_FONTS.keys()))
+        for key, expr in ts_fonts.items():
+            self.assertEqual(expr, f"brandTokens.fonts.{key}")
+
         self.assertEqual((FRAME_WIDTH, FRAME_HEIGHT), (1080, 1920))
         self.assertEqual((SAFE_TOP, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT), (240, 1520, 48, 920))
         self.assertEqual((RIGHT_RAIL_Y_MIN, RIGHT_RAIL_Y_MAX), (900, 1650))
@@ -114,11 +137,13 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
             self.assertGreater(ts_path.stat().st_size, 10_000)
 
         for role, bold, expected_stem in [
-            ("headline", True, "Anton-Regular"),
-            ("ui", False, "SpaceGrotesk-Regular"),
-            ("ui", True, "SpaceGrotesk-Bold"),
-            ("data", False, "ArchivoNarrow-Regular"),
-            ("data", True, "ArchivoNarrow-Bold"),
+            ("headline", True, "BarlowCondensed-ExtraBold"),
+            ("headline", False, "BarlowCondensed-Bold"),
+            ("headline_italic", True, "BarlowCondensed-ExtraBoldItalic"),
+            ("ui", False, "PlusJakartaSans-Regular"),
+            ("ui", True, "PlusJakartaSans-Bold"),
+            ("data", False, "PlusJakartaSans-Regular"),
+            ("data", True, "PlusJakartaSans-Bold"),
         ]:
             loaded = get_font(42, bold=bold, role=role)
             self.assertIsInstance(loaded, ImageFont.FreeTypeFont)
@@ -129,19 +154,22 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         self.assertNotIn("fonts.googleapis.com", css)
         self.assertNotIn("@import", css)
         self.assertIn("@font-face", css)
-        for family in ("Anton", "Space Grotesk", "Archivo Narrow"):
+        for family in ("Barlow Condensed", "Plus Jakarta Sans"):
             self.assertIn(family, css)
         for font_filename in BUNDLED_FONT_FILES:
             self.assertIn(f"fonts/{font_filename}", css)
+        for legacy in ("#39ff14", "#0e0e0e", "anton", "space grotesk", "archivo narrow"):
+            self.assertNotIn(legacy, css.lower())
 
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", html)
-        self.assertNotIn("#060911", html.upper())
-        self.assertNotIn("#00F0FF", html.upper())
-        self.assertIn(PITCH_NEON, html.upper())
-        self.assertIn(PITCH_BLACK, html.upper())
-        for family in ("Anton", "Space Grotesk", "Archivo Narrow"):
+        for legacy in ("#060911", "#00F0FF", "#39FF14", "#0E0E0E", "ANTON", "SPACE GROTESK", "ARCHIVO NARROW"):
+            self.assertNotIn(legacy, html.upper(), f"Forbidden legacy token {legacy!r} in tight_header_stadium.html")
+        self.assertIn(DARK_EMERALD, html.upper())
+        self.assertIn(DEEP_SLATE, html.upper())
+        self.assertIn(CTA_INK, html.upper())
+        for family in ("Barlow Condensed", "Plus Jakarta Sans"):
             self.assertIn(family, html)
 
         footer_block_match = re.search(r"\.broadcast-footer\s*\{([^}]*)\}", html, flags=re.DOTALL)
@@ -175,8 +203,15 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         forbidden_tokens = [
             "#ff0055",
             "#00f0ff",
-            "CYAN_SHOCK",
-            "ACCENT_PINK",
+            "#39ff14",
+            "pitch_neon",
+            "pitch_black",
+            "deep_charcoal",
+            "anton",
+            "space grotesk",
+            "archivo narrow",
+            "cyan_shock",
+            "accent_pink",
             "(0, 240, 255)",
             "(64, 196, 255)",
             "(0, 230, 118)",
@@ -203,8 +238,13 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
             "#060911",
             "#00F0FF",
             "#FF0055",
-            "rgba(59, 130, 246",
-            "rgba(37, 99, 235",
+            "#39FF14",
+            "RGBA(57, 255, 20",
+            "ANTON",
+            "SPACE GROTESK",
+            "ARCHIVO NARROW",
+            "RGBA(59, 130, 246",
+            "RGBA(37, 99, 235",
         ]
         for component_path in REMOTION_COMPONENTS:
             with self.subTest(component=component_path.name):
@@ -288,7 +328,7 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         self.assertIn("pointer-events: none", source)
         self.assertTrue("bottom: 205px" in source or "bottom: 200px" in source)
         self.assertTrue("top: 124px" in source or "top: 120px" in source)
-        self.assertTrue(PITCH_NEON in source or "PITCH_NEON" in source)
+        self.assertTrue(DARK_EMERALD in source or "DARK_EMERALD" in source)
 
     def test_all_1080_daily_puzzles_fit_ugc_and_arcade_safe_zones(self):
         import csv
