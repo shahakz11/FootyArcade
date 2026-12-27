@@ -696,6 +696,17 @@
       rarity_col_popular: 'Most Pop.',
       rarity_col_rarest: 'Rarest',
       rarity_missed_label: 'Missed',
+      bit_today: "Today's Puzzle",
+      bit_yest: 'Yesterday',
+      bit_days: '{d} days ago',
+      fee_loan: 'Loan',
+      fee_ret: 'Loan Return',
+      fee_free: 'Free Transfer',
+      fee_fl: 'Free / Loan',
+      ho_more: 'More options',
+      ho_data: 'Data info',
+      ho_puz: 'Puzzle',
+      ho_past: 'Past',
     },
     es: {
       switch_to: 'English',
@@ -1391,6 +1402,17 @@
       rarity_col_popular: 'Más Pop.',
       rarity_col_rarest: 'Más Raro',
       rarity_missed_label: 'Fallado',
+      bit_today: 'Puzzle de Hoy',
+      bit_yest: 'Ayer',
+      bit_days: 'Hace {d} días',
+      fee_loan: 'Cesión',
+      fee_ret: 'Fin de Cesión',
+      fee_free: 'Traspaso Libre',
+      fee_fl: 'Libre / Cesión',
+      ho_more: 'Más opciones',
+      ho_data: 'Info de datos',
+      ho_puz: 'Reto',
+      ho_past: 'Anterior',
     },
     pt: {
       switch_to: 'English',
@@ -2075,40 +2097,49 @@
       rarity_col_popular: 'Mais Pop.',
       rarity_col_rarest: 'Mais Raro',
       rarity_missed_label: 'Perdido',
+      bit_today: 'Desafio de Hoje',
+      bit_yest: 'Ontem',
+      bit_days: 'Há {d} dias',
+      fee_loan: 'Empréstimo',
+      fee_ret: 'Fim de Empréstimo',
+      fee_free: 'Transferência Livre',
+      fee_fl: 'Livre / Empréstimo',
+      ho_more: 'Mais opções',
+      ho_data: 'Info de dados',
+      ho_puz: 'Desafio',
+      ho_past: 'Anterior',
     },
   };
 
   const _win = typeof window !== 'undefined' ? window : null;
   const _doc = typeof document !== 'undefined' ? document : null;
   const _path = () => _win?.location?.pathname || '';
-  const _isEs = (p) => p === '/es' || p.startsWith('/es/');
-  const _isPt = (p) => p === '/pt' || p.startsWith('/pt/');
+  const _pfxRe = /^\/([a-z]{2})(?=\/|$)/i;
+  const _pl = (p) => (p.match(_pfxRe)?.[1] || '').toLowerCase();
+  const _isEs = (p) => _pl(p) === 'es';
+  const _isPt = (p) => _pl(p) === 'pt';
 
   let currentLang = _isPt(_path()) ? 'pt' : _isEs(_path()) ? 'es' : 'en';
   const getLang = () => currentLang;
-
-  function isSpanish() {
+  const getLocalePrefix = (l) =>
+    (l = (typeof l === 'string' && l.trim().toLowerCase().slice(0, 2)) || currentLang) === 'en'
+      ? ''
+      : '/' + l;
+  const stripLocalePrefix = (p) => (p ? String(p).replace(_pfxRe, '') || '/' : '');
+  const _isLang = (c) => {
     const p = _path();
     return (
-      getLang() === 'es' ||
-      _doc?.documentElement?.lang === 'es' ||
-      p === '/es' ||
-      p.includes('/es/')
+      currentLang === c ||
+      (_doc?.documentElement?.lang || '').slice(0, 2).toLowerCase() === c ||
+      _pl(p) === c ||
+      p.includes('/' + c + '/')
     );
-  }
-
-  function isPortuguese() {
-    const p = _path();
-    return (
-      getLang() === 'pt' ||
-      (_doc?.documentElement?.lang || '').slice(0, 2).toLowerCase() === 'pt' ||
-      p === '/pt' ||
-      p.includes('/pt/')
-    );
-  }
+  };
+  const isSpanish = () => _isLang('es');
+  const isPortuguese = () => _isLang('pt');
 
   function setLang(lang) {
-    currentLang = lang === 'pt' || lang === 'pt-BR' ? 'pt' : lang === 'es' ? 'es' : 'en';
+    currentLang = /^pt/i.test(lang) ? 'pt' : lang === 'es' ? 'es' : 'en';
     try {
       localStorage.setItem('playmaker_lang', currentLang);
     } catch {}
@@ -2119,10 +2150,10 @@
     val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
 
   function tr(key, fallback, params, langOverride) {
-    const dict = TRANSLATIONS[langOverride || getLang()] || TRANSLATIONS.en;
+    const dict = TRANSLATIONS[langOverride || currentLang] || TRANSLATIONS.en;
     let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
     if (params && typeof params === 'object') {
-      for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, params[k]);
+      for (const k in params) str = str.replaceAll(`{${k}}`, params[k]);
     }
     return str;
   }
@@ -2220,10 +2251,10 @@
   function getHreflangCounterpart(lang) {
     try {
       const o = _win.location.origin;
-      const href = _doc
+      const h = _doc
         .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
         ?.getAttribute('href');
-      const u = href && new URL(href, o);
+      const u = h && new URL(h, o);
       return u && u.origin !== 'null' && (u.origin === o || u.origin === CANONICAL_ORIGIN)
         ? u.pathname
         : null;
@@ -2241,14 +2272,14 @@
     _isPt(p)
       ? p
       : R_PT[n] ||
-        (R_PT[p.replace(/^\/es\//, '/').replace(/_d[1-7](?=\.html$)/, '')]
-          ? '/pt' + p.replace(/^\/es/, '')
+        (R_PT[stripLocalePrefix(p).replace(/_d[1-7](?=\.html$)/, '')]
+          ? '/pt' + stripLocalePrefix(p)
           : getHreflangCounterpart('pt-BR'));
 
-  function hasPortugueseCounterpart() {
+  const hasPortugueseCounterpart = () => {
     const p = _path() || '/';
     return Boolean(_ptOf(p, _norm(p)));
-  }
+  };
 
   function getCounterpartUrl(targetLang) {
     const loc = _win?.location;
@@ -2258,6 +2289,7 @@
     const n = _norm(p);
     const isEs = _isEs(p);
     const isPt = _isPt(p);
+    const s = stripLocalePrefix(p);
     const dest =
       targetLang === 'pt' || targetLang === 'pt-BR'
         ? _ptOf(p, n) || '/pt/'
@@ -2265,8 +2297,8 @@
           ? R_EN[n] ||
             (isEs
               ? p
-              : /^\/(?:(?:pt\/)?games\/|(?:about|contact|privacy|terms)\.html$)/.test(p)
-                ? '/es/' + p.replace(/^\/(?:pt\/)?/, '')
+              : /^\/(?:games\/|(?:about|contact|privacy|terms)\.html$)/.test(s)
+                ? '/es' + s
                 : getHreflangCounterpart('es') ||
                   (n.startsWith('/leagues/')
                     ? '/es/ligas/' + n.slice(9)
@@ -2276,8 +2308,8 @@
           : R_ES[n] ||
             (!isEs && !isPt
               ? p
-              : /^\/(?:es|pt)\/games\//.test(p)
-                ? p.slice(3)
+              : /^\/games\//.test(s)
+                ? s
                 : getHreflangCounterpart('en') ||
                   (n.startsWith('/es/ligas/')
                     ? '/leagues/' + n.slice(10)
@@ -2285,7 +2317,7 @@
                       ? '/clubs/' + n.slice(11)
                       : isPt
                         ? '/'
-                        : '/' + p.replace(/^\/es\/?/, '')));
+                        : s));
     return dest + suf;
   }
 
@@ -2461,17 +2493,6 @@
     FWD: 'DEL',
   };
 
-  const _tx = (map, val, lang, upper) => {
-    if (!val) return '';
-    return (lang || getLang()) === 'es'
-      ? map[upper ? String(val).trim().toUpperCase() : val] || val
-      : val;
-  };
-  const translateZone = (z, l) => _tx(ZONES_ES, z, l, true);
-  const translatePosition = (p, l) => _tx(POSITIONS_ES, p, l);
-  const translateNationality = (n, l) => _tx(NATIONALITIES_ES, n, l);
-  const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);
-
   const MATCH_ROUNDS_ES = {};
   _fill(
     MATCH_ROUNDS_ES,
@@ -2487,20 +2508,6 @@
       'classic;Clásico'
   );
 
-  function translateMatchRound(round, lang) {
-    if (!round) return '';
-    const raw = String(round).trim();
-    if ((lang || getLang()) !== 'es') return raw;
-    const m = raw.match(/^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$/i);
-    if (m) return 'Jornada ' + (m[1] || m[2]);
-    const leg = raw.match(/\s+(1st|2nd)\s+leg$/i);
-    const base = leg ? raw.slice(0, leg.index).trim() : raw;
-    const tx = MATCH_ROUNDS_ES[base.toLowerCase()];
-    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : ' (Vuelta)') : '');
-    const g = raw.match(/^group\s+([a-z0-9]+)$/i);
-    return g ? 'Grupo ' + g[1].toUpperCase() : raw;
-  }
-
   const FORM_MODS_ES = {
     'double 6': 'doble pivote',
     diamond: 'Rombo',
@@ -2509,24 +2516,232 @@
     flat: 'en línea',
   };
 
+  const POSITIONS_PT = {};
+  _fill(
+    POSITIONS_PT,
+    'Forward|Attack|Attacker;Atacante\n' +
+      'Midfield|Midfielder;Meio-campista\n' +
+      'Defender|Defence|Defense;Defensor\n' +
+      'Goalkeeper|Keeper;Goleiro\n' +
+      'Centre-Back|Center-Back;Zagueiro\n' +
+      'Left-Back;Lateral Esquerdo\n' +
+      'Right-Back;Lateral Direito\n' +
+      'Central Midfield;Meia Central\n' +
+      'Attacking Midfield;Meia-Atacante\n' +
+      'Defensive Midfield;Volante\n' +
+      'Left Winger;Ponta Esquerda\n' +
+      'Right Winger;Ponta Direita\n' +
+      'Second Striker;Segundo Atacante\n' +
+      'Centre-Forward;Centroavante'
+  );
+
+  const NATIONALITIES_PT = {};
+  const DEMONYMS_PT = {};
+  _each(
+    'Albania;Albânia;albanês\n' +
+      'Algeria;Argélia;argelino\n' +
+      'Argentina;;argentino\n' +
+      'Armenia;Armênia;armênio\n' +
+      'Australia;Austrália;australiano\n' +
+      'Austria;Áustria;austríaco\n' +
+      'Azerbaijan;Azerbaijão;\n' +
+      'Belarus;Bielorrússia;\n' +
+      'Belgium;Bélgica;belga\n' +
+      'Benin;Benim;\n' +
+      'Bolivia;Bolívia;boliviano\n' +
+      'Bosnia-Herzegovina|Bosnia and Herzegovina|Bosnia & Herzegovina;Bósnia e Herzegovina;bósnio\n' +
+      'Brazil;Brasil;brasileiro\n' +
+      'Bulgaria;Bulgária;búlgaro\n' +
+      'Cameroon;Camarões;camaronês\n' +
+      'Canada;Canadá;canadense\n' +
+      'Cape Verde;Cabo Verde;\n' +
+      'Central African Republic;República Centro-Africana;\n' +
+      'Chile;;chileno\n' +
+      'China|Haiti|Suriname|Togo;;\n' +
+      'Colombia;Colômbia;colombiano\n' +
+      'Comoros;Comores;\n' +
+      'Costa Rica;;costarriquenho\n' +
+      'Croatia;Croácia;croata\n' +
+      'Curacao;Curaçao;\n' +
+      'Cyprus;Chipre;\n' +
+      'Czech Republic|Czechia;República Tcheca;tcheco\n' +
+      'DR Congo|Democratic Republic of the Congo;RD Congo;congolês\n' +
+      'Denmark;Dinamarca;dinamarquês\n' +
+      'Dominican Republic;República Dominicana;\n' +
+      'Ecuador;Equador;equatoriano\n' +
+      'Egypt;Egito;egípcio\n' +
+      'England;Inglaterra;inglês\n' +
+      'Equatorial Guinea;Guiné Equatorial;\n' +
+      'Europe;Europa;\n' +
+      'Faroe Islands;Ilhas Faroé;\n' +
+      'Finland;Finlândia;finlandês\n' +
+      'France;França;francês\n' +
+      'French Guiana;Guiana Francesa;\n' +
+      'Gabon;Gabão;gabonês\n' +
+      'Georgia;Geórgia;georgiano\n' +
+      'Germany;Alemanha;alemão\n' +
+      'Ghana;Gana;ganês\n' +
+      'Greece;Grécia;grego\n' +
+      'Grenada;Granada;\n' +
+      'Guadeloupe;Guadalupe;\n' +
+      'Guinea-Bissau;Guiné-Bissau;guineense\n' +
+      'Guinea;Guiné;guineense\n' +
+      'Honduras;;hondurenho\n' +
+      'Hungary;Hungria;húngaro\n' +
+      'Iceland;Islândia;islandês\n' +
+      'Iran;Irã;iraniano\n' +
+      'Israel;;israelense\n' +
+      'Italy;Itália;italiano\n' +
+      "Ivory Coast|Côte d'Ivoire;Costa do Marfim;marfinense\n" +
+      'Jamaica;;jamaicano\n' +
+      'Japan;Japão;japonês\n' +
+      'Jordan;Jordânia;\n' +
+      'Kenya;Quênia;\n' +
+      'Kosovo;;kosovar\n' +
+      'Latvia;Letônia;\n' +
+      'Libya;Líbia;\n' +
+      'Lithuania;Lituânia;\n' +
+      'Luxembourg;Luxemburgo;\n' +
+      'Malaysia;Malásia;\n' +
+      'Mali;;malinês\n' +
+      'Mauritius;Maurício;\n' +
+      'Mexico;México;mexicano\n' +
+      'Monaco;Mônaco;\n' +
+      'Montenegro;;montenegrino\n' +
+      'Morocco;Marrocos;marroquino\n' +
+      'Netherlands;Países Baixos;holandês\n' +
+      'New Caledonia;Nova Caledônia;\n' +
+      'New Zealand;Nova Zelândia;neozelandês\n' +
+      'Nigeria;Nigéria;nigeriano\n' +
+      'North Macedonia;Macedônia do Norte;macedônio\n' +
+      'Northern Ireland;Irlanda do Norte;norte-irlandês\n' +
+      'Norway;Noruega;norueguês\n' +
+      'Panama;Panamá;panamenho\n' +
+      'Paraguay;Paraguai;paraguaio\n' +
+      'Peru;;peruano\n' +
+      'Philippines;Filipinas;\n' +
+      'Poland;Polônia;polonês\n' +
+      'Portugal;;português\n' +
+      'Qatar;Catar;catariano\n' +
+      'Republic of Ireland|Ireland;Irlanda;irlandês\n' +
+      'Romania;Romênia;romeno\n' +
+      'Russia;Rússia;\n' +
+      'Sao Tome and Principe;São Tomé e Príncipe;\n' +
+      'Saudi Arabia;Arábia Saudita;saudita\n' +
+      'Scotland;Escócia;escocês\n' +
+      'Senegal;;senegalês\n' +
+      'Serbia;Sérvia;sérvio\n' +
+      'Sierra Leone;Serra Leoa;\n' +
+      'Slovakia;Eslováquia;eslovaco\n' +
+      'Slovenia;Eslovênia;esloveno\n' +
+      'South Africa;África do Sul;sul-africano\n' +
+      'South Korea|Korea, South;Coreia do Sul;sul-coreano\n' +
+      'Spain;Espanha;espanhol\n' +
+      'Sweden;Suécia;sueco\n' +
+      'Switzerland;Suíça;suíço\n' +
+      'Syria;Síria;\n' +
+      'The Gambia;Gâmbia;\n' +
+      'Trinidad and Tobago;Trinidad e Tobago;trinitário\n' +
+      'Tunisia;Tunísia;tunisiano\n' +
+      'Turkey;Turquia;turco\n' +
+      'Türkiye;-;turco\n' +
+      'USA|United States;Estados Unidos;norte-americano\n' +
+      'Ukraine;Ucrânia;ucraniano\n' +
+      'United Arab Emirates;Emirados Árabes Unidos;\n' +
+      'United Kingdom;Reino Unido;\n' +
+      'Uruguay;Uruguai;uruguaio\n' +
+      'Uzbekistan;Uzbequistão;\n' +
+      'Venezuela;;venezuelano\n' +
+      'Wales;País de Gales;galês\n' +
+      'Zimbabwe;Zimbábue;',
+    (keys, nat, dem) => {
+      keys.split('|').forEach((k) => {
+        if (nat !== '-') NATIONALITIES_PT[k] = nat || k;
+        if (dem) DEMONYMS_PT[k] = dem;
+      });
+    }
+  );
+
+  const ZONES_PT = {
+    GK: 'GOL',
+    DEF: 'DEF',
+    MID: 'MEI',
+    FWD: 'ATA',
+  };
+
+  const MATCH_ROUNDS_PT = {};
+  _fill(
+    MATCH_ROUNDS_PT,
+    'group stage;Fase de Grupos\n' +
+      'last 16|round of 16;Oitavas de Final\n' +
+      'round of 32;Segunda Fase\n' +
+      'quarter-finals|quarter-final;Quartas de Final\n' +
+      'semi-finals;Semifinais\n' +
+      'semi-final;Semifinal\n' +
+      'final;Final\n' +
+      'third place|3rd place;Terceiro Lugar\n' +
+      'intermediate stage;Fase Intermediária\n' +
+      'play-offs|playoffs;Playoffs\n' +
+      'classic;Clássico'
+  );
+
+  const FORM_MODS_PT = {
+    'double 6': 'dois volantes',
+    diamond: 'losango',
+    attacking: 'ofensivo',
+    defending: 'defensivo',
+    flat: 'em linha',
+  };
+
+  const _tx = (maps, val, lang, upper) => {
+    if (!val) return '';
+    const map = maps[lang || getLang()];
+    return map ? map[upper ? String(val).trim().toUpperCase() : val] || val : val;
+  };
+  const translateZone = (z, l) => _tx({ es: ZONES_ES, pt: ZONES_PT }, z, l, true);
+  const translatePosition = (p, l) => _tx({ es: POSITIONS_ES, pt: POSITIONS_PT }, p, l);
+  const translateNationality = (n, l) => _tx({ es: NATIONALITIES_ES, pt: NATIONALITIES_PT }, n, l);
+  const translateDemonym = (n, l) => _tx({ es: DEMONYMS_ES, pt: DEMONYMS_PT }, n, l);
+
+  function translateMatchRound(round, lang) {
+    if (!round) return '';
+    const raw = String(round).trim();
+    const active = lang || getLang();
+    if (active !== 'es' && active !== 'pt') return raw;
+    const isPt = active === 'pt';
+    const rounds = isPt ? MATCH_ROUNDS_PT : MATCH_ROUNDS_ES;
+    const m = raw.match(/^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$/i);
+    if (m) return isPt ? (m[1] || m[2]) + 'ª Rodada' : 'Jornada ' + (m[1] || m[2]);
+    const leg = raw.match(/\s+(1st|2nd)\s+leg$/i);
+    const base = leg ? raw.slice(0, leg.index).trim() : raw;
+    const tx = rounds[base.toLowerCase()];
+    if (tx)
+      return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : isPt ? ' (Volta)' : ' (Vuelta)') : '');
+    const g = raw.match(/^group\s+([a-z0-9]+)$/i);
+    return g ? 'Grupo ' + g[1].toUpperCase() : raw;
+  }
+
   function translateFormation(formation, lang) {
     if (!formation) return '';
     const raw = String(formation).trim();
-    return (lang || getLang()) === 'es'
+    const active = lang || getLang();
+    const mods = active === 'pt' ? FORM_MODS_PT : active === 'es' ? FORM_MODS_ES : null;
+    return mods
       ? raw.replace(
           /\b(double\s+6|diamond|attacking|defending|flat)\b/gi,
-          (m) => FORM_MODS_ES[m.toLowerCase().replace(/\s+/, ' ')] || m
+          (m) => mods[m.toLowerCase().replace(/\s+/, ' ')] || m
         )
       : raw;
   }
 
   function renderLanguageSwitcher() {
-    const cur = getLang();
-    const mk = (code, up, active, hl) =>
-      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${hl || code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    const mk = (c) => {
+      const a = currentLang === c,
+        u = c.toUpperCase();
+      return `<a href="${getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" class="px-2 py-0.5 rounded transition-all ${a ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + c + '_title')}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${a ? u : `<span lang="${c}">${u}</span>`}</a>`;
+    };
     const sep = '<span class="text-white/20 text-[10px]">|</span>';
-    const ptPart = hasPortugueseCounterpart() ? sep + mk('pt', 'PT', cur === 'pt', 'pt-BR') : '';
-    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', 'EN', cur === 'en')}${sep}${mk('es', 'ES', cur === 'es')}${ptPart}</div>`;
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en')}${sep}${mk('es')}${hasPortugueseCounterpart() ? sep + mk('pt') : ''}</div>`;
   }
 
   function applyTranslations(root) {
@@ -2549,6 +2764,8 @@
 
   global.FootyI18n = {
     getLang,
+    getLocalePrefix,
+    stripLocalePrefix,
     setLang,
     isSpanish,
     isPortuguese,

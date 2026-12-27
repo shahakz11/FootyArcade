@@ -286,16 +286,17 @@ console.log('  ✓ games/footy-top10-engine.js returns fallback text when key is
     'footy-permalink.js must not define a local isSpanish() function'
   );
   assert.ok(
-    LEAGUE_SRC.includes('FootyI18n.isSpanish()'),
-    'footy-league-mode.js must call FootyI18n.isSpanish()'
+    LEAGUE_SRC.includes('FootyI18n.getLang()'),
+    'footy-league-mode.js must call FootyI18n.getLang()'
   );
   assert.ok(
-    LEAGUE_HUB_SRC.includes('FootyI18n.isSpanish()'),
-    'footy-league-hub.js must call FootyI18n.isSpanish()'
+    LEAGUE_HUB_SRC.includes('FootyI18n.isSpanish()') ||
+      LEAGUE_HUB_SRC.includes('FootyI18n.getLang()'),
+    'footy-league-hub.js must call FootyI18n.isSpanish() or FootyI18n.getLang()'
   );
   assert.ok(
-    PERMALINK_SRC.includes('FootyI18n.isSpanish()'),
-    'footy-permalink.js must call FootyI18n.isSpanish()'
+    PERMALINK_SRC.includes('FootyI18n.getLang()'),
+    'footy-permalink.js must call FootyI18n.getLang()'
   );
 }
 console.log('  ✓ footy-league-mode.js and footy-permalink.js delegate to FootyI18n.isSpanish()');
