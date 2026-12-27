@@ -2530,8 +2530,14 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/pt/games/top_transfers.html", "Top Transferências"),
             ("/pt/games/transfer_destination.html", "Destino da Transferência"),
             ("/pt/games/top_scorers.html", "Artilheiros"),
-            ("/pt/games/linem_up.html", "Escalação"),
+            ("/pt/games/club_connect.html", "Conexão de Clubes"),
+            ("/pt/games/player_chain.html", "Cadeia de Jogadores"),
+            ("/pt/games/played_with.html", "Jogou Com"),
             ("/pt/games/passport_fc.html", "Passaporte FC"),
+            ("/pt/games/this_and_that.html", "Isso e Aquilo"),
+            ("/pt/games/anyone_but.html", "Qualquer Um Menos"),
+            ("/pt/games/linem_up.html", "Escalação"),
+            ("/pt/games/teammates.html", "Companheiros"),
             ("/pt/games/more_or_less.html", "Mais ou Menos"),
         ]
     elif is_es:

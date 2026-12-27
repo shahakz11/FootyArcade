@@ -661,6 +661,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-club_connect-es.png",
       "twitter_image_alt": "Playmaker - Adivina el Club de Fútbol (Conexión de Clubes)"
+    },
+    "pt": {
+      "title": "Adivinhe o Clube de Futebol - Conexão de Clubes | Playmaker",
+      "description": "Cinco jogadores foram contratados pelo mesmo clube misterioso. Adivinhe o clube antes de revelar todas as 5 pistas neste puzzle diário grátis no Playmaker.",
+      "keywords": "conexão de clubes, adivinhe o clube, quiz de clubes futebol, transferências futebol, trivia de futebol, playmaker",
+      "og_title": "Adivinhe o Clube de Futebol - Conexão de Clubes | Playmaker",
+      "og_description": "Cinco jogadores foram contratados pelo mesmo clube misterioso. Adivinhe o clube antes de revelar todas as 5 pistas neste puzzle diário grátis no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/club_connect.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-club_connect-pt.png",
+      "og_image_alt": "Playmaker - Adivinhe o Clube de Futebol (Conexão de Clubes)",
+      "twitter_title": "Adivinhe o Clube de Futebol - Conexão de Clubes | Playmaker",
+      "twitter_description": "Cinco jogadores foram contratados pelo mesmo clube misterioso. Adivinhe o clube antes de revelar todas as 5 pistas neste puzzle diário grátis no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-club_connect-pt.png",
+      "twitter_image_alt": "Playmaker - Adivinhe o Clube de Futebol (Conexão de Clubes)",
+      "jsonld": {
+        "video_game_name": "Adivinhe o Clube de Futebol - Conexão de Clubes",
+        "video_game_description": "Cinco jogadores foram contratados pelo mesmo clube misterioso. Adivinhe o clube antes de revelar todas as 5 pistas neste puzzle diário grátis no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Conexão de Clubes",
+        "howto_name": "Como jogar Conexão de Clubes",
+        "howto_description": "Passo a passo para jogar Conexão de Clubes no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Analise a primeira contratação revelada",
+            "text": "Comece com a primeira carta visível, correspondente à transferência mais barata entre os cinco jogadores."
+          },
+          {
+            "name": "Adivinhe o clube misterioso",
+            "text": "Escolha o clube que contratou os cinco jogadores. Cada erro custa 1 de suas 3 vidas e revela o próximo jogador."
+          },
+          {
+            "name": "Resolva com o mínimo de pistas",
+            "text": "Descubra o clube em comum o quanto antes para alcançar a pontuação máxima e manter sua sequência diária."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Conexão de Clubes?",
+            "answer": "Conexão de Clubes é um puzzle diário gratuito do Playmaker onde cinco jogadores compartilham um único clube comprador que contratou todos eles."
+          },
+          {
+            "question": "Quantas vidas tenho em Conexão de Clubes?",
+            "answer": "Você começa com 3 vidas em Conexão de Clubes. Cada erro custa 1 vida e desbloqueia a próxima carta de jogador."
+          },
+          {
+            "question": "Como os jogadores são ordenados em Conexão de Clubes?",
+            "answer": "As cinco contratações são exibidas da transferência mais barata para a mais cara segundo dados verificados do Transfermarkt até junho de 2026."
+          },
+          {
+            "question": "Posso jogar Conexão de Clubes no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
+          }
+        ]
+      }
     }
   },
   "player_chain": {
@@ -784,6 +845,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-player_chain-es.png",
       "twitter_image_alt": "Playmaker - Adivina el Jugador por Clubes (Cadena de Jugadores)"
+    },
+    "pt": {
+      "title": "Adivinhe o Jogador por Clubes - Cadeia | Playmaker",
+      "description": "Adivinhe o Jogador Misterioso do Dia em Cadeia de Jogadores nomeando atletas que conectam uma cadeia crescente de clubes grátis no Playmaker.",
+      "keywords": "cadeia de jogadores, adivinhe o jogador, wordle de futebol, trivia de futebol, quiz de carreiras, playmaker",
+      "og_title": "Adivinhe o Jogador por Clubes - Cadeia | Playmaker",
+      "og_description": "Adivinhe o Jogador Misterioso do Dia em Cadeia de Jogadores nomeando atletas que conectam uma cadeia crescente de clubes grátis no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/player_chain.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-player_chain-pt.png",
+      "og_image_alt": "Playmaker - Adivinhe o Jogador por Clubes (Cadeia de Jogadores)",
+      "twitter_title": "Adivinhe o Jogador por Clubes - Cadeia | Playmaker",
+      "twitter_description": "Adivinhe o Jogador Misterioso do Dia em Cadeia de Jogadores nomeando atletas que conectam uma cadeia crescente de clubes grátis no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-player_chain-pt.png",
+      "twitter_image_alt": "Playmaker - Adivinhe o Jogador por Clubes (Cadeia de Jogadores)",
+      "jsonld": {
+        "video_game_name": "Adivinhe o Jogador por Clubes - Cadeia de Jogadores",
+        "video_game_description": "Adivinhe o Jogador Misterioso do Dia em Cadeia de Jogadores nomeando atletas que conectam uma cadeia crescente de clubes grátis no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Cadeia de Jogadores",
+        "howto_name": "Como jogar Cadeia de Jogadores",
+        "howto_description": "Passo a passo para jogar Cadeia de Jogadores no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Conecte a cadeia de clubes",
+            "text": "Nomeie qualquer jogador que tenha atuado em todos os clubes visíveis na cadeia progressiva."
+          },
+          {
+            "name": "Desbloqueie pistas passo a passo",
+            "text": "Cada acerto adiciona o próximo clube e pistas de nacionalidade ou posição enquanto você protege suas 5 vidas."
+          },
+          {
+            "name": "Adivinhe o Jogador Misterioso",
+            "text": "Complete todas as etapas ou acerte o Jogador Misterioso do Dia a qualquer momento para vitória imediata."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Cadeia de Jogadores?",
+            "answer": "Cadeia de Jogadores é um puzzle diário gratuito do Playmaker onde você deduz o Jogador Misterioso do Dia nomeando atletas que cumprem uma cadeia crescente de clubes."
+          },
+          {
+            "question": "Quantas vidas tenho em Cadeia de Jogadores?",
+            "answer": "Você tem 5 vidas em Cadeia de Jogadores. Cada erro custa 1 vida, e acertar o Jogador Misterioso garante vitória instantânea."
+          },
+          {
+            "question": "Quais dados sustentam Cadeia de Jogadores?",
+            "answer": "Cadeia de Jogadores usa históricos profissionais de clubes e transferências verificados no Transfermarkt até junho de 2026."
+          },
+          {
+            "question": "Posso jogar Cadeia de Jogadores no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
+          }
+        ]
+      }
     }
   },
   "played_with": {
@@ -907,6 +1029,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-es.png",
       "twitter_image_alt": "Playmaker - Jugó Con (Adivina el Jugador por 5 Compañeros)"
+    },
+    "pt": {
+      "title": "Jogou Com: Adivinhe o Jogador por 5 Companheiros | Playmaker",
+      "description": "Adivinhe o jogador misterioso com 5 companheiros ordenados do 20º ao #1 com mais jogos juntos. Jogue grátis todos os dias sem cadastro no Playmaker.",
+      "keywords": "jogou com, adivinhe o jogador, companheiros de equipe, trivia de futebol, quiz diário futebol, playmaker",
+      "og_title": "Jogou Com: Adivinhe o Jogador por 5 Companheiros | Playmaker",
+      "og_description": "Adivinhe o jogador misterioso com 5 companheiros ordenados do 20º ao #1 com mais jogos juntos. Jogue grátis todos os dias sem cadastro no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/played_with.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-played_with-pt.png",
+      "og_image_alt": "Playmaker - Jogou Com (Adivinhe o Jogador por 5 Companheiros)",
+      "twitter_title": "Jogou Com: Adivinhe o Jogador por 5 Companheiros | Playmaker",
+      "twitter_description": "Adivinhe o jogador misterioso com 5 companheiros ordenados do 20º ao #1 com mais jogos juntos. Jogue grátis todos os dias sem cadastro no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-played_with-pt.png",
+      "twitter_image_alt": "Playmaker - Jogou Com (Adivinhe o Jogador por 5 Companheiros)",
+      "jsonld": {
+        "video_game_name": "Jogou Com: Adivinhe o Jogador por 5 Companheiros",
+        "video_game_description": "Adivinhe o jogador misterioso com 5 companheiros ordenados do 20º ao #1 com mais jogos juntos. Jogue grátis todos os dias sem cadastro no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Jogou Com",
+        "howto_name": "Como jogar Jogou Com",
+        "howto_description": "Passo a passo para jogar Jogou Com, o desafio diário Adivinhe o Jogador do Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Analise o primeiro companheiro",
+            "text": "Comece com o 20º companheiro mais frequente do jogador misterioso e o total de partidas oficiais juntos."
+          },
+          {
+            "name": "Deduza o jogador misterioso",
+            "text": "Envie seu palpite no buscador antes de perder suas 5 vidas, ou pule para revelar o próximo companheiro."
+          },
+          {
+            "name": "Resolva com menos pistas",
+            "text": "Avance pelo 10º, 5º, 2º e #1 companheiro mais frequente para descobrir o craque o quanto antes."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Jogou Com?",
+            "answer": "Jogou Com é um desafio diário Adivinhe o Jogador do Playmaker onde cinco companheiros do craque misterioso são revelados do 20º ao #1 com mais jogos oficiais juntos."
+          },
+          {
+            "question": "Quantas vidas tenho em Jogou Com?",
+            "answer": "Você dispõe de 5 vidas em Jogou Com. Cada erro custa 1 vida e desbloqueia a próxima carta de companheiro."
+          },
+          {
+            "question": "Quais partidas contam em Jogou Com?",
+            "answer": "Jogou Com contabiliza partidas oficiais profissionais juntos por clubes desde 2012 nas grandes ligas e competições europeias segundo o Transfermarkt, atualizados até junho de 2026."
+          },
+          {
+            "question": "Posso jogar Jogou Com no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
+          }
+        ]
+      }
     }
   },
   "passport_fc": {
@@ -1209,6 +1392,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-this_and_that-es.png",
       "twitter_image_alt": "Playmaker - Cuadrícula de Fútbol (Esto y Aquello)"
+    },
+    "pt": {
+      "title": "Quiz Grade de Futebol - Isso e Aquilo | Playmaker",
+      "description": "Jogue grátis nossa Grade de Futebol diária. Nomeie todos os jogadores que cumprem ambas as condições com dados verificados do Transfermarkt.",
+      "keywords": "isso e aquilo, grade de futebol, quiz de interseção futebol, trivia de futebol, desafio diário futebol, playmaker",
+      "og_title": "Quiz Grade de Futebol - Isso e Aquilo | Playmaker",
+      "og_description": "Jogue grátis nossa Grade de Futebol diária. Nomeie todos os jogadores que cumprem ambas as condições com dados verificados do Transfermarkt.",
+      "og_url": "https://playmaker.best/pt/games/this_and_that.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-this_and_that-pt.png",
+      "og_image_alt": "Playmaker - Quiz Grade de Futebol (Isso e Aquilo)",
+      "twitter_title": "Quiz Grade de Futebol - Isso e Aquilo | Playmaker",
+      "twitter_description": "Jogue grátis nossa Grade de Futebol diária. Nomeie todos os jogadores que cumprem ambas as condições com dados verificados do Transfermarkt.",
+      "twitter_image": "https://playmaker.best/assets/og/game-this_and_that-pt.png",
+      "twitter_image_alt": "Playmaker - Grade de Futebol (Isso e Aquilo)",
+      "jsonld": {
+        "video_game_name": "Quiz Grade de Futebol - Isso e Aquilo",
+        "video_game_description": "Jogue grátis nossa Grade de Futebol diária. Nomeie todos os jogadores que cumprem ambas as condições com dados verificados do Transfermarkt.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Isso e Aquilo",
+        "howto_name": "Como jogar Isso e Aquilo",
+        "howto_description": "Passo a passo para jogar Isso e Aquilo, a Grade de Futebol diária do Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Leia ambas as condições",
+            "text": "Confira os dois critérios no topo, como passagens por dois clubes, combinações de clube e seleção, ligas ou grandes títulos."
+          },
+          {
+            "name": "Encontre cada jogador válido",
+            "text": "Pesquise e envie jogadores que cumpram ambas as afirmações ao mesmo tempo antes de perder suas 5 vidas."
+          },
+          {
+            "name": "Complete todo o tabuleiro",
+            "text": "Use dicas de clube ou posição se precisar para descobrir os jogadores restantes e manter sua sequência diária."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Isso e Aquilo?",
+            "answer": "Isso e Aquilo é a Grade de Futebol diária do Playmaker onde você nomeia todos os jogadores que cumprem duas condições de carreira simultaneamente."
+          },
+          {
+            "question": "Quantas vidas tenho em Isso e Aquilo?",
+            "answer": "Você tem 5 vidas em Isso e Aquilo. Erros custam 1 vida enquanto acertos preenchem o painel."
+          },
+          {
+            "question": "Com qual base de dados Isso e Aquilo é verificado?",
+            "answer": "Todas as passagens por clubes, nacionalidades e elencos de liga são verificados no Transfermarkt até junho de 2026, com títulos da UEFA Champions League, Copa do Mundo (1990–2026) e Bola de Ouro (1956–2026) sincronizados via Wikidata."
+          },
+          {
+            "question": "Posso jogar Isso e Aquilo no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
+          }
+        ]
+      }
     }
   },
   "anyone_but": {
@@ -1332,6 +1576,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-anyone_but-es.png",
       "twitter_image_alt": "Playmaker - Trivia Inversa de Fútbol (Cualquiera Menos)"
+    },
+    "pt": {
+      "title": "Trivia Inversa de Futebol - Qualquer Um Menos | Playmaker",
+      "description": "Nomeie jogadores válidos em 3 tabelas de critérios evitando sempre o craque excluído do dia. Puzzle diário grátis de trivia inversa no Playmaker.",
+      "keywords": "qualquer um menos, trivia inversa futebol, trivia de futebol, quiz diário futebol, puzzle de futebol, playmaker",
+      "og_title": "Trivia Inversa de Futebol - Qualquer Um Menos | Playmaker",
+      "og_description": "Nomeie jogadores válidos em 3 tabelas de critérios evitando sempre o craque excluído do dia. Puzzle diário grátis de trivia inversa no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/anyone_but.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-anyone_but-pt.png",
+      "og_image_alt": "Playmaker - Trivia Inversa de Futebol (Qualquer Um Menos)",
+      "twitter_title": "Trivia Inversa de Futebol - Qualquer Um Menos | Playmaker",
+      "twitter_description": "Nomeie jogadores válidos em 3 tabelas de critérios evitando sempre o craque excluído do dia. Puzzle diário grátis de trivia inversa no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-anyone_but-pt.png",
+      "twitter_image_alt": "Playmaker - Trivia Inversa de Futebol (Qualquer Um Menos)",
+      "jsonld": {
+        "video_game_name": "Trivia Inversa de Futebol - Qualquer Um Menos",
+        "video_game_description": "Nomeie jogadores válidos em 3 tabelas de critérios evitando sempre o craque excluído do dia. Puzzle diário grátis de trivia inversa no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Qualquer Um Menos",
+        "howto_name": "Como jogar Qualquer Um Menos",
+        "howto_description": "Passo a passo para jogar Qualquer Um Menos no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Identifique o craque excluído",
+            "text": "Confira qual jogador famoso você deve evitar enquanto analisa as três tabelas de critérios simultâneas."
+          },
+          {
+            "name": "Ative combos multi-acerto",
+            "text": "Envie jogadores válidos que preencham uma ou mais tabelas ao mesmo tempo antes de perder suas 5 vidas."
+          },
+          {
+            "name": "Complete as três tabelas",
+            "text": "Preencha todas as vagas das três categorias e compartilhe sua pontuação diária de trivia inversa."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Qualquer Um Menos?",
+            "answer": "Qualquer Um Menos é um puzzle diário de trivia inversa do Playmaker onde você completa três tabelas de critérios evitando um craque excluído."
+          },
+          {
+            "question": "Quantas vidas tenho em Qualquer Um Menos?",
+            "answer": "Você tem 5 vidas em Qualquer Um Menos. Um palpite inválido custa 1 vida, enquanto escolher o craque excluído exibe um aviso sem perder vida e combos preenchem várias tabelas de uma vez."
+          },
+          {
+            "question": "Qual fonte verifica as respostas em Qualquer Um Menos?",
+            "answer": "Todas as partidas, clubes e marcas de carreira são verificados com dados do Transfermarkt desde 1990 até junho de 2026."
+          },
+          {
+            "question": "Posso jogar Qualquer Um Menos no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto com amigos."
+          }
+        ]
+      }
     }
   },
   "linem_up": {
@@ -1634,6 +1939,67 @@
       },
       "og_image": "https://playmaker.best/assets/og/game-teammates-es.png",
       "twitter_image_alt": "Playmaker - Quiz Diario de Compañeros (Compañeros)"
+    },
+    "pt": {
+      "title": "Quiz de Fotos de Futebol - Companheiros | Playmaker",
+      "description": "Jogue grátis o quiz diário de 10 rodadas de fotos. Identifique 10 companheiros do craque do dia por retratos oficiais e clubes em comum no Playmaker.",
+      "keywords": "companheiros, quiz de fotos futebol, adivinhe o jogador, companheiros de equipe, trivia de futebol, playmaker",
+      "og_title": "Quiz de Fotos de Futebol - Companheiros | Playmaker",
+      "og_description": "Jogue grátis o quiz diário de 10 rodadas de fotos. Identifique 10 companheiros do craque do dia por retratos oficiais e clubes em comum no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/teammates.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": "en_US",
+      "og_image": "https://playmaker.best/assets/og/game-teammates-pt.png",
+      "og_image_alt": "Playmaker - Quiz Diário de Companheiros (Companheiros)",
+      "twitter_title": "Quiz de Fotos de Futebol - Companheiros | Playmaker",
+      "twitter_description": "Jogue grátis o quiz diário de 10 rodadas de fotos. Identifique 10 companheiros do craque do dia por retratos oficiais e clubes em comum no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-teammates-pt.png",
+      "twitter_image_alt": "Playmaker - Quiz Diário de Companheiros (Companheiros)",
+      "jsonld": {
+        "video_game_name": "Quiz de Fotos de Futebol - Companheiros",
+        "video_game_description": "Jogue grátis o quiz diário de 10 rodadas de fotos. Identifique 10 companheiros do craque do dia por retratos oficiais e clubes em comum no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Companheiros",
+        "howto_name": "Como jogar Companheiros",
+        "howto_description": "Passo a passo para jogar Companheiros no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Observe o craque do dia",
+            "text": "Confira o jogador em destaque no topo e prepare-se para 10 rodadas ordenadas do maior ao menor valor de mercado máximo."
+          },
+          {
+            "name": "Identifique o retrato do companheiro",
+            "text": "Observe a foto do companheiro e use o buscador com autocompletar para enviar o nome, ou pule a rodada se não reconhecer."
+          },
+          {
+            "name": "Revele dicas de clubes em comum",
+            "text": "Use o botão de dica para revelar clubes compartilhados, partidas juntos e posição antes de confirmar sua resposta."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Companheiros?",
+            "answer": "Companheiros é um quiz diário gratuito de 10 rodadas do Playmaker onde você identifica 10 ex-companheiros de carreira de um grande craque do futebol."
+          },
+          {
+            "question": "Como são ordenadas as 10 rodadas em Companheiros?",
+            "answer": "As rodadas vão da Rodada 1 (companheiro com maior valor de mercado máximo, mais fácil) até a Rodada 10 (menor valor máximo, mais difícil)."
+          },
+          {
+            "question": "De onde vêm as fotos e os jogos juntos?",
+            "answer": "Os retratos oficiais dos jogadores, valores de mercado e partidas competitivas juntos vêm de registros verificados do Transfermarkt."
+          },
+          {
+            "question": "Posso jogar Companheiros no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
+          }
+        ]
+      }
     }
   },
   "more_or_less": {

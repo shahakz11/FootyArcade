@@ -1086,8 +1086,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/games/top_transfers.html",
             "https://playmaker.best/pt/games/transfer_destination.html",
             "https://playmaker.best/pt/games/top_scorers.html",
-            "https://playmaker.best/pt/games/linem_up.html",
+            "https://playmaker.best/pt/games/club_connect.html",
+            "https://playmaker.best/pt/games/player_chain.html",
+            "https://playmaker.best/pt/games/played_with.html",
             "https://playmaker.best/pt/games/passport_fc.html",
+            "https://playmaker.best/pt/games/this_and_that.html",
+            "https://playmaker.best/pt/games/anyone_but.html",
+            "https://playmaker.best/pt/games/linem_up.html",
+            "https://playmaker.best/pt/games/teammates.html",
             "https://playmaker.best/pt/games/more_or_less.html",
             "https://playmaker.best/pt/ligas/brasileirao/",
             "https://playmaker.best/pt/ligas/copa-libertadores/",
@@ -1281,9 +1287,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 443)
+            self.assertEqual(len(core_nodes), 449)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 443 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 449 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1560,7 +1566,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 443 + 2 * len(dated_dirs)
+        expected_canonical_count = 449 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2013,7 +2019,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 443 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 449 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2506,7 +2512,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 457)
+            self.assertEqual(len(future_locs), 463)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2528,7 +2534,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 }
                 | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
             )
-            self.assertEqual(len(daily_urls), 35)
+            self.assertEqual(len(daily_urls), 41)
             self.assertEqual(len(future_dated_urls), 14)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
@@ -2765,7 +2771,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 443 + 2 * len(dated_dirs)
+        expected_canonical_count = 449 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

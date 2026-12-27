@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestPtBrPilotAndLatamHubs(unittest.TestCase):
-    """Verify PT-BR glossary helpers, LatAm data quality gates, 16 pilot URL groups, and hosting rules."""
+    """Verify PT-BR glossary helpers, LatAm data quality gates, 22 trilingual URL groups, and hosting rules."""
 
     def test_i18n_pt_glossary_helpers_and_pilot_game_ids(self):
         self.assertEqual(
@@ -34,8 +34,14 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 "top_transfers",
                 "transfer_destination",
                 "top_scorers",
-                "linem_up",
+                "club_connect",
+                "player_chain",
+                "played_with",
                 "passport_fc",
+                "this_and_that",
+                "anyone_but",
+                "linem_up",
+                "teammates",
                 "more_or_less",
             ),
         )
@@ -72,7 +78,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertFalse(failed)
         self.assertEqual(len(reasons), 3)
 
-    def test_16_trilingual_pilot_groups_have_strict_hreflang_reciprocity_and_non_pilot_isolation(
+    def test_22_trilingual_groups_have_strict_hreflang_reciprocity_and_non_pilot_isolation(
         self,
     ):
         trilingual_groups: list[tuple[str, str, str]] = [("/", "/es/", "/pt/")]
@@ -87,7 +93,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 21)
+        self.assertEqual(len(trilingual_groups), 27)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -419,7 +425,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             self.assertLess(size, 150 * 1024, f"OG card exceeds 150 KB: {filename} ({size} B)")
 
     def test_pt_games_have_zero_static_english_bleed_and_localized_game_note(self):
-        """All 48 compiled pt/games/*.html files must have zero English UI bleed, attributes, or GAME_NOTE."""
+        """All 96 compiled pt/games/*.html files must have zero English UI bleed, attributes, or GAME_NOTE."""
 
         class _BodyTextAttrScanner(HTMLParser):
             def __init__(self):
@@ -492,7 +498,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             for d in range(1, 8):
                 expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}_d{d}.html"))
 
-        self.assertEqual(len(expected_files), 48)
+        self.assertEqual(len(expected_files), 96)
 
         for gid, html_path in expected_files:
             with self.subTest(file=html_path.name):
