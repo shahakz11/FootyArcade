@@ -821,16 +821,12 @@ class TestWorkflowWiring(unittest.TestCase):
 
         # Step ordering: Resolve Publishing Slot -> Check Publish Window -> Restore Automation State -> Check Publishing Slot Ledger -> heavy setup
         checkout_idx = content.index("- name: Check out repository")
-        python_idx = content.index("- name: Set up Python")
+        python_idx = content.index("- name: Set up Python and cache pipeline packages")
         resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
         window_guard_idx = content.index("- name: Check Publish Window")
         restore_state_idx = content.index("- name: Restore Automation State")
         slot_guard_idx = content.index("- name: Check Publishing Slot Ledger")
         ffmpeg_idx = content.index("- name: Set up FFmpeg")
-        prep_reqs_idx = content.index(
-            "- name: Prepare pipeline requirements (exclude playwright and greenlet)"
-        )
-        cache_pip_idx = content.index("- name: Cache pip packages (pipeline)")
         install_py_idx = content.index("- name: Install Python dependencies")
         playwright_idx = content.index("- name: Set up Playwright Chromium")
         node_idx = content.index("- name: Set up Node.js for Remotion Video Engine")
@@ -842,13 +838,14 @@ class TestWorkflowWiring(unittest.TestCase):
         save_state_idx = content.index("- name: Save Automation State")
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
+        python_block = content[python_idx:resolve_slot_idx]
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", python_block)
+        self.assertIn("install: 'false'", python_block)
         self.assertLess(resolve_slot_idx, window_guard_idx)
         self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
         for heavy_idx in (
             ffmpeg_idx,
-            prep_reqs_idx,
-            cache_pip_idx,
             install_py_idx,
             playwright_idx,
             node_idx,
@@ -894,8 +891,6 @@ class TestWorkflowWiring(unittest.TestCase):
         # Heavy setup steps must be gated on both window-guard and slot-guard skip != 'true'
         for step_name in (
             "Set up FFmpeg",
-            "Prepare pipeline requirements (exclude playwright and greenlet)",
-            "Cache pip packages (pipeline)",
             "Install Python dependencies",
             "Set up Playwright Chromium",
             "Set up Node.js for Remotion Video Engine",
