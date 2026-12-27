@@ -22,7 +22,7 @@ import re
 import tempfile
 import time
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1412,9 +1412,23 @@ def _capture_route_screenshots(
     }
 
 
-def _seed_all_done_and_milestone_storage(page: Page) -> None:
+def _get_committed_puzzle_utc_date(game_id: str, html_rel_path: str) -> str:
+    """Resolve the UTC YYYY-MM-DD date matching a committed daily game page's PUZZLE_NUMBER."""
+    html_text = (REPO_ROOT / html_rel_path).read_text(encoding="utf-8")
+    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html_text)
+    if not match:
+        return datetime.now(UTC).strftime("%Y-%m-%d")
+    puzzle_num = int(match.group(1))
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    entry = next((g for g in games if g.get("id") == game_id), None)
+    if not entry or not entry.get("launchDate"):
+        return datetime.now(UTC).strftime("%Y-%m-%d")
+    return (date.fromisoformat(entry["launchDate"]) + timedelta(days=puzzle_num - 1)).isoformat()
+
+
+def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
     """Seed localStorage with the other 11 daily games won today so winning played_with triggers both milestone and all-done CTA."""
-    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    today = today or datetime.now(UTC).strftime("%Y-%m-%d")
     entries: dict[str, str] = {
         "playmaker_cookie_consent": "granted",
         "footy_consent": "accepted",
@@ -1709,7 +1723,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
                     guard.clear()
                     page.set_viewport_size(MOBILE_VIEWPORT)
-                    _seed_all_done_and_milestone_storage(page)
+                    played_with_date = _get_committed_puzzle_utc_date(
+                        "played_with", "games/played_with.html"
+                    )
+                    page.clock.set_fixed_time(f"{played_with_date}T12:00:00Z")
+                    _seed_all_done_and_milestone_storage(page, today=played_with_date)
                     page.goto(
                         f"{server.base_url}/games/played_with.html",
                         wait_until="domcontentloaded",
@@ -1718,6 +1736,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     _win_played_with_clue_one(page)
                     page.wait_for_selector("#fa-modal-milestone-banner", timeout=5000)
                     page.wait_for_selector("#fa-modal-all-done-cta", timeout=5000)
+                    page.evaluate(
+                        "() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))"
+                    )
                     for vp_label, vp in (
                         ("390x844", MOBILE_VIEWPORT),
                         ("320x568", NARROW_VIEWPORT),
