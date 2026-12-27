@@ -1830,4 +1830,472 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
+// ---------------------------------------------------------------------------
+// 13. Send-lease separation: ScriptLock released across Gmail/sleep, concurrent
+//     doPost webhooks succeed, lease contention/heartbeat/expiry, & lock-trace benchmark
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  // 13a & 13b: ScriptLock is never held during GmailApp or Utilities.sleep across all 3 runners,
+  //            and concurrent doPost webhooks (ingest_verified_prospects + sync_outreach_attribution)
+  //            acquire ScriptLock and return status: 'ok' during Gmail dispatch and pacing sleep.
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Goal Digest',
+        'Media',
+        'editor@goaldigest.example',
+        '',
+        '',
+        'Collab 1',
+        'Hello from Playmaker! Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Pitch Weekly',
+        'Newsletter',
+        'hi@pitchweekly.example',
+        '',
+        '',
+        'Collab 2',
+        'Hello from Playmaker! Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENT',
+        'Due Partner',
+        'Blog',
+        'due@partner.example',
+        '',
+        '',
+        'Initial Subj',
+        'Initial Body',
+        '2026-12-01T10:00:00.000Z',
+        'Initial note',
+        'thr_due_1',
+        1,
+        '2026-12-10',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Fútbol Diario',
+        'Media',
+        'hola@futboldiario.example',
+        '',
+        '',
+        'Idea Playmaker',
+        'Hola! Responde con "baja" para no recibir más correos.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_API_TOKEN: 'secret-tok',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+    });
+
+    const lockHeldObservations = [];
+    const webhookResults = [];
+    let isLockHeld = false;
+    let webhookDuringSendRan = false;
+    let webhookDuringSleepRan = false;
+
+    env.sandbox.LockService = {
+      getScriptLock: () => ({
+        tryLock: (waitMs) => {
+          if (isLockHeld) {
+            return false;
+          }
+          isLockHeld = true;
+          env.lockEvents.push({ action: 'tryLock', waitMs });
+          return true;
+        },
+        releaseLock: () => {
+          isLockHeld = false;
+          env.lockEvents.push({ action: 'releaseLock' });
+        },
+      }),
+    };
+
+    const mockDueThread = {
+      getId: () => 'thr_due_1',
+      getFirstMessageSubject: () => 'Initial Subj',
+      getMessages: () => [
+        {
+          isDraft: () => false,
+          getFrom: () => 'partners@playmaker.best',
+          getTo: () => 'due@partner.example',
+          getSubject: () => 'Initial Subj',
+          getPlainBody: () => 'Initial Body',
+        },
+      ],
+    };
+
+    env.sandbox.GmailApp = {
+      createDraft: (recipient, subject, body, sendOptions) => {
+        lockHeldObservations.push({ op: 'createDraft', lockHeld: isLockHeld });
+        return {
+          send: () => {
+            lockHeldObservations.push({ op: 'draft.send', lockHeld: isLockHeld });
+            if (!webhookDuringSendRan) {
+              webhookDuringSendRan = true;
+              const resp = env.sandbox.doPost({
+                parameter: { token: 'secret-tok' },
+                postData: {
+                  contents: JSON.stringify({
+                    action: 'ingest_verified_prospects',
+                    token: 'secret-tok',
+                    isSpanish: false,
+                    prospects: [
+                      {
+                        domain: 'concurrent-ingest.example',
+                        company: 'Concurrent Ingest FC',
+                        email: 'hello@concurrent-ingest.example',
+                        mxVerified: true,
+                        relevanceScore: 5,
+                      },
+                    ],
+                  }),
+                },
+              });
+              webhookResults.push({
+                phase: 'during_gmail_send',
+                body: JSON.parse(resp.getContent()),
+              });
+            }
+            env.sentEmails.push({ recipient, subject, body, sendOptions });
+            return { getThread: () => ({ getId: () => 'thr_' + env.sentEmails.length }) };
+          },
+          deleteDraft: () => {},
+        };
+      },
+      getThreadById: (id) => {
+        lockHeldObservations.push({ op: 'getThreadById', lockHeld: isLockHeld });
+        return id === 'thr_due_1' ? mockDueThread : null;
+      },
+      getMessagesForThreads: (threads) => {
+        lockHeldObservations.push({ op: 'getMessagesForThreads', lockHeld: isLockHeld });
+        return threads.map((t) => t.getMessages());
+      },
+      sendEmail: (recipient, subject, body, sendOptions) => {
+        lockHeldObservations.push({ op: 'sendEmail', lockHeld: isLockHeld });
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+      },
+      search: () => [],
+    };
+
+    env.sandbox.Utilities = Object.assign({}, env.sandbox.Utilities, {
+      sleep: (ms) => {
+        lockHeldObservations.push({ op: 'Utilities.sleep', ms, lockHeld: isLockHeld });
+        if (!webhookDuringSleepRan) {
+          webhookDuringSleepRan = true;
+          const resp = env.sandbox.doPost({
+            parameter: { token: 'secret-tok' },
+            postData: {
+              contents: JSON.stringify({
+                action: 'sync_outreach_attribution',
+                token: 'secret-tok',
+                partners: [
+                  {
+                    slug: 'goal_digest',
+                    domain: 'goaldigest.example',
+                    cookielessLandings: 12,
+                    consentedVisits: 8,
+                    gameStarts: 5,
+                    pressKitDownloads: 1,
+                    lastReferralAt: '2026-12-20T12:00:00.000Z',
+                  },
+                ],
+              }),
+            },
+          });
+          webhookResults.push({
+            phase: 'during_pacing_sleep',
+            body: JSON.parse(resp.getContent()),
+          });
+        }
+      },
+    });
+
+    const batchRes = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(batchRes.sent, 2);
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'batchSendActiveTabOutreach must release OUTREACH_SEND_LEASE on completion'
+    );
+
+    const dailyRes = env.sandbox.sendDailyBilingualBatch();
+    assert.strictEqual(
+      dailyRes.sent,
+      2,
+      'Should send both the ES READY row and the concurrently-ingested EN READY row'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'sendDailyBilingualBatch must release OUTREACH_SEND_LEASE on completion'
+    );
+
+    const fuRes = env.sandbox.sendDueFollowUps();
+    assert.strictEqual(fuRes.sent, 1);
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'sendDueFollowUps must release OUTREACH_SEND_LEASE on completion'
+    );
+
+    // Every GmailApp & Utilities.sleep observation across all 3 runners must have lockHeld === false
+    assert.ok(lockHeldObservations.length >= 10);
+    for (const obs of lockHeldObservations) {
+      assert.strictEqual(obs.lockHeld, false, `ScriptLock must NOT be held during ${obs.op}`);
+    }
+
+    // Both concurrent doPost webhooks must succeed without code: 'locked'
+    assert.strictEqual(webhookResults.length, 2);
+    assert.strictEqual(webhookResults[0].body.status, 'ok');
+    assert.strictEqual(webhookResults[0].body.action, 'ingest_verified_prospects');
+    assert.strictEqual(webhookResults[0].body.result.insertedReady, 1);
+    assert.strictEqual(webhookResults[1].body.status, 'ok');
+    assert.strictEqual(webhookResults[1].body.action, 'sync_outreach_attribution');
+    assert.strictEqual(webhookResults[1].body.result.updatedRows, 1);
+  }
+
+  // 13c: Contention regression: active OUTREACH_SEND_LEASE blocks second send runner with
+  //      stoppedReason: 'locked', heartbeat refreshes expiresAtMs, ownerId-safe release,
+  //      and expired lease recovers cleanly.
+  {
+    let nowMs = Date.parse('2026-12-22T10:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Lease Test 1',
+        'Media',
+        'one@leasetest.example',
+        '',
+        '',
+        'Subj 1',
+        'Body 1. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Lease Test 2',
+        'Media',
+        'two@leasetest.example',
+        '',
+        '',
+        'Subj 2',
+        'Body 2. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+        OUTREACH_SEND_LEASE: JSON.stringify({
+          ownerId: 'other-runner-owner',
+          runner: 'sendDailyBilingualBatch',
+          acquiredAtMs: nowMs - 10000,
+          expiresAtMs: nowMs + 120000,
+        }),
+      },
+    });
+    env.sandbox.Date.now = () => nowMs;
+
+    // Unexpired lease blocks all 3 runners immediately with stoppedReason: 'locked'
+    const lockedBatch = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(lockedBatch.stoppedReason, 'locked');
+    assert.strictEqual(lockedBatch.sent, 0);
+
+    const lockedDaily = env.sandbox.sendDailyBilingualBatch();
+    assert.strictEqual(lockedDaily.stoppedReason, 'locked');
+    assert.strictEqual(lockedDaily.sent, 0);
+
+    const lockedFu = env.sandbox.sendDueFollowUps();
+    assert.strictEqual(lockedFu.stoppedReason, 'locked');
+    assert.strictEqual(lockedFu.sent, 0);
+    assert.strictEqual(env.sentEmails.length, 0);
+
+    // Owner-safe release must NOT delete another owner's lease
+    env.sandbox.releaseOutreachSendLease_({ ownerId: 'wrong-owner' });
+    assert.ok(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      'releaseOutreachSendLease_ must not delete lease owned by a different ownerId'
+    );
+
+    // Advance clock past expiresAtMs: crashed-run lease is reclaimed automatically
+    nowMs += 130000;
+    const leaseSnapshotsDuringSend = [];
+    env.sandbox.GmailApp.createDraft = (recipient, subject, body, sendOptions) => ({
+      send: () => {
+        leaseSnapshotsDuringSend.push(JSON.parse(env.scriptProps.OUTREACH_SEND_LEASE));
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        nowMs += 2500; // advance clock between sends to verify heartbeat refresh
+        return { getThread: () => ({ getId: () => 'thr_lease_' + env.sentEmails.length }) };
+      },
+      deleteDraft: () => {},
+    });
+
+    const recoveredRes = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(recoveredRes.stoppedReason, 'completed');
+    assert.strictEqual(recoveredRes.sent, 2);
+    assert.strictEqual(leaseSnapshotsDuringSend.length, 2);
+    assert.strictEqual(leaseSnapshotsDuringSend[0].runner, 'batchSendActiveTabOutreach');
+    assert.strictEqual(leaseSnapshotsDuringSend[1].ownerId, leaseSnapshotsDuringSend[0].ownerId);
+    assert.ok(
+      leaseSnapshotsDuringSend[1].expiresAtMs > leaseSnapshotsDuringSend[0].expiresAtMs,
+      'Lease heartbeat must extend expiresAtMs on each send iteration'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'Completed run must delete its own OUTREACH_SEND_LEASE in finally'
+    );
+  }
+
+  // 13d: Lock-trace benchmark: record before-and-after maximum ScriptLock hold duration across 5-email batch
+  {
+    const GMAIL_RPC_MS = 400;
+    const SLEEP_PACING_MS = 2000;
+    const SHEET_IO_MS = 15;
+    const EMAIL_COUNT = 5;
+
+    const rows = [BASE_HEADERS];
+    for (let i = 1; i <= EMAIL_COUNT; i++) {
+      rows.push([
+        'READY',
+        `Bench Co ${i}`,
+        'Media',
+        `bench${i}@example.com`,
+        '',
+        '',
+        `Pitch ${i}`,
+        `Hello Bench ${i}! Reply STOP to opt out.`,
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]);
+    }
+    const enSheet = createMockSheet('Outreach - English', rows);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+
+    let virtualNowMs = Date.parse('2026-12-22T12:00:00.000Z');
+    env.sandbox.Date.now = () => virtualNowMs;
+
+    let lockStartMs = null;
+    const holdDurationsMs = [];
+    env.sandbox.LockService = {
+      getScriptLock: () => ({
+        tryLock: () => {
+          lockStartMs = virtualNowMs;
+          virtualNowMs += SHEET_IO_MS;
+          return true;
+        },
+        releaseLock: () => {
+          if (lockStartMs !== null) {
+            holdDurationsMs.push(virtualNowMs - lockStartMs);
+            lockStartMs = null;
+          }
+        },
+      }),
+    };
+    env.sandbox.GmailApp.createDraft = (recipient, subject, body, sendOptions) => ({
+      send: () => {
+        virtualNowMs += GMAIL_RPC_MS;
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        return { getThread: () => ({ getId: () => 'thr_bench_' + env.sentEmails.length }) };
+      },
+      deleteDraft: () => {},
+    });
+    env.sandbox.Utilities = Object.assign({}, env.sandbox.Utilities, {
+      sleep: () => {
+        virtualNowMs += SLEEP_PACING_MS;
+      },
+    });
+
+    const benchRes = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(benchRes.sent, EMAIL_COUNT);
+
+    const afterMaxHoldMs = Math.max(...holdDurationsMs);
+    // Before refactor: a single ScriptLock spanned all 5 Gmail RPCs + 5 pacing sleeps + sheet I/O
+    const beforeEstimatedHoldMs = EMAIL_COUNT * (GMAIL_RPC_MS + SLEEP_PACING_MS + SHEET_IO_MS * 2);
+    assert.ok(
+      afterMaxHoldMs <= 100,
+      `Expected max ScriptLock hold <= 100ms after refactor, got ${afterMaxHoldMs}ms`
+    );
+    assert.ok(
+      afterMaxHoldMs < beforeEstimatedHoldMs / 100,
+      `Expected >100x reduction in max ScriptLock hold (${beforeEstimatedHoldMs}ms -> ${afterMaxHoldMs}ms)`
+    );
+    console.log(
+      `  ✓ Send-lease separation verified: 0 Gmail/sleep calls under ScriptLock, concurrent doPost webhooks ok, lease contention/heartbeat/expiry verified, max ScriptLock hold ${beforeEstimatedHoldMs}ms -> ${afterMaxHoldMs}ms`
+    );
+  }
+}
+
 console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');

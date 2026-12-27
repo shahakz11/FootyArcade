@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import tomllib
 import unittest
@@ -1383,6 +1384,160 @@ def _parse_dependabot_config(config_text: str) -> dict:
     }
 
 
+def _extract_pre_commit_repo_rev(pre_commit_text: str, repo_url: str) -> str | None:
+    match = re.search(
+        rf"(?m)^[ \t]*-[ \t]*repo:[ \t]*[\"']?{re.escape(repo_url)}[\"']?[ \t]*(?:#.*)?\n"
+        r"(?:^(?![ \t]*-[ \t]*repo:)(?:[ \t]+[^\n]*)?\n)*?"
+        r"^[ \t]+rev:[ \t]*[\"']?([^\s\"'#]+)[\"']?[ \t]*(?:#.*)?$",
+        pre_commit_text,
+    )
+    if not match:
+        return None
+    version = match.group(1).removeprefix("v")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        return None
+    return version
+
+
+def _extract_heredoc_python_script(job_block: str, step_id: str) -> str | None:
+    step_match = re.search(
+        rf"(?m)^[ \t]+id:[ \t]*{re.escape(step_id)}[ \t]*\n"
+        r"(?P<body>(?:^(?![ \t]*-[ \t]*name:).*\n)*)",
+        job_block,
+    )
+    if not step_match:
+        return None
+    script_match = re.search(
+        r"(?m)^[ \t]+python\s+-\s+<<'PY'\n(?P<code>[\s\S]*?)^[ \t]+PY[ \t]*$",
+        step_match.group("body"),
+    )
+    if not script_match:
+        return None
+    return textwrap.dedent(script_match.group("code"))
+
+
+def _validate_lint_pre_commit_version_parity(lint_text: str, pre_commit_text: str) -> list[str]:
+    violations: list[str] = []
+
+    ruff_pre_commit_ver = _extract_pre_commit_repo_rev(
+        pre_commit_text, "https://github.com/astral-sh/ruff-pre-commit"
+    )
+    if not ruff_pre_commit_ver:
+        violations.append(
+            ".pre-commit-config.yaml must pin astral-sh/ruff-pre-commit to a semantic version rev"
+        )
+
+    actionlint_pre_commit_ver = _extract_pre_commit_repo_rev(
+        pre_commit_text, "https://github.com/rhysd/actionlint"
+    )
+    if not actionlint_pre_commit_ver:
+        violations.append(
+            ".pre-commit-config.yaml must pin rhysd/actionlint to a semantic version rev"
+        )
+
+    lint_blocks = _parse_workflow_job_blocks(lint_text)
+    python_block = lint_blocks.get("python", "")
+    hygiene_block = lint_blocks.get("repo-hygiene", "")
+
+    if re.search(r"ruff==\d+\.\d+\.\d+", python_block):
+        violations.append(
+            "lint.yml python job must not hardcode ruff==X.Y.Z; derive ruff_version from .pre-commit-config.yaml"
+        )
+    if re.search(
+        r"pip-ruff-\$\{\{\s*hashFiles\('\.python-version'\)\s*\}\}-\d+\.\d+\.\d+", python_block
+    ):
+        violations.append(
+            "lint.yml python job pip cache key must not hardcode a Ruff version literal"
+        )
+
+    ruff_step_match = re.search(
+        r"(?m)^[ \t]+id:[ \t]*([A-Za-z0-9_-]+)[ \t]*\n"
+        r"(?:^(?![ \t]*-[ \t]*name:).*\n)*?"
+        r".*astral-sh/ruff-pre-commit[\s\S]*?ruff_version=",
+        python_block,
+    )
+    if not ruff_step_match:
+        violations.append(
+            "lint.yml python job must resolve astral-sh/ruff-pre-commit from .pre-commit-config.yaml and export ruff_version"
+        )
+    else:
+        ruff_step_id = ruff_step_match.group(1)
+        ruff_output_expr = f"${{{{ steps.{ruff_step_id}.outputs.ruff_version }}}}"
+        expected_cache_key = (
+            "key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-"
+            f"{ruff_output_expr}"
+        )
+        if expected_cache_key not in python_block:
+            violations.append(
+                f"lint.yml python job pr-safe-cache key must include {ruff_output_expr}"
+            )
+        if not re.search(
+            rf"(?m)^\s+RUFF_VERSION:\s*{re.escape(ruff_output_expr)}\s*$",
+            python_block,
+        ):
+            violations.append(
+                f"lint.yml python job must pass RUFF_VERSION: {ruff_output_expr} through step env:"
+            )
+        if (
+            'python -m pip install --disable-pip-version-check "ruff==${RUFF_VERSION}"'
+            not in python_block
+        ):
+            violations.append(
+                'lint.yml python job must install Ruff via python -m pip install --disable-pip-version-check "ruff==${RUFF_VERSION}"'
+            )
+        if re.search(
+            rf"(?m)^\s*run:.*{re.escape(ruff_output_expr)}",
+            python_block,
+        ):
+            violations.append(
+                "lint.yml python job must not interpolate ruff_version output directly into run:"
+            )
+
+    if re.search(r"(?m)^\s+ACTIONLINT_VERSION:\s*['\"]?\d+\.\d+\.\d+['\"]?\s*$", hygiene_block):
+        violations.append(
+            "lint.yml repo-hygiene job must not hardcode ACTIONLINT_VERSION; derive actionlint_version from .pre-commit-config.yaml"
+        )
+
+    actionlint_step_match = re.search(
+        r"(?m)^[ \t]+id:[ \t]*([A-Za-z0-9_-]+)[ \t]*\n"
+        r"(?:^(?![ \t]*-[ \t]*name:).*\n)*?"
+        r".*rhysd/actionlint[\s\S]*?actionlint_version=",
+        hygiene_block,
+    )
+    if not actionlint_step_match:
+        violations.append(
+            "lint.yml repo-hygiene job must resolve rhysd/actionlint from .pre-commit-config.yaml and export actionlint_version"
+        )
+    else:
+        actionlint_step_id = actionlint_step_match.group(1)
+        actionlint_output_expr = f"${{{{ steps.{actionlint_step_id}.outputs.actionlint_version }}}}"
+        if not re.search(
+            rf"(?m)^\s+ACTIONLINT_VERSION:\s*{re.escape(actionlint_output_expr)}\s*$",
+            hygiene_block,
+        ):
+            violations.append(
+                f"lint.yml repo-hygiene job must pass ACTIONLINT_VERSION: {actionlint_output_expr} through step env:"
+            )
+        if re.search(
+            rf"(?m)^\s*run:.*{re.escape(actionlint_output_expr)}",
+            hygiene_block,
+        ):
+            violations.append(
+                "lint.yml repo-hygiene job must not interpolate actionlint_version output directly into run:"
+            )
+
+    if not re.search(r"(?m)^\s+ACTIONLINT_SHA256:\s*'[0-9a-f]{64}'\s*$", hygiene_block):
+        violations.append(
+            "lint.yml repo-hygiene job must retain a 64-hex-character ACTIONLINT_SHA256 digest"
+        )
+    if "sha256sum -c -" not in hygiene_block:
+        violations.append(
+            "lint.yml repo-hygiene job must retain sha256sum -c - tarball verification for actionlint"
+        )
+
+    return violations
+
+
 class TestCiParity(unittest.TestCase):
     def test_expected_stages_are_defined(self):
         self.assertEqual(
@@ -2326,13 +2481,22 @@ jobs:
 
         lint_blocks = _parse_workflow_job_blocks(lint_text)
         python_block = lint_blocks["python"]
-        ruff_ver_match = re.search(r"ruff==(\d+\.\d+\.\d+)", python_block)
-        self.assertIsNotNone(ruff_ver_match, "lint.yml python job must pin ruff==X.Y.Z")
-        assert ruff_ver_match is not None
+        self.assertIsNone(
+            re.search(r"ruff==(\d+\.\d+\.\d+)", python_block),
+            "lint.yml python job must derive ruff version from .pre-commit-config.yaml instead of hardcoding ruff==X.Y.Z",
+        )
         self.assertIn("uses: ./.github/actions/pr-safe-cache", python_block)
         self.assertIn("path: ~/.cache/pip", python_block)
         self.assertIn(
-            f"key: ${{{{ runner.os }}}}-pip-ruff-${{{{ hashFiles('.python-version') }}}}-{ruff_ver_match.group(1)}",
+            "key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-${{ steps.ruff-version.outputs.ruff_version }}",
+            python_block,
+        )
+        self.assertIn(
+            "RUFF_VERSION: ${{ steps.ruff-version.outputs.ruff_version }}",
+            python_block,
+        )
+        self.assertIn(
+            'python -m pip install --disable-pip-version-check "ruff==${RUFF_VERSION}"',
             python_block,
         )
 
@@ -2767,6 +2931,7 @@ jobs:
             FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
             AUTO_REPLY_WORKFLOW_PATH,
             WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+            ACTIONS_DIR / "setup-node-cached" / "action.yml",
         ):
             wf_text = wf_path.read_text(encoding="utf-8")
             cache_steps = list(
@@ -2775,10 +2940,15 @@ jobs:
                     wf_text,
                 )
             )
-            self.assertGreater(
-                len(cache_steps),
-                0,
-                f"{wf_path.name} must define at least one cache step",
+            has_delegated_node_cache = bool(
+                re.search(
+                    r"(?m)^[ \t]+uses:\s*\./\.github/actions/setup-node-cached\b",
+                    wf_text,
+                )
+            )
+            self.assertTrue(
+                len(cache_steps) > 0 or has_delegated_node_cache,
+                f"{wf_path.name} must define at least one cache step or invoke setup-node-cached",
             )
             for match in cache_steps:
                 # Inspect the step body until the next step ("- name:") or job boundary
@@ -5516,6 +5686,154 @@ updates:
         self.assertTrue(any("retention-days" in v for v in synthetic_violations))
         self.assertTrue(any("overwrite: true" in v for v in synthetic_violations))
 
+    def test_lint_workflow_derives_ruff_and_actionlint_versions_from_pre_commit_config(self):
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
+
+        violations = _validate_lint_pre_commit_version_parity(lint_text, pre_commit_text)
+        self.assertEqual(
+            violations,
+            [],
+            "lint.yml must derive Ruff and actionlint versions from .pre-commit-config.yaml:\n"
+            + "\n".join(violations),
+        )
+
+        expected_ruff_ver = _extract_pre_commit_repo_rev(
+            pre_commit_text, "https://github.com/astral-sh/ruff-pre-commit"
+        )
+        expected_actionlint_ver = _extract_pre_commit_repo_rev(
+            pre_commit_text, "https://github.com/rhysd/actionlint"
+        )
+        self.assertIsNotNone(expected_ruff_ver)
+        self.assertIsNotNone(expected_actionlint_ver)
+
+        lint_blocks = _parse_workflow_job_blocks(lint_text)
+        ruff_script = _extract_heredoc_python_script(lint_blocks["python"], "ruff-version")
+        actionlint_script = _extract_heredoc_python_script(
+            lint_blocks["repo-hygiene"], "actionlint-version"
+        )
+        self.assertIsNotNone(
+            ruff_script, "lint.yml python job must define ruff-version Python script"
+        )
+        self.assertIsNotNone(
+            actionlint_script,
+            "lint.yml repo-hygiene job must define actionlint-version Python script",
+        )
+        assert ruff_script is not None and actionlint_script is not None
+
+        def _run_resolver(script: str, cwd: Path) -> tuple[subprocess.CompletedProcess[str], str]:
+            with tempfile.NamedTemporaryFile("w+", encoding="utf-8", delete=False) as out_file:
+                out_path = Path(out_file.name)
+            try:
+                env = os.environ.copy()
+                env["GITHUB_OUTPUT"] = str(out_path)
+                proc = subprocess.run(
+                    [sys.executable, "-c", script],
+                    cwd=cwd,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                return proc, out_path.read_text(encoding="utf-8")
+            finally:
+                out_path.unlink(missing_ok=True)
+
+        # Positive execution against real .pre-commit-config.yaml
+        ruff_proc, ruff_out = _run_resolver(ruff_script, REPO_ROOT)
+        self.assertEqual(ruff_proc.returncode, 0, ruff_proc.stderr)
+        self.assertEqual(ruff_out.strip(), f"ruff_version={expected_ruff_ver}")
+
+        actionlint_proc, actionlint_out = _run_resolver(actionlint_script, REPO_ROOT)
+        self.assertEqual(actionlint_proc.returncode, 0, actionlint_proc.stderr)
+        self.assertEqual(actionlint_out.strip(), f"actionlint_version={expected_actionlint_ver}")
+
+        # Negative execution checks against malformed .pre-commit-config.yaml fixtures
+        bad_configs = {
+            "missing_repos": "repos:\n  - repo: https://github.com/pre-commit/pre-commit-hooks\n    rev: v6.0.0\n",
+            "invalid_semver": (
+                "repos:\n"
+                "  - repo: https://github.com/astral-sh/ruff-pre-commit\n"
+                "    rev: main\n"
+                "  - repo: https://github.com/rhysd/actionlint\n"
+                "    rev: v1.7.12;echo_pwned\n"
+            ),
+            "missing_rev_no_cross_repo_bleed": (
+                "repos:\n"
+                "  - repo: https://github.com/astral-sh/ruff-pre-commit\n"
+                "    hooks:\n"
+                "      - id: ruff-check\n"
+                "  - repo: https://github.com/rhysd/actionlint\n"
+                "    hooks:\n"
+                "      - id: actionlint\n"
+                "  - repo: https://github.com/pre-commit/pre-commit-hooks\n"
+                "    rev: v6.0.0\n"
+            ),
+        }
+        for label, bad_yaml in bad_configs.items():
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                (tmp_path / ".pre-commit-config.yaml").write_text(bad_yaml, encoding="utf-8")
+                bad_ruff_proc, bad_ruff_out = _run_resolver(ruff_script, tmp_path)
+                self.assertNotEqual(
+                    bad_ruff_proc.returncode,
+                    0,
+                    f"ruff-version resolver must fail on {label}",
+                )
+                self.assertEqual(bad_ruff_out, "")
+
+                bad_actionlint_proc, bad_actionlint_out = _run_resolver(actionlint_script, tmp_path)
+                self.assertNotEqual(
+                    bad_actionlint_proc.returncode,
+                    0,
+                    f"actionlint-version resolver must fail on {label}",
+                )
+                self.assertEqual(bad_actionlint_out, "")
+
+        # Negative parity checks for workflow regressions
+        hardcoded_ruff_workflow = lint_text.replace(
+            'python -m pip install --disable-pip-version-check "ruff==${RUFF_VERSION}"',
+            "python -m pip install --disable-pip-version-check ruff==0.17.6",
+        ).replace(
+            "key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-${{ steps.ruff-version.outputs.ruff_version }}",
+            "key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-0.17.6",
+        )
+        hardcoded_ruff_violations = _validate_lint_pre_commit_version_parity(
+            hardcoded_ruff_workflow, pre_commit_text
+        )
+        self.assertTrue(
+            any("hardcode ruff==X.Y.Z" in v for v in hardcoded_ruff_violations),
+            hardcoded_ruff_violations,
+        )
+        self.assertTrue(
+            any("cache key" in v for v in hardcoded_ruff_violations),
+            hardcoded_ruff_violations,
+        )
+
+        hardcoded_actionlint_workflow = lint_text.replace(
+            "ACTIONLINT_VERSION: ${{ steps.actionlint-version.outputs.actionlint_version }}",
+            "ACTIONLINT_VERSION: '1.7.12'",
+        ).replace("sha256sum -c -", "true")
+        hardcoded_actionlint_violations = _validate_lint_pre_commit_version_parity(
+            hardcoded_actionlint_workflow, pre_commit_text
+        )
+        self.assertTrue(
+            any("hardcode ACTIONLINT_VERSION" in v for v in hardcoded_actionlint_violations),
+            hardcoded_actionlint_violations,
+        )
+        self.assertTrue(
+            any("sha256sum -c -" in v for v in hardcoded_actionlint_violations),
+            hardcoded_actionlint_violations,
+        )
+
+        # AGENTS.md documentation parity
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "`.pre-commit-config.yaml` is the single source of truth for both Ruff",
+            agents_text,
+        )
+        self.assertIn("ACTIONLINT_SHA256", agents_text)
+
 
 class TestRunUnittestParallelRunner(unittest.TestCase):
     def test_jobs_resolution_and_cli_parsing(self):
@@ -5964,7 +6282,60 @@ class TestB(unittest.TestCase):
             "pr-safe-cache must run pinned actions/cache on non-PR events",
         )
 
-        # Verify all 5 PR-reachable npm jobs use ~/.npm via pr-safe-cache with lockfile keys.
+        setup_node_cached_path = ACTIONS_DIR / "setup-node-cached" / "action.yml"
+        self.assertTrue(
+            setup_node_cached_path.is_file(),
+            ".github/actions/setup-node-cached/action.yml must exist",
+        )
+        setup_node_action_text = setup_node_cached_path.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "cache: 'npm'",
+            setup_node_action_text,
+            "setup-node-cached must not set cache: 'npm' on actions/setup-node",
+        )
+        self.assertRegex(
+            setup_node_action_text,
+            r"uses:\s*actions/setup-node@[0-9a-f]{40}\s+#\s*v7\.2\.0",
+            "setup-node-cached must pin actions/setup-node to a 40-char SHA (v7.2.0)",
+        )
+        self.assertIn(
+            "uses: ./.github/actions/pr-safe-cache",
+            setup_node_action_text,
+            "setup-node-cached must delegate ~/.npm caching to ./.github/actions/pr-safe-cache",
+        )
+        self.assertIn("path: ~/.npm", setup_node_action_text)
+        self.assertIn(
+            "key: ${{ runner.os }}-npm-${{ inputs.cache-prefix }}-${{ hashFiles(inputs.lockfile-path) }}",
+            setup_node_action_text,
+            "setup-node-cached must key ~/.npm cache on cache-prefix and hashFiles(inputs.lockfile-path)",
+        )
+        self.assertIn(
+            "${{ runner.os }}-npm-${{ inputs.cache-prefix }}-",
+            setup_node_action_text,
+            "setup-node-cached must preserve restore-keys prefix",
+        )
+        for expected_default in (
+            "node-version:",
+            "default: '22'",
+            "working-directory:",
+            "default: '.'",
+            "cache-prefix:",
+            "default: 'root'",
+            "lockfile-path:",
+            "default: 'package-lock.json'",
+            "install:",
+            "default: 'true'",
+            "shell: bash",
+            "working-directory: ${{ inputs.working-directory }}",
+            "npm ci --no-audit --no-fund",
+        ):
+            self.assertIn(
+                expected_default,
+                setup_node_action_text,
+                f"setup-node-cached must declare {expected_default!r}",
+            )
+
+        # Verify all 5 PR-reachable npm jobs invoke ./.github/actions/setup-node-cached.
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
         lint_blocks = _parse_workflow_job_blocks(LINT_WORKFLOW_PATH.read_text(encoding="utf-8"))
         deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -5976,20 +6347,30 @@ class TestB(unittest.TestCase):
         ):
             self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
             self.assertIn(
-                "uses: ./.github/actions/pr-safe-cache",
+                "uses: ./.github/actions/setup-node-cached",
                 block,
-                f"{label} must cache ~/.npm via ./.github/actions/pr-safe-cache",
-            )
-            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
-            self.assertIn(
-                "key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}",
-                block,
-                f"{label} must key root npm cache on package-lock.json",
+                f"{label} must invoke ./.github/actions/setup-node-cached",
             )
 
-        for label, block in (
-            ("ci.yml::video-engine-build", ci_blocks["video-engine-build"]),
-            ("lint.yml::typescript", lint_blocks["typescript"]),
+        for label, block, extra_tokens in (
+            (
+                "ci.yml::video-engine-build",
+                ci_blocks["video-engine-build"],
+                (
+                    "cache-prefix: 'video-engine'",
+                    "lockfile-path: 'video_engine/package-lock.json'",
+                    "install: 'false'",
+                ),
+            ),
+            (
+                "lint.yml::typescript",
+                lint_blocks["typescript"],
+                (
+                    "working-directory: 'video_engine'",
+                    "cache-prefix: 'video-engine'",
+                    "lockfile-path: 'video_engine/package-lock.json'",
+                ),
+            ),
         ):
             self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
             self.assertNotIn(
@@ -5997,12 +6378,17 @@ class TestB(unittest.TestCase):
                 block,
                 f"{label} must remove cache-dependency-path from setup-node",
             )
-            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
             self.assertIn(
-                "key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}",
+                "uses: ./.github/actions/setup-node-cached",
                 block,
-                f"{label} must key video_engine npm cache on video_engine/package-lock.json",
+                f"{label} must invoke ./.github/actions/setup-node-cached",
             )
+            for token in extra_tokens:
+                self.assertIn(
+                    token,
+                    block,
+                    f"{label} must pass {token!r} to ./.github/actions/setup-node-cached",
+                )
 
         # Scan all real workflows and local composite actions for unguarded PR cache writes.
         workflow_texts = {
