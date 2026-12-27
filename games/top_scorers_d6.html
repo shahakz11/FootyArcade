@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=118"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=118"/>
-<link rel="modulepreload" href="../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=119"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=119"/>
+<link rel="modulepreload" href="../games/chunks/chunk-JXYRU3MF.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-UEJVSKCQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-W2T7FRRQ.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=119"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=118"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=119"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -784,11 +784,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=118"></script>
-<script type="module" src="../games/footy-ui.min.js?v=118"></script>
-<script defer src="../games/footy-permalink.min.js?v=118"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=118"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=118"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=119"></script>
+<script type="module" src="../games/footy-ui.min.js?v=119"></script>
+<script defer src="../games/footy-permalink.min.js?v=119"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=119"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=119"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Leicester City (2012–2026)", "scorers": [{"player_id": 197838, "player_name": "Jamie Vardy", "club_name": "Leicester City", "goals": 149, "appearances": 359, "nationality": "England"}, {"player_id": 294057, "player_name": "James Maddison", "club_name": "Leicester City", "goals": 46, "appearances": 174, "nationality": "England"}, {"player_id": 171424, "player_name": "Riyad Mahrez", "club_name": "Leicester City", "goals": 43, "appearances": 148, "nationality": "Algeria"}, {"player_id": 398065, "player_name": "Harvey Barnes", "club_name": "Leicester City", "goals": 39, "appearances": 159, "nationality": "England"}, {"player_id": 295330, "player_name": "Kelechi Iheanacho", "club_name": "Leicester City", "goals": 33, "appearances": 161, "nationality": "Nigeria"}, {"player_id": 249565, "player_name": "Youri Tielemans", "club_name": "Leicester City", "goals": 21, "appearances": 163, "nationality": "Belgium"}, {"player_id": 54890, "player_name": "Leonardo Ulloa", "club_name": "Leicester City", "goals": 18, "appearances": 90, "nationality": "Argentina"}, {"player_id": 365172, "player_name": "Patson Daka", "club_name": "Leicester City", "goals": 15, "appearances": 82, "nationality": "Zambia"}, {"player_id": 79642, "player_name": "Shinji Okazaki", "club_name": "Leicester City", "goals": 15, "appearances": 121, "nationality": "Japan"}, {"player_id": 61560, "player_name": "Marc Albrighton", "club_name": "Leicester City", "goals": 15, "appearances": 241, "nationality": "England"}]};
         const GAME_NOTE = "Goals data updated to June 2026 (2012/13–2025/26 European league, UEFA, and club-era leaderboards).";
@@ -799,6 +799,6 @@ CLOSE
         const DAY_OFFSET       = 6;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_scorers.min.js?v=118"></script>
+<script defer src="../games/engines/top_scorers.min.js?v=119"></script>
 </body>
 </html>
