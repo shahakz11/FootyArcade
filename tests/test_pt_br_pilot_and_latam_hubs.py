@@ -90,8 +90,10 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
             trilingual_groups.append((en_path, es_path, pt_path))
+        for slug in ("about", "contact", "privacy", "terms", "report-bug"):
+            trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 22)
+        self.assertEqual(len(trilingual_groups), 27)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -376,6 +378,8 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             if r.get("source")
         }
         self.assertEqual(redirects.get("/pt/index.html"), ("/pt/", 301))
+        for slug in ("about", "contact", "privacy", "terms", "report-bug"):
+            self.assertEqual(redirects.get(f"/pt/{slug}"), (f"/pt/{slug}.html", 301))
 
         # Verify pt/manifest.json matches root theme_color and declares pt-BR.
         root_manifest = json.loads((REPO_ROOT / "manifest.json").read_text(encoding="utf-8"))
@@ -384,13 +388,15 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertTrue(str(pt_manifest.get("start_url", "")).startswith("/pt/"))
         self.assertEqual(pt_manifest.get("theme_color"), root_manifest.get("theme_color"))
 
-        # Verify sw.js PRECACHE_ASSETS does not bloat precache with PT bundles.
+        # Verify sw.js PRECACHE_ASSETS precaches PT offline/manifest/shell without full PT bundle.
         sw_text = (REPO_ROOT / "sw.js").read_text(encoding="utf-8")
         m = re.search(r"PRECACHE_ASSETS\s*=\s*\[(.*?)\]", sw_text, re.S)
         self.assertIsNotNone(m)
         precache_block = m.group(1)
         self.assertNotIn("footy-i18n.pt.min.js", precache_block)
-        self.assertNotIn("footy-i18n-shell.pt.min.js", precache_block)
+        self.assertIn("./pt/offline.html", precache_block)
+        self.assertIn("./pt/manifest.json", precache_block)
+        self.assertIn("footy-i18n-shell.pt.min.js", precache_block)
 
     def test_pt_and_latam_og_cards_exist_within_size_budget(self):
         expected_og_cards = [

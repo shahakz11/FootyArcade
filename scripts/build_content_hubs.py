@@ -2500,15 +2500,15 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     if is_pt:
         rights = "PLAYMAKER &copy; 2026. TODOS OS DIREITOS RESERVADOS."
         legal = (
-            '<a href="/about.html">Sobre</a>'
+            '<a href="/pt/about.html">Sobre</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/report-bug.html">Reportar Erro</a>'
+            '<a href="/pt/report-bug.html">Reportar Erro</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/contact.html">Contato</a>'
+            '<a href="/pt/contact.html">Contato</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/privacy.html">Política de Privacidade</a>'
+            '<a href="/pt/privacy.html">Política de Privacidade</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html">Termos de Uso</a>'
+            '<a href="/pt/terms.html">Termos de Uso</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferências de Cookies</a>'
             '<span aria-hidden="true">·</span>'

@@ -754,6 +754,8 @@ def resolve_transfer_club_name(
     cleaned = clean_club_name(str(raw_name) if raw_name is not None else "")
     if not cleaned:
         return ""
+    if is_womens_club_name(cleaned):
+        return ""
     if cleaned != "Monaco" and is_known_nationality(cleaned):
         return ""
 
@@ -889,6 +891,156 @@ def _normalize_constraint_label(label):
     return _normalize_step_country_token(label)
 
 
+def _ingest_davidcariboo_appearances(
+    appearances_csv_path,
+    *,
+    today_str,
+    known_homonym_entities,
+    catalog_id_to_name,
+    dc_id_map,
+    player_metadata,
+    dc_club_raw_name_map,
+    dc_club_map,
+    authoritative_club_ids,
+    entity_name,
+    entity_clubs,
+    club_to_entities,
+    game_lineups_csv_path=None,
+):
+    """Ingest senior appearance records (minutes_played > 0) from Davidcariboo appearances.csv.
+
+    Cross-references game_lineups.csv on (game_id, player_id) when present so upstream
+    Davidcariboo opponent-club mis-tagging in appearances.csv (e.g. debutants tagged with the
+    opponent's club_id) is corrected to the player's actual lineup club_id. Resolves each
+    club_id deterministically through resolve_transfer_club_name and authoritative_club_ids so
+    verified senior academy debutants gain their parent senior club without merging youth or
+    reserve Transfermarkt club IDs or national teams.
+    """
+    if not os.path.exists(appearances_csv_path):
+        return 0
+
+    if game_lineups_csv_path is None:
+        candidate_gl = os.path.join(os.path.dirname(appearances_csv_path), "game_lineups.csv")
+        if os.path.exists(candidate_gl):
+            game_lineups_csv_path = candidate_gl
+
+    pairs = []
+    if pd is not None:
+        df_dc_app = pd.read_csv(
+            appearances_csv_path,
+            usecols=[
+                "game_id",
+                "player_id",
+                "player_club_id",
+                "minutes_played",
+                "date",
+                "player_name",
+            ],
+            low_memory=False,
+        )
+        df_dc_app["minutes_played"] = pd.to_numeric(df_dc_app["minutes_played"], errors="coerce")
+        df_dc_app = df_dc_app[df_dc_app["minutes_played"] > 0]
+        if "date" in df_dc_app.columns:
+            parsed_dates = pd.to_datetime(df_dc_app["date"], errors="coerce")
+            df_dc_app = df_dc_app[(parsed_dates.isna()) | (parsed_dates <= today_str)]
+
+        if game_lineups_csv_path and os.path.exists(game_lineups_csv_path):
+            df_gl = pd.read_csv(
+                game_lineups_csv_path,
+                usecols=["game_id", "player_id", "club_id"],
+                low_memory=False,
+            ).drop_duplicates(subset=["game_id", "player_id"])
+            df_dc_app = df_dc_app.merge(df_gl, on=["game_id", "player_id"], how="left")
+            df_dc_app["effective_club_id"] = df_dc_app["club_id"].fillna(
+                df_dc_app["player_club_id"]
+            )
+        else:
+            df_dc_app["effective_club_id"] = df_dc_app["player_club_id"]
+
+        df_dc_app = df_dc_app.drop_duplicates(subset=["player_id", "effective_club_id"])
+        for row in df_dc_app.itertuples(index=False):
+            pid = int(row.player_id) if pd.notna(row.player_id) else None
+            cid = int(row.effective_club_id) if pd.notna(row.effective_club_id) else None
+            pname = str(row.player_name) if pd.notna(row.player_name) else ""
+            pairs.append((pid, cid, pname))
+    else:
+        lineup_club = {}
+        if game_lineups_csv_path and os.path.exists(game_lineups_csv_path):
+            with open(game_lineups_csv_path, encoding="utf-8", newline="") as f_gl:
+                for gl_row in csv.DictReader(f_gl):
+                    gid = (gl_row.get("game_id") or "").strip()
+                    gpid = (gl_row.get("player_id") or "").strip()
+                    gcid = (gl_row.get("club_id") or "").strip()
+                    if gid and gpid and gcid:
+                        try:
+                            lineup_club[(gid, gpid)] = int(float(gcid))
+                        except ValueError:
+                            pass
+        seen_pairs = set()
+        with open(appearances_csv_path, encoding="utf-8", newline="") as f_app:
+            for a_row in csv.DictReader(f_app):
+                try:
+                    mins = float(a_row.get("minutes_played") or 0)
+                except ValueError:
+                    continue
+                if mins <= 0:
+                    continue
+                dt = (a_row.get("date") or "").strip()[:10]
+                if dt and len(dt) == 10 and dt > today_str:
+                    continue
+                gid = (a_row.get("game_id") or "").strip()
+                raw_pid = (a_row.get("player_id") or "").strip()
+                raw_cid = (a_row.get("player_club_id") or "").strip()
+                try:
+                    pid = int(float(raw_pid))
+                except ValueError:
+                    continue
+                cid = lineup_club.get((gid, raw_pid))
+                if cid is None:
+                    try:
+                        cid = int(float(raw_cid))
+                    except ValueError:
+                        continue
+                if (pid, cid) in seen_pairs:
+                    continue
+                seen_pairs.add((pid, cid))
+                pairs.append((pid, cid, (a_row.get("player_name") or "").strip()))
+
+    added_edges = 0
+    for pid, cid, raw_pname in pairs:
+        if pid is None or cid is None:
+            continue
+        if cid not in dc_club_raw_name_map and cid not in dc_club_map:
+            continue
+        if catalog_id_to_name and pid not in catalog_id_to_name and pid not in entity_name:
+            continue
+        name = (
+            known_homonym_entities.get(pid)
+            or catalog_id_to_name.get(pid)
+            or dc_id_map.get(pid)
+            or raw_pname
+        ).strip()
+        if not name or name == "nan" or name not in player_metadata:
+            continue
+        raw_cname = dc_club_raw_name_map.get(cid, "")
+        club_name = resolve_transfer_club_name(
+            cid,
+            raw_cname,
+            player_id=pid,
+            club_overrides=dc_club_map,
+            authoritative_club_ids=authoritative_club_ids,
+        )
+        if not club_name:
+            continue
+        entity_name[pid] = name
+        if club_name not in entity_clubs[pid]:
+            entity_clubs[pid].add(club_name)
+            club_to_entities[club_name].add(pid)
+            added_edges += 1
+
+    return added_edges
+
+
 def build_player_career_database(cache_path=None):
     """
     Combines Davidcariboo and Salimt datasets with all_players.json
@@ -1000,6 +1152,7 @@ def build_player_career_database(cache_path=None):
         # Deterministic Transfermarkt club_id overrides for homonym clubs across
         # transfers.csv (many homonyms are absent from top-flight clubs.csv).
         dc_club_map = dict(TRANSFERMARKT_CLUB_ID_OVERRIDES)
+        dc_club_raw_name_map = {}
         clubs_csv = os.path.join(dc_path, "clubs.csv")
         if os.path.exists(clubs_csv):
             df_dc_clubs = pd.read_csv(clubs_csv, low_memory=False)
@@ -1008,6 +1161,8 @@ def build_player_career_database(cache_path=None):
                 if cid is None:
                     continue
                 cname = str(r.name) if pd.notna(r.name) else ""
+                if cname:
+                    dc_club_raw_name_map[cid] = cname
                 country = (
                     str(getattr(r, "country_name", "")).strip()
                     if pd.notna(getattr(r, "country_name", ""))
@@ -1126,6 +1281,22 @@ def build_player_career_database(cache_path=None):
                 if c2:
                     entity_clubs[pid].add(c2)
                     club_to_entities[c2].add(pid)
+
+        app_edges = _ingest_davidcariboo_appearances(
+            os.path.join(dc_path, "appearances.csv"),
+            today_str=today_str,
+            known_homonym_entities=KNOWN_HOMONYM_ENTITIES,
+            catalog_id_to_name=catalog_id_to_name,
+            dc_id_map=dc_id_map,
+            player_metadata=player_metadata,
+            dc_club_raw_name_map=dc_club_raw_name_map,
+            dc_club_map=dc_club_map,
+            authoritative_club_ids=authoritative_club_ids,
+            entity_name=entity_name,
+            entity_clubs=entity_clubs,
+            club_to_entities=club_to_entities,
+        )
+        print(f"Backfilled {app_edges} senior club edges from Davidcariboo appearances.csv.")
 
     # 2. Salimt transfers (using unified ID map so players like Chivu are mapped)
     salimt_path = resolve_kaggle_dataset_dir("xfkzujqjvx97n/football-datasets", default_version="2")

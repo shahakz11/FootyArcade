@@ -1739,6 +1739,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
         ]
@@ -2099,9 +2100,7 @@ def render_game_article(game_cfg, lang="en", indent="            "):
         cov_label = "Cobertura da Base de Dados:"
         cov_text = pt_meta.get("coverage", "Dados verificados do Transfermarkt até junho de 2026.")
         var_label = "Verificação VAR:" if supports_var else "Reportar Erro:"
-        var_text = (
-            "Encontrou alguma divergência? Use o botão Revisar VAR ou reporte em /report-bug.html."
-        )
+        var_text = "Encontrou alguma divergência? Use o botão Revisar VAR ou reporte em /pt/report-bug.html."
     elif is_es:
         heading = f"¿Qué es {game_cfg['name_es']}?"
         body = game_cfg["articleBody_es"]
@@ -3302,14 +3301,19 @@ PROMOTED_MODE_LEAGUE_LINKS = {
 TRUST_FOOTER_PAGES = (
     ("about.html", "en"),
     ("es/about.html", "es"),
+    ("pt/about.html", "pt"),
     ("contact.html", "en"),
     ("es/contact.html", "es"),
+    ("pt/contact.html", "pt"),
     ("report-bug.html", "en"),
     ("es/report-bug.html", "es"),
+    ("pt/report-bug.html", "pt"),
     ("privacy.html", "en"),
     ("es/privacy.html", "es"),
+    ("pt/privacy.html", "pt"),
     ("terms.html", "en"),
     ("es/terms.html", "es"),
+    ("pt/terms.html", "pt"),
 )
 
 
@@ -3329,7 +3333,7 @@ def _render_hub_and_guide_footer_lines(lang="en"):
                 ("/pt/clubes/benfica/", "Benfica"),
                 ("/pt/clubes/porto/", "FC Porto"),
                 ("/pt/clubes/sporting-cp/", "Sporting CP"),
-                ("/guides/transfer-trivia-fact-check/", "Verificação de Dados"),
+                ("/pt/about.html", "Metodologia e Dados"),
             ],
         ]
         lines = []
@@ -3366,10 +3370,18 @@ def _render_hub_and_guide_footer_lines(lang="en"):
 def render_homepage_footer_links(games, lang="en", indent="        "):
     live_games = get_live_games(games)
     is_es = lang == "es"
+    is_pt = lang == "pt"
+    if is_pt:
+        live_games = [g for g in live_games if g["id"] in PT_PILOT_GAME_META]
     lines = ['<div class="fa-footer-links mt-2">']
     for idx, g in enumerate(live_games):
         gid = g["id"]
-        name = g["name_es"] if is_es else g["name"]
+        if is_pt:
+            name = PT_PILOT_GAME_META[gid]["name"]
+        elif is_es:
+            name = g["name_es"]
+        else:
+            name = g["name"]
         if idx > 0:
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(
