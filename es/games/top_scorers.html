@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=119"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=119"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=121"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=121"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-45RSSTDW.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-GQHXJD4V.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-TEHLZH4K.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=121" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=121"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=121" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=121"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -779,11 +779,11 @@ Ediciones por Liga · Máximos Goleadores
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=119"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=119"></script>
-<script defer src="../../games/footy-permalink.min.js?v=119"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=119"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=119"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=121"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=121"></script>
+<script defer src="../../games/footy-permalink.min.js?v=121"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=121"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=121"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Crotone (2012–2026)", "scorers": [{"player_id": 194549, "player_name": "Simy", "club_name": "Crotone", "goals": 30, "appearances": 82, "nationality": "Nigeria"}, {"player_id": 119115, "player_name": "Diego Falcinelli", "club_name": "Crotone", "goals": 13, "appearances": 35, "nationality": "Italy"}, {"player_id": 129505, "player_name": "Marcello Trotta", "club_name": "Crotone", "goals": 10, "appearances": 63, "nationality": "Italy"}, {"player_id": 449151, "player_name": "Junior Messias", "club_name": "Crotone", "goals": 9, "appearances": 36, "nationality": "Brazil"}, {"player_id": 46413, "player_name": "Ante Budimir", "club_name": "Crotone", "goals": 6, "appearances": 22, "nationality": "Croatia"}, {"player_id": 96853, "player_name": "Adrian Stoian", "club_name": "Crotone", "goals": 5, "appearances": 59, "nationality": "Romania"}, {"player_id": 400485, "player_name": "Adam Ounas", "club_name": "Crotone", "goals": 4, "appearances": 15, "nationality": "Algeria"}, {"player_id": 315850, "player_name": "Marco Tumminello", "club_name": "Crotone", "goals": 3, "appearances": 9, "nationality": "Italy"}, {"player_id": 277167, "player_name": "Gian Marco Ferrari", "club_name": "Crotone", "goals": 3, "appearances": 37, "nationality": "Italy"}, {"player_id": 205809, "player_name": "Marcus Rohdén", "club_name": "Crotone", "goals": 3, "appearances": 60, "nationality": "Sweden"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -795,6 +795,6 @@ Ediciones por Liga · Máximos Goleadores
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_scorers.min.js?v=119"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=121"></script>
 </body>
 </html>

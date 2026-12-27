@@ -4,15 +4,20 @@ import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
-import { getActiveGameMetadata, trackEvent, flushAnalyticsBatch } from './analytics.js';
+import {
+  W,
+  D,
+  isAnalyticsFn,
+  isAObj,
+  getActiveGameMetadata,
+  trackEvent,
+  flushAnalyticsBatch,
+  safeTry,
+} from './analytics.js';
 import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
-const isFn = (v) => typeof v === 'function';
-const isBool = (v) => !!(isFn(v) ? v() : v);
-const isLivesObj = (v) => !!(v && typeof v === 'object');
+const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
 const isArr = Array.isArray;
-const getWin = () => (typeof window !== 'undefined' ? window : null);
-const getDoc = () => (typeof document !== 'undefined' ? document : null);
 
 // ────────────────────────────────────────────────────────
 // 2. FootyLives — Life counter with animation
@@ -155,18 +160,18 @@ export function createVarLifecycleController(cfg = {}) {
   let pendingOv = null;
   const isOver = (f = cfg.isGameOver) => isBool(f);
   const getLc = (o) => o || cfg.getLivesCtrl?.() || lastLc;
-  const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+  const getEnd = (o) =>
+    isAnalyticsFn(o) ? o : isAnalyticsFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd;
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => (clearTimeout(timer), (timer = null));
-  const hasVarModal = () => Boolean(getDoc()?.querySelector?.('.fa-var-modal-backdrop'));
+  const hasVarModal = () => Boolean(D()?.querySelector?.('.fa-var-modal-backdrop'));
   const hasOpenVarUi = () =>
-    hasVarModal() ||
-    Boolean(getDoc()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+    hasVarModal() || Boolean(D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
   const onUnload = () => flushPendingLoss();
   const setPending = (active) => {
     pendingLossActive = runtimeState.hasPendingVarLoss = active;
     if (unloadBound === active) return;
-    const w = getWin();
+    const w = W();
     const m = active ? 'addEventListener' : 'removeEventListener';
     if (!w?.[m]) return;
     unloadBound = active;
@@ -194,14 +199,14 @@ export function createVarLifecycleController(cfg = {}) {
     const prevBeacon = runtimeState.forceGameEndBeacon;
     if (useBeacon) runtimeState.forceGameEndBeacon = true;
     try {
-      if (lc?.hasPendingDead?.() && isFn(lc.confirmDead)) lc.confirmDead();
+      if (lc?.hasPendingDead?.() && isAnalyticsFn(lc.confirmDead)) lc.confirmDead();
       else getEnd(merged.onEndGame)?.();
       if (runtimeState.gameEndTrackedCount === before) {
         trackEvent('game_end', {
           won: false,
           outcome: 'loss',
           lives: lc?.get?.() ?? 0,
-          ...(isFn(cfg.getGameEndPayload) ? cfg.getGameEndPayload() : null),
+          ...(isAnalyticsFn(cfg.getGameEndPayload) ? cfg.getGameEndPayload() : null),
           useBeacon,
         });
       }
@@ -229,7 +234,7 @@ export function createVarLifecycleController(cfg = {}) {
     const prev = suppress;
     suppress = true;
     try {
-      return isFn(fn) ? fn() : undefined;
+      return isAnalyticsFn(fn) ? fn() : undefined;
     } finally {
       suppress = prev;
     }
@@ -238,7 +243,7 @@ export function createVarLifecycleController(cfg = {}) {
     const { livesCtrl, guessName, onEndGame, delayMs = defMs, amount = 1 } = opts;
     const lc = getLc(livesCtrl);
     if (lc) lastLc = lc;
-    if (isFn(onEndGame)) lastEnd = onEndGame;
+    if (isAnalyticsFn(onEndGame)) lastEnd = onEndGame;
     if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
     const isFinalLife = lc.get ? lc.get() <= amount : false;
     const varAvailable = isFinalLife && canOfferVar(guessName, opts);
@@ -255,11 +260,13 @@ export function createVarLifecycleController(cfg = {}) {
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
     if (
       isOver(isGameOver) ||
-      (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) ||
-      (res !== undefined && (!isLivesObj(res) || res.accepted === false))
+      (expectedStep !== undefined &&
+        isAnalyticsFn(getCurrentStep) &&
+        expectedStep !== getCurrentStep()) ||
+      (res !== undefined && (!isAObj(res) || res.accepted === false))
     )
       return false;
-    const out = isFn(onApprove) ? onApprove(res) : true;
+    const out = isAnalyticsFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
     clearPendingLoss();
     return out === undefined || !!out;
@@ -355,13 +362,13 @@ export function FootyWrongGuesses(sectionId, containerId, opts) {
     );
     btn.addEventListener?.('click', (e) => {
       e.stopPropagation();
-      getDoc()
+      D()
         ?.querySelectorAll('.fa-feedback-backdrop')
         .forEach((el) => {
           FootyDialog.close(el);
           el.remove();
         });
-      getWin()?.FootyUI?.startVarReview?.(varAppeals.get(entryKey) || appealOpts);
+      W()?.FootyUI?.startVarReview?.(varAppeals.get(entryKey) || appealOpts);
     });
     badge.appendChild?.(btn);
   }
@@ -415,7 +422,7 @@ export function FootyWrongGuesses(sectionId, containerId, opts) {
     meta[pre + 'guessNorm'] = parsed.norm;
     meta[pre + 'guessKey'] = parsed.key;
 
-    if (isFn(badge.appendChild)) {
+    if (isAnalyticsFn(badge.appendChild)) {
       const nameSpan = $el('span');
       nameSpan.className = 'fa-wrong-badge-name';
       nameSpan.textContent = parsed.label;
@@ -444,7 +451,7 @@ const normOverridePid = (v) => {
 };
 
 export function resolveOverridePlayerId(ov, list, opts) {
-  if (!isLivesObj(ov)) return null;
+  if (!isAObj(ov)) return null;
   const idOf = (v) => {
     const s = normOverridePid(v);
     return s ? (typeof v === 'string' ? s : v) : null;
@@ -464,7 +471,7 @@ export function resolveOverridePlayerId(ov, list, opts) {
     }
     return id;
   };
-  const cat = opts?.catalog || getWin()?.FootyUI?.FootyCatalog;
+  const cat = opts?.catalog || W()?.FootyUI?.FootyCatalog;
   return (
     scan(list) ??
     (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
@@ -495,7 +502,7 @@ const trimLowOverride = (v) =>
 const toInt = (v) => parseInt(v, 10) || 0;
 
 export function resolveOverrideSteps(steps, ov, opts) {
-  if (!isArr(steps) || !isLivesObj(ov)) return [];
+  if (!isArr(steps) || !isAObj(ov)) return [];
   const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
   const num =
     toInt(ov.step_number) ||
@@ -517,48 +524,42 @@ export function resolveOverrideSteps(steps, ov, opts) {
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   const pk = normOverridePid(puzzleIdOrNum);
   if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-  if (globalThis.navigator?.onLine === false) {
-    try {
-      if (!localStorage.getItem(`fa_overrides_${gameId}_${pk}`)) return;
-    } catch (_) {
-      return;
-    }
-  }
+  if (
+    globalThis.navigator?.onLine === false &&
+    !safeTry(() => localStorage.getItem(`fa_overrides_${gameId}_${pk}`), null)
+  )
+    return;
   const gas = runtimeState._gas || (await import('./gas-client.js').catch(() => null));
   return gas?.syncPuzzleOverridesImpl(gameId, pk, onApply, FEEDBACK_WEBHOOK_URL);
 }
 
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
   const isEs = isSpanishLocale();
-  const win = getWin();
+  const win = W();
   const pathname = win?.location?.pathname || '';
   const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
   const curNum =
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
-  const isArchive = m?.[1]
-    ? true
-    : m
-      ? typeof win?.IS_BACK_IN_TIME === 'boolean'
-        ? win.IS_BACK_IN_TIME
-        : resolveIsBackInTime(pathname, gameId, curNum)
-      : !!win?.IS_BACK_IN_TIME;
+  const bit = win?.IS_BACK_IN_TIME;
+  const isArchive = !!(
+    m?.[1] || (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
+  );
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {
     try {
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const gp = (a) => storage?.getPuzzleResult?.(n, a);
-        const r = gp(arch) || (arch && gp(false));
-        if (r) {
+        const r =
+          storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+        if (r)
           return r.won || r.outcome === 'win'
             ? 'won'
             : r.outcome === 'partial'
               ? 'partial'
               : 'loss';
-        }
         if (storage?.getInProgress?.(n, arch)) return 'in_progress';
       }
     } catch (_) {}
@@ -569,21 +570,26 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     : curNum > 0 && activeDay > 0
       ? curNum + activeDay
       : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
-  const isDay = !(todayNum > 0);
-  const links = [];
+  const isDay = todayNum <= 0;
+  const links = isArchive
+    ? [
+        {
+          label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+          href: `${gameId}.html`,
+          gameId,
+          daysAgo: 0,
+          isToday: true,
+          status: readStatus(todayNum, false, true),
+        },
+      ]
+    : [];
 
-  if (isArchive) {
-    links.push({
-      label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
-      href: `${gameId}.html`,
-      gameId,
-      daysAgo: 0,
-      isToday: true,
-      status: readStatus(todayNum, false, true),
-    });
-  }
-
-  for (let d = 1; d <= maxDays; d++) {
+  const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+  for (
+    let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
+    deep ? links.length <= maxDays : d <= maxDays;
+    d++
+  ) {
     const pNum = todayNum - d;
     if (!isDay && pNum < 1) break;
     if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
@@ -705,14 +711,14 @@ const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)
 export function createSolveTimer(opts = {}) {
   const isFin = Number.isFinite;
   const maxMs = (opts.maxSec > 0 && isFin(opts.maxSec) ? Math.round(opts.maxSec) : 3600) * 1000;
-  const now = isFn(opts.now) ? opts.now : Date.now;
-  const doc = getDoc();
-  const win = getWin();
+  const now = isAnalyticsFn(opts.now) ? opts.now : Date.now;
+  const doc = D();
+  const win = W();
   const isPaused = () =>
     !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
   const listen = (el, on, name, fn, cap) =>
     el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
-  let onPauseSave = isFn(opts.onPauseSave) ? opts.onPauseSave : null;
+  let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;
   let accumMs = 0;
   let startedAt = null;
   let started = false;
@@ -799,7 +805,7 @@ export function createSolveTimer(opts = {}) {
     getFinalSec: () => finalSec,
     isStarted: () => started,
     isRunning: () => started && !stopped && startedAt !== null,
-    setPauseSave: (cb) => (onPauseSave = isFn(cb) ? cb : null),
+    setPauseSave: (cb) => (onPauseSave = isAnalyticsFn(cb) ? cb : null),
     destroy: end,
   };
 }

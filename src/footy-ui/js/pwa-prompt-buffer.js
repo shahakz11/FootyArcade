@@ -1,25 +1,47 @@
 // Synchronous beforeinstallprompt buffer and lightweight PWA boot listener
 // shared by shell.js, index.js, and pwa.js so pwa.js stays off the critical boot path.
-import { $id, getDisplayMode } from './core.js';
-import { trackEvent } from './analytics.js';
+import { $id, getDisplayMode, todayStr } from './core.js';
+import { runtimeState } from './state.js';
+import { safeTry, trackEvent, W } from './analytics.js';
 
 const _BIP = 'beforeinstallprompt',
-  _AI = 'appinstalled';
-let _pwaPrompt = null,
-  _pwaWin = null,
+  _AI = 'appinstalled',
+  _FV = 'playmaker_pwa_first_visit_utc';
+
+let _pwaWin = null,
   _pwaLoad = null,
   _pwaTimer = null;
 
-const _pwaIneligible = () => {
-  if (getDisplayMode() === 'standalone') return true;
-  try {
-    return Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5;
-  } catch (_) {
+export function hasPwaAutoPromptEligibility() {
+  return safeTry(() => {
+    const ls = localStorage;
+    for (let i = 0; i < ls.length; i++) {
+      const k = ls.key(i),
+        raw = k?.startsWith('footy_v2_') && ls.getItem(k);
+      if (
+        raw?.[0] === '{' &&
+        /"lastPlayedDate"\s*:\s*"\d{4}-|"(?:current|best|played)"\s*:\s*[1-9]|"history"\s*:\s*\{[^}]/.test(
+          raw
+        )
+      )
+        return true;
+    }
+    const cur = ls.getItem(_FV),
+      today = todayStr();
+    if (cur?.length === 10 && cur[4] === '-') return cur !== today;
+    if (ls.getItem('fa_cookie_consent_v1') || ls.getItem('playmaker_cookie_consent'))
+      ls.setItem(_FV, today);
     return false;
-  }
-};
+  }, false);
+}
+
+const _canPwaAuto = () =>
+  !runtimeState._pi &&
+  getDisplayMode() !== 'standalone' &&
+  !safeTry(() => Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5, false) &&
+  hasPwaAutoPromptEligibility();
 const _pwaCall = (fn) =>
-  !_pwaIneligible() &&
+  _canPwaAuto() &&
   _pwaLoad?.().then(
     (m) => m[fn](true),
     () => {}
@@ -34,16 +56,22 @@ const _pwaOff = (w, p, i) => {
 };
 const _pwaClear = () => {
   if (_pwaTimer) clearTimeout(_pwaTimer);
-  _pwaPrompt = _pwaTimer = null;
+  runtimeState._pp = _pwaTimer = null;
+};
+const _schedulePwaBoot = () => {
+  if (!_pwaLoad || !_canPwaAuto()) return;
+  if (runtimeState._pp) return _pwaCall('initPWAInstall');
+  if (_pwaEnv()[1] && !_pwaTimer) _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
 };
 
 const _onPwaPrompt = (e) => {
   e.preventDefault();
-  _pwaPrompt = e;
+  runtimeState._pp = e;
   _pwaCall('initPWAInstall');
 };
 
 const _onPwaInstalled = () => {
+  runtimeState._pi = true;
   _pwaClear();
   const [u, ios] = _pwaEnv();
   trackEvent('pwa_installed_success', {
@@ -56,41 +84,41 @@ const _onPwaInstalled = () => {
 const _detachPwaBoot = () => {
   _pwaClear();
   _pwaOff(_pwaWin, _onPwaPrompt, _onPwaInstalled);
+  if (runtimeState._pc === _schedulePwaBoot) runtimeState._pc = null;
   _pwaWin = _pwaLoad = null;
 };
 
 export function ensurePwaPromptBuffer() {
-  if (typeof window === 'undefined' || !window.addEventListener || _pwaWin === window) return;
+  const w = W();
+  if (!w?.addEventListener || _pwaWin === w) return;
   _detachPwaBoot();
-  if (!window.__faPwaBuffer) (_pwaWin = window).addEventListener(_BIP, _onPwaPrompt);
+  if (!w.__faPwaBuffer) (_pwaWin = w).addEventListener(_BIP, _onPwaPrompt);
 }
 
 export function initPwaBoot(loadPwa) {
-  if (typeof window === 'undefined' || (_pwaWin === window && _pwaLoad)) return;
-  if (_pwaWin !== window) _detachPwaBoot();
+  const w = W();
+  if (!w || (_pwaWin === w && _pwaLoad)) return;
+  if (_pwaWin !== w) _detachPwaBoot();
   _pwaLoad = loadPwa;
+  runtimeState._pc = _schedulePwaBoot;
 
-  const buf = window.__faPwaBuffer;
+  const buf = w.__faPwaBuffer;
   const installed = buf?.installed;
   if (buf) {
-    _pwaOff(window, buf.onPrompt, buf.onInstalled);
-    _pwaPrompt = buf.prompt || _pwaPrompt;
-    delete window.__faPwaBuffer;
+    _pwaOff(w, buf.onPrompt, buf.onInstalled);
+    runtimeState._pp = buf.prompt || runtimeState._pp;
+    delete w.__faPwaBuffer;
   }
 
-  if (_pwaWin !== window) (_pwaWin = window).addEventListener?.(_BIP, _onPwaPrompt);
-  window.addEventListener?.(_AI, _onPwaInstalled);
+  if (_pwaWin !== w) (_pwaWin = w).addEventListener?.(_BIP, _onPwaPrompt);
+  w.addEventListener?.(_AI, _onPwaInstalled);
 
   if (installed) return _onPwaInstalled();
-  if (_pwaPrompt) return _pwaCall('initPWAInstall');
-  const [u, ios] = _pwaEnv();
-  if (loadPwa && ios && !/crios|fxios/.test(u) && !_pwaIneligible()) {
-    _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
-  }
+  _schedulePwaBoot();
 }
 
 export function consumeBufferedInstallPrompt() {
-  const p = _pwaPrompt;
+  const p = runtimeState._pp || null;
   _detachPwaBoot();
   return p;
 }

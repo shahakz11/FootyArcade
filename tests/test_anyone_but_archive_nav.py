@@ -266,7 +266,7 @@ const cases = [
     { offset: 1, backHref: 'anyone_but_d2.html', backDisabled: false, frontHref: 'anyone_but.html', frontDisabled: false },
     { offset: 2, backHref: 'anyone_but_d3.html', backDisabled: false, frontHref: 'anyone_but_d1.html', frontDisabled: false },
     { offset: 6, backHref: 'anyone_but_d7.html', backDisabled: false, frontHref: 'anyone_but_d5.html', frontDisabled: false },
-    { offset: 7, backHref: null, backDisabled: true, frontHref: 'anyone_but_d6.html', frontDisabled: false },
+    { offset: 7, backHref: (p) => (p > 1 ? `anyone_but_p${p - 1}.html` : null), backDisabled: (p) => p <= 1, frontHref: 'anyone_but_d6.html', frontDisabled: false },
 ];
 
 for (const langDir of ['games', path.join('es', 'games')]) {
@@ -291,9 +291,11 @@ for (const langDir of ['games', path.join('es', 'games')]) {
             isBackInTime
         });
 
-        assert.strictEqual(backBtn.getAttribute('href'), c.backHref, `${fullPath} backBtn href`);
-        assert.strictEqual(backBtn.classList.contains('opacity-30'), c.backDisabled, `${fullPath} backBtn opacity-30`);
-        assert.strictEqual(backBtn.classList.contains('pointer-events-none'), c.backDisabled, `${fullPath} backBtn pointer-events-none`);
+        const expectedBackHref = typeof c.backHref === 'function' ? c.backHref(puzzleNum) : c.backHref;
+        const expectedBackDisabled = typeof c.backDisabled === 'function' ? c.backDisabled(puzzleNum) : c.backDisabled;
+        assert.strictEqual(backBtn.getAttribute('href'), expectedBackHref, `${fullPath} backBtn href`);
+        assert.strictEqual(backBtn.classList.contains('opacity-30'), expectedBackDisabled, `${fullPath} backBtn opacity-30`);
+        assert.strictEqual(backBtn.classList.contains('pointer-events-none'), expectedBackDisabled, `${fullPath} backBtn pointer-events-none`);
 
         assert.strictEqual(frontBtn.getAttribute('href'), c.frontHref, `${fullPath} frontBtn href`);
         assert.strictEqual(frontBtn.classList.contains('opacity-30'), c.frontDisabled, `${fullPath} frontBtn opacity-30`);
@@ -346,12 +348,25 @@ const tplFn = extractSetupNavButtons(tplHtml);
     assert.strictEqual(frontBtn.getAttribute('href'), 'anyone_but_d2.html');
 }
 
-// 4. Clean URL at maxBackDays disables backBtn and removes href
+// 4. Clean URL at maxBackDays bridges to _p{puzzleNum - 1}.html when puzzleNum > 1 and disables at puzzleNum === 1
 {
     const { backBtn, frontBtn } = runSetupNavButtons(tplFn, {
         pathname: '/es/games/anyone_but_d7',
         dayOffset: undefined,
         puzzleNum: 39,
+        maxBackDays: 7,
+        isBackInTime: true
+    });
+    assert.strictEqual(backBtn.getAttribute('href'), 'anyone_but_p38.html');
+    assert.strictEqual(backBtn.classList.contains('opacity-30'), false);
+    assert.strictEqual(backBtn.classList.contains('pointer-events-none'), false);
+    assert.strictEqual(frontBtn.getAttribute('href'), 'anyone_but_d6.html');
+}
+{
+    const { backBtn, frontBtn } = runSetupNavButtons(tplFn, {
+        pathname: '/es/games/anyone_but_d7',
+        dayOffset: undefined,
+        puzzleNum: 1,
         maxBackDays: 7,
         isBackInTime: true
     });

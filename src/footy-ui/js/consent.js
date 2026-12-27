@@ -39,6 +39,8 @@ function updateGtagConsent(status) {
   }
 }
 
+const BANNER_ID = 'fa-cookie-consent-banner';
+
 export const FootyConsent = {
   STORAGE_KEY: 'playmaker_cookie_consent',
   LEGACY_KEY: 'footy_consent',
@@ -105,6 +107,12 @@ export const FootyConsent = {
   _hideTimer: null,
   _resizeHandler: null,
 
+  _setMetrics(h, open) {
+    if (typeof document === 'undefined') return;
+    document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
+    document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
+  },
+
   _syncBannerMetrics(banner) {
     if (!banner || typeof document === 'undefined') return;
     const rect = banner.getBoundingClientRect?.();
@@ -115,15 +123,11 @@ export const FootyConsent = {
           : rect.height
         : Math.max(0, banner.offsetHeight || 0)
     );
-    document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
-    document.body?.classList?.add?.('fa-consent-open');
+    this._setMetrics(heightPx, true);
   },
 
   _clearBannerMetrics() {
-    if (typeof document !== 'undefined') {
-      document.documentElement?.style?.setProperty?.('--fa-consent-height', '0px');
-      document.body?.classList?.remove?.('fa-consent-open');
-    }
+    this._setMetrics(0, false);
     if (this._resizeHandler && typeof window !== 'undefined') {
       window.removeEventListener?.('resize', this._resizeHandler);
       this._resizeHandler = null;
@@ -132,7 +136,7 @@ export const FootyConsent = {
 
   showBanner(options = {}) {
     const opts = options || {};
-    const existing = $id('fa-cookie-consent-banner');
+    const existing = $id(BANNER_ID);
     if (existing) {
       if (this._hideTimer) {
         clearTimeout(this._hideTimer);
@@ -146,7 +150,7 @@ export const FootyConsent = {
     }
 
     const banner = $el('div');
-    banner.id = 'fa-cookie-consent-banner';
+    banner.id = BANNER_ID;
     banner.className = 'fa-consent-banner';
     banner.setAttribute('role', 'region');
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
@@ -154,6 +158,8 @@ export const FootyConsent = {
     const prefix = isSpanishLocale() ? '/es' : '';
     const link = (p, label) =>
       `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
+    const btnCls =
+      'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
 
     banner.innerHTML =
       `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
@@ -161,20 +167,20 @@ export const FootyConsent = {
       `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
       `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
       `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
-      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
-      `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
+      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
+      `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
     document.body?.appendChild?.(banner);
 
     this._syncBannerMetrics(banner);
     const syncLive = () => {
-      const liveBanner = $id('fa-cookie-consent-banner');
+      const liveBanner = $id(BANNER_ID);
       if (liveBanner) this._syncBannerMetrics(liveBanner);
     };
     banner.addEventListener?.(
       'animationend',
       () => {
-        if (!this._hideTimer && $id('fa-cookie-consent-banner') === banner) {
+        if (!this._hideTimer && $id(BANNER_ID) === banner) {
           this._syncBannerMetrics(banner);
         }
       },
@@ -210,7 +216,7 @@ export const FootyConsent = {
   },
 
   hideBanner() {
-    const el = $id('fa-cookie-consent-banner');
+    const el = $id(BANNER_ID);
     const triggerEl = this._lastTriggerEl;
     this._lastTriggerEl = null;
     this._clearBannerMetrics();

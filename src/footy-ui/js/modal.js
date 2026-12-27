@@ -38,6 +38,7 @@ import {
   renderPostGameLeaderboardSyncedView,
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
+import { getReminderPrefs } from './reminders.js';
 
 const OPEN_ANSWER_RARITY_MODES = new Set([
   'passport_fc',
@@ -485,7 +486,7 @@ function isCleanSheetWin(opts, isWin) {
 }
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog, setFieldInvalid } from './accessibility.js';
-import { GAMES_REGISTRY } from './registry.js';
+import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
   STREAK_MILESTONES,
@@ -3537,7 +3538,10 @@ export function FootyModal(cfg, facade) {
             }
 
             const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
-            const reminderBtnHtml = `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
+            const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+            const reminderBtnHtml = hasActiveReminder
+              ? ''
+              : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
             if (isDailySweep) {
               const segCount = Math.max(1, snapshot.total || 12);
@@ -3730,8 +3734,56 @@ export function FootyModal(cfg, facade) {
                     .catch(restore);
                 });
               } else {
-                const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-                ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                const curNum = resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0;
+                const st = activeGameId && activeGameId !== 'lobby' ? getActiveStorage() : null;
+                let nextArchiveNum = null;
+                if (isBackInTimeModal && st && curNum > 1) {
+                  for (let p = curNum - 1; p >= 1; p--) {
+                    if (!st.getPuzzleResult(p, true) && !st.getPuzzleResult(p, false)) {
+                      nextArchiveNum = p;
+                      break;
+                    }
+                  }
+                }
+                if (nextArchiveNum) {
+                  const todayNum =
+                    getGamePuzzleNum(activeGameId) ||
+                    (meta.dayOffset > 0 ? curNum + meta.dayOffset : 0);
+                  const daysAgo =
+                    todayNum > nextArchiveNum
+                      ? todayNum - nextArchiveNum
+                      : Math.max(1, curNum - nextArchiveNum);
+                  const nextArchiveText = isEs
+                    ? `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`
+                    : `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`;
+                  const archivePillText = uiT(
+                    'feedback_archive_badge',
+                    isEs ? 'Archivo' : 'Archive'
+                  ).toUpperCase();
+                  const backToHubLabel = uiT(
+                    'modal_back_to_hub_cta',
+                    isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                  );
+                  ctaWrap.innerHTML =
+                    renderCta(
+                      'fa-modal-next-archive-cta',
+                      `${activeGameId}_p${nextArchiveNum}.html`,
+                      `data-game-id="${activeGameId}" data-puzzle-num="${nextArchiveNum}" data-days-ago="${daysAgo}"`,
+                      nextArchiveText,
+                      archivePillText
+                    ) +
+                    `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+                  qId(ctaWrap, 'fa-modal-next-archive-cta')?.addEventListener?.('click', () => {
+                    trackEvent('archive_replay_click', {
+                      game_id: activeGameId,
+                      days_ago: daysAgo,
+                      extraDetails: 'surface: end_modal_cta',
+                    });
+                  });
+                } else {
+                  const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                  ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                }
               }
               bindDailyCta(
                 'fa-modal-all-done-cta',
