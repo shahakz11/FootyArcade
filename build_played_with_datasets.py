@@ -30,11 +30,13 @@ except ImportError:
 from scripts.alias_utils import (
     build_normalized_club_alias_map,
     canonical_club_name,
+    canonicalize_club_key,
     get_club_alias_map,
     get_canonical_player_resolver,
     load_aliases_config,
 )
 from scripts.nationality_utils import normalize_nationality
+from scripts.player_catalog_cache import load_cached_career_club_index
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
@@ -61,7 +63,11 @@ def resolve_player_nationality(
     return normalize_nationality(raw_str) if raw_str else ""
 
 
-def load_dataset(dc_path: str | None = None, all_players_path: str | None = None):
+def load_dataset(
+    dc_path: str | None = None,
+    all_players_path: str | None = None,
+    career_club_index: dict | None = None,
+):
     print("Loading dataset from Davidcariboo player-scores...")
     dc_path = resolve_dataset_path(dc_path)
     print(f"Dataset path: {dc_path}")
@@ -138,11 +144,58 @@ def load_dataset(dc_path: str | None = None, all_players_path: str | None = None
     df_app["minutes_played"] = pd.to_numeric(df_app["minutes_played"], errors="coerce").fillna(0)
     df_app = df_app[df_app["minutes_played"] > 0]
 
-    # Group games by (game_id, player_club_id) -> deduplicated set of player_ids
+    club_key_map = {
+        int(cid): canonicalize_club_key(cname)
+        for cid, cname in club_map.items()
+        if pd.notna(cid) and cname
+    }
+
+    lineup_club_by_game_player = {}
+    lineups_csv = os.path.join(dc_path, "game_lineups.csv")
+    if os.path.exists(lineups_csv):
+        df_lineups = pd.read_csv(
+            lineups_csv,
+            usecols=["game_id", "player_id", "club_id"],
+            low_memory=False,
+        )
+        for gid, pid, cid in zip(
+            df_lineups["game_id"], df_lineups["player_id"], df_lineups["club_id"]
+        ):
+            if pd.notna(gid) and pd.notna(pid) and pd.notna(cid):
+                lineup_club_by_game_player[(int(gid), int(pid))] = int(cid)
+
+    if career_club_index is None:
+        career_club_index = load_cached_career_club_index()["entity_to_clubs"]
+    career_club_keys = {
+        str(pid_key).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
+        for pid_key, clubs in career_club_index.items()
+    }
+
+    # Group games by (game_id, player_club_id) after lineup & career-club cross-validation
     game_teams = defaultdict(set)
+    lineup_reassigned = 0
+    career_excluded = 0
     for gid, cid, pid in zip(df_app["game_id"], df_app["player_club_id"], df_app["player_id"]):
         if pd.notna(gid) and pd.notna(cid) and pd.notna(pid):
-            game_teams[(int(gid), int(cid))].add(int(pid))
+            gid_i = int(gid)
+            cid_i = int(cid)
+            pid_i = int(pid)
+            lineup_cid = lineup_club_by_game_player.get((gid_i, pid_i))
+            if lineup_cid is not None and lineup_cid != cid_i:
+                cid_i = lineup_cid
+                lineup_reassigned += 1
+            known_clubs = career_club_keys.get(str(pid_i))
+            if known_clubs is not None:
+                ckey = club_key_map.get(cid_i, "")
+                if ckey and ckey not in known_clubs:
+                    career_excluded += 1
+                    continue
+            game_teams[(gid_i, cid_i)].add(pid_i)
+    if lineup_reassigned or career_excluded:
+        print(
+            f"Cross-validation adjustments: {lineup_reassigned} lineup-reassigned, "
+            f"{career_excluded} career-excluded appearance rows"
+        )
 
     print(f"Total club-match line appearances groups: {len(game_teams)}")
 

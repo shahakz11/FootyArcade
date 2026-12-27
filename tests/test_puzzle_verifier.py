@@ -10598,6 +10598,134 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
         self.assertEqual(res_skip.get("status"), "skipped")
         self.assertIn("GEMINI_API_KEY", res_skip.get("reason", ""))
 
+    def test_audit_teammates_flags_non_career_shared_club_and_missing_catalog_club(self):
+        """audit_teammates must flag shared_clubs absent from all_clubs.json or either player's career clubs."""
+
+        def _tm(pid, name, val, clubs):
+            return {
+                "player_id": pid,
+                "name": name,
+                "nationality": "France",
+                "position": "Attack",
+                "peak_value_eur": val,
+                "image_url": f"https://img.a.com/{pid}.jpg",
+                "shared_clubs": clubs,
+                "matches_together": 1,
+            }
+
+        bad_tm = {
+            "main_player": {
+                "player_id": 532826,
+                "name": "Mason Greenwood",
+                "nationality": "England",
+                "position": "Attack",
+                "peak_value_eur": 50_000_000,
+                "image_url": "https://img.a.com/532826.jpg",
+            },
+            "teammates": [
+                # Corrupted opponent-as-teammate: Mason Greenwood never played for Paris Saint-Germain
+                _tm(342229, "Kylian Mbappé", 180_000_000, ["Paris Saint-Germain"]),
+                # Uncatalogued club missing from all_clubs.json
+                _tm(240306, "Bruno Fernandes", 90_000_000, ["Totally Fake Catalog FC"]),
+                _tm(258923, "Marcus Rashford", 85_000_000, ["Manchester United"]),
+                _tm(314353, "Harry Maguire", 70_000_000, ["Manchester United"]),
+                _tm(183288, "Luke Shaw", 42_000_000, ["Manchester United"]),
+                _tm(177907, "Scott McTominay", 35_000_000, ["Manchester United"]),
+                _tm(225083, "Aaron Wan-Bissaka", 32_000_000, ["Manchester United"]),
+                _tm(184573, "Victor Lindelöf", 30_000_000, ["Manchester United"]),
+                _tm(138110, "Fred", 25_000_000, ["Manchester United"]),
+                _tm(191614, "Dean Henderson", 20_000_000, ["Manchester United"]),
+            ],
+        }
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        with patch("fetch_daily.load_teammates", return_value=(bad_tm, {})):
+            v.audit_teammates(87)
+        errors = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "Paris Saint-Germain" in m and "not in career clubs" in m and "Mason Greenwood" in m
+                for m in errors
+            ),
+            f"Expected career-club mismatch error for Mason Greenwood at PSG, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "Totally Fake Catalog FC" in m and "missing from all_clubs.json" in m
+                for m in errors
+            ),
+            f"Expected missing all_clubs.json error in audit_teammates, got: {errors}",
+        )
+
+    def test_audit_played_with_flags_non_career_shared_club(self):
+        """audit_played_with must log ERROR when a shared_clubs entry is absent from either player's career clubs."""
+        bad_pw = {
+            "mystery_player": "Emile Smith Rowe",
+            "mystery_id": 392765,
+            "mystery_nationality": "England",
+            "mystery_position": "Midfield",
+            "mystery_peak_value": 40_000_000,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "teammate_name": "Eddie Nketiah",
+                    "teammate_id": 340324,
+                    "teammate_nationality": "England",
+                    "shared_clubs": ["Arsenal", "Vorskla Poltava"],
+                    "appearances_together": 54,
+                },
+                {
+                    "step_number": 2,
+                    "teammate_name": "Gabriel Magalhães",
+                    "teammate_id": 435338,
+                    "teammate_nationality": "Brazil",
+                    "shared_clubs": ["Arsenal"],
+                    "appearances_together": 60,
+                },
+                {
+                    "step_number": 3,
+                    "teammate_name": "Martin Ødegaard",
+                    "teammate_id": 316264,
+                    "teammate_nationality": "Norway",
+                    "shared_clubs": ["Arsenal"],
+                    "appearances_together": 70,
+                },
+                {
+                    "step_number": 4,
+                    "teammate_name": "Bukayo Saka",
+                    "teammate_id": 433177,
+                    "teammate_nationality": "England",
+                    "shared_clubs": ["Arsenal", "Vorskla Poltava"],
+                    "appearances_together": 93,
+                },
+                {
+                    "step_number": 5,
+                    "teammate_name": "Gabriel Martinelli",
+                    "teammate_id": 655488,
+                    "teammate_nationality": "Brazil",
+                    "shared_clubs": ["Arsenal"],
+                    "appearances_together": 100,
+                },
+            ],
+        }
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        with patch("scripts.verify_daily_puzzles.load_played_with", return_value=(bad_pw, {})):
+            v.audit_played_with(231)
+        errors = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "Vorskla Poltava" in m and "not in career clubs" in m and "Emile Smith Rowe" in m
+                for m in errors
+            ),
+            f"Expected career-club mismatch error for Emile Smith Rowe at Vorskla Poltava, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "Vorskla Poltava" in m and "not in career clubs" in m and "Bukayo Saka" in m
+                for m in errors
+            ),
+            f"Expected career-club mismatch error for Bukayo Saka at Vorskla Poltava, got: {errors}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1366,10 +1366,15 @@ class TestGeoParity(unittest.TestCase):
             re.IGNORECASE,
         )
         # League hub challenge cards render per-pack puzzle count pill badges (e.g. "10 PUZZLES"
-        # for a league pack containing 10 puzzles); exclude only those badge spans from the
-        # site-wide stale 10-mode prose check.
+        # for a league pack containing 10 puzzles), and Spanish league mode pages describe a
+        # 10-puzzle Club Connect pack as "10 retos de clubes"; exclude only those pack-count
+        # tokens on league pages from the site-wide stale 10-mode prose check.
         pack_badge_re = re.compile(
             r'<span[^>]*class="[^"]*rounded-full[^"]*"[^>]*>\s*\d+\s+PUZZLES?\s*</span>',
+            re.IGNORECASE,
+        )
+        es_league_pack_count_re = re.compile(
+            r"\b(?:los\s+)?10\s+retos\s+de\s+clubes\b",
             re.IGNORECASE,
         )
         # Pass & Play surfaces accurately list the 10 Pass & Play modes (subset of 12 total
@@ -1414,6 +1419,8 @@ class TestGeoParity(unittest.TestCase):
                     and "data-pack-total=" in html
                     else html
                 )
+                if rel.startswith("es/ligas/"):
+                    check_html = es_league_pack_count_re.sub("", check_html)
                 if rel in pnp_allowed_surfaces:
                     check_html = pnp_count_re.sub("", check_html)
                 m = stale_mode_re.search(check_html)
