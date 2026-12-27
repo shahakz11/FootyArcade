@@ -9935,6 +9935,21 @@
       },
       true
     );
+
+    const win = W();
+    const maybeReplayPendingLeaderboardSync = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const hasPending = safeTry(() => {
+        const raw = win?.localStorage?.getItem?.('fa_daily_lb_sync_queue_v1');
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
+      }, false);
+      if (!hasPending) return;
+      Promise.resolve(win?.FootyUI?.replayPendingDailyLeaderboardSync?.()).catch(() => {});
+    };
+    win?.addEventListener?.('online', maybeReplayPendingLeaderboardSync);
+    maybeReplayPendingLeaderboardSync();
   }
 
   runtimeState._initDelegatedAnalytics = initDelegatedAnalyticsTracking;
@@ -32459,22 +32474,6 @@
 
     global.FootyConsent = FootyConsent;
 
-    const _hasQueuedLeaderboardSync = () => {
-      try {
-        const raw = global.localStorage?.getItem?.('fa_daily_lb_sync_queue_v1');
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        return Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
-      } catch (_) {
-        return false;
-      }
-    };
-    const _maybeReplayLeaderboardSync = () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      if (!_hasQueuedLeaderboardSync()) return;
-      Promise.resolve(ui.replayPendingDailyLeaderboardSync?.()).catch(() => {});
-    };
-
     const boot = () => {
       initBypassAndLandmarks();
       FootyAnnouncer.init();
@@ -32498,8 +32497,6 @@
       onPwaInstall?.();
       initLanguageSwitcher();
       runtimeState._initDelegatedAnalytics?.();
-      global.addEventListener?.('online', _maybeReplayLeaderboardSync);
-      _maybeReplayLeaderboardSync();
       onAfterBoot?.(daily);
     };
     const rs = document.readyState;

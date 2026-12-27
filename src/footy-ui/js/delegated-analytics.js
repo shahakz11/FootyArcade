@@ -10,6 +10,7 @@ import {
   stripQH,
   safeTry,
   D,
+  W,
   trimLow,
   dataAttr,
   ROUTE_PREFIXES,
@@ -367,6 +368,21 @@ export function initDelegatedAnalyticsTracking() {
     },
     true
   );
+
+  const win = W();
+  const maybeReplayPendingLeaderboardSync = () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const hasPending = safeTry(() => {
+      const raw = win?.localStorage?.getItem?.('fa_daily_lb_sync_queue_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
+    }, false);
+    if (!hasPending) return;
+    Promise.resolve(win?.FootyUI?.replayPendingDailyLeaderboardSync?.()).catch(() => {});
+  };
+  win?.addEventListener?.('online', maybeReplayPendingLeaderboardSync);
+  maybeReplayPendingLeaderboardSync();
 }
 
 runtimeState._initDelegatedAnalytics = initDelegatedAnalyticsTracking;

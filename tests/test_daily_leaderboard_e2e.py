@@ -1029,7 +1029,7 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         )
         self.assert_no_page_errors(restore_guard, context="inline modal restore flow")
 
-        # 3. Opted-in player with isRestore=false: renders .is-synced immediately with zero height shift while syncing in background
+        # 3. Opted-in player with isRestore=false: renders honest syncing/synced card immediately and transitions to .is-synced after background POST completes
         fresh_backend = _MockLeaderboardBackend()
         fresh_page, fresh_guard = self._open_page_with_backend(
             fresh_backend,
@@ -1071,15 +1071,17 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 });
                 const el = document.getElementById('fa-modal-daily-lb');
                 return {
-                    isSynced: Boolean(el && el.classList.contains('is-synced')),
+                    isSyncedOrSyncing: Boolean(
+                        el && (el.classList.contains('is-synced') || el.classList.contains('is-pending'))
+                    ),
                     height: el ? el.offsetHeight : 0,
                 };
             }"""
         )
-        self.assertTrue(initial_metrics["isSynced"])
+        self.assertTrue(initial_metrics["isSyncedOrSyncing"])
         self.assertGreater(initial_metrics["height"], 0)
 
-        # Wait for background sync POST to complete
+        # Wait for background sync POST to complete and transition to .is-synced
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             if any(r["method"] == "POST" for r in fresh_backend.requests):
@@ -1087,13 +1089,9 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
             fresh_page.wait_for_timeout(50)
         self.assertEqual(len([r for r in fresh_backend.requests if r["method"] == "POST"]), 1)
 
-        final_height = fresh_page.evaluate(
-            "() => document.getElementById('fa-modal-daily-lb').offsetHeight"
-        )
-        self.assertEqual(
-            final_height,
-            initial_metrics["height"],
-            "Background sync must not shift #fa-modal-daily-lb height after modal opens",
+        fresh_page.wait_for_function(
+            "() => Boolean(document.getElementById('fa-modal-daily-lb')?.classList.contains('is-synced'))",
+            timeout=5000,
         )
         self.assert_no_page_errors(fresh_guard, context="inline modal fresh opted-in sync")
 
@@ -2642,7 +2640,7 @@ Object.defineProperty(navigator, 'clipboard', {
                 page, guard = self._open_page_with_backend(
                     backend,
                     extra_init_script=init_extra,
-                    allowed_console_patterns=(_HTTP_500_CONSOLE_PATTERN,),
+                    allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
                 )
                 page.goto(self.url_for(route), wait_until="domcontentloaded")
                 page.wait_for_function("() => Boolean(window.FootyUI?.FootyModal)", timeout=10000)

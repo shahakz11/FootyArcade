@@ -115,22 +115,6 @@ export function bootstrapFootyRuntime(
 
   global.FootyConsent = FootyConsent;
 
-  const _hasQueuedLeaderboardSync = () => {
-    try {
-      const raw = global.localStorage?.getItem?.('fa_daily_lb_sync_queue_v1');
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      return Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0);
-    } catch (_) {
-      return false;
-    }
-  };
-  const _maybeReplayLeaderboardSync = () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    if (!_hasQueuedLeaderboardSync()) return;
-    Promise.resolve(ui.replayPendingDailyLeaderboardSync?.()).catch(() => {});
-  };
-
   const boot = () => {
     initBypassAndLandmarks();
     FootyAnnouncer.init();
@@ -154,8 +138,6 @@ export function bootstrapFootyRuntime(
     onPwaInstall?.();
     initLanguageSwitcher();
     runtimeState._initDelegatedAnalytics?.();
-    global.addEventListener?.('online', _maybeReplayLeaderboardSync);
-    _maybeReplayLeaderboardSync();
     onAfterBoot?.(daily);
   };
   const rs = document.readyState;
