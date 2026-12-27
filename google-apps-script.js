@@ -4805,16 +4805,27 @@ function handleVarCheck(payload) {
     };
 
     if (!appendedVarReviewFast) {
-      const activeDoc = getWorkbook();
-      if (activeDoc) {
-        let sheet = activeDoc.getSheetByName('VAR Reviews');
-        if (!sheet) {
-          sheet = activeDoc.insertSheet('VAR Reviews');
-          safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+      const varReviewLockHandle = acquireSheetWriteLock_(10000);
+      if (!varReviewLockHandle.acquired) {
+        console.warn(
+          'Failed to acquire document write lock for VAR Reviews fallback; skipping append.'
+        );
+      } else {
+        try {
+          const activeDoc = getWorkbook();
+          if (activeDoc) {
+            let sheet = activeDoc.getSheetByName('VAR Reviews');
+            if (!sheet) {
+              sheet = activeDoc.insertSheet('VAR Reviews');
+              safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+            }
+            const varHeaders = ensureVarReviewsHeaders(sheet);
+            const varRow = buildVarReviewsRow(varHeaders, varRowData);
+            sheet.appendRow(sanitizeRow(varRow));
+          }
+        } finally {
+          releaseSheetWriteLock_(varReviewLockHandle, 'VAR Reviews fallback');
         }
-        const varHeaders = ensureVarReviewsHeaders(sheet);
-        const varRow = buildVarReviewsRow(varHeaders, varRowData);
-        sheet.appendRow(sanitizeRow(varRow));
       }
     }
 
@@ -4862,8 +4873,7 @@ function handleVarCheck(payload) {
 
     if (varResult.accepted && !varResult.isError) {
       overrideStagingOk = false;
-      let overrideLock = null;
-      let acquiredOverrideLock = false;
+      let overrideLockHandle = null;
       let stagedNewOverride = false;
       try {
         const overrideScopeKey = buildOverrideScopeKey_(
@@ -4914,33 +4924,12 @@ function handleVarCheck(payload) {
             .build();
         }
 
-        let hasOverrideLockService = false;
-        if (typeof LockService !== 'undefined' && LockService) {
-          if (typeof LockService.getDocumentLock === 'function') {
-            hasOverrideLockService = true;
-            overrideLock = LockService.getDocumentLock();
-          }
-          if (!overrideLock && typeof LockService.getScriptLock === 'function') {
-            hasOverrideLockService = true;
-            overrideLock = LockService.getScriptLock();
-          }
-        }
-        if (hasOverrideLockService) {
-          acquiredOverrideLock = Boolean(
-            overrideLock &&
-            typeof overrideLock.tryLock === 'function' &&
-            overrideLock.tryLock(10000)
-          );
-          if (!acquiredOverrideLock) {
-            console.error(
-              'Failed to acquire override lock for Puzzle Overrides staging; skipping.'
-            );
-          }
-        } else {
-          acquiredOverrideLock = true;
+        overrideLockHandle = acquireSheetWriteLock_(10000);
+        if (!overrideLockHandle.acquired) {
+          console.error('Failed to acquire override lock for Puzzle Overrides staging; skipping.');
         }
 
-        if (acquiredOverrideLock) {
+        if (overrideLockHandle.acquired) {
           let stagedOverrideFast = false;
           if (hasSheetsValuesAppend && spreadsheetId) {
             try {
@@ -5118,15 +5107,7 @@ function handleVarCheck(payload) {
       } catch (ovErr) {
         console.error('Failed to log puzzle override:', ovErr);
       } finally {
-        if (
-          acquiredOverrideLock &&
-          overrideLock &&
-          typeof overrideLock.releaseLock === 'function'
-        ) {
-          try {
-            overrideLock.releaseLock();
-          } catch (lockReleaseErr) {}
-        }
+        releaseSheetWriteLock_(overrideLockHandle, 'Puzzle Overrides staging');
       }
       if (stagedNewOverride) {
         invalidateOverrideReadCaches_(gameId);
@@ -5400,21 +5381,12 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  let lock = null;
-  let lockAcquired = false;
-  if (
-    typeof LockService !== 'undefined' &&
-    LockService &&
-    typeof LockService.getScriptLock === 'function'
-  ) {
-    lock = LockService.getScriptLock();
-    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(10000)) {
-      return jsonResponse_({
-        status: 'error',
-        message: 'Could not acquire script lock. Please retry.',
-      });
-    }
-    lockAcquired = true;
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Could not acquire document write lock. Please retry.',
+    });
   }
 
   try {
@@ -5457,13 +5429,7 @@ function markSheetRowApplied_(payload, config) {
       appliedDate: appliedDate,
     });
   } finally {
-    if (lockAcquired && lock && typeof lock.releaseLock === 'function') {
-      try {
-        lock.releaseLock();
-      } catch (releaseErr) {
-        console.warn('markSheetRowApplied_ releaseLock error:', releaseErr);
-      }
-    }
+    releaseSheetWriteLock_(lockHandle, 'markSheetRowApplied_');
   }
 }
 
@@ -5624,135 +5590,152 @@ function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
  * Handles daily puzzle verification cron audit reports
  */
 function handlePuzzleAudit(payload) {
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheetName = 'Puzzle Audits';
-  let sheet = doc.getSheetByName(sheetName);
-
-  if (!sheet) {
-    sheet = doc.insertSheet(sheetName);
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Could not acquire document write lock. Please retry.',
+    });
   }
-  const auditHeaders = ensurePuzzleAuditsHeaders_(sheet);
-  const auditHeaderMap = buildHeaderIndexMap_(auditHeaders);
 
-  const timestamp = new Date().toISOString();
-  const targetDate = payload.targetDate || '';
-  const puzzleNum = payload.puzzleNum || 0;
-  const status = payload.status || 'UNKNOWN';
-  const gamesAudited = payload.gamesAudited || '';
-  const issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
-  const fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
-  const execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
-  const summary =
-    typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
+  let shouldInvalidateApprovedReviewsCache = false;
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetName = 'Puzzle Audits';
+    let sheet = doc.getSheetByName(sheetName);
 
-  const auditRow = buildRowFromHeaderMap_(auditHeaders, auditHeaderMap, {
-    timestamp: timestamp,
-    'target date': targetDate,
-    'puzzle number': puzzleNum,
-    status: status,
-    'games audited': gamesAudited,
-    'issues detected': issuesCount,
-    'auto-fixes applied': fixesCount,
-    'execution time (s)': execTime,
-    'details / summary': summary,
-  });
-  sheet.appendRow(sanitizeRow(auditRow));
+    if (!sheet) {
+      sheet = doc.insertSheet(sheetName);
+    }
+    const auditHeaders = ensurePuzzleAuditsHeaders_(sheet);
+    const auditHeaderMap = buildHeaderIndexMap_(auditHeaders);
 
-  // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
-  const flaggedReviews = payload.flaggedReviews || [];
-  if (flaggedReviews && flaggedReviews.length > 0) {
-    try {
-      const reviewSheetName = 'Puzzle Review';
-      let reviewSheet = doc.getSheetByName(reviewSheetName);
-      if (!reviewSheet) {
-        reviewSheet = doc.insertSheet(reviewSheetName);
-      }
-      const reviewHeaders = ensurePuzzleReviewHeaders_(reviewSheet);
-      const reviewHeaderMap = buildHeaderIndexMap_(reviewHeaders);
-      const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
-      const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
-      const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
-      const correctIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
-      const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
+    const timestamp = new Date().toISOString();
+    const targetDate = payload.targetDate || '';
+    const puzzleNum = payload.puzzleNum || 0;
+    const status = payload.status || 'UNKNOWN';
+    const gamesAudited = payload.gamesAudited || '';
+    const issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
+    const fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
+    const execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
+    const summary =
+      typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
 
-      const lastRow = reviewSheet.getLastRow();
-      const existingReviewKeys = new Set();
-      if (lastRow > 1) {
-        const readWidth = Math.max(reviewHeaders.length, reviewSheet.getLastColumn());
-        const existingRows = reviewSheet.getRange(2, 1, lastRow - 1, readWidth).getValues();
-        for (let r = 0; r < existingRows.length; r++) {
-          const existingRow = existingRows[r];
-          const existingStatus = String(existingRow[statusIdx] || '')
-            .trim()
-            .toLowerCase();
-          if (
-            existingStatus === 'pending' ||
-            existingStatus === 'approved' ||
-            existingStatus === 'rejected'
-          ) {
-            existingReviewKeys.add(
-              normalizePuzzleReviewKey_(
-                existingRow[gameIdIdx],
-                existingRow[puzzleNumIdx],
-                existingRow[fieldIdx],
-                existingRow[correctIdx]
-              )
-            );
+    const auditRow = buildRowFromHeaderMap_(auditHeaders, auditHeaderMap, {
+      timestamp: timestamp,
+      'target date': targetDate,
+      'puzzle number': puzzleNum,
+      status: status,
+      'games audited': gamesAudited,
+      'issues detected': issuesCount,
+      'auto-fixes applied': fixesCount,
+      'execution time (s)': execTime,
+      'details / summary': summary,
+    });
+    sheet.appendRow(sanitizeRow(auditRow));
+
+    // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
+    const flaggedReviews = payload.flaggedReviews || [];
+    if (flaggedReviews && flaggedReviews.length > 0) {
+      try {
+        const reviewSheetName = 'Puzzle Review';
+        let reviewSheet = doc.getSheetByName(reviewSheetName);
+        if (!reviewSheet) {
+          reviewSheet = doc.insertSheet(reviewSheetName);
+        }
+        const reviewHeaders = ensurePuzzleReviewHeaders_(reviewSheet);
+        const reviewHeaderMap = buildHeaderIndexMap_(reviewHeaders);
+        const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
+        const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
+        const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
+        const correctIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
+        const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
+
+        const lastRow = reviewSheet.getLastRow();
+        const existingReviewKeys = new Set();
+        if (lastRow > 1) {
+          const readWidth = Math.max(reviewHeaders.length, reviewSheet.getLastColumn());
+          const existingRows = reviewSheet.getRange(2, 1, lastRow - 1, readWidth).getValues();
+          for (let r = 0; r < existingRows.length; r++) {
+            const existingRow = existingRows[r];
+            const existingStatus = String(existingRow[statusIdx] || '')
+              .trim()
+              .toLowerCase();
+            if (
+              existingStatus === 'pending' ||
+              existingStatus === 'approved' ||
+              existingStatus === 'rejected'
+            ) {
+              existingReviewKeys.add(
+                normalizePuzzleReviewKey_(
+                  existingRow[gameIdIdx],
+                  existingRow[puzzleNumIdx],
+                  existingRow[fieldIdx],
+                  existingRow[correctIdx]
+                )
+              );
+            }
           }
         }
-      }
 
-      // Build deduplicated flagged rows in memory and write/style in a single batch
-      const rows = [];
-      for (let f = 0; f < flaggedReviews.length; f++) {
-        const item = flaggedReviews[f];
-        if (!item || typeof item !== 'object') {
-          continue;
+        // Build deduplicated flagged rows in memory and write/style in a single batch
+        const rows = [];
+        for (let f = 0; f < flaggedReviews.length; f++) {
+          const item = flaggedReviews[f];
+          if (!item || typeof item !== 'object') {
+            continue;
+          }
+          const key = normalizePuzzleReviewKey_(
+            item.game_id,
+            item.puzzle_num,
+            item.field,
+            item.correct
+          );
+          if (existingReviewKeys.has(key)) {
+            continue;
+          }
+          existingReviewKeys.add(key);
+          const reviewRow = buildRowFromHeaderMap_(reviewHeaders, reviewHeaderMap, {
+            timestamp: timestamp,
+            'target date': targetDate,
+            'game id': item.game_id || '',
+            'puzzle #': item.puzzle_num || '',
+            'field / player': item.field || '',
+            'current value': item.current || '',
+            'suggested / correct': item.correct || '',
+            'reason / note': item.reason || '',
+            'status (action)': 'Pending',
+            'applied date': '',
+          });
+          rows.push(sanitizeRow(reviewRow));
         }
-        const key = normalizePuzzleReviewKey_(
-          item.game_id,
-          item.puzzle_num,
-          item.field,
-          item.correct
-        );
-        if (existingReviewKeys.has(key)) {
-          continue;
+
+        if (rows.length > 0) {
+          const startRow = lastRow + 1;
+          reviewSheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
+
+          // Build interactive dropdown in resolved Status (Action) column: Pending, Approved, Rejected
+          const rule = SpreadsheetApp.newDataValidation()
+            .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+            .setAllowInvalid(false)
+            .build();
+          reviewSheet
+            .getRange(startRow, statusIdx + 1, rows.length, 1)
+            .setDataValidation(rule)
+            .setFontWeight('bold')
+            .setFontColor('#ffaa00');
+          shouldInvalidateApprovedReviewsCache = true;
         }
-        existingReviewKeys.add(key);
-        const reviewRow = buildRowFromHeaderMap_(reviewHeaders, reviewHeaderMap, {
-          timestamp: timestamp,
-          'target date': targetDate,
-          'game id': item.game_id || '',
-          'puzzle #': item.puzzle_num || '',
-          'field / player': item.field || '',
-          'current value': item.current || '',
-          'suggested / correct': item.correct || '',
-          'reason / note': item.reason || '',
-          'status (action)': 'Pending',
-          'applied date': '',
-        });
-        rows.push(sanitizeRow(reviewRow));
+      } catch (revErr) {
+        console.error('Failed to log to Puzzle Review sheet:', revErr);
       }
-
-      if (rows.length > 0) {
-        const startRow = lastRow + 1;
-        reviewSheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
-
-        // Build interactive dropdown in resolved Status (Action) column: Pending, Approved, Rejected
-        const rule = SpreadsheetApp.newDataValidation()
-          .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-          .setAllowInvalid(false)
-          .build();
-        reviewSheet
-          .getRange(startRow, statusIdx + 1, rows.length, 1)
-          .setDataValidation(rule)
-          .setFontWeight('bold')
-          .setFontColor('#ffaa00');
-        invalidateApprovedReviewsCache_();
-      }
-    } catch (revErr) {
-      console.error('Failed to log to Puzzle Review sheet:', revErr);
     }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Puzzle Audit');
+  }
+
+  if (shouldInvalidateApprovedReviewsCache) {
+    invalidateApprovedReviewsCache_();
   }
 
   return jsonResponse_({
@@ -14009,99 +13992,117 @@ function touchPrivateLeaguesLastActiveForParticipant_(
     });
     if (untouchedCodes.size === 0) return;
 
-    let leagueRows = null;
-    let leagueHeaders = null;
-    let leaguesSheet = null;
-    if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
-      const cachedLeagueHeaders = safeCacheGetJson_(PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_.cacheKey);
-      leagueHeaders = hasValidSheetHeaders_(
-        cachedLeagueHeaders,
-        PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_
-      )
-        ? cachedLeagueHeaders
-        : PRIVATE_LEAGUE_HEADERS;
-      const endCol = colIndexToLetter_(leagueHeaders.length - 1);
-      const resp = Sheets.Spreadsheets.Values.get(
-        spreadsheetId,
-        "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + endCol
+    const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+    if (!lockHandle.acquired) {
+      console.warn(
+        'Could not acquire document write lock for Private_Leagues Last Active At touch; skipping.'
       );
-      leagueRows = resp && Array.isArray(resp.values) ? resp.values : [];
-    } else {
-      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
-      leaguesSheet = activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
-      if (!leaguesSheet || leaguesSheet.getLastRow() < 2) return;
-      leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
-      leagueRows = leaguesSheet
-        .getRange(2, 1, leaguesSheet.getLastRow() - 1, leagueHeaders.length)
-        .getValues();
-    }
-
-    const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
-    const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
-
-    const rowsToUpdate = [];
-    for (let i = 0; i < leagueRows.length; i++) {
-      const row = leagueRows[i];
-      if (!row || row.length === 0) continue;
-      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[lCols.leagueCodeIdx]));
-      if (!code || !untouchedCodes.has(code)) continue;
-      const lastActiveMs = parseSheetTimestampMs_(row[lCols.lastActiveAtIdx]);
-      if (
-        Number.isFinite(lastActiveMs) &&
-        formatDailyLeaderboardUtcDate_(new Date(lastActiveMs)) >= todayUtc
-      ) {
-        continue;
-      }
-      rowsToUpdate.push(i + 2);
-    }
-
-    const touchedCacheEntries = {};
-    untouchedCodes.forEach((code) => {
-      touchedCacheEntries[getPrivateLeagueTouchedCacheKey_(code, todayUtc)] = true;
-    });
-
-    if (rowsToUpdate.length === 0) {
-      safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
       return;
     }
 
-    const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
-    let updatedViaV4 = false;
-    if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
-      try {
-        const batchData = rowsToUpdate.map((rowNum) => ({
-          range: "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!" + lastActiveColLetter + rowNum,
-          values: [[sanitizedUpdatedAt]],
-        }));
-        Sheets.Spreadsheets.Values.batchUpdate(
-          {
-            valueInputOption: 'RAW',
-            data: batchData,
-          },
-          spreadsheetId
+    let touchedCacheEntries = null;
+    try {
+      let leagueRows = null;
+      let leagueHeaders = null;
+      let leaguesSheet = null;
+      if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
+        const cachedLeagueHeaders = safeCacheGetJson_(
+          PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_.cacheKey
         );
-        updatedViaV4 = true;
-      } catch (batchErr) {
-        console.warn(
-          'Sheets v4 batchUpdate failed for ' +
-            PRIVATE_LEAGUES_SHEET_NAME +
-            ' Last Active At; falling back to SpreadsheetApp:',
-          batchErr
+        leagueHeaders = hasValidSheetHeaders_(
+          cachedLeagueHeaders,
+          PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_
+        )
+          ? cachedLeagueHeaders
+          : PRIVATE_LEAGUE_HEADERS;
+        const endCol = colIndexToLetter_(leagueHeaders.length - 1);
+        const resp = Sheets.Spreadsheets.Values.get(
+          spreadsheetId,
+          "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + endCol
         );
+        leagueRows = resp && Array.isArray(resp.values) ? resp.values : [];
+      } else {
+        activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+        leaguesSheet = activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+        if (!leaguesSheet || leaguesSheet.getLastRow() < 2) return;
+        leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
+        leagueRows = leaguesSheet
+          .getRange(2, 1, leaguesSheet.getLastRow() - 1, leagueHeaders.length)
+          .getValues();
       }
+
+      const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
+      const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
+
+      const rowsToUpdate = [];
+      for (let i = 0; i < leagueRows.length; i++) {
+        const row = leagueRows[i];
+        if (!row || row.length === 0) continue;
+        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[lCols.leagueCodeIdx]));
+        if (!code || !untouchedCodes.has(code)) continue;
+        const lastActiveMs = parseSheetTimestampMs_(row[lCols.lastActiveAtIdx]);
+        if (
+          Number.isFinite(lastActiveMs) &&
+          formatDailyLeaderboardUtcDate_(new Date(lastActiveMs)) >= todayUtc
+        ) {
+          continue;
+        }
+        rowsToUpdate.push(i + 2);
+      }
+
+      touchedCacheEntries = {};
+      untouchedCodes.forEach((code) => {
+        touchedCacheEntries[getPrivateLeagueTouchedCacheKey_(code, todayUtc)] = true;
+      });
+
+      if (rowsToUpdate.length > 0) {
+        const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
+        let updatedViaV4 = false;
+        if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+          try {
+            const batchData = rowsToUpdate.map((rowNum) => ({
+              range: "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!" + lastActiveColLetter + rowNum,
+              values: [[sanitizedUpdatedAt]],
+            }));
+            Sheets.Spreadsheets.Values.batchUpdate(
+              {
+                valueInputOption: 'RAW',
+                data: batchData,
+              },
+              spreadsheetId
+            );
+            updatedViaV4 = true;
+          } catch (batchErr) {
+            console.warn(
+              'Sheets v4 batchUpdate failed for ' +
+                PRIVATE_LEAGUES_SHEET_NAME +
+                ' Last Active At; falling back to SpreadsheetApp:',
+              batchErr
+            );
+          }
+        }
+
+        if (!updatedViaV4) {
+          activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+          leaguesSheet = leaguesSheet || activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+          if (!leaguesSheet) {
+            touchedCacheEntries = null;
+            return;
+          }
+          for (let r = 0; r < rowsToUpdate.length; r++) {
+            leaguesSheet
+              .getRange(rowsToUpdate[r], lCols.lastActiveAtIdx + 1, 1, 1)
+              .setValues([[sanitizedUpdatedAt]]);
+          }
+        }
+      }
+    } finally {
+      releaseSheetWriteLock_(lockHandle, 'Private Leagues Last Active At');
     }
 
-    if (!updatedViaV4) {
-      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
-      leaguesSheet = leaguesSheet || activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
-      if (!leaguesSheet) return;
-      for (let r = 0; r < rowsToUpdate.length; r++) {
-        leaguesSheet
-          .getRange(rowsToUpdate[r], lCols.lastActiveAtIdx + 1, 1, 1)
-          .setValues([[sanitizedUpdatedAt]]);
-      }
+    if (touchedCacheEntries) {
+      safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
     }
-    safeCachePutAllJson_(touchedCacheEntries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   } catch (touchErr) {
     console.warn('Private league Last Active At touch failed:', touchErr);
   }
@@ -14438,6 +14439,11 @@ function handleCreatePrivateLeague_(payload) {
       allActiveMembers
     );
   }
+  safeCachePutJson_(
+    getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
+    true,
+    PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+  );
   if (upsertedCount > 0) {
     touchPrivateLeaguesLastActiveForParticipant_(
       doc,
@@ -14927,6 +14933,13 @@ function handleJoinPrivateLeague_(payload) {
       participantId,
       updatedParticipantCodes,
       allActiveMembers
+    );
+  }
+  if (!alreadyMember) {
+    safeCachePutJson_(
+      getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
+      true,
+      PRIVATE_LEAGUE_CACHE_TTL_SECONDS
     );
   }
   if (upsertedCount > 0) {
@@ -15608,14 +15621,17 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
       }
       leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
     } else if (rescuedRowUpdates.length > 0) {
-      for (let r = 0; r < rescuedRowUpdates.length; r++) {
-        if (timer && timer.isExpired()) {
-          partial = true;
-          break;
-        }
+      if (timer && timer.isExpired()) {
+        partial = true;
+      } else {
+        const lastActiveValues = keptRows.map((row) => [
+          sanitizeCellValue(
+            row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
+          ),
+        ]);
         leaguesSheet
-          .getRange(rescuedRowUpdates[r].rowNum, lCols.lastActiveAtIdx + 1, 1, 1)
-          .setValues([[rescuedRowUpdates[r].value]]);
+          .getRange(2, lCols.lastActiveAtIdx + 1, keptRows.length, 1)
+          .setValues(lastActiveValues);
       }
     }
   }
