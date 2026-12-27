@@ -758,9 +758,75 @@ function _getOpenChallengeScopeKey(gameId, puzzleNum, leagueSlug = '') {
   return `${OPEN_CHALLENGE_SCOPE_PREFIX}${gameId}${slug ? `_league_${slug}` : ''}_${puzzleNum || 0}`;
 }
 
+function _rematchParentScopeMatches(scopeA, gameId, puzzleNum, leagueSlug) {
+  if (!scopeA || !gameId || gameId === 'lobby') return false;
+  const gA = String(scopeA.gameId || '')
+    .trim()
+    .toLowerCase();
+  const gB = String(gameId || '')
+    .trim()
+    .toLowerCase();
+  if (!gA || gA !== gB) return false;
+  if (normSlug(scopeA.leagueSlug) !== normSlug(leagueSlug)) return false;
+  const pA = Number(scopeA.puzzleNum) || 0;
+  const pB = Number(puzzleNum) || 0;
+  return pA === 0 || pB === 0 || pA === pB;
+}
+
+function _setScopedRematchParentId(gameId, puzzleNum, leagueSlug, parentChallengeId) {
+  const safeParentId = normalizeOpenChallengeId(parentChallengeId);
+  if (!gameId || gameId === 'lobby' || !safeParentId) return '';
+  runtimeState.pendingRematchParent = {
+    gameId: String(gameId).trim().toLowerCase(),
+    puzzleNum: Number(puzzleNum) || 0,
+    leagueSlug: normSlug(leagueSlug),
+    parentChallengeId: safeParentId,
+    cleared: false,
+  };
+  return safeParentId;
+}
+
+function _clearScopedRematchParentId(gameId, puzzleNum, leagueSlug) {
+  if (!gameId || gameId === 'lobby') return;
+  runtimeState.pendingRematchParent = {
+    gameId: String(gameId).trim().toLowerCase(),
+    puzzleNum: Number(puzzleNum) || 0,
+    leagueSlug: normSlug(leagueSlug),
+    parentChallengeId: '',
+    cleared: true,
+  };
+}
+
+function _resolveScopedRematchParentId(gameId, puzzleNum, leagueSlug, explicitParentId) {
+  const explicit = normalizeOpenChallengeId(explicitParentId);
+  if (explicit) return explicit;
+  const retained = runtimeState.pendingRematchParent;
+  if (retained && _rematchParentScopeMatches(retained, gameId, puzzleNum, leagueSlug)) {
+    return retained.cleared ? '' : normalizeOpenChallengeId(retained.parentChallengeId);
+  }
+  if (typeof window !== 'undefined' && window.location?.search) {
+    const meta = getActiveGameMetadata();
+    if (
+      !meta.gameId ||
+      meta.gameId === 'lobby' ||
+      _rematchParentScopeMatches(meta, gameId, puzzleNum, leagueSlug)
+    ) {
+      const fromUrl = normalizeOpenChallengeId(
+        new URLSearchParams(window.location.search).get('oc_parent') || ''
+      );
+      if (fromUrl) {
+        _setScopedRematchParentId(gameId, puzzleNum, leagueSlug, fromUrl);
+        return fromUrl;
+      }
+    }
+  }
+  return '';
+}
+
 function _setScopeOpenChallengeId(gameId, puzzleNum, leagueSlug, challengeId) {
   const key = _getOpenChallengeScopeKey(gameId, puzzleNum, leagueSlug);
   if (!key || !challengeId) return;
+  _clearScopedRematchParentId(gameId, puzzleNum, leagueSlug);
   try {
     sessionStorage.setItem(key, challengeId);
   } catch (_) {}
@@ -1055,7 +1121,12 @@ export async function createOpenChallenge(opts = {}) {
   const matchId = gameId === 'linem_up' ? _resolveLeagueMatchId(gameId, opts.matchId) : '';
   const lang = opts.lang || (isSpanishLocale() ? 'es' : 'en');
   const entrySource = opts.entrySource || opts.entry_source || '';
-  const parentChallengeId = normalizeOpenChallengeId(opts.parentChallengeId);
+  const parentChallengeId = _resolveScopedRematchParentId(
+    gameId,
+    puzzleNum,
+    leagueSlug,
+    opts.parentChallengeId
+  );
   const participantId = getOpenChallengeParticipantId();
   const initialEntry = opts.initialEntry
     ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
@@ -1109,27 +1180,51 @@ export async function createOpenChallenge(opts = {}) {
     return { status: 'error', message: _ocCreateFailMsg() };
   }
   let challenge = data.challenge;
+  const rematchCoalesced = Boolean(data.rematchCoalesced);
+  const matchesCurrentScope = _checkOpenChallengeScope(
+    challenge,
+    { gameId, puzzleNum, leagueSlug },
+    matchId
+  ).matches;
 
-  if (matchId && !challenge.matchId) challenge = Object.assign({}, challenge, { matchId });
+  if (matchesCurrentScope && matchId && !challenge.matchId) {
+    challenge = Object.assign({}, challenge, { matchId });
+  }
   _writeOpenChallengeCache(challenge);
+  const entryAlreadyMerged =
+    Array.isArray(challenge.entries) &&
+    challenge.entries.some((e) => _isOpenChallengeEntryMe(e, participantId));
+  const joinedSubmitted = rematchCoalesced ? entryAlreadyMerged : Boolean(initialEntry);
   _writeJoinedOpenChallenge(challenge.id, {
     participantId,
     playerName: creatorName,
-    isCreator: true,
-    submitted: Boolean(initialEntry),
-    syncStatus: initialEntry ? 'synced' : 'idle',
+    isCreator: rematchCoalesced ? Boolean(challenge.isCreator) : true,
+    submitted: joinedSubmitted,
+    syncStatus: joinedSubmitted ? 'synced' : 'idle',
     joinedAt: new Date().toISOString(),
   });
-  _setScopeOpenChallengeId(gameId, puzzleNum, leagueSlug, challenge.id);
-  runtimeState.activeOpenChallenge = challenge;
+  _clearScopedRematchParentId(gameId, puzzleNum, leagueSlug);
+  if (matchesCurrentScope) {
+    _setScopeOpenChallengeId(gameId, puzzleNum, leagueSlug, challenge.id);
+    runtimeState.activeOpenChallenge = challenge;
+  } else {
+    _setScopeOpenChallengeId(
+      challenge.gameId,
+      challenge.puzzleNum,
+      challenge.leagueSlug,
+      challenge.id
+    );
+  }
 
   trackEvent('open_challenge_created', {
-    gameId,
-    puzzleNum,
+    gameId: challenge.gameId || gameId,
+    puzzleNum: challenge.puzzleNum != null ? challenge.puzzleNum : puzzleNum,
     ...(entrySource ? { entry_source: entrySource } : {}),
+    ...(rematchCoalesced ? { rematch_coalesced: true } : {}),
     ..._ocEntryEventFields(challenge.id, initialEntry, [
       `has_initial_entry: ${Boolean(initialEntry)}`,
       'local_fallback: false',
+      ...(rematchCoalesced ? ['rematch_coalesced: true'] : []),
       ...(entrySource ? [`entry_source: ${entrySource}`] : []),
     ]),
   });
@@ -1137,8 +1232,16 @@ export async function createOpenChallenge(opts = {}) {
   return {
     status: 'success',
     challenge,
-    url: buildOpenChallengeUrl(challenge.id, { gameId, puzzleNum, leagueSlug, lang, matchId }),
+    url: buildOpenChallengeUrl(challenge.id, {
+      gameId: challenge.gameId || gameId,
+      puzzleNum: challenge.puzzleNum != null ? challenge.puzzleNum : puzzleNum,
+      leagueSlug: challenge.leagueSlug !== undefined ? challenge.leagueSlug : leagueSlug,
+      lang,
+      matchId: challenge.matchId || (matchesCurrentScope ? matchId : ''),
+    }),
     localFallback: false,
+    ...(rematchCoalesced ? { rematchCoalesced: true } : {}),
+    ...(data.rematchLinkStatus ? { rematchLinkStatus: data.rematchLinkStatus } : {}),
   };
 }
 
@@ -1852,7 +1955,7 @@ function _renderOcNameFields(inputId) {
 
 function _renderCreateView(
   card,
-  { gameId, puzzleNum, leagueSlug, initialEntry, entrySource, parentChallengeId }
+  { gameId, puzzleNum, leagueSlug, initialEntry, entrySource, parentChallengeId, onNavigate }
 ) {
   const resolvedEntrySource = entrySource || 'direct';
   trackEvent('open_challenge_create_opened', {
@@ -1910,6 +2013,57 @@ function _renderCreateView(
         initialEntry: resolvedInitial,
       });
       if (res?.status === 'success' && res.challenge) {
+        if (res.rematchCoalesced) {
+          const scopeCheck = _checkOpenChallengeScope(res.challenge, {
+            gameId,
+            puzzleNum,
+            leagueSlug,
+          });
+          if (scopeCheck.matches) {
+            toast(
+              _ocT(
+                'oc_rematch_coalesced_same_puzzle',
+                'A friend already started Round 2 — joined their leaderboard!',
+                'Ronda 2 ya iniciada — ¡te uniste a su tabla!'
+              )
+            );
+            renderOpenChallengeBanner(res.challenge);
+            _renderDashboardView(card, res.challenge, {
+              shareSurface: 'oc_rematch_coalesced',
+              onNavigate,
+            });
+            _focusOpenChallengeView('#fa-oc-copy-btn');
+          } else {
+            const targetUrl = buildOpenChallengeUrl(res.challenge.id, {
+              gameId: res.challenge.gameId,
+              puzzleNum: res.challenge.puzzleNum,
+              leagueSlug: res.challenge.leagueSlug,
+              matchId: res.challenge.matchId,
+              lang,
+            });
+            toast(
+              _ocT(
+                'oc_rematch_coalesced_other_puzzle',
+                'A friend started Round 2 on another puzzle — opening it!',
+                'Ronda 2 en otro reto — ¡abriéndolo!'
+              )
+            );
+            if (typeof onNavigate === 'function') {
+              onNavigate(targetUrl, {
+                type: 'rematch_coalesced',
+                challengeId: res.challenge.id,
+                url: targetUrl,
+              });
+            } else if (typeof window !== 'undefined' && window.location) {
+              if (typeof window.location.assign === 'function') {
+                window.location.assign(targetUrl);
+              } else {
+                window.location.href = targetUrl;
+              }
+            }
+          }
+          return;
+        }
         const createdCopyUrl = buildOpenChallengeUrl(res.challenge.id, {
           ...res.challenge,
           lang,
@@ -1929,6 +2083,7 @@ function _renderCreateView(
         _renderDashboardView(card, res.challenge, {
           justCreated: true,
           shareSurface: 'oc_create_complete',
+          onNavigate,
         });
         _focusOpenChallengeView('#fa-oc-copy-btn');
       } else {
@@ -2621,12 +2776,21 @@ function _renderDashboardView(card, challenge, opts = {}) {
           lang,
         });
       } else {
-        targetUrl = buildOpenChallengeUrl(nextChallengeId, {
-          gameId: challenge.gameId,
-          puzzleNum: challenge.puzzleNum,
-          leagueSlug: challenge.leagueSlug,
-          lang,
-        });
+        nextRoundBtn.disabled = false;
+        const errMsg =
+          nextRes?.status === 'not_found'
+            ? _ocT(
+                'oc_next_round_not_found',
+                'Next round challenge is no longer available.',
+                'La siguiente ronda ya no está disponible.'
+              )
+            : _ocT(
+                'oc_next_round_network_error',
+                "Couldn't load the next round. Check your connection and try again.",
+                'Error al cargar. Comprueba tu conexión.'
+              );
+        toast(errMsg, 'error');
+        return;
       }
       if (typeof opts.onNavigate === 'function') {
         opts.onNavigate(targetUrl, {
@@ -2777,7 +2941,13 @@ export function openOpenChallengeModal(opts = {}) {
       leagueSlug,
       initialEntry: opts.initialEntry || null,
       entrySource: opts.entrySource || opts.entry_source || opts.shareSurface || 'direct',
-      parentChallengeId: normalizeOpenChallengeId(opts.parentChallengeId),
+      parentChallengeId: _resolveScopedRematchParentId(
+        gameId,
+        puzzleNum,
+        leagueSlug,
+        opts.parentChallengeId
+      ),
+      onNavigate: opts.onNavigate,
     });
   }
 
@@ -3011,6 +3181,9 @@ export async function initOpenChallenge() {
   const searchStr = window.location.search || '';
   const searchParams = new URLSearchParams(searchStr);
   const parentChallengeId = normalizeOpenChallengeId(searchParams.get('oc_parent') || '');
+  if (parentChallengeId && !existing) {
+    _setScopedRematchParentId(meta.gameId, meta.puzzleNum, meta.leagueSlug, parentChallengeId);
+  }
   const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(searchStr);
   const wantsRematch = /[?&]oc_rematch=1(?:&|$)/.test(searchStr);
   if (existing) {
