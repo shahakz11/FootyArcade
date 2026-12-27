@@ -523,12 +523,6 @@
   color: #78350f;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fa-modal-quick-pick {
-    transition: none !important;
-  }
-}
-
 .fa-modal-all-done-cta {
   border-radius: 0.75rem;
   border: 1px solid var(--fa-badge-solved-border);

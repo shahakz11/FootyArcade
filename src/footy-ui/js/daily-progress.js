@@ -15,7 +15,7 @@ function getActiveLeagueContext() {
 function cmpNewOrder(a, b, key = 'isNew') {
   const aNew = !!a[key];
   if (aNew !== !!b[key]) return aNew ? -1 : 1;
-  return aNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum
+  return aNew && a.puzzleNum !== b.puzzleNum
     ? a.puzzleNum - b.puzzleNum
     : a.originalIndex - b.originalIndex;
 }
@@ -24,12 +24,6 @@ function cmpNewOrder(a, b, key = 'isNew') {
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
 export const FootyDailyProgress = (() => {
-  const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-  const NEXT_PRIORITY = {
-    unplayed: 1,
-    in_progress: 2,
-  };
-
   function getMsUntilUtcMidnight(nowInput) {
     const now =
       nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
@@ -98,11 +92,7 @@ export const FootyDailyProgress = (() => {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
     const leagueSlug =
-      opts.league !== undefined
-        ? opts.league
-        : context === 'game'
-          ? getActiveLeagueContext()?.slug || ''
-          : '';
+      opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
@@ -133,7 +123,8 @@ export const FootyDailyProgress = (() => {
         g.status !== 'coming_soon' &&
         (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
     );
-    const statusByGameId = opts.statusByGameId || null;
+    const statusByGameId = opts.statusByGameId;
+    const targetDate = opts.targetDate;
 
     const enriched = liveGames.map((game, originalIndex) => {
       let todayStatus =
@@ -164,29 +155,31 @@ export const FootyDailyProgress = (() => {
         url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
         status,
         todayStatus: todayStatus || { status },
-        isCompleted: COMPLETED_STATUSES.has(status),
-        isNew: isNewGame(game, opts.targetDate),
-        isNewBoost: isNewGame(game, opts.targetDate, 7),
-        puzzleNum: getGamePuzzleNum(game, opts.targetDate),
+        isCompleted: status === 'won' || status === 'partial' || status === 'loss',
+        isNew: isNewGame(game, targetDate),
+        isNewBoost: isNewGame(game, targetDate, 7),
+        puzzleNum: getGamePuzzleNum(game, targetDate),
         originalIndex,
       };
     });
 
     const total = enriched.length;
     const completed = enriched.filter((g) => g.isCompleted).length;
-    const remaining = Math.max(0, total - completed);
+    const remaining = total - completed;
     const nextCandidates = enriched
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-      .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 2 }))
-      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b, 'isNewBoost')))
+      .sort((a, b) => {
+        const d = (a.status === 'unplayed' ? 1 : 2) - (b.status === 'unplayed' ? 1 : 2);
+        return d || cmpNewOrder(a, b, 'isNewBoost');
+      })
       .slice(0, 3);
 
     return {
       completed,
       total,
       remaining,
-      percent: total > 0 ? Math.round((completed / total) * 100) : 0,
-      allCompleted: total > 0 && remaining === 0,
+      percent: total ? Math.round((completed / total) * 100) : 0,
+      allCompleted: total > 0 && !remaining,
       nextGame: nextCandidates[0] || null,
       nextCandidates,
       games: enriched,
