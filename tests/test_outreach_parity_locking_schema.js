@@ -9,18 +9,25 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const OUTREACH_CODE = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
 const ANALYTICS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
 
-function createMockSheet(name, initialRows = []) {
+function createMockSheet(name, initialRows = [], sheetOpts = {}) {
   const rows = initialRows.map((r) => r.slice());
-  return {
+  const writeLog = [];
+  const rangeListCalls = [];
+  const sheet = {
     _name: name,
     _rows: rows,
     _appendCalls: [],
+    _writeLog: writeLog,
+    _rangeListCalls: rangeListCalls,
     getName: () => name,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((max, r) => Math.max(max, r.length), 0),
     getDataRange: () => ({
       getValues: () => rows.map((r) => r.slice()),
     }),
+    clearContents: () => {
+      rows.length = 0;
+    },
     getRange: (startRow, startCol, numRows = 1, numCols = 1) => {
       const rangeApi = {
         getValue: () => {
@@ -40,12 +47,21 @@ function createMockSheet(name, initialRows = []) {
           return out;
         },
         setValue: (val) => {
+          writeLog.push({ op: 'setValue', startRow, startCol, val });
           while (rows.length < startRow) rows.push([]);
           while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
           rows[startRow - 1][startCol - 1] = val;
           return rangeApi;
         },
         setValues: (vals) => {
+          writeLog.push({
+            op: 'setValues',
+            startRow,
+            startCol,
+            numRows: vals.length,
+            numCols: vals[0] ? vals[0].length : 0,
+            values: vals.map((r) => r.slice()),
+          });
           for (let r = 0; r < vals.length; r++) {
             const targetIdx = startRow - 1 + r;
             while (rows.length <= targetIdx) rows.push([]);
@@ -76,6 +92,28 @@ function createMockSheet(name, initialRows = []) {
     setFrozenRows: () => {},
     setColumnWidth: () => {},
   };
+  if (sheetOpts.supportRangeList !== false) {
+    sheet.getRangeList = (a1Notations) => ({
+      setValue: (val) => {
+        const notations = Array.from(a1Notations);
+        rangeListCalls.push({ a1Notations: notations, val });
+        writeLog.push({ op: 'rangeListSetValue', a1Notations: notations, val });
+        for (const a1 of a1Notations) {
+          const match = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(String(a1).trim());
+          if (!match) continue;
+          const col = match[1].charCodeAt(0) - 64;
+          const startRow = parseInt(match[2], 10);
+          const endRow = match[4] ? parseInt(match[4], 10) : startRow;
+          for (let r = startRow; r <= endRow; r++) {
+            while (rows.length < r) rows.push([]);
+            while (rows[r - 1].length < col) rows[r - 1].push('');
+            rows[r - 1][col - 1] = val;
+          }
+        }
+      },
+    });
+  }
+  return sheet;
 }
 
 function loadOutreachSandbox(opts = {}) {
@@ -86,7 +124,19 @@ function loadOutreachSandbox(opts = {}) {
   );
   const urlFetchCalls = [];
   const lockEvents = [];
+  const timeline = [];
+  const alertCalls = [];
+  const sentEmails = [];
+  const triggers = (opts.initialTriggers || []).map((t) => ({
+    id: t.id || 'trg-' + Math.random().toString(36).slice(2),
+    handler: t.handler,
+    getHandlerFunction: () => t.handler,
+  }));
+  const deletedTriggers = [];
+  const createdTriggers = [];
   let lockHeld = false;
+  let forceLockContention = Boolean(opts.forceLockContention);
+  let flushCount = 0;
 
   const ss = {
     getId: () => 'outreach-sheet-id',
@@ -96,7 +146,28 @@ function loadOutreachSandbox(opts = {}) {
       sheets[name] = s;
       return s;
     },
-    getActiveSheet: () => sheets['Outreach - English'] || sheets['Outreach - Spanish'] || null,
+    getActiveSheet: () =>
+      (opts.activeSheetName && sheets[opts.activeSheetName]) ||
+      sheets['Outreach - English'] ||
+      sheets['Outreach - Spanish'] ||
+      null,
+  };
+
+  const uiMock = {
+    Button: { YES: 'YES', NO: 'NO', OK: 'OK' },
+    ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' },
+    alert: (title, body, buttonSet) => {
+      const entry = { title, body, buttonSet, lockHeldAtAlert: lockHeld };
+      alertCalls.push(entry);
+      timeline.push({ event: 'alert', title, lockHeld });
+      if (typeof opts.onAlert === 'function') {
+        return opts.onAlert(entry);
+      }
+      if (buttonSet === 'YES_NO') {
+        return opts.confirmResponse || 'YES';
+      }
+      return 'OK';
+    },
   };
 
   const sandbox = {
@@ -119,7 +190,7 @@ function loadOutreachSandbox(opts = {}) {
     Logger: { log: () => {} },
     Utilities: {
       sleep: () => {},
-      formatDate: (d) => d.toISOString().slice(0, 16).replace('T', ' '),
+      formatDate: (d) => d.toISOString().slice(0, 10),
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -128,6 +199,57 @@ function loadOutreachSandbox(opts = {}) {
         setProperty: (k, v) => {
           scriptProps[k] = String(v);
         },
+        deleteProperty: (k) => {
+          delete scriptProps[k];
+        },
+      }),
+    },
+    MailApp: {
+      getRemainingDailyQuota: () =>
+        typeof opts.remainingQuota === 'number' ? opts.remainingQuota : 100,
+    },
+    GmailApp: {
+      createDraft: (recipient, subject, body, sendOptions) => ({
+        send: () => {
+          sentEmails.push({ recipient, subject, body, sendOptions });
+          return {
+            getThread: () => ({
+              getId: () => 'thread-' + sentEmails.length,
+            }),
+          };
+        },
+      }),
+      getThreadById: () => null,
+      search: () => [],
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (trg) => {
+        const idx = triggers.indexOf(trg);
+        if (idx !== -1) triggers.splice(idx, 1);
+        deletedTriggers.push(trg.handler || trg.getHandlerFunction());
+        timeline.push({
+          event: 'deleteTrigger',
+          handler: trg.handler || trg.getHandlerFunction(),
+          lockHeld,
+        });
+      },
+      newTrigger: (handler) => ({
+        timeBased: () => ({
+          after: (delayMs) => ({
+            create: () => {
+              const created = {
+                handler,
+                delayMs,
+                getHandlerFunction: () => handler,
+              };
+              triggers.push(created);
+              createdTriggers.push({ handler, delayMs });
+              timeline.push({ event: 'createTrigger', handler, delayMs, lockHeld });
+              return created;
+            },
+          }),
+        }),
       }),
     },
     ContentService: {
@@ -143,7 +265,14 @@ function loadOutreachSandbox(opts = {}) {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss,
       openById: () => ss,
-      flush: () => {},
+      getUi: () => {
+        if (opts.uiAvailable) return uiMock;
+        throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
+      },
+      flush: () => {
+        flushCount++;
+        timeline.push({ event: 'flush', lockHeld });
+      },
       newDataValidation: () => ({
         requireValueInList: () => ({
           build: () => ({}),
@@ -154,7 +283,8 @@ function loadOutreachSandbox(opts = {}) {
       getScriptLock: () => ({
         tryLock: (waitMs) => {
           lockEvents.push({ action: 'tryLock', waitMs, alreadyHeld: lockHeld });
-          if (opts.forceLockContention) return false;
+          timeline.push({ event: 'tryLock', waitMs, alreadyHeld: lockHeld });
+          if (forceLockContention) return false;
           if (lockHeld) {
             throw new Error('Nested ScriptLock deadlock detected');
           }
@@ -163,6 +293,7 @@ function loadOutreachSandbox(opts = {}) {
         },
         releaseLock: () => {
           lockEvents.push({ action: 'releaseLock' });
+          timeline.push({ event: 'releaseLock' });
           lockHeld = false;
         },
       }),
@@ -185,7 +316,23 @@ function loadOutreachSandbox(opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(OUTREACH_CODE, sandbox);
   sandbox.HEADERS = vm.runInContext('HEADERS', sandbox);
-  return { sandbox, sheets, urlFetchCalls, lockEvents };
+  return {
+    sandbox,
+    sheets,
+    scriptProps,
+    urlFetchCalls,
+    lockEvents,
+    timeline,
+    alertCalls,
+    sentEmails,
+    triggers,
+    deletedTriggers,
+    createdTriggers,
+    getFlushCount: () => flushCount,
+    setForceLockContention: (val) => {
+      forceLockContention = Boolean(val);
+    },
+  };
 }
 
 function loadAnalyticsSandbox(opts = {}) {
@@ -1185,6 +1332,501 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ Write-ahead SENDING claim, post-send ledger fallback, 9 KB payload bound, and startup reconciliation verified'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 9. Decoupled modals: lock.releaseLock() executes strictly before showUiAlertIfAvailable()
+//    across all send/preflight alert paths (including bounce breaker) + openFallbackCopySummary
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  const assertReleaseBeforeAlert = (env, label) => {
+    assert.strictEqual(env.alertCalls.length, 1, `${label}: expected 1 UI alert`);
+    assert.strictEqual(
+      env.alertCalls[0].lockHeldAtAlert,
+      false,
+      `${label}: ScriptLock must NOT be held during showUiAlertIfAvailable()`
+    );
+    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
+    const alertIdx = env.timeline.findIndex((e) => e.event === 'alert');
+    assert.ok(releaseIdx !== -1, `${label}: expected releaseLock event`);
+    assert.ok(alertIdx > releaseIdx, `${label}: releaseLock must happen strictly before alert`);
+  };
+
+  // 9a: validateOutreachSendPreflight_ compliance config error alert (via batchSendActiveTabOutreach)
+  {
+    const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      scriptProps: {}, // missing OUTREACH_SENDER_NAME & OUTREACH_REPLY_TO
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'missing_compliance_config');
+    assert.strictEqual(res.resumeScheduled, false);
+    assertReleaseBeforeAlert(env, 'preflight compliance error');
+  }
+
+  // 9b: validateOutreachSendPreflight_ bounce circuit breaker alert (via batchSendActiveTabOutreach)
+  {
+    const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: futureIso,
+      },
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
+    assertReleaseBeforeAlert(env, 'preflight bounce circuit breaker');
+  }
+
+  // 9c: validateOutreachSendPreflight_ quota reserve alert (via batchSendActiveTabOutreach)
+  {
+    const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      remainingQuota: 10,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_QUOTA_RESERVE: '15',
+      },
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'quota_reserve');
+    assertReleaseBeforeAlert(env, 'preflight quota reserve');
+  }
+
+  // 9d: batchSendActiveTabOutreach empty tab alert
+  {
+    const sheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'completed');
+    assert.strictEqual(res.sent, 0);
+    assertReleaseBeforeAlert(env, 'batchSend empty tab');
+  }
+
+  // 9e: batchSendActiveTabOutreach normal summary alert
+  {
+    const sheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Goal Digest',
+        'Media',
+        'editor@goaldigest.example',
+        '',
+        '',
+        'Partnership idea',
+        'Hello from Playmaker! Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(res.stoppedReason, 'completed');
+    assert.strictEqual(res.sent, 1);
+    assertReleaseBeforeAlert(env, 'batchSend summary');
+  }
+
+  // 9f: sendDueFollowUps summary alert + preflight alert paths
+  {
+    const enSheet = createMockSheet('Outreach - English', [BASE_HEADERS]);
+    const esSheet = createMockSheet('Outreach - Spanish', [BASE_HEADERS]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      uiAvailable: true,
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+    });
+    const res = env.sandbox.sendDueFollowUps({ showAlert: true });
+    assert.strictEqual(res.stoppedReason, 'completed');
+    assert.strictEqual(res.sent, 0);
+    assertReleaseBeforeAlert(env, 'sendDueFollowUps summary');
+
+    // Follow-up preflight compliance alert must also run after lock release
+    const badCfgEnv = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      uiAvailable: true,
+      scriptProps: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+    });
+    const badCfgRes = badCfgEnv.sandbox.sendDueFollowUps({ showAlert: true });
+    assert.strictEqual(badCfgRes.stoppedReason, 'missing_compliance_config');
+    assertReleaseBeforeAlert(badCfgEnv, 'sendDueFollowUps preflight compliance');
+  }
+
+  // 9g: openFallbackCopySummary alert runs strictly after ScriptLock release
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'NEEDS_FALLBACK',
+        'Footy Pod',
+        'Podcast',
+        '',
+        'Contact Form',
+        'https://footypod.example/contact',
+        'Sub',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      uiAvailable: true,
+    });
+    const res = env.sandbox.openFallbackCopySummary();
+    assert.strictEqual(res.total, 1);
+    assert.strictEqual(res.needsFallback, 1);
+    assert.strictEqual(res.sheetName, 'Fallback Queue');
+    assertReleaseBeforeAlert(env, 'openFallbackCopySummary');
+    const flushIdx = env.timeline.findIndex((e) => e.event === 'flush');
+    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
+    assert.ok(flushIdx !== -1 && flushIdx < releaseIdx, 'flush must occur before releaseLock');
+
+    // Contention throws retryable code: 'locked' without mutating Fallback Queue
+    const lockedEnv = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      uiAvailable: true,
+      forceLockContention: true,
+    });
+    assert.throws(
+      () => lockedEnv.sandbox.openFallbackCopySummary(),
+      (err) => err && err.code === 'locked'
+    );
+    assert.strictEqual(lockedEnv.sheets['Fallback Queue'], undefined);
+  }
+
+  console.log(
+    '  ✓ All send/preflight alert paths (including bounce breaker) and openFallbackCopySummary release ScriptLock before showUiAlertIfAvailable()'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 10. Locked auto-resume recovery in resumeBatchSendOutreach()
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+  const enSheet = createMockSheet('Outreach - English', [
+    BASE_HEADERS,
+    [
+      'READY',
+      'Pitch Weekly',
+      'Newsletter',
+      'hi@pitchweekly.example',
+      '',
+      '',
+      'Playmaker Collab',
+      'Hello! Reply STOP to opt out.',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+  ]);
+
+  const env = loadOutreachSandbox({
+    sheets: { 'Outreach - English': enSheet },
+    activeSheetName: 'Outreach - English',
+    forceLockContention: true,
+    remainingQuota: 100,
+    scriptProps: {
+      OUTREACH_SENDER_NAME: 'Playmaker Team',
+      OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      OUTREACH_RESUME_TAB: 'Outreach - English',
+    },
+    initialTriggers: [{ id: 'fired-resume-1', handler: 'resumeBatchSendOutreach' }],
+  });
+
+  // 10a: When ScriptLock is busy, RESUME_TAB_PROPERTY is preserved and a retry trigger is scheduled
+  const lockedRes = env.sandbox.resumeBatchSendOutreach();
+  assert.strictEqual(lockedRes.stoppedReason, 'locked');
+  assert.strictEqual(lockedRes.resumeScheduled, true);
+  assert.strictEqual(
+    env.scriptProps.OUTREACH_RESUME_TAB,
+    'Outreach - English',
+    'RESUME_TAB_PROPERTY must be preserved when ScriptLock is busy'
+  );
+  assert.strictEqual(
+    env.triggers.filter((t) => t.getHandlerFunction() === 'resumeBatchSendOutreach').length,
+    1,
+    'A retry trigger must remain scheduled when ScriptLock is busy'
+  );
+  const firstTryLockIdx = env.timeline.findIndex((e) => e.event === 'tryLock');
+  const firstDeleteIdx = env.timeline.findIndex((e) => e.event === 'deleteTrigger');
+  assert.ok(
+    firstTryLockIdx !== -1 && (firstDeleteIdx === -1 || firstTryLockIdx < firstDeleteIdx),
+    'resumeBatchSendOutreach must not delete pending resume triggers before attempting ScriptLock'
+  );
+
+  // 10b: Once ScriptLock is free, resumeBatchSendOutreach clears trigger inside lock, sends row, and cleans up
+  env.setForceLockContention(false);
+  const resumedRes = env.sandbox.resumeBatchSendOutreach();
+  assert.strictEqual(resumedRes.stoppedReason, 'completed');
+  assert.strictEqual(resumedRes.sent, 1);
+  assert.strictEqual(resumedRes.resumeScheduled, false);
+  assert.strictEqual(
+    env.triggers.filter((t) => t.getHandlerFunction() === 'resumeBatchSendOutreach').length,
+    0,
+    'Completed auto-resume must clear pending resume triggers'
+  );
+  assert.strictEqual(
+    env.scriptProps.OUTREACH_RESUME_TAB,
+    undefined,
+    'Completed auto-resume must clear RESUME_TAB_PROPERTY'
+  );
+
+  console.log(
+    '  ✓ resumeBatchSendOutreach preserves RESUME_TAB_PROPERTY and reschedules retry when ScriptLock is busy'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 11. Sparse, locked resetErrorsToReady() after operator confirmation
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+
+  // 11a: Cancelled confirmation acquires 0 locks and mutates 0 rows
+  {
+    const sheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      ['ERROR', 'Err1', 'Media', 'e1@ex.com', '', '', 'S', 'B', '', ''],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      confirmResponse: 'NO',
+    });
+    const res = env.sandbox.resetErrorsToReady();
+    assert.strictEqual(res.reset, 0);
+    assert.strictEqual(res.cancelled, true);
+    assert.strictEqual(env.lockEvents.length, 0, 'Cancelled reset must not acquire ScriptLock');
+    assert.strictEqual(sheet._rows[1][0], 'ERROR');
+  }
+
+  // 11b: Confirmed reset acquires ScriptLock ONLY after alert, writes ONLY ERROR rows (RangeList path),
+  //      flushes before release, and preserves concurrent SENT / UNSUBSCRIBED rows
+  {
+    const sheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      ['ERROR', 'Err1', 'Media', 'e1@ex.com', '', '', 'S', 'B', '', ''],
+      ['SENT', 'Sent1', 'Media', 's1@ex.com', '', '', 'S', 'B', '2026-12-20', 'Sent'],
+      ['ERROR', 'Err2', 'Media', 'e2@ex.com', '', '', 'S', 'B', '', ''],
+      ['ERROR', 'Err3', 'Media', 'e3@ex.com', '', '', 'S', 'B', '', ''],
+      ['UNSUBSCRIBED', 'Unsub1', 'Media', 'u1@ex.com', '', '', 'S', 'B', '2026-12-21', 'Opt out'],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      confirmResponse: 'YES',
+      onAlert: () => {
+        // Simulate concurrent webhook changing row 2 from ERROR to UNSUBSCRIBED while modal is open
+        sheet._rows[1][0] = 'UNSUBSCRIBED';
+        return 'YES';
+      },
+    });
+    const res = env.sandbox.resetErrorsToReady();
+    assert.strictEqual(res.reset, 2);
+    assert.strictEqual(res.cancelled, false);
+    assert.strictEqual(env.alertCalls[0].lockHeldAtAlert, false);
+    const alertIdx = env.timeline.findIndex((e) => e.event === 'alert');
+    const tryLockIdx = env.timeline.findIndex((e) => e.event === 'tryLock');
+    const flushIdx = env.timeline.findIndex((e) => e.event === 'flush');
+    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
+    assert.ok(alertIdx < tryLockIdx, 'Confirmation alert must complete before tryLock');
+    assert.ok(
+      tryLockIdx < flushIdx && flushIdx < releaseIdx,
+      'Flush must happen inside ScriptLock'
+    );
+    assert.deepStrictEqual(sheet._rangeListCalls, [{ a1Notations: ['A4:A5'], val: 'READY' }]);
+    assert.strictEqual(sheet._rows[1][0], 'UNSUBSCRIBED', 'Concurrent UNSUBSCRIBED must survive');
+    assert.strictEqual(sheet._rows[2][0], 'SENT', 'SENT row must remain untouched');
+    assert.strictEqual(sheet._rows[3][0], 'READY');
+    assert.strictEqual(sheet._rows[4][0], 'READY');
+    assert.strictEqual(sheet._rows[5][0], 'UNSUBSCRIBED', 'UNSUBSCRIBED row must remain untouched');
+  }
+
+  // 11c: Fallback path (without getRangeList) writes only contiguous ERROR runs, never touching SENT/UNSUBSCRIBED
+  {
+    const sheet = createMockSheet(
+      'Outreach - English',
+      [
+        BASE_HEADERS,
+        ['ERROR', 'Err1', 'Media', 'e1@ex.com', '', '', 'S', 'B', '', ''],
+        ['SENT', 'Sent1', 'Media', 's1@ex.com', '', '', 'S', 'B', '', ''],
+        ['ERROR', 'Err2', 'Media', 'e2@ex.com', '', '', 'S', 'B', '', ''],
+        ['UNSUBSCRIBED', 'Unsub1', 'Media', 'u1@ex.com', '', '', 'S', 'B', '', ''],
+      ],
+      { supportRangeList: false }
+    );
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': sheet },
+      activeSheetName: 'Outreach - English',
+    });
+    const res = env.sandbox.resetErrorsToReady();
+    assert.strictEqual(res.reset, 2);
+    assert.strictEqual(res.cancelled, false);
+    assert.strictEqual(sheet._writeLog.length, 2);
+    assert.deepStrictEqual(
+      sheet._writeLog.map((w) => ({ op: w.op, startRow: w.startRow, numRows: w.numRows })),
+      [
+        { op: 'setValues', startRow: 2, numRows: 1 },
+        { op: 'setValues', startRow: 4, numRows: 1 },
+      ]
+    );
+    assert.strictEqual(sheet._rows[1][0], 'READY');
+    assert.strictEqual(sheet._rows[2][0], 'SENT');
+    assert.strictEqual(sheet._rows[3][0], 'READY');
+    assert.strictEqual(sheet._rows[4][0], 'UNSUBSCRIBED');
+  }
+
+  console.log(
+    '  ✓ resetErrorsToReady acquires ScriptLock only after confirmation, writes only ERROR rows, flushes, and preserves SENT/UNSUBSCRIBED'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 12. Locked setupSpanishOutreachTab / setupEnglishOutreachTab without nested deadlock
+// ---------------------------------------------------------------------------
+{
+  // 12a: Direct menu calls acquire & release ScriptLock and show alert strictly after release
+  for (const [fnName, expectedTab] of [
+    ['setupSpanishOutreachTab', 'Outreach - Spanish'],
+    ['setupEnglishOutreachTab', 'Outreach - English'],
+  ]) {
+    const env = loadOutreachSandbox({ uiAvailable: true });
+    const res = env.sandbox[fnName]();
+    assert.strictEqual(res.tabName, expectedTab);
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    assert.strictEqual(env.alertCalls.length, 1);
+    assert.strictEqual(env.alertCalls[0].lockHeldAtAlert, false);
+    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
+    const alertIdx = env.timeline.findIndex((e) => e.event === 'alert');
+    assert.ok(releaseIdx !== -1 && alertIdx > releaseIdx);
+
+    const lockedEnv = loadOutreachSandbox({ forceLockContention: true });
+    assert.throws(
+      () => lockedEnv.sandbox[fnName](),
+      (err) => err && err.code === 'locked'
+    );
+  }
+
+  // 12b: ingestVerifiedProspects initializes missing tabs inside its single ScriptLock without double-locking
+  {
+    const env = loadOutreachSandbox({ uiAvailable: true });
+    const summary = env.sandbox.ingestVerifiedProspects(
+      [
+        {
+          domain: 'freshclubblog.example',
+          company: 'Fresh Club Blog',
+          email: 'editor@freshclubblog.example',
+          language: 'en',
+        },
+      ],
+      false
+    );
+    assert.strictEqual(
+      summary.insertedReady + summary.insertedPendingReview + summary.insertedNeedsFallback,
+      1
+    );
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    assert.strictEqual(
+      env.alertCalls.length,
+      0,
+      'Internal tab setup inside ingestVerifiedProspects must not show UI alerts while locked'
+    );
+  }
+
+  console.log(
+    '  ✓ setupSpanishOutreachTab and setupEnglishOutreachTab acquire ScriptLock directly while internal locked callers avoid double-locking'
   );
 }
 

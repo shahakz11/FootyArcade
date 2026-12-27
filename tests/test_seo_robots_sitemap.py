@@ -281,7 +281,6 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/gas_outreach/Code.gs",
             "https://playmaker.best/docs/README.md",
             "https://playmaker.best/scripts/verify_daily_puzzles.py",
-            "https://playmaker.best/supabase/schema.sql",
             "https://playmaker.best/fetch_daily.py",
             "https://playmaker.best/daily_transfer_games.csv",
             "https://playmaker.best/notebook.ipynb",

@@ -462,10 +462,11 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
             os.makedirs(audio_dir, exist_ok=True)
             os.makedirs(priv_dir, exist_ok=True)
 
-            # Create 12 HD B-roll clips across mixed sources
-            for idx in range(6):
+            # Create 12 HD B-roll clips across mixed sources (10 real + 2 procedural, compatible with 0.25 quota)
+            for idx in range(10):
                 with open(os.path.join(broll_dir, f"clip_hd_pitch_{idx}.mp4"), "wb") as fh:
                     fh.write(_make_synthetic_mp4(720, 1280))
+            for idx in range(2):
                 with open(os.path.join(broll_dir, f"clip_procedural_preset_{idx}.mp4"), "wb") as fh:
                     fh.write(_make_synthetic_mp4(720, 1280))
 
@@ -539,6 +540,47 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
             self.assertFalse(audio_health["healthy"])
             self.assertEqual(audio_health["total_valid"], 4)
             self.assertIn("Audio Pool Health", audio_buf.getvalue())
+
+    def test_replenishment_mode_raises_limit_when_real_pools_below_target(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            audio_dir = os.path.join(tmpdir, "audio")
+            os.makedirs(broll_dir, exist_ok=True)
+            os.makedirs(audio_dir, exist_ok=True)
+
+            # 11 real HD + 9 procedural HD -> deficit of 9 real HD clips
+            for idx in range(11):
+                with open(os.path.join(broll_dir, f"clip_hd_stock_{idx}.mp4"), "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+            for idx in range(9):
+                with open(os.path.join(broll_dir, f"clip_procedural_p_{idx}.mp4"), "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+
+            # 4 real + 8 procedural tracks -> deficit of 8 real tracks
+            for idx in range(4):
+                _write_wav(os.path.join(audio_dir, f"curated_{idx}.wav"), duration_sec=8.0)
+            for idx in range(8):
+                _write_wav(os.path.join(audio_dir, f"procedural_{idx}.wav"), duration_sec=8.0)
+
+            with mock.patch.dict(sys.modules, {"cv2": None}):
+                broll_limit = fb.resolve_replenishment_limit(3, broll_dir=broll_dir)
+            audio_limit = fetch_audio.resolve_audio_replenishment_limit(4, audio_dir=audio_dir)
+
+            self.assertEqual(broll_limit, 9)
+            self.assertEqual(audio_limit, 8)
+
+    def test_fetch_workflow_omits_procedural_sources_and_reports_pool_health(self):
+        workflow_path = os.path.join(BASE_DIR, ".github", "workflows", "fetch_footballer_broll.yml")
+        with open(workflow_path, encoding="utf-8") as fh:
+            text = fh.read()
+
+        self.assertIn("--sources 'pexels,pixabay,wikimedia,ytdlp'", text)
+        self.assertNotIn("--sources 'pexels,pixabay,wikimedia,ytdlp,procedural'", text)
+        self.assertIn("--sources 'pixabay,wikimedia'", text)
+        self.assertNotIn("--sources 'pixabay,wikimedia,procedural'", text)
+        self.assertIn("--replenish", text)
+        self.assertIn("get_broll_pool_health", text)
+        self.assertIn("get_audio_pool_health", text)
 
 
 if __name__ == "__main__":

@@ -183,13 +183,12 @@ def collect_shorts_and_outreach() -> dict:
 def collect_backend_status() -> dict:
     return {
         "dataSource": "football-backend-config-snapshot",
-        "description": "Snapshot of Firebase, Supabase, and Google Apps Script configuration presence in the Football repo.",
+        "description": "Snapshot of Firebase and Google Apps Script configuration presence in the Football repo.",
         "annotations": {"project": "football", "stream": "backend_config"},
         "data": {
             "collected_at_utc": datetime.now(UTC).isoformat(),
             "firebase_configured": (ROOT / "firebase.json").exists(),
             "firebaserc_configured": (ROOT / ".firebaserc").exists(),
-            "supabase_dir_exists": (ROOT / "supabase").exists(),
             "gas_dir_exists": (ROOT / "gas").exists(),
         },
     }
