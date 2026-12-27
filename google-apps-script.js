@@ -1576,6 +1576,16 @@ function scrubEventExtraDetails_(rawDetails) {
     .join(' | ');
 }
 
+function decodeUrlParamToken_(rawToken) {
+  let decoded = rawToken;
+  try {
+    decoded = decodeURIComponent(rawToken.replace(/\+/g, ' '));
+  } catch (_) {}
+  return String(decoded || '')
+    .trim()
+    .toLowerCase();
+}
+
 function scrubLeagueParamSegment_(segment) {
   if (!segment) return '';
   const kept = [];
@@ -1585,25 +1595,13 @@ function scrubLeagueParamSegment_(segment) {
     if (!part) continue;
     const eqIdx = part.indexOf('=');
     const rawKey = eqIdx >= 0 ? part.slice(0, eqIdx) : part;
-    let key = rawKey;
-    try {
-      key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
-    } catch (_) {}
-    const normKey = String(key || '')
-      .trim()
-      .toLowerCase();
+    const normKey = decodeUrlParamToken_(rawKey);
     if (EVENT_URL_STRIP_KEYS_[normKey]) {
       continue;
     }
     if (normKey === 'league') {
       const rawVal = eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
-      let decodedVal = rawVal;
-      try {
-        decodedVal = decodeURIComponent(rawVal.replace(/\+/g, ' '));
-      } catch (_) {}
-      const normVal = String(decodedVal || '')
-        .trim()
-        .toLowerCase();
+      const normVal = decodeUrlParamToken_(rawVal);
       if (!PUBLIC_EVENT_URL_LEAGUE_SLUGS_[normVal]) {
         continue;
       }
@@ -1631,9 +1629,25 @@ function scrubEventUrl_(rawUrl) {
   }
 
   if (hashPart) {
-    if (/(?:^|&)c(?:=|&|$)/i.test(hashPart)) {
+    const hashParts = hashPart.split('&');
+    let hasChallengeHash = false;
+    let shouldScrubHash = false;
+    for (let i = 0; i < hashParts.length; i++) {
+      const part = hashParts[i];
+      if (!part) continue;
+      const eqIdx = part.indexOf('=');
+      const normKey = decodeUrlParamToken_(eqIdx >= 0 ? part.slice(0, eqIdx) : part);
+      if (normKey === 'c') {
+        hasChallengeHash = true;
+        break;
+      }
+      if (normKey === 'league' || EVENT_URL_STRIP_KEYS_[normKey]) {
+        shouldScrubHash = true;
+      }
+    }
+    if (hasChallengeHash) {
       hashPart = '';
-    } else if (/(?:^|&)(?:league|fbclid|gclid|ttclid|twclid|msclkid)(?:=|&|$)/i.test(hashPart)) {
+    } else if (shouldScrubHash) {
       hashPart = scrubLeagueParamSegment_(hashPart);
     }
   }

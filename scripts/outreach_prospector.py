@@ -10,13 +10,11 @@ into the Google Sheet outreach tabs.
 import argparse
 import csv
 import html as html_module
-import ipaddress
 import json
 import os
 import pathlib
 import re
 import signal
-import socket
 import sys
 import time
 import urllib.error
@@ -42,14 +40,24 @@ from outreach_discovery import (  # noqa: E402
     select_primary_email,
 )
 from outreach_domain_checks import (  # noqa: E402
+    BLOCKED_DOMAIN_SUFFIXES as BLOCKED_DOMAIN_SUFFIXES,
     BLOCKED_EMAIL_DOMAIN_SUFFIXES as BLOCKED_EMAIL_DOMAIN_SUFFIXES,
+    INVALID_DOMAIN_CHARS_REGEX as INVALID_DOMAIN_CHARS_REGEX,
+    IPV4_LITERAL_REGEX as IPV4_LITERAL_REGEX,
     NON_EMAIL_ASSET_EXTENSIONS as NON_EMAIL_ASSET_EXTENSIONS,
+    PUBLIC_FQDN_REGEX as PUBLIC_FQDN_REGEX,
+    REDIRECT_STATUS_CODES as REDIRECT_STATUS_CODES,
     SCRIPT_STYLE_BLOCK_REGEX as SCRIPT_STYLE_BLOCK_REGEX,
     USER_AGENT,
+    _is_public_ip as _is_public_ip,
+    _NoRedirectHandler as _NoRedirectHandler,
+    _resolves_to_public_ips as _resolves_to_public_ips,
     extract_emails_from_html,
     is_blocked_email_domain,
     is_suspect_mx_host,
+    parse_public_http_url as _parse_same_site_http_url,
     resolve_mx_records,
+    validate_and_normalize_domain as validate_and_normalize_domain,
 )
 from verify_outreach_leads import (  # noqa: E402
     DEFAULT_EN_CSV,
@@ -81,7 +89,6 @@ MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 DEFAULT_FETCH_TIMEOUT_SECONDS = 8
 DISCOVERY_PHASE_BUDGET_SHARE = 0.4
-REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
 DEFAULT_ALLOWED_CONTENT_TYPES = ("text/html", "text/plain")
 CSV_FIELDNAMES = (
     "domain",
@@ -93,21 +100,6 @@ CSV_FIELDNAMES = (
     "linkedin",
     "instagram",
     "youtube",
-)
-
-# Strict public-FQDN domain validation (mirrors gas_outreach/Code.js)
-PUBLIC_FQDN_REGEX = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
-IPV4_LITERAL_REGEX = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
-INVALID_DOMAIN_CHARS_REGEX = re.compile(r"[@:?#\s\\/[\]]")
-BLOCKED_DOMAIN_SUFFIXES = (
-    ".local",
-    ".internal",
-    ".localhost",
-    ".localdomain",
-    ".lan",
-    ".home.arpa",
-    ".intranet",
-    ".corp",
 )
 
 # Common email extraction regex (requires alphabetic TLD of 2-63 letters)
@@ -157,39 +149,6 @@ SOCIAL_PATTERNS = {
 _RUN_MX_CACHE: dict[str, bool | None] | None = None
 
 
-def validate_and_normalize_domain(raw_domain: str) -> str:
-    """Validates and normalizes a raw domain input against a strict public FQDN allowlist.
-
-    Mirrors validateAndNormalizeDomain() in gas_outreach/Code.js: strips scheme,
-    trailing slashes, and leading www., then rejects empty values, lengths over 253,
-    credentials, ports, query/fragment delimiters, whitespace, IPv4/IPv6 literals,
-    localhost, and private suffixes.
-    """
-    if not isinstance(raw_domain, str):
-        raise ValueError(f"Invalid domain: {raw_domain!r}")
-
-    trimmed = raw_domain.strip()
-    if not trimmed:
-        raise ValueError("Invalid domain: empty value")
-
-    domain = re.sub(r"^https?://", "", trimmed, flags=re.IGNORECASE)
-    domain = re.sub(r"/+$", "", domain)
-    domain = re.sub(r"^www\.", "", domain, flags=re.IGNORECASE).lower()
-
-    if (
-        not domain
-        or len(domain) > 253
-        or INVALID_DOMAIN_CHARS_REGEX.search(domain)
-        or IPV4_LITERAL_REGEX.match(domain)
-        or not PUBLIC_FQDN_REGEX.match(domain)
-        or domain == "localhost"
-        or any(domain.endswith(suffix) for suffix in BLOCKED_DOMAIN_SUFFIXES)
-    ):
-        raise ValueError(f"Invalid domain: {raw_domain!r}")
-
-    return domain
-
-
 class LinkExtractor(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -200,91 +159,6 @@ class LinkExtractor(HTMLParser):
             for name, val in attrs:
                 if name == "href" and val:
                     self.links.add(val.strip())
-
-
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Prevents urllib from following HTTP redirects automatically."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def _is_public_ip(ip_str: str) -> bool:
-    """Returns True only for globally routable public IPv4/IPv6 addresses."""
-    cleaned = str(ip_str or "").split("%", 1)[0].strip()
-    try:
-        ip = ipaddress.ip_address(cleaned)
-    except ValueError:
-        return False
-
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-
-    return (
-        not (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_reserved
-            or ip.is_unspecified
-        )
-        and ip.is_global
-    )
-
-
-def _resolves_to_public_ips(host: str) -> bool:
-    """Resolves host via DNS and fails closed unless every returned IP is public."""
-    try:
-        addr_infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-
-    if not addr_infos:
-        return False
-
-    for info in addr_infos:
-        sockaddr = info[4]
-        if not sockaddr or not _is_public_ip(sockaddr[0]):
-            return False
-    return True
-
-
-def _parse_same_site_http_url(
-    url: str, expected_apex_domain: str | None = None
-) -> tuple[str, str, str] | None:
-    """Validates an http(s) URL against public FQDN and same-site rules.
-
-    Returns (normalized_url_without_fragment, canonical_base_url, host) or None.
-    """
-    if not isinstance(url, str) or not url.strip():
-        return None
-
-    parsed = urllib.parse.urlsplit(url.strip())
-    scheme = parsed.scheme.lower()
-    if scheme not in ("http", "https"):
-        return None
-
-    netloc = parsed.netloc.strip().lower()
-    if not netloc or parsed.username is not None or parsed.password is not None or ":" in netloc:
-        return None
-
-    try:
-        normalized_apex = validate_and_normalize_domain(netloc)
-    except ValueError:
-        return None
-
-    if expected_apex_domain is not None:
-        if normalized_apex != expected_apex_domain:
-            return None
-        if netloc not in (expected_apex_domain, f"www.{expected_apex_domain}"):
-            return None
-
-    canonical_base_url = f"{scheme}://{netloc}"
-    normalized_url = urllib.parse.urlunsplit(
-        (scheme, netloc, parsed.path or "", parsed.query or "", "")
-    )
-    return normalized_url, canonical_base_url, netloc
 
 
 def _read_bounded_bytes(response, max_bytes: int) -> bytes:
