@@ -29,12 +29,13 @@
 - **Privacy Policy:** https://playmaker.best/privacy.html | https://playmaker.best/es/privacy.html
 - **Terms & Conditions:** https://playmaker.best/terms.html | https://playmaker.best/es/terms.html
 
-## League & Competition Hubs (7 Bilingual Pairs)
+## League & Competition Hubs (8 Bilingual Pairs)
 
-- **Leagues & Competitions Index / Índice de Ligas:** https://playmaker.best/leagues/ | https://playmaker.best/es/ligas/ — Directory of all 7 Transfermarkt-grounded football and soccer competition hubs (Premier League, La Liga, Champions League, Serie A, Bundesliga, Ligue 1, and World Cup).
+- **Leagues & Competitions Index / Índice de Ligas:** https://playmaker.best/leagues/ | https://playmaker.best/es/ligas/ — Directory of all 8 Transfermarkt-grounded football and soccer competition hubs (Premier League, La Liga, Champions League, Europa League, Serie A, Bundesliga, Ligue 1, and World Cup).
 - **Premier League:** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/ — Verified 2012/13–2025/26 Golden Boot tables, record English club signings in Euros, and Premier League historic starting XIs.
 - **La Liga / LaLiga:** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/ — Verified Pichichi top-scorer boards, Real Madrid/Barcelona/Atlético record fees, and LaLiga classic lineups.
 - **UEFA Champions League:** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/ — Champions League single-season top scorers, knockout finalists in Lin'em Up / Once Inicial (133 matches), and marquee European transfers.
+- **UEFA Europa League Trivia Hub / Hub de UEFA Europa League:** https://playmaker.best/leagues/europa-league/ | https://playmaker.best/es/ligas/europa-league/ — 14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.
 - **Serie A:** https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/ — Capocannoniere leaderboards, Juventus/Inter/Milan/Napoli record permanent signings, and Serie A classic starting XIs.
 - **Bundesliga:** https://playmaker.best/leagues/bundesliga/ | https://playmaker.best/es/ligas/bundesliga/ — Bundesliga top scorers, Bayern Munich and Borussia Dortmund record transfer tables, and German club classic lineups.
 - **Ligue 1:** https://playmaker.best/leagues/ligue-1/ | https://playmaker.best/es/ligas/ligue-1/ — Ligue 1 scoring charts, PSG/Monaco/Lyon permanent transfer benchmarks (including Neymar €222.0M and Mbappé €180.0M), and French classic XIs.
@@ -42,7 +43,7 @@
 
 ## Editorial Guides, Strategy Playbooks, Trivia & Answers (EN / ES)
 
-- **Guides Index / Índice de Guías:** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ — Directory of all 16 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.
+- **Guides Index / Índice de Guías:** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ — Directory of all 18 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.
 - **Best Daily Football Wordle Games / Juegos Wordle de Fútbol:** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ — Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.
 - **How to Play All 12 Modes / Cómo Jugar los 12 Modos:** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ — Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.
 - **Transfer Trivia Fact-Check / Verificación de Datos de Fichajes:** https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/ — Transfermarkt-grounded myth-buster covering Euro (€) vs. GBP (£) fees, loan exclusions, Passport FC primary FIFA nationalities, goalkeeper (arquero) records, and Copa América, Copa Libertadores, and Liga MX transfer benchmarks.
@@ -168,7 +169,7 @@
 - **World Cup Nations Directory / Directorio de 16 Selecciones:** https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ — Bilingual parent directory of all 16 national team hubs (8 World Cup champions + 8 World Cup 2026 contenders).
 - **Football Awards & Honours Directory / Directorio de Premios y Honores:** https://playmaker.best/awards/ | https://playmaker.best/es/premios/ — Bilingual parent directory of Playmaker's Wikidata-verified honours hubs: Ballon d'Or, UEFA Champions League Winners (521), and FIFA World Cup Winners (206).
 
-## Curated Club & National Team Entity Hubs (60 Bilingual Pairs)
+## Curated Club & National Team Entity Hubs (59 Bilingual Pairs)
 
 - **Real Madrid Club Hub:** https://playmaker.best/clubs/real-madrid/ | https://playmaker.best/es/clubes/real-madrid/ — Verified Real Madrid Transfermarkt record signings, Passport FC nationality stamps, Clásico & UCL Lin'em Up lineups, and club legends.
 - **Barcelona Club Hub:** https://playmaker.best/clubs/barcelona/ | https://playmaker.best/es/clubes/barcelona/ — Verified FC Barcelona Transfermarkt record signings, Passport FC stamps, iconic European lineups, and club legends.
@@ -226,7 +227,6 @@
 - **Croatia World Cup Hub / Selección de Croacia:** https://playmaker.best/nations/croatia/ | https://playmaker.best/es/selecciones/croacia/ — 2018 World Cup runners-up Croatia: Transfermarkt transfer records, Vatreni legends, and playable World Cup modes.
 - **Belgium World Cup Hub / Selección de Bélgica:** https://playmaker.best/nations/belgium/ | https://playmaker.best/es/selecciones/belgica/ — 2018 World Cup bronze medallists Belgium: Transfermarkt transfer records, Red Devils legends, and playable World Cup modes.
 - **Morocco World Cup Hub / Selección de Marruecos:** https://playmaker.best/nations/morocco/ | https://playmaker.best/es/selecciones/marruecos/ — 2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.
-- **UEFA Europa League Trivia Hub / Hub de UEFA Europa League:** https://playmaker.best/leagues/europa-league/ | https://playmaker.best/es/ligas/europa-league/ — 14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.
 - **Ballon d'Or Winners Hub / Ganadores del Balón de Oro:** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ — Verified 1956–2025 Ballon d'Or winners hub backed by 47 resolved legends in Playmaker's honours registry with inline micro-trivia, nationality, and career timelines.
 - **UEFA Champions League Winners Hub / Ganadores de la Champions League:** https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ — Verified UEFA Champions League winners hub backed by 521 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
 - **FIFA World Cup Winners Hub / Campeones del Mundial:** https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ — Verified FIFA World Cup winners hub backed by 206 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.

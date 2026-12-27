@@ -31,6 +31,17 @@ SOCIAL_SHARE_URL = f"{SITE_URL}/assets/social_share.png"
 ORG_ID = f"{SITE_URL}/#organization"
 WEBSITE_ID = f"{SITE_URL}/#website"
 DATASET_ID = f"{SITE_URL}/#dataset"
+
+
+def get_website_id(lang="en"):
+    """Returns the locale-scoped canonical WebSite @id (EN, ES, or PT-BR)."""
+    if lang == "es":
+        return f"{SITE_URL}/es/#website"
+    if lang in ("pt", "pt-BR"):
+        return f"{SITE_URL}/pt/#website"
+    return WEBSITE_ID
+
+
 DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
@@ -667,12 +678,12 @@ def build_website_node(
     date_published=None,
     date_modified=None,
 ):
-    """Returns the canonical WebSite JSON-LD node with @id https://playmaker.best/#website."""
+    """Returns the canonical locale-scoped WebSite JSON-LD node."""
     is_es = lang == "es"
     is_pt = lang in ("pt", "pt-BR")
     node = {
         "@type": "WebSite",
-        "@id": WEBSITE_ID,
+        "@id": get_website_id(lang),
         "name": name or "Playmaker",
         "alternateName": _localized_alternate_names(
             lang="pt" if is_pt else ("es" if is_es else "en")
@@ -868,7 +879,7 @@ def build_collection_page_node(
         "inLanguage": "pt-BR" if lang in ("pt", "pt-BR") else lang,
         "datePublished": date_published,
         "dateModified": date_modified,
-        "isPartOf": {"@id": WEBSITE_ID},
+        "isPartOf": {"@id": get_website_id(lang)},
         "publisher": {"@id": ORG_ID},
         "mainEntity": {"@id": itemlist_id},
         "breadcrumb": {"@id": breadcrumb_id},
@@ -917,7 +928,7 @@ def build_article_node(
         "datePublished": date_published,
         "dateModified": date_modified,
         "image": image,
-        "isPartOf": {"@id": WEBSITE_ID},
+        "isPartOf": {"@id": get_website_id(lang)},
         "author": {"@id": ORG_ID},
         "publisher": {"@id": ORG_ID},
     }

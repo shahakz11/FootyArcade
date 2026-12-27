@@ -31,7 +31,6 @@ from scripts.jsonld_graph import (
     ORG_ID,
     SITE_URL,
     SOCIAL_SHARE_URL,
-    WEBSITE_ID,
     _load_default_games,
     build_breadcrumb_node,
     build_contact_point,
@@ -44,6 +43,7 @@ from scripts.jsonld_graph import (
     get_daily_cadence_time,
     get_dataset_cutoff,
     get_editorial_review_date,
+    get_website_id,
     resolve_date_modified,
     resolve_manifest_lastmod,
 )
@@ -552,7 +552,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
         f"- **Club, Nation & Awards Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Curated Hubs, EN / ES):** {curated_entity_dir_urls}",
         f"- **Honours & Awards Hubs (EN / ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
-        f"- **Playable Modifier Hubs — Pass & Play, Online Challenge, Practice ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN / {len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
+        f"- **Playable Modifier Hubs — Pass & Play, Online Challenge, Practice & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN / {len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
         f"- **Guides Index & Strategy Playbooks (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
         f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Trivia Bank & Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated pages):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
@@ -646,7 +646,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
                 f"(Pasar y Jugar) across {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with configurable lives (3/5/7), "
                 "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, "
-                "and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries."
+                "Turn-by-Turn timeline recap, and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries."
             ),
             (
                 "- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, "
@@ -917,7 +917,7 @@ LLMS_FULL_LEAGUE_HUBS = [
         "Leagues & Competitions Index / Índice de Ligas",
         "/leagues/",
         "/es/ligas/",
-        "Directory of all 7 Transfermarkt-grounded football and soccer competition hubs (Premier League, La Liga, Champions League, Serie A, Bundesliga, Ligue 1, and World Cup).",
+        "Directory of all {league_count} Transfermarkt-grounded football and soccer competition hubs (Premier League, La Liga, Champions League, Europa League, Serie A, Bundesliga, Ligue 1, and World Cup).",
     ),
     (
         "Premier League",
@@ -936,6 +936,12 @@ LLMS_FULL_LEAGUE_HUBS = [
         "/leagues/champions-league/",
         "/es/ligas/champions-league/",
         "Champions League single-season top scorers, knockout finalists in Lin'em Up / Once Inicial (133 matches), and marquee European transfers.",
+    ),
+    (
+        "UEFA Europa League Trivia Hub / Hub de UEFA Europa League",
+        "/leagues/europa-league/",
+        "/es/ligas/europa-league/",
+        "14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.",
     ),
     (
         "Serie A",
@@ -969,7 +975,7 @@ LLMS_FULL_GUIDES = [
         "Guides Index / Índice de Guías",
         "/guides/",
         "/es/guias/",
-        "Directory of all 16 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
+        "Directory of all {guide_count} bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
     ),
     (
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
@@ -1474,12 +1480,6 @@ LLMS_FULL_ENTITY_HUBS = [
         "2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.",
     ),
     (
-        "UEFA Europa League Trivia Hub / Hub de UEFA Europa League",
-        "/leagues/europa-league/",
-        "/es/ligas/europa-league/",
-        "14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.",
-    ),
-    (
         "Ballon d'Or Winners Hub / Ganadores del Balón de Oro",
         "/awards/ballon-dor/",
         "/es/premios/balon-de-oro/",
@@ -1574,12 +1574,20 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Privacy Policy:** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
         f"- **Terms & Conditions:** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
         "",
-        "## League & Competition Hubs (7 Bilingual Pairs)",
+        f"## League & Competition Hubs ({sum(1 for _, ep, _, _ in LLMS_FULL_LEAGUE_HUBS if ep != '/leagues/')} Bilingual Pairs)",
         "",
     ]
 
+    league_count = sum(1 for _, ep, _, _ in LLMS_FULL_LEAGUE_HUBS if ep != "/leagues/")
+    guide_count = sum(
+        1 for _, ep, _, _ in LLMS_FULL_GUIDES if ep.startswith("/guides/") and ep != "/guides/"
+    )
+
     for title, en_path, es_path, summary in LLMS_FULL_LEAGUE_HUBS:
-        lines.append(f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}")
+        formatted_summary = summary.format(league_count=league_count)
+        lines.append(
+            f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {formatted_summary}"
+        )
 
     lines.extend(
         [
@@ -1590,7 +1598,11 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     )
 
     for title, en_path, es_path, summary in LLMS_FULL_GUIDES:
-        formatted_summary = summary.format(pnp_count=pnp_count, pnp_modes_en=pnp_modes_en_str)
+        formatted_summary = summary.format(
+            pnp_count=pnp_count,
+            pnp_modes_en=pnp_modes_en_str,
+            guide_count=guide_count,
+        )
         lines.append(
             f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {formatted_summary}"
         )
@@ -1789,7 +1801,7 @@ def _build_game_jsonld_graph(
                 "numberOfPlayers": number_of_players,
                 "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
-                "isPartOf": {"@id": WEBSITE_ID},
+                "isPartOf": {"@id": get_website_id(node_lang)},
                 "author": {"@id": ORG_ID},
                 "publisher": {"@id": ORG_ID},
                 "offers": {
@@ -2859,7 +2871,6 @@ FOOTER_HUB_LINKS = {
         ("/leagues/bundesliga/", "Bundesliga Trivia"),
         ("/leagues/ligue-1/", "Ligue 1 Trivia"),
         ("/leagues/world-cup/", "World Cup Trivia"),
-        ("/clubs/", "All Club Hubs"),
         ("/clubs/real-madrid/", "Real Madrid Hub"),
         ("/clubs/barcelona/", "Barcelona Hub"),
         ("/clubs/arsenal/", "Arsenal Hub"),
@@ -2876,7 +2887,6 @@ FOOTER_HUB_LINKS = {
         ("/clubs/borussia-dortmund/", "Dortmund Hub"),
         ("/clubs/tottenham-hotspur/", "Tottenham Hub"),
         ("/clubs/ajax/", "Ajax Hub"),
-        ("/nations/", "All Nation Hubs"),
         ("/nations/brazil/", "Brazil Hub"),
         ("/nations/france/", "France Hub"),
         ("/nations/england/", "England Hub"),
@@ -2916,7 +2926,6 @@ FOOTER_HUB_LINKS = {
         ("/es/ligas/bundesliga/", "Bundesliga"),
         ("/es/ligas/ligue-1/", "Ligue 1"),
         ("/es/ligas/mundial/", "Mundial"),
-        ("/es/clubes/", "Todos los Clubes"),
         ("/es/clubes/real-madrid/", "Real Madrid"),
         ("/es/clubes/barcelona/", "Barcelona"),
         ("/es/clubes/arsenal/", "Arsenal"),
@@ -2933,7 +2942,6 @@ FOOTER_HUB_LINKS = {
         ("/es/clubes/borussia-dortmund/", "Dortmund"),
         ("/es/clubes/tottenham-hotspur/", "Tottenham"),
         ("/es/clubes/ajax/", "Ajax"),
-        ("/es/selecciones/", "Todas las Selecciones"),
         ("/es/selecciones/brasil/", "Brasil"),
         ("/es/selecciones/francia/", "Francia"),
         ("/es/selecciones/inglaterra/", "Inglaterra"),
@@ -3609,6 +3617,7 @@ def _sync_org_description_in_jsonld(
     """Updates Organization.description, canonical #website node, optional Dataset node, and page dates inside JSON-LD script blocks."""
     target_desc = build_org_description(games, lang=lang)
     target_contact_point = build_contact_point(lang=lang)
+    website_id = get_website_id(lang)
     website_node = build_website_node(lang=lang)
     dataset_node = (
         build_dataset_node(
@@ -3667,8 +3676,8 @@ def _sync_org_description_in_jsonld(
                     if node.get("dateModified") != date_modified:
                         node["dateModified"] = date_modified
                         changed = True
-                if node.get("isPartOf") != {"@id": WEBSITE_ID}:
-                    node["isPartOf"] = {"@id": WEBSITE_ID}
+                if node.get("isPartOf") != {"@id": website_id}:
+                    node["isPartOf"] = {"@id": website_id}
                     changed = True
 
         if has_graph and not has_top_website:
