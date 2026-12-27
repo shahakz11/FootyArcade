@@ -1363,65 +1363,72 @@ async function runTests() {
     assert.strictEqual(resBoundary.puzzleNum, 100000);
 
     // 3. Burst of valid cache-miss requests exceeding per-minute cap (60/min) is rate-limited
-    const readsBeforeBurst = benchSheet.getReadCount();
-    let rateLimitedCount = 0;
-    for (let i = 1; i <= 70; i++) {
-      const res = JSON.parse(
+    const origDateNow = Date.now;
+    const fixedRateLimitNowMs = 1798387210000; // Fixed mid-minute timestamp to avoid minute-boundary flake
+    Date.now = () => fixedRateLimitNowMs;
+    try {
+      const readsBeforeBurst = benchSheet.getReadCount();
+      let rateLimitedCount = 0;
+      for (let i = 1; i <= 70; i++) {
+        const res = JSON.parse(
+          sandbox
+            .doGet({
+              parameter: {
+                action: 'get_daily_benchmarks',
+                gameId: 'teammates',
+                puzzleNum: String(1000 + i),
+                participantId: 'p_burst_bench',
+              },
+            })
+            .getContent()
+        );
+        if (i <= 60) {
+          assert.strictEqual(res.status, 'success', `Request ${i} should succeed within cap`);
+        } else {
+          assert.strictEqual(res.status, 'rate_limited', `Request ${i} should be rate_limited`);
+          assert.strictEqual(res.scope, 'participant');
+          assert.ok(res.retryAfterSec >= 1);
+          rateLimitedCount += 1;
+        }
+      }
+      assert.strictEqual(rateLimitedCount, 10);
+      assert.strictEqual(
+        benchSheet.getDataRangeCalls(),
+        0,
+        'Targeted fallback must not call getDataRange() during cache-miss burst'
+      );
+      assert.strictEqual(
+        benchSheet.getReadCount() - readsBeforeBurst,
+        60 * 2,
+        'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap (2 targeted range reads per allowed miss)'
+      );
+
+      // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
+      const readsBeforeGlobal = benchSheet.getReadCount();
+      const minuteBucket = Math.floor(fixedRateLimitNowMs / 60000);
+      cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
+      const resGlobal = JSON.parse(
         sandbox
           .doGet({
             parameter: {
               action: 'get_daily_benchmarks',
               gameId: 'teammates',
-              puzzleNum: String(1000 + i),
-              participantId: 'p_burst_bench',
+              puzzleNum: '500',
+              participantId: 'p_fresh_global',
             },
           })
           .getContent()
       );
-      if (i <= 60) {
-        assert.strictEqual(res.status, 'success', `Request ${i} should succeed within cap`);
-      } else {
-        assert.strictEqual(res.status, 'rate_limited', `Request ${i} should be rate_limited`);
-        assert.strictEqual(res.scope, 'participant');
-        assert.ok(res.retryAfterSec >= 1);
-        rateLimitedCount += 1;
-      }
+      assert.strictEqual(resGlobal.status, 'rate_limited');
+      assert.strictEqual(resGlobal.scope, 'global');
+      assert.strictEqual(
+        benchSheet.getReadCount(),
+        readsBeforeGlobal,
+        'Global rate limit must block before reading Daily_Puzzle_Benchmarks sheet'
+      );
+    } finally {
+      Date.now = origDateNow;
     }
-    assert.strictEqual(rateLimitedCount, 10);
-    assert.strictEqual(
-      benchSheet.getDataRangeCalls(),
-      0,
-      'Targeted fallback must not call getDataRange() during cache-miss burst'
-    );
-    assert.strictEqual(
-      benchSheet.getReadCount() - readsBeforeBurst,
-      60 * 2,
-      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap (2 targeted range reads per allowed miss)'
-    );
-
-    // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
-    const readsBeforeGlobal = benchSheet.getReadCount();
-    const minuteBucket = Math.floor(Date.now() / 60000);
-    cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
-    const resGlobal = JSON.parse(
-      sandbox
-        .doGet({
-          parameter: {
-            action: 'get_daily_benchmarks',
-            gameId: 'teammates',
-            puzzleNum: '500',
-            participantId: 'p_fresh_global',
-          },
-        })
-        .getContent()
-    );
-    assert.strictEqual(resGlobal.status, 'rate_limited');
-    assert.strictEqual(resGlobal.scope, 'global');
-    assert.strictEqual(
-      benchSheet.getReadCount(),
-      readsBeforeGlobal,
-      'Global rate limit must block before reading Daily_Puzzle_Benchmarks sheet'
-    );
 
     // 5. CacheService outage fails closed on get_daily_benchmarks with zero sheet reads
     const readsBeforeErr = benchSheet.getReadCount();
