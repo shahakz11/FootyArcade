@@ -188,15 +188,15 @@ def inject_inline_route_prefetch(html_text, root_dir=ROOT_DIR):
 
 
 def _compact_inline_css(css_text):
-    """Losslessly compacts inline CSS inside <style> blocks."""
+    """Losslessly compacts inline CSS inside <style> blocks without altering selectors or property spacing."""
     css = re.sub(r"/\*.*?\*/", "", css_text, flags=re.DOTALL)
     css = re.sub(r"\s+", " ", css)
-    css = re.sub(r"\s*([{};:,>~])\s*", r"\1", css)
+    css = re.sub(r"\s*([{};>~])\s*", r"\1", css)
     return css.replace(";}", "}").strip()
 
 
 def compact_compiled_game_html(html_text):
-    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD and inline <style>, collapses inter-tag whitespace)."""
+    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, inline <style>, daily-game-data JSON, and inter-line tag whitespace)."""
     parts = re.split(
         r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>)",
         html_text,
@@ -205,7 +205,7 @@ def compact_compiled_game_html(html_text):
     out = []
     for idx, part in enumerate(parts):
         if idx % 2 == 1:
-            # Compact JSON-LD blocks and inline <style> blocks safely; leave executable scripts untouched
+            # Compact JSON-LD, inline <style>, and daily-game-data blocks safely; leave executable scripts untouched
             ld_match = re.fullmatch(
                 r'(<script\b[^>]*\btype=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
                 part,
@@ -266,7 +266,7 @@ def compact_compiled_game_html(html_text):
                 part,
                 flags=re.DOTALL,
             )
-            cleaned = re.sub(r">\s+<", "><", cleaned)
+            cleaned = re.sub(r">[ \t]*\n\s*<", "><", cleaned)
             cleaned = re.sub(r"\s*\n\s*", " ", cleaned)
             cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
             cleaned = re.sub(r" +(/?>)", r"\1", cleaned)
@@ -284,13 +284,13 @@ def compact_compiled_game_html(html_text):
             )
             cleaned = cleaned.strip()
             cleaned = re.sub(
-                r">(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)",
-                r">\n\1",
+                r"(?<=>)(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)",
+                r"\n\1",
                 cleaned,
             )
             cleaned = re.sub(
-                r"(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)<",
-                r"\1\n<",
+                r"(<link\s+rel=\"(?:stylesheet|modulepreload)\"\s+href=\"[^\"]*games/(?:footy-ui\.min\.css|chunks/)[^\"]*\"[^>]*/?>)(?=<)",
+                r"\1\n",
                 cleaned,
             )
             out.append(cleaned)
