@@ -129,7 +129,7 @@ PT_PILOT_GAME_IDS = (
 )
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "126"
+ASSET_VERSION = "127"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -4246,7 +4246,7 @@ def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
     )
 
 
-COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 500
+COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 100
 PLAYER_CHAIN_NAME_POOLS_DIR = os.path.join("games", "pools")
 
 

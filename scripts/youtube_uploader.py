@@ -21,6 +21,7 @@ try:
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
         normalize_lang as _normalize_lang,
+        resolve_matchday_hook,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 except ImportError:
@@ -30,6 +31,7 @@ except ImportError:
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
         normalize_lang as _normalize_lang,
+        resolve_matchday_hook,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 
@@ -293,7 +295,7 @@ def build_default_metadata(
     extra_tags = []
 
     if is_matched and matchday_context:
-        hook_prefix = f"{matchday_context.get('hook', '⚔️ MATCHDAY SPECIAL!')} "
+        hook_prefix = f"{resolve_matchday_hook(matchday_context, lang=norm_lang)} "
         clash_name = matchday_context.get("clash_name", "")
         comp = matchday_context.get("competition", "")
         if norm_lang == "es":
