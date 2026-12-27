@@ -1,0 +1,16 @@
+# Exclude non-source files from clasp push (root Outreach project)
+README.md
+**/*.md
+**/*.txt
+**/*.bak
+**/*.tmp
+**/*.temp
+**/*.swp
+**/*.swo
+**/*.orig
+**/*.log
+**/*~
+**/.*
+.*
+node_modules/**
+__pycache__/**
