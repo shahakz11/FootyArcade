@@ -2288,12 +2288,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    head_html = re.sub(r">\n+<", "><", re.sub(r"\n[ \t]+", "\n", head_html))
+    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    head_html = re.sub(r">\n+<(meta|title|script|noscript|/noscript|style)", r"><\1", head_html)
     head_html = re.sub(
         r"<style>(.*?)</style>",
         lambda m: (
             "<style>"
-            + re.sub(r"\s*([{:;,}])\s*", r"\1", re.sub(r"\s+", " ", m.group(1)).strip())
+            + re.sub(r"\s*([{:;,}])\s*", r"\1", re.sub(r"\s*\n\s*", "", m.group(1)))
             + "</style>"
         ),
         head_html,
@@ -2305,12 +2306,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
     )
     footer_html = re.sub(
-        r">\n+<",
-        "><",
-        re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
-    )
-    footer_html = footer_html.replace(
-        ' <span aria-hidden="true">·</span> ', '<span aria-hidden="true">·</span>'
+        r' <span aria-hidden="true">·</span> ',
+        '<span aria-hidden="true">·</span>',
+        re.sub(
+            r">\n+<",
+            "><",
+            re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
+        ),
     )
 
     main_html = re.sub(

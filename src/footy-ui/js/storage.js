@@ -581,6 +581,7 @@ export function FootyStorage(gameId, opts) {
       if (u?.length) result.newlyUnlockedMilestones = u;
     }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
+    runtimeState._pc?.();
     return result;
   };
 

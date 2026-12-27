@@ -34,7 +34,7 @@ function transformPwaModuleForVm(source) {
   // Strip ES module imports and convert exported functions into plain declarations returned at the end.
   const withoutImports = source.replace(/^import\s+[\s\S]*?;\s*$/gm, '');
   const withoutExports = withoutImports.replace(/^export\s+function\s+/gm, 'function ');
-  return `${withoutExports}\nmoduleExports.showIOSInstallSheet = showIOSInstallSheet;\nmoduleExports.renderPWABanner = renderPWABanner;\nmoduleExports.initPWAInstall = initPWAInstall;\n`;
+  return `${withoutExports}\nmoduleExports.showIOSInstallSheet = showIOSInstallSheet;\nmoduleExports.renderPWABanner = renderPWABanner;\nmoduleExports.initPWAInstall = initPWAInstall;\nmoduleExports.getPWAInstallState = getPWAInstallState;\nmoduleExports.triggerManualPWAInstall = triggerManualPWAInstall;\n`;
 }
 
 const PWA_VM_CODE = transformPwaModuleForVm(PWA_RAW_CODE);
@@ -59,6 +59,10 @@ function createPwaVmHarness(options = {}) {
   let currentNow = nowMs;
   const store = Object.assign({}, initialStorage);
   const localStorage = {
+    get length() {
+      return Object.keys(store).length;
+    },
+    key: (i) => Object.keys(store)[i] ?? null,
     getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
     setItem: (k, v) => {
       store[k] = String(v);
@@ -66,6 +70,32 @@ function createPwaVmHarness(options = {}) {
     removeItem: (k) => {
       delete store[k];
     },
+  };
+  let sessionInstalled = false;
+  const getTodayUtc = () => new Date(currentNow).toISOString().slice(0, 10);
+  const hasCompletedAnyPuzzleInStorage = () => {
+    for (const k of Object.keys(store)) {
+      if (!k.startsWith('footy_v2_') || k.endsWith('_inprogress')) continue;
+      try {
+        const d = JSON.parse(store[k]);
+        if (d && Number(d.played) > 0) return true;
+      } catch (_e) {
+        /* ignore */
+      }
+    }
+    return false;
+  };
+  const recordPwaFirstVisitUtc = () => {
+    const today = getTodayUtc();
+    if (!store.playmaker_pwa_first_visit_utc) {
+      store.playmaker_pwa_first_visit_utc = today;
+    }
+    return store.playmaker_pwa_first_visit_utc;
+  };
+  const hasPwaAutoPromptEligibility = () => {
+    if (hasCompletedAnyPuzzleInStorage()) return true;
+    const first = store.playmaker_pwa_first_visit_utc || recordPwaFirstVisitUtc();
+    return Boolean(first && first < getTodayUtc());
   };
 
   const trackedEvents = [];
@@ -101,6 +131,13 @@ function createPwaVmHarness(options = {}) {
       tagName: String(tag || 'DIV').toUpperCase(),
       id,
       className: '',
+      _attrs: {},
+      setAttribute(k, v) {
+        this._attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      },
       _innerHTML: '',
       listeners: {},
       set innerHTML(val) {
@@ -276,6 +313,16 @@ function createPwaVmHarness(options = {}) {
     trackEvent(name, params) {
       trackedEvents.push({ name, params });
     },
+    FootyAnnouncer: { announce() {} },
+    consumeBufferedInstallPrompt: () => null,
+    peekBufferedInstallPrompt: () => null,
+    hasCompletedAnyPuzzleInStorage,
+    recordPwaFirstVisitUtc,
+    hasPwaAutoPromptEligibility,
+    isPwaInstalledInSession: () => sessionInstalled,
+    markPwaInstalledInSession: () => {
+      sessionInstalled = true;
+    },
   };
 
   sandbox.window = sandbox;
@@ -376,7 +423,10 @@ async function runTests() {
   // 2. beforeinstallprompt capture and userChoice outcomes (accepted vs dismissed)
   {
     // Accepted flow
-    const h = createPwaVmHarness({ readyState: 'complete' });
+    const h = createPwaVmHarness({
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     h.exports.initPWAInstall();
     let prevented = false;
     let promptCalls = 0;
@@ -437,7 +487,11 @@ async function runTests() {
     // Dismissed flow on Android + double-click guard (must NOT double-fire pwa_prompt_dismissed)
     const androidUa =
       'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
-    const hDismiss = createPwaVmHarness({ userAgent: androidUa, readyState: 'complete' });
+    const hDismiss = createPwaVmHarness({
+      userAgent: androidUa,
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     hDismiss.exports.initPWAInstall();
     let resolveChoice;
     let dismissPromptCalls = 0;
@@ -525,7 +579,11 @@ async function runTests() {
   {
     const iosSafariUa =
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
-    const hIos = createPwaVmHarness({ userAgent: iosSafariUa, readyState: 'complete' });
+    const hIos = createPwaVmHarness({
+      userAgent: iosSafariUa,
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     hIos.exports.initPWAInstall();
     const timer = hIos.timeouts.find((t) => t.delay === 2500);
     assert.ok(timer, 'iOS Safari should schedule delayed banner rendering');
@@ -593,27 +651,54 @@ async function runTests() {
       'Closing iOS sheet via backdrop must fire pwa_prompt_dismissed once with ios_sheet'
     );
 
-    // iPadOS touch Mac is detected; CriOS / FxiOS / desktop Mac are excluded
+    // iPadOS touch Mac, CriOS, and FxiOS are detected; desktop Mac is excluded
     const ipadUa =
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
-    const hIpad = createPwaVmHarness({ userAgent: ipadUa, maxTouchPoints: 5 });
+    const hIpad = createPwaVmHarness({
+      userAgent: ipadUa,
+      maxTouchPoints: 5,
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     hIpad.exports.initPWAInstall();
     assert.ok(hIpad.timeouts.some((t) => t.delay === 2500));
 
-    for (const [label, opts] of [
-      ['desktop Mac', { userAgent: ipadUa, maxTouchPoints: 0 }],
-      ['iOS Chrome (CriOS)', { userAgent: `${iosSafariUa} CriOS/126.0.0.0` }],
-      ['iOS Firefox (FxiOS)', { userAgent: `${iosSafariUa} FxiOS/126.0` }],
+    const hDesktopMac = createPwaVmHarness({
+      userAgent: ipadUa,
+      maxTouchPoints: 0,
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
+    hDesktopMac.exports.initPWAInstall();
+    assert.strictEqual(
+      hDesktopMac.timeouts.find((t) => t.delay === 2500),
+      undefined,
+      'desktop Mac must not trigger iOS install banner'
+    );
+
+    for (const [label, ua, expectedBrowser, expectedText] of [
+      ['iOS Chrome (CriOS)', `${iosSafariUa} CriOS/126.0.0.0`, 'chrome', 'Chrome'],
+      ['iOS Firefox (FxiOS)', `${iosSafariUa} FxiOS/126.0`, 'firefox', 'Firefox'],
     ]) {
-      const hExcl = createPwaVmHarness(opts);
-      hExcl.exports.initPWAInstall();
-      assert.strictEqual(
-        hExcl.timeouts.find((t) => t.delay === 2500),
-        undefined,
-        `${label} must not trigger iOS install banner`
+      const hBrowser = createPwaVmHarness({
+        userAgent: ua,
+        initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      });
+      hBrowser.exports.initPWAInstall();
+      assert.ok(
+        hBrowser.timeouts.some((t) => t.delay === 2500),
+        `${label} must schedule iOS install banner once eligible`
+      );
+      hBrowser.exports.showIOSInstallSheet();
+      const sheet = hBrowser.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(sheet, `${label} must render #fa-pwa-ios-modal`);
+      assert.strictEqual(sheet.getAttribute('data-ios-browser'), expectedBrowser);
+      assert.ok(
+        sheet.innerHTML.includes(expectedText),
+        `${label} install sheet must include ${expectedText} toolbar guidance`
       );
     }
-    console.log('✓ 4. pwa.js detects iOS Safari/iPadOS and manages iOS install sheet lifecycle');
+    console.log(
+      '✓ 4. pwa.js detects iOS Safari/Chrome/Firefox/iPadOS and manages iOS install sheet lifecycle'
+    );
   }
 
   // 5. Standalone installed-state suppression
@@ -687,6 +772,7 @@ async function runTests() {
       readyState: 'complete',
       runHeadShim: true,
       useMinifiedHeadShim,
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
     });
     assert.ok(h.sandbox.__faPwaBuffer, `${label} must create window.__faPwaBuffer`);
     assert.strictEqual((h.windowListeners.beforeinstallprompt || []).length, 1);
@@ -828,6 +914,7 @@ async function runTests() {
     const hImmediate = createPwaVmHarness({
       readyState: 'complete',
       deferredCssMedia: 'print',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
     });
     hImmediate.exports.initPWAInstall(true);
     hImmediate.dispatchWindowEvent('beforeinstallprompt', {
@@ -852,6 +939,76 @@ async function runTests() {
     );
     console.log(
       '✓ 9. renderPWABanner() mounts immediately with co-located pwa.css (no wait on footy-ui-deferred.min.css)'
+    );
+  }
+
+  // 10. First-visit deferral, 1-puzzle/2nd-day unlock, and manual install trigger bypassing cooldown
+  {
+    const baseNow = Date.UTC(2026, 5, 10, 12, 0, 0);
+    const hFresh = createPwaVmHarness({ readyState: 'complete', nowMs: baseNow });
+    hFresh.exports.initPWAInstall(true);
+
+    let promptCalls = 0;
+    const earlyPrompt = {
+      preventDefault() {},
+      prompt() {
+        promptCalls += 1;
+      },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    };
+    hFresh.dispatchWindowEvent('beforeinstallprompt', earlyPrompt);
+    assert.strictEqual(
+      hFresh.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Clean first visit must defer automatic banner mounting even after beforeinstallprompt'
+    );
+    assert.strictEqual(
+      hFresh.exports.getPWAInstallState().canPrompt,
+      true,
+      'beforeinstallprompt must remain buffered in memory on clean first visit'
+    );
+
+    // Even with a dismissal cooldown active, triggerManualPWAInstall must bypass it and invoke buffered prompt
+    hFresh.localStorage.setItem('playmaker_pwa_dismissed', String(baseNow));
+    const manualRes = await hFresh.exports.triggerManualPWAInstall({
+      entrySource: 'settings_install_row',
+    });
+    assert.strictEqual(promptCalls, 1, 'Manual install trigger must invoke buffered prompt');
+    assert.strictEqual(manualRes.status, 'accepted');
+    assert.ok(
+      hFresh.trackedEvents.some(
+        (e) => e.name === 'pwa_install_click' && e.params.entry_source === 'settings_install_row'
+      ),
+      'Manual install trigger must track entry_source'
+    );
+
+    // 1 completed puzzle unlocks automatic banner on the same UTC day
+    const hPuzzle = createPwaVmHarness({
+      readyState: 'complete',
+      nowMs: baseNow,
+      initialStorage: {
+        footy_v2_top_transfers: JSON.stringify({ played: 1, won: 1 }),
+      },
+    });
+    hPuzzle.exports.initPWAInstall(true);
+    hPuzzle.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.ok(
+      hPuzzle.doc.getElementById('fa-pwa-banner-wrap'),
+      '1 completed puzzle in localStorage must unlock automatic PWA banner'
+    );
+
+    // Standalone state returns { status: 'installed' }
+    const hStandalone = createPwaVmHarness({ standaloneMedia: true, readyState: 'complete' });
+    assert.strictEqual(hStandalone.exports.getPWAInstallState().installed, true);
+    const stRes = await hStandalone.exports.triggerManualPWAInstall();
+    assert.strictEqual(stRes.status, 'installed');
+
+    console.log(
+      '✓ 10. First-visit deferral, 1-puzzle unlock, buffered prompt retention, and manual install trigger verified'
     );
   }
 

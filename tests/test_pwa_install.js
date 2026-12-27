@@ -23,10 +23,15 @@ function createPwaSandbox(options = {}) {
     includeMaxTouchPoints = true,
     readyState = 'complete',
     standalone = false,
+    initialStorage = {},
   } = options;
 
-  const store = {};
+  const store = Object.assign({}, initialStorage);
   const localStorage = {
+    get length() {
+      return Object.keys(store).length;
+    },
+    key: (i) => Object.keys(store)[i] ?? null,
     getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
     setItem: (k, v) => {
       store[k] = String(v);
@@ -515,19 +520,33 @@ async function runTests() {
   }
   console.log('PASS: Service worker defers with { once: true } load listener before complete');
 
-  // 3. iPadOS 13+ detection & exclusions
+  // 3. iPadOS 13+ detection, first-visit deferral, & CriOS/FxiOS inclusion
   {
     const ipadOSUa =
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
-    const ctx = runBundle('games/footy-ui.js', {
+    // Clean first visit: auto-banner must be deferred
+    const freshCtx = runBundle('games/footy-ui.js', {
       userAgent: ipadOSUa,
       maxTouchPoints: 5,
       readyState: 'complete',
     });
+    assert.strictEqual(
+      freshCtx.timeouts.find((t) => t.delay === 2500),
+      undefined,
+      'Clean first visit on iPadOS must defer automatic PWA banner'
+    );
+
+    // Returning visit (2nd UTC day) unlocks auto-banner
+    const ctx = runBundle('games/footy-ui.js', {
+      userAgent: ipadOSUa,
+      maxTouchPoints: 5,
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
     assert.ok(
       bannerTimer,
-      'iPadOS 13+ (Macintosh + maxTouchPoints > 1) should schedule PWA banner'
+      'iPadOS 13+ (Macintosh + maxTouchPoints > 1) should schedule PWA banner once eligible'
     );
     bannerTimer.fn();
     assert.ok(ctx.doc.getElementById('fa-pwa-banner-wrap'), 'iPadOS banner should render');
@@ -547,6 +566,7 @@ async function runTests() {
       userAgent: macUa,
       maxTouchPoints: 0,
       readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
     });
     const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
     assert.strictEqual(bannerTimer, undefined, 'Desktop Mac should not trigger iOS PWA banner');
@@ -559,6 +579,7 @@ async function runTests() {
       userAgent: macUa,
       includeMaxTouchPoints: false,
       readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
     });
     const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
     assert.strictEqual(
@@ -568,24 +589,32 @@ async function runTests() {
     );
   }
   {
-    // CriOS and FxiOS on iPadOS / iOS must remain excluded
-    for (const browserToken of ['CriOS/120.0.0.0', 'FxiOS/120.0']) {
-      const ua = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browserToken} Safari/605.1.15`;
+    // CriOS and FxiOS on iOS/iPadOS are now supported with browser-accurate instructions
+    for (const [browserToken, expectedLabel] of [
+      ['CriOS/120.0.0.0', 'Chrome'],
+      ['FxiOS/120.0', 'Firefox'],
+    ]) {
+      const ua = `Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browserToken} Mobile/15E148 Safari/605.1.15`;
       const ctx = runBundle('games/footy-ui.js', {
         userAgent: ua,
         maxTouchPoints: 5,
         readyState: 'complete',
+        initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
       });
       const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
-      assert.strictEqual(
-        bannerTimer,
-        undefined,
-        `${browserToken} should remain excluded from iOS Safari detection`
+      assert.ok(bannerTimer, `${browserToken} should schedule iOS install banner once eligible`);
+      bannerTimer.fn();
+      await ctx.doc.getElementById('fa-pwa-btn-install').click();
+      const modal = ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(modal, `${browserToken} should open iOS install sheet`);
+      assert.ok(
+        modal.innerHTML.includes(expectedLabel),
+        `${browserToken} install sheet must include ${expectedLabel} toolbar guidance`
       );
     }
   }
   console.log(
-    'PASS: iPadOS 13+ detection, desktop Mac exclusion, undefined maxTouchPoints, and CriOS/FxiOS exclusions'
+    'PASS: iPadOS 13+ detection, first-visit deferral, desktop Mac exclusion, and CriOS/FxiOS support'
   );
 
   // 4. Banner uses precached /assets/favicon-192.png without inline onerror
@@ -610,9 +639,12 @@ async function runTests() {
   }
   console.log('PASS: Banner icon uses precached /assets/favicon-192.png without inline onerror');
 
-  // 5. Prompt dismissal cleanup and double-click guard
+  // 5. Prompt dismissal cleanup, double-click guard, and first-visit buffering
   {
-    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    const ctx = runBundle('games/footy-ui.js', {
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     let resolveChoice;
     let promptCalls = 0;
     const fakePromptEvent = {
@@ -664,7 +696,10 @@ async function runTests() {
   }
   {
     // Accepted prompt removes banner without setting dismissal cooldown
-    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    const ctx = runBundle('games/footy-ui.js', {
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     const fakePromptEvent = {
       preventDefault() {},
       prompt() {},
@@ -878,7 +913,10 @@ async function runTests() {
 
   // Edge case: accepted native prompt transfers focus when install button held focus
   {
-    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    const ctx = runBundle('games/footy-ui.js', {
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
     mountPageLandmarks(ctx, { includeGuessInput: true });
     const fakePromptEvent = {
       preventDefault() {},
@@ -1266,6 +1304,7 @@ async function runTests() {
       // (c) Eligible beforeinstallprompt calls preventDefault() synchronously, loads pwa.js, renders banner, and completes accepted/dismissed userChoice
       for (const outcome of ['accepted', 'dismissed']) {
         const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
           action: `beforeinstallprompt-${outcome}`,
         });
         assert.strictEqual(
@@ -1306,8 +1345,18 @@ async function runTests() {
 
       // (d) Eligible iOS Safari and iPadOS schedule 2500ms timer without eagerly importing pwa.js, then load pwa.js when timer fires
       for (const [label, opts] of [
-        ['iOS Safari', { userAgent: iosUa }],
-        ['iPadOS touch Mac', { userAgent: ipadOSUa, maxTouchPoints: 5 }],
+        [
+          'iOS Safari',
+          { userAgent: iosUa, storage: { playmaker_pwa_first_visit_utc: '2020-01-01' } },
+        ],
+        [
+          'iPadOS touch Mac',
+          {
+            userAgent: ipadOSUa,
+            maxTouchPoints: 5,
+            storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+          },
+        ],
       ]) {
         const cold = runIsolatedEsmPwaScenario(bundle, opts);
         assert.strictEqual(
@@ -1337,6 +1386,7 @@ async function runTests() {
       // (e) 3-stage handoff: pre-populated window.__faPwaBuffer with buffered beforeinstallprompt -> initPwaBoot() -> lazy pwa-*.js
       for (const outcome of ['accepted', 'dismissed']) {
         const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
           headBuffer: { type: 'beforeinstallprompt', outcome },
           action: 'click-install-buffered',
         });

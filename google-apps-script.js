@@ -1460,6 +1460,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.entrySource
           : '';
     }
+    if (h === 'ios browser' || h === 'ios_browser') {
+      return payload.ios_browser !== undefined && payload.ios_browser !== null
+        ? payload.ios_browser
+        : payload.iosBrowser !== undefined && payload.iosBrowser !== null
+          ? payload.iosBrowser
+          : '';
+    }
     if (h === 'shot clock seconds' || h === 'shot_clock_seconds') {
       return payload.shot_clock_seconds !== undefined && payload.shot_clock_seconds !== null
         ? payload.shot_clock_seconds
@@ -1895,6 +1902,7 @@ function ensureEventsHeaders(sheet) {
       'Retry Count',
       'CTA Slot',
       'Pick Rank',
+      'iOS Browser',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -2025,6 +2033,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Retry Count', exact: ['retry count', 'retry_count'] },
       { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
       { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
+      { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {

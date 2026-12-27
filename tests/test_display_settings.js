@@ -935,4 +935,31 @@ test('dispatches SFX cues from FootyLives, trackGuess, and FootyModal with !isRe
   assert.deepStrictEqual(played, ['wrong', 'bonus', 'correct', 'win', 'partial', 'loss']);
 });
 
+test('renders persistent Install App row in Settings (EN/ES) and shows installed badge in standalone mode', () => {
+  const en = createHarness('/games/top_transfers.html', { pageType: 'game' });
+  en.fireDOMContentLoaded();
+  en.document.getElementById('fa-settings-btn').click();
+  assert.ok(
+    en.document.getElementById('fa-settings-install-row'),
+    'Settings must render #fa-settings-install-row'
+  );
+  assert.ok(
+    en.document.getElementById('fa-settings-install-btn'),
+    'Install button must be rendered in browser mode'
+  );
+  assert.strictEqual(
+    en.document.getElementById('fa-settings-install-status'),
+    null,
+    'Installed badge must not be rendered in browser mode'
+  );
+  assert.ok(en.document.getElementById('fa-settings-modal').innerHTML.includes('Install App'));
+
+  // Spanish localization
+  const es = createHarness('/es/games/top_transfers.html', { pageType: 'game' });
+  es.fireDOMContentLoaded();
+  es.document.getElementById('fa-settings-btn').click();
+  assert.ok(es.document.getElementById('fa-settings-modal').innerHTML.includes('Instalar App'));
+  assert.ok(es.document.getElementById('fa-settings-install-btn'));
+});
+
 console.log(`\nAll ${passed} display settings tests passed!`);

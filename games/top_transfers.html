@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=120"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=120"/>
-<link rel="modulepreload" href="../games/chunks/chunk-IRBZY6J5.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-Q6YMEFR5.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-VSIOIV4P.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=121"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=121"/>
+<link rel="modulepreload" href="../games/chunks/chunk-45RSSTDW.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-GQHXJD4V.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-TEHLZH4K.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=121" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=120"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=121"/>
 </noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=121" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=120"/>
+<link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=121"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -783,11 +783,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=120"></script>
-<script type="module" src="../games/footy-ui.min.js?v=120"></script>
-<script defer src="../games/footy-permalink.min.js?v=120"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=120"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=120"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=121"></script>
+<script type="module" src="../games/footy-ui.min.js?v=121"></script>
+<script defer src="../games/footy-permalink.min.js?v=121"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=121"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=121"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Chile", "transfers": [{"player_id": 40433, "player_name": "Alexis Sánchez", "nationality": "Chile", "from_club_name": "Barcelona", "to_club_name": "Arsenal", "transfer_fee": "42500000.0", "transfer_date": "2014-07-10"}, {"player_id": 37666, "player_name": "Arturo Vidal", "nationality": "Chile", "from_club_name": "Juventus", "to_club_name": "Bayern Munich", "transfer_fee": "39250000.0", "transfer_date": "2015-07-28"}, {"player_id": 3415, "player_name": "Marcelo Salas", "nationality": "Chile", "from_club_name": "Lazio", "to_club_name": "Juventus", "transfer_fee": "25000000.0", "transfer_date": "2001-08-17"}, {"player_id": 40423, "player_name": "Claudio Bravo", "nationality": "Chile", "from_club_name": "Barcelona", "to_club_name": "Manchester City", "transfer_fee": "18000000.0", "transfer_date": "2016-08-25"}, {"player_id": 249730, "player_name": "Guillermo Maripán", "nationality": "Chile", "from_club_name": "Alavés", "to_club_name": "AS Monaco", "transfer_fee": "18000000.0", "transfer_date": "2019-08-24"}, {"player_id": 43722, "player_name": "Mauricio Isla", "nationality": "Chile", "from_club_name": "Udinese", "to_club_name": "Juventus", "transfer_fee": "13900000.0", "transfer_date": "2012-07-02"}, {"player_id": 89718, "player_name": "Eduardo Vargas", "nationality": "Chile", "from_club_name": "U. de Chile", "to_club_name": "Napoli", "transfer_fee": "13500000.0", "transfer_date": "2012-01-09"}, {"player_id": 89701, "player_name": "Charles Aránguiz", "nationality": "Chile", "from_club_name": "Internacional", "to_club_name": "Bayer Leverkusen", "transfer_fee": "13000000.0", "transfer_date": "2015-08-13"}, {"player_id": 60889, "player_name": "Gary Medel", "nationality": "Chile", "from_club_name": "Sevilla", "to_club_name": "Cardiff City", "transfer_fee": "13000000.0", "transfer_date": "2013-08-11"}, {"player_id": 215616, "player_name": "Erick Pulgar", "nationality": "Chile", "from_club_name": "Bologna", "to_club_name": "Fiorentina", "transfer_fee": "12300000.0", "transfer_date": "2019-08-09"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -798,6 +798,6 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=120"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=121"></script>
 </body>
 </html>
