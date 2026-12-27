@@ -708,7 +708,7 @@ class TestPermalinksE2E(unittest.TestCase):
                     "in_progress": "In progress",
                     "unplayed": "Unplayed",
                 },
-                ("Previous puzzle", "Next puzzle", "Today's puzzle"),
+                ("Prev: puzzle", "Next: puzzle", "Next: Today's puzzle"),
             ),
             (
                 "es",
@@ -720,7 +720,7 @@ class TestPermalinksE2E(unittest.TestCase):
                     "in_progress": "En curso",
                     "unplayed": "Sin jugar",
                 },
-                ("Puzzle anterior", "Siguiente puzzle", "Puzzle de hoy"),
+                ("Ant.: puzzle", "Sig.: puzzle", "Sig.: Puzzle de hoy"),
             ),
         )
 
@@ -771,26 +771,26 @@ class TestPermalinksE2E(unittest.TestCase):
                 route_checks = (
                     (
                         f"{prefix}/top_transfers.html",
-                        ("partial", f"{prev_lbl} #{today_num - 1} — {labels['partial']}"),
+                        ("partial", f"{prev_lbl} #{today_num - 1} ({labels['partial']})"),
                         None,
                     ),
                     (
                         f"{prefix}/top_transfers_d1.html",
-                        ("loss", f"{prev_lbl} #{today_num - 2} — {labels['loss']}"),
-                        ("won", f"{today_lbl} — {labels['won']}"),
+                        ("loss", f"{prev_lbl} #{today_num - 2} ({labels['loss']})"),
+                        ("won", f"{today_lbl} ({labels['won']})"),
                     ),
                     (
                         f"{prefix}/top_transfers_p{today_num - 3}.html",
                         (
                             "in_progress",
-                            f"{prev_lbl} #{today_num - 4} — {labels['in_progress']}",
+                            f"{prev_lbl} #{today_num - 4} ({labels['in_progress']})",
                         ),
-                        ("loss", f"{next_lbl} #{today_num - 2} — {labels['loss']}"),
+                        ("loss", f"{next_lbl} #{today_num - 2} ({labels['loss']})"),
                     ),
                     (
                         f"{prefix}/top_transfers_p{today_num - 4}.html",
-                        ("unplayed", f"{prev_lbl} #{today_num - 5} — {labels['unplayed']}"),
-                        ("unplayed", f"{next_lbl} #{today_num - 3} — {labels['unplayed']}"),
+                        ("unplayed", f"{prev_lbl} #{today_num - 5} ({labels['unplayed']})"),
+                        ("unplayed", f"{next_lbl} #{today_num - 3} ({labels['unplayed']})"),
                     ),
                 )
 
