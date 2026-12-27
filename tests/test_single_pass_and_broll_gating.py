@@ -1027,7 +1027,7 @@ class TestSinglePassRendererContracts(unittest.TestCase):
             ugc.render_ugc_video(
                 data_ugc,
                 ugc_out,
-                bg_video_path=os.path.join(BASE_DIR, "assets", "broll", "clip_totti.mp4"),
+                bg_video_path=os.path.join(BASE_DIR, "assets", "broll", "clip_hd_pitch_aerial.mp4"),
                 duration=1.0,
                 fps=30,
             )
