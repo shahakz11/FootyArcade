@@ -52,18 +52,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=108"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=108"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-2FRWNAWK.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-6KCLPACW.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=109"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=109"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-3HPRV7HG.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-EKYNOHAM.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-TH6FJ2AD.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=109" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=108"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=109"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=109" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=108"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=109"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -854,9 +854,9 @@ Ediciones por Liga · Esto y Aquello
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=108"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=108"></script>
-<script defer src="../../games/footy-permalink.min.js?v=108"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=109"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=109"></script>
+<script defer src="../../games/footy-permalink.min.js?v=109"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Galatasaray", "statement_b": "Represented Argentina internationally", "statement_a_es": "Jugó en el Galatasaray", "statement_b_es": "Representó a Argentina a nivel internacional", "total_answers": 7, "answer_names": ["Mauro Icardi", "Emiliano Insúa", "Leo Franco", "Emmanuel Culio", "Guillermo Burdisso", "Lucas Ontivero", "Armando Güner"], "answer_details": [{"name": "Mauro Icardi", "nationality": "Argentina", "position": "Attack", "market_value": 100000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 68863}, {"name": "Emiliano Insúa", "nationality": "Argentina", "position": "Defender", "market_value": 10000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 45599}, {"name": "Leo Franco", "nationality": "Argentina", "position": "Goalkeeper", "market_value": 8500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 7669}, {"name": "Emmanuel Culio", "nationality": "Argentina", "position": "Midfield", "market_value": 4000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 30846}, {"name": "Guillermo Burdisso", "nationality": "Argentina", "position": "Defender", "market_value": 3500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 104233}, {"name": "Lucas Ontivero", "nationality": "Argentina", "position": "Attack", "market_value": 1500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 265916}, {"name": "Armando Güner", "nationality": "Argentina", "position": "Attack", "market_value": 500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 1070983}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9665554", "valid_player_ids": [68863, 45599, 7669, 30846, 104233, 265916, 1070983]};
@@ -869,7 +869,7 @@ Ediciones por Liga · Esto y Aquello
         const DAY_OFFSET       = 2;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=108"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=108"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=109"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=109"></script>
 </body>
 </html>

@@ -86,6 +86,16 @@ export function trackOutreachReferralLanding() {
 
   hasTrackedOutreachReferral = true;
 
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const timerId = ac
+    ? setTimeout(() => {
+        try {
+          ac.abort();
+        } catch (_) {}
+      }, 10000)
+    : null;
+  if (timerId && typeof timerId.unref === 'function') timerId.unref();
+
   fetch(FEEDBACK_WEBHOOK_URL, {
     method: 'POST',
     mode: 'no-cors',
@@ -95,9 +105,14 @@ export function trackOutreachReferralLanding() {
       'Content-Type': 'text/plain;charset=UTF-8',
     },
     body: JSON.stringify(payload),
-  }).catch((err) => {
-    console.error('Outreach referral:', err);
-  });
+    ...(ac ? { signal: ac.signal } : null),
+  })
+    .catch((err) => {
+      console.error('Outreach referral:', err);
+    })
+    .finally(() => {
+      if (timerId !== null) clearTimeout(timerId);
+    });
 
   return true;
 }
