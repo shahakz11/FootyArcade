@@ -220,29 +220,70 @@
     } catch (_) {}
   }
 
+  function isOfflinePermalinkError(err) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    if (err === 503) return true;
+    if (err && typeof err === 'object') {
+      if (err.status === 503 || err.code === 'offline' || err.name === 'TypeError') return true;
+    }
+    return false;
+  }
+
   function renderPermalinkRecovery(opts = {}) {
     const gameId = opts.gameId || '';
     const puzzleNum = opts.puzzleNum;
     const isFuture = opts.reason === 'future';
+    const isOffline = opts.reason === 'offline';
     const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
-    const title = isFuture
+    const title = isOffline
       ? es
-        ? `El Puzzle #${puzzleNum} aún no está disponible`
-        : `Puzzle #${puzzleNum} isn't available yet`
-      : es
-        ? `No se encontró el Puzzle #${puzzleNum}`
-        : `Puzzle #${puzzleNum} could not be found`;
-    const body = isFuture
+        ? `El Puzzle #${puzzleNum} no está disponible sin conexión`
+        : `Puzzle #${puzzleNum} isn't available offline`
+      : isFuture
+        ? es
+          ? `El Puzzle #${puzzleNum} aún no está disponible`
+          : `Puzzle #${puzzleNum} isn't available yet`
+        : es
+          ? `No se encontró el Puzzle #${puzzleNum}`
+          : `Puzzle #${puzzleNum} could not be found`;
+    const body = isOffline
       ? es
-        ? 'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.'
-        : 'This challenge has not been published yet. Come back later or play today\u2019s live puzzle.'
-      : es
-        ? 'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.'
-        : 'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.';
+        ? `El puzzle de archivo #${puzzleNum} aún no está guardado para jugar sin internet. Vuelve a conectarte e inténtalo de nuevo, o juega el reto de hoy.`
+        : `Archive puzzle #${puzzleNum} hasn\u2019t been saved for offline play yet. Reconnect and try again, or jump into today\u2019s cached puzzle.`
+      : isFuture
+        ? es
+          ? 'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.'
+          : 'This challenge has not been published yet. Come back later or play today\u2019s live puzzle.'
+        : es
+          ? 'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.'
+          : 'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.';
     const cta = es ? 'Jugar el puzzle de hoy' : "Play Today's Puzzle";
-    const badgeTxt = es
-      ? `PUZZLE #${puzzleNum} — NO DISPONIBLE`
-      : `PUZZLE #${puzzleNum} — UNAVAILABLE`;
+    const retryCta = es ? 'Reintentar' : 'Try Again';
+    const hubCta = es ? 'Volver al inicio' : 'Back to Hub';
+    const hubHref = es ? '/es/' : '/';
+    const badgeTxt = isOffline
+      ? es
+        ? `PUZZLE #${puzzleNum} — SIN CONEXIÓN`
+        : `PUZZLE #${puzzleNum} — OFFLINE`
+      : es
+        ? `PUZZLE #${puzzleNum} — NO DISPONIBLE`
+        : `PUZZLE #${puzzleNum} — UNAVAILABLE`;
+
+    const iconMarkup = isOffline
+      ? `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M16.72 11.06A10.94 10.94 0 0 1 19 12.55M12 20h.01"/></svg>`
+      : `<span class="material-symbols-outlined text-2xl" aria-hidden="true">history</span>`;
+
+    const actionsMarkup = isOffline
+      ? `<div class="flex flex-col gap-3">` +
+        `<button type="button" id="fa-permalink-retry" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity cursor-pointer">` +
+        `<span class="material-symbols-outlined text-base" aria-hidden="true">sync</span><span>${retryCta}</span></button>` +
+        `<a href="${gameId}.html" id="fa-permalink-today" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-container text-on-background border border-white/10 font-bold text-sm hover:bg-surface-container-high transition-colors">` +
+        `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>` +
+        `<a href="${hubHref}" id="fa-permalink-hub" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-container text-on-background border border-white/10 font-bold text-sm hover:bg-surface-container-high transition-colors">` +
+        `<span class="material-symbols-outlined text-base" aria-hidden="true">grid_view</span><span>${hubCta}</span></a>` +
+        `</div>`
+      : `<a href="${gameId}.html" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
+        `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
 
     const mount = () => {
       const badge =
@@ -278,12 +319,49 @@
         'w-full max-w-lg mx-auto my-8 p-6 rounded-2xl border border-white/10 bg-surface/90 text-center shadow-xl';
       card.setAttribute('role', 'alert');
       card.innerHTML =
-        `<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent/15 text-accent mb-4">` +
-        `<span class="material-symbols-outlined text-2xl" aria-hidden="true">history</span></div>` +
+        `<div style="width:3rem;height:3rem" class="inline-flex items-center justify-center h-12 rounded-full bg-accent/15 text-accent mb-4">` +
+        `${iconMarkup}</div>` +
         `<h2 class="text-xl font-bold text-white mb-2">${title}</h2>` +
         `<p class="text-sm text-on-surface-variant mb-6 leading-relaxed">${body}</p>` +
-        `<a href="${gameId}.html" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
-        `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
+        actionsMarkup;
+
+      if (isOffline) {
+        let navigated = false;
+        const reloadPage = () => {
+          if (
+            typeof window !== 'undefined' &&
+            window.location &&
+            typeof window.location.reload === 'function'
+          ) {
+            window.location.reload();
+          }
+        };
+        const findEl = (id) =>
+          (typeof card.querySelector === 'function' && card.querySelector(`#${id}`)) ||
+          (typeof document !== 'undefined' &&
+            typeof document.getElementById === 'function' &&
+            document.getElementById(id)) ||
+          null;
+        const retryBtn = findEl('fa-permalink-retry');
+        retryBtn?.addEventListener?.('click', reloadPage);
+        const todayLink = findEl('fa-permalink-today');
+        todayLink?.addEventListener?.('click', () => {
+          navigated = true;
+        });
+        const hubLink = findEl('fa-permalink-hub');
+        hubLink?.addEventListener?.('click', () => {
+          navigated = true;
+        });
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener(
+            'online',
+            () => {
+              if (!navigated) reloadPage();
+            },
+            { once: true }
+          );
+        }
+      }
 
       const headerSelectors =
         '#puzzle-badge, #nav-back-btn, #prev-puzzle-btn, #nav-front-btn, #next-puzzle-btn';
@@ -476,7 +554,11 @@
       const fetchFn = hasCustomFetch ? opts.fetchFn : typeof fetch === 'function' ? fetch : null;
       if (!fetchFn) return fail('unavailable');
       payloadPromise = fetchFn(targetUrl).then((resp) => {
-        if (!resp || !resp.ok) throw new Error('HTTP error');
+        if (!resp || !resp.ok) {
+          const err = new Error('HTTP error');
+          err.status = resp ? resp.status : 0;
+          throw err;
+        }
         return resp.json();
       });
     }
@@ -490,7 +572,7 @@
         const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 1;
         return launch(data, pid, isSameDay, offset);
       })
-      .catch(() => fail('unavailable'));
+      .catch((err) => fail(isOfflinePermalinkError(err) ? 'offline' : 'unavailable'));
   }
 
   function fallbackDailyAfterLeagueLoadError(opts, startFn) {
