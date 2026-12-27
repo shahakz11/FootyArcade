@@ -723,8 +723,8 @@
         "nationality": "Germany"
       },
       {
-        "player_id": 412926,
-        "player_name": "Míchel González",
+        "player_id": "custom:player:jose-miguel-gonzalez-spain-midfield",
+        "player_name": "José Miguel González",
         "club_name": "Real Madrid",
         "goals": 4,
         "appearances": 4,
