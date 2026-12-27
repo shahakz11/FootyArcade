@@ -14,8 +14,10 @@ unicode escapes) shared across:
 from __future__ import annotations
 
 import html as html_module
+import ipaddress
 import json
 import re
+import socket
 import subprocess
 import urllib.parse
 import urllib.request
@@ -28,6 +30,22 @@ USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 )
 DOH_RESOLVE_URL = "https://dns.google/resolve"
+REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
+
+# Strict public-FQDN domain validation (mirrors gas_outreach/Code.js)
+PUBLIC_FQDN_REGEX = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+IPV4_LITERAL_REGEX = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+INVALID_DOMAIN_CHARS_REGEX = re.compile(r"[@:?#\s\\/[\]]")
+BLOCKED_DOMAIN_SUFFIXES = (
+    ".local",
+    ".internal",
+    ".localhost",
+    ".localdomain",
+    ".lan",
+    ".home.arpa",
+    ".intranet",
+    ".corp",
+)
 
 SUSPECT_MX_PATTERNS = (
     "buzondecorreo.com",
@@ -106,6 +124,129 @@ NON_EMAIL_ASSET_EXTENSIONS = frozenset(
         ".json",
     }
 )
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Prevents urllib from following HTTP redirects automatically."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def validate_and_normalize_domain(raw_domain: str) -> str:
+    """Validates and normalizes a raw domain input against a strict public FQDN allowlist.
+
+    Mirrors validateAndNormalizeDomain() in gas_outreach/Code.js: strips scheme,
+    trailing slashes, and leading www., then rejects empty values, lengths over 253,
+    credentials, ports, query/fragment delimiters, whitespace, IPv4/IPv6 literals,
+    localhost, and private suffixes.
+    """
+    if not isinstance(raw_domain, str):
+        raise ValueError(f"Invalid domain: {raw_domain!r}")
+
+    trimmed = raw_domain.strip()
+    if not trimmed:
+        raise ValueError("Invalid domain: empty value")
+
+    domain = re.sub(r"^https?://", "", trimmed, flags=re.IGNORECASE)
+    domain = re.sub(r"/+$", "", domain)
+    domain = re.sub(r"^www\.", "", domain, flags=re.IGNORECASE).lower()
+
+    if (
+        not domain
+        or len(domain) > 253
+        or INVALID_DOMAIN_CHARS_REGEX.search(domain)
+        or IPV4_LITERAL_REGEX.match(domain)
+        or not PUBLIC_FQDN_REGEX.match(domain)
+        or domain == "localhost"
+        or any(domain.endswith(suffix) for suffix in BLOCKED_DOMAIN_SUFFIXES)
+    ):
+        raise ValueError(f"Invalid domain: {raw_domain!r}")
+
+    return domain
+
+
+def _is_public_ip(ip_str: str) -> bool:
+    """Returns True only for globally routable public IPv4/IPv6 addresses."""
+    cleaned = str(ip_str or "").split("%", 1)[0].strip()
+    try:
+        ip = ipaddress.ip_address(cleaned)
+    except ValueError:
+        return False
+
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+
+    return (
+        not (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        )
+        and ip.is_global
+    )
+
+
+def _resolves_to_public_ips(host: str) -> bool:
+    """Resolves host via DNS and fails closed unless every returned IP is public."""
+    try:
+        addr_infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+
+    if not addr_infos:
+        return False
+
+    for info in addr_infos:
+        sockaddr = info[4]
+        if not sockaddr or not _is_public_ip(sockaddr[0]):
+            return False
+    return True
+
+
+def parse_public_http_url(
+    url: str, expected_apex_domain: str | None = None
+) -> tuple[str, str, str] | None:
+    """Validates an http(s) URL against public FQDN and optional same-site rules.
+
+    Rejects non-http(s) schemes, control characters, embedded credentials,
+    explicit/non-standard ports, IP literals, localhost, and private suffixes.
+    Returns (normalized_url_without_fragment, canonical_base_url, host) or None.
+    """
+    if not isinstance(url, str):
+        return None
+    stripped = url.strip()
+    if not stripped or any(ch in stripped for ch in ("\r", "\n", "\x00")):
+        return None
+
+    parsed = urllib.parse.urlsplit(stripped)
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return None
+
+    netloc = parsed.netloc.strip().lower()
+    if not netloc or parsed.username is not None or parsed.password is not None or ":" in netloc:
+        return None
+
+    try:
+        normalized_apex = validate_and_normalize_domain(netloc)
+    except ValueError:
+        return None
+
+    if expected_apex_domain is not None:
+        if normalized_apex != expected_apex_domain:
+            return None
+        if netloc not in (expected_apex_domain, f"www.{expected_apex_domain}"):
+            return None
+
+    canonical_base_url = f"{scheme}://{netloc}"
+    normalized_url = urllib.parse.urlunsplit(
+        (scheme, netloc, parsed.path or "", parsed.query or "", "")
+    )
+    return normalized_url, canonical_base_url, netloc
 
 
 def query_doh_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
