@@ -84,7 +84,10 @@ FootyUI.bootGamePermalink(
 
     function resolveAssetUrl(relPath) {
       const ds = typeof document !== 'undefined' && document.body && document.body.dataset;
-      const prefix = (ds && ds.assetPrefix) || (FootyUI.isSpanishLocale() ? '../../' : '../');
+      const isLocalizedSubdir =
+        (typeof window !== 'undefined' && /\/(?:es|pt)\//.test(window.location.pathname || '')) ||
+        FootyUI.isSpanishLocale();
+      const prefix = (ds && ds.assetPrefix) || (isLocalizedSubdir ? '../../' : '../');
       if (!relPath) return prefix + 'assets/badges/mystery_origin.png';
       const clean = relPath.replace(/^(\.\.\/)+/, '').replace(/^\//, '');
       return prefix + clean;
