@@ -117,15 +117,15 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         alignItems: 'center',
         justifyContent: 'space-between',
         boxSizing: 'border-box',
-        background: isDecided && isWinner ? 'rgba(19, 30, 19, 0.94)' : 'rgba(19, 19, 19, 0.90)',
+        background: isDecided && isWinner ? 'rgba(6, 78, 59, 0.35)' : 'rgba(30, 41, 59, 0.92)',
         border:
           isDecided && isWinner
-            ? `3px solid ${BRAND_COLORS.PITCH_NEON}`
-            : '2px solid rgba(229, 226, 225, 0.16)',
+            ? `3px solid ${BRAND_COLORS.DARK_EMERALD}`
+            : '2px solid rgba(148, 163, 184, 0.18)',
         boxShadow:
           isDecided && isWinner
-            ? '0 0 45px rgba(57, 255, 20, 0.75), inset 0 0 20px rgba(57, 255, 20, 0.35)'
-            : '0 20px 50px rgba(0, 0, 0, 0.55)',
+            ? '0 0 45px rgba(16, 185, 129, 0.55), inset 0 0 20px rgba(16, 185, 129, 0.25)'
+            : '0 20px 50px rgba(2, 6, 23, 0.55)',
       }}
     >
       {/* Top Bar: Club Badge & Shirt Number */}
@@ -190,15 +190,15 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             position: 'absolute',
             top: -16,
             right: 20,
-            background: BRAND_COLORS.PITCH_NEON,
-            color: BRAND_COLORS.PITCH_BLACK,
+            background: BRAND_COLORS.DARK_EMERALD,
+            color: BRAND_COLORS.CTA_INK,
             fontFamily: BRAND_FONTS.UI,
             fontWeight: 700,
             fontSize: 16,
             letterSpacing: '0.1em',
             padding: '6px 16px',
             borderRadius: 20,
-            boxShadow: '0 6px 20px rgba(57, 255, 20, 0.7)',
+            boxShadow: '0 6px 20px rgba(16, 185, 129, 0.55)',
             display: 'flex',
             alignItems: 'center',
             gap: 6,
@@ -232,8 +232,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             borderRadius: '50%',
             background:
               isDecided && isWinner
-                ? 'radial-gradient(circle, rgba(57, 255, 20, 0.30) 0%, transparent 68%)'
-                : 'radial-gradient(circle, rgba(255, 255, 255, 0.13) 0%, transparent 68%)',
+                ? 'radial-gradient(circle, rgba(16, 185, 129, 0.30) 0%, transparent 68%)'
+                : 'radial-gradient(circle, rgba(248, 250, 252, 0.13) 0%, transparent 68%)',
             top: 20,
           }}
         />
@@ -284,7 +284,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             color: BRAND_COLORS.TEXT_CRISP,
             fontFamily: BRAND_FONTS.HEADLINE,
             fontSize: 28,
-            fontWeight: 400,
+            fontWeight: 800,
             letterSpacing: '0.03em',
             textTransform: 'uppercase',
             textShadow: '0 2px 10px rgba(0, 0, 0, 0.8)',
@@ -327,12 +327,12 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             width: '100%',
             background:
               isDecided && isWinner
-                ? 'linear-gradient(90deg, rgba(57, 255, 20, 0.25) 0%, rgba(57, 255, 20, 0.15) 100%)'
-                : 'rgba(14, 14, 14, 0.65)',
+                ? 'linear-gradient(90deg, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0.14) 100%)'
+                : 'rgba(15, 23, 42, 0.65)',
             border:
               isDecided && isWinner
-                ? `1px solid ${BRAND_COLORS.PITCH_NEON}`
-                : '1px solid rgba(229, 226, 225, 0.18)',
+                ? `1px solid ${BRAND_COLORS.DARK_EMERALD}`
+                : '1px solid rgba(148, 163, 184, 0.20)',
             borderRadius: 16,
             padding: '10px 14px',
             display: 'flex',
@@ -353,11 +353,12 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
           </span>
           <span
             style={{
-              color: isDecided && isWinner ? BRAND_COLORS.PITCH_NEON : BRAND_COLORS.TEXT_CRISP,
+              color: isDecided && isWinner ? BRAND_COLORS.DARK_EMERALD : BRAND_COLORS.TEXT_CRISP,
               fontFamily: BRAND_FONTS.DATA,
               fontSize: 22,
               fontWeight: 700,
               letterSpacing: '0.02em',
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
             {formattedStat}
@@ -368,14 +369,14 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         {isDecided && isWinner && statMargin && (
           <div
             style={{
-              background: BRAND_COLORS.PITCH_NEON,
-              color: BRAND_COLORS.PITCH_BLACK,
+              background: BRAND_COLORS.DARK_EMERALD,
+              color: BRAND_COLORS.CTA_INK,
               fontFamily: BRAND_FONTS.UI,
               borderRadius: 10,
               padding: '4px 12px',
               fontSize: 14,
               fontWeight: 700,
-              boxShadow: '0 4px 12px rgba(57, 255, 20, 0.5)',
+              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.45)',
               transform: `scale(${interpolate(decisionSpring, [0, 1], [0.8, 1])})`,
             }}
           >

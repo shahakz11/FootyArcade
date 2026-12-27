@@ -25,6 +25,7 @@ const TIME_LIMIT_RESUME_DELAY_MS = 2 * 60 * 1000;
 const BATCH_CAP_RESUME_DELAY_MS = 24 * 60 * 60 * 1000;
 const LOCK_WAIT_MS = 0;
 const INGEST_LOCK_WAIT_MS = 15000;
+const ATTRIBUTION_SYNC_LOCK_WAIT_MS = 5000;
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
   'NEEDS_FALLBACK',
@@ -7765,7 +7766,7 @@ function normalizeAttributionPartnerMap_(partnersInput) {
 function syncOutreachAttribution(partnersInput) {
   const partnerMap = normalizeAttributionPartnerMap_(partnersInput);
 
-  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'outreach attribution sync', () => {
+  return withOutreachWriteLock_(ATTRIBUTION_SYNC_LOCK_WAIT_MS, 'outreach attribution sync', () => {
     const ss = getTargetSpreadsheet();
     const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
     const tabSummary = {};
