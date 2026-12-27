@@ -90,11 +90,10 @@ export const isSpanishLocale = () => {
 };
 
 export function escapeStatsHtml(str) {
-  return String(str == null ? '' : str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return `${str ?? ''}`.replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+  );
 }
 
 export const uiT = (key, paramsOrFallback, fallbackStr) =>
@@ -164,13 +163,11 @@ export function formatSolveTime(sec) {
 /**
  * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
  */
-export function prefersReducedMotion() {
-  return (
+export const prefersReducedMotion = () =>
+  Boolean(
     typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
   );
-}
 
 /**
  * Scrolls an element into view respecting prefers-reduced-motion.
@@ -225,11 +222,12 @@ function insertHeaderBtn(btn, anchors, header) {
 export function mountStatsTrigger(gameId, onOpenStats) {
   if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
+  const isEs = isSpanishLocale();
   const statsBtn = createHeaderIconBtn(
     'stats-btn',
     'fa-header-stats-btn',
-    _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
-    _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
+    _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
+    _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
     'M3.5 12.5h4V21h-4zm6.5-5h4V21h-4zm6.5-4.5h4V21h-4z',
     onOpenStats
   );
@@ -255,11 +253,12 @@ export function mountSettingsTrigger(onOpenSettings) {
   const header = document.querySelector?.('header');
   if (!header) return;
 
+  const isEs = isSpanishLocale();
   const btn = createHeaderIconBtn(
     'fa-settings-btn',
     'fa-header-settings-btn',
-    _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
-    _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
+    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
+    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-12 2 2.5 3.2-.5.8 3.2 3 2.3v3l-3 2.3-.8 3.2-3.2-.5L12 21l-2-2.5-3.2.5-.8-3.2L3 13.5v-3l3-2.3.8-3.2 3.2.5z',
     onOpenSettings
   );
@@ -370,10 +369,10 @@ export function setDisplayPrefs(partial) {
   applyDisplayPrefs(next);
   _syncSettingsSwitchStates(next);
   try {
-    const ev = 'footy:display-prefs-changed',
-      detail = { ...next };
+    const type = 'footy:display-prefs-changed';
+    const detail = { ...next };
     window?.dispatchEvent?.(
-      typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
+      typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
     );
   } catch (_) {}
   return next;
