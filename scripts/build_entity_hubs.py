@@ -50,13 +50,7 @@ from scripts.i18n_pt import (
 from scripts.jsonld_graph import (
     SITE_URL,
     build_article_node,
-    build_breadcrumb_node,
-    build_collection_page_node,
-    build_dataset_node,
-    build_faq_node,
-    build_item_list_node,
-    build_organization_node,
-    build_website_node,
+    build_collection_page_graph,
     resolve_date_modified,
 )
 from scripts.video_copy_i18n import format_competition_name
@@ -3656,8 +3650,6 @@ def _render_entity_detail_hub(
     canonical_path = pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)
     canonical_url = f"{SITE_URL}{canonical_path}"
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
     breadcrumb_jsonld_items = [
         (lbl, f"{SITE_URL}{href}" if href is not None else canonical_url)
         for lbl, href in breadcrumb_items
@@ -3667,40 +3659,24 @@ def _render_entity_detail_hub(
         if micro_trivia_payload
         else None
     )
-    graph_nodes = [
-        build_organization_node(games=games, lang=lang),
-        build_website_node(lang=lang),
-        build_collection_page_node(
-            canonical_url=canonical_url,
-            name=title.replace(" | Playmaker", ""),
-            description=description,
-            lang=lang,
-            date_modified=resolved_date_modified,
-            itemlist_id=itemlist_id,
-            breadcrumb_id=breadcrumb_id,
-            about=about,
-        ),
-        *extra_graph_nodes,
-        build_dataset_node(
-            lang=lang,
-            date_modified=resolved_date_modified,
-            canonical_url=canonical_url,
-        ),
-        build_breadcrumb_node(breadcrumb_jsonld_items, node_id=breadcrumb_id),
-        build_item_list_node(
-            name=itemlist_name,
-            items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
-            node_id=itemlist_id,
-        ),
-        build_faq_node(faqs),
-    ]
-    if quiz_node is not None:
-        graph_nodes.append(quiz_node)
-
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": graph_nodes,
-    }
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=itemlist_name,
+        itemlist_items=[(lbl, f"{SITE_URL}{href}") for href, lbl, _ in featured_links],
+        breadcrumb_items=breadcrumb_jsonld_items,
+        faqs=faqs,
+        include_dataset=True,
+        about=about,
+        games=games,
+        after_page_nodes=extra_graph_nodes,
+        dataset_position="after_page",
+        breadcrumb_first=True,
+        extra_nodes=[quiz_node] if quiz_node is not None else None,
+    )
 
     nav_parts = []
     for idx, (crumb_lbl, crumb_href) in enumerate(breadcrumb_items):
@@ -3731,22 +3707,7 @@ def _render_entity_detail_hub(
     explore_html = _render_explore_cards(explore_entries)
 
     og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
-    head_html = hubs_mod.render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
-        pt_path=pt_path,
-    )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
     extra_scripts = ["games/entity-micro-trivia.js"] if micro_trivia_html else None
-    footer_html = hubs_mod.render_footer(lang, asset_prefix, extra_scripts=extra_scripts)
     nav_aria = "Trilha de navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
     faq_heading = (
         "PERGUNTAS FREQUENTES"
@@ -3756,11 +3717,7 @@ def _render_entity_detail_hub(
 
     micro_trivia_block = f"\n{micro_trivia_html}\n" if micro_trivia_html else ""
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
-        <section class="text-center max-w-3xl mx-auto space-y-3">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
 {breadcrumb_nav_html}
             </nav>
@@ -3802,10 +3759,24 @@ def _render_entity_detail_hub(
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 {explore_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return hubs_mod.render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+        og_image_url=og_image_url,
+        pt_path=pt_path,
+        extra_scripts=extra_scripts,
+        main_class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10",
+    )
 
 
 def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
@@ -4696,38 +4667,20 @@ def _render_entity_directory_index(
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_breadcrumb_node(
-                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=itemlist_name,
-                items=[(item["name"], item["url"]) for item in items],
-                node_id=itemlist_id,
-            ),
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-        ],
-    }
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=itemlist_name,
+        itemlist_items=[(item["name"], item["url"]) for item in items],
+        breadcrumb_items=[("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+        include_dataset=True,
+        games=games,
+        dataset_position="after_itemlist",
+        breadcrumb_first=True,
+    )
 
     cards_html = "\n".join(
         f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
@@ -4762,26 +4715,7 @@ def _render_entity_directory_index(
     )
 
     og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
-    head_html = hubs_mod.render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
-    )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -4804,10 +4738,21 @@ def _render_entity_directory_index(
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 {cross_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return hubs_mod.render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
 
 
 def _format_natural_list(items, is_es):

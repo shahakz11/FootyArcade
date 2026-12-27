@@ -24,6 +24,14 @@
  *    - After reviewing the logged counts, select "cleanupSyntheticTestSheetRowsApply" and click "Run" (▶)
  *      to delete historical synthetic oc_err* rows, CI error bursts from Events, and localhost rows from Open_Challenges.
  *    - Both functions are intentionally editor-only and are never exposed via HTTP doGet or doPost.
+ * 9. (ONE-TIME EVENTS DUPLICATE COLUMN CLEANUP & CHART REPAIR — TAKE A FULL SPREADSHEET BACKUP FIRST):
+ *    - Take a full backup copy of the Footy Feedback spreadsheet (File -> Make a copy) before running apply modes.
+ *    - Select "deduplicateEventsSheetColumns" (dry-run) to inspect duplicate column letters, mergeable cells,
+ *      conflict counts, and estimated cells reclaimed without mutating the sheet; then run
+ *      "deduplicateEventsSheetColumnsApply" to merge and remove duplicate columns right-to-left.
+ *    - Select "repairAnalyticsCharts" (dry-run) to inspect [Chart1] missing game modes and [Chart2] missing
+ *      7-Day Moving Average formulas / date gaps; then run "repairAnalyticsChartsApply" to apply formula repairs.
+ *    - All four maintenance functions are intentionally editor-only and are never exposed via HTTP doGet or doPost.
  */
 
 /**
@@ -93,6 +101,8 @@ const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
   outreach_web_form: true,
+  reels: true,
+  social: true,
 };
 
 function isSupportedOutreachMedium_(medium) {
@@ -500,6 +510,8 @@ function getActiveSpreadsheetAndPersistId_() {
   return doc;
 }
 
+let activeSheetWriteLockDepth_ = 0;
+
 /**
  * Acquires a spreadsheet write lock using LockService.getDocumentLock() first,
  * falling back to LockService.getScriptLock() only when getDocumentLock is missing
@@ -528,6 +540,9 @@ function acquireSheetWriteLock_(timeoutMs) {
   }
   try {
     const acquired = Boolean(lock.tryLock(waitMs));
+    if (acquired) {
+      activeSheetWriteLockDepth_++;
+    }
     return { lock: lock, acquired: acquired, hasLockService: true };
   } catch (lockErr) {
     console.warn('Sheet write lock acquisition failed:', lockErr);
@@ -550,6 +565,10 @@ function releaseSheetWriteLock_(lockHandle, contextLabel) {
       lockHandle.lock.releaseLock();
     } catch (releaseErr) {
       console.warn((contextLabel || 'Sheet write') + ' lock release failed:', releaseErr);
+    } finally {
+      if (activeSheetWriteLockDepth_ > 0) {
+        activeSheetWriteLockDepth_--;
+      }
     }
   }
 }
@@ -1815,46 +1834,114 @@ function hasValidSheetHeaders_(headers, config) {
 /**
  * Shared header initialization, caching, and non-destructive column migration helper
  * for array-returning sheet header guards (Events, Feedback, VAR Reviews).
+ *
+ * Fast-paths cache hits without acquiring LockService. When missing headers must be
+ * written, acquires acquireSheetWriteLock_ (unless caller already holds the lock via
+ * options.lockHeld or activeSheetWriteLockDepth_), re-reads CacheService and Row 1
+ * inside the lock, appends each missing column at most once, and releases only a lock
+ * acquired by this call.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {Object} config
+ * @param {(boolean|{lockHeld?: boolean, lockTimeoutMs?: number})=} options
  */
-function ensureSheetHeaders_(sheet, config) {
+function ensureSheetHeaders_(sheet, config, options) {
   const cachedHeaders = safeCacheGetJson_(config.cacheKey);
   if (hasValidSheetHeaders_(cachedHeaders, config)) {
     return cachedHeaders.slice();
   }
 
-  const lastCol = sheet.getLastColumn();
-  if (lastCol === 0) {
-    const initialHeaders = config.defaultHeaders.slice();
-    sheet.appendRow(initialHeaders);
-    styleHeaderRange_(sheet.getRange(1, 1, 1, initialHeaders.length), config.fontColor);
-    safeCachePutJson_(config.cacheKey, initialHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
-    return initialHeaders;
-  }
+  const callerHoldsLock =
+    options === true ||
+    Boolean(options && typeof options === 'object' && options.lockHeld) ||
+    activeSheetWriteLockDepth_ > 0;
+  const lockTimeoutMs =
+    options &&
+    typeof options === 'object' &&
+    typeof options.lockTimeoutMs === 'number' &&
+    options.lockTimeoutMs > 0
+      ? options.lockTimeoutMs
+      : 10000;
 
-  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  const norm = normalizeHeaderRow_(headers);
-
-  for (let i = 0; i < config.expectedCols.length; i++) {
-    if (!hasExpectedHeader_(norm, config.expectedCols[i])) {
-      const nextCol = sheet.getLastColumn() + 1;
-      const singleCell = sheet.getRange(1, nextCol);
-      if (singleCell && typeof singleCell.setValue === 'function') {
-        singleCell.setValue(config.expectedCols[i].name);
-        styleHeaderRange_(singleCell, config.fontColor);
-      } else {
-        const targetRange = sheet.getRange(1, nextCol, 1, 1);
-        if (targetRange && typeof targetRange.setValues === 'function') {
-          targetRange.setValues([[config.expectedCols[i].name]]);
+  // Unlocked read check: if Row 1 already contains all expected headers, cache & return without locking.
+  if (!callerHoldsLock) {
+    const initialLastCol = sheet.getLastColumn();
+    if (initialLastCol > 0) {
+      const existingHeaders = sheet.getRange(1, 1, 1, initialLastCol).getValues()[0];
+      const existingNorm = normalizeHeaderRow_(existingHeaders);
+      let hasMissing = false;
+      for (let i = 0; i < config.expectedCols.length; i++) {
+        if (!hasExpectedHeader_(existingNorm, config.expectedCols[i])) {
+          hasMissing = true;
+          break;
         }
-        styleHeaderRange_(targetRange, config.fontColor);
       }
-      headers.push(config.expectedCols[i].name);
-      norm.push(normalizeHeaderName_(config.expectedCols[i].name));
+      if (!hasMissing) {
+        safeCachePutJson_(config.cacheKey, existingHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+        return existingHeaders;
+      }
     }
   }
 
-  safeCachePutJson_(config.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
-  return headers;
+  let lockHandle = null;
+  if (!callerHoldsLock) {
+    lockHandle = acquireSheetWriteLock_(lockTimeoutMs);
+    if (!lockHandle.acquired) {
+      throw new Error('Could not acquire sheet write lock for header initialization');
+    }
+  }
+
+  try {
+    // Re-check CacheService inside the lock in case a concurrent writer already migrated headers.
+    if (!callerHoldsLock) {
+      const lockedCachedHeaders = safeCacheGetJson_(config.cacheKey);
+      if (hasValidSheetHeaders_(lockedCachedHeaders, config)) {
+        return lockedCachedHeaders.slice();
+      }
+    }
+
+    const lastCol = sheet.getLastColumn();
+    if (lastCol === 0) {
+      const initialHeaders = config.defaultHeaders.slice();
+      if (typeof sheet.appendRow === 'function') {
+        sheet.appendRow(initialHeaders);
+      } else {
+        sheet.getRange(1, 1, 1, initialHeaders.length).setValues([initialHeaders]);
+      }
+      styleHeaderRange_(sheet.getRange(1, 1, 1, initialHeaders.length), config.fontColor);
+      safeCachePutJson_(config.cacheKey, initialHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+      return initialHeaders;
+    }
+
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const norm = normalizeHeaderRow_(headers);
+
+    for (let i = 0; i < config.expectedCols.length; i++) {
+      if (!hasExpectedHeader_(norm, config.expectedCols[i])) {
+        const nextCol = Math.max(sheet.getLastColumn(), headers.length) + 1;
+        const singleCell = sheet.getRange(1, nextCol);
+        if (singleCell && typeof singleCell.setValue === 'function') {
+          singleCell.setValue(config.expectedCols[i].name);
+          styleHeaderRange_(singleCell, config.fontColor);
+        } else {
+          const targetRange = sheet.getRange(1, nextCol, 1, 1);
+          if (targetRange && typeof targetRange.setValues === 'function') {
+            targetRange.setValues([[config.expectedCols[i].name]]);
+          }
+          styleHeaderRange_(targetRange, config.fontColor);
+        }
+        headers.push(config.expectedCols[i].name);
+        norm.push(normalizeHeaderName_(config.expectedCols[i].name));
+      }
+    }
+
+    safeCachePutJson_(config.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    return headers;
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Sheet headers');
+    }
+  }
 }
 
 const RETURN_HEADER_CONFIG_SENTINEL_ = {};
@@ -1874,7 +1961,7 @@ function getEventsSheetHeaderConfig_() {
 /**
  * Ensures Events sheet headers include all standard and extended event columns without shifting data.
  */
-function ensureEventsHeaders(sheet) {
+function ensureEventsHeaders(sheet, options) {
   const config = {
     cacheKey: SHEET_HEADERS_CACHE_KEY_EVENTS,
     fontColor: '#ffffff',
@@ -2107,7 +2194,7 @@ function ensureEventsHeaders(sheet) {
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
     return config;
   }
-  return ensureSheetHeaders_(sheet, config);
+  return ensureSheetHeaders_(sheet, config, options);
 }
 
 const FEEDBACK_SHEET_HEADER_CONFIG_ = {
@@ -2146,76 +2233,80 @@ const FEEDBACK_SHEET_HEADER_CONFIG_ = {
 /**
  * Ensures Feedback sheet headers include Visitor ID, Session ID, and puzzle metadata columns without shifting data.
  */
-function ensureFeedbackHeaders(sheet) {
-  return ensureSheetHeaders_(sheet, FEEDBACK_SHEET_HEADER_CONFIG_);
+function ensureFeedbackHeaders(sheet, options) {
+  return ensureSheetHeaders_(sheet, FEEDBACK_SHEET_HEADER_CONFIG_, options);
 }
 
 /**
  * Ensures VAR Reviews sheet headers include all standard and debugging columns without shifting existing data.
  */
-function ensureVarReviewsHeaders(sheet) {
-  return ensureSheetHeaders_(sheet, {
-    cacheKey: SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
-    fontColor: '#39ff14',
-    minCachedLength: 24,
-    defaultHeaders: [
-      'Timestamp',
-      'Visitor ID',
-      'Session ID',
-      'Game ID',
-      'Puzzle Number',
-      'Puzzle ID',
-      'Theme',
-      'Guessed Player',
-      'Decision',
-      'Reason',
-      'Stat',
-      'Fee Amount',
-      'Year',
-      'From Club',
-      'To Club',
-      'Goals',
-      'Appearances',
-      'Nationality',
-      'Model Used',
-      'Prompt Sent to AI',
-      'Full AI Response (Raw JSON)',
-      'Full Request Payload',
-      'Error / Exception Details',
-      'URL',
-    ],
-    expectedCols: [
-      { name: 'Timestamp', includes: ['time', 'date'] },
-      { name: 'Visitor ID', includes: ['visitor'] },
-      { name: 'Session ID', includes: ['session'] },
-      { name: 'Game ID', includes: ['game'] },
-      {
-        name: 'Puzzle Number',
-        match(h) {
-          return (h.includes('puzzle') && !h.includes('id')) || h.includes('puzzle num');
+function ensureVarReviewsHeaders(sheet, options) {
+  return ensureSheetHeaders_(
+    sheet,
+    {
+      cacheKey: SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
+      fontColor: '#39ff14',
+      minCachedLength: 24,
+      defaultHeaders: [
+        'Timestamp',
+        'Visitor ID',
+        'Session ID',
+        'Game ID',
+        'Puzzle Number',
+        'Puzzle ID',
+        'Theme',
+        'Guessed Player',
+        'Decision',
+        'Reason',
+        'Stat',
+        'Fee Amount',
+        'Year',
+        'From Club',
+        'To Club',
+        'Goals',
+        'Appearances',
+        'Nationality',
+        'Model Used',
+        'Prompt Sent to AI',
+        'Full AI Response (Raw JSON)',
+        'Full Request Payload',
+        'Error / Exception Details',
+        'URL',
+      ],
+      expectedCols: [
+        { name: 'Timestamp', includes: ['time', 'date'] },
+        { name: 'Visitor ID', includes: ['visitor'] },
+        { name: 'Session ID', includes: ['session'] },
+        { name: 'Game ID', includes: ['game'] },
+        {
+          name: 'Puzzle Number',
+          match(h) {
+            return (h.includes('puzzle') && !h.includes('id')) || h.includes('puzzle num');
+          },
         },
-      },
-      { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
-      { name: 'Theme', includes: ['theme'] },
-      { name: 'Guessed Player', includes: ['guess', 'player'] },
-      { name: 'Decision', includes: ['decision', 'status'] },
-      { name: 'Reason', includes: ['reason', 'explanation'] },
-      { name: 'Stat', includes: ['stat'], excludeIncludes: ['status'] },
-      { name: 'Fee Amount', includes: ['fee'] },
-      { name: 'Year', exact: ['year'] },
-      { name: 'From Club', includes: ['from'] },
-      { name: 'To Club', exact: ['to', 'to_club'], includes: ['to club'] },
-      { name: 'Goals', includes: ['goal'] },
-      { name: 'Appearances', includes: ['app'] },
-      { name: 'Nationality', includes: ['nation'] },
-      { name: 'Model Used', includes: ['model'] },
-      { name: 'Prompt Sent to AI', includes: ['prompt'] },
-      { name: 'Full AI Response (Raw JSON)', includes: ['response', 'raw'] },
-      { name: 'Full Request Payload', includes: ['payload', 'request'] },
-      { name: 'Error / Exception Details', includes: ['error', 'exception'] },
-      { name: 'URL', exact: ['url'], includes: ['page'] },
-    ],
-  });
+        { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
+        { name: 'Theme', includes: ['theme'] },
+        { name: 'Guessed Player', includes: ['guess', 'player'] },
+        { name: 'Decision', includes: ['decision', 'status'] },
+        { name: 'Reason', includes: ['reason', 'explanation'] },
+        { name: 'Stat', includes: ['stat'], excludeIncludes: ['status'] },
+        { name: 'Fee Amount', includes: ['fee'] },
+        { name: 'Year', exact: ['year'] },
+        { name: 'From Club', includes: ['from'] },
+        { name: 'To Club', exact: ['to', 'to_club'], includes: ['to club'] },
+        { name: 'Goals', includes: ['goal'] },
+        { name: 'Appearances', includes: ['app'] },
+        { name: 'Nationality', includes: ['nation'] },
+        { name: 'Model Used', includes: ['model'] },
+        { name: 'Prompt Sent to AI', includes: ['prompt'] },
+        { name: 'Full AI Response (Raw JSON)', includes: ['response', 'raw'] },
+        { name: 'Full Request Payload', includes: ['payload', 'request'] },
+        { name: 'Error / Exception Details', includes: ['error', 'exception'] },
+        { name: 'URL', exact: ['url'], includes: ['page'] },
+      ],
+    },
+    options
+  );
 }
 
 /**
@@ -3033,7 +3124,7 @@ function handleAnalyticsBatch_(payload) {
     if (!sheet) {
       sheet = doc.insertSheet('Events');
     }
-    const eventHeaders = ensureEventsHeaders(sheet);
+    const eventHeaders = ensureEventsHeaders(sheet, { lockHeld: true });
     const rows = validEvents.map((item) => {
       const eventTimestamp = resolveEventTimestamp(item.timestamp, now, item.eventName);
       return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
@@ -3255,14 +3346,14 @@ function doPost(e) {
         if (!sheet) {
           sheet = doc.insertSheet(sheetName);
         }
-        const feedbackHeaders = ensureFeedbackHeaders(sheet);
+        const feedbackHeaders = ensureFeedbackHeaders(sheet, { lockHeld: true });
         const feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
         sheet.appendRow(sanitizeRow(feedbackRow));
       } else {
         if (!sheet) {
           sheet = doc.insertSheet(sheetName);
         }
-        const eventHeaders = ensureEventsHeaders(sheet);
+        const eventHeaders = ensureEventsHeaders(sheet, { lockHeld: true });
         const eventTimestamp = resolveEventTimestamp(payload.timestamp, now, payload.eventName);
         const eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
         sheet.appendRow(sanitizeRow(eventRow));
@@ -5164,7 +5255,7 @@ function handleVarCheck(payload) {
               sheet = activeDoc.insertSheet('VAR Reviews');
               safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
             }
-            const varHeaders = ensureVarReviewsHeaders(sheet);
+            const varHeaders = ensureVarReviewsHeaders(sheet, { lockHeld: true });
             const varRow = buildVarReviewsRow(varHeaders, varRowData);
             sheet.appendRow(sanitizeRow(varRow));
           }
@@ -7285,6 +7376,716 @@ function cleanupSyntheticTestSheetRowsApply() {
   return cleanupSyntheticTestSheetRows({ dryRun: false });
 }
 
+const CHART1_GAMES_PLAYED_SHEET_NAME = '[Chart1] Total Games Played by Game Title';
+const CHART2_VISITOR_STATS_SHEET_NAME = '[Chart2] Visitor & Session Stats';
+const ACTIVE_ANALYTICS_GAME_MODES = [
+  { id: 'anyone_but', title: 'Anyone But' },
+  { id: 'club_connect', title: 'Club Connect' },
+  { id: 'linem_up', title: "Lin'em Up" },
+  { id: 'more_or_less', title: 'More or Less' },
+  { id: 'passport_fc', title: 'Passport FC' },
+  { id: 'played_with', title: 'Played With' },
+  { id: 'player_chain', title: 'Player Chain' },
+  { id: 'teammates', title: 'Teammates' },
+  { id: 'this_and_that', title: 'This & That' },
+  { id: 'top_scorers', title: 'Top Scorers' },
+  { id: 'top_transfers', title: 'Top Transfers' },
+  { id: 'transfer_destination', title: 'Transfer Destination' },
+];
+
+function isNonEmptySheetCell_(value) {
+  return value !== '' && value !== null && value !== undefined;
+}
+
+/**
+ * Idempotent maintenance helper to deduplicate duplicate columns in the `Events` sheet.
+ * Keeps the first canonical column index matching buildHeaderIndexMap_, merges any
+ * non-empty values from duplicate columns where the canonical cell is blank (preserving
+ * canonical values on conflict), deletes duplicate columns right-to-left, and clears
+ * SHEET_HEADERS_CACHE_KEY_EVENTS.
+ *
+ * Defaults to dry-run mode ({ dryRun: true }) so operators can inspect duplicate column
+ * letters, mergeable cells, non-empty conflict counts, and estimated cells reclaimed
+ * before mutating the sheet. Always take a full backup copy of the spreadsheet first.
+ * Intentionally editor-only and never exposed over HTTP doGet or doPost.
+ *
+ * @param {{
+ *   dryRun?: boolean,
+ *   chunkSize?: number,
+ *   sheetName?: string,
+ *   lockTimeoutMs?: number,
+ *   spreadsheet?: GoogleAppsScript.Spreadsheet.Spreadsheet
+ * }=} options
+ */
+function deduplicateEventsSheetColumns(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = opts.dryRun !== false;
+  const sheetName =
+    typeof opts.sheetName === 'string' && opts.sheetName.trim() ? opts.sheetName.trim() : 'Events';
+  const chunkSize =
+    typeof opts.chunkSize === 'number' && opts.chunkSize >= 1 ? Math.floor(opts.chunkSize) : 2000;
+  const lockTimeoutMs =
+    typeof opts.lockTimeoutMs === 'number' && opts.lockTimeoutMs > 0
+      ? opts.lockTimeoutMs
+      : ANALYTICS_BATCH_LOCK_TIMEOUT_MS;
+
+  let lockHandle = null;
+  try {
+    if (!dryRun) {
+      lockHandle = acquireSheetWriteLock_(lockTimeoutMs);
+      if (!lockHandle.acquired) {
+        const busyResult = {
+          status: 'error',
+          code: 'lock_timeout',
+          dryRun: false,
+          sheetName: sheetName,
+          message: 'Could not acquire document lock for Events column deduplication',
+        };
+        Logger.log(JSON.stringify(busyResult));
+        return busyResult;
+      }
+    }
+
+    const doc = opts.spreadsheet || getActiveSpreadsheetAndPersistId_();
+    const sheet = doc ? doc.getSheetByName(sheetName) : null;
+    if (!sheet) {
+      const missingResult = {
+        status: 'error',
+        dryRun: dryRun,
+        sheetName: sheetName,
+        message: "Sheet '" + sheetName + "' not found",
+      };
+      Logger.log(JSON.stringify(missingResult));
+      return missingResult;
+    }
+
+    const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 0;
+    const lastRow = typeof sheet.getLastRow === 'function' ? sheet.getLastRow() : 0;
+    const maxRows =
+      typeof sheet.getMaxRows === 'function' ? Math.max(sheet.getMaxRows(), lastRow) : lastRow;
+
+    if (lastCol === 0 || lastRow === 0) {
+      const emptyResult = {
+        status: 'success',
+        dryRun: dryRun,
+        sheetName: sheetName,
+        totalColumnsBefore: lastCol,
+        uniqueColumnsAfter: lastCol,
+        duplicateColumnCount: 0,
+        duplicatedHeaderCount: 0,
+        duplicateColumns: [],
+        totalRowsScanned: 0,
+        chunksProcessed: 0,
+        cellsMerged: 0,
+        nonEmptyConflicts: 0,
+        identicalNonEmptyValues: 0,
+        estimatedCellsReclaimed: 0,
+        dataCellsReclaimed: 0,
+        cacheCleared: false,
+      };
+      Logger.log(JSON.stringify(emptyResult));
+      return emptyResult;
+    }
+
+    const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+    const canonicalIndexByKey = buildHeaderIndexMap_(headerRow);
+    const duplicateColumns = [];
+    const duplicatesByCanonicalIndex = {};
+    const duplicatedHeaderKeys = {};
+
+    for (let c = 0; c < headerRow.length; c++) {
+      const rawName =
+        headerRow[c] !== undefined && headerRow[c] !== null ? String(headerRow[c]) : '';
+      const key = normalizeHeaderName_(rawName);
+      if (!key) continue;
+      const canonicalIdx = canonicalIndexByKey[key];
+      if (canonicalIdx !== undefined && canonicalIdx !== c) {
+        const dupInfo = {
+          headerName: rawName.trim(),
+          normalizedName: key,
+          canonicalColIndex: canonicalIdx,
+          canonicalColLetter: columnIndexToA1Letter_(canonicalIdx),
+          duplicateColIndex: c,
+          duplicateColLetter: columnIndexToA1Letter_(c),
+          cellsMerged: 0,
+          nonEmptyConflicts: 0,
+          identicalNonEmptyValues: 0,
+        };
+        duplicateColumns.push(dupInfo);
+        duplicatedHeaderKeys[key] = true;
+        if (!duplicatesByCanonicalIndex[canonicalIdx]) {
+          duplicatesByCanonicalIndex[canonicalIdx] = [];
+        }
+        duplicatesByCanonicalIndex[canonicalIdx].push(dupInfo);
+      }
+    }
+
+    if (duplicateColumns.length === 0) {
+      const cleanResult = {
+        status: 'success',
+        dryRun: dryRun,
+        sheetName: sheetName,
+        totalColumnsBefore: lastCol,
+        uniqueColumnsAfter: lastCol,
+        duplicateColumnCount: 0,
+        duplicatedHeaderCount: 0,
+        duplicateColumns: [],
+        totalRowsScanned: Math.max(0, lastRow - 1),
+        chunksProcessed: 0,
+        cellsMerged: 0,
+        nonEmptyConflicts: 0,
+        identicalNonEmptyValues: 0,
+        estimatedCellsReclaimed: 0,
+        dataCellsReclaimed: 0,
+        cacheCleared: false,
+      };
+      Logger.log(JSON.stringify(cleanResult));
+      return cleanResult;
+    }
+
+    const canonicalIndicesWithDups = Object.keys(duplicatesByCanonicalIndex).map((k) =>
+      parseInt(k, 10)
+    );
+    let totalRowsScanned = 0;
+    let chunksProcessed = 0;
+    let totalCellsMerged = 0;
+    let totalNonEmptyConflicts = 0;
+    let totalIdenticalNonEmpty = 0;
+
+    if (lastRow > 1) {
+      for (let startRow = 2; startRow <= lastRow; startRow += chunkSize) {
+        const numRows = Math.min(chunkSize, lastRow - startRow + 1);
+        const chunkValues = sheet.getRange(startRow, 1, numRows, lastCol).getValues();
+        chunksProcessed++;
+        totalRowsScanned += chunkValues.length;
+
+        for (let ci = 0; ci < canonicalIndicesWithDups.length; ci++) {
+          const canonicalIdx = canonicalIndicesWithDups[ci];
+          const dupList = duplicatesByCanonicalIndex[canonicalIdx];
+          let canonicalColumnModified = false;
+          const updatedCanonicalCol = new Array(chunkValues.length);
+
+          for (let r = 0; r < chunkValues.length; r++) {
+            const row = chunkValues[r] || [];
+            let canonicalVal = row[canonicalIdx];
+            for (let di = 0; di < dupList.length; di++) {
+              const dupInfo = dupList[di];
+              const dupVal = row[dupInfo.duplicateColIndex];
+              if (!isNonEmptySheetCell_(dupVal)) continue;
+
+              if (!isNonEmptySheetCell_(canonicalVal)) {
+                canonicalVal = dupVal;
+                canonicalColumnModified = true;
+                dupInfo.cellsMerged++;
+                totalCellsMerged++;
+              } else if (String(canonicalVal) !== String(dupVal)) {
+                dupInfo.nonEmptyConflicts++;
+                totalNonEmptyConflicts++;
+              } else {
+                dupInfo.identicalNonEmptyValues++;
+                totalIdenticalNonEmpty++;
+              }
+            }
+            updatedCanonicalCol[r] = [canonicalVal !== undefined ? canonicalVal : ''];
+          }
+
+          if (!dryRun && canonicalColumnModified) {
+            sheet
+              .getRange(startRow, canonicalIdx + 1, updatedCanonicalCol.length, 1)
+              .setValues(updatedCanonicalCol);
+          }
+        }
+
+        Logger.log(
+          '[deduplicateEventsSheetColumns] ' +
+            (dryRun ? 'DRY-RUN ' : '') +
+            'chunk ' +
+            chunksProcessed +
+            ': rows ' +
+            startRow +
+            '-' +
+            (startRow + numRows - 1) +
+            ' scanned (merged=' +
+            totalCellsMerged +
+            ', conflicts=' +
+            totalNonEmptyConflicts +
+            ')'
+        );
+      }
+    }
+
+    let cacheCleared = false;
+    if (!dryRun) {
+      const descendingDups = duplicateColumns
+        .slice()
+        .sort((a, b) => b.duplicateColIndex - a.duplicateColIndex);
+      for (let i = 0; i < descendingDups.length; i++) {
+        sheet.deleteColumn(descendingDups[i].duplicateColIndex + 1);
+      }
+      if (sheetName === 'Events') {
+        safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_EVENTS]);
+        cacheCleared = true;
+      }
+    }
+
+    const result = {
+      status: 'success',
+      dryRun: dryRun,
+      sheetName: sheetName,
+      totalColumnsBefore: lastCol,
+      uniqueColumnsAfter: lastCol - duplicateColumns.length,
+      duplicateColumnCount: duplicateColumns.length,
+      duplicatedHeaderCount: Object.keys(duplicatedHeaderKeys).length,
+      duplicateColumns: duplicateColumns,
+      totalRowsScanned: totalRowsScanned,
+      chunksProcessed: chunksProcessed,
+      cellsMerged: totalCellsMerged,
+      nonEmptyConflicts: totalNonEmptyConflicts,
+      identicalNonEmptyValues: totalIdenticalNonEmpty,
+      estimatedCellsReclaimed: duplicateColumns.length * maxRows,
+      dataCellsReclaimed: duplicateColumns.length * lastRow,
+      cacheCleared: cacheCleared,
+    };
+    Logger.log(JSON.stringify(result));
+    return result;
+  } catch (err) {
+    Logger.log('Error deduplicating Events columns: ' + err.toString());
+    return {
+      status: 'error',
+      dryRun: dryRun,
+      sheetName: sheetName,
+      message: err.toString(),
+    };
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Events column deduplication');
+    }
+  }
+}
+
+/**
+ * Editor-only wrapper that executes deduplicateEventsSheetColumns({ dryRun: false }).
+ * Take a full spreadsheet backup and run deduplicateEventsSheetColumns() in dry-run mode first.
+ * Intentionally editor-only and never exposed over HTTP doGet or doPost.
+ */
+function deduplicateEventsSheetColumnsApply() {
+  return deduplicateEventsSheetColumns({ dryRun: false });
+}
+
+function normalizeChartDateCell_(value, timeZone) {
+  if (value === '' || value === null || value === undefined) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const isoPrefix = trimmed.match(/^(\d{4}-\d{2}-\d{2})T/);
+    if (isoPrefix) return isoPrefix[1];
+  }
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    if (
+      typeof Utilities !== 'undefined' &&
+      Utilities &&
+      typeof Utilities.formatDate === 'function'
+    ) {
+      return Utilities.formatDate(value, timeZone || 'UTC', 'yyyy-MM-dd');
+    }
+    return value.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+function enumerateMissingIsoDates_(prevIsoDate, nextIsoDate) {
+  const prevMs = Date.parse(prevIsoDate + 'T00:00:00Z');
+  const nextMs = Date.parse(nextIsoDate + 'T00:00:00Z');
+  if (!isFinite(prevMs) || !isFinite(nextMs)) return [];
+  const dayMs = 24 * 60 * 60 * 1000;
+  const gapDays = Math.round((nextMs - prevMs) / dayMs) - 1;
+  if (gapDays <= 0) return [];
+  const missing = [];
+  for (let d = 1; d <= gapDays; d++) {
+    missing.push(new Date(prevMs + d * dayMs).toISOString().slice(0, 10));
+  }
+  return missing;
+}
+
+/**
+ * Idempotent maintenance helper that repairs:
+ * 1. `[Chart1] Total Games Played by Game Title` so it aggregates all 12 active game modes
+ *    from `Events` via dynamic COUNTIFS formulas (adding anyone_but, linem_up, more_or_less,
+ *    passport_fc, played_with, teammates, and this_and_that).
+ * 2. `[Chart2] Visitor & Session Stats` Column I (`7-Day Moving Average`) formulas from row 2
+ *    (restoring 2026-09-15 onward) through the final date row, while flagging (or optionally
+ *    backfilling when backfillMissingDates: true and Column G is not formula-driven) missing
+ *    calendar date gaps such as 2026-11-24 to 2026-12-16.
+ *
+ * Defaults to dry-run mode ({ dryRun: true }). Take a full backup copy of the spreadsheet
+ * before running apply mode. Intentionally editor-only and never exposed over HTTP.
+ *
+ * @param {{
+ *   dryRun?: boolean,
+ *   backfillMissingDates?: boolean,
+ *   lockTimeoutMs?: number,
+ *   spreadsheet?: GoogleAppsScript.Spreadsheet.Spreadsheet
+ * }=} options
+ */
+function repairAnalyticsCharts(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = opts.dryRun !== false;
+  const backfillMissingDates = Boolean(opts.backfillMissingDates);
+  const lockTimeoutMs =
+    typeof opts.lockTimeoutMs === 'number' && opts.lockTimeoutMs > 0
+      ? opts.lockTimeoutMs
+      : ANALYTICS_BATCH_LOCK_TIMEOUT_MS;
+
+  let lockHandle = null;
+  try {
+    if (!dryRun) {
+      lockHandle = acquireSheetWriteLock_(lockTimeoutMs);
+      if (!lockHandle.acquired) {
+        const busyResult = {
+          status: 'error',
+          code: 'lock_timeout',
+          dryRun: false,
+          message: 'Could not acquire document lock for analytics chart repair',
+        };
+        Logger.log(JSON.stringify(busyResult));
+        return busyResult;
+      }
+    }
+
+    const doc = opts.spreadsheet || getActiveSpreadsheetAndPersistId_();
+    const tz = getSpreadsheetTimeZoneSafe_(doc);
+
+    // Resolve Event Name and Game ID column letters from Events!1:1 (default B and C).
+    let eventNameColLetter = 'B';
+    let gameIdColLetter = 'C';
+    const eventsSheet = doc ? doc.getSheetByName('Events') : null;
+    if (eventsSheet && typeof eventsSheet.getLastColumn === 'function') {
+      const evLastCol = eventsSheet.getLastColumn();
+      if (evLastCol > 0) {
+        const evHeaders = eventsSheet.getRange(1, 1, 1, evLastCol).getValues()[0] || [];
+        const evHeaderMap = buildHeaderIndexMap_(evHeaders);
+        const evNameIdx = resolveHeaderIdx_(evHeaderMap, ['event name', 'event_name'], 1);
+        const gameIdIdx = resolveHeaderIdx_(evHeaderMap, ['game id', 'game_id'], 2);
+        if (evNameIdx >= 0) eventNameColLetter = columnIndexToA1Letter_(evNameIdx);
+        if (gameIdIdx >= 0) gameIdColLetter = columnIndexToA1Letter_(gameIdIdx);
+      }
+    }
+
+    // 1. Repair [Chart1] Total Games Played by Game Title
+    const chart1Sheet = doc ? doc.getSheetByName(CHART1_GAMES_PLAYED_SHEET_NAME) : null;
+    const chart1Summary = {
+      sheetName: CHART1_GAMES_PLAYED_SHEET_NAME,
+      found: Boolean(chart1Sheet),
+      headerRow: 3,
+      existingTitles: [],
+      missingModes: [],
+      expectedModeCount: ACTIVE_ANALYTICS_GAME_MODES.length,
+      rowsUpdated: 0,
+      chartsUpdated: 0,
+    };
+
+    if (chart1Sheet) {
+      const c1LastRow = Math.max(
+        typeof chart1Sheet.getLastRow === 'function' ? chart1Sheet.getLastRow() : 0,
+        3
+      );
+      const scanRows = Math.min(c1LastRow, 50);
+      const c1Values = scanRows > 0 ? chart1Sheet.getRange(1, 1, scanRows, 2).getValues() : [];
+      let headerRow = 3;
+      for (let r = 0; r < c1Values.length; r++) {
+        const cellA = String(c1Values[r][0] || '')
+          .trim()
+          .toLowerCase();
+        if (cellA === 'game title') {
+          headerRow = r + 1;
+          break;
+        }
+      }
+      chart1Summary.headerRow = headerRow;
+
+      const existingTitleSet = {};
+      for (let r = headerRow; r < c1Values.length; r++) {
+        const title = String(c1Values[r][0] || '').trim();
+        if (title) {
+          chart1Summary.existingTitles.push(title);
+          existingTitleSet[title.toLowerCase()] = true;
+        }
+      }
+
+      const modeRows = ACTIVE_ANALYTICS_GAME_MODES.map((mode) => {
+        if (!existingTitleSet[mode.title.toLowerCase()]) {
+          chart1Summary.missingModes.push(mode.id);
+        }
+        const formula =
+          '=COUNTIFS(Events!$' +
+          eventNameColLetter +
+          '$2:$' +
+          eventNameColLetter +
+          ',"game_start",Events!$' +
+          gameIdColLetter +
+          '$2:$' +
+          gameIdColLetter +
+          ',"' +
+          mode.id +
+          '")';
+        return [mode.title, formula];
+      });
+
+      if (!dryRun) {
+        const tableRows = [['Game Title', 'Total Starts']].concat(modeRows);
+        chart1Sheet.getRange(headerRow, 1, tableRows.length, 2).setValues(tableRows);
+        chart1Summary.rowsUpdated = modeRows.length;
+
+        const endRow = headerRow + modeRows.length;
+        if (c1LastRow > endRow) {
+          const extraRange = chart1Sheet.getRange(endRow + 1, 1, c1LastRow - endRow, 2);
+          if (extraRange && typeof extraRange.clearContent === 'function') {
+            extraRange.clearContent();
+          } else if (extraRange && typeof extraRange.setValues === 'function') {
+            const blanks = [];
+            for (let b = 0; b < c1LastRow - endRow; b++) {
+              blanks.push(['', '']);
+            }
+            extraRange.setValues(blanks);
+          }
+        }
+
+        if (
+          typeof chart1Sheet.getCharts === 'function' &&
+          typeof chart1Sheet.updateChart === 'function'
+        ) {
+          try {
+            const targetRange = chart1Sheet.getRange(headerRow, 1, tableRows.length, 2);
+            const charts = chart1Sheet.getCharts() || [];
+            for (let ci = 0; ci < charts.length; ci++) {
+              const chart = charts[ci];
+              if (chart && typeof chart.modify === 'function') {
+                const builder = chart.modify();
+                if (
+                  builder &&
+                  typeof builder.clearRanges === 'function' &&
+                  typeof builder.addRange === 'function' &&
+                  typeof builder.build === 'function'
+                ) {
+                  builder.clearRanges().addRange(targetRange);
+                  chart1Sheet.updateChart(builder.build());
+                  chart1Summary.chartsUpdated++;
+                }
+              }
+            }
+          } catch (chartErr) {
+            Logger.log('[repairAnalyticsCharts] Embedded Chart1 range update skipped: ' + chartErr);
+          }
+        }
+      }
+    }
+
+    // 2. Repair [Chart2] Visitor & Session Stats Column I (7-Day Moving Average) & detect date gaps
+    const chart2Sheet = doc ? doc.getSheetByName(CHART2_VISITOR_STATS_SHEET_NAME) : null;
+    const chart2Summary = {
+      sheetName: CHART2_VISITOR_STATS_SHEET_NAME,
+      found: Boolean(chart2Sheet),
+      dateColLetter: 'G',
+      visitorsColLetter: 'H',
+      movingAvgColLetter: 'I',
+      dateRowCount: 0,
+      firstDate: '',
+      lastDate: '',
+      formulasMissingBefore: 0,
+      firstMissingFormulaDate: '',
+      formulasRestored: 0,
+      missingDateRanges: [],
+      totalMissingDates: 0,
+      backfilledDateCount: 0,
+      backfillSkippedReason: '',
+    };
+
+    if (chart2Sheet) {
+      const c2LastRow = typeof chart2Sheet.getLastRow === 'function' ? chart2Sheet.getLastRow() : 0;
+      const c2LastCol = Math.max(
+        typeof chart2Sheet.getLastColumn === 'function' ? chart2Sheet.getLastColumn() : 0,
+        9
+      );
+      if (c2LastRow >= 1) {
+        const c2HeaderRow = chart2Sheet.getRange(1, 1, 1, c2LastCol).getValues()[0] || [];
+        const c2HeaderMap = buildHeaderIndexMap_(c2HeaderRow);
+        const dateColIdx = resolveHeaderIdx_(c2HeaderMap, ['date'], 6);
+        const visitorsColIdx = resolveHeaderIdx_(
+          c2HeaderMap,
+          ['unique visitors', 'unique_visitors'],
+          7
+        );
+        const movingAvgColIdx = resolveHeaderIdx_(
+          c2HeaderMap,
+          ['7-day moving average', '7 day moving average', '7_day_moving_average'],
+          8
+        );
+
+        chart2Summary.dateColLetter = columnIndexToA1Letter_(dateColIdx);
+        chart2Summary.visitorsColLetter = columnIndexToA1Letter_(visitorsColIdx);
+        chart2Summary.movingAvgColLetter = columnIndexToA1Letter_(movingAvgColIdx);
+
+        if (c2LastRow >= 2) {
+          const dataRowCount = c2LastRow - 1;
+          const dateValues = chart2Sheet.getRange(2, dateColIdx + 1, dataRowCount, 1).getValues();
+          const visitorValues = chart2Sheet
+            .getRange(2, visitorsColIdx + 1, dataRowCount, 1)
+            .getValues();
+          const movingAvgRange = chart2Sheet.getRange(2, movingAvgColIdx + 1, dataRowCount, 1);
+          const movingAvgValues = movingAvgRange.getValues();
+          const movingAvgFormulas =
+            typeof movingAvgRange.getFormulas === 'function' ? movingAvgRange.getFormulas() : null;
+
+          const parsedRows = [];
+          for (let r = 0; r < dataRowCount; r++) {
+            const isoDate = normalizeChartDateCell_(dateValues[r][0], tz);
+            if (!isoDate) continue;
+            parsedRows.push({
+              sheetRow: r + 2,
+              date: isoDate,
+              visitors: visitorValues[r][0],
+              movingAvgVal: movingAvgValues[r][0],
+              movingAvgFormula:
+                movingAvgFormulas && movingAvgFormulas[r] ? movingAvgFormulas[r][0] : '',
+            });
+          }
+
+          chart2Summary.dateRowCount = parsedRows.length;
+          if (parsedRows.length > 0) {
+            chart2Summary.firstDate = parsedRows[0].date;
+            chart2Summary.lastDate = parsedRows[parsedRows.length - 1].date;
+          }
+
+          for (let i = 0; i < parsedRows.length; i++) {
+            const entry = parsedRows[i];
+            const hasMovingAvg =
+              isNonEmptySheetCell_(entry.movingAvgVal) ||
+              isNonEmptySheetCell_(entry.movingAvgFormula);
+            if (!hasMovingAvg) {
+              chart2Summary.formulasMissingBefore++;
+              if (!chart2Summary.firstMissingFormulaDate) {
+                chart2Summary.firstMissingFormulaDate = entry.date;
+              }
+            }
+            if (i > 0) {
+              const missingDates = enumerateMissingIsoDates_(parsedRows[i - 1].date, entry.date);
+              if (missingDates.length > 0) {
+                chart2Summary.missingDateRanges.push({
+                  afterDate: parsedRows[i - 1].date,
+                  beforeDate: entry.date,
+                  missingDays: missingDates.length,
+                  missingDates: missingDates,
+                });
+                chart2Summary.totalMissingDates += missingDates.length;
+              }
+            }
+          }
+
+          let finalRowCount = parsedRows.length;
+          if (backfillMissingDates && chart2Summary.totalMissingDates > 0 && !dryRun) {
+            const firstDateRange = chart2Sheet.getRange(2, dateColIdx + 1, 1, 1);
+            const firstDateFormula =
+              typeof firstDateRange.getFormula === 'function'
+                ? firstDateRange.getFormula()
+                : typeof firstDateRange.getFormulas === 'function'
+                  ? firstDateRange.getFormulas()[0][0]
+                  : '';
+            if (firstDateFormula) {
+              chart2Summary.backfillSkippedReason = 'formula_driven_date_column';
+            } else {
+              const filledDates = [];
+              const filledVisitors = [];
+              for (let i = 0; i < parsedRows.length; i++) {
+                if (i > 0) {
+                  const missingDates = enumerateMissingIsoDates_(
+                    parsedRows[i - 1].date,
+                    parsedRows[i].date
+                  );
+                  for (let m = 0; m < missingDates.length; m++) {
+                    filledDates.push([missingDates[m]]);
+                    filledVisitors.push([0]);
+                    chart2Summary.backfilledDateCount++;
+                  }
+                }
+                filledDates.push([parsedRows[i].date]);
+                filledVisitors.push([parsedRows[i].visitors]);
+              }
+              chart2Sheet.getRange(2, dateColIdx + 1, filledDates.length, 1).setValues(filledDates);
+              chart2Sheet
+                .getRange(2, visitorsColIdx + 1, filledVisitors.length, 1)
+                .setValues(filledVisitors);
+              finalRowCount = filledDates.length;
+              chart2Summary.dateRowCount = finalRowCount;
+            }
+          }
+
+          if (finalRowCount > 0 && !dryRun) {
+            const formulasToWrite = [];
+            for (let i = 0; i < finalRowCount; i++) {
+              const rowNum = i + 2;
+              const windowStart = Math.max(2, rowNum - 6);
+              formulasToWrite.push([
+                '=IF(' +
+                  chart2Summary.dateColLetter +
+                  rowNum +
+                  '="","",AVERAGE(' +
+                  chart2Summary.visitorsColLetter +
+                  windowStart +
+                  ':' +
+                  chart2Summary.visitorsColLetter +
+                  rowNum +
+                  '))',
+              ]);
+            }
+            const targetMaRange = chart2Sheet.getRange(
+              2,
+              movingAvgColIdx + 1,
+              formulasToWrite.length,
+              1
+            );
+            if (typeof targetMaRange.setFormulas === 'function') {
+              targetMaRange.setFormulas(formulasToWrite);
+            } else {
+              targetMaRange.setValues(formulasToWrite);
+            }
+            chart2Summary.formulasRestored = formulasToWrite.length;
+          }
+        }
+      }
+    }
+
+    const result = {
+      status: 'success',
+      dryRun: dryRun,
+      backfillMissingDates: backfillMissingDates,
+      chart1: chart1Summary,
+      chart2: chart2Summary,
+    };
+    Logger.log(JSON.stringify(result));
+    return result;
+  } catch (err) {
+    Logger.log('Error repairing analytics charts: ' + err.toString());
+    return {
+      status: 'error',
+      dryRun: dryRun,
+      message: err.toString(),
+    };
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Analytics chart repair');
+    }
+  }
+}
+
+/**
+ * Editor-only wrapper that executes repairAnalyticsCharts({ dryRun: false }).
+ * Take a full spreadsheet backup and run repairAnalyticsCharts() in dry-run mode first.
+ * Intentionally editor-only and never exposed over HTTP doGet or doPost.
+ */
+function repairAnalyticsChartsApply() {
+  return repairAnalyticsCharts({ dryRun: false });
+}
+
 /**
  * Robust JSON parser for VAR model responses.
  * Handles markdown code fences, embedded reasoning text, and extracts pure JSON object.
@@ -8562,8 +9363,8 @@ const OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_ = {
 /**
  * Ensures the Outreach_Referrals sheet has the standard aggregate header row.
  */
-function ensureOutreachReferralsHeaders_(sheet) {
-  return ensureSheetHeaders_(sheet, OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_);
+function ensureOutreachReferralsHeaders_(sheet, options) {
+  return ensureSheetHeaders_(sheet, OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_, options);
 }
 
 /**
@@ -8658,7 +9459,7 @@ function handleOutreachReferral(payload) {
     if (!sheet) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
-    const headers = ensureOutreachReferralsHeaders_(sheet);
+    const headers = ensureOutreachReferralsHeaders_(sheet, { lockHeld: true });
     sheet.appendRow(sanitizeRow(buildOutreachReferralRow_(headers, referralFields)));
 
     return jsonResponse_({ status: 'success', landings: 1 });
@@ -9767,6 +10568,17 @@ function runOutreachAttributionRollup() {
     if (currentWatermark !== rollup.baseWatermark) {
       watermarkConflict = true;
     } else {
+      let referralsSheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
+      if (!referralsSheet) {
+        referralsSheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
+        ensureOutreachReferralsHeaders_(referralsSheet, { lockHeld: true });
+      } else if (
+        typeof referralsSheet.getLastColumn === 'function' &&
+        referralsSheet.getLastColumn() === 0
+      ) {
+        ensureOutreachReferralsHeaders_(referralsSheet, { lockHeld: true });
+      }
+
       if (!rollup.partial && !timer.isExpired()) {
         compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc));
       }

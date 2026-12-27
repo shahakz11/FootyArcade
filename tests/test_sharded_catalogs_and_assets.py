@@ -432,8 +432,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
 
         # Regression cap: total gzipped precache payload must stay at or below 161 KiB
-        # (bumped +1 KiB from 160 KiB after syncing all_clubs.json aliases into CLUB_ALIASES
-        # and compacting CLUB_ALIASES/NATIONALITY_MAP via stem shorthand + Python-parity affixes)
+        # (raised from 160 KiB to 161 KiB after PR #1122 brought main to 163,836 B,
+        # PR #1125 added the offline Daily Leaderboard replay hook in delegated-analytics.js,
+        # and PR #1132 synced all_clubs.json aliases into CLUB_ALIASES with compacted shorthands)
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")
@@ -962,7 +963,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Game-only selector {game_only_deferred_token} must not appear in games/footy-ui-deferred.min.css",
             )
         # Compact shell i18n bundles must stay under 4 KiB gzipped and omit game glossaries
-        for shell_i18n_name in ("footy-i18n-shell.en.min.js", "footy-i18n-shell.es.min.js"):
+        for shell_i18n_name in (
+            "footy-i18n-shell.en.min.js",
+            "footy-i18n-shell.es.min.js",
+            "footy-i18n-shell.pt.min.js",
+        ):
             shell_i18n_path = os.path.join(ROOT_DIR, "games", shell_i18n_name)
             self.assertTrue(os.path.isfile(shell_i18n_path), f"Missing games/{shell_i18n_name}")
             with open(shell_i18n_path, "rb") as sf:
