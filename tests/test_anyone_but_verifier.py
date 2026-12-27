@@ -708,6 +708,82 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertEqual(len(webhook_payloads), 1)
         self.assertEqual(webhook_payloads[0]["flagged_reviews"][0]["correct"], "Untracked Legend")
 
+    @patch("scripts.verify_anyone_but_llm.load_anyone_but")
+    def test_verify_puzzle_returns_false_on_ai_errors_and_shares_trackers(self, mock_load):
+        from scripts.llm_verify_utils import ModelHealthTracker, ProviderRateLimiter
+
+        mock_load.return_value = (
+            {
+                "excluded_player": "Bernardo Silva",
+                "tables": [
+                    {"table_number": 1, "label": "Played for Benfica", "answers": ["Ederson"]}
+                ],
+            },
+            {},
+        )
+        mock_catalog = {"ederson": {"Name": "Ederson", "Aliases": [], "MarketValue": 70_000_000}}
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
+
+        with patch(
+            "scripts.verify_anyone_but_llm.call_gemini",
+            return_value={"status": "error", "reason": "HTTP 429 Too Many Requests"},
+        ) as mock_gemini:
+            ok_check = verify_puzzle(
+                1,
+                fix=False,
+                catalog=mock_catalog,
+                health_tracker=tracker,
+                rate_limiter=limiter,
+            )
+        self.assertFalse(ok_check)
+        self.assertIs(mock_gemini.call_args.kwargs.get("health_tracker"), tracker)
+        self.assertIs(mock_gemini.call_args.kwargs.get("rate_limiter"), limiter)
+
+        for status in ("error", "skipped"):
+            with self.subTest(fix=True, status=status):
+                with patch(
+                    "scripts.verify_anyone_but_llm.cross_examine_pool_with_ai",
+                    return_value={"status": status, "reason": f"Simulated {status}"},
+                ) as mock_pool:
+                    ok_fix = verify_puzzle(
+                        1,
+                        fix=True,
+                        catalog=mock_catalog,
+                        health_tracker=tracker,
+                        rate_limiter=limiter,
+                    )
+                self.assertFalse(ok_fix)
+                self.assertIs(mock_pool.call_args.kwargs.get("health_tracker"), tracker)
+                self.assertIs(mock_pool.call_args.kwargs.get("rate_limiter"), limiter)
+
+    def test_main_exits_nonzero_on_ai_outage_and_shares_run_trackers(self):
+        from scripts.llm_verify_utils import ModelHealthTracker, ProviderRateLimiter
+        from scripts.verify_anyone_but_llm import main
+
+        seen_trackers = []
+        seen_limiters = []
+
+        def _fake_verify_puzzle(puzzle_num, **kwargs):
+            seen_trackers.append(kwargs.get("health_tracker"))
+            seen_limiters.append(kwargs.get("rate_limiter"))
+            return False
+
+        with (
+            patch("sys.argv", ["verify_anyone_but_llm.py", "--limit", "2"]),
+            patch("scripts.verify_anyone_but_llm.get_gemini_api_key", return_value="TEST_KEY"),
+            patch("scripts.verify_anyone_but_llm.verify_puzzle", side_effect=_fake_verify_puzzle),
+        ):
+            with self.assertRaises(SystemExit) as ctx:
+                main()
+
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(len(seen_trackers), 2)
+        self.assertIsInstance(seen_trackers[0], ModelHealthTracker)
+        self.assertIs(seen_trackers[0], seen_trackers[1])
+        self.assertIsInstance(seen_limiters[0], ProviderRateLimiter)
+        self.assertIs(seen_limiters[0], seen_limiters[1])
+
 
 if __name__ == "__main__":
     unittest.main()
