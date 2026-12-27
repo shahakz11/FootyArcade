@@ -1206,6 +1206,20 @@ def render_game_html_for_locale(
         flags=re.DOTALL | re.IGNORECASE,
     )
 
+    # 5b. Localize Anyone But table criteria labels in compiled JSON data
+    if game_id == "anyone_but" and code == "es":
+
+        def _rep_label(match):
+            try:
+                decoded = json.loads(match.group(1))
+            except json.JSONDecodeError:
+                return match.group(0)
+            localized = localize_anyone_but_label_es(decoded)
+            safe_localized = _escape_inline_script_json(json.dumps(localized, ensure_ascii=False))
+            return f'"label": {safe_localized}'
+
+        body_html = re.sub(r'"label":\s*("(?:[^"\\]|\\.)*")', _rep_label, body_html)
+
     # 6. Inject locale-specific GAME_NOTE and FootyI18n.setLang('<locale>') for non-default locales
     if code != "en":
         locale_note = game_cfg.get(f"note_{code}", "")

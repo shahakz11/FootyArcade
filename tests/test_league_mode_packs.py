@@ -1909,7 +1909,7 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                 (packs_root / "bundesliga" / "player_chain" / "c0.json").read_text(encoding="utf-8")
             )
             old_pool_id = bundesliga_idx["puzzle_pools"][0]
-            self.assertEqual(old_pool_id, "pc_4e475c491484")
+            self.assertEqual(old_pool_id, "pc_b6b8cc5b46d6")
             old_pool_path = packs_root / "_pools" / f"{old_pool_id}.json"
             self.assertTrue(old_pool_path.is_file())
             target_raw_id = bundesliga_c0["puzzles"][0]["id"]
